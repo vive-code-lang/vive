@@ -25,3 +25,5 @@ For an example of changing a type rule, start with [closure capture](Colang/Capt
 Write the intended program and a nearby program that should fail. Define a raw machine on which the failure is observable. Check the rule on both programs and prove a statement about arbitrary programs in the admitted fragment. When the choice affects representation, lower the checked operation and compare native code with the same data, failure behavior and caller obligations. Retain counterexamples that discriminate between designs.
 
 The workbench uses small source calculi. Their individual proofs and the explicit connections between them determine coverage. A parser, OS runtime and whole-language compiler would be further implementations with their own correctness obligations.
+
+The earlier Colang compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview). This project starts from a new implementation.

@@ -128,7 +128,7 @@ inductive Phase (ρ : Meaning) (a b : Ty) (c : Code) (original : List Owner) (s 
   | drained : s.cell = none → s.calls ≤ 1 → s.receipts.Perm (original.map disposed) →
     () ∈ s.workers.bags .finished → Phase ρ a b c original s
 
-private theorem dispose_iff (w : World Unit) (e : Event Unit) :
+theorem dispose_iff (w : World Unit) (e : Event Unit) :
     action w e = .dispose ↔ e = .completeCleanup () ∧ () ∈ w.bags .cleanup := by
   cases e with
   | run a =>

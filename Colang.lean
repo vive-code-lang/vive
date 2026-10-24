@@ -20,5 +20,6 @@ import Colang.Reactor
 import Colang.ResourceExamples
 import Colang.Scan
 import Colang.Shape
+import Colang.TaskProtocol
 import Colang.Transfer
 import Colang.Types

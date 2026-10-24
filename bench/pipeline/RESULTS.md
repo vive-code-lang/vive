@@ -41,8 +41,8 @@ A second run rebuilt everything from a clean copy of the source and repeated
 all 240 processes and all 9,136 direct ABI cases per kernel. Every output and
 all five binary sizes reproduced. Four-worker, one-pass paired median process
 ratios in the shared host were 0.967× against C++ and 0.983× against Rust.
-The two runs placed the shared-host medians within 4% of each other, with
-the ordering changing between runs. [Repeat observations](repeat.tsv)
+In each run, the paired median time for Colang was within 4% of each
+baseline. Their ordering changed between runs. [Repeat observations](repeat.tsv)
 
 The runner also measured four passes over the same buffer set per process.
 This gives a closer comparison of repeated kernel calls with less first-touch

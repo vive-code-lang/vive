@@ -32,10 +32,13 @@ def atTarget (env : Entries n) : Option (Fin n) → Client.Context → Bool
   | none, ctx => ctx.all Option.isNone
   | some l, ctx => decide (ctx = env l)
 
-def Tail.post (env : Entries n) : Tail n → Client.Context → Bool
-  | .done => atTarget env none
-  | .jump l => atTarget env (some l)
-  | .branch l r => fun ctx => atTarget env (some l) ctx && atTarget env (some r) ctx
+def Tail.allTargets (test : Option (Fin n) → Bool) : Tail n → Bool
+  | .done => test none
+  | .jump l => test (some l)
+  | .branch l r => test (some l) && test (some r)
+
+def Tail.post (env : Entries n) (tail : Tail n) (ctx : Client.Context) : Bool :=
+  tail.allTargets (fun dst => atTarget env dst ctx)
 
 def check (g : Graph n) (env : Entries n) : Bool :=
   decide (∀ l, Client.checkTo ((g l).tail.post env) (env l) (g l).body = true)
@@ -76,18 +79,18 @@ theorem Certified.exec (proof : Certified g sizes s choices out) : run g s choic
   | returned => rename_i choices; cases choices <;> rfl
   | block safe _ follows => simpa [run, Client.safeRun_exec safe] using follows
 
-private theorem target_ok (tail : Tail n) (c : Bool) (ok : tail.post env ctx = true) :
-    atTarget env (tail.target c) ctx = true := by
-  cases tail <;> cases c <;> simp_all [Tail.target, Tail.post]
+theorem Tail.target_ok (tail : Tail n) (c : Bool) (ok : tail.allTargets test = true) :
+    test (tail.target c) = true := by
+  cases tail <;> cases c <;> simp_all [Tail.target, Tail.allTargets]
 
-/-- From a valid entry, every finite prefix of arbitrary branch decisions has
-    a safe execution and reaches a valid state. The same graph check applies to
-    every prefix length. The heap and concrete owners can change at each visit. -/
-theorem reachable_prefixes (g : Graph n) (env : Entries n) (known : Option (Fin n) → Prop)
-    (checked : ∀ l, known (some l) → Client.checkTo ((g l).tail.post env) (env l) (g l).body = true)
-    (closed : ∀ l, known (some l) → ∀ c, known ((g l).tail.target c))
-    (s : State n) (start : Valid env sizes s) (member : known s.label) (choices : List Bool) :
-    ∃ out, Certified g sizes s choices out ∧ Valid env sizes out ∧ out.machine.nextId = s.machine.nextId := by
+/-- Lift a per-block safety invariant through arbitrarily many cyclic visits.
+    The certificate contains the dynamic memory and resource witnesses for each visit. -/
+theorem prefixes_of_steps (g : Graph n) (inv : State n → Prop)
+    (step : ∀ l m h c, inv ⟨some l, m, h⟩ →
+      ∃ m' h', Client.SafeRun sizes (g l).body m h m' h' ∧
+        inv ⟨(g l).tail.target c, m', h'⟩ ∧ m'.nextId = m.nextId)
+    (s : State n) (start : inv s) (choices : List Bool) :
+    ∃ out, Certified g sizes s choices out ∧ inv out ∧ out.machine.nextId = s.machine.nextId := by
   induction choices generalizing s with
   | nil => exact ⟨s, .empty, start, rfl⟩
   | cons c cs ih =>
@@ -95,21 +98,24 @@ theorem reachable_prefixes (g : Graph n) (env : Entries n) (known : Option (Fin 
     cases label with
     | none => exact ⟨_, .returned, start, rfl⟩
     | some l =>
-      have entry : Client.describe m sizes = env l := by simpa [atTarget] using start.context
-      have blockOK := checked l member
-      rw [← entry] at blockOK
-      obtain ⟨m', h', safe, owned, ids, post⟩ :=
-        Client.checkTo_sound (g l).body m h sizes _ start.owned start.backed blockOK
-      let next : State n := ⟨(g l).tail.target c, m', h'⟩
-      have nextOK : Valid env sizes next := ⟨owned, ids ▸ start.backed, target_ok _ c post⟩
-      obtain ⟨out, trace, valid, unchanged⟩ := ih next nextOK (closed l member c)
+      obtain ⟨m', h', safe, next, ids⟩ := step l m h c start
+      obtain ⟨out, trace, valid, unchanged⟩ := ih _ next
       exact ⟨out, .block safe trace, valid, unchanged.trans ids⟩
 
+/-- From a valid entry, every finite prefix of arbitrary branch decisions has
+    a safe execution and reaches a valid state. The same graph check applies to
+    every prefix length. The heap and concrete owners can change at each visit. -/
 theorem all_prefixes (g : Graph n) (env : Entries n) (ok : check g env = true)
     (s : State n) (start : Valid env sizes s) (choices : List Bool) :
-    ∃ out, Certified g sizes s choices out ∧ Valid env sizes out ∧ out.machine.nextId = s.machine.nextId :=
-  reachable_prefixes g env (fun _ => True) (fun l _ => of_decide_eq_true ok l)
-    (fun _ _ _ => trivial) s start trivial choices
+    ∃ out, Certified g sizes s choices out ∧ Valid env sizes out ∧ out.machine.nextId = s.machine.nextId := by
+  apply prefixes_of_steps g (Valid env sizes) _ s start choices
+  intro l m h c valid
+  have entry : Client.describe m sizes = env l := by simpa [atTarget] using valid.context
+  have blockOK := of_decide_eq_true ok l
+  rw [← entry] at blockOK
+  obtain ⟨m', h', safe, owned, ids, post⟩ :=
+    Client.checkTo_sound (g l).body m h sizes _ valid.owned valid.backed blockOK
+  exact ⟨m', h', safe, ⟨owned, ids ▸ valid.backed, (g l).tail.target_ok c post⟩, ids⟩
 
 /-- Each independent machine return has a terminal receipt for each identity
     issued at entry, exactly once. Divergent paths can continue owning resources. -/
@@ -141,7 +147,7 @@ theorem repeat_accepted (len : Nat) : check (repeatArray len) (fun _ => [some le
   apply decide_eq_true
   intro l
   by_cases recur : l = 0 <;> simp [repeatArray, recur, transform, Client.checkTo, Resource.checkOp,
-    Tail.post, atTarget, Call.admits, Call.Window.fits]
+    Tail.post, Tail.allTargets, atTarget, Call.admits, Call.Window.fits]
   exact fun i => i.elim0
 
 private def initial (n : Nat) (label : Fin n) : State n :=
