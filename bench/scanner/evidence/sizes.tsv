@@ -1,0 +1,9 @@
+layout	lang	address	scanner_bytes	linked_text	stripped_shared_object
+caller_first	colang	0000000000001050	57	263	13056
+caller_first	cpp	0000000000001050	56	263	13056
+caller_first	rust	0000000000001050	57	263	13096
+caller_first	index	0000000000001050	60	263	13056
+scanner_first	colang	0000000000001000	57	263	13056
+scanner_first	cpp	0000000000001000	56	263	13056
+scanner_first	rust	0000000000001000	57	263	13096
+scanner_first	index	0000000000001000	60	263	13056
