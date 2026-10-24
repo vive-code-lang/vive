@@ -290,7 +290,9 @@ structure Group where
   id : Nat
   process : State Action Outcome Nat
 
-/-- The single Unit token in this task group denotes the detached owner ID. -/
+/-- The single Unit token in this task group denotes the detached owner ID.
+    The counter supplied at entry models this transaction instance. No other
+    external transaction or identifier is accessible to this group. -/
 def Partition (g : Group) : Prop :=
   (g.id :: (Resource.liveIds g.frame.slots ++ g.frame.receipts.map Receipt.id)).Perm
     (List.range g.frame.nextId)
@@ -333,6 +335,12 @@ theorem checked_transfer (m : Machine) (i : Nat) (q : Phase) (x : Nat) (body : C
       · dsimp only [s] at ran
         simp [execute, Transfer.detach, found, ran, frame]
       · exact ((Resource.clear_perm found).symm.append_right _).trans parent
+
+/-- Includes intermediate states, even while a cleanup query is unavailable. -/
+theorem applied_at_most_once (valid : Valid api rep post s) : s.external ≤ 1 := by
+  cases valid with
+  | active q holds _ _ _ => cases q <;> simp_all [rep]
+  | done r holds _ _ => cases r <;> simp_all [post]
 
 def terminal : Outcome → Terminal
   | .applied => .finish
