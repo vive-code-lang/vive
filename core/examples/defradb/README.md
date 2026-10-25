@@ -12,6 +12,15 @@ lake build Vive.TxnCursor
 lake env lean examples/defradb/check.lean
 ```
 
+The unified frontend also accepts `transaction.vive`, which imports only
+`transaction` and passes its owner through a fork and recovery calls. It has no
+channel or publication capability. `transaction-retry.vive` and
+`transaction-drop-pending.vive` are deliberately rejected. With the unified
+frontend built, run `lake env lean examples/defradb/check-text.lean` to check the
+textual clients and their repaired positive controls. These text files exercise
+the existing settlement adapter; cursor operations remain in the source-IR
+fixture above.
+
 The compiler and library have separate responsibilities:
 
 | Compiler | Library |
