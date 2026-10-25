@@ -202,7 +202,7 @@
     "recommended_first_port": "Pure index eligibility, selection and ordering helpers, then probe policy; Rust retains execution, storage and context-specific orchestration.",
     "language_priorities": "One callable checked pipeline for records, sums, spans, numeric policies and recoverable results; generated C/Rust boundary; library-owned resource outcomes.",
     "decisions_mapped_to_requirements": 18,
-    "local_validation": "Five semantic defects reproduced with exact-head prebuilt super-dev Rust CLI; independent current-Go helper probes via test overlay. No new full database build or benchmark.",
+    "local_validation": "Five semantic defects reproduced with exact-head prebuilt super-dev Rust CLI; sixth Float64 equality/index defect and positive cursor/tied-key controls from independent Vive Core experiment; six current-Go helper controls via test overlay. No new full database build or benchmark.",
     "implementation_changed": false,
     "limits": "Research recommendations and focused observations; no Vive planner port, full parity result, release-profile validation or language-level performance win."
   }

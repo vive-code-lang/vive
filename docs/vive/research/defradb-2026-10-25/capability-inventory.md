@@ -2,7 +2,7 @@
 
 The meaningful migration target is a named **product capability bundle**, not “a database” in the abstract. This inventory compares current Go `a19570c8200a4e4d98fb572183157e828379cb98` with current Rust `76e33a06a85d4e5108a59f2aac92070df70e51de`. “Present” means a source implementation/interface was inspected. It does not mean the two implementations have identical semantics, failure behavior, supported targets or performance.
 
-Executed evidence is narrower: this study inspected the exact Rust head's successful CI jobs, including selected native Go-compat tests against **older Go `53f0e76a3`**, and locally ran five focused query reproducers against the exact-head Rust CI binary. It did not run the current Go binary or either full product suite locally. See [parity-validation.md](parity-validation.md) and [semantic-probes.md](semantic-probes.md).
+Executed evidence is narrower: this study inspected the exact Rust head's successful CI jobs, including selected native Go-compat tests against **older Go `53f0e76a3`**, and locally ran five focused query reproducers against the exact-head Rust CI binary. A later [independent experiment](independent-controls.md) adds a sixth Float64 defect and positive cursor controls. The study did not run the current Go binary or either full product suite locally. See [parity-validation.md](parity-validation.md) and [semantic-probes.md](semantic-probes.md).
 
 | Capability | Pinned Go source | Pinned Rust source | Evidence and migration consequence |
 | --- | --- | --- | --- |

@@ -98,3 +98,7 @@ The corrected draft's claims about source versus execution, helper versus full p
 ## Final integration review
 
 The final review identified three additional precision fixes, incorporated into the synthesis and contract: Stage 1 errors now use fixed codes/input IDs with Rust-owned formatting instead of unexplained variable diagnostic storage; Lens concurrency wording distinguishes run-to-completion admission from streaming; and acceptance compares candidate/order facts at Stage 1 before adding full scan bounds/residual requirements at Stage 3. The final design also separates result membership, multiplicity, documented ordering and cursor continuation. No further material performance, portability or implementation-readiness overclaim was identified in this review.
+
+## Independent supplemental experiment review
+
+Reviewed the later [Float64 and pagination controls](independent-controls.md), complete raw observations, driver, supplied finite-list model and pinned comparison/permission-filter source. The recorded memberships, page metadata and counters support the report. The exact-key impossibility argument follows from transitivity of exact key equality. Cursor success is properly limited to the tested quiescent data; the model is conditional on order/occurrence preservation and is not a certificate for physical scans. The parent-checker limitation and independent attribution are explicit. No material correction was required; wording was broadened from a covering range to covering retrieval, allowing alternative index designs.

@@ -2,6 +2,8 @@
 
 Observed on 2026-10-25 at approximately 23:00 UTC. These are local executions of the **exact inspected Rust commit**, not source-only predictions or tests against a nearby release. No upstream source was changed, and no database/compiler build was performed.
 
+A later [independent experiment](independent-controls.md) adds a sixth Float64 equality/index defect and distinguishes failing ordinary limit/offset from passing cursor controls. The five cases below retain their original scope and evidence.
+
 ## Provenance and scope
 
 | Item | Observed value |

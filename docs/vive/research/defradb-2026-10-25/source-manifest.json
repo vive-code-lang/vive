@@ -73,5 +73,13 @@
     "specialist_investigations": 12,
     "independent_adversarial_review": true,
     "implementation_changes": false
+  },
+  "independent_followup": {
+    "source": "Vive Core review",
+    "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "evidence": "independent-controls.md and independent-controls/",
+    "additional_defect_families": 1,
+    "positive_controls": "Visible-row cursor pages and tied-key identity/multiplicity on one quiescent dataset.",
+    "formal_scope": "Finite-list model supplied by independent review, not physical scan or compiler certification; checker not rerun by this study."
   }
 }

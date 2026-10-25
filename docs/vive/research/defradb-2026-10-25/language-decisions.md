@@ -28,6 +28,8 @@ The [numeric/search audit](numeric-search-workloads.md) adds concrete mixed-prec
 
 **Refinement. REQ-018, REQ-001, REQ-015. Stages 1, 3 and 5.** Database comparison includes schema conversions, mixed numeric rules and error cases; query equality is not automatically a lawful hash-key relation. [S4, S6] Keep ordinary comparison separate from APIs that require equivalence, ordering or associative reduction laws. Alternative: one generic `Eq/Ord` used everywhere; convenient, but may authorize invalid rewrites and container assumptions. Accept when the planner preserves comparison errors, tie order and floating behavior, and optimization requiring stronger laws uses a qualified library implementation. Proof/validation obligations belong to the stronger abstraction, not every comparison call.
 
+The [independent Float64 witness](independent-controls.md) now demonstrates nontransitive equality end to end and different results after indexing. An exact-key encoding cannot represent that relation by key equality. Covering ranges plus residual evaluation or a separately specified semantic correction are different designs; a generic equality trait must not hide this choice.
+
 ### D06 — Use one coarse, borrowed C-shaped call for the first port
 
 **Confirmation made concrete. REQ-011, REQ-017, REQ-007. Stage 0.** Rust-owned `Vec`, `String`, trait objects and futures are not a portable ABI; the current scalar export mechanism is insufficient. [S3, S8, S10] Generate immutable input spans, explicit tags/lengths and a caller-owned result with index ordinals or stable IDs. Keep borrowed data live only for the call. Alternatives are whole-tree JSON serialization or per-node callbacks: simpler integration in some cases, but their packing/dispatch cost can dominate microsecond-scale planning. Accept by comparing direct Rust, Rust through the identical adapter, and Vive through it, with malformed representation and output-capacity cases checked at the boundary.
@@ -49,6 +51,8 @@ The [numeric/search audit](numeric-search-workloads.md) adds concrete mixed-prec
 ### D10 — Make terminal obligations and error precedence library-owned
 
 **Revision of a universal mechanism. REQ-008, REQ-007, REQ-011. Stage 4.** The provisional spec mandates combined cleanup errors; the Rust plan driver preserves a primary body error over secondary close failure. Tasks, commits and services also have different drop behavior. [S5, V2] The core should track that an obligation is retained, transferred or settled; the library should specify cleanup/error precedence and an owned pending outcome. Alternative: one mandatory async-drop/`CleanupError` policy; simpler surface, but it changes existing APIs. Accept on normal/error/early/cancel paths, preserving primary errors while reporting secondary failures through the declared channel. REQ-008's bounded local cleanup must not become a false promise of bounded remote completion.
+
+Settlement must not be inferred from handle absence. A submitted attempt, decided commit, visibility receipt and observed result are distinct states; a ticket can still settle as conflict/failure. Retry requires a definitive negative excluding future late application. The [pinned settlement trace](regolith-boundary.md) sharpens the library obligation that the existing modeled interface assumes.
 
 ### D11 — Separate effect permission from replay permission
 

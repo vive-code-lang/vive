@@ -10,6 +10,7 @@ Start with the [main synthesis](../../19-defradb-language-design.md). This direc
 - [Go/Rust capability inventory](capability-inventory.md): source-present features, execution evidence and the first component's exclusions.
 - [Independent adversarial review](adversarial-review.md): challenges to the recommendation and source-derived counterexamples.
 - [Five reproduced semantic defects](semantic-probes.md): exact-head CI binary, same-collection before/after-index controls, and archived scripts/raw observations in [semantic-probes/](semantic-probes/).
+- [Independent Float64 and pagination controls](independent-controls.md): sixth defect family, positive cursor/tied-key controls and a finite-list study model.
 - [Current Go helper controls](go-helper-probes.md): six executed cases from the original Go comparison/array helpers, with the temporary test overlay and command receipt.
 - [Source identities](source-manifest.json): exact repositories and compatibility pins.
 - [Current upstream metric evidence](current-ci-metrics.json): exact-head artifact metadata, values and contamination qualifications.
