@@ -1,0 +1,39 @@
+#ifndef VIVE_NATIVE_TRANSACTION_H
+#define VIVE_NATIVE_TRANSACTION_H
+
+#include "runtime.h"
+#include <stdio.h>
+
+/* The checked protocol has one transaction holder and a single terminal
+   receipt. A lost acknowledgement leaves its application visible to reconcile. */
+static unsigned vive_txn_applied;
+static const char *vive_txn_receipt;
+
+static bool vive_txn_poll(void) {
+    return !vive_cancel;
+}
+
+static bool vive_txn_submit(void) {
+    if (vive_delivered) ++vive_txn_applied;
+    return vive_delivered && vive_ack;
+}
+
+static bool vive_txn_reconcile(void) {
+    return vive_txn_applied != 0;
+}
+
+static bool vive_txn_abandon(void) {
+    return true;
+}
+
+static void vive_txn_finish(bool applied) {
+    vive_txn_receipt = applied ? "finish" : "abort";
+}
+
+static void vive_transaction_report(void) {
+    printf(",\"transaction\":{\"applied\":%u,\"receipts\":[", vive_txn_applied);
+    if (vive_txn_receipt) printf("{\"id\":17,\"action\":\"%s\"}", vive_txn_receipt);
+    fputs("]}", stdout);
+}
+
+#endif

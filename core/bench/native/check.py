@@ -14,8 +14,8 @@ HERE = ROOT / "bench/native"
 EXAMPLES = ROOT / "examples"
 
 
-def run(command):
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+def run(command, timeout=None):
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(f"{command} failed\n{result.stderr}\n{result.stdout}")
     return result.stdout
@@ -65,6 +65,7 @@ class Case:
     words: dict[int, int]
     issued: dict[int, int]
     banks: tuple[int, ...] | None = None
+    libraries: dict | None = None
 
 
 def cases():
@@ -106,32 +107,81 @@ def cases():
     ]
 
 
+def library_cases():
+    channel = {"sent": [], "received": [], "discarded": []}
+    delivered = {"sent": [713], "received": [713], "discarded": []}
+    applied = {"applied": 1, "receipts": [{"id": 17, "action": "finish"}]}
+    aborted = {"applied": 0, "receipts": [{"id": 17, "action": "abort"}]}
+    txn = HERE / "transaction.vive"
+    relay = EXAMPLES / "relay.vive"
+    service = EXAMPLES / "service.vive"
+    return [
+        Case(HERE / "channel-query.vive", (), "ok", {}, {}),
+        Case(HERE / "channel-status.vive", (), "ok", {0: 91}, {}, libraries={"channel": channel}),
+        Case(HERE / "channel-discard.vive", (), "ok", {0: 20}, {}, libraries={
+            "channel": {"sent": [19], "received": [], "discarded": [19]}}),
+        Case(HERE / "channel-stream.vive", (), "ok", {0: 22, 1: 22}, {}, libraries={
+            "channel": {"sent": [11, 22], "received": [11, 22], "discarded": []}}),
+        Case(relay, (), "ok", {0: 713, 2: 713}, {1: 1}, libraries={"channel": delivered}),
+        Case(relay, ("--channel-io-error",), "err", {0: 713, 2: 0}, {1: 1},
+             libraries={"channel": channel}),
+        Case(HERE / "publication.vive", (), "ok", {0: 7}, {}, libraries={"publication": 18446744073709551617}),
+        Case(txn, (), "ok", {0: 0, 1: 0}, {}, libraries={"transaction": applied}),
+        Case(txn, ("--lost-ack",), "ok", {0: 1, 1: 0}, {}, libraries={"transaction": applied}),
+        Case(txn, ("--undelivered",), "err", {0: 1, 1: 0}, {}, libraries={"transaction": aborted}),
+        Case(txn, ("--lost-ack", "--cancel"), "ok", {0: 1, 1: 1}, {}, libraries={"transaction": applied}),
+        Case(service, (), "ok", {0: 713, 1: 713}, {2: 1}, libraries={
+            "channel": delivered, "publication": 29, "transaction": applied}),
+        Case(service, ("--lost-ack",), "ok", {0: 713, 1: 713}, {2: 1}, libraries={
+            "channel": delivered, "publication": 29, "transaction": applied}),
+        Case(service, ("--cancel",), "err", {0: 713, 1: 713}, {2: 1}, libraries={
+            "channel": delivered, "publication": 29, "transaction": aborted}),
+        Case(service, ("--allocation-fails",), "err", {0: 713, 1: 713}, {}, libraries={
+            "channel": delivered, "publication": 29, "transaction": aborted}),
+    ]
+
+
 def verify(case, native, reference):
     if native != reference:
         raise AssertionError(f"{case}: native {native} disagrees with machine {reference}")
     assert native["status"] == case.status, case
+    libraries = {k: v for k, v in native.items() if k not in {"status", "rows"}}
+    assert libraries == (case.libraries or {}), (case, libraries)
     rows = native["rows"]
     for slot, expected in case.words.items():
         assert rows[slot]["word"] == expected, (case, slot, rows[slot], expected)
     assert tuple(row["bank"] for row in rows) == (case.banks or tuple(range(len(rows)))), case
     issued = {row["bank"]: row["next"] for row in rows if row["next"]}
     assert issued == case.issued, (case, issued)
-    for row in rows:
+    for slot, row in enumerate(rows):
         assert row["receipts"] == list(reversed(range(row["next"]))), (case, row)
         assert row["saved"] == [], (case, row)
         if case.status == "err":
-            assert row["word"] is None, (case, row)
+            assert row["word"] == case.words.get(slot), (case, row)
+
+
+def check_rejections(backend, work):
+    missing = work / "missing-import.vive"
+    missing.write_text((HERE / "channel-query.vive").read_text().removeprefix("import channel"))
+    unowned = work / "unowned-end.vive"
+    unowned.write_text("import channel\nproc main in - ok - err -\n  channel.close-tx\n  return ok\nend\n")
+    live = work / "live-on-exit.vive"
+    live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
+    sources = [EXAMPLES / (name + ".vive") for name in (
+        "double-release", "owner-result", "relay-overwrite", "service-retry")]
+    for source in sources + [missing, unowned, live]:
+        result = subprocess.run([backend, source], cwd=ROOT, capture_output=True, timeout=10)
+        assert result.returncode == 1 and not result.stdout, source
+    return len(sources) + 3
 
 
 def main():
     run(["lake", "build", "nativeC"])
     backend = ROOT / ".lake/build/bin/nativeC"
     compiler = os.environ.get("CC") or shutil.which("clang", path=os.defpath) or "clang"
-    corpus = cases()
-    for source in ["double-release.vive", "owner-result.vive"]:
-        rejected = subprocess.run([backend, EXAMPLES / source], cwd=ROOT, capture_output=True)
-        assert rejected.returncode == 1 and not rejected.stdout, source
+    corpus = cases() + library_cases()
     with tempfile.TemporaryDirectory(prefix="vive-native-") as tmp:
+        rejected = check_rejections(backend, Path(tmp))
         programs = {}
         for source in sorted({case.source for case in corpus}):
             c_file = Path(tmp) / f"{source.stem}.c"
@@ -141,11 +191,11 @@ def main():
                  f"-I{HERE}", c_file, HERE / "runtime.c", "-o", exe])
             programs[source] = exe
         for case in corpus:
-            native = json.loads(run([programs[case.source], *case.args]))
-            reference = json.loads(run([backend, "reference", case.source, *case.args]))
+            native = json.loads(run([programs[case.source], *case.args], timeout=10))
+            reference = json.loads(run([backend, "reference", case.source, *case.args], timeout=10))
             verify(case, native, reference)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
-          "two invalid sources were rejected.")
+          f"{rejected} invalid sources were rejected.")
 
 
 if __name__ == "__main__":

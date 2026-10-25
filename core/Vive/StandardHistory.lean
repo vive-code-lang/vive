@@ -193,7 +193,7 @@ private theorem dispatch_births {i : Instr Op Cut}
     simp [rows,heapTree,System.allRows,instrBirth,split_rows parts]
   | jump | ret | tail | branch => cases h; simp [rows,heapTree,System.allRows,instrBirth]
 
-private theorem result_rows {s : Machine Local Cut} (h : s.result? = some (b,x)) : rows s = x.1.1 := by
+theorem result_rows {s : Machine Local Cut} (h : s.result? = some (b,x)) : rows s = x.1.1 := by
   cases s <;> simp [Machine.result?] at h
   rw [← h.2]
   rfl
@@ -253,7 +253,7 @@ private theorem step_births (ran : step (Standard.runtime cap tk) p turn s g = s
       · simpa [stepBirth,ready,dir,rows,heapTree,System.allRows] using prepend_frame (ir one) (rows l)
       · simpa [stepBirth,ready,dir,rows,heapTree,System.allRows] using append_frame (il one) (rows r)
 
-private theorem run_births (hr : run (Standard.runtime cap tk) p s g ts = some (t,h)) :
+theorem run_births (hr : run (Standard.runtime cap tk) p s g ts = some (t,h)) :
     (System.born (rows t)).Perm (System.born (rows s) ++ history cap tk p s g ts) := by
   induction ts generalizing s g with
   | nil => cases hr; simp [history]

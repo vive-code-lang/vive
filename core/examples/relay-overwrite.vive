@@ -1,11 +1,11 @@
-language channel
+import channel
 # Receiving into the live buffer would overwrite its only owner.
 proc receive in buffer:owner @rx ok - err -
-  recv-word buffer else failed
-  close-rx
+  channel.recv buffer else failed
+  channel.close-rx
   return ok
 failed:
   release buffer
-  close-rx
+  channel.close-rx
   return err
 end

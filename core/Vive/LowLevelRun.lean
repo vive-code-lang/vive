@@ -1,0 +1,97 @@
+import Vive.LowLevel
+import Lean.Data.Json
+
+/-! One reference interpreter and observation format for the low-level CLI and
+the native differential runner. The source checker does not depend on these
+host choices. -/
+namespace Vive.LowLevel
+
+open Language
+open Standard (Cut Local Event Shared)
+open Lean (Json toJson)
+
+structure RunOptions where
+  allocation : Bool := true
+  branch : Bool := true
+  deny : Option (Nat × Nat) := none
+  channelIO : Bool := true
+  cancel : Bool := false
+  deliver : Bool := true
+  ack : Bool := true
+
+def RunOptions.parse (cfg : RunOptions) : List String → Frontend.Result RunOptions
+  | [] => return cfg
+  | "--allocation-fails" :: rest => parse {cfg with allocation := false} rest
+  | "--branch-false" :: rest => parse {cfg with branch := false} rest
+  | "--cancel" :: rest => parse {cfg with cancel := true} rest
+  | "--undelivered" :: rest => parse {cfg with deliver := false} rest
+  | "--lost-ack" :: rest => parse {cfg with ack := false} rest
+  | "--channel-io-error" :: rest => parse {cfg with channelIO := false} rest
+  | "--deny" :: bank :: epoch :: rest => do
+    if cfg.deny.isSome then throw "--deny may only be supplied once"
+    let some b := bank.toNat? | throw "expected bank number"
+    let some n := epoch.toNat? | throw "expected epoch number"
+    unless b < 2^64 && n < 2^64 do throw "bank or epoch exceeds a word"
+    parse {cfg with deny := some (b,n)} rest
+  | flag :: _ => throw s!"invalid run option '{flag}'"
+
+/-- Locate the instruction this scheduler turn will execute. Allocation failure
+depends on its bank and epoch, even when nested inside a fork. -/
+private def activeAt : Machine Local Cut → List Bool → Option (Nat × Nat × Local)
+  | .active f pc x, _ => some (f,pc,x)
+  | .calling _ _ _ _ _ child, path => activeAt child path
+  | .joining _ _ _ _ l r, side :: path => activeAt (if side then l else r) path
+  | _, _ => none
+
+private def turn (p : StandardFrontend.Checked) (cfg : RunOptions)
+    (tick : Nat) (m : Machine Local Cut) : Turn Event := Id.run do
+  let path := LinkFrontend.choose tick m
+  let denied := do
+    let (f, pc, x) ← activeAt m path
+    let .prim (.inl (.system (.allocate dst length))) _ _ ← fetch p.image f pc | none
+    let row ← x.1.1[dst]?
+    let count ← length.eval x.1.1
+    return count.toNat > (2^64 - 1) / 8 || row.next ≥ 2^64 - 1 ||
+      cfg.deny == some (row.bank, row.next)
+  return ⟨path, cfg.branch, (cfg.allocation && !denied.getD false, cfg.channelIO), 1,
+    ⟨some ⟨cfg.deliver, cfg.ack⟩, cfg.cancel⟩⟩
+
+private def rowJson (row : System.Row) : Json :=
+  let value := match row.val with | .word w => toJson w.toNat | _ => Json.null
+  Json.mkObj [("bank", toJson row.bank), ("next", toJson row.next), ("word", value),
+    ("receipts", toJson row.receipts), ("saved", toJson (row.saved.map UInt64.toNat))]
+
+private def receiptJson (r : Resource.Receipt) : Json :=
+  let action := match r.action with | .abort => "abort" | .finish => "finish" | .dispose => "dispose"
+  Json.mkObj [("id", toJson r.id), ("action", toJson action)]
+
+private def observe (a : Grants) (ok : Bool) (x : Local) (g : Shared 3) : Json := Id.run do
+  let mut fields := [("status", toJson (if ok then "ok" else "err")),
+    ("rows", toJson (x.1.1.map rowJson))]
+  if a.ends.tx || a.ends.rx then
+    let values := fun (xs : List Protocol.Value) => toJson (xs.map (UInt64.toNat ∘ Protocol.Value.bits))
+    let fifo := g.1.2
+    fields := ("channel", Json.mkObj [("sent", values fifo.sent), ("received", values fifo.received),
+      ("discarded", values fifo.discarded)]) :: fields
+  if a.publication then
+    fields := ("publication", toJson (x.2.1.map AtomicLibrary.Local.value)) :: fields
+  if a.transaction then
+    let txn := g.2.2
+    fields := ("transaction", Json.mkObj [("applied", toJson txn.applied),
+      ("receipts", toJson (txn.receipts.map receiptJson))]) :: fields
+  return Json.mkObj fields
+
+private def execute (p : StandardFrontend.Checked) (e : Executable p) (cfg : RunOptions) :
+    Nat → Nat → Machine Local Cut → Shared 3 → Frontend.Result String
+  | _, _, .returned ok x, g => return (observe e.grants ok x g).compress
+  | 0, tick, _, _ => throw s!"execution has not returned after {tick} steps"
+  | fuel+1, tick, m, g => do
+    let some (next,h) := step (Standard.runtime 1 Standard.ticket) p.image (turn p cfg tick m) m g
+      | throw "low-level reference machine faulted"
+    execute p e cfg fuel (tick+1) next h
+
+def runProgram (p : StandardFrontend.Checked) (cfg : RunOptions := {}) : Frontend.Result String := do
+  let e ← checkExecutable p
+  execute p e cfg 100000 0 (.active e.mainId 0 (e.initial 17)) e.shared
+
+end Vive.LowLevel

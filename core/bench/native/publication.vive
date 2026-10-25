@@ -1,0 +1,27 @@
+import publication
+
+proc main in count @pub:root ok count:word @pub:observed err count:word @pub:observed
+  set count 0
+  fork write read with count @pub:split -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc write in count:word @pub:writer ok count:word @pub:writer err count:word @pub:writer
+  publication.publish 18446744073709551617 -> increment exhausted
+increment:
+  add count count 1
+  publication.publish 42 -> increment exhausted
+exhausted:
+  return ok
+end
+
+proc read in @pub:reader ok @pub:observed err @pub:observed
+poll:
+  publication.acquire -> granted poll
+granted:
+  publication.read
+  return ok
+end

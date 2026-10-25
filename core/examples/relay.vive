@@ -1,4 +1,4 @@
-language channel
+import channel
 # The host grants both ends of one empty queue to main.
 proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err packet:word scratch:word
   set packet 713
@@ -14,26 +14,26 @@ joined_failed:
   release buffer
   return err
 open_failed:
-  close-tx
-  close-rx
+  channel.close-tx
+  channel.close-rx
   return err
 end
 
 proc send in packet:word @tx ok packet:word err packet:word
-  send-word packet else failed
-  close-tx
+  channel.send packet else failed
+  channel.close-tx
   return ok
 failed:
-  close-tx
+  channel.close-tx
   return err
 end
 
 proc receive in buffer:owner scratch:word @rx ok buffer:owner scratch:word err buffer:owner scratch:word
-  recv-word scratch else failed
+  channel.recv scratch else failed
   store buffer 0 scratch else failed
-  close-rx
+  channel.close-rx
   return ok
 failed:
-  close-rx
+  channel.close-rx
   return err
 end

@@ -12,6 +12,7 @@ struct vive_node {
 };
 
 bool vive_branch = true;
+bool vive_cancel, vive_ack = true, vive_delivered = true, vive_channel_io_ok = true;
 static bool fail_allocations;
 static bool deny_enabled;
 static uint64_t deny_bank, deny_epoch;
@@ -28,11 +29,19 @@ static bool decimal(const char *text, uint64_t *out) {
 
 bool vive_config(int argc, char **argv) {
     vive_branch = true;
+    vive_cancel = false;
+    vive_ack = true;
+    vive_delivered = true;
+    vive_channel_io_ok = true;
     fail_allocations = false;
     deny_enabled = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--allocation-fails")) fail_allocations = true;
         else if (!strcmp(argv[i], "--branch-false")) vive_branch = false;
+        else if (!strcmp(argv[i], "--cancel")) vive_cancel = true;
+        else if (!strcmp(argv[i], "--lost-ack")) vive_ack = false;
+        else if (!strcmp(argv[i], "--undelivered")) vive_delivered = false;
+        else if (!strcmp(argv[i], "--channel-io-error")) vive_channel_io_ok = false;
         else if (!strcmp(argv[i], "--deny") && !deny_enabled && argc - i >= 3) {
             if (!decimal(argv[i + 1], &deny_bank) || !decimal(argv[i + 2], &deny_epoch))
                 return false;
@@ -109,16 +118,20 @@ static void *work(void *arg) {
     return NULL;
 }
 
+void vive_parallel(void *(*run)(void *), void *left, void *right) {
+    pthread_t thread;
+    // A sibling can be the only thread able to complete a blocked library call.
+    if (pthread_create(&thread, NULL, run, right)) _Exit(70);
+    run(left);
+    if (pthread_join(thread, NULL)) _Exit(70);
+}
+
 bool vive_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
              struct vive_row *all, size_t cut) {
+    struct worker caller = {left, all, false};
     struct worker sibling = {right, cut ? all + cut : all, false};
-    pthread_t thread;
-    bool parallel = !pthread_create(&thread, NULL, work, &sibling);
-    bool ok = left(all);
-    if (parallel) {
-        if (pthread_join(thread, NULL)) _Exit(70);
-    } else work(&sibling);
-    return ok && sibling.result;
+    vive_parallel(work, &caller, &sibling);
+    return caller.result && sibling.result;
 }
 
 static void print_stack(const struct vive_node *node) {
@@ -131,7 +144,7 @@ static void print_stack(const struct vive_node *node) {
     putchar(']');
 }
 
-void vive_report(bool success, struct vive_row *rows, size_t count, const unsigned char *word_slots) {
+void vive_report_rows(bool success, struct vive_row *rows, size_t count, const unsigned char *word_slots) {
     printf("{\"status\":\"%s\",\"rows\":[", success ? "ok" : "err");
     for (size_t i = 0; i < count; i++) {
         struct vive_row *row = &rows[i];
@@ -147,5 +160,10 @@ void vive_report(bool success, struct vive_row *rows, size_t count, const unsign
         discard(&row->receipts);
         vive_forget_saved(row);
     }
-    puts("]}");
+    putchar(']');
+}
+
+void vive_report(bool success, struct vive_row *rows, size_t count, const unsigned char *word_slots) {
+    vive_report_rows(success, rows, count, word_slots);
+    puts("}");
 }

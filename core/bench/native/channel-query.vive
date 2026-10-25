@@ -1,0 +1,10 @@
+import channel
+
+# Reading local channel status neither owns an endpoint nor opens one.
+proc main in - ok - err -
+  channel.peer-closed -> closed open
+closed:
+  return err
+open:
+  return ok
+end

@@ -30,8 +30,23 @@ structure Procedure where
   body : Array Line := #[]
   deriving Inhabited, Repr
 
+inductive Library where
+  | channel | publication | transaction
+  deriving DecidableEq, Repr
+
+def Library.name : Library → String
+  | .channel => "channel" | .publication => "publication" | .transaction => "transaction"
+
+def Library.resolve (name : String) : Result Library :=
+  match name with
+  | "channel" => .ok .channel | "publication" => .ok .publication | "transaction" => .ok .transaction
+  | _ => .error s!"unknown library '{name}'"
+
+def Library.requireImport (lib : Library) (imports : List Library) : Result Unit :=
+  if imports.contains lib then .ok () else .error s!"'{lib.name}' requires 'import {lib.name}'"
+
 structure Document where
-  language : String := "system"
+  imports : List Library := []
   procs : Array Procedure := #[]
   deriving Inhabited, Repr
 
@@ -60,12 +75,9 @@ private def addStatement (p : Procedure) (ln : Line) : Result Procedure := do
   return { p with body := p.body.push ln }
 
 def parse (source : String) : Result Document := do
-  let (language, statements) := match lines source with
-    | ⟨_, ["language", lang]⟩ :: rest => (lang, rest)
-    | rest => ("system", rest)
-  let mut program : Document := { language }
+  let mut program : Document := {}
   let mut current : Option Procedure := none
-  for ln in statements do
+  for ln in lines source do
     if let some p := current then
       if ln.words == ["end"] then
         if p.body.isEmpty then problem ln s!"empty procedure {p.name}"
@@ -77,11 +89,14 @@ def parse (source : String) : Result Document := do
         current := some (← addStatement p ln)
     else
       match ln.words with
+      | ["import", name] =>
+        let lib ← (Library.resolve name).mapError (fun e => s!"line {ln.number}: {e}")
+        program := { program with imports := lib :: program.imports }
       | "proc" :: rawName :: sig =>
         let name ← (identifier rawName).mapError (fun e => s!"line {ln.number}: {e}")
         if program.procs.any (·.name == name) then problem ln s!"duplicate procedure '{name}'"
         current := some { header := ln, name, signature := sig }
-      | _ => problem ln "expected procedure declaration"
+      | _ => problem ln "expected 'import <library>' or a procedure declaration"
   if let some p := current then problem p.header s!"procedure '{p.name}' has no 'end'"
   if program.procs.isEmpty then throw "no procedures"
   return program
@@ -242,19 +257,15 @@ def systemSignature (names : SignatureNames) : Result (Signature System.Ctx) := 
   let err ← exitContext locals names.failure
   return ⟨locals, inputs.map Prod.snd, (ok, err)⟩
 
-/-- Primitive packages supply the operations and frame syntax. Procedures,
-    names, control flow, inference, and acceptance stay shared. -/
-structure Dialect (T Op Cut : Type) where
-  name : String
+/-- The resolver supplies primitive names and frame syntax to the shared
+    procedure elaborator. -/
+structure Resolver (T Op Cut : Type) where
   rules : Language.Rules T Op Cut
   signature : SignatureNames → Result (Signature T)
   primitive : List String → List String → Result Op
   cut : List String → List String → Result Cut
 
-def systemDialect : Dialect System.Ctx System.Op Nat :=
-  ⟨"system", System.rules, systemSignature, systemPrimitive, systemCut⟩
-
-private def instruction (d : Dialect T Op Cut) (procs locals : List String)
+private def instruction (d : Resolver T Op Cut) (procs locals : List String)
     (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
   let callee := fun n => nameIndex "procedure" n procs
   match ln.words with
@@ -272,10 +283,10 @@ private def instruction (d : Dialect T Op Cut) (procs locals : List String)
       return .fork (← d.cut locals args) (← callee left) (← callee right) t.yes t.no
     | _ => return .prim (← d.primitive locals t.args) t.yes t.no
 
-private def header (d : Dialect T Op Cut) (p : Procedure) : Result (Signature T) :=
+private def header (d : Resolver T Op Cut) (p : Procedure) : Result (Signature T) :=
   ((signatureNames p).bind d.signature).mapError fun e => s!"line {p.header.number}: {p.name}: {e}"
 
-private def dispatchTable [DecidableEq T] (d : Dialect T Op Cut) (names : List String)
+private def dispatchTable [DecidableEq T] (d : Resolver T Op Cut) (names : List String)
     (signatures : Array (Signature T)) (locals : List String) (p : Procedure)
     (start : Nat) (words : List String) : Result (List (Language.Instr Op Cut)) := do
   let (tag, targets, mode, invalid) ← match words with
@@ -310,7 +321,7 @@ private structure Located (T Op Cut : Type) where
 
 /-- Appended dispatch tables leave all user labels at their original positions.
     Every emitted arm retains the source call site for diagnostics. -/
-private def lowerProc [DecidableEq T] (d : Dialect T Op Cut) (names : List String)
+private def lowerProc [DecidableEq T] (d : Resolver T Op Cut) (names : List String)
     (signatures : Array (Signature T)) (sig : Signature T) (p : Procedure) :
     Result (Located T Op Cut) := do
   let mut code := #[]
@@ -365,8 +376,7 @@ structure Compiled (rules : Language.Rules T Op Cut) where
 
 /-- The parser resolves names and selects instructions. Inference returns an
     annotated graph only after the authoritative language checker accepts it. -/
-def compileWith [DecidableEq T] (d : Dialect T Op Cut) (doc : Document) : Result (Compiled d.rules) := do
-  unless doc.language == d.name do throw s!"expected language {d.name}, found {doc.language}"
+def elaborate [DecidableEq T] (d : Resolver T Op Cut) (doc : Document) : Result (Compiled d.rules) := do
   let names := doc.procs.toList.map Procedure.name
   let signatures ← doc.procs.mapM (header d)
   let located ← (doc.procs.zip signatures).mapM fun (p, sig) => lowerProc d names signatures sig p
@@ -380,9 +390,6 @@ def compileWith [DecidableEq T] (d : Dialect T Op Cut) (doc : Document) : Result
       Elaborate.infer_checked _ _ found, Elaborate.infer_erases _ _ found⟩
 
 abbrev Checked := Compiled System.rules
-
-def compile (source : String) : Result Checked := do
-  compileWith systemDialect (← parse source)
 
 /-- A library may return an owner. At the CLI boundary no caller exists to
     receive one, so either exit has to discharge or transfer every owner. -/

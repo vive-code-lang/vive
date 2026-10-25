@@ -11,11 +11,8 @@ deriving instance DecidableEq for Memory.Program, System.Arg, System.Bin, System
 private instance : DecidableEq (Language.Instr Standard.Op Standard.Cut) := inferInstance
 private instance : DecidableEq Standard.Ctx := inferInstance
 
-private def checked (src : String) := do
-  Frontend.compileWith StandardFrontend.dialect (← Frontend.parse src)
-
 private def matchesPilot (src : String) : Bool :=
-  match checked src with
+  match StandardFrontend.compile src with
   | .error _ => false
   | .ok p =>
     let expected := Standard.source 713
@@ -26,5 +23,6 @@ private def matchesPilot (src : String) : Bool :=
 #guard matchesPilot (include_str "service.vive")
 
 private def retry := include_str "service-retry.vive"
-#guard ! (checked retry).isOk
-#guard (checked (retry.replace "submit -> finish_applied abandon_attempt" "reconcile -> finish_applied abandon_attempt")).isOk
+#guard ! (StandardFrontend.compile retry).isOk
+#guard (StandardFrontend.compile (retry.replace "transaction.submit -> finish_applied abandon_attempt"
+  "transaction.reconcile -> finish_applied abandon_attempt")).isOk

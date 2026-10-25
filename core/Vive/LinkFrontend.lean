@@ -1,48 +1,45 @@
 import Vive.Frontend
 import Vive.LinkProgram
 
-/-! The channel dialect uses the standard procedure/label parser and inference
-pass. A `language channel` executable receives both ends of one empty one-word
-FIFO from the host. Both exits must release the endpoints and any heap owners.
+/-! Channel names and frame permissions extend the System slot syntax.
+The channel model below describes a host that supplies both FIFO ends.
 -/
 namespace Vive.LinkFrontend
 
 open Frontend
 open LinkProgram (Ctx Op Cut Local Shared Event)
 
-private def splitRights (words : List String) : Result (List String × Channel.Rights) := do
+private def splitRights (imports : List Library) (words : List String) : Result (List String × Channel.Rights) := do
   let (ends, slots) := words.partition (·.startsWith "@")
   for name in ends do
     unless name == "@tx" || name == "@rx" do throw s!"unknown channel endpoint '{name}'"
+  unless ends.isEmpty do Library.channel.requireImport imports
   unless ends.Nodup do throw "a channel endpoint is named twice"
   if slots.contains "-" && slots != ["-"] then throw "'-' cannot be mixed with slot names"
   return (if slots == ["-"] then [] else slots, ⟨ends.contains "@tx", ends.contains "@rx"⟩)
 
-private def signature (names : SignatureNames) : Result (Signature Ctx) := do
-  let (args, entry) ← splitRights names.entry
-  let (yes, success) ← splitRights names.success
-  let (no, failure) ← splitRights names.failure
+def signature (imports : List Library) (names : SignatureNames) : Result (Signature Ctx) := do
+  let (args, entry) ← splitRights imports names.entry
+  let (yes, success) ← splitRights imports names.success
+  let (no, failure) ← splitRights imports names.failure
   let sig ← systemSignature ⟨args,yes,no⟩
   return ⟨sig.locals, (sig.entry,entry), ((sig.exits.1,success),(sig.exits.2,failure))⟩
 
-private def cut (locals words : List String) : Result Cut := do
-  let (slots, ends) ← splitRights words
+def cut (imports : List Library) (locals words : List String) : Result Cut := do
+  let (slots, ends) ← splitRights imports words
   return (← systemCut locals (if slots.isEmpty then ["-"] else slots), ends)
 
-private def primitive (locals words : List String) : Result Op := do
+def channelPrimitive (locals words : List String) : Result Op := do
   let slot := fun name => nameIndex "slot" name locals
   match words with
-  | ["send-word", name] => return .sendWord true (← slot name)
-  | ["recv-word", name] => return .recvWord true (← slot name)
-  | ["try-send-word", name] => return .sendWord false (← slot name)
-  | ["try-recv-word", name] => return .recvWord false (← slot name)
+  | ["send", name] => return .sendWord true (← slot name)
+  | ["recv", name] => return .recvWord true (← slot name)
+  | ["try-send", name] => return .sendWord false (← slot name)
+  | ["try-recv", name] => return .recvWord false (← slot name)
   | ["close-tx"] => return .channel (.close .tx)
   | ["close-rx"] => return .channel (.close .rx)
   | ["peer-closed"] => return .channel .wasClosed
-  | _ => return .system (← systemPrimitive locals words)
-
-def dialect : Dialect Ctx Op Cut :=
-  ⟨"channel", LinkProgram.rules, signature, primitive, cut⟩
+  | _ => throw s!"unknown channel instruction or wrong operands: '{String.intercalate " " words}'"
 
 abbrev Checked := Compiled LinkProgram.rules
 

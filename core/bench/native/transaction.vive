@@ -1,0 +1,21 @@
+import transaction
+
+proc main in recoveries cancelled @txn:fresh ok recoveries:word cancelled:word @txn:settled err recoveries:word cancelled:word @txn:settled
+  set recoveries 0
+  set cancelled 0
+  transaction.submit -> finish recover
+recover:
+  add recoveries recoveries 1
+  transaction.poll-cancel -> reconcile interrupted
+interrupted:
+  set cancelled 1
+reconcile:
+  transaction.reconcile -> finish cancel
+finish:
+  transaction.finish-applied
+  return ok
+cancel:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+end

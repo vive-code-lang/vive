@@ -1,0 +1,152 @@
+#ifndef VIVE_NATIVE_CHANNEL_H
+#define VIVE_NATIVE_CHANNEL_H
+
+#include "runtime.h"
+#include <inttypes.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+// One host-owned FIFO. The parked sender and receiver share its mutex.
+static pthread_mutex_t vive_channel_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t vive_channel_changed = PTHREAD_COND_INITIALIZER;
+static struct {
+    bool tx, rx, full;
+    uint64_t pending;
+    // Conformance observations: receives are a prefix of successful sends.
+    uint64_t *sent;
+    size_t count, capacity, received;
+} vive_queue;
+
+struct vive_channel_observation {
+    bool peer_closed, has_last;
+    uint64_t last;
+};
+static _Thread_local struct vive_channel_observation vive_channel_local;
+
+static void vive_channel_init(bool tx, bool rx) {
+    vive_queue.tx = tx;
+    vive_queue.rx = rx;
+}
+
+static void vive_channel_record(uint64_t value) {
+    if (vive_queue.count == vive_queue.capacity) {
+        if (vive_queue.capacity > SIZE_MAX / sizeof *vive_queue.sent / 2) _Exit(70);
+        size_t capacity = vive_queue.capacity ? 2 * vive_queue.capacity : 8;
+        uint64_t *sent = realloc(vive_queue.sent, capacity * sizeof *sent);
+        if (!sent) _Exit(70);
+        vive_queue.sent = sent;
+        vive_queue.capacity = capacity;
+    }
+    vive_queue.sent[vive_queue.count++] = value;
+}
+
+static bool vive_channel_send(bool blocking, uint64_t value) {
+    pthread_mutex_lock(&vive_channel_lock);
+    while (blocking && vive_channel_io_ok && vive_queue.rx && vive_queue.full)
+        pthread_cond_wait(&vive_channel_changed, &vive_channel_lock);
+    bool ok = vive_queue.rx && vive_channel_io_ok && !vive_queue.full;
+    vive_channel_local.peer_closed = !vive_queue.rx;
+    if (ok) {
+        vive_channel_record(value);
+        vive_queue.pending = value;
+        vive_queue.full = true;
+        pthread_cond_broadcast(&vive_channel_changed);
+    }
+    pthread_mutex_unlock(&vive_channel_lock);
+    return ok;
+}
+
+static bool vive_channel_recv(bool blocking, uint64_t *out) {
+    pthread_mutex_lock(&vive_channel_lock);
+    while (blocking && vive_channel_io_ok && vive_queue.tx && !vive_queue.full)
+        pthread_cond_wait(&vive_channel_changed, &vive_channel_lock);
+    bool ok = vive_channel_io_ok && vive_queue.full;
+    vive_channel_local.peer_closed = vive_channel_io_ok && !vive_queue.full && !vive_queue.tx;
+    if (ok) {
+        vive_channel_local.has_last = true;
+        vive_channel_local.last = vive_queue.pending;
+        if (out) *out = vive_queue.pending;
+        vive_queue.received++;
+        vive_queue.full = false;
+        pthread_cond_broadcast(&vive_channel_changed);
+    }
+    pthread_mutex_unlock(&vive_channel_lock);
+    return ok;
+}
+
+static void vive_channel_close(bool tx) {
+    pthread_mutex_lock(&vive_channel_lock);
+    if (tx) {
+        vive_queue.tx = false;
+    } else {
+        vive_queue.rx = false;
+        vive_queue.full = false;
+    }
+    vive_channel_local.peer_closed = false;
+    pthread_cond_broadcast(&vive_channel_changed);
+    pthread_mutex_unlock(&vive_channel_lock);
+}
+
+static bool vive_channel_peer_closed(void) {
+    return vive_channel_local.peer_closed;
+}
+
+static bool vive_channel_matches(uint64_t word) {
+    return vive_channel_local.has_last && vive_channel_local.last == word;
+}
+
+// Channel.runtime.join keeps the right local observation. In a call the
+// right part is the suspended frame; in a fork it is the returning sibling.
+static bool vive_channel_call(bool (*fn)(struct vive_row *), struct vive_row *rows) {
+    struct vive_channel_observation saved = vive_channel_local;
+    bool ok = fn(rows);
+    vive_channel_local = saved;
+    return ok;
+}
+
+struct vive_channel_worker {
+    bool (*fn)(struct vive_row *);
+    struct vive_row *rows;
+    struct vive_channel_observation observation;
+    bool ok;
+};
+
+static void *vive_channel_work(void *arg) {
+    struct vive_channel_worker *w = arg;
+    vive_channel_local = w->observation;
+    w->ok = w->fn(w->rows);
+    w->observation = vive_channel_local;
+    return NULL;
+}
+
+static bool vive_channel_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
+                              struct vive_row *rows, size_t cut) {
+    struct vive_channel_worker caller = {left, rows, vive_channel_local, false};
+    struct vive_channel_worker sibling = {right, cut ? rows + cut : rows, vive_channel_local, false};
+    vive_parallel(vive_channel_work, &caller, &sibling);
+    vive_channel_local = sibling.observation;
+    return caller.ok && sibling.ok;
+}
+
+static void vive_channel_words(size_t start, size_t end) {
+    putchar('[');
+    for (size_t i = start; i < end; ++i) {
+        if (i != start) putchar(',');
+        printf("%" PRIu64, vive_queue.sent[i]);
+    }
+    putchar(']');
+}
+
+static void vive_channel_report(void) {
+    fputs(",\"channel\":{\"sent\":", stdout);
+    vive_channel_words(0, vive_queue.count);
+    fputs(",\"received\":", stdout);
+    vive_channel_words(0, vive_queue.received);
+    fputs(",\"discarded\":", stdout);
+    vive_channel_words(vive_queue.received, vive_queue.rx ? vive_queue.received : vive_queue.count);
+    putchar('}');
+    free(vive_queue.sent);
+}
+
+#endif

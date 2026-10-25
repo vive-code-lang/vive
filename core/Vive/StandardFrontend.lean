@@ -1,32 +1,30 @@
 import Vive.Standard
 import Vive.LinkFrontend
 
-/-! The Standard dialect shares the channel dialect's registers, FIFO syntax,
-name resolution, calls, forks and inference. Its host grants one publication root
-and one fresh transaction. A complete service observes its publication and settles
-the transaction on both exits. -/
+/-! Every source program elaborates against the same linked rules. Imports
+resolve library names; procedure signatures describe the capabilities held. -/
 namespace Vive.StandardFrontend
 
 open Vive.Language
 open Vive.Frontend
 open Vive.Standard (Ctx Op Cut Local Event)
 
-private def markers (words : List String) : Result (List String × Option String × Option String) := do
-  let extract := fun marker (ws : List String) => do
+private def markers (imports : List Library) (words : List String) : Result (List String × Option String × Option String) := do
+  let extract := fun (lib : Library) marker (ws : List String) => do
     let (marked,rest) := ws.partition (·.startsWith marker)
     match marked with
     | [] => pure (rest, none)
-    | [one] => pure (rest, some (one.drop marker.length))
+    | [one] => lib.requireImport imports; pure (rest, some (one.drop marker.length))
     | _ => throw s!"duplicate '{marker}' capability"
-  let (ws,pub) ← extract "@pub:" words
-  let (rest,txn) ← extract "@txn:" ws
+  let (ws,pub) ← extract .publication "@pub:" words
+  let (rest,txn) ← extract .transaction "@txn:" ws
   return (if rest.isEmpty then ["-"] else rest, pub, txn)
 
 private def named (category : String) (cases : List (String × α)) (s : String) : Result α :=
   (cases.lookup s).elim (.error s!"unknown {category} '{s}'") .ok
 
-private def signaturePart (words : List String) := do
-  let (rest, a, p) ← markers words
+private def signaturePart (imports : List Library) (words : List String) := do
+  let (rest, a, p) ← markers imports words
   let a ← a.mapM <| named "publication state" [
     ("root",AtomicLibrary.Ty.root),("writer",.writer),("reader",.reader),("granted",.granted),("observed",.observed)]
   let p ← p.mapM <| named "transaction state" [
@@ -34,37 +32,53 @@ private def signaturePart (words : List String) := do
     ("abandoned",.live .abandoned),("empty",.empty),("settled",.settled)]
   return (rest,a,p)
 
-private def signature (s : SignatureNames) : Result (Signature Ctx) := do
-  let (inputs,a,p) ← signaturePart s.entry
-  let (outputs,yesA,yesP) ← signaturePart s.success
-  let (errors,noA,noP) ← signaturePart s.failure
-  let base ← LinkFrontend.dialect.signature ⟨inputs,outputs,errors⟩
+private def signature (imports : List Library) (s : SignatureNames) : Result (Signature Ctx) := do
+  let (inputs,a,p) ← signaturePart imports s.entry
+  let (outputs,yesA,yesP) ← signaturePart imports s.success
+  let (errors,noA,noP) ← signaturePart imports s.failure
+  let base ← LinkFrontend.signature imports ⟨inputs,outputs,errors⟩
   return ⟨base.locals,(base.entry,a,p),((base.exits.1,yesA,yesP),(base.exits.2,noA,noP))⟩
 
 private def frameCut (choice : Option String) : Result (Frame.Cut Unit) :=
   named "capability cut" [("left",.left),("right",.right),("split",.inner ())] (choice.getD "left")
 
-private def cut (locals words : List String) : Result Cut := do
-  let (rest,a,p) ← markers words
-  return (← LinkFrontend.dialect.cut locals rest, ← frameCut a, ← frameCut p)
+private def cut (imports : List Library) (locals words : List String) : Result Cut := do
+  let (rest,a,p) ← markers imports words
+  return (← LinkFrontend.cut imports locals rest, ← frameCut a, ← frameCut p)
 
-private def primitive (locals : List String) : List String → Result Op
-  | ["publish", n] => do
+private def libraryPrimitive (lib : Library) (locals words : List String) : Result Op := do
+  match lib, words with
+  | .channel, _ => return .inl (← LinkFrontend.channelPrimitive locals words)
+  | .publication, ["publish", n] =>
     let some value := n.toNat? | throw "publication payload must be a natural literal"
     return .inr (.inl (.publish value))
-  | ["acquire-publication"] => return .inr (.inl .poll)
-  | ["read-published"] => return .inr (.inl .read)
-  | ["poll-cancel"] => return .inr (.inr .poll)
-  | ["submit"] => return .inr (.inr (.invoke .submit))
-  | ["reconcile"] => return .inr (.inr (.invoke .reconcile))
-  | ["abandon"] => return .inr (.inr (.invoke .abandon))
-  | ["finish-applied"] => return .inr (.inr (.finish .applied))
-  | ["finish-unapplied"] => return .inr (.inr (.finish .unapplied))
-  | other => return .inl (← LinkFrontend.dialect.primitive locals other)
+  | .publication, ["acquire"] => return .inr (.inl .poll)
+  | .publication, ["read"] => return .inr (.inl .read)
+  | .transaction, ["poll-cancel"] => return .inr (.inr .poll)
+  | .transaction, ["submit"] => return .inr (.inr (.invoke .submit))
+  | .transaction, ["reconcile"] => return .inr (.inr (.invoke .reconcile))
+  | .transaction, ["abandon"] => return .inr (.inr (.invoke .abandon))
+  | .transaction, ["finish-applied"] => return .inr (.inr (.finish .applied))
+  | .transaction, ["finish-unapplied"] => return .inr (.inr (.finish .unapplied))
+  | _, _ => throw s!"unknown {lib.name} instruction or wrong operands: '{String.intercalate " " words}'"
 
-def dialect : Dialect Ctx Op Cut := ⟨"standard", Standard.rules, signature, primitive, cut⟩
+private def primitive (imports : List Library) (locals words : List String) : Result Op := do
+  let name :: args := words | throw "expected an instruction"
+  match name.splitOn "." with
+  | [_] => return .inl (.system (← systemPrimitive locals words))
+  | [ns, op] =>
+    let lib ← Library.resolve ns
+    lib.requireImport imports
+    libraryPrimitive lib locals (op :: args)
+  | _ => throw s!"invalid instruction name '{name}'"
 
 abbrev Checked := Compiled Standard.rules
+
+def compile (source : String) : Frontend.Result Checked := do
+  let doc ← Frontend.parse source
+  let resolve : Resolver Ctx Op Cut :=
+    ⟨Standard.rules, signature doc.imports, primitive doc.imports, cut doc.imports⟩
+  elaborate resolve doc
 
 private def entryCtx (n : Nat) : Ctx :=
   ((List.replicate n .vacant, .both), some .root, some (.live .fresh))

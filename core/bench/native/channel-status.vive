@@ -1,0 +1,38 @@
+import channel
+
+# The receiver starts closed. Calls restore the saved frame's status;
+# a fork joins with the right child's status, in either scheduling order.
+proc main in value @tx ok value:word err value:word
+  set value 91
+  call send with value @tx -> after_call failed
+after_call:
+  channel.peer-closed -> failed first
+first:
+  fork send idle with value @tx -> after_left failed
+after_left:
+  channel.peer-closed -> failed second
+second:
+  fork idle send with - -> after_right failed
+after_right:
+  channel.peer-closed -> done failed
+done:
+  channel.close-tx
+  return ok
+failed:
+  channel.close-tx
+  return err
+end
+
+proc send in value:word @tx ok value:word @tx err value:word @tx
+  channel.send value -> failed closed
+closed:
+  channel.peer-closed -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc idle in - ok - err -
+  return ok
+end
