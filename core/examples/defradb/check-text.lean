@@ -10,6 +10,7 @@ namespace Vive.TxnCursor.TextExamples
 private def client := include_str "transaction.vive"
 private def retry := include_str "transaction-retry.vive"
 private def dropped := include_str "transaction-drop-pending.vive"
+private def pendingCancel := include_str "transaction-pending-cancel.vive"
 
 private def executable (source : String) : Bool :=
   match StandardFrontend.compile source with
@@ -18,6 +19,7 @@ private def executable (source : String) : Bool :=
 
 -- No channel endpoints or publication capability are needed by this client.
 #guard executable client
+#guard executable pendingCancel
 #guard ! (StandardFrontend.compile (client.replace "import transaction" "")).isOk
 
 #guard ! (StandardFrontend.compile retry).isOk

@@ -21,6 +21,15 @@ textual clients and their repaired positive controls. These text files exercise
 the existing settlement adapter; cursor operations remain in the source-IR
 fixture above.
 
+`transaction-pending-cancel.vive` submits before polling for cancellation. With
+the native backend's ready in-process adapter, `--lost-ack --cancel` must return
+`err` while reporting one application and a `finish` receipt. With
+`--undelivered --cancel`, it must return `err`, zero applications, and an `abort`
+receipt. The ordinary client covers success, lost acknowledgment, undelivered
+submission, and cancellation before submission. These six generated-C cases
+were run against the unified backend during integration. Unanswered waits are
+covered by the reference fixture, not this ready native adapter.
+
 The compiler and library have separate responsibilities:
 
 | Compiler | Library |
