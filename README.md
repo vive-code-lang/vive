@@ -9,6 +9,8 @@ A language design lab for agent-assisted systems. The goal is lower total effort
 
 **Research release 0.1.** The full language is a provisional specification. This repository includes an executable arithmetic compiler experiment, resource-path checker, controlled fault tests, and a local research atlas. A production compiler and DefraDB port remain future work.
 
+**Design review 0.2:** [start from first principles](docs/vive/17-first-principles.md). The prototype's `i64` syntax is a control. The next candidate separates semantic numeric domains from physical storage, infers routine local types, and evaluates compact text and structured agent edits using whole-task correctness, tokens, compile latency and complete deployment cost. Final syntax and defaults await those experiments.
+
 [Specification](docs/vive/06-language-specification.md) - [100-language audit](docs/vive/02-language-audit.md) - [Smaller binaries](docs/vive/14-size-optimization.md) - [Build plan](docs/vive/13-roadmap.md)
 
 ## Open the atlas

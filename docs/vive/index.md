@@ -1,5 +1,7 @@
 # Executive recommendation
 
+Current design direction: [first-principles agent-first review](17-first-principles.md). Numeric defaults, syntax and architecture are reopened; the existing arithmetic subset remains a control.
+
 Pursue a small, statically checked systems core as a research candidate, and keep restricted Rust with equivalent agent tooling as its required competitor. The central question is whether the complete cost of producing correct software improves enough to justify a new language and ecosystem.
 
 The proposed design uses familiar source, local inference, declared module interfaces, explicit options/results/effects, unique ownership, checked cleanup obligations, bounded structured tasks, and independent native/Wasm host profiles. Those mechanisms are explained in [the provisional specification](06-language-specification.md), with alternatives and reversibility in [the architecture decisions](04-architecture.md).

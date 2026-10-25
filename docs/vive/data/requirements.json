@@ -39,10 +39,10 @@
   },
   {
     "id": "REQ-003",
-    "title": "Familiar unambiguous source",
+    "title": "Agent-reliable unambiguous source",
     "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
-    "priority": "P1",
-    "acceptance": "Separate initial parse/type/test success; reject ambiguous source without silent repair; run cold-start and documented tasks.",
+    "priority": "P0",
+    "acceptance": "Compare familiar, compact and structured authoring on held-out tasks; count all teaching/schema/repair tokens; separate first parse/type/test success and reject ambiguity without silent repair. Human source readability is not a primary objective.",
     "dependencies": [
       "REQ-002"
     ],
@@ -51,7 +51,7 @@
       "CON-025",
       "CON-026"
     ],
-    "status": "goal confirmed; syntax proposed",
+    "status": "goal confirmed; first-principles surface review open",
     "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
     "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
     "implementation": "research/prototype or unrun; see results"

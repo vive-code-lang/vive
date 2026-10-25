@@ -1,5 +1,7 @@
 # Build plan, backlog and risks
 
+The immediate priority is now [G0-G2 in the first-principles review](17-first-principles.md#a-falsifiable-next-implementation-plan): numeric contracts, domain-directed inference, and a held-out familiar/compact/structured authoring pilot. Complete these before freezing production syntax or numeric defaults. Re-evaluate memory, specialization and backend costs through the same measured gates. The intervals below describe larger engineering phases, not a reason to skip those experiments.
+
 Effort ranges below are estimates for two experienced compiler/systems engineers plus part-time database/testing review. They are calendar ranges assuming sustained work, available target runners and reusable dependencies, not commitments. Staffing or required guarantees can change them substantially. Work proceeds around uncertainties before a broad implementation.
 
 ## Stage 0: research and isolated feasibility
@@ -41,6 +43,8 @@ Estimated 12-24+ additional months with broader library/platform support; may re
 | B013 | Retained-symbol attribution for pinned full Defra CLI/FFI | Runtime/compiler/codecs/crypto roots and complete bundle bytes with features preserved | P0 size |
 | B014 | Lens execution strategy behind parity harness; depends on B013 | New modules, host calls, sandbox/cancellation/fuel/memory/concurrency outcomes preserved; full footprint and throughput measured | P1 after attribution |
 | B015 | Descriptor-shared ordinary destruction and sort bodies; depends on B004/B013 | Preserve layouts, initialized flags, destruction/comparison/unwind semantics; include dictionaries; compare bytes and useful-work throughput against tuned Rust | P1 measured priority |
+| B016 | Domain-directed numeric inference; depends on numeric boundary/overflow oracle | Infer local domains/layouts without target-dependent semantics or hidden bigint roots; compare fixed-width and exact controls; measure repair and compile costs | P0 before type freeze |
+| B017 | Familiar/compact/structured agent pilot; extends B003/B010 | Paired held-out tasks, all context/schema/repair tokens and decoder overhead, separate parse/type/test success; no assumed human-readability objective | P0 before syntax freeze |
 
 B009 now has a [controlled backend feasibility result](14-size-optimization.md): shared bodies and two hot specializations avoid most 64-layout code growth, and 192 solver lemmas justify specific redundant index-check removal. A typed generic implementation, non-affine dictionaries, automatic byte budgets, proof invalidation, production profiles and memory/startup measurements remain open. B013 now has actual pinned default CLI builds and retained-symbol attribution; full CLI/FFI capability bundles and installed footprint remain open. The [application follow-up](15-defra-baselines.md) finds 10.3 MB in repeated generic families and zero savings from conservative ICF, which prioritizes B015. B014 engine replacements remain unrun. An explicit Int64 wrapping-add operand primitive passes scalar controls and an added native FFI comparison with pinned stored-document code; it is not a shipping-path or full CRDT replacement.
 

@@ -2,6 +2,8 @@
 
 Status: recommended research architecture, revision 0.1. Decisions are provisional and reversible until validated. The completed catalogues are the input; a proposal is never labeled achieved.
 
+The [revision 0.2 first-principles review](17-first-principles.md) reopens all architectural assumptions, including numeric domains, syntax, inference, memory sharing, compiler budgets and agent edit protocols. B remains a candidate over a verified static core; its C/Rust-like surface and fixed-width defaults are controls, not final constraints. Human source readability is not a primary objective. Agent success and complete task/deployment costs determine the winner against A and C.
+
 ## Three coherent alternatives
 
 | Dimension | A: Familiar surface over restricted Rust | B: Static native core with checked obligations | C: Managed typed bytecode/Wasm-first |

@@ -1,0 +1,93 @@
+{
+  "scope": "Python interval/layout design probe only; no source inference, native code generation, byte saving or compiler-speed claim",
+  "exhaustive_concrete_operation_checks": 3267,
+  "operation_domain_combinations": 75,
+  "invalid_domains_rejected": 1,
+  "examples": [
+    {
+      "name": "channel",
+      "range": [
+        0,
+        255
+      ],
+      "storage_bits": 8,
+      "signed": false
+    },
+    {
+      "name": "two channels added",
+      "range": [
+        0,
+        510
+      ],
+      "storage_bits": 16,
+      "signed": false
+    },
+    {
+      "name": "bounded square",
+      "range": [
+        0,
+        10000
+      ],
+      "storage_bits": 16,
+      "signed": false
+    },
+    {
+      "name": "100 bounded squares summed",
+      "range": [
+        0,
+        1000000
+      ],
+      "storage_bits": 32,
+      "signed": false
+    },
+    {
+      "name": "temperature in tenths",
+      "range": [
+        -400,
+        1250
+      ],
+      "storage_bits": 16,
+      "signed": true
+    },
+    {
+      "name": "validated index",
+      "range": [
+        0,
+        999999
+      ],
+      "storage_bits": 32,
+      "signed": false
+    },
+    {
+      "name": "large exact account domain",
+      "range": [
+        -1000000000000,
+        1000000000000
+      ],
+      "storage_bits": 64,
+      "signed": true
+    },
+    {
+      "name": "wide multiplication",
+      "range": [
+        -85070591730234615856620279821087277056,
+        85070591730234615865843651857942052864
+      ],
+      "storage_bits": 128,
+      "signed": true
+    },
+    {
+      "name": "beyond supported primitive layouts",
+      "range": [
+        0,
+        1606938044258990275541962092341162602522202993782792835301376
+      ],
+      "storage_bits": null,
+      "requires": "explicit wide/exact representation; no silent boxing"
+    }
+  ],
+  "limitations": [
+    "Only bounded interval add/sub/mul; no relational facts, loops, division, floats, effects, aliasing, ABI layout or proof of an entire compiler",
+    "8/16/32/64/128 are illustrative backend storage classes; semantic domains and operator policies must be specified separately"
+  ]
+}

@@ -25,6 +25,7 @@ SITE = ROOT / 'site'
 PAGES = [
  ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
  ('06-language-specification','Language specification'), ('07-resources-and-ssh','Resources & SSH'),
+ ('17-first-principles','First principles: agent-first design'),
  ('08-parallelism','Compiler & runtime parallelism'), ('09-deployment-and-size','Deployment & size'),
  ('10-defradb-parity','The DefraDB acceptance test'), ('02-language-audit','100-language audit'),
  ('MASTER_PROS','Master advantages'), ('MASTER_CONS','Master limitations'),

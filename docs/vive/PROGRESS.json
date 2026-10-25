@@ -52,7 +52,7 @@
     "webkit": "unrun: missing libicudata.so.74",
     "complete_language_soundness": "unrun",
     "agent_token_study": "unrun",
-    "local_link_and_anchor_checks": 18764,
+    "local_link_and_anchor_checks": 19118,
     "size_regressions": "147 valid signed multiplication pairs per target/profile across native/Wasm and dev/size/speed; four overflow cases each; export/selection/unwind controls passed",
     "sharing_fixtures": "Each of 7 implementations passed 5 lengths per layout and 9 error/edge cases, at 1/8/32/64 layouts",
     "overview": "Chromium and Firefox: each passed 10 light/dark viewport cases down to 320px, raw-value comparisons, filtering, keyboard activation, real Wasm, no-JS content and local-only requests",
@@ -64,9 +64,13 @@
     "firefox_new_baseline_report": "8 light/dark cases at 1440/768/375/320 passed",
     "vive_identity": "Chromium and Firefox each passed 30 identity/theme/viewport cases down to 320px, actual ZIP download, nested 404, old preference migration, search and Wasm",
     "vive_asset_integrity": "214 packaged files, all manifest hashes and ZIP contents; image sizes, 60 transparent logos, 14 transparent circular avatars, true 16/32/48 ICO; passed",
-    "rename_preservation": "Recorded numeric measurements and source hashes retained; labels and repository paths normalized, with before/after record hashes logged"
+    "rename_preservation": "Recorded numeric measurements and source hashes retained; labels and repository paths normalized, with before/after record hashes logged",
+    "mascot_studio": "Chromium and Firefox each passed all 14 palettes/compare, persistent shortlist, ZIP, static concepts and 10 light/dark viewport cases down to 320px",
+    "numeric_domain_probe": "3,267 concrete operation checks across 75 bounded-domain combinations; no compiler or size claim",
+    "first_principles_page": "8 Chromium light/dark viewport checks, 320/768/1280/1440px; live kernel still returns285"
   },
   "next_steps": [
+    "G0-G2: first-principles numeric contracts, inferred frontend and held-out agent authoring pilot before syntax/type freeze",
     "Measure a complete-application O3/Os/Oz frontier on matched capability bundles and representative independent workloads before selecting a compiler policy",
     "Prototype descriptor-shared ordinary drop and comparator/sort bodies guided by retained-code families; measure metadata and useful-work costs against tuned Rust",
     "Build and validate the remaining release-full CLI and full FFI capability bundles; no feature-equivalence shortcut",
@@ -95,7 +99,7 @@
       "Searchable 100-dossier browser with evidence-gap filters",
       "Measured experiment ledger, design decisions and Defra acceptance path",
       "Real local Wasm kernel demo",
-      "Full-text search, light/dark themes and 122 linked documentation pages"
+      "Full-text search, light/dark themes and 123 linked documentation pages"
     ],
     "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
     "brand_gallery": "http://localhost:8787/brand/",
@@ -138,5 +142,18 @@
       "name_origin": "jive",
       "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README"
     }
+  },
+  "first_principles_review": {
+    "revision": "0.2",
+    "document": "17-first-principles.md",
+    "scope": "whole-language assumptions reopened; domain-directed inference candidate, compact/structured authoring and compiler/runtime cost budgets",
+    "human_source_readability": "not a primary objective",
+    "executed_probe": "numeric-domains.json: 3,267 concrete checks across 75 operation/domain combinations",
+    "next_gates": [
+      "G0: numeric contracts and differential oracle",
+      "G1: narrow inferred frontend",
+      "G2: held-out authoring pilot"
+    ],
+    "implemented_full_inference": false
   }
 }

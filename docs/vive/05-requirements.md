@@ -6,7 +6,7 @@ IDs express goals; candidate mechanisms remain proposals until implemented and t
 | --- | --- | --- | --- | --- |
 | REQ-001 | Independent correctness (P0) | All declared behavior fixtures pass without modifying the independent oracle or hiding skipped tests. | None | PRO-007, CON-008 |
 | REQ-002 | Whole-task agent cost (P0) | Measure full input/output/context/repair tokens; target median <=80% of strongest baseline, with confidence intervals and no correctness regression. | REQ-001, REQ-019 | PRO-023, PRO-043, PRO-047, CON-014, CON-026 |
-| REQ-003 | Familiar unambiguous source (P1) | Separate initial parse/type/test success; reject ambiguous source without silent repair; run cold-start and documented tasks. | REQ-002 | PRO-039, CON-025, CON-026 |
+| REQ-003 | Agent-reliable unambiguous source (P0) | Compare familiar, compact and structured authoring on held-out tasks; count all teaching/schema/repair tokens; separate first parse/type/test success and reject ambiguity without silent repair. Human source readability is not a primary objective. | REQ-002 | PRO-039, CON-025, CON-026 |
 | REQ-004 | Deterministic checking (P0) | Canonical diagnostics and checked IR hashes match across workers 1/2/4/8 and cache on/off. | REQ-018 | PRO-018, PRO-024, CON-003 |
 | REQ-005 | Parallel body checking (P0) | Independent bodies can be scheduled concurrently; measure check-only wall/CPU/RSS across graph shapes; avoid small-project slowdown >10% via sequential fallback. | REQ-004, REQ-006 | PRO-009, PRO-024, CON-015 |
 | REQ-006 | Correct incremental cache (P0) | Private edits reuse unaffected checks; public contract edits invalidate all semantic dependents; corrupt/stale entries fail safely. | REQ-004, REQ-020 | PRO-017, PRO-018, CON-015 |

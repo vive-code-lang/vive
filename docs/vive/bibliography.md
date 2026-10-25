@@ -132,6 +132,13 @@ Inventory: [The 100 Top Programming Languages in 2025](https://www.bairesdev.com
 - [Wasmtime minimal embedding](https://docs.wasmtime.dev/examples-minimal.html): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
 - [Wasmtime precompiled modules](https://docs.wasmtime.dev/examples-pre-compiling-wasm.html): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
 - [Wasmi interpreter and supported features](https://github.com/wasmi-labs/wasmi): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [Rust numeric inference fallback rationale](https://rust-lang.github.io/rfcs/0212-restore-int-fallback.html): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [SynCode grammar-guided generation](https://arxiv.org/abs/2403.01632): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [XGrammar structured generation](https://arxiv.org/abs/2411.15100): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [Perceus reference counting and reuse](https://www.microsoft.com/en-us/research/publication/perceus-garbage-free-reference-counting-with-reuse/): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [Koka effect inference](https://www.microsoft.com/en-us/research/publication/koka-programming-with-row-polymorphic-effect-types/): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [MLIR bufferization](https://mlir.llvm.org/docs/Bufferization/): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
+- [Salsa incremental queries](https://salsa-rs.github.io/salsa/overview.html): inspected as qualitative design/evaluation evidence; no Vive benefit inferred as measured.
 
 Follow-up source retrievals, content hashes and pinned Defra paths: [size research provenance](data/size-sources.json). The native byte and timing claims come from executed local experiments, not performance numbers in these references.
 

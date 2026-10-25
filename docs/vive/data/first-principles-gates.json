@@ -1,0 +1,370 @@
+{
+  "revision": "0.2",
+  "requirements": 24,
+  "findings": 91,
+  "ledger": [
+    {
+      "requirement": "REQ-001",
+      "title": "Independent correctness",
+      "gates": [
+        "G0",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-008",
+        "PRO-007"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-002",
+      "title": "Whole-task agent cost",
+      "gates": [
+        "G2"
+      ],
+      "findings": [
+        "PRO-023"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-003",
+      "title": "Agent-reliable unambiguous source",
+      "gates": [
+        "G2"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-004",
+      "title": "Deterministic checking",
+      "gates": [
+        "G3"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-005",
+      "title": "Parallel body checking",
+      "gates": [
+        "G3"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-006",
+      "title": "Correct incremental cache",
+      "gates": [
+        "G3"
+      ],
+      "findings": [
+        "CON-015",
+        "PRO-009",
+        "PRO-017",
+        "PRO-018",
+        "PRO-024"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-007",
+      "title": "Checked resource ownership",
+      "gates": [
+        "G0",
+        "G4",
+        "G5"
+      ],
+      "findings": [
+        "CON-005",
+        "PRO-006",
+        "PRO-029",
+        "PRO-034"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-008",
+      "title": "Fallible async cleanup",
+      "gates": [
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-009",
+      "title": "Safe bounded runtime concurrency",
+      "gates": [
+        "G4",
+        "G5"
+      ],
+      "findings": [
+        "CON-010",
+        "CON-020",
+        "CON-022",
+        "CON-029",
+        "CON-030",
+        "PRO-020",
+        "PRO-030",
+        "PRO-044",
+        "PRO-045"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-010",
+      "title": "Optional runtime components",
+      "gates": [
+        "G3",
+        "G4",
+        "G6"
+      ],
+      "findings": [
+        "CON-009",
+        "PRO-013",
+        "PRO-014"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-011",
+      "title": "Auditable interoperability",
+      "gates": [
+        "G0",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-004",
+        "CON-019",
+        "PRO-001",
+        "PRO-015",
+        "PRO-019",
+        "PRO-026"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-012",
+      "title": "First-class Wasm",
+      "gates": [
+        "G1",
+        "G5"
+      ],
+      "findings": [
+        "PRO-032"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-013",
+      "title": "Measured deployment reach",
+      "gates": [
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-001",
+        "CON-016",
+        "CON-021",
+        "CON-039",
+        "PRO-031"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-014",
+      "title": "Complete artifact accounting",
+      "gates": [
+        "G3",
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-031",
+        "CON-037",
+        "CON-041",
+        "PRO-021",
+        "PRO-040"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-015",
+      "title": "DefraDB equivalence and improvement",
+      "gates": [
+        "G6"
+      ],
+      "findings": [
+        "CON-034",
+        "CON-040",
+        "PRO-036",
+        "PRO-038",
+        "PRO-046"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-016",
+      "title": "Research provenance and coverage",
+      "gates": [
+        "G0",
+        "G2"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-017",
+      "title": "Explicit trust boundary",
+      "gates": [
+        "G0",
+        "G3",
+        "G4"
+      ],
+      "findings": [
+        "CON-002",
+        "CON-042",
+        "CON-043",
+        "PRO-037"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-018",
+      "title": "Stable static semantics",
+      "gates": [
+        "G0",
+        "G1",
+        "G3"
+      ],
+      "findings": [
+        "CON-006",
+        "CON-013",
+        "CON-017",
+        "CON-018",
+        "CON-024",
+        "CON-028",
+        "CON-032",
+        "CON-038",
+        "PRO-002",
+        "PRO-003",
+        "PRO-005",
+        "PRO-012",
+        "PRO-016",
+        "PRO-022",
+        "PRO-027",
+        "PRO-028",
+        "PRO-035",
+        "PRO-039",
+        "PRO-041"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-019",
+      "title": "Agent/editor interfaces",
+      "gates": [
+        "G2",
+        "G3"
+      ],
+      "findings": [
+        "CON-025",
+        "CON-026",
+        "CON-044",
+        "PRO-043",
+        "PRO-047"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-020",
+      "title": "Reproducible builds and experiments",
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-003",
+        "CON-011",
+        "CON-023"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-021",
+      "title": "Runtime and memory evaluation",
+      "gates": [
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-036",
+        "PRO-042"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-022",
+      "title": "Local readable specification",
+      "gates": [
+        "G0",
+        "G2"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-023",
+      "title": "Time to useful feedback",
+      "gates": [
+        "G1",
+        "G2",
+        "G3"
+      ],
+      "findings": [],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    },
+    {
+      "requirement": "REQ-024",
+      "title": "Surface and bloat control",
+      "gates": [
+        "G0",
+        "G1",
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6"
+      ],
+      "findings": [
+        "CON-007",
+        "CON-012",
+        "CON-014",
+        "CON-027",
+        "CON-033",
+        "CON-035",
+        "PRO-004",
+        "PRO-008",
+        "PRO-010",
+        "PRO-011",
+        "PRO-025",
+        "PRO-033"
+      ],
+      "status": "Review and implementation obligation; no new production guarantee claimed"
+    }
+  ]
+}

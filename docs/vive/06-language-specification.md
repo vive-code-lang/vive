@@ -2,6 +2,8 @@
 
 Revision 0.1, research proposal. This specifies the selected candidate sufficiently to start a frontend; it is not a ratified language standard. Only the explicitly listed arithmetic subset and separate resource-IR experiment are executable today. No full compiler, standard library, async runtime, SSH driver, or DefraDB port is claimed.
 
+**Revision 0.2 design review:** the owner has reopened the source grammar, numeric model and architecture from first principles. Read [the agent-first design review](17-first-principles.md) for the current direction and experiment gates. The grammar and width-oriented defaults below describe the revision 0.1 control, including the existing prototype; they are not the frozen source model of the future language. Domain-directed local inference, stable boundary contracts, total agent task cost and bounded compiler work now lead the next candidate.
+
 ## Source and lexical rules
 
 Candidate extension: `.vive`. UTF-8 source; ASCII identifiers `[A-Za-z_][A-Za-z0-9_]*`. Keywords cannot be identifiers. Whitespace separates tokens; it does not define blocks. `//` ends at newline; `/* */` comments do not nest. String literals use double quotes and escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0`, and `\u{hex}` for a Unicode scalar. Invalid escapes/scalars are errors. Strings represent valid UTF-8; bytes are a distinct sequence. Integers are decimal or hexadecimal without implicit octal; underscores may separate digits. Floats require a decimal point or exponent and a contextual float type. Longest-token lexical matching applies.
