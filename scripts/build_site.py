@@ -15,7 +15,7 @@ from build_mascot_gallery import render_mascot_gallery, render_contact_sheet
 from package_downloads import package_downloads
 from build_mascot_motion import build_motion
 from build_theme_studio import render_theme_studio
-from vive_brand import inline_mark
+from build_yuzu_studio import render_yuzu_studio
 try:
     import markdown
 except ImportError:
@@ -59,23 +59,23 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} - Vive</title>
 <meta name="description" content="Vive research atlas: the language proposal, 100-language audit, measured experiments and DefraDB acceptance plan.">
-<meta name="theme-color" content="#f2f6fa" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111e2b" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Vive - language research"><meta property="og:description" content="Thoughtful language design, measured experiments, and a path to smaller systems."><meta property="og:image" content="{prefix}assets/brand/share/og-dark.png"><meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vive - language research"><meta name="twitter:image" content="{prefix}assets/brand/share/og-dark.png">
-<link rel="icon" href="{prefix}assets/brand/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="{prefix}assets/brand/icons/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="{prefix}assets/brand/icons/apple-touch-icon.png">
-<link rel="manifest" href="{prefix}assets/brand/icons/site.webmanifest"><link rel="mask-icon" href="{prefix}assets/brand/icons/safari-pinned-tab.svg" color="#b83b29"><meta name="msapplication-config" content="{prefix}assets/brand/icons/browserconfig.xml">
+<meta name="theme-color" content="#FFF5DD" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#142B26" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Vive - language research"><meta property="og:description" content="Thoughtful language design, measured experiments, and a path to smaller systems."><meta property="og:image" content="{prefix}assets/mascots/round-03/og-dark.png"><meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vive - language research"><meta name="twitter:image" content="{prefix}assets/mascots/round-03/og-dark.png">
+<link rel="icon" href="{prefix}assets/mascots/yuzu-icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="{prefix}assets/mascots/yuzu-icons/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="{prefix}assets/mascots/yuzu-icons/apple-touch-icon.png">
+<link rel="manifest" href="{prefix}assets/mascots/yuzu-icons/site.webmanifest">
 <link rel="stylesheet" href="{prefix}assets/site.css"><script src="{prefix}assets/site.js" defer data-base="{prefix}"></script>
 <link rel="stylesheet" href="{prefix}assets/brand.css">{overview_assets}
 </head><body class="{'reading' if article else 'landing'}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><a class="brand" href="{prefix}index.html" aria-label="Vive research home">{inline_mark()}<span class="brand-lockup"><strong class="brand-wordmark">vive</strong><span class="brand-note">Language research</span></span></a>
+<header class="topbar"><a class="brand" href="{prefix}index.html" aria-label="Vive research home"><img class="vive-mascot-mark" src="{prefix}assets/mascots/yuzu-icons/header-duo.png" width="104" height="88" alt=""><span class="brand-lockup"><strong class="brand-wordmark">vive</strong><span class="brand-note">Language research</span></span></a>
 <nav class="top-links" aria-label="Primary">{primary}</nav>
 <div class="header-actions"><search><label class="sr-only" for="search">Search research</label><input id="search" type="search" placeholder="Search atlas" autocomplete="off" aria-controls="search-results" aria-expanded="false"><div id="search-results" class="search-results" hidden></div></search>
 <button class="theme-toggle" type="button" aria-label="Change color theme">Theme</button>{'<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>' if article else ''}</div></header>
 {side}<div class="{'reading-layout' if article else 'page-layout'}"><main id="main"{' class="article-main"' if article else ''}>
 {('<div class="article-meta"><span>Research specification / revision 0.1</span><a href="' + prefix + 'source/' + active + '.md">Read source</a></div>') if article else ''}
 {content}</main>{'<aside class="toc" aria-label="On this page"><p>On this page</p>' + toc + '</aside>' if article else ''}</div>
-<footer class="footer"><span>Vive / language research</span><span>Evidence, proposals, experiments.</span><a href="{prefix}brand/index.html">Brand assets</a><a href="{prefix}docs/bibliography.html">Sources & limitations</a></footer>
+<footer class="footer"><span>Vive / language research</span><span>Evidence, proposals, experiments.</span><a href="{prefix}brand/mascots/yuzu.html">Yuzu art &amp; themes</a><a href="{prefix}docs/bibliography.html">Sources & limitations</a></footer>
 <div id="notice" class="notice" role="status" aria-live="polite"></div></body></html>'''
 
 
@@ -133,6 +133,7 @@ def build():
     (SITE/'brand/mascots/index.html').write_text(render_mascot_gallery())
     (SITE/'brand/mascots/sheet.html').write_text(render_contact_sheet())
     (SITE/'brand/mascots/themes.html').write_text(render_theme_studio())
+    (SITE/'brand/mascots/yuzu.html').write_text(render_yuzu_studio())
     (SITE/'404.html').write_text(shell('Page not found',render_404(),prefix='/'))
     (SITE / 'assets/search.json').write_text(json.dumps(index, ensure_ascii=True))
     print(f'Built local atlas: {len(index)} research pages + homepage', flush=True)

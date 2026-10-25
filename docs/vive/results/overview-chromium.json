@@ -29,14 +29,14 @@
       "theme": "light",
       "width": 375,
       "scrollWidth": 375,
-      "summaryBottom": 1146.3125
+      "summaryBottom": 1165.5
     },
     {
       "viewport": "small-mobile",
       "theme": "light",
       "width": 320,
       "scrollWidth": 320,
-      "summaryBottom": 1248.9375
+      "summaryBottom": 1268.125
     },
     {
       "viewport": "desktop",
@@ -64,19 +64,19 @@
       "theme": "dark",
       "width": 375,
       "scrollWidth": 375,
-      "summaryBottom": 1146.3125
+      "summaryBottom": 1165.5
     },
     {
       "viewport": "small-mobile",
       "theme": "dark",
       "width": 320,
       "scrollWidth": 320,
-      "summaryBottom": 1248.9375
+      "summaryBottom": 1268.125
     }
   ],
   "errors": [],
   "requestOrigins": [
     "http://127.0.0.1:8787"
   ],
-  "recordedAt": "2026-10-25T09:15:21.868Z"
+  "recordedAt": "2026-10-25T19:21:19.319Z"
 }

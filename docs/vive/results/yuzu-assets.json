@@ -1,0 +1,283 @@
+{
+  "scope": "Current Yuzu illustration review, not final identity lock",
+  "art": [
+    {
+      "id": "19-yuzu-jive-club",
+      "width": 1374,
+      "height": 1145,
+      "bytes": 714943,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "transparent_corners": true,
+      "sha256": "99ebc9e7517e40ac83c0da7f057af96b12e5ec70912a9e156e588a2c79599af7"
+    },
+    {
+      "id": "20-yuzu-golden-swing",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 929513,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "transparent_corners": true,
+      "sha256": "4e49f7726ebabb18646c2fa874fa82469df0cfb2b1f749cf76e3660079e51c6d"
+    },
+    {
+      "id": "21-yuzu-soft-shuffle",
+      "width": 1254,
+      "height": 1254,
+      "bytes": 1220575,
+      "alpha_range": [
+        0,
+        255
+      ],
+      "transparent_corners": true,
+      "sha256": "1dbe1d2f5247448231293454f190d680be6056705b3cdc4cd4b0a1a8a4fd4c50"
+    }
+  ],
+  "motion": [
+    {
+      "id": "19-yuzu-jive-club",
+      "scheme": "light",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 878380,
+      "webm_bytes": 76939
+    },
+    {
+      "id": "19-yuzu-jive-club",
+      "scheme": "dark",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 842277,
+      "webm_bytes": 48636
+    },
+    {
+      "id": "20-yuzu-golden-swing",
+      "scheme": "light",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 1263618,
+      "webm_bytes": 85744
+    },
+    {
+      "id": "20-yuzu-golden-swing",
+      "scheme": "dark",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 1183074,
+      "webm_bytes": 60707
+    },
+    {
+      "id": "21-yuzu-soft-shuffle",
+      "scheme": "light",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 1186841,
+      "webm_bytes": 33579
+    },
+    {
+      "id": "21-yuzu-soft-shuffle",
+      "scheme": "dark",
+      "gif_frames": 30,
+      "distinct_frames": 30,
+      "webm": {
+        "codec_name": "vp9",
+        "width": 480,
+        "height": 480
+      },
+      "gif_bytes": 1214030,
+      "webm_bytes": 39012
+    }
+  ],
+  "exports": [
+    {
+      "path": "assets/mascots/yuzu-icons/apple-touch-icon.png",
+      "width": 180,
+      "height": 180
+    },
+    {
+      "path": "assets/mascots/yuzu-icons/icon-192.png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "path": "assets/mascots/yuzu-icons/icon-512.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "path": "assets/mascots/yuzu-icons/maskable-512.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "path": "assets/mascots/round-03/readme-light.png",
+      "width": 1600,
+      "height": 600
+    },
+    {
+      "path": "assets/mascots/round-03/readme-dark.png",
+      "width": 1600,
+      "height": 600
+    },
+    {
+      "path": "assets/mascots/round-03/og-light.png",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "path": "assets/mascots/round-03/og-dark.png",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "path": "assets/mascots/yuzu-icons/header-duo.png",
+      "width": 104,
+      "height": 88,
+      "bytes": 9674
+    }
+  ],
+  "ico_sizes": [
+    [
+      16,
+      16
+    ],
+    [
+      32,
+      32
+    ],
+    [
+      48,
+      48
+    ]
+  ],
+  "selected_role_contrasts": [
+    {
+      "scheme": "light",
+      "background": "canvas",
+      "foreground": "text",
+      "ratio": 11.83
+    },
+    {
+      "scheme": "light",
+      "background": "canvas",
+      "foreground": "muted",
+      "ratio": 5.83
+    },
+    {
+      "scheme": "light",
+      "background": "canvas",
+      "foreground": "accent",
+      "ratio": 6.43
+    },
+    {
+      "scheme": "light",
+      "background": "surface",
+      "foreground": "text",
+      "ratio": 12.4
+    },
+    {
+      "scheme": "light",
+      "background": "surface",
+      "foreground": "muted",
+      "ratio": 6.11
+    },
+    {
+      "scheme": "light",
+      "background": "surface",
+      "foreground": "accent",
+      "ratio": 6.74
+    },
+    {
+      "scheme": "light",
+      "background": "button",
+      "foreground": "button_text",
+      "ratio": 11.83
+    },
+    {
+      "scheme": "dark",
+      "background": "canvas",
+      "foreground": "text",
+      "ratio": 13.79
+    },
+    {
+      "scheme": "dark",
+      "background": "canvas",
+      "foreground": "muted",
+      "ratio": 8.99
+    },
+    {
+      "scheme": "dark",
+      "background": "canvas",
+      "foreground": "accent",
+      "ratio": 8.81
+    },
+    {
+      "scheme": "dark",
+      "background": "surface",
+      "foreground": "text",
+      "ratio": 11.11
+    },
+    {
+      "scheme": "dark",
+      "background": "surface",
+      "foreground": "muted",
+      "ratio": 7.24
+    },
+    {
+      "scheme": "dark",
+      "background": "surface",
+      "foreground": "accent",
+      "ratio": 7.09
+    },
+    {
+      "scheme": "dark",
+      "background": "button",
+      "foreground": "button_text",
+      "ratio": 6.7
+    }
+  ],
+  "limitations": [
+    "Source art is raster, not vector masters",
+    "Motion moves the complete composition, not articulated limbs",
+    "GIF/WebM generation is optional and ignored by Git",
+    "Selected role contrast checks are not a full accessibility audit"
+  ],
+  "commands": [
+    "make yuzu-assets",
+    "scripts/yuzu_studio_check.cjs"
+  ],
+  "header_optimization": {
+    "source_bytes": 714943,
+    "served_bytes": 9674
+  }
+}

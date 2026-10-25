@@ -88,7 +88,7 @@ def render_homepage():
     <h1 id="overview-title">Think deeply.<br><em>Ship smaller.</em></h1>
     <p class="overview-lead">A language for agent-assisted systems. Explore the research, the working experiments, and the path to a smaller DefraDB.</p>
     <div class="overview-actions"><a class="button" href="#research">Explore the research {ARROW}</a><a class="text-link" href="#try-it">Try the compiler {ARROW}</a></div>
-    <p class="overview-scope">A language proposal with executable experiments.<br>Every result below has evidence and a stated boundary.</p>
+    <p class="overview-scope">A language proposal with executable experiments.<br>Every result below has evidence and a stated boundary.<br><a href="brand/mascots/yuzu.html">Meet the linked Yuzus: three ways to jive.</a></p>
   </div>
   <figure class="artifact-sheet" aria-labelledby="artifact-heading">
     <div class="sheet-heading"><figcaption id="artifact-heading">The native kernel footprint</figcaption><span class="evidence-label">Measured</span></div>

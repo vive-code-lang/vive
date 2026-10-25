@@ -69,3 +69,6 @@
 @media(prefers-reduced-motion:reduce){.brand .vive-source,.brand .vive-target{animation:none!important}}
 
 @media(max-width:680px){.missing-page .missing-illustration{max-width:400px}}
+
+/* Working linked-Yuzu identity; final illustration selection remains open. */
+.brand .vive-mascot-mark{width:52px;height:46px;object-fit:contain;flex-shrink:0}@media(max-width:600px){.brand .vive-mascot-mark{width:40px;height:36px}}

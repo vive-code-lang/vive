@@ -1,0 +1,95 @@
+{
+  "engine": "chromium",
+  "version": "149.0.7827.55",
+  "matrix": [
+    {
+      "name": "desktop",
+      "scheme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "background": "rgb(255, 245, 221)"
+    },
+    {
+      "name": "laptop",
+      "scheme": "light",
+      "width": 1280,
+      "scroll": 1280,
+      "background": "rgb(255, 245, 221)"
+    },
+    {
+      "name": "tablet",
+      "scheme": "light",
+      "width": 768,
+      "scroll": 768,
+      "background": "rgb(255, 245, 221)"
+    },
+    {
+      "name": "mobile",
+      "scheme": "light",
+      "width": 375,
+      "scroll": 375,
+      "background": "rgb(255, 245, 221)"
+    },
+    {
+      "name": "small-mobile",
+      "scheme": "light",
+      "width": 320,
+      "scroll": 320,
+      "background": "rgb(255, 245, 221)"
+    },
+    {
+      "name": "desktop",
+      "scheme": "dark",
+      "width": 1440,
+      "scroll": 1440,
+      "background": "rgb(20, 43, 38)"
+    },
+    {
+      "name": "laptop",
+      "scheme": "dark",
+      "width": 1280,
+      "scroll": 1280,
+      "background": "rgb(20, 43, 38)"
+    },
+    {
+      "name": "tablet",
+      "scheme": "dark",
+      "width": 768,
+      "scroll": 768,
+      "background": "rgb(20, 43, 38)"
+    },
+    {
+      "name": "mobile",
+      "scheme": "dark",
+      "width": 375,
+      "scroll": 375,
+      "background": "rgb(20, 43, 38)"
+    },
+    {
+      "name": "small-mobile",
+      "scheme": "dark",
+      "width": 320,
+      "scroll": 320,
+      "background": "rgb(20, 43, 38)"
+    }
+  ],
+  "downloads": [
+    "19-yuzu-jive-club.png",
+    "19-yuzu-jive-club.svg",
+    "19-yuzu-jive-club-light.gif",
+    "19-yuzu-jive-club-light.webm",
+    "themes-yuzu.json",
+    "themes.css"
+  ],
+  "checks": [
+    "3 distinct style directions; 6 light/dark art stages",
+    "18 complete semantic configuration roles",
+    "theme keyboard activation and persistence",
+    "play/pause and dynamic reduced-motion handling",
+    "3 independent animated SVG reduced-motion checks",
+    "all 6 download formats",
+    "art and configuration content without JavaScript",
+    "no script/network errors or external requests"
+  ],
+  "limitation": "Visual and interaction review; not a complete accessibility audit or articulated character animation"
+}

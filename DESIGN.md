@@ -4,23 +4,23 @@ DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
 
 ## 1. Purpose and direction
 
-Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. Direction: Field Notes, developed into a precise Vive identity. The owner confirmed the name Vive on 2026-10-25 and authorized selecting design recommendations. The language specification remains provisional. The owner has requested a mascot-led redesign; fourteen concepts are under review at /brand/mascots/.
+Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Yuzu as the current theme and linked dancing Yuzus as the mascot family. The three illustration styles are at /brand/mascots/yuzu.html. The language specification remains provisional; the final mascot illustration is still in review.
 
 ## 2. Voice and brand
 
-Precise, curious, composed. Evidence before marketing. The split V joins three source strokes with a continuous artifact path. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The fixed identity includes mark/wordmark, horizontal/stacked lockups, light/dark/monochrome variants, icons, social assets, README covers and motion. Asset generation is local; external publication is a separate action.
+Precise, curious, warm and playful. Evidence before marketing. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses and a jade leaf. Jive Club is our recommended working preview; Golden Swing and Soft Shuffle offer distinct alternatives. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The full final logo/export matrix follows the owner's illustration choice. Current source art is raster; the simplified linked-fruit favicon is authored vector.
 
 ## 3. Color
 
-- Paper Blue #F2F6FA / oklch(0.97 0.008 245): light canvas.
-- Ink Navy #172B40 / oklch(0.28 0.04 250): primary light text, dark canvas family.
-- Annotation Red #B83B29 / oklch(0.52 0.16 32): light accent and links.
-- Slate Blue #52677B / oklch(0.50 0.04 250): light secondary text.
-- Rule Blue #CBD8E3 / oklch(0.87 0.02 245): light separators.
-- Night Ink #111E2B / oklch(0.23 0.03 250): dark canvas.
-- Night Paper #E8EFF6 / oklch(0.95 0.012 245): dark primary text.
-- Night Slate #A7B8C8 / oklch(0.77 0.03 245): dark secondary text.
-- Night Coral #FF9D88 / oklch(0.80 0.13 35): dark accent.
+- Warm Cream #FFF5DD: light canvas; #FFFBEE: light surface.
+- Forest #193733: light text; #47665B: light secondary text.
+- Leaf #216452: accessible light links and controls.
+- Citrus Gold #F6AD39 and Jade #79BA9E: mascot and supporting color.
+- Orchard Night #142B26: dark canvas; #1B3C34: dark surface.
+- Warm Cream #FFF5DD: dark text; #B4CFBE: dark secondary text.
+- Soft Gold #F4BE59: dark links and controls.
+
+The complete semantic configurations live in assets/mascots/themes.json under palettes.yuzu. Gold is decorative on cream; use forest/leaf for readable text. The studio shows both modes side by side. Earlier Clover previews retain their own intentional palette.
 
 Use CSS variables with explicit light/dark roles and perceptual color mixing. No pure black/white, neon glow, gradients or decorative glass panels. Distinguish evidence states with text as well as color.
 
@@ -36,7 +36,7 @@ The overview is an evidence-led research journal. Lead with an actual artifact c
 
 ## 6. Motion
 
-One signature moment: the three left strokes settle into the V while its continuous arm appears. The header uses a one-shot entrance, with SVG/GIF exports in the kit. Use 180ms feedback, 450-720ms entrances and cubic-bezier(0.22,1,0.36,1). Only transform and opacity animate. The live workbench runs a real precompiled Wasm kernel. The terminal GIF captures real command output and labels its edited playback timing. Reduced motion disables SVG/UI choreography and smooth scrolling; static posters are available.
+The Yuzu studio starts paused and offers an explicit two-second step/sway. These are whole-composition transforms around generated dance poses, not articulated limb animation. SVG respects reduced motion; GIF/WebM are opt-in downloads and static posters are available. Use 180ms feedback, 450-720ms entrances and cubic-bezier(0.22,1,0.36,1). Only transform and opacity animate. The live workbench runs a real precompiled Wasm kernel. The terminal GIF captures real command output and labels its edited playback timing.
 
 ## 7. Components and interaction
 
@@ -44,7 +44,7 @@ Search searches full local article text and returns navigable results with clear
 
 ## 8. Assets and verification
 
-Canonical identity files live under assets/brand/. Vector masters have outlined lettering and require no font installation. The kit contains PNG @1x/@2x/@3x, transparent circular avatars, social-safe covers, a true 16/32/48 ICO, PWA/maskable/Apple/Windows/Safari assets, and animated SVG/GIF. `brand-manifest.json` records dimensions and SHA-256; the downloadable ZIP includes the masters, exports, usage guide and font licenses. The visual gallery is at /brand/. Measured values are retained; stored labels and paths use canonical naming. Browser automation supplies real light/dark mobile/tablet/desktop evidence. Chrome DevTools MCP is unavailable; use the installed Playwright engines and record the limitation. Never inline a full accessibility snapshot.
+Current Yuzu source art, exact prompts and checksums live under assets/mascots/round-03/. README/share covers are browser-composed; vector mini-icons, real ICO and app icons live under assets/mascots/yuzu-icons/. `make yuzu-assets` regenerates those exports plus optional GIF/WebM/posters using Playwright Chromium and FFmpeg. The earlier complete geometric kit in assets/brand/ remains labeled as earlier work until the final mascot choice. Browser automation supplies real light/dark mobile/tablet/desktop evidence. Chrome DevTools MCP is unavailable; use installed Playwright engines and record the limitation. Never inline a full accessibility snapshot.
 
 ## 9. NEVER DO
 
@@ -56,6 +56,6 @@ Canonical identity files live under assets/brand/. Vector masters have outlined 
 - Remove source content or functionality on narrow screens.
 - Treat the confirmed name or polished identity as evidence of a production compiler or full Defra parity.
 
-## Pending mascot selection
+## Current direction and pending style selection
 
-The owner wants a cute animal or fruit mascot wearing dark glasses, more expressive color, and a connection to jive, the origin of the Vive name. Fourteen candidates are presented in the local mascot studio. The owner will choose the final direction. Once approved, lock the assets and palette, remove superseded options, and finish the GitHub README in the chosen identity.
+The owner said to use Yuzu for now, replace linked cherries with linked Yuzus, and generate different jiving styles to help decide. Palette and mascot family are the current direction; the recommended Jive Club illustration is a working preview. Do not record it as the owner's final illustration choice. Keep the alternatives reviewable. Once finalized, lock the chosen source art and palette, complete small-size/monochrome/vector lockups and the whole export matrix, remove superseded options, and finish the GitHub README.

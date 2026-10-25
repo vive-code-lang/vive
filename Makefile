@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: setup docs site research experiments size-research verify brand mascot-motion
+.PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets
 
 setup:
 	python3 -m venv .venv
@@ -41,4 +41,10 @@ brand:
 mascot-motion:
 	$(PYTHON) scripts/build_mascot_motion.py
 	node scripts/render_mascot_motion.cjs
+	$(PYTHON) scripts/build_mascot_motion.py
+
+yuzu-assets:
+	node scripts/render_yuzu_assets.cjs
+	$(PYTHON) scripts/build_mascot_motion.py
+	VIVE_MASCOT_ROUND=round-03 node scripts/render_mascot_motion.cjs
 	$(PYTHON) scripts/build_mascot_motion.py

@@ -1,36 +1,36 @@
 {
-  "html_pages": 130,
-  "local_links_checked": 19482,
+  "html_pages": 131,
+  "local_links_checked": 19528,
   "selected_text_contrasts": [
     {
-      "background": "#f2f6fa",
-      "text": "#172b40",
-      "ratio": 13.28
+      "background": "#FFF5DD",
+      "text": "#193733",
+      "ratio": 11.83
     },
     {
-      "background": "#f2f6fa",
-      "text": "#52677b",
-      "ratio": 5.39
+      "background": "#FFF5DD",
+      "text": "#47665B",
+      "ratio": 5.83
     },
     {
-      "background": "#f2f6fa",
-      "text": "#b83b29",
-      "ratio": 5.23
+      "background": "#FFF5DD",
+      "text": "#216452",
+      "ratio": 6.43
     },
     {
-      "background": "#111e2b",
-      "text": "#e8eff6",
-      "ratio": 14.55
+      "background": "#142B26",
+      "text": "#FFF5DD",
+      "ratio": 13.79
     },
     {
-      "background": "#111e2b",
-      "text": "#a7b8c8",
-      "ratio": 8.3
+      "background": "#142B26",
+      "text": "#B4CFBE",
+      "ratio": 8.99
     },
     {
-      "background": "#111e2b",
-      "text": "#ff9d88",
-      "ratio": 8.38
+      "background": "#142B26",
+      "text": "#F4BE59",
+      "ratio": 8.81
     }
   ],
   "limitation": "Static paths and selected token contrast only; not a complete WCAG audit"

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "preferred directions; not a final brand lock",
+  "status": "Yuzu is the current approved palette; linked-duo illustration style remains in review",
   "preferred_palettes": [
     "clover",
     "yuzu"
@@ -61,5 +61,7 @@
         "button_text": "#193733"
       }
     }
-  }
+  },
+  "current_palette": "yuzu",
+  "current_mascot_family": "linked dancing Yuzus"
 }

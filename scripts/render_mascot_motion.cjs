@@ -5,7 +5,8 @@ const {spawnSync} = require('node:child_process');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname,'..');
 const assets = path.join(root,'assets/mascots');
-const concepts = JSON.parse(fs.readFileSync(path.join(assets,'round-02/concepts.json')));
+const round = process.env.VIVE_MASCOT_ROUND || 'round-02';
+const concepts = JSON.parse(fs.readFileSync(path.join(assets,round,'concepts.json')));
 const palettes = JSON.parse(fs.readFileSync(path.join(assets,'themes.json'))).palettes;
 function command(args) {const r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{encoding:'utf8'});if(r.status!==0)throw Error(r.stderr || 'FFmpeg unavailable');}
 (async()=>{

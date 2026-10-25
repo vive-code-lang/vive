@@ -1,13 +1,13 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/readme/vive-readme-dark.png">
-  <img src="assets/brand/readme/vive-readme-light.png" alt="Vive: think deeply, ship smaller. Language research for agent-assisted systems.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/mascots/round-03/readme-dark.png">
+  <img src="assets/mascots/round-03/readme-light.png" alt="Vive: think deeply, ship smaller. Two linked golden Yuzus in dark glasses dancing the jive.">
 </picture>
 
 # Vive
 
 A language design lab for agent-assisted systems. The goal is lower total effort to produce correct software, strong resource guarantees, and smaller complete deployments.
 
-**Research release 0.1.** The full language is a provisional specification. This repository includes an executable arithmetic compiler experiment, resource-path checker, controlled fault tests, and a local research atlas. A production compiler and DefraDB port remain future work.
+**Research release 0.2.** The full language is a provisional specification. This repository includes an executable numeric-domain and arithmetic compiler experiment, resource-path checker, controlled fault tests, and a local research atlas. A production compiler and DefraDB port remain future work.
 
 **Design review 0.2:** [start from first principles](docs/vive/17-first-principles.md). The prototype's `i64` syntax is a control. The next candidate separates semantic numeric domains from physical storage, infers routine local types, and evaluates compact text and structured agent edits using whole-task correctness, tokens, compile latency and complete deployment cost. Final syntax and defaults await those experiments.
 
@@ -22,6 +22,8 @@ python3 -m venv .venv
 ```
 
 Open **[localhost:8787](http://localhost:8787)**. The visual overview brings together interactive binary-size comparisons, a code-growth chart, searchable dossiers for all 100 languages, measured achievements, design decisions, and the DefraDB acceptance path. Try the real local Wasm kernel, then follow links into the complete specification, raw data and source provenance.
+
+Vive comes from *jive*. The current Yuzu direction pairs warm cream and deep forest with two linked dancing citrus mascots. [Compare the three new illustration styles, light/dark configurations and moving assets locally](http://localhost:8787/brand/mascots/yuzu.html). Jive Club is the working preview; the final illustration choice remains open.
 
 The atlas includes full-text search, light/dark themes, responsive reading layouts and source downloads. Fonts and assets are self-hosted; no account or hosted service is required. Charts are generated from recorded experiment results, and all dossiers remain available without JavaScript.
 
@@ -122,7 +124,8 @@ docs/vive/results/          Raw experiments and browser verification
 examples/prototype/         Executable arithmetic programs
 experiments/                Isolated feasibility tools
 scripts/                   Docs, research generation and verification
-assets/brand/              Vive logos, icons, social assets and animations
+assets/mascots/            Yuzu art, themes, icons and motion sources
+assets/brand/              Earlier geometric kit pending final mascot choice
 DESIGN.md                  Visual system and scope
 ```
 
@@ -130,10 +133,14 @@ Start contributing with [the prioritized backlog](docs/vive/13-roadmap.md), [eva
 
 ## The Vive identity
 
-The [complete brand kit](assets/brand/vive-brand-kit.zip) includes outlined SVG logos, transparent PNG lockups, light/dark and monochrome variants, icons, social avatars/covers, README banners and animations. [Usage guidelines](assets/brand/README.md) - [asset manifest](assets/brand/brand-manifest.json) - [local visual gallery](http://localhost:8787/brand/).
+The current direction is **Yuzu**, with linked dancing citrus partners. Compare the [three-style studio](http://localhost:8787/brand/mascots/yuzu.html), inspect the [complete light/dark color roles](assets/mascots/themes.json), or read the [art notes and exact prompts](assets/mascots/round-03/concepts.json).
+
+| Jive Club / our starting pick | Golden Swing | Soft Shuffle |
+| :---: | :---: | :---: |
+| <img src="assets/mascots/round-03/originals/19-yuzu-jive-club.png" alt="Retro linked Yuzus with angular dark glasses and opposite jive kicks" width="250"> | <img src="assets/mascots/round-03/originals/20-yuzu-golden-swing.png" alt="Rounded cartoon linked Yuzus with glossy dark glasses" width="250"> | <img src="assets/mascots/round-03/originals/21-yuzu-soft-shuffle.png" alt="Soft sculptural linked Yuzus with chunky dark glasses" width="250"> |
+
+The illustration style is still open for the owner's final choice. `make yuzu-assets` regenerates the working covers, simplified icons and optional moving downloads. Final logo lockups, the complete export set and removal of earlier explorations follow that choice.
 
 Vive is the sole project name: `./vive`, `.vive`, and `docs/vive/`. [Identity and naming notes](docs/vive/16-vive-identity.md).
 
-Explore [14 mascot and color directions](http://localhost:8787/brand/mascots/) before choosing the final identity.
-
-The [Clover/Yuzu color and motion studio](http://localhost:8787/brand/mascots/themes.html) develops the favorites: four new mascot variations, explicit light/dark configurations, and animated SVG/GIF/WebM downloads. Final mascot and palette selection is still open.
+Earlier work remains reviewable in the [original mascot gallery](http://localhost:8787/brand/mascots/), [Clover/Yuzu explorations](http://localhost:8787/brand/mascots/themes.html) and [geometric asset gallery](http://localhost:8787/brand/). Local download bundles are generated by `./vive docs`; generated ZIPs are excluded from Git.

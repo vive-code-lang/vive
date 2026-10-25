@@ -39,7 +39,7 @@ def main():
         rgb=[v/12.92 if v<=0.04045 else ((v+.055)/1.055)**2.4 for v in rgb]
         return sum(v*w for v,w in zip(rgb,(.2126,.7152,.0722)))
     contrasts=[]
-    for background,colors in [('#f2f6fa',['#172b40','#52677b','#b83b29']),('#111e2b',['#e8eff6','#a7b8c8','#ff9d88'])]:
+    for background,colors in [('#FFF5DD',['#193733','#47665B','#216452']),('#142B26',['#FFF5DD','#B4CFBE','#F4BE59'])]:
         for color in colors:
             l1,l2=sorted([luminance(background),luminance(color)])
             ratio=(l2+.05)/(l1+.05);assert ratio>=4.5

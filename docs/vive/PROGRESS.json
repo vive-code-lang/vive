@@ -107,7 +107,8 @@
     ],
     "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
     "brand_gallery": "http://localhost:8787/brand/",
-    "brand_kit": "assets/brand/vive-brand-kit.zip"
+    "brand_kit": "assets/brand/vive-brand-kit.zip",
+    "yuzu_studio": "http://localhost:8787/brand/mascots/yuzu.html"
   },
   "measured_defra_baselines": {
     "rust_default_cli_bytes": 60249696,
@@ -133,16 +134,11 @@
     "status": "canonical-only; retired aliases removed"
   },
   "identity": {
-    "asset_files": 214,
-    "svg_masters": 84,
-    "zip_bytes": 2369009,
-    "manifest": "data/vive-brand-manifest.json",
-    "review": "results/vive-makeover-review.json",
-    "design_system": "Field Notes / split V",
+    "design_system": "Yuzu citrus / linked jive duo (working preview)",
     "mascot_review": {
       "concepts": 14,
       "url": "http://localhost:8787/brand/mascots/",
-      "status": "preferred palettes and mascots recorded; final identity choice open",
+      "status": "Yuzu palette and linked-duo family approved for now; final illustration style open",
       "name_origin": "jive",
       "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README",
       "preferences": {
@@ -155,17 +151,34 @@
           "Yuzu",
           "Jive cherries"
         ],
-        "finalized": false
+        "finalized": false,
+        "current_palette": "Yuzu",
+        "current_mascot_family": "linked dancing Yuzus"
       },
       "theme_motion_url": "http://localhost:8787/brand/mascots/themes.html",
       "new_variants": 4,
-      "total_concepts": 18,
+      "total_concepts": 21,
       "theme_configurations": 4,
-      "animated_svg_exports": 18,
-      "gif_exports": 8,
-      "webm_exports": 8,
+      "animated_svg_exports": 21,
+      "gif_exports": 14,
+      "webm_exports": 14,
       "animation_scope": "whole-character moving compositions, not articulated rigs",
-      "generated_download_bundle": "assets/mascots/vive-mascot-studio.zip"
+      "generated_download_bundle": "assets/mascots/vive-mascot-studio.zip",
+      "current_url": "http://localhost:8787/brand/mascots/yuzu.html",
+      "current_palette": "yuzu",
+      "current_family": "linked dancing Yuzus",
+      "current_style_recommendation": "19-yuzu-jive-club",
+      "current_style_finalized": false,
+      "new_yuzu_styles": 3,
+      "current_style_sources": "assets/mascots/round-03/concepts.json",
+      "current_assets_report": "results/yuzu-assets.json"
+    },
+    "prior_geometric_kit": {
+      "asset_files": 214,
+      "svg_masters": 84,
+      "zip_bytes": 2369009,
+      "manifest": "data/vive-brand-manifest.json",
+      "review": "results/vive-makeover-review.json"
     }
   },
   "first_principles_review": {

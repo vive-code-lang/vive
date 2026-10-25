@@ -50,7 +50,7 @@ async function main() {
           const geometry = await page.evaluate(() => ({width: innerWidth, scrollWidth: document.documentElement.scrollWidth, theme: document.documentElement.dataset.theme}));
           assert(geometry.scrollWidth <= width + 1, JSON.stringify({route, name, theme, geometry}));
           assert.equal(geometry.theme, theme);
-          assert.equal(await page.locator('.vive-source').first().evaluate(e => getComputedStyle(e).animationName), 'none');
+          assert.equal(await page.locator('.vive-mascot-mark').evaluate(e => e.complete && e.naturalWidth > 0 && getComputedStyle(e).animationName === 'none'), true);
           if (route === '/brand/') {
             const targets = await page.locator('.identity-tile figcaption a, .motion-samples a, .brand-library .overview-table a, .identity-downloads a, .footer a').evaluateAll(links => links.map(a => ({label: a.textContent.trim(), width: a.getBoundingClientRect().width, height: a.getBoundingClientRect().height})));
             assert(targets.every(a => a.width >= 43.5 && a.height >= 43.5), JSON.stringify({name, targets}));

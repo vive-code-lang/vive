@@ -13,7 +13,7 @@ MOTION='''@keyframes vive-sway{0%,100%{transform:translate(0,0) rotate(0deg)}25%
 
 def concepts():
     result=[]
-    for directory in ['round-01','round-02']:
+    for directory in ['round-01','round-02','round-03']:
         path=ASSETS/directory/'concepts.json'
         if not path.exists():continue
         for row in json.loads(path.read_text()):

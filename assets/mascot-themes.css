@@ -5,3 +5,5 @@
 @media(max-width:370px){.theme-hero h1{font-size:48px}.theme-hero .studio-button{font-size:12px;padding-left:12px;padding-right:12px}.theme-hero-art{height:285px}.hero-nori{height:260px}.hero-yuzu{height:195px}.theme-hero-art>span{font-size:43px}.role-list{grid-template-columns:repeat(2,1fr)}.motion-stage img{height:165px}.motion-stage figcaption{font-size:7.5px}.motion-wordmark{font-size:29px}.palette-heading h3{font-size:23px}}
 @media(prefers-reduced-motion:reduce){.character-motion{animation:none!important}}
 @media print{.character-motion{animation:none!important}.motion-toolbar{display:none}}
+/* Current direction stays visible while earlier explorations remain reviewable. */
+.yuzu-invitation{padding:18px 24px;border:1px solid var(--line);border-radius:12px;font-size:16px;margin:28px 0 0}.yuzu-invitation a{display:inline-flex;align-items:center;min-height:44px}
