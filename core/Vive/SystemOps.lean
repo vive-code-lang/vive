@@ -22,7 +22,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
 inductive Arg where | lit (v : Word) | reg (i : Nat)
   deriving Repr
 
-inductive Bin where | add | sub | mul
+inductive Bin where | add | sub | mul | band | bxor | shr
   deriving Repr
 inductive Cmp where | eq | lt | le
   deriving Repr
@@ -31,6 +31,9 @@ def Bin.eval : Bin → Word → Word → Word
   | .add => (· + ·)
   | .sub => (· - ·)
   | .mul => (· * ·)
+  | .band => (· &&& ·)
+  | .bxor => (· ^^^ ·)
+  | .shr => fun a b => a >>> (b % 64)
 
 def Cmp.eval : Cmp → Word → Word → Bool
   | .eq => (· == ·)
@@ -56,6 +59,7 @@ inductive Op where
   | allocate (dst : Nat) (length : Arg)
   | load (dst slot : Nat) (index : Arg)
   | store (slot : Nat) (index value : Arg)
+  | copy (dst : Nat) (offset : Arg) (src : Nat) (start count : Arg)
   | move (src dst : Nat)
   | release (slot : Nat)
   | clear (slot : Nat)
@@ -78,6 +82,9 @@ def checkOp (op : Op) (t : Ctx) : Option (Option Ctx × Option Ctx) :=
   | .allocate d n => if t[d]? == some .vacant && n.typed t then some (both (t.set d .owner)) else none
   | .load d s i => if writable t d && t[s]? == some .owner && i.typed t then some (both (t.set d .word)) else none
   | .store s i a => if t[s]? == some .owner && i.typed t && a.typed t then some (both t) else none
+  | .copy d offset s start count =>
+    if t[d]? == some .owner && t[s]? == some .owner && offset.typed t && start.typed t && count.typed t
+      then some (both t) else none
   | .move s d => do
     let k ← t[s]?
     if k != .vacant && t[d]? == some .vacant then some (yes ((t.set s .vacant).set d k)) else none
@@ -119,6 +126,16 @@ def exec (op : Op) (x : State) (env : Bool) : Option (Bool × State) := do
     if r.val.kind != .owner then none
     else match r.write? idx.toNat v with
       | some out => return (true, x.set s out)
+      | none => return (false, x)
+  | .copy d offset s start count =>
+    let dst ← x[d]?
+    let src ← x[s]?
+    let di ← offset.eval x
+    let si ← start.eval x
+    let n ← count.eval x
+    if dst.val.kind != .owner || src.val.kind != .owner then none
+    else match dst.copy? src di.toNat si.toNat n.toNat with
+      | some out => return (true, x.set d out)
       | none => return (false, x)
   | .move s d =>
     let src ← x[s]?

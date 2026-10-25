@@ -94,6 +94,21 @@ def Row.write? (r : Row) (i : Nat) (w : Word) : Option Row :=
     else none
   | _ => none
 
+/-- Snapshot the source before writing, including when both slots denote the same owner. -/
+def Row.copy? (dst src : Row) (d s n : Nat) : Option Row :=
+  match dst.val, src.val with
+  | .owner e a, .owner _ b =>
+    if d + n ≤ a.size ∧ s + n ≤ b.size then
+      some {dst with val := .owner e (a.extract 0 d ++ b.extract s (s+n) ++ a.extract (d+n) a.size)}
+    else none
+  | _, _ => none
+
+theorem copy_owner {dst src out : Row} (h : dst.copy? src d s n = some out) :
+    ∃ e a b, dst.val = .owner e a ∧ out = {dst with val := .owner e b} := by
+  cases hd : dst.val <;> cases hs : src.val <;> simp [Row.copy?, hd, hs] at h
+  obtain ⟨_, _, rfl⟩ := h
+  exact ⟨_, _, _, rfl, rfl⟩
+
 @[simp] theorem empty_accounted (bank : Nat) : Accounted (Row.empty bank) := by
   simp [Accounted, Row.empty, Val.liveEpochs]
 

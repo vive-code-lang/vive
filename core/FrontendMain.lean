@@ -1,3 +1,4 @@
+import Vive.SourceFiles
 import Vive.StandardFrontend
 
 open Vive
@@ -56,7 +57,7 @@ private def execute (source cmd : String) (cfg : StandardFrontend.RunOptions) : 
   | other => throw s!"unknown language '{other}'"
 
 private def command (cmd path : String) (cfg : StandardFrontend.RunOptions := {}) : IO UInt32 := do
-  match execute (← IO.FS.readFile path) cmd cfg with
+  match execute (← Vive.readSource path) cmd cfg with
   | .error err => IO.eprintln s!"{path}: {err}"; return 1
   | .ok result => IO.println result; return 0
 

@@ -98,23 +98,24 @@ void vive_forget_saved(struct vive_row *row) {
 }
 
 struct worker {
-    bool (*run)(struct vive_row *);
+    vive_procedure run;
     struct vive_row *rows;
+    uint64_t *words;
     bool result;
 };
 
 static void *work(void *arg) {
     struct worker *worker = arg;
-    worker->result = worker->run(worker->rows);
+    worker->result = worker->run(worker->rows, worker->words);
     return NULL;
 }
 
-bool vive_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
-             struct vive_row *all, size_t cut) {
-    struct worker sibling = {right, cut ? all + cut : all, false};
+bool vive_fork(vive_procedure left, vive_procedure right,
+               struct vive_row *all, uint64_t *words, size_t cut) {
+    struct worker sibling = {right, all + cut, words + cut, false};
     pthread_t thread;
     bool parallel = !pthread_create(&thread, NULL, work, &sibling);
-    bool ok = left(all);
+    bool ok = left(all, words);
     if (parallel) {
         if (pthread_join(thread, NULL)) _Exit(70);
     } else work(&sibling);

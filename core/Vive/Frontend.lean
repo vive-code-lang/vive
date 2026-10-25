@@ -206,11 +206,16 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
   | ["add", dst, a, b] => return .bin .add (← slot dst) (← value a) (← value b)
   | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
+  | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
+  | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
+  | ["shr", dst, a, b] => return .bin .shr (← slot dst) (← value a) (← value b)
   | ["eq", a, b] => return .test .eq (← value a) (← value b)
   | ["lt", a, b] => return .test .lt (← value a) (← value b)
   | ["le", a, b] => return .test .le (← value a) (← value b)
   | ["alloc", dst, n] => return .allocate (← slot dst) (← value n)
   | ["load", dst, owner, idx] => return .load (← slot dst) (← slot owner) (← value idx)
+  | ["copy", dst, d, src, s, n] =>
+    return .copy (← slot dst) (← value d) (← slot src) (← value s) (← value n)
   | ["store", owner, idx, v] => return .store (← slot owner) (← value idx) (← value v)
   | ["move", src, dst] => return .move (← slot src) (← slot dst)
   | ["release", owner] => return .release (← slot owner)
@@ -238,9 +243,9 @@ structure Signature (T : Type) where
 def systemSignature (names : SignatureNames) : Result (Signature System.Ctx) := do
   let inputs ← bindings names.entry
   let locals := inputs.map Prod.fst
-  let ok ← exitContext locals names.success
-  let err ← exitContext locals names.failure
-  return ⟨locals, inputs.map Prod.snd, (ok, err)⟩
+  let entry := inputs.map Prod.snd
+  let exit := fun xs => if xs == ["="] then pure entry else exitContext locals xs
+  return ⟨locals, entry, (← exit names.success, ← exit names.failure)⟩
 
 /-- Primitive packages supply the operations and frame syntax. Procedures,
     names, control flow, inference, and acceptance stay shared. -/
@@ -255,7 +260,7 @@ def systemDialect : Dialect System.Ctx System.Op Nat :=
   ⟨"system", System.rules, systemSignature, systemPrimitive, systemCut⟩
 
 private def instruction (d : Dialect T Op Cut) (procs locals : List String)
-    (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
+    (signatures : Array (Signature T)) (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
   let callee := fun n => nameIndex "procedure" n procs
   match ln.words with
   | ["return", "ok"] => return .ret true
@@ -266,6 +271,11 @@ private def instruction (d : Dialect T Op Cut) (procs locals : List String)
   | ws =>
     let t ← transfer p pc ws
     match t.args with
+    | ["call", name] =>
+      let id ← callee name
+      let some target := signatures[id]? | throw "missing call signature"
+      let args := locals.take target.locals.length
+      return .call (← d.cut locals (if args.isEmpty then ["-"] else args)) id t.yes t.no
     | "call" :: name :: "with" :: args =>
       return .call (← d.cut locals args) (← callee name) t.yes t.no
     | "fork" :: left :: right :: "with" :: args =>
@@ -325,7 +335,7 @@ private def lowerProc [DecidableEq T] (d : Dialect T Op Cut) (names : List Strin
       tables := tables ++ table.toArray
       extraOrigins := extraOrigins ++ Array.replicate table.length pc
     else
-      code := code.push (← (instruction d names sig.locals p pc ln).mapError atLine)
+      code := code.push (← (instruction d names sig.locals signatures p pc ln).mapError atLine)
   return ⟨⟨sig.entry, sig.exits, (code ++ tables).toList⟩, (Array.range p.body.size) ++ extraOrigins⟩
 
 private def diagnostic (doc : Document) (sites : Array (Array Nat)) (err : Elaborate.Error) : String := Id.run do

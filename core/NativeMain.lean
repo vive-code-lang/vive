@@ -1,3 +1,4 @@
+import Vive.SourceFiles
 import Vive.Native
 
 open Vive
@@ -71,6 +72,6 @@ def main (args : List String) : IO UInt32 := do
     | _ =>
       IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags]"
       return 2
-  match action (← IO.FS.readFile path) with
+  match action (← Vive.readSource path) with
   | .ok out => IO.println out; return 0
   | .error err => IO.eprintln s!"{path}: {err}"; return 1

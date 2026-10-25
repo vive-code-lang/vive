@@ -125,6 +125,21 @@ theorem primitive_sound {t : Ctx} {d : List Nat} {x : State} (rep : Rep d t x)
         obtain ⟨_, rfl⟩ := store; simp [tag, Val.kind]
       exact ⟨true, _, _, by simp [exec, hv, hw, hr, hk, store], rfl,
         setSame rep hr (write_bank store) tag (write_accounted (rep.rowAccounted hr) store)⟩
+  | copy d off s start count =>
+    simp [checkOp] at admitted
+    obtain ⟨⟨⟨⟨⟨dd, ss⟩, od⟩, os⟩, cn⟩, rfl⟩ := admitted
+    obtain ⟨dst, hd, kd⟩ := rep.slotAt dd
+    obtain ⟨src, hs, ks⟩ := rep.slotAt ss
+    obtain ⟨i, hi⟩ := typed_arg rep od
+    obtain ⟨j, hj⟩ := typed_arg rep os
+    obtain ⟨n, hn⟩ := typed_arg rep cn
+    cases hc : dst.copy? src i.toNat j.toNat n.toNat with
+    | none => exact ⟨false, _, _, by simp [exec, hd, hs, hi, hj, hn, kd, ks, hc], rfl, rep⟩
+    | some out =>
+      obtain ⟨e, _, cells, hv, ho⟩ := copy_owner hc
+      refine ⟨true, x.set d out, t, by simp [exec, hd, hs, hi, hj, hn, kd, ks, hc], rfl, ?_⟩
+      exact setSame rep (fresh := out) hd (by simp [ho]) (by simp [ho, hv, Val.kind])
+        (ho ▸ replaceCells_accounted (rep.rowAccounted hd) hv cells)
   | move src dst =>
     cases fromK : t[src]? with
     | none => simp [checkOp, fromK] at admitted

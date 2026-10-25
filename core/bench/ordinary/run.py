@@ -38,12 +38,12 @@ def build(out, apps):
     source = output(backend, HERE / 'walk.vive')
     c_objects = {'runtime': NATIVE / 'runtime.c', 'host': HERE / 'host.c', 'clock': HERE / 'clock.c'}
     if 'vive-restrict' in apps:
-        signature = r'(procedure_\d+\(struct vive_row \*)(?:restrict )?r\)'
-        baseline, count = re.subn(signature, r'\1r)', source)
+        signature = r'(procedure_\d+\(struct vive_row \*)(?:restrict )?r(?=,)'
+        baseline, count = re.subn(signature, r'\1r', source)
         if not count:
             raise ValueError('ordinary C output has no recognized frame parameters')
         (out / 'vive.c').write_text(baseline)
-        (out / 'vive-restrict.c').write_text(re.sub(signature, r'\1restrict r)', baseline))
+        (out / 'vive-restrict.c').write_text(re.sub(signature, r'\1restrict r', baseline))
         c_objects['vive-restrict'] = out / 'vive-restrict.c'
     else:
         (out / 'vive.c').write_text(source)

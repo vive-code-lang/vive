@@ -119,6 +119,20 @@ theorem exec_issuers (hr : exec op x env = some (b,y)) :
         obtain ⟨rfl,rfl⟩ := hr
         simp [afterIssue, set_issuer hs (write_issuer hw')]
     · simp [tag] at hr
+  | copy d off s start count =>
+    cases hd : x[d]? <;> cases hs : x[s]? <;> cases hi : off.eval x <;>
+      cases hj : start.eval x <;> cases hn : count.eval x <;> simp [exec, hd, hs, hi, hj, hn] at hr
+    rename_i dst src i j n
+    by_cases tags : dst.val.kind = .owner ∧ src.val.kind = .owner
+    · cases hc : dst.copy? src i.toNat j.toNat n.toNat with
+      | none => simp [tags.1, tags.2, hc] at hr; obtain ⟨rfl,rfl⟩ := hr; exact .refl _
+      | some out =>
+        simp [tags.1, tags.2, hc] at hr
+        obtain ⟨rfl,rfl⟩ := hr
+        obtain ⟨_, _, _, _, ho⟩ := copy_owner hc
+        have same : issuer out = issuer dst := by rw [ho]; rfl
+        simp [afterIssue, set_issuer hd same]
+    · simp [tags] at hr
   | move s d =>
     cases hs : x[s]? <;> cases hd : x[d]? <;> simp [exec, hs, hd] at hr
     obtain ⟨rfl,rfl⟩ := hr

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
 #include <stdint.h>
 
 struct vive_node;
@@ -22,14 +23,29 @@ struct vive_row {
     struct vive_node *receipts;
 };
 
+/* Both offsets may equal the end for an empty copy. Subtract after testing
+   the offset so a wrapping sum cannot pass the check. */
+static inline bool vive_copy(struct vive_row *dst, uint64_t d,
+                             const struct vive_row *src, uint64_t s, uint64_t n) {
+    if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
+        s > src->v.owner.length || n > src->v.owner.length - s)
+        return false;
+    if (n)
+        memmove(dst->v.owner.cells + d, src->v.owner.cells + s, n * sizeof(uint64_t));
+    return true;
+}
+
 void vive_init(struct vive_row *rows, size_t count);
 bool vive_allocate(struct vive_row *row, uint64_t count);
 void vive_release(struct vive_row *row);
 void vive_forget_saved(struct vive_row *row);
 void vive_save(struct vive_row *row, uint64_t value);
 bool vive_restore(struct vive_row *row, uint64_t *out);
-bool vive_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
-             struct vive_row *all, size_t cut);
+/* Scalar words use a disjoint array so stores through an owner cannot alias
+   the frame's scalar temporaries. A fork splits both arrays at the same cut. */
+typedef bool (*vive_procedure)(struct vive_row *, uint64_t *);
+bool vive_fork(vive_procedure left, vive_procedure right,
+               struct vive_row *all, uint64_t *words, size_t cut);
 
 extern bool vive_branch;
 bool vive_config(int argc, char **argv);
