@@ -1,0 +1,31 @@
+{
+  "identity": "Golden Swing",
+  "production_files": 243,
+  "all_manifest_hashes_verified": true,
+  "source_and_theme_lock_verified": true,
+  "readme_gifs": [
+    {
+      "scheme": "light",
+      "bytes": 737030,
+      "frames": 8,
+      "duration_ms": 1010,
+      "stable_wordmark": true,
+      "distinct_character_poses": 8
+    },
+    {
+      "scheme": "dark",
+      "bytes": 722769,
+      "frames": 8,
+      "duration_ms": 1010,
+      "stable_wordmark": true,
+      "distinct_character_poses": 8
+    }
+  ],
+  "all_eight_pose_bounds_padded": true,
+  "supporting_packs": [
+    "jive-club",
+    "soft-shuffle"
+  ],
+  "old_concept_tree_removed": true,
+  "method": "Manifest/lock hashing, PNG metadata and GIF frame-region inspection; source art is raster, not an articulated rig"
+}

@@ -4,18 +4,16 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname,'..');
-const assets = path.join(root,'assets/mascots');
-const round = process.env.VIVE_MASCOT_ROUND || 'round-02';
-const concepts = JSON.parse(fs.readFileSync(path.join(assets,round,'concepts.json')));
-const palettes = JSON.parse(fs.readFileSync(path.join(assets,'themes.json'))).palettes;
+const assets = path.join(root,'assets/brand');
+const concepts = JSON.parse(fs.readFileSync(path.join(assets,'mascot/styles.json')));
+const palette = JSON.parse(fs.readFileSync(path.join(assets,'theme.json')));
 function command(args) {const r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y',...args],{encoding:'utf8'});if(r.status!==0)throw Error(r.stderr || 'FFmpeg unavailable');}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  try {
   const page=await browser.newPage({viewport:{width:480,height:480},reducedMotion:'no-preference',deviceScaleFactor:1});
   for(const c of concepts)for(const scheme of ['light','dark']) {
-   const key=c.id.includes('citrus')||c.id.includes('yuzu')?'yuzu':'clover';
-   const roles=palettes[key][scheme];
+   const roles=palette[scheme];
    const svg=fs.readFileSync(path.join(assets,`generated/motion/${c.id}.svg`),'utf8');
    await page.setContent(`<style>html,body{margin:0;width:480px;height:480px;background:${roles.canvas}}svg{display:block}</style>${svg}`);
    await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('svg image').getAttribute('href');await image.decode();document.getAnimations().forEach(a=>a.pause());});

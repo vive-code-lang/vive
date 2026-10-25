@@ -58,8 +58,8 @@ fs.mkdirSync(screenshots, {recursive:true});
       assert.equal(await download.failure(),null);downloads.push(download.suggestedFilename());
     }
     // Each SVG is self-contained and honors reduced motion independently of the page.
-    for(const concept of JSON.parse(fs.readFileSync(path.join(root,'assets/mascots/round-03/concepts.json')))) {
-      await page.goto(origin+`/assets/mascots/generated/motion/${concept.id}.svg`);
+    for(const concept of JSON.parse(fs.readFileSync(path.join(root,'assets/brand/mascot/styles.json')))) {
+      await page.goto(origin+`/assets/brand/generated/motion/${concept.id}.svg`);
       assert.equal(await page.locator('.character').evaluate(element=>getComputedStyle(element).animationName),'none');
     }
     const nojs=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});

@@ -11,11 +11,10 @@ import sys
 from pathlib import Path
 from build_overview import render_homepage
 from build_brand_guide import render_brand_guide, render_404
-from build_mascot_gallery import render_mascot_gallery, render_contact_sheet
 from package_downloads import package_downloads
 from build_mascot_motion import build_motion
-from build_theme_studio import render_theme_studio
 from build_yuzu_studio import render_yuzu_studio
+from build_readme_preview import render_readme
 try:
     import markdown
 except ImportError:
@@ -37,7 +36,7 @@ PAGES = [
  ('11-evaluation','Evaluation protocols'), ('12-results','Measured results'),
  ('14-size-optimization','Smaller binaries: experiments'),
  ('15-defra-baselines','Defra builds & first primitive'),
- ('16-vive-identity','Vive identity & naming'),
+ ('16-vive-identity','Vive naming'), ('design-identity','Design identity & assets'),
  ('13-roadmap','Roadmap & risks'), ('examples','Proposed program examples'), ('bibliography','Sources & provenance')]
 
 
@@ -60,15 +59,15 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
 <title>{html.escape(title)} - Vive</title>
 <meta name="description" content="Vive research atlas: the language proposal, 100-language audit, measured experiments and DefraDB acceptance plan.">
 <meta name="theme-color" content="#FFF5DD" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#142B26" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="Vive - language research"><meta property="og:description" content="Thoughtful language design, measured experiments, and a path to smaller systems."><meta property="og:image" content="{prefix}assets/mascots/round-03/og-dark.png"><meta property="og:type" content="website">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vive - language research"><meta name="twitter:image" content="{prefix}assets/mascots/round-03/og-dark.png">
-<link rel="icon" href="{prefix}assets/mascots/yuzu-icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="{prefix}assets/mascots/yuzu-icons/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="{prefix}assets/mascots/yuzu-icons/apple-touch-icon.png">
-<link rel="manifest" href="{prefix}assets/mascots/yuzu-icons/site.webmanifest">
+<meta property="og:title" content="Vive - language research"><meta property="og:description" content="Thoughtful language design, measured experiments, and a path to smaller systems."><meta property="og:image" content="{prefix}assets/brand/share/og-dark.png"><meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Vive - language research"><meta name="twitter:image" content="{prefix}assets/brand/share/og-dark.png">
+<link rel="icon" href="{prefix}assets/brand/icons/favicon.svg" type="image/svg+xml"><link rel="icon" href="{prefix}assets/brand/icons/favicon.ico" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="{prefix}assets/brand/icons/apple-touch-icon.png">
+<link rel="manifest" href="{prefix}assets/brand/icons/site.webmanifest">
 <link rel="stylesheet" href="{prefix}assets/site.css"><script src="{prefix}assets/site.js" defer data-base="{prefix}"></script>
 <link rel="stylesheet" href="{prefix}assets/brand.css">{overview_assets}
 </head><body class="{'reading' if article else 'landing'}">
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar"><a class="brand" href="{prefix}index.html" aria-label="Vive research home"><img class="vive-mascot-mark" src="{prefix}assets/mascots/yuzu-icons/header-duo.png" width="104" height="88" alt=""><span class="brand-lockup"><strong class="brand-wordmark">vive</strong><span class="brand-note">Language research</span></span></a>
+<header class="topbar"><a class="brand" href="{prefix}index.html" aria-label="Vive research home"><img class="vive-mascot-mark" src="{prefix}assets/brand/logo/mark-light@2x.png" width="128" height="128" alt=""><span class="brand-lockup"><strong class="brand-wordmark">vive</strong><span class="brand-note">Language research</span></span></a>
 <nav class="top-links" aria-label="Primary">{primary}</nav>
 <div class="header-actions"><search><label class="sr-only" for="search">Search research</label><input id="search" type="search" placeholder="Search atlas" autocomplete="off" aria-controls="search-results" aria-expanded="false"><div id="search-results" class="search-results" hidden></div></search>
 <button class="theme-toggle" type="button" aria-label="Change color theme">Theme</button>{'<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>' if article else ''}</div></header>
@@ -89,11 +88,13 @@ def build():
     if SITE.exists(): shutil.rmtree(SITE)
     SITE.mkdir()
     shutil.copytree(ROOT / 'assets', SITE / 'assets')
+    shutil.copytree(ROOT / 'examples', SITE / 'examples')
     shutil.copytree(DOCS / 'data', SITE / 'docs/data')
     shutil.copytree(DOCS / 'results', SITE / 'docs/results')
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
     (SITE / 'source').mkdir()
+    shutil.copy(ROOT / 'AGENTS.md', SITE / 'source/AGENTS.md')
     shutil.copy(ROOT / 'examples/prototype/kernel.vive', SITE / 'source/prototype-kernel.vive')
     kernel = ROOT / 'experiments/out/vive-size.wasm'
     if kernel.exists(): shutil.copy(kernel, SITE / 'assets/kernel.wasm')
@@ -102,8 +103,9 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    for source in sorted(DOCS.rglob('*.md')):
-        relative = source.relative_to(DOCS)
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md']
+    for source in sources:
+        relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
         text = source.read_text()
         title = next((line[2:] for line in text.splitlines() if line.startswith('# ')), source.stem)
         parser = markdown.Markdown(extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc': {'toc_depth': '2-3'}})
@@ -111,6 +113,7 @@ def build():
 
         def fix_link(match):
             attribute,link = match[1],match[2]
+            if link == '../design-identity.md': link = 'design-identity.md'
             if link.startswith('../../assets/'):
                 return attribute+'="../assets/' + link[len('../../assets/'):] + '"'
             if not re.match(r'^[a-zA-Z]+:', link):
@@ -127,13 +130,12 @@ def build():
         plain = html.unescape(re.sub('<[^>]+>', ' ', content))
         index.append(dict(title=title, url='docs/' + str(relative.with_suffix('.html')), text=re.sub(r'\s+', ' ', plain)))
     (SITE / 'index.html').write_text(shell('Language design, with evidence', homepage()))
+    (SITE / 'readme.html').write_text(render_readme())
     (SITE/'brand').mkdir()
     (SITE/'brand/index.html').write_text(shell('The Vive identity',render_brand_guide(),prefix='../'))
     (SITE/'brand/mascots').mkdir()
-    (SITE/'brand/mascots/index.html').write_text(render_mascot_gallery())
-    (SITE/'brand/mascots/sheet.html').write_text(render_contact_sheet())
-    (SITE/'brand/mascots/themes.html').write_text(render_theme_studio())
-    (SITE/'brand/mascots/yuzu.html').write_text(render_yuzu_studio())
+    for route in ['index.html','sheet.html','themes.html','yuzu.html']:
+        (SITE/'brand/mascots'/route).write_text(render_yuzu_studio())
     (SITE/'404.html').write_text(shell('Page not found',render_404(),prefix='/'))
     (SITE / 'assets/search.json').write_text(json.dumps(index, ensure_ascii=True))
     print(f'Built local atlas: {len(index)} research pages + homepage', flush=True)

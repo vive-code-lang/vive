@@ -2,7 +2,7 @@
   "engine": "Chromium via Playwright",
   "engineVersion": "149.0.7827.55",
   "note": "Chrome DevTools MCP unavailable; real browser fallback used",
-  "pagesOpened": 124,
+  "pagesOpened": 125,
   "matrix": [
     {
       "route": "/",

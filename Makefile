@@ -34,8 +34,10 @@ verify:
 
 brand:
 	$(PYTHON) -m pip install -r requirements-brand.txt
+	node scripts/prepare_golden_swing.cjs
 	$(PYTHON) scripts/build_brand_assets.py
 	node scripts/render_assets.cjs
+	node scripts/render_github_assets.cjs
 	$(PYTHON) scripts/finalize_brand_assets.py
 
 mascot-motion:
@@ -44,7 +46,5 @@ mascot-motion:
 	$(PYTHON) scripts/build_mascot_motion.py
 
 yuzu-assets:
-	node scripts/render_yuzu_assets.cjs
-	$(PYTHON) scripts/build_mascot_motion.py
-	VIVE_MASCOT_ROUND=round-03 node scripts/render_mascot_motion.cjs
-	$(PYTHON) scripts/build_mascot_motion.py
+	$(MAKE) brand
+	$(MAKE) mascot-motion

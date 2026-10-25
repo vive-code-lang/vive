@@ -9,7 +9,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.reload();await page.evaluate(()=>document.fonts.ready);
     await page.locator('#run-kernel').click();await page.waitForFunction(()=>document.querySelector('#kernel-output').textContent==='285');
     await page.evaluate(()=>scrollTo(0,0));
-    await page.screenshot({path:path.resolve(__dirname,`../assets/atlas-preview${theme==='dark'?'-dark':''}.png`)});
+    await page.screenshot({path:path.resolve(__dirname,`../docs/vive/results/screenshots/atlas-preview${theme==='dark'?'-dark':''}.png`)});
   }
-  await browser.close();console.log('Captured the live research overview in light and dark for README');
+  await browser.close();console.log('Captured the live research overview in light and dark for visual review');
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "golden-swing",
+    "name": "Golden Swing",
+    "style": "Polished cartoon illustration",
+    "reason": "Vive's approved main identity: rounded golden citrus, jade hands, opaque dark glasses and a joyful linked dance.",
+    "use": "Best for: welcoming documentation, community art and character-led covers.",
+    "alt": "A larger and smaller linked golden Yuzu in opaque dark glasses, clasping jade hands with opposite feet lifted.",
+    "prompt": "Edit the first reference image (the linked dancing cherry duo) into Vive's approved new mascot: TWO LINKED DANCING YUZU CITRUS FRUITS. Use the second reference image as the exact character-style reference for the yuzu fruit, dark glasses, golden-orange skin, jade leaves and joyful expression.\nPreserve the affectionate linked-duo composition, joined curved green stems forming a loose V, one natural jade leaf near the join, their little hands held together, and opposite feet lifted in a coordinated jive dance. Replace BOTH cherry bodies completely with unmistakable plump YUZU bodies: slightly irregular round citrus forms, warm golden-yellow/orange peel, a few restrained citrus dimples, no red/cherry flesh. One yuzu slightly larger, one slightly smaller. Both wear opaque deep forest-black sunglasses, and both have a tiny delighted happy mouth. Their small arms are dark jade, their rounded feet are orange/golden. Make the feet and bodies cute and balanced; not noodle-like. The pair should feel like an original beloved open-source language mascot, sophisticated and endearing, beautifully finished clean 2D cel-shaded illustration, substantial forest-ink contours, controlled shapes and subtle shading, no excessive glossy highlights.\nPalette: golden yuzu #F6AD39 and lighter citrus yellow, jade #79BA9E and rich natural leaf green, deep forest ink #193733, warm cream highlights #FFF5DD. Keep the character silhouettes readable on both cream and deep green surfaces.\nExactly one complete duo composition, both full bodies, all feet, both stems and leaf completely inside the square image with at least 9 percent transparent clearspace around the entire silhouette. TRUE TRANSPARENT background, no checkerboard, no background color, no ground shadow, no scene. No text, no letters, no wordmark, no watermark, no abstract V logo, no cherry-red bodies.",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "4e49f7726ebabb18646c2fa874fa82469df0cfb2b1f749cf76e3660079e51c6d",
+    "format": "Transparent raster PNG; not a vector master",
+    "role": "primary identity"
+  },
+  {
+    "id": "jive-club",
+    "name": "Jive Club",
+    "style": "Retro swing illustration",
+    "reason": "A supporting retro swing illustration for community covers and stickers.",
+    "use": "Best for: the main identity, stickers and a future simplified vector system.",
+    "alt": "Two linked golden Yuzus in opaque dark glasses, holding hands and kicking outward in a retro jive pose.",
+    "prompt": "Create a NEW original mascot for the Vive programming language. Two linked YUZU citrus fruits in joyful 1930s rubber-hose JIVE DANCING poses, pure FLAT VECTOR record-sleeve illustration. Exactly three solid ink colors: warm golden yellow #F6AD39 for citrus, deep forest #193733 for thick outlines and opaque dark glasses, mint jade #79BA9E for leaves. Cream #FFF5DD is allowed for tiny highlights. Absolutely NO gradients, glossy rendering, realism, light modeling, airbrush or 3D. The aesthetic must be distinctly screenprinted retro, elegant flat shapes, angular rhythmic swing gesture. Both fruits are squat, irregular citrus silhouettes with only three peel freckles each, one bigger than the other. They wear straight-edged thick black opaque sunglasses. Their long thin rubber-hose legs cross in an energetic syncopated jive step, one kicking forward and one heel raised behind; flat small dancing shoes golden. Their inner hands clasped at waist level, outer arms each in different dance gesture. Both tiny smiling mouths. Short green stems LINKED above into a broad low upside-down V (less than quarter composition height), with a single bold mint leaf, the pair must be unmistakably linked fruit. Balance and negative space like a professional original music-festival mascot. Thick precise darkforest outlines with rounded joins. Full complete pair visible with 10% clearspace centered on a TRUE TRANSPARENT background. No text, no stage, no musical notes, no border, no platform, no cast shadow, no background color or checkerboard. This is a brand design asset.",
+    "width": 1374,
+    "height": 1145,
+    "sha256": "99ebc9e7517e40ac83c0da7f057af96b12e5ec70912a9e156e588a2c79599af7",
+    "format": "Transparent raster PNG; not a vector master",
+    "role": "supporting illustration"
+  },
+  {
+    "id": "soft-shuffle",
+    "name": "Soft Shuffle",
+    "style": "Sculptural clay-style render",
+    "reason": "A supporting sculptural citrus duo for playful community art and covers.",
+    "use": "Best for: hero artwork, launch imagery and collectible-style merchandise.",
+    "alt": "Two soft sculptural golden Yuzus with dark opaque glasses and joined hands, dancing with opposite feet raised.",
+    "prompt": "Generate a premium original 3D CLAY TOY MASCOT of TWO linked dancing YUZU CITRUS fruits for the Vive programming language. Handmade soft matte polymer clay / sculptural vinyl style with very restrained subtle citrus dimples, beautiful tactile materials, physically soft studio lighting with no background or floor. Completely different aesthetic from flat cartoon illustration: NO ink outlines. Exactly two rotund warm golden yellow and orange citrus fruits, one slightly bigger, wearing chunky matte opaque DARK FOREST sunglasses with soft rounded frames. Short chubby clay legs, adorable oversized rounded golden feet, tiny mitten hands. Both smiling. Dance pose: one tilts left lifting its outer foot, the smaller tilts right kicking forward in a bouncy jive swing step; inner hands linked, outer hand raised at shoulder height. Two SHORT CURVING jade green fruit stems visibly join above the pair with a single mint jade leaf, a low arch, not tall cherry stems. The fruits have a subtly lobed yuzu silhouette, not cherry shapes. Cozy, irresistibly cute, sophisticated collectible art toy, designer developer mascot. Palette forest #193733, gold #F6AD39, jade #79BA9E, cream #FFF5DD. Every limb, glasses, leaf fully in frame, balanced square composition with 10% margins. TRUE TRANSPARENT background. No pedestal, no floor, no outside drop shadows, no scene, no writing, no logo, no watermark, no checkerboard.",
+    "width": 1254,
+    "height": 1254,
+    "sha256": "1dbe1d2f5247448231293454f190d680be6056705b3cdc4cd4b0a1a8a4fd4c50",
+    "format": "Transparent raster PNG; not a vector master",
+    "role": "supporting illustration"
+  }
+]

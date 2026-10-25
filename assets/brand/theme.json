@@ -1,0 +1,25 @@
+{
+  "name": "Yuzu / Golden Swing",
+  "light": {
+    "canvas": "#FFF5DD",
+    "surface": "#FFFBEE",
+    "text": "#193733",
+    "muted": "#47665B",
+    "accent": "#216452",
+    "primary": "#F6AD39",
+    "secondary": "#79BA9E",
+    "button": "#193733",
+    "button_text": "#FFF5DD"
+  },
+  "dark": {
+    "canvas": "#142B26",
+    "surface": "#1B3C34",
+    "text": "#FFF5DD",
+    "muted": "#B4CFBE",
+    "accent": "#F4BE59",
+    "primary": "#F6AD39",
+    "secondary": "#79BA9E",
+    "button": "#F6AD39",
+    "button_text": "#193733"
+  }
+}

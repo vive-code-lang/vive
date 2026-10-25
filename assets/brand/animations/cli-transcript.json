@@ -6,7 +6,7 @@
         "./vive",
         "--version"
       ],
-      "stdout": "vive 0.1.0-research (arithmetic subset only)\n",
+      "stdout": "vive 0.2.0-research (arithmetic + numeric-domain subsets)\n",
       "exitCode": 0
     },
     {

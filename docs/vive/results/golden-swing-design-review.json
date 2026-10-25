@@ -1,0 +1,26 @@
+{
+  "identity": "Golden Swing / Yuzu",
+  "scope": "README, primary logo/GitHub pack, supporting art packs and current local galleries",
+  "review_method": "Manual visual review of Chrome DevTools and browser captures; scores are design judgments, not measured usability outcomes",
+  "scores_out_of_10": {
+    "hierarchy": 9,
+    "information_architecture": 9,
+    "emotional_fit": 9,
+    "cognitive_load": 9
+  },
+  "findings_fixed": [
+    "Removed design-history and syntax-control prose from README",
+    "Removed the database acceptance-test section and atlas screenshot from README",
+    "Moved identity and exact GitHub asset file map to docs/design-identity.md",
+    "Replaced the abstract mark and earlier blue/red exports with Golden Swing/Yuzu assets",
+    "Retained only the three approved mascot styles",
+    "Corrected sprite-frame cropping with padded source rectangles",
+    "Reduced the tall mascot studio hero to fit a 720px laptop viewport"
+  ],
+  "limits": [
+    "Not a full accessibility audit",
+    "Safari not tested on this host",
+    "Full mascot art is raster; illustrated SVG lockups embed a PNG",
+    "Downloaded GIFs play independently of browser reduced-motion preferences"
+  ]
+}

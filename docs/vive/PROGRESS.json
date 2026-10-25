@@ -103,12 +103,13 @@
       "Searchable 100-dossier browser with evidence-gap filters",
       "Measured experiment ledger, design decisions and Defra acceptance path",
       "Real local Wasm kernel demo",
-      "Full-text search, light/dark themes and 124 linked documentation pages"
+      "Full-text search, light/dark themes and 125 linked documentation pages"
     ],
     "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
     "brand_gallery": "http://localhost:8787/brand/",
     "brand_kit": "assets/brand/vive-brand-kit.zip",
-    "yuzu_studio": "http://localhost:8787/brand/mascots/yuzu.html"
+    "yuzu_studio": "http://localhost:8787/brand/mascots/yuzu.html",
+    "readme_preview": "http://localhost:8787/readme.html"
   },
   "measured_defra_baselines": {
     "rust_default_cli_bytes": 60249696,
@@ -134,52 +135,26 @@
     "status": "canonical-only; retired aliases removed"
   },
   "identity": {
-    "design_system": "Yuzu citrus / linked jive duo (working preview)",
-    "mascot_review": {
-      "concepts": 14,
-      "url": "http://localhost:8787/brand/mascots/",
-      "status": "Yuzu palette and linked-duo family approved for now; final illustration style open",
-      "name_origin": "jive",
-      "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README",
-      "preferences": {
-        "palettes": [
-          "Clover",
-          "Yuzu"
-        ],
-        "mascots": [
-          "Nori",
-          "Yuzu",
-          "Jive cherries"
-        ],
-        "finalized": false,
-        "current_palette": "Yuzu",
-        "current_mascot_family": "linked dancing Yuzus"
-      },
-      "theme_motion_url": "http://localhost:8787/brand/mascots/themes.html",
-      "new_variants": 4,
-      "total_concepts": 21,
-      "theme_configurations": 4,
-      "animated_svg_exports": 21,
-      "gif_exports": 14,
-      "webm_exports": 14,
-      "animation_scope": "whole-character moving compositions, not articulated rigs",
-      "generated_download_bundle": "assets/mascots/vive-mascot-studio.zip",
-      "current_url": "http://localhost:8787/brand/mascots/yuzu.html",
-      "current_palette": "yuzu",
-      "current_family": "linked dancing Yuzus",
-      "current_style_recommendation": "19-yuzu-jive-club",
-      "current_style_finalized": false,
-      "new_yuzu_styles": 3,
-      "current_style_sources": "assets/mascots/round-03/concepts.json",
-      "current_assets_report": "results/yuzu-assets.json"
-    },
-    "prior_geometric_kit": {
-      "asset_files": 214,
-      "svg_masters": 84,
-      "zip_bytes": 2369009,
-      "manifest": "data/vive-brand-manifest.json",
-      "review": "results/vive-makeover-review.json"
-    }
+    "design_system": "Yuzu / Golden Swing",
+    "finalized": true,
+    "primary": "golden-swing",
+    "supporting": [
+      "jive-club",
+      "soft-shuffle"
+    ],
+    "lock": "assets/brand/identity-lock.json",
+    "public_guide": "docs/design-identity.md",
+    "source_art": "assets/brand/mascot/",
+    "brand_gallery": "http://localhost:8787/brand/",
+    "style_gallery": "http://localhost:8787/brand/mascots/yuzu.html",
+    "readme": "Concise introduction and quick start; Golden Swing light/dark dance GIFs; detailed identity and evaluation material in docs",
+    "readme_audit": "results/readme-devtools.json",
+    "manifest": "data/vive-brand-manifest.json",
+    "old_studies_removed": true,
+    "production_files": 243,
+    "readme_gif_poses": 8,
+    "asset_verification": "results/golden-swing-assets.json",
+    "design_review": "results/golden-swing-design-review.json"
   },
   "first_principles_review": {
     "revision": "0.2",

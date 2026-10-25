@@ -1,0 +1,273 @@
+{
+  "tool": "Chrome DevTools Protocol through a Chromium CDP session",
+  "version": "149.0.7827.55",
+  "url": "http://127.0.0.1:8787/readme.html",
+  "scope": "Actual README source in a local GitHub-style renderer; GitHub controls its own page CSS",
+  "matrix": [
+    {
+      "scheme": "light",
+      "motion": "no-preference",
+      "viewport": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 946
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "light",
+      "motion": "no-preference",
+      "viewport": "tablet",
+      "width": 768,
+      "scrollWidth": 768,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 702
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "light",
+      "motion": "no-preference",
+      "viewport": "small-mobile",
+      "width": 320,
+      "scrollWidth": 320,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 288
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "light",
+      "motion": "reduce",
+      "viewport": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 946
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "light",
+      "motion": "reduce",
+      "viewport": "tablet",
+      "width": 768,
+      "scrollWidth": 768,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 702
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "light",
+      "motion": "reduce",
+      "viewport": "small-mobile",
+      "width": 320,
+      "scrollWidth": 320,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-light.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 288
+        }
+      ],
+      "computed": {
+        "color": "rgb(31, 35, 40)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "no-preference",
+      "viewport": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 946
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "no-preference",
+      "viewport": "tablet",
+      "width": 768,
+      "scrollWidth": 768,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 702
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "no-preference",
+      "viewport": "small-mobile",
+      "width": 320,
+      "scrollWidth": 320,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.gif",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 288
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "reduce",
+      "viewport": "desktop",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 946
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "reduce",
+      "viewport": "tablet",
+      "width": 768,
+      "scrollWidth": 768,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 702
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    },
+    {
+      "scheme": "dark",
+      "motion": "reduce",
+      "viewport": "small-mobile",
+      "width": 320,
+      "scrollWidth": 320,
+      "images": [
+        {
+          "src": "http://127.0.0.1:8787/assets/brand/readme/vive-readme-dark.png",
+          "width": 1600,
+          "height": 600,
+          "renderedWidth": 288
+        }
+      ],
+      "computed": {
+        "color": "rgb(230, 237, 243)",
+        "font-size": "16px",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "line-height": "24px"
+      }
+    }
+  ],
+  "errors": [],
+  "requestOrigins": [
+    "http://127.0.0.1:8787"
+  ],
+  "checks": [
+    "Current Golden Swing GIF in both themes",
+    "Static posters selected for reduced motion",
+    "No retired theme images or design-history prose",
+    "Concise README under 330 rendered words",
+    "Mobile/tablet/desktop overflow and loaded-image inspection",
+    "DOM and computed-style inspection plus screenshots via CDP"
+  ],
+  "limitation": "Local rendering cannot guarantee GitHub sanitizer/CDN behavior; remote GitHub review is recorded separately when available"
+}

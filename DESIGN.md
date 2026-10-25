@@ -4,11 +4,11 @@ DESIGN_VARIANCE: 7 / MOTION_INTENSITY: 4 / VISUAL_DENSITY: 4
 
 ## 1. Purpose and direction
 
-Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Yuzu as the current theme and linked dancing Yuzus as the mascot family. The three illustration styles are at /brand/mascots/yuzu.html. The language specification remains provisional; the final mascot illustration is still in review.
+Design Read: Vive is a language research atlas and compiler workbench for people directing coding agents and engineers inspecting semantics, evidence, and deployment. The owner selected Yuzu as the current theme and linked dancing Yuzus as the mascot family. The owner finalized Golden Swing as the primary illustration and approved Jive Club and Soft Shuffle as supporting art. The language specification remains provisional.
 
 ## 2. Voice and brand
 
-Precise, curious, warm and playful. Evidence before marketing. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses and a jade leaf. Jive Club is our recommended working preview; Golden Swing and Soft Shuffle offer distinct alternatives. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The full final logo/export matrix follows the owner's illustration choice. Current source art is raster; the simplified linked-fruit favicon is authored vector.
+Precise, curious, warm and playful. Evidence before marketing. Vive comes from jive: two linked citrus partners, opposite kicks, opaque dark glasses and a jade leaf. Golden Swing is the primary identity; Jive Club and Soft Shuffle are supporting art. Use `Vive` in prose, the lowercase `vive` wordmark, `./vive` for the CLI and `.vive` for source. The logo/export matrix is generated from the approved source art. The mascot is raster; portable SVG lockups embed it alongside outlined lettering. The small linked-fruit favicon is authored vector.
 
 ## 3. Color
 
@@ -20,7 +20,7 @@ Precise, curious, warm and playful. Evidence before marketing. Vive comes from j
 - Warm Cream #FFF5DD: dark text; #B4CFBE: dark secondary text.
 - Soft Gold #F4BE59: dark links and controls.
 
-The complete semantic configurations live in assets/mascots/themes.json under palettes.yuzu. Gold is decorative on cream; use forest/leaf for readable text. The studio shows both modes side by side. Earlier Clover previews retain their own intentional palette.
+The complete semantic configurations live in assets/brand/theme.json. Gold is decorative on cream; use forest/leaf for readable text. The studio shows both modes side by side.
 
 Use CSS variables with explicit light/dark roles and perceptual color mixing. No pure black/white, neon glow, gradients or decorative glass panels. Distinguish evidence states with text as well as color.
 
@@ -44,7 +44,9 @@ Search searches full local article text and returns navigable results with clear
 
 ## 8. Assets and verification
 
-Current Yuzu source art, exact prompts and checksums live under assets/mascots/round-03/. README/share covers are browser-composed; vector mini-icons, real ICO and app icons live under assets/mascots/yuzu-icons/. `make yuzu-assets` regenerates those exports plus optional GIF/WebM/posters using Playwright Chromium and FFmpeg. The earlier complete geometric kit in assets/brand/ remains labeled as earlier work until the final mascot choice. Browser automation supplies real light/dark mobile/tablet/desktop evidence. Chrome DevTools MCP is unavailable; use installed Playwright engines and record the limitation. Never inline a full accessibility snapshot.
+Approved art, prompts and the dance sheet live in assets/brand/mascot/. The identity lock records the primary/supporting roles and source hashes. Production logos, icons, GitHub/social assets, animated README covers and posters live under assets/brand/. `make brand` regenerates production exports; `make mascot-motion` generates optional supporting loops. Earlier studies have been removed from the active tree. docs/design-identity.md is the public asset/usage guide.
+
+The README is intentionally concise: a Golden Swing dance GIF, quick start, current capabilities and essential links. Keep identity detail, design-history prose, syntax comparisons, benchmark narratives and database acceptance discussion in their dedicated documents. Audit the rendered README through Chrome DevTools Protocol, with a clear distinction between local GitHub-style preview and GitHub's actual live renderer. Browser automation covers both themes and responsive layouts. Safari remains unverified on this host.
 
 ## 9. NEVER DO
 
@@ -56,6 +58,6 @@ Current Yuzu source art, exact prompts and checksums live under assets/mascots/r
 - Remove source content or functionality on narrow screens.
 - Treat the confirmed name or polished identity as evidence of a production compiler or full Defra parity.
 
-## Current direction and pending style selection
+## Approved direction
 
-The owner said to use Yuzu for now, replace linked cherries with linked Yuzus, and generate different jiving styles to help decide. Palette and mascot family are the current direction; the recommended Jive Club illustration is a working preview. Do not record it as the owner's final illustration choice. Keep the alternatives reviewable. Once finalized, lock the chosen source art and palette, complete small-size/monochrome/vector lockups and the whole export matrix, remove superseded options, and finish the GitHub README.
+Golden Swing and Yuzu are the final primary identity. Retain Jive Club and Soft Shuffle only as approved supporting styles. Never re-open the choice silently or restore removed concept galleries. The README GIF plays generated dance poses; supporting SVG/GIF/WebM loops sway a complete illustration. Describe these methods accurately and preserve reduced-motion alternatives.

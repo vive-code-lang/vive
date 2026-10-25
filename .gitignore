@@ -7,9 +7,10 @@ playwright-report/
 .venv/
 docs/vive/results/screenshots/
 assets/**/*.zip
-assets/mascots/generated/
 *.log
 .env
 .env.*
 !.env.example
 .DS_Store
+
+assets/brand/generated/

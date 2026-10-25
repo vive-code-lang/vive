@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate portable vector masters and a complete, deterministic export plan."""
+"""Generate portable Golden Swing lockups and a deterministic export plan."""
 from functools import lru_cache
 from html import escape
 import json
@@ -47,14 +47,14 @@ def text(value,x,y,size,fill,weight=650,family='display',tracking=0,anchor='star
 
 def save(relative,width,height,body,title,exports=None,description=None):
     path=BRAND/relative;path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(svg(width,height,body,title,description or 'Vive language identity. All typography is outlined for portable rendering.'))
+    path.write_text(svg(width,height,body,title,description or 'Vive Golden Swing. Embedded raster mascot and portable outlined lettering.'))
     for destination,w,h in exports or []:
         PLAN.append(dict(source=str(path.relative_to(ASSETS)),destination=destination,width=w,height=h,title=title))
     return path
 
 
 def colors(theme):
-    return (C['paper'],C['ink'],C['red'],C['slate'],C['rule']) if theme=='light' else (C['night'],C['white'],C['coral'],'#a7b8c8','#354b60')
+    return (C['paper'],C['ink'],C['red'],C['slate'],C['rule']) if theme=='light' else (C['night'],C['white'],C['coral'],'#b4cfbe','#426054')
 
 
 def logo(kind,ink,accent):
@@ -87,8 +87,8 @@ def poster(width,height,theme='light',safe=None):
     body+=text('Think deeply.',margin,height*.475,height*.145,ink,tracking=-height*.006,max_width=width*.63)
     body+=text('Ship smaller.',margin,height*.655,height*.145,accent,tracking=-height*.006,max_width=width*.63)
     body+=text('A language for agent-assisted systems.',margin+2,height*.765,height*.043,muted,family='body',weight=450,max_width=width*.62)
-    body+=text('RESEARCH RELEASE 0.1 / EXECUTABLE ARITHMETIC SUBSET',margin,height*.938,height*.026,muted,family='body',weight=550,max_width=width*.86)
-    body+=mark(width*.72,height*.31,height*.43,ink,accent)
+    body+=text('vive-code-lang/vive',margin,height*.938,height*.026,muted,family='body',weight=550,max_width=width*.86)
+    body+=mark(width*.59,height*.13,height*.74,ink,accent)
     return body
 
 
@@ -101,7 +101,7 @@ def main():
             base_w,base_h=(64,64) if kind=='mark' else (w,h)
             outputs=[(f'brand/logo/{kind}-{variant}@{scale}x.png',base_w*scale,base_h*scale) for scale in [1,2,3]]
             save(f'logo/{kind}-{variant}.svg',w,h,body,f'Vive {kind}, {variant}',outputs)
-    adaptive='<style>:root{--vive-ink:#172b40;--vive-accent:#b83b29}@media(prefers-color-scheme:dark){:root{--vive-ink:#e8eff6;--vive-accent:#ff9d88}}</style>'
+    adaptive='<style>:root{--vive-ink:#193733;--vive-accent:#f6ad39}@media(prefers-color-scheme:dark){:root{--vive-ink:#fff5dd;--vive-accent:#f6ad39}}</style>'
     save('logo/vive.svg',96,96,adaptive+mark(12,12,72,'var(--vive-ink)','var(--vive-accent)'), 'Vive adaptive mark')
     save('icons/favicon.svg',64,64,adaptive+mark(5,5,54,'var(--vive-ink)','var(--vive-accent)',micro=True),'Vive favicon')
     for size in [16,32,48]:
@@ -139,20 +139,20 @@ def main():
     save('illustrations/compiler-path.svg',1200,320,body,'Vive source, checked subset, artifact', [('brand/illustrations/compiler-path.png',1200,320)])
     missing=f'<path d="M60 150h130m65 0h130" stroke="{C["rule"]}" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['ink'],C['red'])
     save('illustrations/missing-route.svg',520,300,missing,'Vive missing route')
-    missing_dark=f'<path d="M60 150h130m65 0h130" stroke="#a7b8c8" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['white'],C['coral'])
+    missing_dark=f'<path d="M60 150h130m65 0h130" stroke="#b4cfbe" stroke-width="2" stroke-dasharray="5 7"/>'+mark(145,20,230,C['white'],C['coral'])
     save('illustrations/missing-route-dark.svg',520,300,missing_dark,'Vive missing route, dark')
     # The identity board is an actual overview of the same vector masters.
     board=f'<rect width="1600" height="1100" fill="{C["night"]}"/><rect x="32" y="32" width="1536" height="1036" fill="{C["paper"]}"/>'
-    board+=text('vive',78,170,150,C['ink'],tracking=-6)+text('IDENTITY / 01',1510,95,18,C['slate'],family='body',weight=550,anchor='end')
-    board+=text('One clear direction.',77,232,39,C['ink'])
+    board+=text('vive',78,170,150,C['ink'],tracking=-6)+text('GOLDEN SWING',1510,95,18,C['slate'],family='body',weight=550,anchor='end')
+    board+=text('A little citrus. A lot of soul.',77,232,39,C['ink'])
     board+=f'<path d="M76 275h1448M76 710h1448M795 310v360" stroke="{C["rule"]}"/>'
     board+=mark(205,330,300,C['ink'],C['red'])
     board+=f'<rect x="835" y="315" width="680" height="350" fill="{C["night"]}"/>'+mark(870,365,220,C['white'],C['coral'])
     board+=text('vive',1130,505,130,C['white'],tracking=-5)+text('Think deeply.',1134,557,23,C['white'],family='body',weight=450)+text('Ship smaller.',1134,591,23,C['coral'],family='body',weight=550)
-    for i,(name,color) in enumerate([('Paper',C['paper']),('Ink',C['ink']),('Vermilion',C['red']),('Night',C['night']),('Coral',C['coral'])]):
+    for i,(name,color) in enumerate([('Cream',C['paper']),('Forest',C['ink']),('Citrus',C['gold']),('Jade',C['jade']),('Night',C['night'])]):
         x=76+i*294
         board+=f'<rect x="{x}" y="760" width="254" height="83" fill="{color}" stroke="{C["rule"]}"/>'+text(name,x,882,22,C['ink'],family='body',weight=550)+text(color.upper(),x,912,17,C['slate'],family='body',weight=450)
-    board+=text('SOURCE INTO A SINGLE VERIFIED PATH',77,1008,18,C['slate'],family='body',weight=550)+text('Vive language research',1517,1008,18,C['slate'],family='body',weight=450,anchor='end')
+    board+=text('LINKED YUZUS / MADE TO JIVE',77,1008,18,C['slate'],family='body',weight=550)+text('Vive language research',1517,1008,18,C['slate'],family='body',weight=450,anchor='end')
     save('vive-brand-board.svg',1600,1100,board,'Vive identity overview', [('brand/vive-brand-board.png',1600,1100)])
     (BRAND/'render-plan.json').write_text(json.dumps(PLAN,indent=2)+'\n')
     (BRAND/'licenses').mkdir(exist_ok=True)
@@ -160,7 +160,7 @@ def main():
     manifest=dict(name='Vive',short_name='Vive',start_url='/',scope='/',display='standalone',background_color=C['night'],theme_color=C['night'],icons=[{'src':'icon-192.png','sizes':'192x192','type':'image/png'},{'src':'icon-512.png','sizes':'512x512','type':'image/png'},{'src':'maskable-512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}])
     (BRAND/'icons/site.webmanifest').write_text(json.dumps(manifest,indent=2)+'\n')
     (BRAND/'icons/browserconfig.xml').write_text(f'<?xml version="1.0"?><browserconfig><msapplication><tile><square150x150logo src="mstile-150x150.png"/><TileColor>{C["paper"]}</TileColor></tile></msapplication></browserconfig>\n')
-    print(f'Generated {len(list(BRAND.rglob("*.svg")))} outlined SVG masters; {len(PLAN)} PNG exports planned.')
+    print(f'Generated {len(list(BRAND.rglob("*.svg")))} portable SVG masters; {len(PLAN)} PNG exports planned.')
 
 
 if __name__=='__main__':main()

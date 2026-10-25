@@ -1,0 +1,40 @@
+{
+  "primary": "golden-swing",
+  "supporting": [
+    "jive-club",
+    "soft-shuffle"
+  ],
+  "readmeAnimation": {
+    "poses": 8,
+    "fps": 8,
+    "seconds": 1,
+    "source": "mascot/golden-swing-dance-sheet.png",
+    "method": "Generated pose sprite sheet; recorded padded rectangles at a shared scale, no articulated rig",
+    "reducedMotion": "Static light/dark posters selected by the README picture element"
+  },
+  "renderer": "149.0.7827.55",
+  "outputs": [
+    "social/github/avatar-square-light.png",
+    "social/github/avatar-circle-light.png",
+    "social/github/repository-preview-light.png",
+    "social/github/avatar-square-dark.png",
+    "social/github/avatar-circle-dark.png",
+    "social/github/repository-preview-dark.png",
+    "supporting/jive-club/avatar-square-light.png",
+    "supporting/jive-club/avatar-circle-light.png",
+    "supporting/jive-club/repository-preview-light.png",
+    "supporting/jive-club/avatar-square-dark.png",
+    "supporting/jive-club/avatar-circle-dark.png",
+    "supporting/jive-club/repository-preview-dark.png",
+    "supporting/soft-shuffle/avatar-square-light.png",
+    "supporting/soft-shuffle/avatar-circle-light.png",
+    "supporting/soft-shuffle/repository-preview-light.png",
+    "supporting/soft-shuffle/avatar-square-dark.png",
+    "supporting/soft-shuffle/avatar-circle-dark.png",
+    "supporting/soft-shuffle/repository-preview-dark.png",
+    "readme/vive-readme-light.gif",
+    "readme/vive-readme-light.webm",
+    "readme/vive-readme-dark.gif",
+    "readme/vive-readme-dark.webm"
+  ]
+}
