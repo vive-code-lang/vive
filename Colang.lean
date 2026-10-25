@@ -44,3 +44,4 @@ import Colang.ViewOrder
 import Colang.ActivationExamples
 import Colang.Socket
 import Colang.StandardFrontend
+import Colang.StandardHistory
