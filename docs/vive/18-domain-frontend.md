@@ -42,7 +42,7 @@ signed-int = [ "-" ], INT ;
 
 Declare domains after the optional module declaration and before functions. Bounds are inclusive, nonempty and contained within the current signed 64-bit transport. Public functions require explicit parameter and result contracts. In a file declaring domains, private parameter annotations and result annotations may be omitted; constraint inference resolves them from calls and uses. Existing explicitly typed arithmetic programs remain a control.
 
-This milestone is monomorphic: a private function has one inferred contract, rather than a generic version for every caller. Calls requiring incompatible domains produce a diagnostic. An unused unconstrained helper or value also needs an annotation. The portable fallback-versus-diagnostic decision remains open for the held-out agent pilot.
+This milestone is monomorphic: a private function has one inferred contract, rather than a generic version for every caller. Calls requiring incompatible domains produce a diagnostic. An unused unconstrained helper or value also needs an annotation. Explicit constructors supply a sole missing numeric context after all calls have been checked; known source domains remain distinct and conflicting conversion contexts require an annotation. The portable fallback-versus-diagnostic decision remains open for the held-out agent pilot.
 
 ## Numeric behavior
 
@@ -64,7 +64,7 @@ Only declared public functions are default exports in domain programs. Synthesiz
 
 ## Verification that ran
 
-The [raw domain frontend report](results/domain-frontend.json) records 3,774 valid native results, 48 sampled native trap checks and 4,647 Wasm cases across dev/size/speed. The independent oracle enumerates bounded add/subtract/multiply/divide/remainder cases and checks the complete channel range, counter edge pairs, explicit narrowing, invalid ABI inputs, intermediate failures and short circuit. Eight frontend tests also cover compile-fail cases, inference, deterministic interfaces, recursion constraints and UTF-8 byte offsets.
+The [raw domain frontend report](results/domain-frontend.json) records 3,774 valid native results, 48 sampled native trap checks and 4,647 Wasm cases across dev/size/speed. The independent oracle enumerates bounded add/subtract/multiply/divide/remainder cases and checks the complete channel range, counter edge pairs, explicit narrowing, invalid ABI inputs, intermediate failures and short circuit. Eleven frontend tests also cover compile-fail cases, inference, deterministic interfaces, recursion constraints and UTF-8 byte offsets.
 
 The bounded kernel measured 1,792 native file bytes and 210 Wasm bytes in the size profile. It has a different accepted input contract and export set from the previous 1,848/243-byte arithmetic control. These are separate artifacts, not an apples-to-apples size reduction claim or a DefraDB deployment result.
 

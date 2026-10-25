@@ -43,6 +43,7 @@ def infer_and_lower(source):
     literal_checks={}
     locals_by_function={}
     wrapping=[]
+    conversions=[]
 
     def variable(label=None,numeric=False,hint='value'):
         if len(variables)>=50000:raise Diagnostic('E0310','Numeric inference budget exceeded (50,000 variables)')
@@ -72,6 +73,7 @@ def infer_and_lower(source):
                 argument=expression(args[0],env)
                 unify(argument,variable(numeric=True))
                 v=variable(name)
+                conversions.append((argument,v))
                 if args[0][0]=='int' and not domains[name][0]<=args[0][1]<=domains[name][1]:
                     raise Diagnostic('E0304',f'Constant {args[0][1]} is outside {name}')
             elif name=='wrapping_add':
@@ -130,6 +132,17 @@ def infer_and_lower(source):
             env[parameter]=(v,False)
         block(f['body'],env,entry['result'],locals_)
         locals_by_function[name]=locals_
+    # Resolve conversion inputs after every call/body constraint is present.
+    # A known source domain stays distinct. An otherwise unbound source gets
+    # its sole contextual domain; conflicting contexts require an annotation.
+    contexts={}
+    for argument,target in conversions:
+        root=argument.root()
+        if root.label is None:contexts.setdefault(root,[]).append(target)
+    for argument,targets in contexts.items():
+        labels={target.root().label for target in targets}
+        if len(labels)!=1:raise Diagnostic('E0302','Conversion input has multiple inferred domain contexts; annotate the private value or helper')
+        unify(argument,targets[0])
     for v in variables:
         if v.root().label is None:raise Diagnostic('E0302',f'Cannot infer a closed contract for {v.hint}; add a domain annotation')
     for value,v,strict in literal_checks.values():

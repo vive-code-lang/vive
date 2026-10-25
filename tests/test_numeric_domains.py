@@ -36,6 +36,23 @@ class NumericDomains(unittest.TestCase):
     def test_signed_minimum_contract_and_literal(self):
         compile_source('domain A=-9223372036854775808..9223372036854775807; pub fn kernel(n:A)->A{return -9223372036854775808;}')
 
+    def test_constructor_supplies_context_to_literal_and_constant_helper(self):
+        compile_source('domain A=0..20; pub fn kernel(n:A)->A{let x=A(1+2);return x+A(zero());} fn zero(){return 0;}')
+
+    def test_forward_conversion_does_not_constrain_known_source_domain(self):
+        head='domain A=0..20; domain B=0..100; '
+        public='pub fn kernel(n:B)->A{return A(identity(n));} '
+        private='fn identity(n){return n;} '
+        for text in [head+public+private,head+private+public]:
+            api=compile_source(text).manifest
+            identity=next(f for f in api['functions'] if f['name']=='identity')
+            self.assertEqual(identity['result'],'B')
+
+    def test_ambiguous_constructor_context_requires_annotation(self):
+        text='domain A=0..20; domain B=0..30; pub fn a(n:A)->A{return A(zero());} pub fn b(n:B)->B{return B(zero());} fn zero(){return 0;}'
+        with self.assertRaises(Diagnostic) as raised:compile_source(text)
+        self.assertEqual(raised.exception.code,'E0302')
+
     def test_forward_call_and_mutual_recursion_constraints(self):
         compile_source('domain A=0..20; pub fn kernel(n:A)->A{return odd(n);} fn odd(n){if n==0{return n;}return even(n-1);} fn even(n){return odd(n);}')
 
