@@ -6,6 +6,8 @@ Vive is a research-stage programming language for people directing coding agents
 
 The current Python frontend emits C for Clang. Version 0.2 adds declared numeric domains, local and monomorphic private-signature inference, range guards, canonical API fingerprints, and `./vive api FILE`. Read `docs/vive/18-domain-frontend.md`; try `examples/domains/kernel.vive`. The original checked i64/bool frontend remains a control, and `wrapping_add` supports full-range counter domains. Numeric ABI transport is still signed 64-bit; automatic narrow storage, generic polymorphism, effects/resources and a Rust frontend remain future work. Native artifacts are Linux shared libraries; Wasm is a bare kernel. Existing `bl_fn_` symbols are internal fixture contracts. Resource/SSH checks use separate controlled fixtures.
 
+The independent Lean-checked systems implementation lives in `core/`. Its source namespace, executable and example extension use `Vive`, `vive` and `.vive`. Read `core/README.md` and `core/DESIGN.md`; run `lake build`, `lake env lean Audit.lean` and `python3 bench/native/check.py` from `core/`. It is not yet connected to the Python numeric frontend. The core's theorem covers its modeled machine; C rendering, the C compiler and OS adapters remain trusted. Its raw benchmark evidence retains original labels and is historical, not a fresh measurement of the imported source.
+
 ## Naming and repository workflow
 
 - The sole project name is **Vive**. Use `vive`, `./vive`, `.vive`, and `docs/vive`. Do not restore retired names, launchers, extensions, storage keys, links or aliases.

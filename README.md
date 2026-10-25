@@ -32,6 +32,7 @@ The example returns **285**. Inspect its contracts with `./vive api examples/dom
 
 - **Numeric domains** with checked bounds and inferred helpers.
 - **Native and WebAssembly kernels** from the same source.
+- **A Lean-checked systems core** with resource ownership, concurrency and native C output. See the [core guide](core/README.md).
 - **A local research atlas** with the language specification, 100-language audit and reproducible experiments.
 
 Vive is experimental. The compiler and full language are in active development.

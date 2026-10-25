@@ -1,0 +1,32 @@
+# The parent attempts a second release after its child has released the packet.
+proc main in packet scratch ok - err -
+entry:
+  alloc packet 4 else failed
+  alloc scratch 1 else drop_packet
+  fork write_packet write_scratch with packet -> done failed
+done:
+  release packet
+  return ok
+drop_packet:
+  release packet
+failed:
+  return err
+end
+
+proc write_packet in buffer:owner ok - err -
+  store buffer 2 41 else failed
+  release buffer
+  return ok
+failed:
+  release buffer
+  return err
+end
+
+proc write_scratch in buffer:owner ok - err -
+  store buffer 0 9 else failed
+  release buffer
+  return ok
+failed:
+  release buffer
+  return err
+end

@@ -1,0 +1,13 @@
+--- colang.c
++++ colang-restrict.c
+@@ -1,8 +1,8 @@
+ #include "runtime.h"
+ 
+-static bool procedure_0(struct co_row *r);
++static bool procedure_0(struct co_row *restrict r);
+ 
+-static bool procedure_0(struct co_row *r) {
++static bool procedure_0(struct co_row *restrict r) {
+ b0:;
+     if (co_allocate(&r[0], UINT64_C(4096))) goto b1;
+     goto b27;

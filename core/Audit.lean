@@ -1,0 +1,17 @@
+import Lean
+import Vive
+
+/- Audit the transitive assumptions of the public Vive theorems in the built
+   environment. This includes private helper proofs used by those theorems. -/
+open Lean Elab Command
+
+run_cmd
+  let env ← getEnv
+  let proofs := env.constants.toList.filterMap fun (n, c) =>
+    if (`Vive).isPrefixOf n && c.isTheorem then some n else none
+  if proofs.isEmpty then throwError "no Vive theorems imported"
+  let (_, state) := ((proofs.forM CollectAxioms.collect).run env).run {}
+  let allowed := #[`propext, `Classical.choice, `Quot.sound]
+  for a in state.axioms do
+    unless allowed.contains a do throwError "unexpected theorem dependency: {a}"
+  logInfo m!"{proofs.length} public theorem declarations checked; axioms: {state.axioms}"

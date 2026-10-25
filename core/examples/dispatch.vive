@@ -1,0 +1,37 @@
+# Call a function selected at runtime. The caller retains the tag and result slot.
+proc main in buffer tag result ok result:word err -
+  alloc buffer 1 else unavailable
+  branch seven eleven
+seven:
+  set tag 0
+  jump select
+eleven:
+  set tag 1
+select:
+  dispatch tag in write7 write11 with buffer -> read failed
+read:
+  load result buffer 0 else failed
+  clear tag
+  release buffer
+  return ok
+failed:
+  cleanup
+unavailable:
+  return err
+end
+
+proc write7 in buffer:owner ok buffer:owner err buffer:owner
+  store buffer 0 7 -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc write11 in buffer:owner ok buffer:owner err buffer:owner
+  store buffer 0 11 -> done failed
+done:
+  return ok
+failed:
+  return err
+end

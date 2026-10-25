@@ -1,0 +1,42 @@
+# The table stores f(i) = (5*i + 1) mod 4096, a permutation with one cycle.
+# Each load in the walk supplies the address of the next load.
+proc main in table cursor digest index successor remaining ok cursor:word digest:word err -
+entry:
+  alloc table 4096 else failed
+  set index 0
+  set successor 1
+  set digest 0
+  branch seed_a seed_b
+seed_a:
+  set cursor 17
+  set remaining 8191
+  jump fill
+seed_b:
+  set cursor 197
+  set remaining 4194303
+fill:
+  store table index successor else discard
+  add index index 1
+  add successor successor 5
+  lt successor 4096 -> filled wrap
+wrap:
+  sub successor successor 4096
+filled:
+  lt index 4096 -> fill walk
+walk:
+  load cursor table cursor else discard
+  mul digest digest 33
+  add digest digest cursor
+  sub remaining remaining 1
+  eq remaining 0 -> finish walk
+finish:
+  release table
+  clear index
+  clear successor
+  clear remaining
+  return ok
+discard:
+  cleanup
+failed:
+  return err
+end

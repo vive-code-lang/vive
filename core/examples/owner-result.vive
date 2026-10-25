@@ -1,0 +1,7 @@
+# A library caller can accept this result. The standalone executable cannot.
+proc main in buffer ok buffer:owner err -
+  alloc buffer 4 else unavailable
+  return ok
+unavailable:
+  return err
+end

@@ -1,0 +1,39 @@
+language channel
+# The host grants both ends of one empty queue to main.
+proc main in packet buffer scratch @tx @rx ok packet:word scratch:word err packet:word scratch:word
+  set packet 713
+  set scratch 0
+  alloc buffer 1 else open_failed
+  fork send receive with packet @tx -> collect joined_failed
+collect:
+  set scratch 0
+  load scratch buffer 0 else joined_failed
+  release buffer
+  return ok
+joined_failed:
+  release buffer
+  return err
+open_failed:
+  close-tx
+  close-rx
+  return err
+end
+
+proc send in packet:word @tx ok packet:word err packet:word
+  send-word packet else failed
+  close-tx
+  return ok
+failed:
+  close-tx
+  return err
+end
+
+proc receive in buffer:owner scratch:word @rx ok buffer:owner scratch:word err buffer:owner scratch:word
+  recv-word scratch else failed
+  store buffer 0 scratch else failed
+  close-rx
+  return ok
+failed:
+  close-rx
+  return err
+end

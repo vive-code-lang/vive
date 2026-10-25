@@ -1,0 +1,42 @@
+# The full allocation admits a nested fork. The shorter allocation takes the
+# error edge before the first store in that same view operation.
+proc main in buf length first second far applied ok first:word second:word far:word applied:word err -
+  branch full short
+full:
+  set length 6
+  jump allocate
+short:
+  set length 4
+allocate:
+  set first 0
+  set second 0
+  set far 0
+  set applied 0
+  alloc buf length else unavailable
+  store buf 0 100 else drop
+  store buf 1 101 else drop
+  views buf fork (read 0 2 load 0) (read 0 2 load 1) else drop
+  views buf seq (store 0 99) (fork (write 0 2 seq (store 0 18446744073709551621) (store 1 7)) (write 3 3 fork (read 3 1 load 0) (write 5 1 store 0 42))) -> completed refused
+completed:
+  set applied 1
+  jump inspect
+refused:
+  set applied 0
+inspect:
+  load first buf 0 else drop
+  load second buf 1 else drop
+  load far buf 5 else absent
+  jump done
+absent:
+  set far 255
+done:
+  release buf
+  clear length
+  return ok
+drop:
+  cleanup
+  return err
+unavailable:
+  cleanup
+  return err
+end

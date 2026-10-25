@@ -1,0 +1,33 @@
+# The allocation identity and a saved activation value travel with the moved row.
+proc main in left right value saved other ok value:word saved:word other:word err -
+  alloc right 1 else failed
+  release right
+  save right 14
+  alloc left 1 else drop_saved
+  set value 0
+  set saved 0
+  set other 0
+  store left 0 37 else left_only
+  save left 9
+  move left right
+  alloc left 1 else right_only
+  load value right 0 else both
+  restore saved right else both
+  restore other left else both
+  release left
+  release right
+  return ok
+left_only:
+  cleanup
+  return err
+right_only:
+  cleanup
+  return err
+both:
+  cleanup
+  return err
+drop_saved:
+  cleanup
+failed:
+  return err
+end

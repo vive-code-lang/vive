@@ -1,0 +1,72 @@
+# Two closures select distinct state cells in the same backing store.
+# Both invocations reread the descriptor.
+proc main in arena base first second env input value ok base:word first:word second:word env:word input:word value:word err -
+entry:
+  alloc arena 8 else failed
+  set base 0
+  set first 0
+  set second 0
+  set env 0
+  set input 0
+  set value 0
+  store arena 0 1 else drop_arena
+  store arena 1 6 else drop_arena
+  store arena 2 0 else drop_arena
+  store arena 3 7 else drop_arena
+  store arena 4 5 else drop_arena
+  store arena 5 3 else drop_arena
+  store arena 6 11 else drop_arena
+  store arena 7 23 else drop_arena
+  branch call_first select_right
+select_right:
+  set base 2
+call_first:
+  load input arena 4 else drop_arena
+  call invoke with arena base first second env input value -> got_first failed
+got_first:
+  set first value
+  load input arena 5 else drop_arena
+  call invoke with arena base first second env input value -> got_second failed
+got_second:
+  set second value
+  release arena
+  return ok
+drop_arena:
+  cleanup
+failed:
+  return err
+end
+
+proc invoke in arena:owner base:word first:word second:word env:word input:word value:word ok arena:owner base:word first:word second:word env:word input:word value:word err -
+entry:
+  load value arena base else bad
+  add env base 1
+  load env arena env else bad
+  taildispatch value in add_to_env scale_env -> bad
+bad:
+  cleanup
+  return err
+end
+
+proc add_to_env in arena:owner base:word first:word second:word env:word input:word value:word ok arena:owner base:word first:word second:word env:word input:word value:word err -
+entry:
+  load value arena env else bad
+  add value value input
+  store arena env value else bad
+  return ok
+bad:
+  cleanup
+  return err
+end
+
+proc scale_env in arena:owner base:word first:word second:word env:word input:word value:word ok arena:owner base:word first:word second:word env:word input:word value:word err -
+entry:
+  load value arena env else bad
+  mul value value 2
+  add value value input
+  store arena env value else bad
+  return ok
+bad:
+  cleanup
+  return err
+end

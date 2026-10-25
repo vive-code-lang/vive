@@ -1,0 +1,15 @@
+# This view requires more cells than any native owner can hold. Its raw store
+# must never materialize a truncated index or change cell zero.
+proc main in buf result ok result:word err -
+  alloc buf 1 else exhausted
+  store buf 0 123 else drop
+  views buf store 18446744073709551616 17 -> drop unreadable
+unreadable:
+  load result buf 0 else drop
+  release buf
+  return ok
+drop:
+  cleanup
+exhausted:
+  return err
+end

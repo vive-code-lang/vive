@@ -1,0 +1,77 @@
+# Node 1 has children 2 and 3. They share child 4, which points back to 1.
+proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
+entry:
+  alloc arena 20 else failed
+  set cursor 1
+  set digest 0
+  set count 0
+  set base 0
+  set index 0
+  set value 0
+  store arena 0 5 else drop_arena
+  store arena 4 2 else drop_arena
+  store arena 5 3 else drop_arena
+  store arena 6 10 else drop_arena
+  store arena 8 4 else drop_arena
+  store arena 10 20 else drop_arena
+  store arena 12 4 else drop_arena
+  store arena 14 30 else drop_arena
+  store arena 17 1 else drop_arena
+  store arena 18 40 else drop_arena
+  branch traverse bad_edge
+bad_edge:
+  # 4 * (2^62+1) wraps to the address of node 1 in a 64-bit word.
+  store arena 17 4611686018427387905 else drop_arena
+traverse:
+  call walk with arena cursor digest count base index value -> finished failed
+finished:
+  release arena
+  return ok
+drop_arena:
+  cleanup
+failed:
+  return err
+end
+
+proc walk in arena:owner cursor:word digest:word count:word base:word index:word value:word ok arena:owner cursor:word digest:word count:word base:word index:word value:word err -
+entry:
+  eq cursor 0 -> empty check_id
+check_id:
+  load value arena 0 else drop_arena
+  lt cursor value -> probe drop_arena
+probe:
+  mul base cursor 4
+  add index base 3
+  load value arena index else drop_arena
+  eq value 0 -> visit empty
+visit:
+  store arena index 1 else drop_arena
+  add index base 2
+  load value arena index else drop_arena
+  save count value
+  add index base 1
+  load value arena index else drop_arena
+  save count value
+  load cursor arena base else drop_arena
+  call walk with arena cursor digest count base index value -> visit_right failed
+visit_right:
+  restore cursor count else drop_arena
+  save count digest
+  call walk with arena cursor digest count base index value -> combine failed
+combine:
+  restore index count else drop_arena
+  restore value count else drop_arena
+  mul index index 7
+  mul digest digest 11
+  add digest digest index
+  add digest digest value
+  add count count 1
+  return ok
+empty:
+  set digest 0
+  return ok
+drop_arena:
+  cleanup
+failed:
+  return err
+end

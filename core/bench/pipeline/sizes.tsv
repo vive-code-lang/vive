@@ -1,0 +1,6 @@
+exe	kernel_bytes	text_bytes	stripped_executable_bytes
+colang	110	630093	846968
+cpp-kernel	109	630093	846968
+rust-kernel	137	630157	847016
+cpp-app	109	1279779	1609520
+rust-app	137	1006441	1307976

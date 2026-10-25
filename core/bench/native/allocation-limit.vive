@@ -1,0 +1,14 @@
+# The byte count for this allocation cannot fit LP64. Refusal must preserve
+# the bank so a representable zero-length owner can still acquire epoch zero.
+proc main in buffer marker ok marker:word err -
+  alloc buffer 18446744073709551615 else refused
+  release buffer
+  return err
+refused:
+  alloc buffer 0 else failed
+  set marker 23
+  release buffer
+  return ok
+failed:
+  return err
+end

@@ -1,5 +1,5 @@
 {
-  "phase": "numeric-domain-frontend-milestone",
+  "phase": "verified-systems-core-import",
   "phase1": "complete",
   "inventory": 100,
   "dossiers_reviewed": 100,
@@ -8,8 +8,8 @@
     "cons": 44
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
-  "implementation_scope": "isolated-feasibility-prototypes-only",
-  "resume": "Read 18-domain-frontend.md, 17-first-principles.md and AGENTS.md. Continue typed IR and boundary/oracle work; full inference, resource checking and Defra parity remain unimplemented.",
+  "implementation_scope": "Python numeric-domain frontend and independent Lean-checked systems core; no integrated production compiler",
+  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work.",
   "evidence_gaps": [
     16,
     19,
@@ -74,6 +74,7 @@
     "theme_asset_integrity": "4 new transparent originals, 18 self-contained animated SVGs, eight 30-frame GIFs and eight VP9 WebMs checked; 24 text-role contrast pairs exceed4.5"
   },
   "next_steps": [
+    "Integrate the verified systems core with the numeric frontend while preserving the core theorems and independent native conformance tests",
     "G0-G2: first-principles numeric contracts, inferred frontend and held-out agent authoring pilot before syntax/type freeze",
     "Measure a complete-application O3/Os/Oz frontier on matched capability bundles and representative independent workloads before selecting a compiler policy",
     "Prototype descriptor-shared ordinary drop and comparator/sort bodies guided by retained-code families; measure metadata and useful-work costs against tuned Rust",
@@ -174,5 +175,21 @@
     ],
     "implemented_full_inference": false,
     "narrow_inference_prototype": true
+  },
+  "verified_systems_core": {
+    "path": "core/",
+    "source_commit": "2e1614ad189f911498260097195af4cadc0c304f",
+    "import_commit": "4f8b9c7",
+    "integration": "Independent Lean project; existing numeric frontend and research preserved",
+    "naming": "Vive Lean namespace, vive executable, .vive examples",
+    "validation_date": "2026-10-25",
+    "validation_host": "Linux x86_64, isolated checkout, Lean 4.19.0",
+    "build": "All 157 build jobs passed",
+    "proof_audit": "3,414 public theorem declarations; only propext, Quot.sound and Classical.choice",
+    "service": "Lost acknowledgment: one finish and one release; cancellation: one abort and one release",
+    "native_conformance": "24 runs matched the raw machine and independent results/receipts; two invalid sources rejected",
+    "socket_replay": "155 prefixes across echo, early EOF and cancellation; each descriptor closed once",
+    "measurement_provenance": "Imported raw benchmark tables and captured C/assembly/IR/diffs unchanged; timings were not rerun",
+    "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim."
   }
 }
