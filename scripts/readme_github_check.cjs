@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,'..');
  const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
  const url=`https://github.com/vive-code-lang/vive/blob/${commit}/README.md`;
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
- const report={tool:'Chrome DevTools Protocol',commit,url,cases:[],status:'unverified'};
+ const report={tool:'Chrome DevTools Protocol',version:browser.version(),commit,url,cases:[],status:'unverified'};
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}});
   const devtools=await page.context().newCDPSession(page);

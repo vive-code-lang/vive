@@ -154,7 +154,12 @@
     "production_files": 243,
     "readme_gif_poses": 8,
     "asset_verification": "results/golden-swing-assets.json",
-    "design_review": "results/golden-swing-design-review.json"
+    "design_review": "results/golden-swing-design-review.json",
+    "live_github_review": {
+      "status": "unverified",
+      "reason": "Unauthenticated GitHub web request returned HTTP 404; SSH push succeeded",
+      "record": "results/readme-github-devtools.json"
+    }
   },
   "first_principles_review": {
     "revision": "0.2",
