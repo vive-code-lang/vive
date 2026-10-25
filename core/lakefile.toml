@@ -1,0 +1,30 @@
+name = "vive"
+version = "0.1.0"
+defaultTargets = ["Vive", "kernelC", "scanC", "pipelineC", "hostC", "vive", "nativeC"]
+
+[[lean_lib]]
+name = "Vive"
+
+[[lean_exe]]
+name = "kernelC"
+root = "KernelMain"
+
+[[lean_exe]]
+name = "scanC"
+root = "ScanMain"
+
+[[lean_exe]]
+name = "pipelineC"
+root = "PipelineMain"
+
+[[lean_exe]]
+name = "hostC"
+root = "HostMain"
+
+[[lean_exe]]
+name = "vive"
+root = "FrontendMain"
+
+[[lean_exe]]
+name = "nativeC"
+root = "NativeMain"
