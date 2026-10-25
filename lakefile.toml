@@ -1,6 +1,6 @@
 name = "colang"
 version = "0.1.0"
-defaultTargets = ["Colang", "kernelC", "scanC", "pipelineC"]
+defaultTargets = ["Colang", "kernelC", "scanC", "pipelineC", "hostC", "colang", "nativeC"]
 
 [[lean_lib]]
 name = "Colang"
@@ -16,3 +16,15 @@ root = "ScanMain"
 [[lean_exe]]
 name = "pipelineC"
 root = "PipelineMain"
+
+[[lean_exe]]
+name = "hostC"
+root = "HostMain"
+
+[[lean_exe]]
+name = "colang"
+root = "FrontendMain"
+
+[[lean_exe]]
+name = "nativeC"
+root = "NativeMain"

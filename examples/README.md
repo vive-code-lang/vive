@@ -75,3 +75,18 @@ the transmitter to one child and the receiver to its sibling. The interpreter
 alternates siblings. Both exit signatures of an executable must discharge all
 heap owners and both channel permissions. [relay-overwrite.co](relay-overwrite.co)
 attempts to receive a word into a slot holding a buffer owner and is rejected.
+
+## A service with memory, channels, publication and settlement
+
+[service.co](service.co) uses `language standard`. Its entry receives both FIFO endpoints, a publication handle and a fresh transaction. A fork can keep an entire handle with one child or split it according to that library's rules. The publication's writer and reader share the same cell history. Transaction states distinguish fresh, uncertain, committed, abandoned and settled operations.
+
+```sh
+lake exe colang check-exe examples/service.co
+lake exe colang run examples/service.co --lost-ack
+lake exe colang run examples/service.co --cancel
+lake exe colang check examples/service-retry.co
+```
+
+The first run reconciles an applied transaction whose acknowledgment was lost. It returns the received word 713, the published value 29, a buffer release and one finish receipt. The second polls cancellation before submission and returns one abort receipt. [service-retry.co](service-retry.co) changes the recovery operation to a fresh submission. The checker rejects it while the original attempt is still uncertain.
+
+The CLI chooses a representative schedule and a fixed publication ticket. The executable theorem quantifies over every finite schedule and permitted external outcome. This package runs on the common interpreter. The ordinary native emitter accepts the System source package. [Executable guarantee](../Colang/StandardFrontend.lean)

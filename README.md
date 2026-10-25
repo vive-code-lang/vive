@@ -1,29 +1,34 @@
 # Colang
 
-Colang is an experimental systems language for programs written and maintained by coding agents. Its type system tracks who owns a resource, who may touch its storage, and what each exit owes. This repository contains executable candidate rules in Lean, raw machines that exhibit the bugs those rules should exclude, and small native code generators.
+Colang is an experimental systems language with a Lean-checked core. Every procedure declares the resources it accepts and what comes back on success and failure. The checker infers the state at individual instructions. A caller can keep part of its state private, pass ownership to a worker, and get the worker's declared result back at join.
 
-Read the [type-system design](DESIGN.md) for the proposed rules and the experiments that changed them. The largest native exercise is a [parallel batch indexer](bench/pipeline/RESULTS.md) that writes a byte-for-byte comparable result alongside Rust and C++ programs. Smaller probes isolate [native loops and generic code size](bench/RESULTS.md), [frame scanning](bench/scanner/RESULTS.md) and [file-descriptor cleanup](bench/cleanup/RESULTS.md). The [systems exercises](design/expressiveness.md) describe the programs that led to these rules.
+Lean proves that every finite execution of an accepted core program preserves its library invariants. This covers arbitrary recursion and scheduler choices. The raw machine can really lose an owner, read an uninitialized publication or apply a transaction twice when run unchecked. For an admitted memory executable, the proof counts actual allocations across tasks and call frames and accounts for every one at return or at a synchronous unwind. [Whole-program theorem](Colang/Language.lean) · [Executable guarantee](Colang/Executable.lean) · [Design and scope](DESIGN.md)
 
-## Run the workbench
+The common control language runs recursive graph traversals, stateful indirect calls and the resource-managing host of a parallel batch indexer. A verified compiler from counter machines establishes computational universality under the usual unbounded-storage model. A separate native experiment compares the indexer's generated file, thread, cleanup and scanning code with handwritten C, C++ and Rust on the same output. [Expressiveness proof](Colang/SystemCounters.lean) · [Systems programs](design/expressiveness.md) · [Native measurements](bench/host/RESULTS.md)
 
-Install the toolchain in [lean-toolchain](lean-toolchain) with Elan. With a standalone Lean distribution, set `LEAN_SYSROOT` to its installation root and append its `bin` directory to PATH. Keeping the system C compiler first on PATH reproduces the native benchmark configuration. The model has no external Lean packages.
+## Try it
+
+Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies.
 
 ```sh
 lake build
 lake env lean Audit.lean
-lake exe kernelC
-lake exe scanC
-lake exe pipelineC
+lake exe colang run examples/service.co --lost-ack
+lake exe colang run examples/service.co --cancel
+lake exe colang run examples/relay.co
+lake exe colang run examples/chain.co
+lake exe colang check examples/double-release.co
 ```
 
-The build checks the theorems and concrete examples imported by [Colang.lean](Colang.lean). The audit examines their public theorem declarations and checks transitive proof dependencies against the standard Lean axioms. Each emitter prints a native compilation unit. The benchmark runners compile it and the independent reference implementations.
+The service combines the FIFO, a published cell, an owned buffer and a transaction. A lost acknowledgment reconciles to one finish receipt. Cancellation before the submission produces an abort receipt. The relay sends the word 713 to a worker over a bounded FIFO. The worker writes that word into its owned buffer and the parent reloads it after join. The graph walk returns digest 284 after visiting four nodes. The last command demonstrates the diagnostic for releasing a buffer a second time. The source syntax and the runnable library packages are described in the [examples guide](examples/README.md).
 
-For an example of changing a type rule, start with [closure capture](Colang/Capture.lean). The same raw program exhibits a dangling reference on a reclaimed stack and a silent wrong read when the address is recycled. The final example extracts the single field a closure actually uses and proves that extraction preserves its eventual behavior. For a caller that combines a move, a native loop and two terminal actions, see [the checked array client](Colang/Client.lean).
+```sh
+lake exe nativeC examples/chain.co > /tmp/colang-chain.c
+clang -std=c11 -O2 -pthread -Ibench/native /tmp/colang-chain.c bench/native/runtime.c -o /tmp/colang-chain
+/tmp/colang-chain
+python3 bench/native/check.py
+```
 
-## Experimental method
+The ordinary C backend lowers checked System programs. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. On an ordinary compiled table walk, Colang was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Colang application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Colang/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Colang/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)
 
-Write the intended program and a nearby program that should fail. Define a raw machine on which the failure is observable. Check the rule on both programs and prove a statement about arbitrary programs in the admitted fragment. When the choice affects representation, lower the checked operation and compare native code with the same data, failure behavior and caller obligations. Retain counterexamples that discriminate between designs.
-
-The workbench uses small source calculi. Their individual proofs and the explicit connections between them determine coverage. A parser, OS runtime and whole-language compiler would be further implementations with their own correctness obligations.
-
-The earlier Colang compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview). This project starts from a new implementation.
+The earlier Colang compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview).

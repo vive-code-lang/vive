@@ -1,0 +1,5 @@
+object	text_section_bytes
+host.o	2309
+adapter.o	499
+colang.o	110
+driver.o	2817

@@ -1,0 +1,5 @@
+app	app_object_text_bytes	binary_text_bytes	stripped_static_bytes
+colang	593	627981	847024
+cpp	417	627789	847024
+rust	416	627789	847064
+colang-restrict	593	627981	847024

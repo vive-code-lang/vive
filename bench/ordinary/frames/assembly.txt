@@ -1,0 +1,131 @@
+Timing binary .text equal: True; lengths: 628813, 628813.
+Stripped standalone binaries equal: True.
+
+Both objects have this disassembly, including relocations.
+
+Disassembly of section .text.main:
+
+0000000000000000 <main>:
+   0:	55                   	push   %rbp
+   1:	41 57                	push   %r15
+   3:	41 56                	push   %r14
+   5:	41 55                	push   %r13
+   7:	41 54                	push   %r12
+   9:	53                   	push   %rbx
+   a:	48 81 ec 58 01 00 00 	sub    $0x158,%rsp
+  11:	e8 00 00 00 00       	call   16 <main+0x16>	12: R_X86_64_PLT32	co_config-0x4
+  16:	bb 02 00 00 00       	mov    $0x2,%ebx
+  1b:	84 c0                	test   %al,%al
+  1d:	0f 84 1a 02 00 00    	je     23d <main+0x23d>
+  23:	c5 f8 57 c0          	vxorps %xmm0,%xmm0,%xmm0
+  27:	c5 fc 11 84 24 30 01 00 00 	vmovups %ymm0,0x130(%rsp)
+  30:	c5 fc 11 84 24 20 01 00 00 	vmovups %ymm0,0x120(%rsp)
+  39:	c5 fc 11 84 24 00 01 00 00 	vmovups %ymm0,0x100(%rsp)
+  42:	c5 fc 11 84 24 e0 00 00 00 	vmovups %ymm0,0xe0(%rsp)
+  4b:	c5 fc 11 84 24 c0 00 00 00 	vmovups %ymm0,0xc0(%rsp)
+  54:	c5 fc 11 84 24 a0 00 00 00 	vmovups %ymm0,0xa0(%rsp)
+  5d:	c5 fc 11 84 24 80 00 00 00 	vmovups %ymm0,0x80(%rsp)
+  66:	c5 fc 11 44 24 60    	vmovups %ymm0,0x60(%rsp)
+  6c:	c5 fc 11 44 24 40    	vmovups %ymm0,0x40(%rsp)
+  72:	c5 fc 11 44 24 20    	vmovups %ymm0,0x20(%rsp)
+  78:	c5 fc 11 04 24       	vmovups %ymm0,(%rsp)
+  7d:	48 89 e3             	mov    %rsp,%rbx
+  80:	be 06 00 00 00       	mov    $0x6,%esi
+  85:	48 89 df             	mov    %rbx,%rdi
+  88:	c5 f8 77             	vzeroupper
+  8b:	e8 00 00 00 00       	call   90 <main+0x90>	8c: R_X86_64_PLT32	co_init-0x4
+  90:	be 00 10 00 00       	mov    $0x1000,%esi
+  95:	48 89 df             	mov    %rbx,%rdi
+  98:	e8 00 00 00 00       	call   9d <main+0x9d>	99: R_X86_64_PLT32	co_allocate-0x4
+  9d:	41 be 00 00 00 00    	mov    $0x0,%r14d	9f: R_X86_64_32	.rodata.main.no
+  a3:	31 db                	xor    %ebx,%ebx
+  a5:	84 c0                	test   %al,%al
+  a7:	0f 84 7b 01 00 00    	je     228 <main+0x228>
+  ad:	48 8d ac 24 a8 00 00 00 	lea    0xa8(%rsp),%rbp
+  b5:	48 c7 84 24 a8 00 00 00 00 00 00 00 	movq   $0x0,0xa8(%rsp)
+  c1:	48 c7 84 24 e0 00 00 00 01 00 00 00 	movq   $0x1,0xe0(%rsp)
+  cd:	4c 8d 7c 24 70       	lea    0x70(%rsp),%r15
+  d2:	48 c7 44 24 70 00 00 00 00 	movq   $0x0,0x70(%rsp)
+  db:	80 3d 00 00 00 00 00 	cmpb   $0x0,0x0(%rip)        # e2 <main+0xe2>	dd: R_X86_64_PC32	co_branch-0x5
+  e2:	b8 c5 00 00 00       	mov    $0xc5,%eax
+  e7:	b9 11 00 00 00       	mov    $0x11,%ecx
+  ec:	48 0f 44 c8          	cmove  %rax,%rcx
+  f0:	b8 ff ff 3f 00       	mov    $0x3fffff,%eax
+  f5:	ba ff 1f 00 00       	mov    $0x1fff,%edx
+  fa:	48 0f 44 d0          	cmove  %rax,%rdx
+  fe:	4c 8d 6c 24 38       	lea    0x38(%rsp),%r13
+ 103:	48 89 4c 24 38       	mov    %rcx,0x38(%rsp)
+ 108:	48 89 94 24 18 01 00 00 	mov    %rdx,0x118(%rsp)
+ 110:	b8 01 00 00 00       	mov    $0x1,%eax
+ 115:	31 c9                	xor    %ecx,%ecx
+ 117:	66 0f 1f 84 00 00 00 00 00 	nopw   0x0(%rax,%rax,1)
+ 120:	48 3b 4c 24 08       	cmp    0x8(%rsp),%rcx
+ 125:	0f 83 b8 00 00 00    	jae    1e3 <main+0x1e3>
+ 12b:	48 8b 14 24          	mov    (%rsp),%rdx
+ 12f:	48 89 04 ca          	mov    %rax,(%rdx,%rcx,8)
+ 133:	48 8b 8c 24 a8 00 00 00 	mov    0xa8(%rsp),%rcx
+ 13b:	48 8b 84 24 e0 00 00 00 	mov    0xe0(%rsp),%rax
+ 143:	48 ff c1             	inc    %rcx
+ 146:	48 89 8c 24 a8 00 00 00 	mov    %rcx,0xa8(%rsp)
+ 14e:	48 8d 50 05          	lea    0x5(%rax),%rdx
+ 152:	48 05 05 f0 ff ff    	add    $0xfffffffffffff005,%rax
+ 158:	48 81 fa 00 10 00 00 	cmp    $0x1000,%rdx
+ 15f:	48 0f 42 c2          	cmovb  %rdx,%rax
+ 163:	48 89 84 24 e0 00 00 00 	mov    %rax,0xe0(%rsp)
+ 16b:	48 81 f9 00 10 00 00 	cmp    $0x1000,%rcx
+ 172:	72 ac                	jb     120 <main+0x120>
+ 174:	48 8b 04 24          	mov    (%rsp),%rax
+ 178:	48 8b 4c 24 08       	mov    0x8(%rsp),%rcx
+ 17d:	48 8b 54 24 38       	mov    0x38(%rsp),%rdx
+ 182:	48 8b 7c 24 70       	mov    0x70(%rsp),%rdi
+ 187:	48 8b b4 24 18 01 00 00 	mov    0x118(%rsp),%rsi
+ 18f:	48 ff ce             	dec    %rsi
+ 192:	66 66 66 66 66 2e 0f 1f 84 00 00 00 00 00 	data16 data16 data16 data16 cs nopw 0x0(%rax,%rax,1)
+ 1a0:	48 39 ca             	cmp    %rcx,%rdx
+ 1a3:	73 3e                	jae    1e3 <main+0x1e3>
+ 1a5:	48 8b 14 d0          	mov    (%rax,%rdx,8),%rdx
+ 1a9:	48 89 54 24 38       	mov    %rdx,0x38(%rsp)
+ 1ae:	49 89 f8             	mov    %rdi,%r8
+ 1b1:	49 c1 e0 05          	shl    $0x5,%r8
+ 1b5:	49 01 f8             	add    %rdi,%r8
+ 1b8:	49 01 d0             	add    %rdx,%r8
+ 1bb:	4c 89 44 24 70       	mov    %r8,0x70(%rsp)
+ 1c0:	48 89 b4 24 18 01 00 00 	mov    %rsi,0x118(%rsp)
+ 1c8:	4c 89 c7             	mov    %r8,%rdi
+ 1cb:	48 83 c6 ff          	add    $0xffffffffffffffff,%rsi
+ 1cf:	72 cf                	jb     1a0 <main+0x1a0>
+ 1d1:	48 89 e7             	mov    %rsp,%rdi
+ 1d4:	e8 00 00 00 00       	call   1d9 <main+0x1d9>	1d5: R_X86_64_PLT32	co_release-0x4
+ 1d9:	41 be 00 00 00 00    	mov    $0x0,%r14d	1db: R_X86_64_32	.rodata.main.yes
+ 1df:	b0 01                	mov    $0x1,%al
+ 1e1:	eb 47                	jmp    22a <main+0x22a>
+ 1e3:	49 89 e4             	mov    %rsp,%r12
+ 1e6:	4c 89 e7             	mov    %r12,%rdi
+ 1e9:	e8 00 00 00 00       	call   1ee <main+0x1ee>	1ea: R_X86_64_PLT32	co_release-0x4
+ 1ee:	4c 89 e7             	mov    %r12,%rdi
+ 1f1:	e8 00 00 00 00       	call   1f6 <main+0x1f6>	1f2: R_X86_64_PLT32	co_forget_saved-0x4
+ 1f6:	4c 89 ef             	mov    %r13,%rdi
+ 1f9:	e8 00 00 00 00       	call   1fe <main+0x1fe>	1fa: R_X86_64_PLT32	co_forget_saved-0x4
+ 1fe:	4c 89 ff             	mov    %r15,%rdi
+ 201:	e8 00 00 00 00       	call   206 <main+0x206>	202: R_X86_64_PLT32	co_forget_saved-0x4
+ 206:	48 89 ef             	mov    %rbp,%rdi
+ 209:	e8 00 00 00 00       	call   20e <main+0x20e>	20a: R_X86_64_PLT32	co_forget_saved-0x4
+ 20e:	48 8d bc 24 e0 00 00 00 	lea    0xe0(%rsp),%rdi
+ 216:	e8 00 00 00 00       	call   21b <main+0x21b>	217: R_X86_64_PLT32	co_forget_saved-0x4
+ 21b:	48 8d bc 24 18 01 00 00 	lea    0x118(%rsp),%rdi
+ 223:	e8 00 00 00 00       	call   228 <main+0x228>	224: R_X86_64_PLT32	co_forget_saved-0x4
+ 228:	31 c0                	xor    %eax,%eax
+ 22a:	0f b6 f8             	movzbl %al,%edi
+ 22d:	48 89 e6             	mov    %rsp,%rsi
+ 230:	ba 06 00 00 00       	mov    $0x6,%edx
+ 235:	4c 89 f1             	mov    %r14,%rcx
+ 238:	e8 00 00 00 00       	call   23d <main+0x23d>	239: R_X86_64_PLT32	co_report-0x4
+ 23d:	89 d8                	mov    %ebx,%eax
+ 23f:	48 81 c4 58 01 00 00 	add    $0x158,%rsp
+ 246:	5b                   	pop    %rbx
+ 247:	41 5c                	pop    %r12
+ 249:	41 5d                	pop    %r13
+ 24b:	41 5e                	pop    %r14
+ 24d:	41 5f                	pop    %r15
+ 24f:	5d                   	pop    %rbp
+ 250:	c3                   	ret

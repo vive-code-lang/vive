@@ -1,0 +1,18 @@
+colang.ll
+  %11 = load i8, ptr @co_branch, align 1, !tbaa !6, !range !8, !noundef !9
+  %25 = getelementptr inbounds i64, ptr %24, i64 %20
+  store i64 %19, ptr %25, align 8, !tbaa !10
+  %26 = load i64, ptr %8, align 8, !tbaa !3
+  %46 = getelementptr inbounds i64, ptr %39, i64 %43
+  %47 = load i64, ptr %46, align 8, !tbaa !10
+  store i64 %47, ptr %15, align 8, !tbaa !3
+
+colang-restrict.ll
+  call void @llvm.experimental.noalias.scope.decl(metadata !3)
+  %11 = load i8, ptr @co_branch, align 1, !tbaa !9, !range !11, !noalias !3, !noundef !12
+  %25 = getelementptr inbounds i64, ptr %24, i64 %20
+  store i64 %19, ptr %25, align 8, !tbaa !13
+  %26 = load i64, ptr %8, align 8, !tbaa !6, !alias.scope !3
+  %46 = getelementptr inbounds i64, ptr %39, i64 %43
+  %47 = load i64, ptr %46, align 8, !tbaa !13
+  store i64 %47, ptr %15, align 8, !tbaa !6, !alias.scope !3

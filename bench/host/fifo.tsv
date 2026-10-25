@@ -1,0 +1,7 @@
+case	exit	term_before_real_open	fifo_flags	open_error	wait_channel	ms_held_before_supplied_peer	id_receipts	held_at_exit	io_receipts
+fifo_input_term	3	1	2048	-	-	0	term +F1 -F1	-	-
+fifo_output_term	3	1	2625	ENXIO	-	0	+F1 +M1 -F1 +M2 +M3 +M4 +T1 +T2 +T3 ?T1 -T1 ?T2 -T2 ?T3 -T3 +M5 term open!6 -M5 -M4 -M3 -M2 -M1	-	rF1@0+14=14
+fifo_input_alone	1	0	2048	-	-	0	+F1 +M1 -F1 -M1	-	-
+fifo_output_alone	1	0	2625	ENXIO	-	0	+F1 +M1 -F1 +M2 +M3 +M4 +T1 +T2 +T3 ?T1 -T1 ?T2 -T2 ?T3 -T3 +M5 open!6 -M5 -M4 -M3 -M2 -M1	-	rF1@0+14=14
+fifo_output_ready	0	0	2625	-	-	0	+F1 +M1 -F1 +M2 +M3 +M4 +T1 +T2 +T3 ?T1 -T1 ?T2 -T2 ?T3 -T3 +M5 +F2 -F2 -M5 -M4 -M3 -M2 -M1	-	rF1@0+14=14 wF2@0+20=20 wstdout@0+11=11
+fifo_output_full	1	0	2625	-	-	0	+F1 +M1 -F1 +M2 +M3 +M4 +T1 +T2 +T3 ?T1 -T1 ?T2 -T2 ?T3 -T3 +M5 +F2 -F2 -M5 -M4 -M3 -M2 -M1	-	rF1@0+14=14 wF2@0+20=EAGAIN
