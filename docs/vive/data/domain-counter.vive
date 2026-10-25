@@ -1,0 +1,6 @@
+// Explicit modulo arithmetic uses a transport-compatible boundary contract.
+domain Counter = -9223372036854775808..9223372036854775807;
+
+pub fn merge(current: Counter, increment: Counter) -> Counter {
+    return wrapping_add(current, increment);
+}

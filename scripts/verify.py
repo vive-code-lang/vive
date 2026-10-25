@@ -99,7 +99,9 @@ def main():
                 compiler_negative_cases=len(compiler_cases),resource_ir_fixtures=len(fixtures()),arithmetic_checks=successful,
                 scope='Research integrity and arithmetic subset; full proposed semantics unimplemented')
     (docs/'results/verification.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(report,indent=2))
+    from verify_domains import main as verify_numeric_domains
+    domain_report=verify_numeric_domains()
+    print(json.dumps(dict(report,domain_frontend=dict(native_valid_checks=domain_report['native_valid_checks'],native_sampled_traps=domain_report['native_sampled_traps'],wasm_all_case_checks=domain_report['wasm_all_case_checks'])),indent=2))
 
 
 if __name__ == '__main__': main()

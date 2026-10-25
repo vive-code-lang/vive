@@ -18,24 +18,34 @@ class Diagnostic(Exception):
         return dict(code=self.code, message=self.message, byte_offset=self.offset)
 
 
-TOKEN = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|[A-Za-z_][A-Za-z_0-9]*|[0-9]+|->|==|!=|<=|>=|&&|\|\||[{}()[\],;:.+*/%<>=!\-]')
+TOKEN = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|[A-Za-z_][A-Za-z_0-9]*|[0-9]+|->|\.\.|==|!=|<=|>=|&&|\|\||[{}()[\],;:.+*/%<>=!\-]')
 PREC = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4,
         '+': 5, '-': 5, '*': 6, '/': 6, '%': 6}
-KEYWORDS = {'fn', 'pub', 'module', 'let', 'var', 'if', 'else', 'while', 'return', 'true', 'false', 'i64', 'bool'}
+KEYWORDS = {'fn', 'pub', 'module', 'domain', 'let', 'var', 'if', 'else', 'while', 'return', 'true', 'false', 'i64', 'bool'}
 BUILTINS = {'wrapping_add': dict(params=[('left', 'i64'), ('right', 'i64')], result='i64')}
+
+
+class Program(list):
+    """Function sequence with optional source-domain and closed-interface metadata."""
+    def __init__(self,functions=(),domains=None):
+        super().__init__(functions)
+        self.domains=domains or {}
 
 
 class Parser:
     def __init__(self, source):
         self.tokens = []
+        self.domains = {}
         pos = 0
+        byte_pos = 0
         while pos < len(source):
             match = TOKEN.match(source, pos)
             if not match:
-                raise Diagnostic('E0001', 'Unexpected character', len(source[:pos].encode()))
+                raise Diagnostic('E0001', 'Unexpected character', byte_pos)
             value = match[0]
             if not value.isspace() and not value.startswith(('//', '/*')):
-                self.tokens.append((value, len(source[:pos].encode())))
+                self.tokens.append((value, byte_pos))
+            byte_pos += len(value.encode())
             pos = match.end()
         self.tokens.append(('<eof>', len(source.encode())))
         self.index = 0
@@ -63,18 +73,35 @@ class Parser:
         return self.pop()
 
     def type(self):
-        if self.peek() not in ('i64', 'bool'):
-            self.fail('Prototype supports only i64 and bool')
+        if self.peek() not in ('i64', 'bool') and self.peek() not in self.domains:
+            self.fail('Expected a declared numeric domain, i64 or bool')
         return self.pop()
 
+    def bound(self):
+        sign = -1 if self.peek() == '-' else 1
+        if sign == -1:self.pop()
+        token = self.pop()
+        if not token.isdigit() or len(token)>19:
+            self.fail('Expected a signed integer domain bound')
+        return sign*int(token)
+
     def program(self):
-        functions = []
+        functions = Program(domains=self.domains)
         if self.peek() == 'module':
             self.pop(); self.name()
             while self.peek() == '.':
                 self.pop(); self.name()
             self.expect(';')
         while self.peek() != '<eof>':
+            if self.peek() == 'domain':
+                if functions:self.fail('Declare numeric domains before functions')
+                self.pop();name=self.name();self.expect('=');low=self.bound();self.expect('..');high=self.bound();self.expect(';')
+                if name in self.domains:raise Diagnostic('E0300',f'Duplicate domain {name}')
+                if not -9223372036854775808<=low<=high<=9223372036854775807:
+                    raise Diagnostic('E0300','Domain requires nonempty bounds within the current signed 64-bit transport')
+                self.domains[name]=(low,high)
+                continue
+            public = self.peek() == 'pub'
             if self.peek() == 'pub':
                 self.pop()
             self.expect('fn')
@@ -82,15 +109,20 @@ class Parser:
             params = []
             if self.peek() != ')':
                 while True:
-                    pname = self.name(); self.expect(':'); ptype = self.type()
+                    pname = self.name();ptype=None
+                    if self.peek()==':':self.pop();ptype=self.type()
+                    elif not self.domains:self.fail('Expected an explicit parameter type')
                     params.append((pname, ptype))
                     if self.peek() != ',':
                         break
                     self.pop()
-            self.expect(')'); self.expect('->'); result = self.type()
-            functions.append(dict(name=name, params=params, result=result, body=self.block()))
+            self.expect(')');result=None
+            if self.peek()=='->':self.pop();result=self.type()
+            elif not self.domains:self.fail('Expected an explicit result type')
+            functions.append(dict(name=name, params=params, result=result, body=self.block(),public=public))
         if not functions:
             self.fail('Expected at least one function')
+        functions.domains=self.domains
         return functions
 
     def block(self):
@@ -128,7 +160,11 @@ class Parser:
 
     def expr(self, minimum=0):
         token = self.pop()
-        if token in ('-', '!'):
+        if token=='-' and self.domains and self.peek().isdigit():
+            raw=self.pop()
+            if len(raw)>19 or int(raw)>9223372036854775808:raise Diagnostic('E0107','Integer literal exceeds prototype transport')
+            left=('int',-int(raw))
+        elif token in ('-', '!'):
             left = ('unary', token, self.expr(7))
         elif token == '(':
             left = self.expr(); self.expect(')')
@@ -161,6 +197,9 @@ class Parser:
 
 
 def check(functions):
+    if getattr(functions,'domains',None):
+        from domain_frontend import infer_and_lower
+        return check(infer_and_lower(functions))
     signatures = dict(BUILTINS)
     for function in functions:
         name = function['name']
@@ -291,7 +330,7 @@ def emit(functions, exports=None):
 
     def expr(node):
         kind = node[0]
-        if kind == 'int': return str(node[1]) + 'LL'
+        if kind == 'int': return '(-9223372036854775807LL-1LL)' if node[1]==-9223372036854775808 else str(node[1]) + 'LL'
         if kind == 'bool': return '((bl_bool)1)' if node[1] else '((bl_bool)0)'
         if kind == 'name': return 'v_' + node[1]
         if kind == 'call':
@@ -328,7 +367,8 @@ def emit(functions, exports=None):
         result = 'bl_i64' if function['result'] == 'i64' else 'bl_bool'
         args = ', '.join(('bl_i64' if t == 'i64' else 'bl_bool') + ' v_' + n for n, t in function['params']) or 'void'
         visibility = '__attribute__((visibility("default"))) ' if exports is not None and function['name'] in exports else ''
-        return f'{visibility}{result} bl_fn_{function["name"]}({args})'
+        storage='static ' if function.get('internal') else ''
+        return f'{storage}{visibility}{result} bl_fn_{function["name"]}({args})'
 
     lines = [PRELUDE] + [signature(f) + ';' for f in functions]
     for function in functions:
@@ -361,9 +401,10 @@ def native_link_flags():
 def build(source_path, target='native', profile='size', output=None, exports=None, unwind_tables='keep'):
     source_path = Path(source_path)
     functions = compile_source(source_path.read_text())
+    if exports is None and hasattr(functions,'public_exports'):exports=functions.public_exports
     if exports is not None:
         exports=sorted(set(exports))
-        missing=set(exports)-{f['name'] for f in functions}
+        missing=set(exports)-{f['name'] for f in functions if not f.get('internal')}
         if missing:raise Diagnostic('T004','Unknown export: '+', '.join(sorted(missing)))
     clang = shutil.which('clang')
     if not clang:
@@ -414,7 +455,7 @@ def build(source_path, target='native', profile='size', output=None, exports=Non
         attempts.append(dict(optimization=next(arg for arg in command if arg.startswith('-O')),
                              bytes=output.stat().st_size,seconds=time.perf_counter()-started,command=command))
     return dict(artifact=str(output), bytes=output.stat().st_size, target=target, profile=profile, command=command,
-                implementation='arithmetic-feasibility-subset-v2', generated_c=str(c_path),
+                implementation='numeric-domain-subset-v1' if hasattr(functions,'manifest') else 'arithmetic-feasibility-subset-v2', generated_c=str(c_path),
                 exports=exports if exports is not None else [f['name'] for f in functions],
                 backend_attempts=attempts,selection='smallest linked bytes; equal-size preference O3, Os, Oz' if target=='native' and profile=='size' else 'fixed optimization level',
                 unwind_tables=unwind_tables if target=='native' else 'not-applicable',
@@ -426,8 +467,15 @@ def run(source_path, value=10, entry='kernel', profile='size'):
     function = next((f for f in functions if f['name'] == entry), None)
     if not function or [t for _, t in function['params']] != ['i64'] or function['result'] != 'i64':
         raise Diagnostic('T003', 'Run requires an entry with one i64 parameter and i64 result')
+    if hasattr(functions,'public_exports') and entry not in functions.public_exports:
+        raise Diagnostic('T003','Run requires a public entry in the numeric-domain subset')
     if value < -9223372036854775808 or value > 9223372036854775807:
         raise Diagnostic('E0107', 'Run input exceeds i64')
+    if function.get('parameter_contracts'):
+        contract=function['parameter_contracts'][0]
+        if contract in getattr(functions,'source_domains',{}):
+            low,high=functions.source_domains[contract]
+            if not low<=value<=high:raise Diagnostic('E0304',f'Input {value} is outside {contract} [{low}, {high}]')
     result = build(source_path, profile=profile)
     library = ctypes.CDLL(str(Path(result['artifact']).resolve()))
     callable_fn = getattr(library, 'bl_fn_' + entry)

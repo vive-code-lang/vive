@@ -4,7 +4,7 @@
 
 Vive is a research-stage programming language for people directing coding agents. Its acceptance workload is feature-equivalent DefraDB, with smaller complete deployments and competitive performance. A production compiler and a full database rewrite are still unimplemented. Keep proposed, implemented, measured and unrun work clearly distinct.
 
-The current frontend is a Python arithmetic prototype that emits C for Clang. It supports checked i64/bool arithmetic, calls, locals, branches, loops and returns; `wrapping_add` explicitly supports Int64 counter operand semantics. Native artifacts are Linux shared libraries; Wasm is a bare kernel. Existing `bl_fn_` ABI symbols are internal interoperability contracts, not a public language name. Resource/SSH checks use separate controlled fixtures.
+The current Python frontend emits C for Clang. Version 0.2 adds declared numeric domains, local and monomorphic private-signature inference, range guards, canonical API fingerprints, and `./vive api FILE`. Read `docs/vive/18-domain-frontend.md`; try `examples/domains/kernel.vive`. The original checked i64/bool frontend remains a control, and `wrapping_add` supports full-range counter domains. Numeric ABI transport is still signed 64-bit; automatic narrow storage, generic polymorphism, effects/resources and a Rust frontend remain future work. Native artifacts are Linux shared libraries; Wasm is a bare kernel. Existing `bl_fn_` symbols are internal fixture contracts. Resource/SSH checks use separate controlled fixtures.
 
 ## Naming and repository workflow
 
@@ -59,3 +59,7 @@ Before that selection, keep all 14 concepts available for comparison. Studio fav
 Run checks appropriate to the change. Preserve independent tests and correctness checks across all profiles. Check small mobile, tablet and desktop layouts in both themes, keyboard access, image loading, local downloads, reduced motion, contrast and overflow. Chromium and Firefox are available on the development host; WebKit was unavailable due to a missing system library, so Safari remains unverified. Never claim a complete WCAG audit or production database parity from these checks.
 
 Update the checkpoint after material work, report what changed and how it was verified, and name any real remaining blocker. Keep working autonomously within the authorized scope.
+
+## Latest design preferences
+
+The owner likes Clover and Yuzu palettes, and Nori, Yuzu and the dancing cherries. This is a shortlist, not a final lock. Continue brainstorming; round 02 explores orchard/citrus variants. Show explicit light/dark role configurations and real moving assets. Retain the earlier concepts until an explicit final selection; then prune and finish the GitHub README.

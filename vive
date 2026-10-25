@@ -14,13 +14,13 @@ from compiler import Diagnostic, build, compile_source, run
 
 def main():
     parser = argparse.ArgumentParser(prog='vive', description='Vive research workbench: specification + isolated feasibility tools')
-    parser.add_argument('--version', action='version', version='vive 0.1.0-research (arithmetic subset only)')
+    parser.add_argument('--version', action='version', version='vive 0.2.0-research (arithmetic + numeric-domain subsets)')
     sub = parser.add_subparsers(dest='command', required=True)
-    for command in ('check', 'build', 'run'):
+    for command in ('check', 'api', 'build', 'run'):
         child = sub.add_parser(command)
         child.add_argument('source')
         child.add_argument('--json', action='store_true')
-        if command != 'check':
+        if command in ('build','run'):
             child.add_argument('--profile', choices=['dev', 'size', 'speed'], default='size')
         if command == 'build':
             child.add_argument('--target', choices=['native', 'wasm'], default='native')
@@ -39,7 +39,12 @@ def main():
     try:
         if args.command == 'check':
             functions = compile_source(Path(args.source).read_text())
-            result = dict(ok=True, functions=[f['name'] for f in functions], scope='arithmetic subset only')
+            result = dict(ok=True, functions=[f['name'] for f in functions if not f.get('internal')], scope='numeric-domain subset' if hasattr(functions,'manifest') else 'arithmetic subset only')
+            if hasattr(functions,'manifest'):result['inference']=functions.manifest
+        elif args.command == 'api':
+            functions=compile_source(Path(args.source).read_text())
+            if hasattr(functions,'manifest'):result=functions.manifest
+            else:result=dict(scope='arithmetic subset',functions=[dict(name=f['name'],public=f.get('public',False),parameters=f['params'],result=f['result']) for f in functions])
         elif args.command == 'build':
             result = build(args.source, args.target, args.profile, args.output,args.exports,args.unwind_tables)
         elif args.command == 'run':

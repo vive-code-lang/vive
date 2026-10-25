@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "scope": "monomorphic numeric-domain research subset",
+  "domains": {
+    "Count": [
+      0,
+      10000
+    ],
+    "Total": [
+      0,
+      333283335000
+    ]
+  },
+  "functions": [
+    {
+      "name": "square",
+      "public": false,
+      "parameters": [
+        {
+          "name": "value",
+          "contract": "Total",
+          "inferred": true
+        }
+      ],
+      "result": "Total",
+      "result_inferred": true,
+      "locals": []
+    },
+    {
+      "name": "kernel",
+      "public": true,
+      "parameters": [
+        {
+          "name": "n",
+          "contract": "Count",
+          "inferred": false
+        }
+      ],
+      "result": "Total",
+      "result_inferred": false,
+      "locals": [
+        {
+          "name": "i",
+          "contract": "Count"
+        },
+        {
+          "name": "total",
+          "contract": "Total"
+        }
+      ]
+    }
+  ],
+  "public_interface": {
+    "version": 1,
+    "functions": [
+      {
+        "name": "kernel",
+        "public": true,
+        "parameters": [
+          {
+            "name": "n",
+            "contract": "Count",
+            "inferred": false
+          }
+        ],
+        "result": "Total"
+      }
+    ],
+    "domains": {
+      "Count": [
+        0,
+        10000
+      ],
+      "Total": [
+        0,
+        333283335000
+      ]
+    },
+    "abi": "signed-64 numeric transport; boolean _Bool",
+    "overflow": "checked in every profile"
+  },
+  "interface_fingerprint": "8443683a9cf5a73e3e41056fe61c7000787d317614bddcb07154d9614b6579ec",
+  "inference_variables": 15,
+  "limitations": [
+    "Signed 64-bit transport only; no automatic narrow storage or bigint fallback",
+    "No rank-1 polymorphism, branch range proofs, effects or resource inference"
+  ]
+}

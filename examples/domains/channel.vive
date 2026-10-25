@@ -1,0 +1,13 @@
+domain Channel = 0..255;
+
+fn step(value) {
+    return value + 1;
+}
+
+pub fn kernel(value: Channel) -> Channel {
+    if value < 255 {
+        let next = step(value);
+        return next;
+    }
+    return value;
+}

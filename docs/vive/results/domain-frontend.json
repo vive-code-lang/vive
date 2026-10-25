@@ -1,0 +1,117 @@
+{
+  "scope": "Numeric-domain frontend milestone: Linux shared libraries and bare Wasm; no automatic narrow storage, full compiler or database parity claim",
+  "native_valid_checks": 3774,
+  "native_sampled_traps": 48,
+  "wasm_all_case_checks": 4647,
+  "profiles": [
+    "dev",
+    "size",
+    "speed"
+  ],
+  "artifacts": [
+    {
+      "fixture": "operations",
+      "profile": "dev",
+      "native_bytes": 11560,
+      "wasm_bytes": 10495,
+      "interface_fingerprint": "75c17da05cbc315e17c5004a8174539047324ed01a7fafbe2b6c1dfeca8ad164",
+      "source_sha256": "5ad7be72acf5827cdec6765ea56bf5ad297419d7220c4b8222adf2adb1843697"
+    },
+    {
+      "fixture": "kernel",
+      "profile": "dev",
+      "native_bytes": 7400,
+      "wasm_bytes": 6108,
+      "interface_fingerprint": "8443683a9cf5a73e3e41056fe61c7000787d317614bddcb07154d9614b6579ec",
+      "source_sha256": "9a6c5ea5b916aee9f10084cf1c61feb3969b0d774b644d79861b21b6594191fe"
+    },
+    {
+      "fixture": "channel",
+      "profile": "dev",
+      "native_bytes": 5720,
+      "wasm_bytes": 3681,
+      "interface_fingerprint": "1e5de617fb00c664a13f0399f460e650fe6f7d650a55fa5e48454adaa9d86f9b",
+      "source_sha256": "6989b056f84b8f2a1050d4003bf4fc76ca3b7f5c6f98878cf7daa5c33662fc4f"
+    },
+    {
+      "fixture": "counter",
+      "profile": "dev",
+      "native_bytes": 5608,
+      "wasm_bytes": 2846,
+      "interface_fingerprint": "3bd1dc03737895d2ba62daf51b392848899355a4881cdd99dcf590aaa25af427",
+      "source_sha256": "ae661b3f3706ff8e070b470cc7bb5ab2346fa8f9063af82841e3123d364966e8"
+    },
+    {
+      "fixture": "operations",
+      "profile": "size",
+      "native_bytes": 2656,
+      "wasm_bytes": 571,
+      "interface_fingerprint": "75c17da05cbc315e17c5004a8174539047324ed01a7fafbe2b6c1dfeca8ad164",
+      "source_sha256": "5ad7be72acf5827cdec6765ea56bf5ad297419d7220c4b8222adf2adb1843697"
+    },
+    {
+      "fixture": "kernel",
+      "profile": "size",
+      "native_bytes": 1792,
+      "wasm_bytes": 210,
+      "interface_fingerprint": "8443683a9cf5a73e3e41056fe61c7000787d317614bddcb07154d9614b6579ec",
+      "source_sha256": "9a6c5ea5b916aee9f10084cf1c61feb3969b0d774b644d79861b21b6594191fe"
+    },
+    {
+      "fixture": "channel",
+      "profile": "size",
+      "native_bytes": 1760,
+      "wasm_bytes": 96,
+      "interface_fingerprint": "1e5de617fb00c664a13f0399f460e650fe6f7d650a55fa5e48454adaa9d86f9b",
+      "source_sha256": "6989b056f84b8f2a1050d4003bf4fc76ca3b7f5c6f98878cf7daa5c33662fc4f"
+    },
+    {
+      "fixture": "counter",
+      "profile": "size",
+      "native_bytes": 1744,
+      "wasm_bytes": 73,
+      "interface_fingerprint": "3bd1dc03737895d2ba62daf51b392848899355a4881cdd99dcf590aaa25af427",
+      "source_sha256": "ae661b3f3706ff8e070b470cc7bb5ab2346fa8f9063af82841e3123d364966e8"
+    },
+    {
+      "fixture": "operations",
+      "profile": "speed",
+      "native_bytes": 2728,
+      "wasm_bytes": 571,
+      "interface_fingerprint": "75c17da05cbc315e17c5004a8174539047324ed01a7fafbe2b6c1dfeca8ad164",
+      "source_sha256": "5ad7be72acf5827cdec6765ea56bf5ad297419d7220c4b8222adf2adb1843697"
+    },
+    {
+      "fixture": "kernel",
+      "profile": "speed",
+      "native_bytes": 1832,
+      "wasm_bytes": 265,
+      "interface_fingerprint": "8443683a9cf5a73e3e41056fe61c7000787d317614bddcb07154d9614b6579ec",
+      "source_sha256": "9a6c5ea5b916aee9f10084cf1c61feb3969b0d774b644d79861b21b6594191fe"
+    },
+    {
+      "fixture": "channel",
+      "profile": "speed",
+      "native_bytes": 1768,
+      "wasm_bytes": 96,
+      "interface_fingerprint": "1e5de617fb00c664a13f0399f460e650fe6f7d650a55fa5e48454adaa9d86f9b",
+      "source_sha256": "6989b056f84b8f2a1050d4003bf4fc76ca3b7f5c6f98878cf7daa5c33662fc4f"
+    },
+    {
+      "fixture": "counter",
+      "profile": "speed",
+      "native_bytes": 1744,
+      "wasm_bytes": 73,
+      "interface_fingerprint": "3bd1dc03737895d2ba62daf51b392848899355a4881cdd99dcf590aaa25af427",
+      "source_sha256": "ae661b3f3706ff8e070b470cc7bb5ab2346fa8f9063af82841e3123d364966e8"
+    }
+  ],
+  "semantics": [
+    "checked domain arithmetic and signed division/remainder",
+    "intermediate overflow preserved",
+    "validated incoming ABI values and explicit narrowing",
+    "short circuit",
+    "full-range explicit wrapping",
+    "private helpers excluded from default exports"
+  ]
+}

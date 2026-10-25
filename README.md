@@ -43,6 +43,8 @@ All 91 findings map into [design dispositions and conflicts](docs/vive/design-co
 
 ## Try the executable subset
 
+The first domain-inference milestone is executable: [numeric domains and inferred helpers](docs/vive/18-domain-frontend.md). Try `./vive run examples/domains/kernel.vive --input 10`, then inspect its contracts with `./vive api examples/domains/kernel.vive`. It returns 285 without machine-width annotations in its function body. The prototype still uses a signed 64-bit transport; narrow storage and full language inference remain future work.
+
 Requires Python 3 and Clang. Node.js runs the Wasm checks; Rust supplies the matched native reference. Native linking prefers LLD, including the installed Rust toolchain's copy, with a logged system-linker fallback. Wasm linking uses `wasm-ld` or the installed Rust toolchain's linker. The native prototype currently targets a Linux shared-library host.
 
 ```bash

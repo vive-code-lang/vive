@@ -2,6 +2,8 @@
 
 Revision 0.2 design review, 2026-10-25. The owner explicitly reopened language decisions, including numeric types, rather than accepting the arithmetic prototype as the future language. This review supersedes the assumption that familiar syntax or a default `i64` should define Vive's final design. It does not implement a new full compiler. The existing executable subset remains a differential control.
 
+Development update: the [first numeric-domain frontend milestone](18-domain-frontend.md) now implements declared domains, monomorphic local/private inference, guarded native/Wasm lowering and API fingerprints. Its numeric transport is still signed 64-bit; the wider design, storage inference and held-out agent evaluation remain open.
+
 ## Start with the job, not an inherited language
 
 The product is a reliable way for an agent to produce and maintain correct, efficient software. The optimization unit is a completed task, including specification retrieval, generation, checking, repair, compilation, execution and later edits. Human readability is not a primary source-language objective. It remains useful when it improves agent transfer, diagnosis or review, and the browser documentation must still be readable.

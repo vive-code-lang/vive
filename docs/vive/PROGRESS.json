@@ -1,5 +1,5 @@
 {
-  "phase": "pinned-cli-baselines-and-first-native-ffi-boundary",
+  "phase": "numeric-domain-frontend-milestone",
   "phase1": "complete",
   "inventory": 100,
   "dossiers_reviewed": 100,
@@ -9,7 +9,7 @@
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
   "implementation_scope": "isolated-feasibility-prototypes-only",
-  "resume": "Read index.md, 14-size-optimization.md, this checkpoint and the Defra parity protocol. Preserve the original brief. Kernel and backend experiments are not full language or Defra parity.",
+  "resume": "Read 18-domain-frontend.md, 17-first-principles.md and AGENTS.md. Continue typed IR and boundary/oracle work; full inference, resource checking and Defra parity remain unimplemented.",
   "evidence_gaps": [
     16,
     19,
@@ -29,7 +29,7 @@
   "design_dispositions": 91,
   "extracted_finding_records": 232,
   "original_prompt_sha256": "9cdf5169f8710a1adc5809104ef77968f29ee835a16fe2699ee5b8466848c1f7",
-  "production_compiler": "Not implemented; arithmetic prototype now includes explicit wrapping_add",
+  "production_compiler": "Research frontend 0.2 implements monomorphic domain inference and checked native/Wasm lowering; no production compiler",
   "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
   "prototypes": {
     "arithmetic": "v2: checked native multiplication intrinsic, LLD preferred, three-choice release-size search, explicit export/unwind controls; Linux shared kernel and bare Wasm; explicit wrapping_add for Int64 operands",
@@ -39,7 +39,8 @@
     "size_attribution": "13 arithmetic/link/optimization controls with matched Rust, ELF parsing and interleaved warm timings",
     "layout_sharing": "7 implementations across 1/8/32/64 layouts; shared/specialized/hybrid with matched proven Rust index arithmetic",
     "index_lemmas": "192 Z3 UNSAT obligations plus non-vacuity and missing-invariant counterexample; FFI/compiler assumptions remain",
-    "defra_operand": "2,169 pairs per target/profile against Go/Rust controls; added native static FFI fixture compares pinned StoredDocument::apply and encoded records"
+    "defra_operand": "2,169 pairs per target/profile against Go/Rust controls; added native static FFI fixture compares pinned StoredDocument::apply and encoded records",
+    "domain_frontend": "Named domains; local/private monomorphic inference; canonical API fingerprint; checked signed64 ABI; public exports only"
   },
   "validation": {
     "integrity": "passed",
@@ -67,7 +68,8 @@
     "rename_preservation": "Recorded numeric measurements and source hashes retained; labels and repository paths normalized, with before/after record hashes logged",
     "mascot_studio": "Chromium and Firefox each passed all 14 palettes/compare, persistent shortlist, ZIP, static concepts and 10 light/dark viewport cases down to 320px",
     "numeric_domain_probe": "3,267 concrete operation checks across 75 bounded-domain combinations; no compiler or size claim",
-    "first_principles_page": "8 Chromium light/dark viewport checks, 320/768/1280/1440px; live kernel still returns285"
+    "first_principles_page": "8 Chromium light/dark viewport checks, 320/768/1280/1440px; live kernel still returns285",
+    "domain_frontend": "3,774 valid native checks, 48 sampled native traps, 4,647 Wasm cases across dev/size/speed; 8 frontend tests"
   },
   "next_steps": [
     "G0-G2: first-principles numeric contracts, inferred frontend and held-out agent authoring pilot before syntax/type freeze",
@@ -140,7 +142,19 @@
       "url": "http://localhost:8787/brand/mascots/",
       "status": "awaiting owner mascot, palette and design approval",
       "name_origin": "jive",
-      "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README"
+      "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README",
+      "preferences": {
+        "palettes": [
+          "Clover",
+          "Yuzu"
+        ],
+        "mascots": [
+          "Nori",
+          "Yuzu",
+          "Jive cherries"
+        ],
+        "finalized": false
+      }
     }
   },
   "first_principles_review": {
@@ -154,6 +168,7 @@
       "G1: narrow inferred frontend",
       "G2: held-out authoring pilot"
     ],
-    "implemented_full_inference": false
+    "implemented_full_inference": false,
+    "narrow_inference_prototype": true
   }
 }
