@@ -23,6 +23,10 @@ struct vive_row {
     struct vive_node *receipts;
 };
 
+static inline uint64_t vive_ctz(uint64_t word) {
+    return word ? (uint64_t)__builtin_ctzll(word) : 64;
+}
+
 /* Both offsets may equal the end for an empty copy. Subtract after testing
    the offset so a wrapping sum cannot pass the check. */
 static inline bool vive_copy(struct vive_row *dst, uint64_t d,
@@ -37,6 +41,7 @@ static inline bool vive_copy(struct vive_row *dst, uint64_t d,
 
 void vive_init(struct vive_row *rows, size_t count);
 bool vive_allocate(struct vive_row *row, uint64_t count);
+bool vive_grow(struct vive_row *row, uint64_t count);
 void vive_release(struct vive_row *row);
 void vive_forget_saved(struct vive_row *row);
 void vive_save(struct vive_row *row, uint64_t value);

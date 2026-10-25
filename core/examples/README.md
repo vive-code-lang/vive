@@ -7,10 +7,12 @@ allocation failure. The System interpreter visits the left child first. Both
 interpreters choose the first arm of an external `branch` by default and report
 if execution exceeds 100,000 steps. Data comparisons always use their operands. Pass `--branch-false` to follow the second external arm.
 
+Leading `import path/to/library.vive` directives resolve relative to the importing file. Each dependency is linked once, and the linked procedures are checked together. See the [word collections](../std/README.md) for a runnable example.
+
 A procedure's `in` list names the ordered slots of its frame. A slot holds a
 word, an owner, or starts vacant. A bare input name denotes a vacant local.
 The `ok` and `err` lists name live result slots and their types. All other
-slots must be vacant at that exit. Use `-` for an empty list. For example,
+slots must be vacant at that exit. Use `-` for an empty list, or `=` in a System exit to reuse its input types. For example,
 `proc fill in buf:owner index:word result ok result:word err -` names three
 slots. A caller must supply the buffer and index. To run a program from the CLI,
 define a `main` with vacant inputs that discharges its owners on both exits.
@@ -26,8 +28,10 @@ and `lt i limit -> loop done` selects a successor.
 | Instruction | Meaning |
 | --- | --- |
 | `set dst value`, `add/sub/mul dst a b` | Write a word. An operand is a local name or a decimal unsigned 64-bit literal. |
+| `and/xor/shl/shr dst a b`, `ctz dst a` | Bitwise words. Shift counts use their low six bits; counting trailing zeroes in zero returns 64. |
 | `eq/lt/le a b` | Choose an edge by comparing two words. |
 | `alloc dst length`, `release dst` | Acquire or discharge a buffer owner. |
+| `grow buf length`, `copy dst d src s n` | Extend an owned buffer with zero words or copy a checked range (overlap allowed). Refusal leaves the owner live. |
 | `load dst buf i`, `store buf i value` | Access the indexed word. A bounds failure takes the error edge. |
 | `save slot value`, `restore dst slot` | Append a word to a slot's auxiliary stack, or pop one. An empty restore takes the error edge. |
 | `views buf program` | Execute a scoped view program against the actual buffer extent. |
@@ -43,6 +47,10 @@ infers the context at each label. [handoff.vive](handoff.vive) exercises cleanup
 success and allocation failure. [double-release.vive](double-release.vive) attempts
 to release an owner a child has already discharged.
 
+
+A procedure can place `cold` after its name to keep infrequent work out of its callers’ native instruction stream. It does not affect checking or interpretation.
+
+`call f else failed` infers the prefix length from `f`’s declaration; the same checker verifies the split and both return contexts.
 
 ## Programs to run
 

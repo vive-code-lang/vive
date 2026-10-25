@@ -94,6 +94,12 @@ def Row.write? (r : Row) (i : Nat) (w : Word) : Option Row :=
     else none
   | _ => none
 
+/-- Extend one owned region with zero words. Its bank, epoch and existing prefix are unchanged. -/
+def Row.grow? (r : Row) (n : Nat) : Option Row :=
+  match r.val with
+  | .owner e cells => some {r with val := .owner e (cells ++ Array.replicate (n - cells.size) 0)}
+  | _ => none
+
 /-- Snapshot the source before writing, including when both slots denote the same owner. -/
 def Row.copy? (dst src : Row) (d s n : Nat) : Option Row :=
   match dst.val, src.val with

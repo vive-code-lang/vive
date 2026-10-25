@@ -24,6 +24,7 @@ private def binExpr (a b : String) : Bin → String
   | .mul => s!"{a} * {b}"
   | .band => s!"{a} & {b}"
   | .bxor => s!"{a} ^ {b}"
+  | .shl => s!"{a} << ({b} & 63)"
   | .shr => s!"{a} >> ({b} & 63)"
 
 private def cmpOp : Cmp → String
@@ -60,8 +61,10 @@ theorem static_cleanup_correct (rows : State) :
 
 private def primitive (ctx : Ctx) (yes no : Nat) : Op → Code
   | .set dst v => [s!"w[{dst}] = {word v};", jump yes]
+  | .ctz dst a => [s!"w[{dst}] = vive_ctz({word a});", jump yes]
   | .bin f dst a b => [s!"w[{dst}] = {binExpr (word a) (word b) f};", jump yes]
   | .test cmp a b => decideEdge s!"{word a} {cmpOp cmp} {word b}" yes no
+  | .grow slot n => decideEdge s!"vive_grow(&r[{slot}], {word n})" yes no
   | .allocate dst length => decideEdge s!"vive_allocate(&r[{dst}], {word length})" yes no
   | .load dst src i =>
     [s!"if ({word i} >= r[{src}].v.owner.length) {jump no}",
@@ -110,7 +113,8 @@ private def wordMask (ctx : Ctx) : String :=
     admitted core program. C source printing and the C toolchain remain trusted. -/
 def emit (p : Frontend.Checked) (entry : Frontend.Executable p) : String :=
   let declarations := (List.range p.core.length).map fun i =>
-    s!"static bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
+    let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
+    s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
   let definitions := p.core.zipIdx.flatMap fun (proc, i) => procedure i proc
   let count := entry.decl.entry.length
   let main := ["int main(int argc, char **argv) {",

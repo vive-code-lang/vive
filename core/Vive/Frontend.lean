@@ -26,6 +26,7 @@ structure Procedure where
   header : Line
   name : String
   signature : List String
+  cold : Bool := false
   labels : List (String × Nat) := []
   body : Array Line := #[]
   deriving Inhabited, Repr
@@ -80,7 +81,10 @@ def parse (source : String) : Result Document := do
       | "proc" :: rawName :: sig =>
         let name ← (identifier rawName).mapError (fun e => s!"line {ln.number}: {e}")
         if program.procs.any (·.name == name) then problem ln s!"duplicate procedure '{name}'"
-        current := some { header := ln, name, signature := sig }
+        let (cold, signature) := match sig with
+          | "cold" :: rest => (true, rest)
+          | _ => (false, sig)
+        current := some { header := ln, name, signature, cold }
       | _ => problem ln "expected procedure declaration"
   if let some p := current then problem p.header s!"procedure '{p.name}' has no 'end'"
   if program.procs.isEmpty then throw "no procedures"
@@ -208,10 +212,13 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
   | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
   | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
+  | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
+  | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)
   | ["shr", dst, a, b] => return .bin .shr (← slot dst) (← value a) (← value b)
   | ["eq", a, b] => return .test .eq (← value a) (← value b)
   | ["lt", a, b] => return .test .lt (← value a) (← value b)
   | ["le", a, b] => return .test .le (← value a) (← value b)
+  | ["grow", owner, n] => return .grow (← slot owner) (← value n)
   | ["alloc", dst, n] => return .allocate (← slot dst) (← value n)
   | ["load", dst, owner, idx] => return .load (← slot dst) (← slot owner) (← value idx)
   | ["copy", dst, d, src, s, n] =>
@@ -368,6 +375,7 @@ private def requireEdges (rules : Language.Rules T Op Cut) (doc : Document)
 
 structure Compiled (rules : Language.Rules T Op Cut) where
   names : List String
+  cold : Array Bool
   image : Language.Image Op Cut
   core : Language.Program T Op Cut
   admitted : Language.check rules core = true
@@ -386,7 +394,7 @@ def compileWith [DecidableEq T] (d : Dialect T Op Cut) (doc : Document) : Result
   | .error e => throw (diagnostic doc sites e)
   | .ok core =>
     requireEdges d.rules doc sites core
-    return ⟨names, sourceProcs.map Elaborate.SourceProc.blocks, core,
+    return ⟨names, doc.procs.map Procedure.cold, sourceProcs.map Elaborate.SourceProc.blocks, core,
       Elaborate.infer_checked _ _ found, Elaborate.infer_erases _ _ found⟩
 
 abbrev Checked := Compiled System.rules

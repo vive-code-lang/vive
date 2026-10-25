@@ -34,11 +34,15 @@ private def turn (p : Frontend.Checked) (cfg : Options) (m : Language.Machine Sy
   let (path, node) := focus m
   let denied := do
     let (f, pc, x) ← node
-    let .prim (.allocate d n) _ _ ← Language.fetch p.image f pc | none
+    let .prim op _ _ ← Language.fetch p.image f pc | none
+    let (d, n, issue) ← match op with
+      | .allocate s n => some (s, n, true)
+      | .grow s n => some (s, n, false)
+      | _ => none
     let row ← x[d]?
     let count ← n.eval x
     -- The native allocator refuses a byte count or next epoch that does not fit LP64.
-    return count.toNat > (2^64 - 1) / 8 || row.next ≥ 2^64 - 1 ||
+    return count.toNat > (2^64 - 1) / 8 || (issue && row.next ≥ 2^64 - 1) ||
       cfg.deny == some (row.bank, row.next)
   return ⟨path, cfg.branch, cfg.allocation && !denied.getD false⟩
 

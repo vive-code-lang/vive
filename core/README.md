@@ -6,6 +6,8 @@ Lean proves that every finite execution of an accepted core program preserves it
 
 The common control language runs recursive graph traversals, stateful indirect calls and the resource-managing host of a parallel batch indexer. A verified compiler from counter machines establishes computational universality under the usual unbounded-storage model. A separate native experiment compares the indexer's generated file, thread, cleanup and scanning code with handwritten C, C++ and Rust on the same output. [Expressiveness proof](Vive/SystemCounters.lean) · [Systems programs](design/expressiveness.md) · [Native measurements](bench/host/RESULTS.md)
 
+Vive ships [checked word collections](std/README.md): a vector/stack, deque/FIFO, hash map and hash set. Their algorithms are written in Vive. [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
+
 ## Try it
 
 Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies.
@@ -27,6 +29,7 @@ lake exe nativeC examples/chain.vive > /tmp/vive-chain.c
 clang -std=c11 -O2 -pthread -Ibench/native /tmp/vive-chain.c bench/native/runtime.c -o /tmp/vive-chain
 /tmp/vive-chain
 python3 bench/native/check.py
+python3 bench/collections/check.py
 ```
 
 The ordinary C backend lowers checked System programs. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. On an ordinary compiled table walk, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)

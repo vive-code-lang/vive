@@ -22,7 +22,7 @@ def initial (n : Nat) : State := (List.range n).map Row.empty
 inductive Arg where | lit (v : Word) | reg (i : Nat)
   deriving Repr
 
-inductive Bin where | add | sub | mul | band | bxor | shr
+inductive Bin where | add | sub | mul | band | bxor | shr | shl
   deriving Repr
 inductive Cmp where | eq | lt | le
   deriving Repr
@@ -34,6 +34,10 @@ def Bin.eval : Bin → Word → Word → Word
   | .band => (· &&& ·)
   | .bxor => (· ^^^ ·)
   | .shr => fun a b => a >>> (b % 64)
+  | .shl => fun a b => a <<< (b % 64)
+
+def trailingZeros (v : Word) : Word :=
+  if v == 0 then 64 else (v &&& (0 - v)).toNat.log2.toUInt64
 
 def Cmp.eval : Cmp → Word → Word → Bool
   | .eq => (· == ·)
@@ -54,9 +58,11 @@ def Arg.typed (t : Ctx) : Arg → Bool
 
 inductive Op where
   | set (dst : Nat) (value : Arg)
+  | ctz (dst : Nat) (value : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
   | test (cmp : Cmp) (a b : Arg)
   | allocate (dst : Nat) (length : Arg)
+  | grow (slot : Nat) (length : Arg)
   | load (dst slot : Nat) (index : Arg)
   | store (slot : Nat) (index value : Arg)
   | copy (dst : Nat) (offset : Arg) (src : Nat) (start count : Arg)
@@ -77,9 +83,11 @@ def checkOp (op : Op) (t : Ctx) : Option (Option Ctx × Option Ctx) :=
   let both (s : Ctx) := (some s, some t)
   match op with
   | .set d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
+  | .ctz d a => if writable t d && a.typed t then some (yes (t.set d .word)) else none
   | .bin _ d a b => if writable t d && a.typed t && b.typed t then some (yes (t.set d .word)) else none
   | .test _ a b => if a.typed t && b.typed t then some (both t) else none
   | .allocate d n => if t[d]? == some .vacant && n.typed t then some (both (t.set d .owner)) else none
+  | .grow s n => if t[s]? == some .owner && n.typed t then some (both t) else none
   | .load d s i => if writable t d && t[s]? == some .owner && i.typed t then some (both (t.set d .word)) else none
   | .store s i a => if t[s]? == some .owner && i.typed t && a.typed t then some (both t) else none
   | .copy d offset s start count =>
@@ -104,6 +112,9 @@ def exec (op : Op) (x : State) (env : Bool) : Option (Bool × State) := do
   | .set d a =>
     let _ ← x[d]?
     return (true, putWord x d (← a.eval x))
+  | .ctz d a =>
+    let _ ← x[d]?
+    return (true, putWord x d (trailingZeros (← a.eval x)))
   | .bin f d a b =>
     let _ ← x[d]?
     return (true, putWord x d (f.eval (← a.eval x) (← b.eval x)))
@@ -112,6 +123,11 @@ def exec (op : Op) (x : State) (env : Bool) : Option (Bool × State) := do
     let len ← n.eval x
     let r ← x[d]?
     if env then return (true, x.set d (← r.alloc? len.toNat)) else return (false, x)
+  | .grow s n =>
+    let len ← n.eval x
+    let r ← x[s]?
+    if r.val.kind != .owner then none
+    else if env then return (true, x.set s (← r.grow? len.toNat)) else return (false, x)
   | .load d s i =>
     let idx ← i.eval x
     let r ← x[s]?

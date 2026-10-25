@@ -1,0 +1,280 @@
+# Eight buckets share a control word of eight byte tags and a count of entries
+# displaced past the group. Payload pairs follow the control area in the same owner.
+# An empty lane has its high bit clear. A nonempty lane stores 128 + the top 7 hash bits.
+# Stored payload keys are the reversible SplitMix64 finalizer, including zero.
+
+proc map_init in data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err -
+  set key 0
+  call map_with_capacity -> ready refused
+ready:
+  return ok
+refused:
+  clear key
+  return err
+end
+
+proc map_with_capacity in data key:word value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err key:word
+  # A group holds eight pairs; reserve at most six elements per group on average.
+  set group 1
+  set tmp 6
+size:
+  le key tmp -> allocate more
+more:
+  lt group 72057594037927936 else refused
+  mul group group 2
+  mul tmp tmp 2
+  jump size
+allocate:
+  mul tmp group 18
+  alloc data tmp else refused
+  sub mask group 1
+  set key 0
+  set value 0
+  set hash 0
+  set group 0
+  set pos 0
+  set shift 0
+  set tag 0
+  set bits 0
+  set tmp 0
+  set ctrl 0
+  set count 0
+  set scan 0
+  set lanes 0
+  set saved_hash 0
+  set saved_value 0
+  return ok
+refused:
+  clear group
+  clear tmp
+  return err
+end
+
+proc map_hash in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+  shr tmp key 30
+  xor hash key tmp
+  mul hash hash 13787848793156543929
+  shr tmp hash 27
+  xor hash hash tmp
+  mul hash hash 10723151780598845931
+  shr tmp hash 31
+  xor hash hash tmp
+  return ok
+end
+
+proc map_address in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+  # shift is eight times the lane number. Each pair occupies two words.
+  add pos mask 1
+  mul pos pos 2
+  mul tmp group 16
+  add pos pos tmp
+  shr tmp shift 2
+  add pos pos tmp
+  return ok
+end
+
+proc map_seek in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+  call map_hash else failed
+  shr tag hash 57
+  add tag tag 128
+  and group hash mask
+probe:
+  mul pos group 2
+  load ctrl data pos else failed
+  # Test eight fingerprints together. Subtraction can flag a neighbor; the full
+  # encoded key below disambiguates every candidate before returning a value.
+  mul tmp tag 72340172838076673
+  xor bits ctrl tmp
+  sub tmp bits 72340172838076673
+  xor bits bits 18446744073709551615
+  and bits bits tmp
+  and bits bits 9259542123273814144
+candidate:
+  eq bits 0 -> next_group compare
+compare:
+  ctz shift bits
+  and shift shift 56
+  call map_address else failed
+  load tmp data pos else failed
+  eq tmp hash -> found skip
+skip:
+  sub tmp bits 1
+  and bits bits tmp
+  jump candidate
+next_group:
+  mul pos group 2
+  add pos pos 1
+  load tmp data pos else failed
+  eq tmp 0 -> absent advance
+advance:
+  add group group 1
+  and group group mask
+  # Churn can leave every group with live displaced entries.
+  and tmp hash mask
+  eq group tmp -> absent probe
+found:
+  set bits 1
+  return ok
+absent:
+  set bits 0
+  return ok
+failed:
+  return err
+end
+
+proc map_place in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+  # The caller has established this key is absent and that a free lane exists.
+  shr tag hash 57
+  add tag tag 128
+  and group hash mask
+probe:
+  mul pos group 2
+  load ctrl data pos else failed
+  xor bits ctrl 18446744073709551615
+  and bits bits 9259542123273814144
+  eq bits 0 -> displaced insert
+displaced:
+  add pos pos 1
+  load tmp data pos else failed
+  add tmp tmp 1
+  store data pos tmp else failed
+  add group group 1
+  and group group mask
+  jump probe
+insert:
+  ctz shift bits
+  and shift shift 56
+  shl tmp tag shift
+  xor ctrl ctrl tmp
+  store data pos ctrl else failed
+  call map_address else failed
+  store data pos hash else failed
+  add pos pos 1
+  store data pos value else failed
+  return ok
+failed:
+  return err
+end
+
+proc map_grow cold in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  # Rebuild into a second owner. Keep the original map and arguments on refusal.
+  lt mask 72057594037927935 else failed
+  add tmp mask 1
+  mul tmp tmp 36
+  set saved_hash hash
+  set saved_value value
+  move data old
+  alloc data tmp else restore
+  mul mask mask 2
+  add mask mask 1
+  set scan 0
+group_loop:
+  shr tmp mask 1
+  le scan tmp -> read_group install
+read_group:
+  mul pos scan 2
+  load lanes old pos else discard
+  and lanes lanes 9259542123273814144
+lane_loop:
+  eq lanes 0 -> advance copy
+copy:
+  ctz shift lanes
+  and shift shift 56
+  # New group count equals the old two-word metadata area in words.
+  add pos mask 1
+  mul tmp scan 16
+  add pos pos tmp
+  shr tmp shift 2
+  add pos pos tmp
+  load hash old pos else discard
+  add pos pos 1
+  load value old pos else discard
+  call map_place else discard
+  sub tmp lanes 1
+  and lanes lanes tmp
+  jump lane_loop
+advance:
+  add scan scan 1
+  jump group_loop
+install:
+  release old
+  set hash saved_hash
+  set value saved_value
+  return ok
+discard:
+  shr mask mask 1
+  release data
+restore:
+  move old data
+  set hash saved_hash
+  set value saved_value
+failed:
+  return err
+end
+
+proc map_put in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  call map_seek else failed
+  eq bits 0 -> absent update
+update:
+  add pos pos 1
+  store data pos value else failed
+  return ok
+absent:
+  add tmp mask 1
+  mul tmp tmp 6
+  lt count tmp -> insert grow
+grow:
+  call map_grow else failed
+insert:
+  call map_place else failed
+  add count count 1
+  return ok
+failed:
+  return err
+end
+
+proc map_get in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  call map_seek else failed
+  eq bits 0 -> failed found
+found:
+  add pos pos 1
+  load value data pos else failed
+  return ok
+failed:
+  return err
+end
+
+proc map_erase in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  call map_seek else failed
+  eq bits 0 -> failed found
+found:
+  add pos pos 1
+  load value data pos else failed
+  mul pos group 2
+  shl tmp tag shift
+  xor ctrl ctrl tmp
+  store data pos ctrl else failed
+  # Remove exactly this key's contribution to every preceding overflow count.
+  and scan hash mask
+next:
+  eq scan group -> removed undo
+undo:
+  mul pos scan 2
+  add pos pos 1
+  load tmp data pos else failed
+  sub tmp tmp 1
+  store data pos tmp else failed
+  add scan scan 1
+  and scan scan mask
+  jump next
+removed:
+  sub count count 1
+  return ok
+failed:
+  return err
+end
+
+proc map_len in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  set value count
+  return ok
+end

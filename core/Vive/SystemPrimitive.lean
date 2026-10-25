@@ -77,6 +77,12 @@ theorem primitive_sound {t : Ctx} {d : List Nat} {x : State} (rep : Rep d t x)
     obtain ⟨v, hv⟩ := typed_arg rep aa
     obtain ⟨r, hr, _⟩ := writableRow rep wd
     exact ⟨true, _, _, by simp [exec, hr, hv], rfl, rep.setWord wd v⟩
+  | ctz dst a =>
+    simp [checkOp] at admitted
+    obtain ⟨⟨wd, aa⟩, rfl⟩ := admitted
+    obtain ⟨v, hv⟩ := typed_arg rep aa
+    obtain ⟨r, hr, _⟩ := writableRow rep wd
+    exact ⟨true, _, _, by simp [exec, hr, hv], rfl, rep.setWord wd (trailingZeros v)⟩
   | bin f dst a b =>
     simp [checkOp] at admitted
     obtain ⟨⟨⟨wd, aa⟩, bb⟩, rfl⟩ := admitted
@@ -102,6 +108,19 @@ theorem primitive_sound {t : Ctx} {d : List Nat} {x : State} (rep : Rep d t x)
       have allocated : r.alloc? v.toNat = some out := rfl
       exact ⟨true, _, _, by simp [exec, hr, hv, allocated], rfl,
         rep.setRow (fresh := out) hr rfl (alloc_accounted (rep.rowAccounted hr) (vacant_val hk) allocated)⟩
+  | grow slot n =>
+    simp [checkOp] at admitted
+    obtain ⟨⟨owned, nn⟩, rfl⟩ := admitted
+    obtain ⟨r, hr, hk⟩ := rep.slotAt owned
+    obtain ⟨v, hv⟩ := typed_arg rep nn
+    obtain ⟨e, cells, tag⟩ := owner_val hk
+    cases env with
+    | false => exact ⟨false, x, t, by simp [exec, hr, hv, hk], rfl, rep⟩
+    | true =>
+      let out := {r with val := Val.owner e (cells ++ Array.replicate (v.toNat - cells.size) 0)}
+      exact ⟨true, x.set slot out, t, by simp [exec, hr, hv, hk, Row.grow?, tag, out, Val.kind], rfl,
+        setSame rep (fresh := out) hr rfl (by simp [out, tag, Val.kind])
+          (replaceCells_accounted (rep.rowAccounted hr) tag _)⟩
   | load dst slot idx =>
     simp [checkOp] at admitted
     obtain ⟨⟨⟨wd, owned⟩, ii⟩, rfl⟩ := admitted

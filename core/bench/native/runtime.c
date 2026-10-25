@@ -62,15 +62,30 @@ static void discard(struct vive_node **head) {
     }
 }
 
+static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+    return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+        && count <= SIZE_MAX / sizeof(uint64_t);
+}
+
 bool vive_allocate(struct vive_row *row, uint64_t count) {
-    if (fail_allocations || (deny_enabled && row->bank == deny_bank && row->next == deny_epoch))
-        return false;
-    if (row->next == UINT64_MAX || count > SIZE_MAX / sizeof(uint64_t)) return false;
+    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
     uint64_t *cells = count ? calloc((size_t)count, sizeof *cells) : NULL;
     if (count && !cells) return false;
     row->v.owner.cells = cells;
     row->v.owner.length = count;
     row->v.owner.epoch = row->next++;
+    return true;
+}
+
+bool vive_grow(struct vive_row *row, uint64_t count) {
+    if (!allocation_allowed(row, count)) return false;
+    uint64_t old = row->v.owner.length;
+    if (count <= old) return true;
+    uint64_t *cells = realloc(row->v.owner.cells, count * sizeof *cells);
+    if (!cells) return false;
+    memset(cells + old, 0, (count - old) * sizeof *cells);
+    row->v.owner.cells = cells;
+    row->v.owner.length = count;
     return true;
 }
 

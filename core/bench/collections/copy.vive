@@ -1,0 +1,38 @@
+proc main in data dest value ok - err -
+  alloc data 4 else init_failed
+  alloc dest 4 else second_failed
+  set value 0
+  store data 0 10 else bad
+  store data 1 20 else bad
+  store data 2 30 else bad
+  store data 3 40 else bad
+  copy data 1 data 0 3 else bad
+  load value data 3 else bad
+  eq value 30 else bad
+  copy data 0 data 1 3 else bad
+  load value data 1 else bad
+  eq value 20 else bad
+  load value data 2 else bad
+  eq value 30 else bad
+  copy dest 0 data 0 4 else bad
+  copy dest 4 data 4 0 else bad
+  copy dest 3 data 0 2 -> bad src_overrun
+src_overrun:
+  copy dest 0 data 3 2 -> bad huge
+huge:
+  copy dest 18446744073709551615 data 0 1 -> bad huge_count
+huge_count:
+  copy dest 0 data 1 18446744073709551615 -> bad check
+check:
+  load value dest 3 else bad
+  eq value 30 else bad
+  cleanup
+  return ok
+bad:
+  cleanup
+  return err
+second_failed:
+  cleanup
+init_failed:
+  return err
+end

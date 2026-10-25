@@ -9,7 +9,7 @@
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
   "implementation_scope": "Python numeric-domain frontend and independent Lean-checked systems core; no integrated production compiler",
-  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. Owner requests leaving core/ untouched until later consolidation.",
+  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. For the implemented System collection library, see core/std/README.md and core/bench/collections/RESULTS.md.",
   "evidence_gaps": [
     16,
     19,
@@ -32,6 +32,7 @@
   "production_compiler": "Research frontend 0.2 implements monomorphic domain inference and checked native/Wasm lowering; no production compiler",
   "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
   "prototypes": {
+    "word_collections": "Independent checked System dialect: word vector, ring deque, hash map and set. Native timings and model traces are in core/bench/collections/.",
     "arithmetic": "v2: checked native multiplication intrinsic, LLD preferred, three-choice release-size search, explicit export/unwind controls; Linux shared kernel and bare Wasm; explicit wrapping_add for Int64 operands",
     "resource_ir_fixtures": 20,
     "controlled_ssh_fault_scenarios": 9,

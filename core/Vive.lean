@@ -46,3 +46,4 @@ import Vive.Socket
 import Vive.StandardFrontend
 import Vive.StandardHistory
 import Vive.ReleaseLimit
+import Vive.WordHash
