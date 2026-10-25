@@ -13,6 +13,8 @@ from build_overview import render_homepage
 from build_brand_guide import render_brand_guide, render_404
 from build_mascot_gallery import render_mascot_gallery, render_contact_sheet
 from package_downloads import package_downloads
+from build_mascot_motion import build_motion
+from build_theme_studio import render_theme_studio
 from vive_brand import inline_mark
 try:
     import markdown
@@ -82,6 +84,7 @@ def homepage():
 
 
 def build():
+    build_motion()
     package_downloads()
     if SITE.exists(): shutil.rmtree(SITE)
     SITE.mkdir()
@@ -129,6 +132,7 @@ def build():
     (SITE/'brand/mascots').mkdir()
     (SITE/'brand/mascots/index.html').write_text(render_mascot_gallery())
     (SITE/'brand/mascots/sheet.html').write_text(render_contact_sheet())
+    (SITE/'brand/mascots/themes.html').write_text(render_theme_studio())
     (SITE/'404.html').write_text(shell('Page not found',render_404(),prefix='/'))
     (SITE / 'assets/search.json').write_text(json.dumps(index, ensure_ascii=True))
     print(f'Built local atlas: {len(index)} research pages + homepage', flush=True)

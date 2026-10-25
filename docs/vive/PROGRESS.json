@@ -53,7 +53,7 @@
     "webkit": "unrun: missing libicudata.so.74",
     "complete_language_soundness": "unrun",
     "agent_token_study": "unrun",
-    "local_link_and_anchor_checks": 19118,
+    "local_link_and_anchor_checks": 19482,
     "size_regressions": "147 valid signed multiplication pairs per target/profile across native/Wasm and dev/size/speed; four overflow cases each; export/selection/unwind controls passed",
     "sharing_fixtures": "Each of 7 implementations passed 5 lengths per layout and 9 error/edge cases, at 1/8/32/64 layouts",
     "overview": "Chromium and Firefox: each passed 10 light/dark viewport cases down to 320px, raw-value comparisons, filtering, keyboard activation, real Wasm, no-JS content and local-only requests",
@@ -69,7 +69,9 @@
     "mascot_studio": "Chromium and Firefox each passed all 14 palettes/compare, persistent shortlist, ZIP, static concepts and 10 light/dark viewport cases down to 320px",
     "numeric_domain_probe": "3,267 concrete operation checks across 75 bounded-domain combinations; no compiler or size claim",
     "first_principles_page": "8 Chromium light/dark viewport checks, 320/768/1280/1440px; live kernel still returns285",
-    "domain_frontend": "3,774 valid native checks, 48 sampled native traps, 4,647 Wasm cases across dev/size/speed; 8 frontend tests"
+    "domain_frontend": "3,774 valid native checks, 48 sampled native traps, 4,647 Wasm cases across dev/size/speed; 11 frontend tests",
+    "theme_motion": "Chromium and Firefox each passed four theme configurations, four new variants, animation controls, reduced motion, real downloads and 20 theme/viewport cases",
+    "theme_asset_integrity": "4 new transparent originals, 18 self-contained animated SVGs, eight 30-frame GIFs and eight VP9 WebMs checked; 24 text-role contrast pairs exceed4.5"
   },
   "next_steps": [
     "G0-G2: first-principles numeric contracts, inferred frontend and held-out agent authoring pilot before syntax/type freeze",
@@ -101,7 +103,7 @@
       "Searchable 100-dossier browser with evidence-gap filters",
       "Measured experiment ledger, design decisions and Defra acceptance path",
       "Real local Wasm kernel demo",
-      "Full-text search, light/dark themes and 123 linked documentation pages"
+      "Full-text search, light/dark themes and 124 linked documentation pages"
     ],
     "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
     "brand_gallery": "http://localhost:8787/brand/",
@@ -140,7 +142,7 @@
     "mascot_review": {
       "concepts": 14,
       "url": "http://localhost:8787/brand/mascots/",
-      "status": "awaiting owner mascot, palette and design approval",
+      "status": "preferred palettes and mascots recorded; final identity choice open",
       "name_origin": "jive",
       "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README",
       "preferences": {
@@ -154,7 +156,16 @@
           "Jive cherries"
         ],
         "finalized": false
-      }
+      },
+      "theme_motion_url": "http://localhost:8787/brand/mascots/themes.html",
+      "new_variants": 4,
+      "total_concepts": 18,
+      "theme_configurations": 4,
+      "animated_svg_exports": 18,
+      "gif_exports": 8,
+      "webm_exports": 8,
+      "animation_scope": "whole-character moving compositions, not articulated rigs",
+      "generated_download_bundle": "assets/mascots/vive-mascot-studio.zip"
     }
   },
   "first_principles_review": {
@@ -164,9 +175,9 @@
     "human_source_readability": "not a primary objective",
     "executed_probe": "numeric-domains.json: 3,267 concrete checks across 75 operation/domain combinations",
     "next_gates": [
-      "G0: numeric contracts and differential oracle",
-      "G1: narrow inferred frontend",
-      "G2: held-out authoring pilot"
+      "Complete integer boundary corpus and wider numeric contracts",
+      "Introduce verified typed IR and evaluate representation-aware lowering",
+      "Run held-out agent authoring pilot before syntax/type freeze"
     ],
     "implemented_full_inference": false,
     "narrow_inference_prototype": true

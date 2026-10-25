@@ -1,0 +1,27 @@
+{
+  "round": 2,
+  "status": "preferred directions; final choice open",
+  "source": "Built-in image editing; round-01 identity references retained",
+  "files": [
+    {
+      "path": "originals/15-nori-orchard.png",
+      "sha256": "2015f080c474b865c60a3412af322985688fc118d441284ed6dfa134bf93d982",
+      "bytes": 976071
+    },
+    {
+      "path": "originals/16-nori-citrus.png",
+      "sha256": "2c69df0e54fcb87e6b962ca9095680d9914556822fa9704255381479881a5b46",
+      "bytes": 1009675
+    },
+    {
+      "path": "originals/17-yuzu-swing.png",
+      "sha256": "731a0e92ad8d048b8c1d9b965acd13bebbe8bf068f464e690e1f940e9bd6e82a",
+      "bytes": 972644
+    },
+    {
+      "path": "originals/18-jive-orchard.png",
+      "sha256": "17e7ba7e13b703ccc05e700989b18863670d1c7eb193735e3641b3c3874c023a",
+      "bytes": 896712
+    }
+  ]
+}

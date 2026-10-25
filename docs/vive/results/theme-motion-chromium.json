@@ -1,0 +1,171 @@
+{
+  "engine": "chromium",
+  "version": "149.0.7827.55",
+  "themeConfigurations": 4,
+  "newVariants": 4,
+  "animatedSvgConcepts": 18,
+  "matrix": [
+    {
+      "palette": "clover",
+      "theme": "light",
+      "name": "desktop",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 692
+    },
+    {
+      "palette": "clover",
+      "theme": "light",
+      "name": "laptop",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 692
+    },
+    {
+      "palette": "clover",
+      "theme": "light",
+      "name": "tablet",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 666.109375
+    },
+    {
+      "palette": "clover",
+      "theme": "light",
+      "name": "mobile",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 939.15625
+    },
+    {
+      "palette": "clover",
+      "theme": "light",
+      "name": "small-mobile",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 910.390625
+    },
+    {
+      "palette": "clover",
+      "theme": "dark",
+      "name": "desktop",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 692
+    },
+    {
+      "palette": "clover",
+      "theme": "dark",
+      "name": "laptop",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 692
+    },
+    {
+      "palette": "clover",
+      "theme": "dark",
+      "name": "tablet",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 666.109375
+    },
+    {
+      "palette": "clover",
+      "theme": "dark",
+      "name": "mobile",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 939.15625
+    },
+    {
+      "palette": "clover",
+      "theme": "dark",
+      "name": "small-mobile",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 910.390625
+    },
+    {
+      "palette": "yuzu",
+      "theme": "light",
+      "name": "desktop",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 692
+    },
+    {
+      "palette": "yuzu",
+      "theme": "light",
+      "name": "laptop",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 692
+    },
+    {
+      "palette": "yuzu",
+      "theme": "light",
+      "name": "tablet",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 666.109375
+    },
+    {
+      "palette": "yuzu",
+      "theme": "light",
+      "name": "mobile",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 939.15625
+    },
+    {
+      "palette": "yuzu",
+      "theme": "light",
+      "name": "small-mobile",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 910.390625
+    },
+    {
+      "palette": "yuzu",
+      "theme": "dark",
+      "name": "desktop",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 692
+    },
+    {
+      "palette": "yuzu",
+      "theme": "dark",
+      "name": "laptop",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 692
+    },
+    {
+      "palette": "yuzu",
+      "theme": "dark",
+      "name": "tablet",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 666.109375
+    },
+    {
+      "palette": "yuzu",
+      "theme": "dark",
+      "name": "mobile",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 939.15625
+    },
+    {
+      "palette": "yuzu",
+      "theme": "dark",
+      "name": "small-mobile",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 910.390625
+    }
+  ],
+  "controls": "pause/play, palette choice, copy feedback, reduced motion and actual GIF/WebM/SVG downloads passed",
+  "errors": []
+}

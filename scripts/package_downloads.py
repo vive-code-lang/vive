@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def package_downloads():
-    for directory,filename in [('assets/brand','vive-brand-kit.zip'),('assets/mascots/round-01','vive-mascot-concepts-round-01.zip')]:
+    for directory,filename in [('assets/brand','vive-brand-kit.zip'),('assets/mascots/round-01','vive-mascot-concepts-round-01.zip'),('assets/mascots','vive-mascot-studio.zip')]:
         source=ROOT/directory
         if not source.exists():continue
         destination=source/filename

@@ -8,6 +8,8 @@ The owner requested a cute animal or fruit character wearing dark glasses, a mor
 
 Once chosen, lock the approved assets and palette, update every application consistently, remove rejected/superseded artwork, and finish the GitHub README in the final identity.
 
+The owner's current favorites are Clover and Yuzu colors, with Nori, Yuzu and the dancing cherries on the mascot shortlist. Four new variations are presented at `http://localhost:8787/brand/mascots/themes.html`, alongside both light/dark configurations and moving assets. [Theme role configuration](../../assets/mascots/themes.json) and [asset verification](results/mascot-theme-assets.json) remain inspectable. These preferences do not constitute a final identity lock.
+
 ## Current assets
 
 The current geometric identity remains available while the mascot is selected. [Download its asset ZIP](../../assets/brand/vive-brand-kit.zip), read the [usage guide](../../assets/brand/README.md), or inspect the [manifest](data/vive-brand-manifest.json). It includes outlined SVG logos, transparent PNG exports, theme variants, social imagery, icons and motion assets. Source fonts retain their bundled OFL licenses.

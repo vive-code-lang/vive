@@ -47,7 +47,7 @@ const executablePath = process.env.BROWSER_PATH || process.env.CHROMIUM_PATH;
         matrix.push({label,theme,...geometry});
       }
     }
-    await page.locator('#copy-shortlist').click();assert((await page.locator('#copy-status').textContent()).length>0);
+    await page.locator('#copy-shortlist').click();await page.waitForFunction(()=>document.querySelector('#copy-status').textContent.length>0);
     const response=await page.request.get(origin+'/assets/mascots/round-01/vive-mascot-concepts-round-01.zip');assert.equal(response.status(),200);assert((await response.body()).length>1000000);
     const staticContext=await browser.newContext({javaScriptEnabled:false});const staticPage=await staticContext.newPage();await staticPage.goto(origin+'/brand/mascots/');assert.equal(await staticPage.locator('.concept').count(),14);await staticContext.close();
     assert.deepEqual(errors,[]);assert.deepEqual([...origins],[new URL(origin).origin]);

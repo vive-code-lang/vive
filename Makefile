@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: setup docs site research experiments size-research verify brand
+.PHONY: setup docs site research experiments size-research verify brand mascot-motion
 
 setup:
 	python3 -m venv .venv
@@ -37,3 +37,8 @@ brand:
 	$(PYTHON) scripts/build_brand_assets.py
 	node scripts/render_assets.cjs
 	$(PYTHON) scripts/finalize_brand_assets.py
+
+mascot-motion:
+	$(PYTHON) scripts/build_mascot_motion.py
+	node scripts/render_mascot_motion.cjs
+	$(PYTHON) scripts/build_mascot_motion.py

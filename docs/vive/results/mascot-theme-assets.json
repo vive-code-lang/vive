@@ -1,0 +1,254 @@
+{
+  "new_originals": [
+    {
+      "path": "round-02/originals/15-nori-orchard.png",
+      "bytes": 976071,
+      "sha256": "2015f080c474b865c60a3412af322985688fc118d441284ed6dfa134bf93d982"
+    },
+    {
+      "path": "round-02/originals/16-nori-citrus.png",
+      "bytes": 1009675,
+      "sha256": "2c69df0e54fcb87e6b962ca9095680d9914556822fa9704255381479881a5b46"
+    },
+    {
+      "path": "round-02/originals/17-yuzu-swing.png",
+      "bytes": 972644,
+      "sha256": "731a0e92ad8d048b8c1d9b965acd13bebbe8bf068f464e690e1f940e9bd6e82a"
+    },
+    {
+      "path": "round-02/originals/18-jive-orchard.png",
+      "bytes": 896712,
+      "sha256": "17e7ba7e13b703ccc05e700989b18863670d1c7eb193735e3641b3c3874c023a"
+    }
+  ],
+  "theme_token_contrasts": [
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "text",
+      "background": "canvas",
+      "ratio": 11.23
+    },
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "text",
+      "background": "surface",
+      "ratio": 12.01
+    },
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "muted",
+      "background": "canvas",
+      "ratio": 5.77
+    },
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "muted",
+      "background": "surface",
+      "ratio": 6.17
+    },
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "accent",
+      "background": "canvas",
+      "ratio": 5.13
+    },
+    {
+      "palette": "clover",
+      "scheme": "light",
+      "text": "accent",
+      "background": "surface",
+      "ratio": 5.49
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "text",
+      "background": "canvas",
+      "ratio": 14.46
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "text",
+      "background": "surface",
+      "ratio": 11.54
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "muted",
+      "background": "canvas",
+      "ratio": 8.91
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "muted",
+      "background": "surface",
+      "ratio": 7.11
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "accent",
+      "background": "canvas",
+      "ratio": 11.03
+    },
+    {
+      "palette": "clover",
+      "scheme": "dark",
+      "text": "accent",
+      "background": "surface",
+      "ratio": 8.81
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "text",
+      "background": "canvas",
+      "ratio": 11.83
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "text",
+      "background": "surface",
+      "ratio": 12.4
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "muted",
+      "background": "canvas",
+      "ratio": 5.83
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "muted",
+      "background": "surface",
+      "ratio": 6.11
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "accent",
+      "background": "canvas",
+      "ratio": 6.43
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "light",
+      "text": "accent",
+      "background": "surface",
+      "ratio": 6.74
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "text",
+      "background": "canvas",
+      "ratio": 13.79
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "text",
+      "background": "surface",
+      "ratio": 11.11
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "muted",
+      "background": "canvas",
+      "ratio": 8.99
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "muted",
+      "background": "surface",
+      "ratio": 7.24
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "accent",
+      "background": "canvas",
+      "ratio": 8.81
+    },
+    {
+      "palette": "yuzu",
+      "scheme": "dark",
+      "text": "accent",
+      "background": "surface",
+      "ratio": 7.09
+    }
+  ],
+  "animated_svg_exports": 18,
+  "gif_exports": [
+    {
+      "path": "generated/motion/15-nori-orchard-dark.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/15-nori-orchard-light.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/16-nori-citrus-dark.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/16-nori-citrus-light.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/17-yuzu-swing-dark.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/17-yuzu-swing-light.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/18-jive-orchard-dark.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    },
+    {
+      "path": "generated/motion/18-jive-orchard-light.gif",
+      "frames": 30,
+      "width": 480,
+      "height": 480
+    }
+  ],
+  "webm_exports": 8,
+  "motion": "Whole-character compositions, not articulated character rigs",
+  "selection": "preferred palettes and shortlist; no final lock",
+  "renderer": {
+    "browser": "Chromium 149 via Playwright",
+    "encoder": "ffmpeg version n7.0.2 Copyright (c) 2000-2024 the FFmpeg developers",
+    "motion_frames": 30,
+    "duration_seconds": 2
+  }
+}

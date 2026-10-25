@@ -135,3 +135,5 @@ The [complete brand kit](assets/brand/vive-brand-kit.zip) includes outlined SVG 
 Vive is the sole project name: `./vive`, `.vive`, and `docs/vive/`. [Identity and naming notes](docs/vive/16-vive-identity.md).
 
 Explore [14 mascot and color directions](http://localhost:8787/brand/mascots/) before choosing the final identity.
+
+The [Clover/Yuzu color and motion studio](http://localhost:8787/brand/mascots/themes.html) develops the favorites: four new mascot variations, explicit light/dark configurations, and animated SVG/GIF/WebM downloads. Final mascot and palette selection is still open.

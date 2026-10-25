@@ -1,0 +1,26 @@
+[
+  {
+    "id": "15-nori-orchard",
+    "source": "01-nori",
+    "palette": "Clover",
+    "prompt": "Edit the supplied Nori fruit-bat mascot into a beautiful Clover orchard palette variant. Preserve this exact cute bat character identity: oversized rounded ears, small pear-shaped body, little wings, oversized opaque dark round glasses, gentle happy mouth. Replace the lavender fur with soft muted sage and pear green, use warm creamy inner ears with a delicate peach edge, deep forest-green outline and dark glasses, very small dusty coral feet/cheeks. Clean refined two-tone cel shading, simplify excess fuzzy strands slightly while retaining the charm. One wing tip raised in a quiet greeting. Make the full body comfortably contained with at least 10 percent transparent clearspace around it. Beautiful ownable developer-language mascot, warm and organic. True transparent background. No text, wordmark, scene, checkerboard, ground shadow or watermark."
+  },
+  {
+    "id": "16-nori-citrus",
+    "source": "01-nori",
+    "palette": "Yuzu",
+    "prompt": "Edit the supplied Nori fruit-bat mascot into a distinct beautiful Yuzu citrus palette variant. Preserve the exact Nori identity, large rounded ears, happy small mouth, opaque charcoal round glasses and tiny wings, full body. Soft golden-yuzu and warm cream fur, jade/seafoam wing membranes and pale apricot inner ears, deep forest ink outlines and opaque glasses. A little syncopated jaunty standing pose with one heel raised and one wing tip lifted, charming rather than frantic. Controlled premium 2D cel-shaded character illustration, clean rounded forms with restrained detail, original software-community mascot. Full character comfortably inside a square with 10 percent transparent clearspace. True transparent background. No scene, text, wordmark, checkerboard, cast shadow or watermark."
+  },
+  {
+    "id": "17-yuzu-swing",
+    "source": "03-yuzu",
+    "palette": "Yuzu",
+    "prompt": "Create a refined alternate pose of the supplied Yuzu citrus mascot, retaining its original fruit silhouette, golden-orange skin, deep jade V-shaped leaf pair, little green hands and orange feet. Give it oversized OPAQUE ROUND forest-black sunglasses, a tiny delighted open smile, one foot lifted in a gentle jive dance step and one small hand raised. Make the leaves slightly asymmetric and keep the whole character adorably compact. Golden yuzu, mint/jade leaves, cream highlights, substantial forest ink outlines, refined clean two-tone cel shading, no excessive orange-skin texture. Beautiful memorable developer mascot. Exactly one complete full-body character with generous 10 percent clearspace, square composition, true transparent background. No text, wordmark, scene, checkerboard, cast shadow or watermark."
+  },
+  {
+    "id": "18-jive-orchard",
+    "source": "13-jive",
+    "palette": "Clover",
+    "prompt": "Refine the supplied dancing cherry pair for a beautiful Clover orchard identity. Keep this same adorable original duo: linked dusty-coral cherries of slightly different sizes, joined V-shaped dark green stems and one beautifully shaped sage-green leaf, opaque rounded charcoal/forest sunglasses on both, big cheerful small mouths, tiny hands and feet. Pose them in a new coordinated gentle dance step, one foot raised on the left cherry and the opposite foot raised on the right. Use soft warm coral/cherry bodies, deep forest outlines and glasses, a pale pear-green leaf highlight, creamy restrained lens highlights, clean premium cel-shaded 2D illustration, simplify excessive gloss. Preserve sweetness and personality, no generic emoji. Both full bodies and leaf comfortably within square with 10 percent transparent clearspace. Transparent background, no text or wordmark, no scene, no checkerboard, no watermark or cast shadow."
+  }
+]

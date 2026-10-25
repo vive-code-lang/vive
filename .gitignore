@@ -7,6 +7,7 @@ playwright-report/
 .venv/
 docs/vive/results/screenshots/
 assets/**/*.zip
+assets/mascots/generated/
 *.log
 .env
 .env.*

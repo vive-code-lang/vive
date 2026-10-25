@@ -11,7 +11,7 @@
       "theme": "light",
       "width": 1440,
       "scroll": 1440,
-      "heroBottom": 702
+      "heroBottom": 709.953125
     },
     {
       "label": "laptop",
@@ -32,21 +32,21 @@
       "theme": "light",
       "width": 375,
       "scroll": 375,
-      "heroBottom": 1133.046875
+      "heroBottom": 1152.84375
     },
     {
       "label": "small-mobile",
       "theme": "light",
       "width": 320,
       "scroll": 320,
-      "heroBottom": 1087.890625
+      "heroBottom": 1107.6875
     },
     {
       "label": "desktop",
       "theme": "dark",
       "width": 1440,
       "scroll": 1440,
-      "heroBottom": 702
+      "heroBottom": 709.953125
     },
     {
       "label": "laptop",
@@ -67,14 +67,14 @@
       "theme": "dark",
       "width": 375,
       "scroll": 375,
-      "heroBottom": 1133.046875
+      "heroBottom": 1152.84375
     },
     {
       "label": "small-mobile",
       "theme": "dark",
       "width": 320,
       "scroll": 320,
-      "heroBottom": 1087.890625
+      "heroBottom": 1107.6875
     }
   ],
   "download": "passed",

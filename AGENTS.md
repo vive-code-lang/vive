@@ -62,4 +62,4 @@ Update the checkpoint after material work, report what changed and how it was ve
 
 ## Latest design preferences
 
-The owner likes Clover and Yuzu palettes, and Nori, Yuzu and the dancing cherries. This is a shortlist, not a final lock. Continue brainstorming; round 02 explores orchard/citrus variants. Show explicit light/dark role configurations and real moving assets. Retain the earlier concepts until an explicit final selection; then prune and finish the GitHub README.
+The owner likes Clover and Yuzu palettes, and Nori, Yuzu and the dancing cherries. This is a shortlist, not a final lock. Continue brainstorming; round 02 explores orchard/citrus variants. The new `/brand/mascots/themes.html` studio shows four explicit light/dark role configurations, four round-02 variants, 18 animated SVGs, eight GIFs and eight WebM loops. `make mascot-motion` renders optional GIF/WebM/posters using Playwright Chromium and FFmpeg; SVG/config downloads regenerate during docs builds. Generated motion stays ignored; art and scripts are committed. Retain the earlier concepts until an explicit final selection; then prune and finish the GitHub README.
