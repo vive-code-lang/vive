@@ -1,0 +1,15 @@
+{
+  "repository": "sourcenetwork/defradb.rs",
+  "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "run_id": 40167502467,
+  "artifact_id": 12588654493,
+  "name": "defra-ci-binaries",
+  "size_in_bytes": 90638750,
+  "build_command": "cargo build -p cli --profile super-dev",
+  "extracted_member": "defra",
+  "profile": "super-dev",
+  "retrieved_utc": "2026-10-25T22:59Z",
+  "local_binary": "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+  "network": "loopback HTTP only, P2P disabled",
+  "evidence": "version.json plus workflow source and GitHub Actions artifact metadata"
+}

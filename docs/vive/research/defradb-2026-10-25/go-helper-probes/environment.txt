@@ -1,0 +1,18 @@
+Recorded after the helper run on 2026-10-25 around 23:04 UTC.
+
+git rev-parse HEAD:
+a19570c8200a4e4d98fb572183157e828379cb98
+
+git status --short:
+(empty)
+
+go version:
+go version go1.27.0 linux/amd64
+
+GOTOOLCHAIN=local go env GOOS GOARCH CGO_ENABLED:
+linux
+amd64
+1
+
+Probe process exit code: 0
+Named test: PASS

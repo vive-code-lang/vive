@@ -191,5 +191,19 @@
     "socket_replay": "155 prefixes across echo, early EOF and cancellation; each descriptor closed once",
     "measurement_provenance": "Imported raw benchmark tables and captured C/assembly/IR/diffs unchanged; timings were not rerun",
     "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim."
+  },
+  "defradb_design_study": {
+    "date": "2026-10-25",
+    "document": "19-defradb-language-design.md",
+    "research": "research/defradb-2026-10-25/",
+    "go_source": "a19570c8200a4e4d98fb572183157e828379cb98",
+    "rust_source": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "regolith_source": "3c3607082c96c84c33a4afef0c7ceb981edfaf54",
+    "recommended_first_port": "Pure index eligibility, selection and ordering helpers, then probe policy; Rust retains execution, storage and context-specific orchestration.",
+    "language_priorities": "One callable checked pipeline for records, sums, spans, numeric policies and recoverable results; generated C/Rust boundary; library-owned resource outcomes.",
+    "decisions_mapped_to_requirements": 18,
+    "local_validation": "Five semantic defects reproduced with exact-head prebuilt super-dev Rust CLI; independent current-Go helper probes via test overlay. No new full database build or benchmark.",
+    "implementation_changed": false,
+    "limits": "Research recommendations and focused observations; no Vive planner port, full parity result, release-profile validation or language-level performance win."
   }
 }

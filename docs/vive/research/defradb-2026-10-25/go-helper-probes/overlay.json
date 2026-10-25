@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "/root/code/vive-code-lang/.research-cache/defradb-go-20261025/internal/connor/defralens_helper_probe_test.go": "/root/code/jeffniu-codex-workdir/work/2026-10-25/defralens-vive-defradb-design/go-helper-probes/helper_probe_test.go"
+  }
+}
