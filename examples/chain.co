@@ -1,0 +1,65 @@
+# Each node occupies three words: successor, payload and a visited mark.
+# Following 1, 4, 2, 3, 4 stops on the repeated node. Node 5 is unreachable.
+proc main in arena cursor digest count base index value ok cursor:word digest:word count:word base:word index:word value:word err -
+entry:
+  alloc arena 18 else failed
+  set cursor 1
+  set digest 0
+  set count 0
+  set base 0
+  set index 0
+  set value 0
+  store arena 0 6 else drop_arena
+  store arena 3 4 else drop_arena
+  store arena 4 7 else drop_arena
+  store arena 5 0 else drop_arena
+  store arena 6 3 else drop_arena
+  store arena 7 13 else drop_arena
+  store arena 8 0 else drop_arena
+  store arena 9 4 else drop_arena
+  store arena 10 11 else drop_arena
+  store arena 11 0 else drop_arena
+  store arena 12 2 else drop_arena
+  store arena 13 5 else drop_arena
+  store arena 14 0 else drop_arena
+  store arena 15 0 else drop_arena
+  store arena 16 97 else drop_arena
+  store arena 17 0 else drop_arena
+  call walk with arena cursor digest count base index value -> finished failed
+finished:
+  release arena
+  return ok
+drop_arena:
+  cleanup
+failed:
+  return err
+end
+
+proc walk in arena:owner cursor:word digest:word count:word base:word index:word value:word ok arena:owner cursor:word digest:word count:word base:word index:word value:word err -
+entry:
+  eq cursor 0 -> done check_id
+check_id:
+  load value arena 0 else drop_arena
+  lt cursor value -> probe drop_arena
+probe:
+  mul base cursor 3
+  add index base 2
+  load value arena index else drop_arena
+  eq value 0 -> visit done
+visit:
+  store arena index 1 else drop_arena
+  add index base 1
+  load value arena index else drop_arena
+  mul digest digest 3
+  add digest digest value
+  load cursor arena base else drop_arena
+  call walk with arena cursor digest count base index value -> counted failed
+counted:
+  add count count 1
+done:
+  return ok
+drop_arena:
+  cleanup
+failed:
+  return err
+end

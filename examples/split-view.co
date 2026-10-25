@@ -1,0 +1,12 @@
+# Two children update disjoint ranges of one live buffer.
+proc main in buffer value ok value:word err -
+  alloc buffer 2 else failed
+  views buffer fork (write 0 1 store 0 7) (write 1 1 store 0 11) else drop
+  load value buffer 1 else drop
+  release buffer
+  return ok
+drop:
+  release buffer
+failed:
+  return err
+end

@@ -1,0 +1,26 @@
+# A missing target leaves the buffer with its caller.
+proc main in buf tag sum ok sum:word err -
+  alloc buf 1 else unavailable
+  set tag 99
+  dispatch tag in consume with buf -> done aborted invalid
+done:
+  clear tag
+  set sum 2
+  return ok
+aborted:
+  clear tag
+  return err
+invalid:
+  clear tag
+  release buf
+unavailable:
+  return err
+end
+proc consume in b:owner ok - err -
+  release b
+  branch yes no
+yes:
+  return ok
+no:
+  return err
+end
