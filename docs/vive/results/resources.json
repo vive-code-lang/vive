@@ -1,0 +1,1030 @@
+{
+  "scope": "acyclic resource-IR checker plus controlled fake SSH faults",
+  "fixtures": [
+    {
+      "name": "normal-scope",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "use",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "auth:s",
+              "use:s",
+              "cleanup:entry:0"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "raw-leak",
+      "expected_code": "R001",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R001",
+            "message": "Cleanup obligation remains on return",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "use-after-close",
+      "expected_code": "R002",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "close",
+                "name": "s"
+              },
+              {
+                "op": "use",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R002",
+            "message": "s: owner was consumed or never acquired",
+            "block": "entry",
+            "operation": 2
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "unauthenticated",
+      "expected_code": "R003",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "use",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R003",
+            "message": "Session is not authenticated",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "duplicate",
+      "expected_code": "R004",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "copy",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R004",
+            "message": "Resource cannot be copied",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "move-use-old",
+      "expected_code": "R002",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "move",
+                "name": "s",
+                "to": "next"
+              },
+              {
+                "op": "use",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R002",
+            "message": "s: owner was consumed or never acquired",
+            "block": "entry",
+            "operation": 2
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "move-valid",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "move",
+                "name": "s",
+                "to": "next"
+              },
+              {
+                "op": "use",
+                "name": "next"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "auth:s",
+              "move:s",
+              "use:next",
+              "cleanup:entry:0"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "channel-parent-order",
+      "expected_code": "R005",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "acquire",
+                "name": "c",
+                "using": true,
+                "parent": "s"
+              },
+              {
+                "op": "close",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R005",
+            "message": "Dependent channel remains live",
+            "block": "entry",
+            "operation": 3
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "channel-scope",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "acquire",
+                "name": "c",
+                "using": true,
+                "parent": "s"
+              },
+              {
+                "op": "use",
+                "name": "c"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "auth:s",
+              "acquire:c",
+              "use:c",
+              "cleanup:entry:2",
+              "cleanup:entry:0"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "channel-export-escape",
+      "expected_code": "R006",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "acquire",
+                "name": "c",
+                "using": true,
+                "parent": "s"
+              },
+              {
+                "op": "export",
+                "name": "c"
+              }
+            ]
+          }
+        },
+        "returns_resource": true
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R006",
+            "message": "Channel export would escape its parent owner",
+            "block": "entry",
+            "operation": 3
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "channel-task-parent-close",
+      "expected_code": "R005",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "acquire",
+                "name": "c",
+                "using": true,
+                "parent": "s"
+              },
+              {
+                "op": "spawn",
+                "name": "c",
+                "task": "t",
+                "child_finalizes": true
+              },
+              {
+                "op": "close",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R005",
+            "message": "Dependent channel remains live",
+            "block": "entry",
+            "operation": 4
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "channel-task-joined-close",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "acquire",
+                "name": "c",
+                "using": true,
+                "parent": "s"
+              },
+              {
+                "op": "spawn",
+                "name": "c",
+                "task": "t",
+                "child_finalizes": true
+              },
+              {
+                "op": "join",
+                "task": "t"
+              },
+              {
+                "op": "close",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "auth:s",
+              "acquire:c",
+              "spawn:c",
+              "join:t",
+              "close:s"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "borrowed-escape",
+      "expected_code": "R006",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "spawn",
+                "name": "s",
+                "task": "t",
+                "borrowed": true,
+                "child_finalizes": true
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R006",
+            "message": "Borrowed resource escapes owner scope",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "uncontracted-child",
+      "expected_code": "R007",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "spawn",
+                "name": "s",
+                "task": "t"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R007",
+            "message": "Child has no checked finalization summary",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "owned-task",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "auth",
+                "name": "s"
+              },
+              {
+                "op": "spawn",
+                "name": "s",
+                "task": "t",
+                "child_finalizes": true
+              },
+              {
+                "op": "join",
+                "task": "t"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "auth:s",
+              "spawn:s",
+              "join:t"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "undeclared-export",
+      "expected_code": "R008",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "export",
+                "name": "s"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R008",
+            "message": "Exported resource is not declared",
+            "block": "entry",
+            "operation": 1
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "declared-export",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              },
+              {
+                "op": "export",
+                "name": "s"
+              }
+            ]
+          }
+        },
+        "returns_resource": true
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "entry",
+            "events": [
+              "acquire:s",
+              "export:s"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "both-exits-clean",
+      "expected_code": null,
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s",
+                "using": true
+              }
+            ],
+            "next": [
+              "yes",
+              "no"
+            ]
+          },
+          "yes": {
+            "ops": [],
+            "next": "return"
+          },
+          "no": {
+            "ops": [],
+            "next": "error"
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "diagnostics": [],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "yes",
+            "events": [
+              "acquire:s",
+              "cleanup:entry:0"
+            ]
+          },
+          {
+            "exit": "error",
+            "block": "no",
+            "events": [
+              "acquire:s",
+              "cleanup:entry:0"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "one-path-leaks",
+      "expected_code": "R001",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [
+              {
+                "op": "acquire",
+                "name": "s"
+              }
+            ],
+            "next": [
+              "yes",
+              "no"
+            ]
+          },
+          "yes": {
+            "ops": [
+              {
+                "op": "close",
+                "name": "s"
+              }
+            ]
+          },
+          "no": {
+            "ops": [],
+            "next": "error"
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R001",
+            "message": "Cleanup obligation remains on error",
+            "block": "no",
+            "operation": 0
+          }
+        ],
+        "paths": [
+          {
+            "exit": "return",
+            "block": "yes",
+            "events": [
+              "acquire:s",
+              "close:s"
+            ]
+          },
+          {
+            "exit": "error",
+            "block": "no",
+            "events": [
+              "acquire:s"
+            ]
+          }
+        ],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    },
+    {
+      "name": "cycle-explicitly-unsupported",
+      "expected_code": "R009",
+      "passed": true,
+      "program": {
+        "blocks": {
+          "entry": {
+            "ops": [],
+            "next": "entry"
+          }
+        }
+      },
+      "result": {
+        "ok": false,
+        "diagnostics": [
+          {
+            "code": "R009",
+            "message": "Cycles are unsupported by this feasibility checker",
+            "block": "entry",
+            "operation": 0
+          }
+        ],
+        "paths": [],
+        "scope": "acyclic explicit resource IR; task finalization summaries are trusted inputs"
+      }
+    }
+  ],
+  "runtime_faults": [
+    {
+      "scenario": "normal",
+      "outcome": "ok",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "work-ok",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    },
+    {
+      "scenario": "early-return",
+      "outcome": "early-return",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    },
+    {
+      "scenario": "connect-failure",
+      "outcome": "connect failed before ownership",
+      "local_live_handles": 0,
+      "cleanup": [],
+      "events": []
+    },
+    {
+      "scenario": "auth-failure",
+      "outcome": "authentication failed",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    },
+    {
+      "scenario": "partial-channel-failure",
+      "outcome": "channel initialization failed",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    },
+    {
+      "scenario": "work-failure",
+      "outcome": "remote operation failed",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    },
+    {
+      "scenario": "close-failure",
+      "outcome": "cleanup-error",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "abort-local-remote-unknown"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "work-ok",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "abort-local:session"
+      ]
+    },
+    {
+      "scenario": "close-timeout",
+      "outcome": "cleanup-error",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "abort-local-remote-unknown"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "work-ok",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "abort-local:session"
+      ]
+    },
+    {
+      "scenario": "cancellation",
+      "outcome": "cancelled",
+      "local_live_handles": 0,
+      "cleanup": [
+        "closed-local",
+        "closed-local"
+      ],
+      "events": [
+        "acquire:session",
+        "authenticated",
+        "acquire:channel",
+        "close-attempt:channel",
+        "close-ok:channel",
+        "close-attempt:session",
+        "close-ok:session"
+      ]
+    }
+  ],
+  "unrun": [
+    "Full source resource/type checking",
+    "Real SSH authentication, network partition and remote close",
+    "Repeated cancellation during cleanup",
+    "Compiler async lowering",
+    "Loop fixed points and full borrow analysis"
+  ],
+  "recorded_at": "2026-10-24T12:50:15.480797+00:00"
+}

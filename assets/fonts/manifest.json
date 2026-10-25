@@ -1,0 +1,26 @@
+[
+  {
+    "name": "bricolage",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/bricolagegrotesque/BricolageGrotesque%5Bopsz%2Cwdth%2Cwght%5D.ttf",
+    "file": "bricolage.woff2",
+    "bytes": 205336,
+    "variable_font": true,
+    "sha256": "4a1d323e74f13ffa8ab6c9b4cfc7d2133cf9550b0d5ea4638387f927794484b7"
+  },
+  {
+    "name": "source-sans",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcesans3/SourceSans3%5Bwght%5D.ttf",
+    "file": "source-sans.woff2",
+    "bytes": 169672,
+    "variable_font": true,
+    "sha256": "3638562e229b43642c9221acbc7e748f5a860b3efbcf3d6d7ac6bd041c7cd6be"
+  },
+  {
+    "name": "source-code",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf",
+    "file": "source-code.woff2",
+    "bytes": 89784,
+    "variable_font": true,
+    "sha256": "e10355b1429653d83b049ef404ee52c909d241e2f21549d42ec09cce38aa42d0"
+  }
+]

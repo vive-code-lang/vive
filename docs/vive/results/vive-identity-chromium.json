@@ -1,0 +1,222 @@
+{
+  "engine": "chromium",
+  "version": "149.0.7827.55",
+  "scope": "Vive identity gallery, naming notes and nested 404; legacy theme migration; real ZIP download; local search; real Wasm; reduced motion; no-JS downloads",
+  "matrix": [
+    {
+      "route": "/brand/",
+      "viewport": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/brand/",
+      "viewport": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/brand/",
+      "viewport": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/brand/",
+      "viewport": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/brand/",
+      "viewport": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "route": "/brand/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "route": "/brand/",
+      "viewport": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    {
+      "route": "/brand/",
+      "viewport": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "route": "/brand/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scrollWidth": 375
+    },
+    {
+      "route": "/brand/",
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "route": "/docs/16-vive-identity.html",
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "route": "/missing/deep/vive-page",
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scrollWidth": 320
+    }
+  ],
+  "download": "vive-brand-kit.zip",
+  "errors": [],
+  "requestOrigins": [
+    "http://127.0.0.1:8787"
+  ]
+}

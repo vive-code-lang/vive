@@ -1,0 +1,46 @@
+[
+  {
+    "repository": "sourcenetwork/defradb",
+    "commit": "a19570c8200a4e4d98fb572183157e828379cb98",
+    "commit_date": "2026-10-21T16:34:59Z",
+    "retrieved": "2026-10-24",
+    "files": {
+      "README.md": {
+        "sha256": "645d0d36ef5b0d08e546f417a2d6f87545985f2b51b9a702af8f5c99047f27a8",
+        "url": "https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/README.md"
+      },
+      "go.mod": {
+        "sha256": "b645d06a241274cba4282b828419f11b3f793c686ec02a9bebe12a008392ea1a",
+        "url": "https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/go.mod"
+      },
+      "Makefile": {
+        "sha256": "fefca3a1c8b25f81221801a3ce245cb6de4fee390354671fc666988ddcb3a23c",
+        "url": "https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/Makefile"
+      }
+    }
+  },
+  {
+    "repository": "sourcenetwork/defradb.rs",
+    "commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+    "commit_date": "2026-10-24T01:32:45Z",
+    "retrieved": "2026-10-24",
+    "files": {
+      "README.md": {
+        "sha256": "932993bcf3174152fac06983c6173f817bc2e4d6500c28e63d218ba0ca8d0708",
+        "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/README.md"
+      },
+      "Cargo.toml": {
+        "sha256": "2b57c49d2ca9aabca33c1a6e07da670a5b84efc7301bc0720b12aab36d77a1d1",
+        "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/Cargo.toml"
+      },
+      "rust-toolchain.toml": {
+        "sha256": "8a7c4635d5100b3006ddc92cffe0a579f4c326b651d95d1fe956094675484716",
+        "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/rust-toolchain.toml"
+      },
+      "justfile": {
+        "sha256": "719f422f0f0af72678d8a369199a0ad601b83752e662a88b1d7f8f020f6c0007",
+        "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/justfile"
+      }
+    }
+  }
+]

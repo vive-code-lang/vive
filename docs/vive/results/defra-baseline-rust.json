@@ -1,0 +1,2860 @@
+{
+  "repository": "sourcenetwork/defradb.rs",
+  "commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+  "source_directory": ".research-cache/defradb-rust-baseline",
+  "status": "builds-and-smoke-passed",
+  "artifacts": [
+    {
+      "name": "Rust upstream release CLI",
+      "path": "experiments/out/defra-baseline/rust-cli-default",
+      "capabilities": "CLI default features; libp2p + Lens, without optional Vera/Orbis/Postgres",
+      "elf": {
+        "file_bytes": 60249696,
+        "executable_section_bytes": 46974969,
+        "file_padding_bytes": 1051,
+        "elf_and_section_table_bytes": 2912,
+        "sections": [
+          {
+            "name": ".interp",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 736,
+            "offset": 736
+          },
+          {
+            "name": ".note.ABI-tag",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 2,
+            "address": 764,
+            "offset": 764
+          },
+          {
+            "name": ".note.gnu.build-id",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 796,
+            "offset": 796
+          },
+          {
+            "name": ".dynsym",
+            "bytes": 5952,
+            "memory_bytes": 5952,
+            "flags": 2,
+            "address": 832,
+            "offset": 832
+          },
+          {
+            "name": ".gnu.version",
+            "bytes": 496,
+            "memory_bytes": 496,
+            "flags": 2,
+            "address": 6784,
+            "offset": 6784
+          },
+          {
+            "name": ".gnu.version_r",
+            "bytes": 544,
+            "memory_bytes": 544,
+            "flags": 2,
+            "address": 7280,
+            "offset": 7280
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 7824,
+            "offset": 7824
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 3968,
+            "memory_bytes": 3968,
+            "flags": 2,
+            "address": 7852,
+            "offset": 7852
+          },
+          {
+            "name": ".rela.dyn",
+            "bytes": 1908240,
+            "memory_bytes": 1908240,
+            "flags": 2,
+            "address": 11824,
+            "offset": 11824
+          },
+          {
+            "name": ".rela.plt",
+            "bytes": 576,
+            "memory_bytes": 576,
+            "flags": 66,
+            "address": 1920064,
+            "offset": 1920064
+          },
+          {
+            "name": ".gcc_except_table",
+            "bytes": 2338228,
+            "memory_bytes": 2338228,
+            "flags": 2,
+            "address": 1920640,
+            "offset": 1920640
+          },
+          {
+            "name": ".rodata",
+            "bytes": 3446408,
+            "memory_bytes": 3446408,
+            "flags": 50,
+            "address": 4259840,
+            "offset": 4259840
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 429732,
+            "memory_bytes": 429732,
+            "flags": 2,
+            "address": 7706248,
+            "offset": 7706248
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 3557164,
+            "memory_bytes": 3557164,
+            "flags": 2,
+            "address": 8135984,
+            "offset": 8135984
+          },
+          {
+            "name": ".text",
+            "bytes": 46974529,
+            "memory_bytes": 46974529,
+            "flags": 6,
+            "address": 11697280,
+            "offset": 11693184
+          },
+          {
+            "name": ".init",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 6,
+            "address": 58671812,
+            "offset": 58667716
+          },
+          {
+            "name": ".fini",
+            "bytes": 13,
+            "memory_bytes": 13,
+            "flags": 6,
+            "address": 58671840,
+            "offset": 58667744
+          },
+          {
+            "name": ".plt",
+            "bytes": 400,
+            "memory_bytes": 400,
+            "flags": 6,
+            "address": 58671856,
+            "offset": 58667760
+          },
+          {
+            "name": ".tdata",
+            "bytes": 888,
+            "memory_bytes": 888,
+            "flags": 1027,
+            "address": 58676352,
+            "offset": 58668160
+          },
+          {
+            "name": ".tbss",
+            "bytes": 0,
+            "memory_bytes": 1544,
+            "flags": 1027,
+            "address": 58677240,
+            "offset": 58669048
+          },
+          {
+            "name": ".fini_array",
+            "bytes": 16,
+            "memory_bytes": 16,
+            "flags": 3,
+            "address": 58677240,
+            "offset": 58669048
+          },
+          {
+            "name": ".init_array",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 2097155,
+            "address": 58677256,
+            "offset": 58669064
+          },
+          {
+            "name": ".data.rel.ro",
+            "bytes": 1466848,
+            "memory_bytes": 1466848,
+            "flags": 2097155,
+            "address": 58677312,
+            "offset": 58669120
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 480,
+            "memory_bytes": 480,
+            "flags": 3,
+            "address": 60144160,
+            "offset": 60135968
+          },
+          {
+            "name": ".got",
+            "bytes": 2856,
+            "memory_bytes": 2856,
+            "flags": 3,
+            "address": 60144640,
+            "offset": 60136448
+          },
+          {
+            "name": ".got.plt",
+            "bytes": 216,
+            "memory_bytes": 216,
+            "flags": 3,
+            "address": 60147496,
+            "offset": 60139304
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 2048,
+            "flags": 3,
+            "address": 60147712,
+            "offset": 60139520
+          },
+          {
+            "name": ".tm_clone_table",
+            "bytes": 0,
+            "memory_bytes": 0,
+            "flags": 3,
+            "address": 60151808,
+            "offset": 60139520
+          },
+          {
+            "name": ".data",
+            "bytes": 107336,
+            "memory_bytes": 107336,
+            "flags": 3,
+            "address": 60151808,
+            "offset": 60139520
+          },
+          {
+            "name": ".bss",
+            "bytes": 0,
+            "memory_bytes": 311704,
+            "flags": 3,
+            "address": 60259200,
+            "offset": 60246856
+          },
+          {
+            "name": ".comment",
+            "bytes": 218,
+            "memory_bytes": 218,
+            "flags": 48,
+            "address": 0,
+            "offset": 60246856
+          },
+          {
+            "name": ".gnu_debuglink",
+            "bytes": 104,
+            "memory_bytes": 104,
+            "flags": 0,
+            "address": 0,
+            "offset": 60247076
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 338,
+            "memory_bytes": 338,
+            "flags": 0,
+            "address": 0,
+            "offset": 60247180
+          }
+        ],
+        "exports": [],
+        "needed": [
+          "libdbus-1.so.3",
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6"
+        ],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 672,
+            "memory_bytes": 672,
+            "alignment": 8
+          },
+          {
+            "kind": 3,
+            "flags": 4,
+            "file_offset": 736,
+            "address": 736,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 1
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 11693148,
+            "memory_bytes": 11693148,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 11693184,
+            "address": 11697280,
+            "file_bytes": 46974976,
+            "memory_bytes": 46974976,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 58668160,
+            "address": 58676352,
+            "file_bytes": 1471360,
+            "memory_bytes": 1473408,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 60139520,
+            "address": 60151808,
+            "file_bytes": 107336,
+            "memory_bytes": 419096,
+            "alignment": 4096
+          },
+          {
+            "kind": 7,
+            "flags": 4,
+            "file_offset": 58668160,
+            "address": 58676352,
+            "file_bytes": 888,
+            "memory_bytes": 2432,
+            "alignment": 8
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 60135968,
+            "address": 60144160,
+            "file_bytes": 480,
+            "memory_bytes": 480,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 58668160,
+            "address": 58676352,
+            "file_bytes": 1471360,
+            "memory_bytes": 1473408,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 7706248,
+            "address": 7706248,
+            "file_bytes": 429732,
+            "memory_bytes": 429732,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          },
+          {
+            "kind": 4,
+            "flags": 4,
+            "file_offset": 764,
+            "address": 764,
+            "file_bytes": 68,
+            "memory_bytes": 68,
+            "alignment": 4
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "b3808c3a6bd8f78398870a6bb7053ba6375e18ba6d753d540d2dae444bc0bcaa"
+      },
+      "symbol_attribution": {
+        "command": [
+          "nm",
+          "-C",
+          "-S",
+          "--defined-only",
+          "$VIVE_ROOT/experiments/out/defra-baseline/rust-cli-symbols"
+        ],
+        "raw_sha256": "68fc5c8b463a2d6c6873974498da67bb3390c06eff9f1d4b74dd94a0c711d89e",
+        "unique_symbol_bytes": 46626264,
+        "groups": [
+          {
+            "owner": "db",
+            "unique_text_bytes": 6279984,
+            "symbols": 2365
+          },
+          {
+            "owner": "core",
+            "unique_text_bytes": 6237595,
+            "symbols": 17263
+          },
+          {
+            "owner": "p2p",
+            "unique_text_bytes": 3009195,
+            "symbols": 1071
+          },
+          {
+            "owner": "query",
+            "unique_text_bytes": 2819245,
+            "symbols": 1419
+          },
+          {
+            "owner": "cli",
+            "unique_text_bytes": 1970085,
+            "symbols": 438
+          },
+          {
+            "owner": "cranelift_codegen",
+            "unique_text_bytes": 1387722,
+            "symbols": 1894
+          },
+          {
+            "owner": "alloc",
+            "unique_text_bytes": 1225157,
+            "symbols": 3997
+          },
+          {
+            "owner": "regolith",
+            "unique_text_bytes": 1020604,
+            "symbols": 813
+          },
+          {
+            "owner": "netlink_packet_route",
+            "unique_text_bytes": 902355,
+            "symbols": 534
+          },
+          {
+            "owner": "defra_http",
+            "unique_text_bytes": 858122,
+            "symbols": 268
+          },
+          {
+            "owner": "serde_json",
+            "unique_text_bytes": 846568,
+            "symbols": 844
+          },
+          {
+            "owner": "tokio",
+            "unique_text_bytes": 832747,
+            "symbols": 1747
+          },
+          {
+            "owner": "hashbrown",
+            "unique_text_bytes": 745574,
+            "symbols": 1284
+          },
+          {
+            "owner": "h2",
+            "unique_text_bytes": 678452,
+            "symbols": 383
+          },
+          {
+            "owner": "defra_p2p_adapter",
+            "unique_text_bytes": 641168,
+            "symbols": 225
+          },
+          {
+            "owner": "storage",
+            "unique_text_bytes": 528752,
+            "symbols": 548
+          },
+          {
+            "owner": "async_graphql",
+            "unique_text_bytes": 511975,
+            "symbols": 193
+          },
+          {
+            "owner": "rustls",
+            "unique_text_bytes": 503088,
+            "symbols": 574
+          },
+          {
+            "owner": "kovan_map",
+            "unique_text_bytes": 452353,
+            "symbols": 318
+          },
+          {
+            "owner": "native-or-unclassified",
+            "unique_text_bytes": 443586,
+            "symbols": 714
+          },
+          {
+            "owner": "wasmtime_internal_cranelift",
+            "unique_text_bytes": 431806,
+            "symbols": 615
+          },
+          {
+            "owner": "cranelift_assembler_x64",
+            "unique_text_bytes": 425340,
+            "symbols": 160
+          },
+          {
+            "owner": "quinn_proto",
+            "unique_text_bytes": 413713,
+            "symbols": 260
+          },
+          {
+            "owner": "std",
+            "unique_text_bytes": 399949,
+            "symbols": 916
+          },
+          {
+            "owner": "libp2p_gossipsub",
+            "unique_text_bytes": 381774,
+            "symbols": 110
+          },
+          {
+            "owner": "workers",
+            "unique_text_bytes": 380937,
+            "symbols": 386
+          },
+          {
+            "owner": "wasmparser",
+            "unique_text_bytes": 369966,
+            "symbols": 1315
+          },
+          {
+            "owner": "schema",
+            "unique_text_bytes": 369090,
+            "symbols": 205
+          },
+          {
+            "owner": "regex_automata",
+            "unique_text_bytes": 368390,
+            "symbols": 388
+          },
+          {
+            "owner": "acp",
+            "unique_text_bytes": 359732,
+            "symbols": 288
+          },
+          {
+            "owner": "futures_util",
+            "unique_text_bytes": 339956,
+            "symbols": 285
+          },
+          {
+            "owner": "ciborium",
+            "unique_text_bytes": 321793,
+            "symbols": 192
+          },
+          {
+            "owner": "document",
+            "unique_text_bytes": 321160,
+            "symbols": 153
+          },
+          {
+            "owner": "libp2p_swarm",
+            "unique_text_bytes": 319491,
+            "symbols": 75
+          },
+          {
+            "owner": "inputs",
+            "unique_text_bytes": 281192,
+            "symbols": 51
+          },
+          {
+            "owner": "hyper",
+            "unique_text_bytes": 267537,
+            "symbols": 186
+          },
+          {
+            "owner": "defra_core",
+            "unique_text_bytes": 243150,
+            "symbols": 133
+          },
+          {
+            "owner": "axum",
+            "unique_text_bytes": 228915,
+            "symbols": 409
+          },
+          {
+            "owner": "regalloc2",
+            "unique_text_bytes": 228269,
+            "symbols": 209
+          },
+          {
+            "owner": "hickory_proto",
+            "unique_text_bytes": 217461,
+            "symbols": 327
+          },
+          {
+            "owner": "serde_yaml",
+            "unique_text_bytes": 212770,
+            "symbols": 194
+          },
+          {
+            "owner": "libp2p_kad",
+            "unique_text_bytes": 209038,
+            "symbols": 115
+          },
+          {
+            "owner": "wasmtime",
+            "unique_text_bytes": 207206,
+            "symbols": 290
+          },
+          {
+            "owner": "combine",
+            "unique_text_bytes": 204687,
+            "symbols": 61
+          },
+          {
+            "owner": "libp2p_core",
+            "unique_text_bytes": 200955,
+            "symbols": 70
+          },
+          {
+            "owner": "bitswap",
+            "unique_text_bytes": 195439,
+            "symbols": 52
+          },
+          {
+            "owner": "lens",
+            "unique_text_bytes": 193198,
+            "symbols": 78
+          },
+          {
+            "owner": "zanzibar",
+            "unique_text_bytes": 189117,
+            "symbols": 100
+          },
+          {
+            "owner": "regex_syntax",
+            "unique_text_bytes": 179052,
+            "symbols": 151
+          },
+          {
+            "owner": "yamux",
+            "unique_text_bytes": 174726,
+            "symbols": 119
+          },
+          {
+            "owner": "hyper_util",
+            "unique_text_bytes": 157131,
+            "symbols": 96
+          },
+          {
+            "owner": "hickory_resolver",
+            "unique_text_bytes": 152252,
+            "symbols": 58
+          },
+          {
+            "owner": "serde_path_to_error",
+            "unique_text_bytes": 152057,
+            "symbols": 133
+          },
+          {
+            "owner": "aho_corasick",
+            "unique_text_bytes": 151615,
+            "symbols": 178
+          },
+          {
+            "owner": "clap_builder",
+            "unique_text_bytes": 150577,
+            "symbols": 235
+          },
+          {
+            "owner": "reqwest",
+            "unique_text_bytes": 149413,
+            "symbols": 147
+          },
+          {
+            "owner": "serde",
+            "unique_text_bytes": 145688,
+            "symbols": 236
+          },
+          {
+            "owner": "gimli",
+            "unique_text_bytes": 134994,
+            "symbols": 191
+          },
+          {
+            "owner": "edge",
+            "unique_text_bytes": 133035,
+            "symbols": 43
+          },
+          {
+            "owner": "kms",
+            "unique_text_bytes": 125476,
+            "symbols": 46
+          },
+          {
+            "owner": "wasmtime_environ",
+            "unique_text_bytes": 121640,
+            "symbols": 360
+          },
+          {
+            "owner": "libp2p_noise",
+            "unique_text_bytes": 119672,
+            "symbols": 75
+          },
+          {
+            "owner": "rust_stemmers",
+            "unique_text_bytes": 117587,
+            "symbols": 78
+          },
+          {
+            "owner": "tracing_subscriber",
+            "unique_text_bytes": 117241,
+            "symbols": 157
+          },
+          {
+            "owner": "k256",
+            "unique_text_bytes": 107638,
+            "symbols": 25
+          },
+          {
+            "owner": "http",
+            "unique_text_bytes": 105804,
+            "symbols": 159
+          },
+          {
+            "owner": "dbus",
+            "unique_text_bytes": 104095,
+            "symbols": 314
+          },
+          {
+            "owner": "ring",
+            "unique_text_bytes": 103633,
+            "symbols": 146
+          },
+          {
+            "owner": "tower",
+            "unique_text_bytes": 102280,
+            "symbols": 261
+          },
+          {
+            "owner": "keyring",
+            "unique_text_bytes": 96067,
+            "symbols": 48
+          },
+          {
+            "owner": "graphql_parser",
+            "unique_text_bytes": 80883,
+            "symbols": 44
+          },
+          {
+            "owner": "kovan_queue",
+            "unique_text_bytes": 80377,
+            "symbols": 57
+          },
+          {
+            "owner": "libp2p_websocket",
+            "unique_text_bytes": 79029,
+            "symbols": 35
+          },
+          {
+            "owner": "async_graphql_parser",
+            "unique_text_bytes": 76841,
+            "symbols": 43
+          },
+          {
+            "owner": "smallvec",
+            "unique_text_bytes": 76660,
+            "symbols": 427
+          },
+          {
+            "owner": "object",
+            "unique_text_bytes": 72276,
+            "symbols": 107
+          },
+          {
+            "owner": "libp2p_relay",
+            "unique_text_bytes": 72256,
+            "symbols": 56
+          },
+          {
+            "owner": "datastore",
+            "unique_text_bytes": 70474,
+            "symbols": 140
+          },
+          {
+            "owner": "libp2p_dns",
+            "unique_text_bytes": 69730,
+            "symbols": 18
+          },
+          {
+            "owner": "webpki",
+            "unique_text_bytes": 62950,
+            "symbols": 67
+          },
+          {
+            "owner": "dbus_secret_service",
+            "unique_text_bytes": 61102,
+            "symbols": 33
+          },
+          {
+            "owner": "crypto",
+            "unique_text_bytes": 59904,
+            "symbols": 108
+          },
+          {
+            "owner": "x509_parser",
+            "unique_text_bytes": 59677,
+            "symbols": 40
+          },
+          {
+            "owner": "chrono",
+            "unique_text_bytes": 57249,
+            "symbols": 76
+          },
+          {
+            "owner": "libp2p_quic",
+            "unique_text_bytes": 54862,
+            "symbols": 32
+          },
+          {
+            "owner": "quinn",
+            "unique_text_bytes": 53957,
+            "symbols": 39
+          },
+          {
+            "owner": "blockstore",
+            "unique_text_bytes": 53680,
+            "symbols": 23
+          },
+          {
+            "owner": "multiaddr",
+            "unique_text_bytes": 53454,
+            "symbols": 31
+          },
+          {
+            "owner": "netlink_proto",
+            "unique_text_bytes": 53010,
+            "symbols": 7
+          },
+          {
+            "owner": "num_bigint",
+            "unique_text_bytes": 52865,
+            "symbols": 34
+          },
+          {
+            "owner": "moka",
+            "unique_text_bytes": 52850,
+            "symbols": 88
+          },
+          {
+            "owner": "events",
+            "unique_text_bytes": 52417,
+            "symbols": 15
+          },
+          {
+            "owner": "cid",
+            "unique_text_bytes": 51376,
+            "symbols": 65
+          },
+          {
+            "owner": "rcgen",
+            "unique_text_bytes": 50898,
+            "symbols": 12
+          },
+          {
+            "owner": "kovan",
+            "unique_text_bytes": 50756,
+            "symbols": 300
+          },
+          {
+            "owner": "url",
+            "unique_text_bytes": 49782,
+            "symbols": 44
+          },
+          {
+            "owner": "multistream_select",
+            "unique_text_bytes": 49281,
+            "symbols": 80
+          },
+          {
+            "owner": "identity",
+            "unique_text_bytes": 48070,
+            "symbols": 38
+          },
+          {
+            "owner": "aes",
+            "unique_text_bytes": 47799,
+            "symbols": 47
+          },
+          {
+            "owner": "kovan_channel",
+            "unique_text_bytes": 45302,
+            "symbols": 54
+          },
+          {
+            "owner": "serde_ipld_dagcbor",
+            "unique_text_bytes": 43241,
+            "symbols": 44
+          },
+          {
+            "owner": "unsafe_libyaml",
+            "unique_text_bytes": 42599,
+            "symbols": 87
+          },
+          {
+            "owner": "data_encoding",
+            "unique_text_bytes": 42245,
+            "symbols": 35
+          },
+          {
+            "owner": "curve25519_dalek",
+            "unique_text_bytes": 40009,
+            "symbols": 22
+          },
+          {
+            "owner": "futures_channel",
+            "unique_text_bytes": 39972,
+            "symbols": 75
+          },
+          {
+            "owner": "libp2p_identity",
+            "unique_text_bytes": 39388,
+            "symbols": 36
+          },
+          {
+            "owner": "encoding_rs",
+            "unique_text_bytes": 37591,
+            "symbols": 12
+          },
+          {
+            "owner": "pest",
+            "unique_text_bytes": 36286,
+            "symbols": 33
+          },
+          {
+            "owner": "libp2p_identify",
+            "unique_text_bytes": 36196,
+            "symbols": 26
+          },
+          {
+            "owner": "libp2p_tcp",
+            "unique_text_bytes": 34652,
+            "symbols": 18
+          },
+          {
+            "owner": "serde_core",
+            "unique_text_bytes": 34380,
+            "symbols": 68
+          },
+          {
+            "owner": "sha2",
+            "unique_text_bytes": 32973,
+            "symbols": 11
+          },
+          {
+            "owner": "cranelift_frontend",
+            "unique_text_bytes": 31401,
+            "symbols": 148
+          },
+          {
+            "owner": "tracing_core",
+            "unique_text_bytes": 30903,
+            "symbols": 589
+          },
+          {
+            "owner": "snow",
+            "unique_text_bytes": 30688,
+            "symbols": 47
+          },
+          {
+            "owner": "libp2p_tls",
+            "unique_text_bytes": 29056,
+            "symbols": 19
+          },
+          {
+            "owner": "memchr",
+            "unique_text_bytes": 28034,
+            "symbols": 59
+          },
+          {
+            "owner": "tracing",
+            "unique_text_bytes": 27014,
+            "symbols": 25
+          },
+          {
+            "owner": "http_body_util",
+            "unique_text_bytes": 25934,
+            "symbols": 35
+          },
+          {
+            "owner": "multibase",
+            "unique_text_bytes": 25218,
+            "symbols": 14
+          },
+          {
+            "owner": "multihash",
+            "unique_text_bytes": 25176,
+            "symbols": 53
+          },
+          {
+            "owner": "libp2p",
+            "unique_text_bytes": 24851,
+            "symbols": 7
+          },
+          {
+            "owner": "wasmtime_internal_core",
+            "unique_text_bytes": 24413,
+            "symbols": 407
+          },
+          {
+            "owner": "libp2p_stream",
+            "unique_text_bytes": 24232,
+            "symbols": 8
+          },
+          {
+            "owner": "idna",
+            "unique_text_bytes": 23716,
+            "symbols": 5
+          },
+          {
+            "owner": "bm25",
+            "unique_text_bytes": 23315,
+            "symbols": 9
+          },
+          {
+            "owner": "bytes",
+            "unique_text_bytes": 22666,
+            "symbols": 81
+          },
+          {
+            "owner": "indexmap",
+            "unique_text_bytes": 20880,
+            "symbols": 28
+          },
+          {
+            "owner": "quick_protobuf_codec",
+            "unique_text_bytes": 19915,
+            "symbols": 7
+          },
+          {
+            "owner": "der",
+            "unique_text_bytes": 19677,
+            "symbols": 28
+          },
+          {
+            "owner": "rustc_demangle",
+            "unique_text_bytes": 19298,
+            "symbols": 36
+          },
+          {
+            "owner": "async_graphql_value",
+            "unique_text_bytes": 19123,
+            "symbols": 12
+          },
+          {
+            "owner": "primeorder",
+            "unique_text_bytes": 18318,
+            "symbols": 5
+          },
+          {
+            "owner": "cranelift_bforest",
+            "unique_text_bytes": 18094,
+            "symbols": 83
+          },
+          {
+            "owner": "rustls_pki_types",
+            "unique_text_bytes": 17565,
+            "symbols": 33
+          },
+          {
+            "owner": "either",
+            "unique_text_bytes": 16865,
+            "symbols": 54
+          },
+          {
+            "owner": "matchit",
+            "unique_text_bytes": 16088,
+            "symbols": 21
+          },
+          {
+            "owner": "postcard",
+            "unique_text_bytes": 16041,
+            "symbols": 49
+          },
+          {
+            "owner": "crdt",
+            "unique_text_bytes": 15816,
+            "symbols": 30
+          },
+          {
+            "owner": "soketto",
+            "unique_text_bytes": 15115,
+            "symbols": 34
+          },
+          {
+            "owner": "libp2p_request_response",
+            "unique_text_bytes": 15047,
+            "symbols": 15
+          },
+          {
+            "owner": "rand_chacha",
+            "unique_text_bytes": 14860,
+            "symbols": 12
+          },
+          {
+            "owner": "iri_string",
+            "unique_text_bytes": 14709,
+            "symbols": 17
+          },
+          {
+            "owner": "target_lexicon",
+            "unique_text_bytes": 14703,
+            "symbols": 40
+          },
+          {
+            "owner": "netlink_packet_core",
+            "unique_text_bytes": 14595,
+            "symbols": 44
+          },
+          {
+            "owner": "hyper_rustls",
+            "unique_text_bytes": 14479,
+            "symbols": 23
+          },
+          {
+            "owner": "once_cell",
+            "unique_text_bytes": 14377,
+            "symbols": 42
+          },
+          {
+            "owner": "defra",
+            "unique_text_bytes": 14199,
+            "symbols": 1
+          },
+          {
+            "owner": "addr2line",
+            "unique_text_bytes": 13279,
+            "symbols": 9
+          },
+          {
+            "owner": "replication_filter",
+            "unique_text_bytes": 13112,
+            "symbols": 5
+          },
+          {
+            "owner": "cranelift_entity",
+            "unique_text_bytes": 12781,
+            "symbols": 137
+          },
+          {
+            "owner": "tower_http",
+            "unique_text_bytes": 12478,
+            "symbols": 16
+          },
+          {
+            "owner": "rapidhash",
+            "unique_text_bytes": 12121,
+            "symbols": 26
+          },
+          {
+            "owner": "base64",
+            "unique_text_bytes": 12073,
+            "symbols": 16
+          },
+          {
+            "owner": "axum_server",
+            "unique_text_bytes": 11487,
+            "symbols": 8
+          },
+          {
+            "owner": "asn1_rs",
+            "unique_text_bytes": 11472,
+            "symbols": 24
+          },
+          {
+            "owner": "ed25519_dalek",
+            "unique_text_bytes": 11409,
+            "symbols": 7
+          },
+          {
+            "owner": "keyed_priority_queue",
+            "unique_text_bytes": 11174,
+            "symbols": 6
+          },
+          {
+            "owner": "cbor4ii",
+            "unique_text_bytes": 10960,
+            "symbols": 14
+          },
+          {
+            "owner": "regex",
+            "unique_text_bytes": 10896,
+            "symbols": 5
+          },
+          {
+            "owner": "ciborium_ll",
+            "unique_text_bytes": 9635,
+            "symbols": 26
+          },
+          {
+            "owner": "miniz_oxide",
+            "unique_text_bytes": 9607,
+            "symbols": 4
+          },
+          {
+            "owner": "quick_protobuf",
+            "unique_text_bytes": 8996,
+            "symbols": 20
+          },
+          {
+            "owner": "httparse",
+            "unique_text_bytes": 8677,
+            "symbols": 21
+          },
+          {
+            "owner": "futures_rustls",
+            "unique_text_bytes": 8582,
+            "symbols": 4
+          },
+          {
+            "owner": "der_parser",
+            "unique_text_bytes": 8335,
+            "symbols": 8
+          },
+          {
+            "owner": "prost",
+            "unique_text_bytes": 8117,
+            "symbols": 15
+          },
+          {
+            "owner": "icu_normalizer",
+            "unique_text_bytes": 7760,
+            "symbols": 6
+          },
+          {
+            "owner": "base_x",
+            "unique_text_bytes": 7674,
+            "symbols": 6
+          },
+          {
+            "owner": "xxhash_rust",
+            "unique_text_bytes": 7668,
+            "symbols": 10
+          },
+          {
+            "owner": "unsigned_varint",
+            "unique_text_bytes": 7537,
+            "symbols": 15
+          },
+          {
+            "owner": "ipld_core",
+            "unique_text_bytes": 7289,
+            "symbols": 1
+          },
+          {
+            "owner": "ecdsa",
+            "unique_text_bytes": 7253,
+            "symbols": 6
+          },
+          {
+            "owner": "futures_timer",
+            "unique_text_bytes": 7124,
+            "symbols": 12
+          },
+          {
+            "owner": "getrandom",
+            "unique_text_bytes": 6968,
+            "symbols": 14
+          },
+          {
+            "owner": "async_channel",
+            "unique_text_bytes": 6738,
+            "symbols": 8
+          },
+          {
+            "owner": "replace",
+            "unique_text_bytes": 6576,
+            "symbols": 7
+          },
+          {
+            "owner": "rfc6979",
+            "unique_text_bytes": 6495,
+            "symbols": 1
+          },
+          {
+            "owner": "uuid",
+            "unique_text_bytes": 6375,
+            "symbols": 13
+          },
+          {
+            "owner": "polyval",
+            "unique_text_bytes": 6103,
+            "symbols": 10
+          },
+          {
+            "owner": "axum_core",
+            "unique_text_bytes": 6045,
+            "symbols": 14
+          },
+          {
+            "owner": "sharded_slab",
+            "unique_text_bytes": 5741,
+            "symbols": 12
+          },
+          {
+            "owner": "p256",
+            "unique_text_bytes": 5688,
+            "symbols": 6
+          },
+          {
+            "owner": "asynchronous_codec",
+            "unique_text_bytes": 5513,
+            "symbols": 12
+          },
+          {
+            "owner": "sha1",
+            "unique_text_bytes": 5437,
+            "symbols": 3
+          },
+          {
+            "owner": "mime",
+            "unique_text_bytes": 5381,
+            "symbols": 4
+          },
+          {
+            "owner": "tokio_rustls",
+            "unique_text_bytes": 5289,
+            "symbols": 19
+          },
+          {
+            "owner": "crossbeam_epoch",
+            "unique_text_bytes": 5151,
+            "symbols": 27
+          },
+          {
+            "owner": "yasna",
+            "unique_text_bytes": 5046,
+            "symbols": 9
+          },
+          {
+            "owner": "ipnet",
+            "unique_text_bytes": 4997,
+            "symbols": 12
+          },
+          {
+            "owner": "sha1_smol",
+            "unique_text_bytes": 4717,
+            "symbols": 2
+          },
+          {
+            "owner": "hashlink",
+            "unique_text_bytes": 4706,
+            "symbols": 5
+          },
+          {
+            "owner": "nom",
+            "unique_text_bytes": 4677,
+            "symbols": 5
+          },
+          {
+            "owner": "rtnetlink",
+            "unique_text_bytes": 4610,
+            "symbols": 5
+          },
+          {
+            "owner": "blst",
+            "unique_text_bytes": 4438,
+            "symbols": 2
+          },
+          {
+            "owner": "rustls_native_certs",
+            "unique_text_bytes": 4323,
+            "symbols": 4
+          },
+          {
+            "owner": "lz4_flex",
+            "unique_text_bytes": 3866,
+            "symbols": 6
+          },
+          {
+            "owner": "libp2p_yamux",
+            "unique_text_bytes": 3761,
+            "symbols": 15
+          },
+          {
+            "owner": "trim_matches",
+            "unique_text_bytes": 3611,
+            "symbols": 6
+          },
+          {
+            "owner": "semver",
+            "unique_text_bytes": 3605,
+            "symbols": 10
+          },
+          {
+            "owner": "event_listener",
+            "unique_text_bytes": 3478,
+            "symbols": 9
+          },
+          {
+            "owner": "wasmtime_internal_fiber",
+            "unique_text_bytes": 3438,
+            "symbols": 9
+          },
+          {
+            "owner": "aes_gcm",
+            "unique_text_bytes": 3365,
+            "symbols": 5
+          },
+          {
+            "owner": "anstream",
+            "unique_text_bytes": 3339,
+            "symbols": 6
+          },
+          {
+            "owner": "tracing_log",
+            "unique_text_bytes": 3329,
+            "symbols": 31
+          },
+          {
+            "owner": "crossbeam_channel",
+            "unique_text_bytes": 3265,
+            "symbols": 26
+          },
+          {
+            "owner": "parking_lot",
+            "unique_text_bytes": 3184,
+            "symbols": 4
+          },
+          {
+            "owner": "digest",
+            "unique_text_bytes": 3157,
+            "symbols": 6
+          },
+          {
+            "owner": "hkdf",
+            "unique_text_bytes": 3149,
+            "symbols": 2
+          },
+          {
+            "owner": "compiler_builtins",
+            "unique_text_bytes": 3059,
+            "symbols": 10
+          },
+          {
+            "owner": "arc_swap",
+            "unique_text_bytes": 3001,
+            "symbols": 6
+          },
+          {
+            "owner": "nu_ansi_term",
+            "unique_text_bytes": 2941,
+            "symbols": 6
+          },
+          {
+            "owner": "tinyvec",
+            "unique_text_bytes": 2933,
+            "symbols": 8
+          },
+          {
+            "owner": "strsim",
+            "unique_text_bytes": 2900,
+            "symbols": 1
+          },
+          {
+            "owner": "tracing_serde",
+            "unique_text_bytes": 2846,
+            "symbols": 10
+          },
+          {
+            "owner": "chacha20",
+            "unique_text_bytes": 2837,
+            "symbols": 4
+          },
+          {
+            "owner": "threadpool",
+            "unique_text_bytes": 2608,
+            "symbols": 3
+          },
+          {
+            "owner": "rand",
+            "unique_text_bytes": 2597,
+            "symbols": 13
+          },
+          {
+            "owner": "spki",
+            "unique_text_bytes": 2511,
+            "symbols": 4
+          },
+          {
+            "owner": "netlink_sys",
+            "unique_text_bytes": 2372,
+            "symbols": 4
+          },
+          {
+            "owner": "icu_collections",
+            "unique_text_bytes": 2336,
+            "symbols": 5
+          },
+          {
+            "owner": "multihash_codetable",
+            "unique_text_bytes": 2250,
+            "symbols": 1
+          },
+          {
+            "owner": "tempfile",
+            "unique_text_bytes": 2181,
+            "symbols": 8
+          },
+          {
+            "owner": "form_urlencoded",
+            "unique_text_bytes": 2157,
+            "symbols": 1
+          },
+          {
+            "owner": "pem_rfc7468",
+            "unique_text_bytes": 2152,
+            "symbols": 3
+          },
+          {
+            "owner": "cursor",
+            "unique_text_bytes": 2063,
+            "symbols": 2
+          },
+          {
+            "owner": "aes_gcm_siv",
+            "unique_text_bytes": 2036,
+            "symbols": 2
+          },
+          {
+            "owner": "bs58",
+            "unique_text_bytes": 2019,
+            "symbols": 7
+          },
+          {
+            "owner": "sec1",
+            "unique_text_bytes": 2018,
+            "symbols": 4
+          },
+          {
+            "owner": "foldhash",
+            "unique_text_bytes": 2013,
+            "symbols": 7
+          },
+          {
+            "owner": "thread_local",
+            "unique_text_bytes": 2007,
+            "symbols": 5
+          },
+          {
+            "owner": "anstyle",
+            "unique_text_bytes": 1990,
+            "symbols": 9
+          },
+          {
+            "owner": "parking_lot_core",
+            "unique_text_bytes": 1941,
+            "symbols": 5
+          },
+          {
+            "owner": "pkcs8",
+            "unique_text_bytes": 1842,
+            "symbols": 4
+          },
+          {
+            "owner": "quinn_udp",
+            "unique_text_bytes": 1832,
+            "symbols": 5
+          },
+          {
+            "owner": "tokio_util",
+            "unique_text_bytes": 1831,
+            "symbols": 5
+          },
+          {
+            "owner": "std_detect",
+            "unique_text_bytes": 1753,
+            "symbols": 2
+          },
+          {
+            "owner": "pulley_interpreter",
+            "unique_text_bytes": 1738,
+            "symbols": 39
+          },
+          {
+            "owner": "mio",
+            "unique_text_bytes": 1665,
+            "symbols": 4
+          },
+          {
+            "owner": "zmij",
+            "unique_text_bytes": 1661,
+            "symbols": 2
+          },
+          {
+            "owner": "libp2p_connection_limits",
+            "unique_text_bytes": 1593,
+            "symbols": 10
+          },
+          {
+            "owner": "num_cpus",
+            "unique_text_bytes": 1589,
+            "symbols": 3
+          },
+          {
+            "owner": "crc32fast",
+            "unique_text_bytes": 1577,
+            "symbols": 2
+          },
+          {
+            "owner": "cranelift_bitset",
+            "unique_text_bytes": 1565,
+            "symbols": 11
+          },
+          {
+            "owner": "unicode_segmentation",
+            "unique_text_bytes": 1556,
+            "symbols": 3
+          },
+          {
+            "owner": "const_oid",
+            "unique_text_bytes": 1556,
+            "symbols": 5
+          },
+          {
+            "owner": "ctr",
+            "unique_text_bytes": 1454,
+            "symbols": 2
+          },
+          {
+            "owner": "snap",
+            "unique_text_bytes": 1412,
+            "symbols": 1
+          },
+          {
+            "owner": "futures_bounded",
+            "unique_text_bytes": 1367,
+            "symbols": 2
+          },
+          {
+            "owner": "hex",
+            "unique_text_bytes": 1296,
+            "symbols": 5
+          },
+          {
+            "owner": "libp2p_memory_connection_limits",
+            "unique_text_bytes": 1250,
+            "symbols": 4
+          },
+          {
+            "owner": "time",
+            "unique_text_bytes": 1202,
+            "symbols": 2
+          },
+          {
+            "owner": "slab",
+            "unique_text_bytes": 1201,
+            "symbols": 5
+          },
+          {
+            "owner": "itoa",
+            "unique_text_bytes": 1176,
+            "symbols": 4
+          },
+          {
+            "owner": "deunicode",
+            "unique_text_bytes": 1163,
+            "symbols": 1
+          },
+          {
+            "owner": "base256emoji",
+            "unique_text_bytes": 1112,
+            "symbols": 1
+          },
+          {
+            "owner": "hex_fmt",
+            "unique_text_bytes": 1111,
+            "symbols": 1
+          },
+          {
+            "owner": "rustix",
+            "unique_text_bytes": 1073,
+            "symbols": 10
+          },
+          {
+            "owner": "signal_hook_registry",
+            "unique_text_bytes": 1073,
+            "symbols": 4
+          },
+          {
+            "owner": "x25519_dalek",
+            "unique_text_bytes": 1038,
+            "symbols": 1
+          },
+          {
+            "owner": "log",
+            "unique_text_bytes": 1034,
+            "symbols": 15
+          },
+          {
+            "owner": "contains",
+            "unique_text_bytes": 1006,
+            "symbols": 3
+          },
+          {
+            "owner": "event_listener_strategy",
+            "unique_text_bytes": 916,
+            "symbols": 1
+          },
+          {
+            "owner": "hmac",
+            "unique_text_bytes": 890,
+            "symbols": 1
+          },
+          {
+            "owner": "memory_stats",
+            "unique_text_bytes": 868,
+            "symbols": 2
+          },
+          {
+            "owner": "rand_core",
+            "unique_text_bytes": 856,
+            "symbols": 7
+          },
+          {
+            "owner": "subtle",
+            "unique_text_bytes": 846,
+            "symbols": 3
+          },
+          {
+            "owner": "parse",
+            "unique_text_bytes": 782,
+            "symbols": 5
+          },
+          {
+            "owner": "bumpalo",
+            "unique_text_bytes": 780,
+            "symbols": 5
+          },
+          {
+            "owner": "aes_kw",
+            "unique_text_bytes": 745,
+            "symbols": 2
+          },
+          {
+            "owner": "eq_ignore_ascii_case_chunks",
+            "unique_text_bytes": 726,
+            "symbols": 3
+          },
+          {
+            "owner": "rw_stream_sink",
+            "unique_text_bytes": 705,
+            "symbols": 2
+          },
+          {
+            "owner": "to_vec_in",
+            "unique_text_bytes": 678,
+            "symbols": 9
+          },
+          {
+            "owner": "portable_atomic",
+            "unique_text_bytes": 649,
+            "symbols": 5
+          },
+          {
+            "owner": "telemetry",
+            "unique_text_bytes": 642,
+            "symbols": 2
+          },
+          {
+            "owner": "clap_lex",
+            "unique_text_bytes": 596,
+            "symbols": 9
+          },
+          {
+            "owner": "httpdate",
+            "unique_text_bytes": 524,
+            "symbols": 1
+          },
+          {
+            "owner": "resolv_conf",
+            "unique_text_bytes": 517,
+            "symbols": 2
+          },
+          {
+            "owner": "sort_by",
+            "unique_text_bytes": 511,
+            "symbols": 2
+          },
+          {
+            "owner": "allocator_api2",
+            "unique_text_bytes": 509,
+            "symbols": 6
+          },
+          {
+            "owner": "fastrand",
+            "unique_text_bytes": 492,
+            "symbols": 1
+          },
+          {
+            "owner": "__rustc",
+            "unique_text_bytes": 470,
+            "symbols": 8
+          },
+          {
+            "owner": "ryu",
+            "unique_text_bytes": 433,
+            "symbols": 1
+          },
+          {
+            "owner": "lru_slab",
+            "unique_text_bytes": 422,
+            "symbols": 2
+          },
+          {
+            "owner": "percent_encoding",
+            "unique_text_bytes": 407,
+            "symbols": 2
+          },
+          {
+            "owner": "urlencoding",
+            "unique_text_bytes": 389,
+            "symbols": 1
+          },
+          {
+            "owner": "trim_start_matches",
+            "unique_text_bytes": 382,
+            "symbols": 1
+          },
+          {
+            "owner": "matchers",
+            "unique_text_bytes": 359,
+            "symbols": 4
+          },
+          {
+            "owner": "serde_urlencoded",
+            "unique_text_bytes": 328,
+            "symbols": 1
+          },
+          {
+            "owner": "signature",
+            "unique_text_bytes": 316,
+            "symbols": 5
+          },
+          {
+            "owner": "rustc_hash",
+            "unique_text_bytes": 307,
+            "symbols": 3
+          },
+          {
+            "owner": "cached",
+            "unique_text_bytes": 306,
+            "symbols": 1
+          },
+          {
+            "owner": "utf8_iter",
+            "unique_text_bytes": 304,
+            "symbols": 1
+          },
+          {
+            "owner": "socket2",
+            "unique_text_bytes": 293,
+            "symbols": 3
+          },
+          {
+            "owner": "futures_core",
+            "unique_text_bytes": 275,
+            "symbols": 2
+          },
+          {
+            "owner": "want",
+            "unique_text_bytes": 273,
+            "symbols": 1
+          },
+          {
+            "owner": "reverse",
+            "unique_text_bytes": 270,
+            "symbols": 1
+          },
+          {
+            "owner": "sysinfo",
+            "unique_text_bytes": 269,
+            "symbols": 1
+          },
+          {
+            "owner": "crossbeam_utils",
+            "unique_text_bytes": 202,
+            "symbols": 3
+          },
+          {
+            "owner": "sort_unstable_by",
+            "unique_text_bytes": 193,
+            "symbols": 1
+          },
+          {
+            "owner": "memfd",
+            "unique_text_bytes": 163,
+            "symbols": 4
+          },
+          {
+            "owner": "starts_with",
+            "unique_text_bytes": 154,
+            "symbols": 3
+          },
+          {
+            "owner": "serde_bytes",
+            "unique_text_bytes": 120,
+            "symbols": 2
+          },
+          {
+            "owner": "split",
+            "unique_text_bytes": 116,
+            "symbols": 1
+          },
+          {
+            "owner": "wasmtime_internal_unwinder",
+            "unique_text_bytes": 100,
+            "symbols": 4
+          },
+          {
+            "owner": "strip_prefix",
+            "unique_text_bytes": 80,
+            "symbols": 2
+          },
+          {
+            "owner": "untrusted",
+            "unique_text_bytes": 75,
+            "symbols": 3
+          },
+          {
+            "owner": "try_map",
+            "unique_text_bytes": 72,
+            "symbols": 2
+          },
+          {
+            "owner": "generic_array",
+            "unique_text_bytes": 67,
+            "symbols": 2
+          },
+          {
+            "owner": "find",
+            "unique_text_bytes": 65,
+            "symbols": 1
+          },
+          {
+            "owner": "block_padding",
+            "unique_text_bytes": 64,
+            "symbols": 3
+          },
+          {
+            "owner": "fnv",
+            "unique_text_bytes": 61,
+            "symbols": 2
+          },
+          {
+            "owner": "binary_search_by",
+            "unique_text_bytes": 59,
+            "symbols": 1
+          },
+          {
+            "owner": "base64ct",
+            "unique_text_bytes": 52,
+            "symbols": 1
+          },
+          {
+            "owner": "aead",
+            "unique_text_bytes": 50,
+            "symbols": 2
+          },
+          {
+            "owner": "crypto_common",
+            "unique_text_bytes": 50,
+            "symbols": 2
+          },
+          {
+            "owner": "anstyle_parse",
+            "unique_text_bytes": 39,
+            "symbols": 1
+          },
+          {
+            "owner": "tagptr",
+            "unique_text_bytes": 37,
+            "symbols": 1
+          },
+          {
+            "owner": "lock_api",
+            "unique_text_bytes": 29,
+            "symbols": 1
+          },
+          {
+            "owner": "cipher",
+            "unique_text_bytes": 25,
+            "symbols": 1
+          },
+          {
+            "owner": "inout",
+            "unique_text_bytes": 25,
+            "symbols": 1
+          },
+          {
+            "owner": "futures_task",
+            "unique_text_bytes": 22,
+            "symbols": 4
+          },
+          {
+            "owner": "panic_unwind",
+            "unique_text_bytes": 22,
+            "symbols": 1
+          },
+          {
+            "owner": "last_chunk_mut",
+            "unique_text_bytes": 16,
+            "symbols": 1
+          },
+          {
+            "owner": "ahash",
+            "unique_text_bytes": 9,
+            "symbols": 1
+          }
+        ],
+        "largest_symbols": [
+          {
+            "bytes": 245831,
+            "owner": "cranelift_codegen",
+            "symbol": "cranelift_codegen::opts::generated_code::constructor_simplify::<cranelift_codegen::opts::IsleContext, smallvec::SmallVec<[cranelift_codegen::ir::entities::Value; 5]>>"
+          },
+          {
+            "bytes": 229266,
+            "owner": "cranelift_assembler_x64",
+            "symbol": "<cranelift_assembler_x64::inst::Inst<cranelift_codegen::isa::x64::inst::external::CraneliftRegisters> as core::fmt::Display>::fmt"
+          },
+          {
+            "bytes": 180162,
+            "owner": "query",
+            "symbol": "query::runner::introspection::build_introspection_schema"
+          },
+          {
+            "bytes": 128782,
+            "owner": "cranelift_codegen",
+            "symbol": "cranelift_codegen::isa::x64::lower::isle::generated_code::constructor_lower::<cranelift_codegen::machinst::isle::IsleContext<cranelift_codegen::isa::x64::lower::isle::generated_code::MInst, cranelift_codegen::isa::x64::X64Backend>>"
+          },
+          {
+            "bytes": 128585,
+            "owner": "cranelift_assembler_x64",
+            "symbol": "<cranelift_assembler_x64::inst::Inst<cranelift_codegen::isa::x64::inst::external::CraneliftRegisters>>::encode::<cranelift_codegen::isa::x64::inst::external::AsmCodeSink>"
+          },
+          {
+            "bytes": 101621,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::node::Node>::setup_libp2p_p2p::{closure#0}"
+          },
+          {
+            "bytes": 99912,
+            "owner": "p2p",
+            "symbol": "<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::handle_transport_event::{closure#0}"
+          },
+          {
+            "bytes": 89556,
+            "owner": "libp2p_gossipsub",
+            "symbol": "<libp2p_gossipsub::behaviour::Behaviour>::heartbeat"
+          },
+          {
+            "bytes": 85566,
+            "owner": "libp2p_swarm",
+            "symbol": "<libp2p_swarm::connection::Connection<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_identify::handler::Handler, libp2p_swarm::handler::select::ConnectionHandlerSelect<libp2p_kad::handler::Handler, libp2p_kad::handler::Handler>>, bitswap::handler::BitswapHandler>, libp2p_request_response::handler::Handler<p2p::codec::PushLogCodec>>, libp2p_swarm::behaviour::toggle::ToggleConnectionHandler<libp2p_gossipsub::handler::Handler>>, libp2p_swarm::behaviour::toggle::ToggleConnectionHandler<either::Either<libp2p_relay::priv_client::handler::Handler, libp2p_swarm::dummy::ConnectionHandler>>>, libp2p_stream::handler::Handler>, libp2p_swarm::dummy::ConnectionHandler>, libp2p_swarm::dummy::ConnectionHandler>>>::poll"
+          },
+          {
+            "bytes": 82481,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::StartArgs as clap_builder::derive::Args>::augment_args"
+          },
+          {
+            "bytes": 80172,
+            "owner": "libp2p_swarm",
+            "symbol": "<libp2p_swarm::Swarm<p2p::behaviour::DefraBehaviour<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>>::poll_next_event"
+          },
+          {
+            "bytes": 79261,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::node::Node>::setup_libp2p_p2p::{closure#0}::{closure#4}::{closure#0}::{closure#0}"
+          },
+          {
+            "bytes": 78125,
+            "owner": "cli",
+            "symbol": "<cli::commands::client::ClientCommand as clap_builder::derive::Subcommand>::augment_subcommands"
+          },
+          {
+            "bytes": 73467,
+            "owner": "p2p",
+            "symbol": "<<p2p::message::manage::ManageRequest as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_map::<ciborium::de::Access<&mut core::io::cursor::Cursor<&[u8]>>>"
+          },
+          {
+            "bytes": 64090,
+            "owner": "db",
+            "symbol": "db::merge::push_docs::push_existing_docs_with_config_and_allowlist::<storage::dyn_store::DynStore, p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}"
+          },
+          {
+            "bytes": 63397,
+            "owner": "p2p",
+            "symbol": "<p2p::host::p2p_host::P2PHost<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::handle_swarm_event::{closure#0}"
+          },
+          {
+            "bytes": 61137,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::node::Node>::init_store_and_server::{closure#0}"
+          },
+          {
+            "bytes": 61121,
+            "owner": "p2p",
+            "symbol": "<p2p::two_stream::handler::TwoStreamHandler>::handle_response_stream::{closure#0}"
+          },
+          {
+            "bytes": 60392,
+            "owner": "netlink_packet_route",
+            "symbol": "<netlink_packet_route::link::link_info::info_data::InfoData>::parse_with_param"
+          },
+          {
+            "bytes": 58200,
+            "owner": "libp2p_gossipsub",
+            "symbol": "<libp2p_gossipsub::behaviour::Behaviour as libp2p_swarm::behaviour::NetworkBehaviour>::on_connection_handler_event"
+          },
+          {
+            "bytes": 56720,
+            "owner": "wasmtime_internal_cranelift",
+            "symbol": "wasmtime_internal_cranelift::translate::code_translator::translate_operator::<wasmparser::validator::core::ValidatorResources>"
+          },
+          {
+            "bytes": 56604,
+            "owner": "edge",
+            "symbol": "<edge::handle::Edge>::block_on::<defra::run::{closure#0}>::{closure#0}"
+          },
+          {
+            "bytes": 55437,
+            "owner": "netlink_packet_route",
+            "symbol": "<netlink_packet_route::message::RouteNetlinkMessage as netlink_packet_core::traits::ParseableParametrized<netlink_packet_route::message::RouteNetlinkMessageBuffer<&[u8]>, u16>>::parse_with_param"
+          },
+          {
+            "bytes": 53250,
+            "owner": "cli",
+            "symbol": "<cli::cli::Cli>::execute::{closure#0}"
+          },
+          {
+            "bytes": 53009,
+            "owner": "cli",
+            "symbol": "<cli::commands::client::ClientArgs>::execute::{closure#0}"
+          },
+          {
+            "bytes": 52643,
+            "owner": "db",
+            "symbol": "db::block::builder::write::write_document_blocks_with_inputs::{closure#0}"
+          },
+          {
+            "bytes": 52550,
+            "owner": "cranelift_codegen",
+            "symbol": "cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::constructor_lower::<cranelift_codegen::isa::pulley_shared::lower::isle::PulleyIsleContext<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley32::Pulley32>, cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley32::Pulley32>>>"
+          },
+          {
+            "bytes": 52550,
+            "owner": "cranelift_codegen",
+            "symbol": "cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::constructor_lower::<cranelift_codegen::isa::pulley_shared::lower::isle::PulleyIsleContext<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley64::Pulley64>, cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley64::Pulley64>>>"
+          },
+          {
+            "bytes": 52296,
+            "owner": "defra_http",
+            "symbol": "defra_http::router::routes::create_router_with_state_and_body_limits"
+          },
+          {
+            "bytes": 51057,
+            "owner": "cranelift_assembler_x64",
+            "symbol": "<cranelift_assembler_x64::inst::Inst<cranelift_codegen::isa::x64::inst::external::CraneliftRegisters> as core::clone::Clone>::clone"
+          },
+          {
+            "bytes": 50578,
+            "owner": "db",
+            "symbol": "db::block::builder::write::write_document_blocks_with_inputs::{closure#0}"
+          },
+          {
+            "bytes": 50461,
+            "owner": "query",
+            "symbol": "<query::planner::builder::Planner>::apply_joins"
+          },
+          {
+            "bytes": 50286,
+            "owner": "db",
+            "symbol": "db::database::storage_stats::collect::{closure#0}"
+          },
+          {
+            "bytes": 49570,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::doc::DbDocFetcher<storage::dyn_store::DynStore>>>::execute_select_internal::{closure#0}"
+          },
+          {
+            "bytes": 49570,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::lensed::autocommit::LensedAutoCommitFetcher<storage::dyn_store::DynStore>>>::execute_select_internal::{closure#0}"
+          },
+          {
+            "bytes": 49570,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::lensed::autocommit::LensedAutoCommitFetcher<storage::dyn_store::DynStore>, db::txn::registry::DbTransactionRegistry<storage::dyn_store::DynStore>>>::execute_select_internal::{closure#0}"
+          },
+          {
+            "bytes": 47886,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::lensed::autocommit::LensedAutoCommitFetcher<storage::dyn_store::DynStore>, db::txn::registry::DbTransactionRegistry<storage::dyn_store::DynStore>>>::execute_single_mutation::{closure#0}"
+          },
+          {
+            "bytes": 46879,
+            "owner": "libp2p_swarm",
+            "symbol": "<libp2p_swarm::Swarm<p2p::behaviour::DefraBehaviour<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>>::handle_pool_event"
+          },
+          {
+            "bytes": 46874,
+            "owner": "db",
+            "symbol": "<db::database::DB<storage::dyn_store::DynStore>>::store_new_version::{closure#0}"
+          },
+          {
+            "bytes": 46404,
+            "owner": "query",
+            "symbol": "<query::planner::builder::Planner>::plan_with_index_info"
+          },
+          {
+            "bytes": 46303,
+            "owner": "quinn_proto",
+            "symbol": "<quinn_proto::connection::Connection>::process_payload"
+          },
+          {
+            "bytes": 45298,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::node::Node>::run::{closure#0}"
+          },
+          {
+            "bytes": 43386,
+            "owner": "defra_core",
+            "symbol": "<<defra_core::block::CrdtDelta as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_enum::<serde_ipld_dagcbor::de::EnumAccessor<cbor4ii::core::utils::SliceReader>>"
+          },
+          {
+            "bytes": 42267,
+            "owner": "workers",
+            "symbol": "<workers::pool::Pool>::start_in"
+          },
+          {
+            "bytes": 42151,
+            "owner": "p2p",
+            "symbol": "<p2p::two_stream::runner::TwoStreamRunner>::run::{closure#0}"
+          },
+          {
+            "bytes": 42059,
+            "owner": "p2p",
+            "symbol": "<p2p::two_stream::handler::TwoStreamHandler>::handle_request_stream::{closure#0}"
+          },
+          {
+            "bytes": 40972,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::lensed::autocommit::LensedAutoCommitFetcher<storage::dyn_store::DynStore>, db::txn::registry::DbTransactionRegistry<storage::dyn_store::DynStore>>>::resolve_wave::{closure#0}::{closure#1}::{closure#0}"
+          },
+          {
+            "bytes": 40865,
+            "owner": "libp2p_kad",
+            "symbol": "<libp2p_kad::behaviour::Behaviour<libp2p_kad::record::store::memory::MemoryStore> as libp2p_swarm::behaviour::NetworkBehaviour>::poll"
+          },
+          {
+            "bytes": 40705,
+            "owner": "defra_http",
+            "symbol": "<defra_http::server::Server>::router"
+          },
+          {
+            "bytes": 39474,
+            "owner": "libp2p_dns",
+            "symbol": "<libp2p_dns::Transport<libp2p_core::transport::map::Map<libp2p_core::transport::choice::OrTransport<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>, libp2p_core::transport::map::Map<libp2p_quic::transport::GenTransport<libp2p_quic::provider::tokio::Provider>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#1}>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>::do_dial::{closure#0}"
+          },
+          {
+            "bytes": 39280,
+            "owner": "quinn_proto",
+            "symbol": "<quinn_proto::connection::Connection>::populate_packet"
+          },
+          {
+            "bytes": 38887,
+            "owner": "db",
+            "symbol": "<db::merge::merge_handler::DbMergeHandler<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>::process_collection_definition_delta::{closure#0}"
+          },
+          {
+            "bytes": 38714,
+            "owner": "cranelift_codegen",
+            "symbol": "<cranelift_codegen::isa::pulley_shared::inst::generated::RawInstDisplay as core::fmt::Display>::fmt"
+          },
+          {
+            "bytes": 38595,
+            "owner": "kms",
+            "symbol": "<kms::remote::RemoteKeys>::fetch_batch::{closure#0}"
+          },
+          {
+            "bytes": 38559,
+            "owner": "serde_path_to_error",
+            "symbol": "<serde_path_to_error::de::TrackedSeed<core::marker::PhantomData<defra_http::router::traits::RemoteManageOp>> as serde_core::de::DeserializeSeed>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>>"
+          },
+          {
+            "bytes": 38080,
+            "owner": "bitswap",
+            "symbol": "<bitswap::server::engine::Engine<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::run::{closure#0}"
+          },
+          {
+            "bytes": 37969,
+            "owner": "wasmtime_internal_cranelift",
+            "symbol": "<wasmtime_internal_cranelift::compiler::component::TrampolineCompiler>::translate"
+          },
+          {
+            "bytes": 37673,
+            "owner": "hyper",
+            "symbol": "<hyper::proto::h1::dispatch::Dispatcher<hyper::proto::h1::dispatch::Client<reqwest::async_impl::body::Body>, reqwest::async_impl::body::Body, reqwest::connect::sealed::Conn, hyper::proto::h1::role::Client>>::poll_loop"
+          },
+          {
+            "bytes": 37469,
+            "owner": "query",
+            "symbol": "<query::sdl_parse::parser::SdlParser>::build_collections"
+          },
+          {
+            "bytes": 37345,
+            "owner": "p2p",
+            "symbol": "<p2p::behaviour::DefraBehaviour<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>> as libp2p_swarm::behaviour::NetworkBehaviour>::on_swarm_event"
+          },
+          {
+            "bytes": 36671,
+            "owner": "regex_automata",
+            "symbol": "regex_automata::meta::strategy::new"
+          },
+          {
+            "bytes": 36035,
+            "owner": "p2p",
+            "symbol": "<p2p::sync::manager::process::SyncManager<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>::process_block_inner::{closure#0}"
+          },
+          {
+            "bytes": 35895,
+            "owner": "query",
+            "symbol": "<query::runner::QueryRunner<db::read::lensed::autocommit::LensedAutoCommitFetcher<storage::dyn_store::DynStore>, db::txn::registry::DbTransactionRegistry<storage::dyn_store::DynStore>>>::prepare_mutations::{closure#0}"
+          },
+          {
+            "bytes": 35383,
+            "owner": "wasmtime_environ",
+            "symbol": "<wasmtime_environ::compile::module_environ::ModuleEnvironment>::translate_payload"
+          },
+          {
+            "bytes": 34382,
+            "owner": "object",
+            "symbol": "<object::write::Object>::emit"
+          },
+          {
+            "bytes": 34168,
+            "owner": "async_graphql",
+            "symbol": "<async_graphql::model::type::__Type as async_graphql::base::OutputType>::create_type_info::{closure#0}"
+          },
+          {
+            "bytes": 34045,
+            "owner": "cli",
+            "symbol": "<cli::cli::Command as clap_builder::derive::Subcommand>::augment_subcommands"
+          },
+          {
+            "bytes": 33851,
+            "owner": "p2p",
+            "symbol": "<p2p::behaviour::DefraBehaviour<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::new::{closure#0}"
+          },
+          {
+            "bytes": 33819,
+            "owner": "p2p",
+            "symbol": "<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::handle_branchable_sync_reply::{closure#0}"
+          },
+          {
+            "bytes": 33636,
+            "owner": "libp2p_core",
+            "symbol": "<libp2p_core::transport::choice::OrTransport<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_websocket::Config<libp2p_dns::Transport<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>, <libp2p_core::transport::upgrade::Builder<libp2p_websocket::Config<libp2p_dns::Transport<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>>>::authenticate<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_websocket::Config<libp2p_dns::Transport<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>, <libp2p_core::transport::upgrade::Builder<libp2p_websocket::Config<libp2p_dns::Transport<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>>>::authenticate<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::websocket::WebsocketPhase<libp2p_dns::Transport<libp2p_core::transport::map::Map<libp2p_core::transport::choice::OrTransport<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>, libp2p_core::transport::map::Map<libp2p_quic::transport::GenTransport<libp2p_quic::provider::tokio::Provider>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#1}>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>>>::with_websocket<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<rw_stream_sink::RwStreamSink<libp2p_websocket::BytesConnection<libp2p_tcp::provider::tokio::TcpStream>>>>>>, core::io::error::Error>::{closure#0}::{closure#0}>, libp2p_dns::Transport<libp2p_core::transport::map::Map<libp2p_core::transport::choice::OrTransport<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>, libp2p_core::transport::map::Map<libp2p_quic::transport::GenTransport<libp2p_quic::provider::tokio::Provider>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::quic::QuicPhase<libp2p_core::transport::map::Map<libp2p_core::transport::upgrade::Multiplexed<libp2p_core::transport::and_then::AndThen<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>, <libp2p_core::transport::upgrade::Authenticated<libp2p_core::transport::and_then::AndThen<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>, <libp2p_core::transport::upgrade::Builder<libp2p_tcp::Transport<libp2p_tcp::provider::tokio::Tcp>>>::authenticate<libp2p_tcp::provider::tokio::TcpStream, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Config, libp2p_noise::Error>::{closure#0}>>>::multiplex<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, libp2p_yamux::Config, core::io::error::Error>::{closure#0}>>, <libp2p::builder::SwarmBuilder<libp2p::builder::phase::provider::Tokio, libp2p::builder::phase::tcp::TcpPhase>>::with_tcp<<libp2p_noise::Config>::new, libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>, libp2p_noise::Error, <libp2p_yamux::Config as core::default::Default>::default, libp2p_yamux::Muxer<multistream_select::negotiated::Negotiated<libp2p_noise::io::Output<multistream_select::negotiated::Negotiated<libp2p_tcp::provider::tokio::TcpStream>>>>, core::io::error::Error>::{closure#0}>>>>::with_quic_config<core::convert::identity<libp2p_quic::config::Config>>::{closure#1}>, hickory_resolver::resolver::Resolver<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>> as libp2p_core::transport::Transport>::poll"
+          },
+          {
+            "bytes": 33321,
+            "owner": "cli",
+            "symbol": "<cli::commands::start::node::Node>::build_http_server"
+          },
+          {
+            "bytes": 33317,
+            "owner": "p2p",
+            "symbol": "<p2p::host::p2p_host::P2PHost<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::handle_command::{closure#0}"
+          },
+          {
+            "bytes": 33309,
+            "owner": "defra_p2p_adapter",
+            "symbol": "<defra_p2p_adapter::version_syncer::DbVersionSyncer<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>::sync::{closure#0}"
+          },
+          {
+            "bytes": 33242,
+            "owner": "async_graphql",
+            "symbol": "async_graphql::validation::check_rules"
+          },
+          {
+            "bytes": 33087,
+            "owner": "p2p",
+            "symbol": "<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::with_head_provider_and_serve_gate::{closure#0}"
+          },
+          {
+            "bytes": 33067,
+            "owner": "lens",
+            "symbol": "lens::engine::call::stage::run::{closure#0}"
+          },
+          {
+            "bytes": 32712,
+            "owner": "p2p",
+            "symbol": "<p2p::host::p2p_host::P2PHost<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::handle_two_stream_event::{closure#0}"
+          },
+          {
+            "bytes": 32710,
+            "owner": "wasmtime",
+            "symbol": "<wasmtime::compile::code_builder::CodeBuilder>::compile_module"
+          },
+          {
+            "bytes": 32566,
+            "owner": "db",
+            "symbol": "<db::read::commits::CommitsFetcher<storage::dyn_store::DynStore>>::fetch_commits::{closure#0}"
+          },
+          {
+            "bytes": 32475,
+            "owner": "cli",
+            "symbol": "<cli::cli::Cli as clap_builder::derive::Args>::augment_args"
+          },
+          {
+            "bytes": 32416,
+            "owner": "db",
+            "symbol": "<db::merge::merge_handler::DbMergeHandler<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>::persist_merged_document::{closure#0}"
+          },
+          {
+            "bytes": 32075,
+            "owner": "h2",
+            "symbol": "<h2::proto::connection::Connection<hyper::common::io::compat::Compat<hyper_util::common::rewind::Rewind<hyper_util::rt::tokio::TokioIo<tokio_rustls::server::TlsStream<tokio::net::tcp::stream::TcpStream>>>>, h2::server::Peer, hyper::proto::h2::SendBuf<bytes::bytes::Bytes>>>::poll"
+          },
+          {
+            "bytes": 32012,
+            "owner": "defra_http",
+            "symbol": "<defra_http::server::Server>::serve::{closure#0}"
+          },
+          {
+            "bytes": 31728,
+            "owner": "h2",
+            "symbol": "<h2::proto::connection::Connection<hyper::common::io::compat::Compat<hyper_util::common::rewind::Rewind<hyper_util::rt::tokio::TokioIo<tokio::net::tcp::stream::TcpStream>>>, h2::server::Peer, hyper::proto::h2::SendBuf<bytes::bytes::Bytes>>>::poll"
+          },
+          {
+            "bytes": 31649,
+            "owner": "bitswap",
+            "symbol": "<bitswap::behaviour::Bitswap<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>> as libp2p_swarm::behaviour::NetworkBehaviour>::poll"
+          },
+          {
+            "bytes": 31578,
+            "owner": "defra_p2p_adapter",
+            "symbol": "defra_p2p_adapter::version_syncer::sync_lens::<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}"
+          },
+          {
+            "bytes": 31302,
+            "owner": "cranelift_codegen",
+            "symbol": "<cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::RawInst as core::fmt::Debug>::fmt"
+          },
+          {
+            "bytes": 31173,
+            "owner": "defra_p2p_adapter",
+            "symbol": "<defra_p2p_adapter::libp2p::P2PAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>> as defra_http::router::traits::P2POperations>::sync_branchable_collection::{closure#0}"
+          },
+          {
+            "bytes": 31118,
+            "owner": "h2",
+            "symbol": "<h2::proto::connection::DynConnection<hyper::proto::h2::SendBuf<bytes::bytes::Bytes>>>::recv_frame"
+          },
+          {
+            "bytes": 31095,
+            "owner": "libp2p_kad",
+            "symbol": "<libp2p_kad::behaviour::Behaviour<libp2p_kad::record::store::memory::MemoryStore> as libp2p_swarm::behaviour::NetworkBehaviour>::on_connection_handler_event"
+          },
+          {
+            "bytes": 30678,
+            "owner": "p2p",
+            "symbol": "<p2p::host::p2p_host::P2PHost<p2p::bitswap::store::BitswapStoreAdapter<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>>::with_keypair_and_config_and_identity_and_serve_gate::{closure#0}"
+          },
+          {
+            "bytes": 30524,
+            "owner": "h2",
+            "symbol": "<h2::proto::connection::DynConnection<hyper::proto::h2::SendBuf<bytes::bytes::Bytes>>>::recv_frame"
+          },
+          {
+            "bytes": 30452,
+            "owner": "h2",
+            "symbol": "h2::codec::framed_read::decode_frame"
+          },
+          {
+            "bytes": 30256,
+            "owner": "inputs",
+            "symbol": "<inputs::service::Service<db::remote_inputs::embeddings::Embeddings>>::get_many::{closure#0}"
+          },
+          {
+            "bytes": 30230,
+            "owner": "cli",
+            "symbol": "<cli::commands::sdl::SdlGenerateArgs>::execute"
+          },
+          {
+            "bytes": 30171,
+            "owner": "query",
+            "symbol": "<query::plan::type_join::type_join_one::TypeJoinOne as query::planner::traits::PlanNode>::next::{closure#0}"
+          },
+          {
+            "bytes": 30029,
+            "owner": "db",
+            "symbol": "db::merge::push_docs::retry_doc::<storage::dyn_store::DynStore, p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}"
+          },
+          {
+            "bytes": 29998,
+            "owner": "db",
+            "symbol": "<db::database::DB<storage::dyn_store::DynStore>>::maybe_migrate_v015_document_storage::{closure#0}"
+          },
+          {
+            "bytes": 29957,
+            "owner": "netlink_packet_route",
+            "symbol": "<netlink_packet_route::link::link_info::info_data::InfoData as netlink_packet_core::nla::Nla>::emit_value"
+          },
+          {
+            "bytes": 29788,
+            "owner": "cli",
+            "symbol": "<cli::commands::client::collection::CollectionCommand as clap_builder::derive::Subcommand>::augment_subcommands"
+          }
+        ],
+        "limitation": "Symbol-prefix attribution, not causal dependency cost. Generic wrappers, inlining, LTO, aliases and unidentified code limit per-crate interpretation.",
+        "executable_sections_identical_to_shipping": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "name": "toolchain",
+      "command": [
+        "rustc",
+        "+1.98.0",
+        "--version"
+      ],
+      "cwd": ".research-cache/defradb-rust-baseline",
+      "environment": {},
+      "status": "passed",
+      "log": "experiments/out/defra-baseline/logs/rust-toolchain.log",
+      "exit_code": 0,
+      "wall_seconds": 0.02024796704063192,
+      "log_sha256": "785f1364c0d5bf077f7bfb885fd4bde99899dfd80ce0fb6226a4527d9b27724c"
+    },
+    {
+      "name": "cli-default",
+      "command": [
+        "cargo",
+        "+1.98.0",
+        "build",
+        "--release",
+        "--locked",
+        "-p",
+        "cli",
+        "--bin",
+        "defra"
+      ],
+      "cwd": ".research-cache/defradb-rust-baseline",
+      "environment": {
+        "CARGO_BUILD_JOBS": "2"
+      },
+      "status": "passed",
+      "log": "experiments/out/defra-baseline/logs/rust-cli-default.log",
+      "exit_code": 0,
+      "wall_seconds": 1625.010820208001,
+      "log_sha256": "fff5e483c6103f2cb2c97cccae4b3de3d5a331197f1966bd638357cf9d2b4964"
+    },
+    {
+      "name": "cli-smoke",
+      "command": [
+        "$VIVE_ROOT/experiments/out/defra-baseline/rust-cli-default",
+        "--help"
+      ],
+      "cwd": ".research-cache/defradb-rust-baseline",
+      "environment": {},
+      "status": "passed",
+      "log": "experiments/out/defra-baseline/logs/rust-cli-smoke.log",
+      "exit_code": 0,
+      "wall_seconds": 0.007001671998295933,
+      "log_sha256": "17dada9a90beffbff265178380205223b805d375968263c117979325a977647c"
+    },
+    {
+      "name": "cli-symbols",
+      "command": [
+        "cargo",
+        "+1.98.0",
+        "rustc",
+        "--release",
+        "--locked",
+        "-p",
+        "cli",
+        "--bin",
+        "defra",
+        "--",
+        "-C",
+        "strip=none"
+      ],
+      "cwd": ".research-cache/defradb-rust-baseline",
+      "environment": {
+        "CARGO_BUILD_JOBS": "2"
+      },
+      "status": "passed",
+      "log": "experiments/out/defra-baseline/logs/rust-cli-symbols.log",
+      "exit_code": 0,
+      "wall_seconds": 650.9126285649836,
+      "log_sha256": "842c845abd433b0315831b73146321485e743ea38292f8df7fb68ee6e1af4a48"
+    },
+    {
+      "name": "crdt-tests",
+      "command": [
+        "cargo",
+        "+1.98.0",
+        "test",
+        "--release",
+        "--locked",
+        "-p",
+        "crdt",
+        "--lib"
+      ],
+      "cwd": ".research-cache/defradb-rust-baseline",
+      "environment": {
+        "CARGO_BUILD_JOBS": "2"
+      },
+      "status": "passed",
+      "log": "experiments/out/defra-baseline/logs/rust-crdt-tests.log",
+      "exit_code": 0,
+      "wall_seconds": 97.18190309300553,
+      "log_sha256": "67dc37d468c72a666ceff27b46c914553abc2d9cbbeebdd637e0bd45d33a9bf4"
+    }
+  ],
+  "full_parity": "unrun",
+  "recorded_at": "2026-10-25T05:21:23.669289+00:00",
+  "inventory": {
+    "msrv": "1.98",
+    "release_profile": {
+      "opt-level": 3,
+      "lto": true,
+      "codegen-units": 1,
+      "strip": true,
+      "overflow-checks": true,
+      "package": {
+        "cranelift-assembler-x64": {
+          "opt-level": "z"
+        },
+        "cranelift-bforest": {
+          "opt-level": "z"
+        },
+        "cranelift-bitset": {
+          "opt-level": "z"
+        },
+        "cranelift-codegen": {
+          "opt-level": "z"
+        },
+        "cranelift-codegen-shared": {
+          "opt-level": "z"
+        },
+        "cranelift-control": {
+          "opt-level": "z"
+        },
+        "cranelift-entity": {
+          "opt-level": "z"
+        },
+        "cranelift-frontend": {
+          "opt-level": "z"
+        },
+        "cranelift-isle": {
+          "opt-level": "z"
+        },
+        "cranelift-native": {
+          "opt-level": "z"
+        },
+        "regalloc2": {
+          "opt-level": "z"
+        },
+        "pulley-interpreter": {
+          "opt-level": "z"
+        },
+        "wasmtime": {
+          "opt-level": "z"
+        },
+        "wasmtime-environ": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-core": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-cranelift": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-fiber": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-jit-debug": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-jit-icache-coherence": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-unwinder": {
+          "opt-level": "z"
+        },
+        "wasmparser": {
+          "opt-level": "z"
+        },
+        "wasm-encoder": {
+          "opt-level": "z"
+        },
+        "clap": {
+          "opt-level": "z"
+        },
+        "clap_builder": {
+          "opt-level": "z"
+        },
+        "clap_lex": {
+          "opt-level": "z"
+        },
+        "serde_yaml": {
+          "opt-level": "z"
+        },
+        "unsafe-libyaml": {
+          "opt-level": "z"
+        },
+        "tracing-subscriber": {
+          "opt-level": "z"
+        },
+        "hickory-proto": {
+          "opt-level": "z"
+        },
+        "hickory-resolver": {
+          "opt-level": "z"
+        },
+        "hickory-net": {
+          "opt-level": "z"
+        }
+      }
+    },
+    "cli_features": {
+      "default": [],
+      "release-full": [
+        "postgres",
+        "vera",
+        "orbis"
+      ],
+      "postgres": [
+        "dep:pg-compat"
+      ],
+      "vera": [
+        "dep:vera"
+      ],
+      "sourcehub": [
+        "vera"
+      ],
+      "orbis": [
+        "dep:orbis"
+      ],
+      "iroh": [
+        "p2p/iroh-transport",
+        "p2p/kms",
+        "defra-p2p-adapter/iroh",
+        "defra-p2p-adapter/kms",
+        "dep:iroh-net",
+        "dep:rand"
+      ],
+      "iroh-relay-server": [
+        "iroh",
+        "p2p/iroh-relay-server"
+      ],
+      "profiling": [
+        "dep:tracing-chrome"
+      ],
+      "otel": [
+        "telemetry/otlp"
+      ]
+    },
+    "ffi_features": {
+      "default": [
+        "native",
+        "wasmtime-runtime",
+        "vera",
+        "libp2p"
+      ],
+      "native": [
+        "db/native",
+        "embedded/native"
+      ],
+      "iroh": [
+        "embedded/iroh",
+        "p2p/iroh-transport"
+      ],
+      "libp2p": [
+        "db/p2p",
+        "p2p/libp2p-transport",
+        "embedded/libp2p"
+      ],
+      "vera": [
+        "dep:vera",
+        "embedded/vera"
+      ],
+      "sourcehub": [
+        "vera"
+      ],
+      "wasmtime-runtime": [
+        "db/wasmtime-runtime",
+        "embedded/wasmtime-runtime",
+        "lens/wasmtime-runtime"
+      ],
+      "profiling": [
+        "dep:tracing-chrome",
+        "dep:tracing-subscriber"
+      ]
+    },
+    "lens_wasmtime": {
+      "version": "49.0.2",
+      "optional": true,
+      "default-features": false,
+      "features": [
+        "async",
+        "runtime",
+        "cranelift",
+        "std"
+      ]
+    },
+    "cargo_lock_sha256": "c63ff06e80286a44ec01694c845eb25669201239ac52f770f064d136a04b1c3e",
+    "manifest_sha256": "2b57c49d2ca9aabca33c1a6e07da670a5b84efc7301bc0720b12aab36d77a1d1",
+    "locked_runtime_versions": {
+      "cranelift-codegen": "0.136.4",
+      "regalloc2": "0.15.2",
+      "wasmtime": "49.0.4"
+    }
+  },
+  "diagnostic_code_identity": true,
+  "limitations": [
+    "Help smoke tests do not establish integration or feature parity",
+    "No candidate full database exists; no language-related deployment reduction is claimed",
+    "Dynamic libraries and external assets must be counted for complete installed footprint",
+    "Build wall time includes dependency resolution/cache differences and is not a compiler benchmark"
+  ],
+  "resolved_default_feature_tree_sha256": "7f680812d541c8b2ad761c228a04f1d29d1fd08bd2daddd6da5f1d00223ca4e0",
+  "tracked_source_edits": "",
+  "ambient_codegen_override_names": []
+}

@@ -1,0 +1,17 @@
+// Arithmetic subset: sum of squares below n, with checked i64 arithmetic.
+pub fn square(value: i64) -> i64 {
+    return value * value;
+}
+
+pub fn kernel(n: i64) -> i64 {
+    if n < 0 {
+        return 0;
+    }
+    var i = 0;
+    var total = 0;
+    while i < n {
+        total = total + square(i);
+        i = i + 1;
+    }
+    return total;
+}

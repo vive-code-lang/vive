@@ -1,0 +1,814 @@
+[
+  {
+    "source": "brand/logo/mark-light.svg",
+    "destination": "brand/logo/mark-light@1x.png",
+    "width": 64,
+    "height": 64,
+    "title": "Vive mark, light"
+  },
+  {
+    "source": "brand/logo/mark-light.svg",
+    "destination": "brand/logo/mark-light@2x.png",
+    "width": 128,
+    "height": 128,
+    "title": "Vive mark, light"
+  },
+  {
+    "source": "brand/logo/mark-light.svg",
+    "destination": "brand/logo/mark-light@3x.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive mark, light"
+  },
+  {
+    "source": "brand/logo/wordmark-light.svg",
+    "destination": "brand/logo/wordmark-light@1x.png",
+    "width": 200,
+    "height": 96,
+    "title": "Vive wordmark, light"
+  },
+  {
+    "source": "brand/logo/wordmark-light.svg",
+    "destination": "brand/logo/wordmark-light@2x.png",
+    "width": 400,
+    "height": 192,
+    "title": "Vive wordmark, light"
+  },
+  {
+    "source": "brand/logo/wordmark-light.svg",
+    "destination": "brand/logo/wordmark-light@3x.png",
+    "width": 600,
+    "height": 288,
+    "title": "Vive wordmark, light"
+  },
+  {
+    "source": "brand/logo/horizontal-light.svg",
+    "destination": "brand/logo/horizontal-light@1x.png",
+    "width": 288,
+    "height": 96,
+    "title": "Vive horizontal, light"
+  },
+  {
+    "source": "brand/logo/horizontal-light.svg",
+    "destination": "brand/logo/horizontal-light@2x.png",
+    "width": 576,
+    "height": 192,
+    "title": "Vive horizontal, light"
+  },
+  {
+    "source": "brand/logo/horizontal-light.svg",
+    "destination": "brand/logo/horizontal-light@3x.png",
+    "width": 864,
+    "height": 288,
+    "title": "Vive horizontal, light"
+  },
+  {
+    "source": "brand/logo/stacked-light.svg",
+    "destination": "brand/logo/stacked-light@1x.png",
+    "width": 256,
+    "height": 232,
+    "title": "Vive stacked, light"
+  },
+  {
+    "source": "brand/logo/stacked-light.svg",
+    "destination": "brand/logo/stacked-light@2x.png",
+    "width": 512,
+    "height": 464,
+    "title": "Vive stacked, light"
+  },
+  {
+    "source": "brand/logo/stacked-light.svg",
+    "destination": "brand/logo/stacked-light@3x.png",
+    "width": 768,
+    "height": 696,
+    "title": "Vive stacked, light"
+  },
+  {
+    "source": "brand/logo/mark-dark.svg",
+    "destination": "brand/logo/mark-dark@1x.png",
+    "width": 64,
+    "height": 64,
+    "title": "Vive mark, dark"
+  },
+  {
+    "source": "brand/logo/mark-dark.svg",
+    "destination": "brand/logo/mark-dark@2x.png",
+    "width": 128,
+    "height": 128,
+    "title": "Vive mark, dark"
+  },
+  {
+    "source": "brand/logo/mark-dark.svg",
+    "destination": "brand/logo/mark-dark@3x.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive mark, dark"
+  },
+  {
+    "source": "brand/logo/wordmark-dark.svg",
+    "destination": "brand/logo/wordmark-dark@1x.png",
+    "width": 200,
+    "height": 96,
+    "title": "Vive wordmark, dark"
+  },
+  {
+    "source": "brand/logo/wordmark-dark.svg",
+    "destination": "brand/logo/wordmark-dark@2x.png",
+    "width": 400,
+    "height": 192,
+    "title": "Vive wordmark, dark"
+  },
+  {
+    "source": "brand/logo/wordmark-dark.svg",
+    "destination": "brand/logo/wordmark-dark@3x.png",
+    "width": 600,
+    "height": 288,
+    "title": "Vive wordmark, dark"
+  },
+  {
+    "source": "brand/logo/horizontal-dark.svg",
+    "destination": "brand/logo/horizontal-dark@1x.png",
+    "width": 288,
+    "height": 96,
+    "title": "Vive horizontal, dark"
+  },
+  {
+    "source": "brand/logo/horizontal-dark.svg",
+    "destination": "brand/logo/horizontal-dark@2x.png",
+    "width": 576,
+    "height": 192,
+    "title": "Vive horizontal, dark"
+  },
+  {
+    "source": "brand/logo/horizontal-dark.svg",
+    "destination": "brand/logo/horizontal-dark@3x.png",
+    "width": 864,
+    "height": 288,
+    "title": "Vive horizontal, dark"
+  },
+  {
+    "source": "brand/logo/stacked-dark.svg",
+    "destination": "brand/logo/stacked-dark@1x.png",
+    "width": 256,
+    "height": 232,
+    "title": "Vive stacked, dark"
+  },
+  {
+    "source": "brand/logo/stacked-dark.svg",
+    "destination": "brand/logo/stacked-dark@2x.png",
+    "width": 512,
+    "height": 464,
+    "title": "Vive stacked, dark"
+  },
+  {
+    "source": "brand/logo/stacked-dark.svg",
+    "destination": "brand/logo/stacked-dark@3x.png",
+    "width": 768,
+    "height": 696,
+    "title": "Vive stacked, dark"
+  },
+  {
+    "source": "brand/logo/mark-mono-ink.svg",
+    "destination": "brand/logo/mark-mono-ink@1x.png",
+    "width": 64,
+    "height": 64,
+    "title": "Vive mark, mono-ink"
+  },
+  {
+    "source": "brand/logo/mark-mono-ink.svg",
+    "destination": "brand/logo/mark-mono-ink@2x.png",
+    "width": 128,
+    "height": 128,
+    "title": "Vive mark, mono-ink"
+  },
+  {
+    "source": "brand/logo/mark-mono-ink.svg",
+    "destination": "brand/logo/mark-mono-ink@3x.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive mark, mono-ink"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-ink.svg",
+    "destination": "brand/logo/wordmark-mono-ink@1x.png",
+    "width": 200,
+    "height": 96,
+    "title": "Vive wordmark, mono-ink"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-ink.svg",
+    "destination": "brand/logo/wordmark-mono-ink@2x.png",
+    "width": 400,
+    "height": 192,
+    "title": "Vive wordmark, mono-ink"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-ink.svg",
+    "destination": "brand/logo/wordmark-mono-ink@3x.png",
+    "width": 600,
+    "height": 288,
+    "title": "Vive wordmark, mono-ink"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-ink.svg",
+    "destination": "brand/logo/horizontal-mono-ink@1x.png",
+    "width": 288,
+    "height": 96,
+    "title": "Vive horizontal, mono-ink"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-ink.svg",
+    "destination": "brand/logo/horizontal-mono-ink@2x.png",
+    "width": 576,
+    "height": 192,
+    "title": "Vive horizontal, mono-ink"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-ink.svg",
+    "destination": "brand/logo/horizontal-mono-ink@3x.png",
+    "width": 864,
+    "height": 288,
+    "title": "Vive horizontal, mono-ink"
+  },
+  {
+    "source": "brand/logo/stacked-mono-ink.svg",
+    "destination": "brand/logo/stacked-mono-ink@1x.png",
+    "width": 256,
+    "height": 232,
+    "title": "Vive stacked, mono-ink"
+  },
+  {
+    "source": "brand/logo/stacked-mono-ink.svg",
+    "destination": "brand/logo/stacked-mono-ink@2x.png",
+    "width": 512,
+    "height": 464,
+    "title": "Vive stacked, mono-ink"
+  },
+  {
+    "source": "brand/logo/stacked-mono-ink.svg",
+    "destination": "brand/logo/stacked-mono-ink@3x.png",
+    "width": 768,
+    "height": 696,
+    "title": "Vive stacked, mono-ink"
+  },
+  {
+    "source": "brand/logo/mark-mono-paper.svg",
+    "destination": "brand/logo/mark-mono-paper@1x.png",
+    "width": 64,
+    "height": 64,
+    "title": "Vive mark, mono-paper"
+  },
+  {
+    "source": "brand/logo/mark-mono-paper.svg",
+    "destination": "brand/logo/mark-mono-paper@2x.png",
+    "width": 128,
+    "height": 128,
+    "title": "Vive mark, mono-paper"
+  },
+  {
+    "source": "brand/logo/mark-mono-paper.svg",
+    "destination": "brand/logo/mark-mono-paper@3x.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive mark, mono-paper"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-paper.svg",
+    "destination": "brand/logo/wordmark-mono-paper@1x.png",
+    "width": 200,
+    "height": 96,
+    "title": "Vive wordmark, mono-paper"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-paper.svg",
+    "destination": "brand/logo/wordmark-mono-paper@2x.png",
+    "width": 400,
+    "height": 192,
+    "title": "Vive wordmark, mono-paper"
+  },
+  {
+    "source": "brand/logo/wordmark-mono-paper.svg",
+    "destination": "brand/logo/wordmark-mono-paper@3x.png",
+    "width": 600,
+    "height": 288,
+    "title": "Vive wordmark, mono-paper"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-paper.svg",
+    "destination": "brand/logo/horizontal-mono-paper@1x.png",
+    "width": 288,
+    "height": 96,
+    "title": "Vive horizontal, mono-paper"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-paper.svg",
+    "destination": "brand/logo/horizontal-mono-paper@2x.png",
+    "width": 576,
+    "height": 192,
+    "title": "Vive horizontal, mono-paper"
+  },
+  {
+    "source": "brand/logo/horizontal-mono-paper.svg",
+    "destination": "brand/logo/horizontal-mono-paper@3x.png",
+    "width": 864,
+    "height": 288,
+    "title": "Vive horizontal, mono-paper"
+  },
+  {
+    "source": "brand/logo/stacked-mono-paper.svg",
+    "destination": "brand/logo/stacked-mono-paper@1x.png",
+    "width": 256,
+    "height": 232,
+    "title": "Vive stacked, mono-paper"
+  },
+  {
+    "source": "brand/logo/stacked-mono-paper.svg",
+    "destination": "brand/logo/stacked-mono-paper@2x.png",
+    "width": 512,
+    "height": 464,
+    "title": "Vive stacked, mono-paper"
+  },
+  {
+    "source": "brand/logo/stacked-mono-paper.svg",
+    "destination": "brand/logo/stacked-mono-paper@3x.png",
+    "width": 768,
+    "height": 696,
+    "title": "Vive stacked, mono-paper"
+  },
+  {
+    "source": "brand/logo/mark-brand.svg",
+    "destination": "brand/logo/mark-brand@1x.png",
+    "width": 64,
+    "height": 64,
+    "title": "Vive mark, brand"
+  },
+  {
+    "source": "brand/logo/mark-brand.svg",
+    "destination": "brand/logo/mark-brand@2x.png",
+    "width": 128,
+    "height": 128,
+    "title": "Vive mark, brand"
+  },
+  {
+    "source": "brand/logo/mark-brand.svg",
+    "destination": "brand/logo/mark-brand@3x.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive mark, brand"
+  },
+  {
+    "source": "brand/logo/wordmark-brand.svg",
+    "destination": "brand/logo/wordmark-brand@1x.png",
+    "width": 200,
+    "height": 96,
+    "title": "Vive wordmark, brand"
+  },
+  {
+    "source": "brand/logo/wordmark-brand.svg",
+    "destination": "brand/logo/wordmark-brand@2x.png",
+    "width": 400,
+    "height": 192,
+    "title": "Vive wordmark, brand"
+  },
+  {
+    "source": "brand/logo/wordmark-brand.svg",
+    "destination": "brand/logo/wordmark-brand@3x.png",
+    "width": 600,
+    "height": 288,
+    "title": "Vive wordmark, brand"
+  },
+  {
+    "source": "brand/logo/horizontal-brand.svg",
+    "destination": "brand/logo/horizontal-brand@1x.png",
+    "width": 288,
+    "height": 96,
+    "title": "Vive horizontal, brand"
+  },
+  {
+    "source": "brand/logo/horizontal-brand.svg",
+    "destination": "brand/logo/horizontal-brand@2x.png",
+    "width": 576,
+    "height": 192,
+    "title": "Vive horizontal, brand"
+  },
+  {
+    "source": "brand/logo/horizontal-brand.svg",
+    "destination": "brand/logo/horizontal-brand@3x.png",
+    "width": 864,
+    "height": 288,
+    "title": "Vive horizontal, brand"
+  },
+  {
+    "source": "brand/logo/stacked-brand.svg",
+    "destination": "brand/logo/stacked-brand@1x.png",
+    "width": 256,
+    "height": 232,
+    "title": "Vive stacked, brand"
+  },
+  {
+    "source": "brand/logo/stacked-brand.svg",
+    "destination": "brand/logo/stacked-brand@2x.png",
+    "width": 512,
+    "height": 464,
+    "title": "Vive stacked, brand"
+  },
+  {
+    "source": "brand/logo/stacked-brand.svg",
+    "destination": "brand/logo/stacked-brand@3x.png",
+    "width": 768,
+    "height": 696,
+    "title": "Vive stacked, brand"
+  },
+  {
+    "source": "brand/icons/favicon-16.svg",
+    "destination": "brand/icons/favicon-16.png",
+    "width": 16,
+    "height": 16,
+    "title": "Vive favicon"
+  },
+  {
+    "source": "brand/icons/favicon-32.svg",
+    "destination": "brand/icons/favicon-32.png",
+    "width": 32,
+    "height": 32,
+    "title": "Vive favicon"
+  },
+  {
+    "source": "brand/icons/favicon-48.svg",
+    "destination": "brand/icons/favicon-48.png",
+    "width": 48,
+    "height": 48,
+    "title": "Vive favicon"
+  },
+  {
+    "source": "brand/icons/apple-touch-icon.svg",
+    "destination": "brand/icons/apple-touch-icon.png",
+    "width": 180,
+    "height": 180,
+    "title": "Vive apple-touch-icon"
+  },
+  {
+    "source": "brand/icons/icon-192.svg",
+    "destination": "brand/icons/icon-192.png",
+    "width": 192,
+    "height": 192,
+    "title": "Vive icon-192"
+  },
+  {
+    "source": "brand/icons/icon-512.svg",
+    "destination": "brand/icons/icon-512.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive icon-512"
+  },
+  {
+    "source": "brand/icons/maskable-512.svg",
+    "destination": "brand/icons/maskable-512.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive maskable-512"
+  },
+  {
+    "source": "brand/icons/mstile-150x150.svg",
+    "destination": "brand/icons/mstile-150x150.png",
+    "width": 150,
+    "height": 150,
+    "title": "Vive mstile-150x150"
+  },
+  {
+    "source": "brand/readme/vive-readme-light.svg",
+    "destination": "brand/readme/vive-readme-light.png",
+    "width": 1600,
+    "height": 600,
+    "title": "Vive README, light"
+  },
+  {
+    "source": "brand/share/og-light.svg",
+    "destination": "brand/share/og-light.png",
+    "width": 1200,
+    "height": 630,
+    "title": "Vive social preview, light"
+  },
+  {
+    "source": "brand/readme/vive-readme-dark.svg",
+    "destination": "brand/readme/vive-readme-dark.png",
+    "width": 1600,
+    "height": 600,
+    "title": "Vive README, dark"
+  },
+  {
+    "source": "brand/share/og-dark.svg",
+    "destination": "brand/share/og-dark.png",
+    "width": 1200,
+    "height": 630,
+    "title": "Vive social preview, dark"
+  },
+  {
+    "source": "brand/social/github/avatar-square-light.svg",
+    "destination": "brand/social/github/avatar-square-light.png",
+    "width": 1000,
+    "height": 1000,
+    "title": "Vive github square avatar"
+  },
+  {
+    "source": "brand/social/github/avatar-circle-light.svg",
+    "destination": "brand/social/github/avatar-circle-light.png",
+    "width": 1000,
+    "height": 1000,
+    "title": "Vive github circle avatar"
+  },
+  {
+    "source": "brand/social/github/avatar-square-dark.svg",
+    "destination": "brand/social/github/avatar-square-dark.png",
+    "width": 1000,
+    "height": 1000,
+    "title": "Vive github square avatar"
+  },
+  {
+    "source": "brand/social/github/avatar-circle-dark.svg",
+    "destination": "brand/social/github/avatar-circle-dark.png",
+    "width": 1000,
+    "height": 1000,
+    "title": "Vive github circle avatar"
+  },
+  {
+    "source": "brand/social/x/avatar-square-light.svg",
+    "destination": "brand/social/x/avatar-square-light.png",
+    "width": 400,
+    "height": 400,
+    "title": "Vive x square avatar"
+  },
+  {
+    "source": "brand/social/x/avatar-circle-light.svg",
+    "destination": "brand/social/x/avatar-circle-light.png",
+    "width": 400,
+    "height": 400,
+    "title": "Vive x circle avatar"
+  },
+  {
+    "source": "brand/social/x/avatar-square-dark.svg",
+    "destination": "brand/social/x/avatar-square-dark.png",
+    "width": 400,
+    "height": 400,
+    "title": "Vive x square avatar"
+  },
+  {
+    "source": "brand/social/x/avatar-circle-dark.svg",
+    "destination": "brand/social/x/avatar-circle-dark.png",
+    "width": 400,
+    "height": 400,
+    "title": "Vive x circle avatar"
+  },
+  {
+    "source": "brand/social/facebook/avatar-square-light.svg",
+    "destination": "brand/social/facebook/avatar-square-light.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive facebook square avatar"
+  },
+  {
+    "source": "brand/social/facebook/avatar-circle-light.svg",
+    "destination": "brand/social/facebook/avatar-circle-light.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive facebook circle avatar"
+  },
+  {
+    "source": "brand/social/facebook/avatar-square-dark.svg",
+    "destination": "brand/social/facebook/avatar-square-dark.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive facebook square avatar"
+  },
+  {
+    "source": "brand/social/facebook/avatar-circle-dark.svg",
+    "destination": "brand/social/facebook/avatar-circle-dark.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive facebook circle avatar"
+  },
+  {
+    "source": "brand/social/linkedin/avatar-square-light.svg",
+    "destination": "brand/social/linkedin/avatar-square-light.png",
+    "width": 300,
+    "height": 300,
+    "title": "Vive linkedin square avatar"
+  },
+  {
+    "source": "brand/social/linkedin/avatar-circle-light.svg",
+    "destination": "brand/social/linkedin/avatar-circle-light.png",
+    "width": 300,
+    "height": 300,
+    "title": "Vive linkedin circle avatar"
+  },
+  {
+    "source": "brand/social/linkedin/avatar-square-dark.svg",
+    "destination": "brand/social/linkedin/avatar-square-dark.png",
+    "width": 300,
+    "height": 300,
+    "title": "Vive linkedin square avatar"
+  },
+  {
+    "source": "brand/social/linkedin/avatar-circle-dark.svg",
+    "destination": "brand/social/linkedin/avatar-circle-dark.png",
+    "width": 300,
+    "height": 300,
+    "title": "Vive linkedin circle avatar"
+  },
+  {
+    "source": "brand/social/discord/avatar-square-light.svg",
+    "destination": "brand/social/discord/avatar-square-light.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive discord square avatar"
+  },
+  {
+    "source": "brand/social/discord/avatar-circle-light.svg",
+    "destination": "brand/social/discord/avatar-circle-light.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive discord circle avatar"
+  },
+  {
+    "source": "brand/social/discord/avatar-square-dark.svg",
+    "destination": "brand/social/discord/avatar-square-dark.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive discord square avatar"
+  },
+  {
+    "source": "brand/social/discord/avatar-circle-dark.svg",
+    "destination": "brand/social/discord/avatar-circle-dark.png",
+    "width": 512,
+    "height": 512,
+    "title": "Vive discord circle avatar"
+  },
+  {
+    "source": "brand/social/youtube/avatar-square-light.svg",
+    "destination": "brand/social/youtube/avatar-square-light.png",
+    "width": 800,
+    "height": 800,
+    "title": "Vive youtube square avatar"
+  },
+  {
+    "source": "brand/social/youtube/avatar-circle-light.svg",
+    "destination": "brand/social/youtube/avatar-circle-light.png",
+    "width": 800,
+    "height": 800,
+    "title": "Vive youtube circle avatar"
+  },
+  {
+    "source": "brand/social/youtube/avatar-square-dark.svg",
+    "destination": "brand/social/youtube/avatar-square-dark.png",
+    "width": 800,
+    "height": 800,
+    "title": "Vive youtube square avatar"
+  },
+  {
+    "source": "brand/social/youtube/avatar-circle-dark.svg",
+    "destination": "brand/social/youtube/avatar-circle-dark.png",
+    "width": 800,
+    "height": 800,
+    "title": "Vive youtube circle avatar"
+  },
+  {
+    "source": "brand/social/instagram/avatar-square-light.svg",
+    "destination": "brand/social/instagram/avatar-square-light.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive instagram square avatar"
+  },
+  {
+    "source": "brand/social/instagram/avatar-circle-light.svg",
+    "destination": "brand/social/instagram/avatar-circle-light.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive instagram circle avatar"
+  },
+  {
+    "source": "brand/social/instagram/avatar-square-dark.svg",
+    "destination": "brand/social/instagram/avatar-square-dark.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive instagram square avatar"
+  },
+  {
+    "source": "brand/social/instagram/avatar-circle-dark.svg",
+    "destination": "brand/social/instagram/avatar-circle-dark.png",
+    "width": 1080,
+    "height": 1080,
+    "title": "Vive instagram circle avatar"
+  },
+  {
+    "source": "brand/social/github/repository-preview-light.svg",
+    "destination": "brand/social/github/repository-preview-light.png",
+    "width": 1280,
+    "height": 640,
+    "title": "Vive github repository-preview"
+  },
+  {
+    "source": "brand/social/github/repository-preview-dark.svg",
+    "destination": "brand/social/github/repository-preview-dark.png",
+    "width": 1280,
+    "height": 640,
+    "title": "Vive github repository-preview"
+  },
+  {
+    "source": "brand/social/x/header-light.svg",
+    "destination": "brand/social/x/header-light.png",
+    "width": 1500,
+    "height": 500,
+    "title": "Vive x header"
+  },
+  {
+    "source": "brand/social/x/header-dark.svg",
+    "destination": "brand/social/x/header-dark.png",
+    "width": 1500,
+    "height": 500,
+    "title": "Vive x header"
+  },
+  {
+    "source": "brand/social/facebook/cover-light.svg",
+    "destination": "brand/social/facebook/cover-light.png",
+    "width": 1640,
+    "height": 856,
+    "title": "Vive facebook cover"
+  },
+  {
+    "source": "brand/social/facebook/cover-dark.svg",
+    "destination": "brand/social/facebook/cover-dark.png",
+    "width": 1640,
+    "height": 856,
+    "title": "Vive facebook cover"
+  },
+  {
+    "source": "brand/social/linkedin/company-cover-light.svg",
+    "destination": "brand/social/linkedin/company-cover-light.png",
+    "width": 1128,
+    "height": 191,
+    "title": "Vive linkedin company-cover"
+  },
+  {
+    "source": "brand/social/linkedin/company-cover-dark.svg",
+    "destination": "brand/social/linkedin/company-cover-dark.png",
+    "width": 1128,
+    "height": 191,
+    "title": "Vive linkedin company-cover"
+  },
+  {
+    "source": "brand/social/linkedin/personal-cover-light.svg",
+    "destination": "brand/social/linkedin/personal-cover-light.png",
+    "width": 1584,
+    "height": 396,
+    "title": "Vive linkedin personal-cover"
+  },
+  {
+    "source": "brand/social/linkedin/personal-cover-dark.svg",
+    "destination": "brand/social/linkedin/personal-cover-dark.png",
+    "width": 1584,
+    "height": 396,
+    "title": "Vive linkedin personal-cover"
+  },
+  {
+    "source": "brand/social/discord/invite-banner-light.svg",
+    "destination": "brand/social/discord/invite-banner-light.png",
+    "width": 960,
+    "height": 540,
+    "title": "Vive discord invite-banner"
+  },
+  {
+    "source": "brand/social/discord/invite-banner-dark.svg",
+    "destination": "brand/social/discord/invite-banner-dark.png",
+    "width": 960,
+    "height": 540,
+    "title": "Vive discord invite-banner"
+  },
+  {
+    "source": "brand/social/youtube/channel-banner-light.svg",
+    "destination": "brand/social/youtube/channel-banner-light.png",
+    "width": 2048,
+    "height": 1152,
+    "title": "Vive youtube channel-banner"
+  },
+  {
+    "source": "brand/social/youtube/channel-banner-dark.svg",
+    "destination": "brand/social/youtube/channel-banner-dark.png",
+    "width": 2048,
+    "height": 1152,
+    "title": "Vive youtube channel-banner"
+  },
+  {
+    "source": "brand/illustrations/compiler-path.svg",
+    "destination": "brand/illustrations/compiler-path.png",
+    "width": 1200,
+    "height": 320,
+    "title": "Vive source, checked subset, artifact"
+  },
+  {
+    "source": "brand/vive-brand-board.svg",
+    "destination": "brand/vive-brand-board.png",
+    "width": 1600,
+    "height": 1100,
+    "title": "Vive identity overview"
+  }
+]

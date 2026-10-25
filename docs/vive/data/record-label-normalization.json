@@ -1,0 +1,55 @@
+{
+  "scope": "At owner request, stored labels, source paths and command names use the canonical project name. Machine-specific repository prefixes use $VIVE_ROOT. Recorded byte counts, timings, source hashes and result values are unchanged; normalization is not a new performance measurement.",
+  "records": [
+    {
+      "path": "results/defra-linker-control.json",
+      "before_sha256": "2081aa8569be082a98b8fb6121f838b813c49e12d86e20912f00e518cb115fc0",
+      "after_sha256": "70885e5843e1b722b03a0206946bbc8cdf4229c62aefc124b02921df749b7e92"
+    },
+    {
+      "path": "results/arithmetic-rust-1.98.json",
+      "before_sha256": "8eb9fc50203ee66eb1b7b40c6edde1302b4e173e7426859ceb7e33aae7069b57",
+      "after_sha256": "5eb2235223a1d57250ca4d42fed92c8945db6f18a7ee1cb2aac1baf2b9c02558"
+    },
+    {
+      "path": "results/defra-counter-ffi.json",
+      "before_sha256": "4deac6974cc932b3e7d934b576190276093011a8f6a5b33dd9fc9ba9752398a5",
+      "after_sha256": "8d5c151bf904938c0d0ad5f98122f5620a86149c585dbd83014daa23d2e0789b"
+    },
+    {
+      "path": "results/size.json",
+      "before_sha256": "3055e08cf3e90faf3e10255a9b6864a5b5a07c58d05606cc634865dfeff871fd",
+      "after_sha256": "7ffe8c9b0d0fb0c748c5ee71d0a65b6a3cfd6be2ecb70471d7e6eedd9592d89a"
+    },
+    {
+      "path": "results/defra-baseline-go.json",
+      "before_sha256": "3f4d0fcfef30b6428ad8cc302ece88ee554a060c3ea93a293dc245fed3fe81b3",
+      "after_sha256": "f8b6f4d4c26aae0550df21c3d49386308bf41fcea70104ec8c5efaaf9d3ac4df"
+    },
+    {
+      "path": "results/size-optimization.json",
+      "before_sha256": "bc5d2f9758406a3c964dfe1565a8837a511d5931bebc3dc0ce0167e322afb8fa",
+      "after_sha256": "93869c27372e2a6a0d3fc9c86e1d8c939f77cbb02287fd526c2b70ee04611e75"
+    },
+    {
+      "path": "results/generic-sharing.json",
+      "before_sha256": "1de6f135f307c85baf7faa4168c105c72079c1e701f7de8091e8b4f78f1fa635",
+      "after_sha256": "7f5e106e5bf7ab9e95ad39c9759ddcb1edb2ec676fc992db388d67abaa1fc012"
+    },
+    {
+      "path": "results/size-round1.json",
+      "before_sha256": "3bad19e1cffdde31bd172ea1b11d5c1a8b53aa485cffad4a5cfcf296b31f4d22",
+      "after_sha256": "040bddd07ff0c803169ef49a87ef835d458e23125e2ff5a1ab8c75d367ca010e"
+    },
+    {
+      "path": "results/defra-counter.json",
+      "before_sha256": "ec7eb09eed9759af9f28868556517acffbf7b55c9b39a2cc9dd6ee11f5e25f7f",
+      "after_sha256": "9e8cd3d76073dfd38aadd5e0eb0570aedeacefc8dcce6f2dc9181c77ef697a77"
+    },
+    {
+      "path": "results/defra-baseline-rust.json",
+      "before_sha256": "d420678086c2b87b2f1faed01a00a8063a7a542119e859802c68f6da17c6e54a",
+      "after_sha256": "b1af74632638714df65c0ed6a9487b172bfec975371d9e894f8cb0a9a54becd4"
+    }
+  ]
+}

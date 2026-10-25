@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc"><title id="title">Vive animated mark, light</title><desc id="desc">Vive language identity. All typography is outlined for portable rendering.</desc><style>
+.vive-source{animation:vive-source .62s cubic-bezier(.22,1,.36,1) both;transform-box:fill-box;transform-origin:center}
+.vive-source-1{animation-delay:.09s}.vive-source-2{animation-delay:.18s}
+.vive-target{animation:vive-target .72s .12s cubic-bezier(.22,1,.36,1) both;transform-box:fill-box;transform-origin:center bottom}
+@keyframes vive-source{from{opacity:0;transform:translate(-5px,-7px)}to{opacity:1;transform:translate(0,0)}}
+@keyframes vive-target{from{opacity:0;transform:scaleY(.74)}to{opacity:1;transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.vive-source,.vive-target{animation:none!important}}
+</style><rect width="256" height="256" fill="#f2f6fa"/><g transform="translate(32 32) scale(2.6666666666666665)"><path class="vive-source vive-source-0" fill="#172b40" d="M8 12H23L28.45 25H13.44Z"/><path class="vive-source vive-source-1" fill="#172b40" d="M14.69 28H29.71L34.32 39H19.30Z"/><path class="vive-source vive-source-2" fill="#172b40" d="M20.55 42H35.58L36 43L28.5 61Z"/><path class="vive-target" fill="#b83b29" d="M49 12H64L43 61H28.5L36 43Z"/></g></svg>

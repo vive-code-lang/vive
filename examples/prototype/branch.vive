@@ -1,0 +1,11 @@
+pub fn positive(value: i64) -> bool {
+    return value > 0;
+}
+
+pub fn kernel(n: i64) -> i64 {
+    if positive(n) && n < 100 {
+        return n * 2;
+    } else {
+        return -1;
+    }
+}

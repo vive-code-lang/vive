@@ -1,0 +1,870 @@
+{
+  "scope": "Generic family inventory from actual retained code, not an estimate of removable bytes",
+  "commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+  "recorded_at": "2026-10-25T06:17:19.385979+00:00",
+  "nm_sha256": "68fc5c8b463a2d6c6873974498da67bb3390c06eff9f1d4b74dd94a0c711d89e",
+  "code_identity_verified": true,
+  "total_unique_symbol_bytes": 46626264,
+  "repeated_families": 852,
+  "repeated_family_code_bytes": 10316116,
+  "largest_families": [
+    {
+      "family": "core::ptr::drop_glue::<...>",
+      "unique_executable_bytes": 3542527,
+      "physical_bodies": 13736,
+      "smallest_body_bytes": 1,
+      "largest_body_bytes": 8880,
+      "examples": [
+        {
+          "symbol": "core::ptr::drop_glue::<[alloc::vec::Vec<u8>; 3]>",
+          "unique_bytes": 57
+        },
+        {
+          "symbol": "core::ptr::drop_glue::<[alloc::string::String; 3]>",
+          "unique_bytes": 57
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::stable::quicksort::quicksort::<...>",
+      "unique_executable_bytes": 767398,
+      "physical_bodies": 169,
+      "smallest_body_bytes": 1237,
+      "largest_body_bytes": 22811,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::stable::quicksort::quicksort::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}>",
+          "unique_bytes": 13171
+        },
+        {
+          "symbol": "core::slice::sort::stable::quicksort::quicksort::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}>",
+          "unique_bytes": 8933
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::stable::drift::sort::<...>",
+      "unique_executable_bytes": 398461,
+      "physical_bodies": 169,
+      "smallest_body_bytes": 1066,
+      "largest_body_bytes": 13490,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::stable::drift::sort::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}>",
+          "unique_bytes": 7385
+        },
+        {
+          "symbol": "core::slice::sort::stable::drift::sort::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}>",
+          "unique_bytes": 4371
+        }
+      ]
+    },
+    {
+      "family": "tokio::runtime::task::raw::poll::<...>",
+      "unique_executable_bytes": 305951,
+      "physical_bodies": 231,
+      "smallest_body_bytes": 875,
+      "largest_body_bytes": 6837,
+      "examples": [
+        {
+          "symbol": "tokio::runtime::task::raw::poll::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>",
+          "unique_bytes": 1499
+        },
+        {
+          "symbol": "tokio::runtime::task::raw::poll::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>",
+          "unique_bytes": 1509
+        }
+      ]
+    },
+    {
+      "family": "schema::collection::deserialize_null_as_empty_vec::<...>",
+      "unique_executable_bytes": 139830,
+      "physical_bodies": 20,
+      "smallest_body_bytes": 333,
+      "largest_body_bytes": 11182,
+      "examples": [
+        {
+          "symbol": "schema::collection::deserialize_null_as_empty_vec::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>, schema::field::FieldDescription>",
+          "unique_bytes": 10523
+        },
+        {
+          "symbol": "schema::collection::deserialize_null_as_empty_vec::<&mut serde_json::de::Deserializer<serde_json::read::SliceRead>, schema::index::IndexDescription>",
+          "unique_bytes": 9152
+        }
+      ]
+    },
+    {
+      "family": "<db::index::vector::engine::hnsw::Hnsw<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::insert::<...>::{closure#0}",
+      "unique_executable_bytes": 122147,
+      "physical_bodies": 9,
+      "smallest_body_bytes": 13451,
+      "largest_body_bytes": 13707,
+      "examples": [
+        {
+          "symbol": "<db::index::vector::engine::hnsw::Hnsw<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::insert::<f64>::{closure#0}",
+          "unique_bytes": 13547
+        },
+        {
+          "symbol": "<db::index::vector::engine::hnsw::Hnsw<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::insert::<f32>::{closure#0}",
+          "unique_bytes": 13451
+        }
+      ]
+    },
+    {
+      "family": "cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::constructor_lower::<...>",
+      "unique_executable_bytes": 105100,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 52550,
+      "largest_body_bytes": 52550,
+      "examples": [
+        {
+          "symbol": "cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::constructor_lower::<cranelift_codegen::isa::pulley_shared::lower::isle::PulleyIsleContext<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley32::Pulley32>, cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley32::Pulley32>>>",
+          "unique_bytes": 52550
+        },
+        {
+          "symbol": "cranelift_codegen::isa::pulley_shared::lower::isle::generated_code::constructor_lower::<cranelift_codegen::isa::pulley_shared::lower::isle::PulleyIsleContext<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley64::Pulley64>, cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley64::Pulley64>>>",
+          "unique_bytes": 52550
+        }
+      ]
+    },
+    {
+      "family": "<workers::worker::shared::Job>::new::<...>::{closure#0}::{closure#0}",
+      "unique_executable_bytes": 104862,
+      "physical_bodies": 87,
+      "smallest_body_bytes": 420,
+      "largest_body_bytes": 12030,
+      "examples": [
+        {
+          "symbol": "<workers::worker::shared::Job>::new::<workers::pool::background::spawn_background<defra_p2p_adapter::retry::spawn_failure_recorder<storage::dyn_store::DynStore>::{closure#1}, defra_p2p_adapter::retry::spawn_failure_recorder<storage::dyn_store::DynStore>::{closure#0}>::{closure#0}, workers::pool::background::spawn_background<defra_p2p_adapter::retry::spawn_failure_recorder<storage::dyn_store::DynStore>::{closure#1}, defra_p2p_adapter::retry::spawn_failure_recorder<storage::dyn_store::DynStore>::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}::{closure#0}",
+          "unique_bytes": 566
+        },
+        {
+          "symbol": "<workers::worker::shared::Job>::new::<workers::pool::background::spawn_background<db::merge::governance::sweep::start_governance_sweep<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}, db::merge::governance::sweep::run_governance_sweep<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}>::{closure#0}, workers::pool::background::spawn_background<db::merge::governance::sweep::start_governance_sweep<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}, db::merge::governance::sweep::run_governance_sweep<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}::{closure#0}",
+          "unique_bytes": 420
+        }
+      ]
+    },
+    {
+      "family": "tokio::runtime::task::raw::drop_join_handle_slow::<...>",
+      "unique_executable_bytes": 84584,
+      "physical_bodies": 205,
+      "smallest_body_bytes": 374,
+      "largest_body_bytes": 746,
+      "examples": [
+        {
+          "symbol": "tokio::runtime::task::raw::drop_join_handle_slow::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>",
+          "unique_bytes": 646
+        },
+        {
+          "symbol": "tokio::runtime::task::raw::drop_join_handle_slow::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>",
+          "unique_bytes": 646
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::unstable::quicksort::quicksort::<...>",
+      "unique_executable_bytes": 79470,
+      "physical_bodies": 36,
+      "smallest_body_bytes": 439,
+      "largest_body_bytes": 7093,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(cid::cid::Cid<64>, p2p::sync::manager::pending::PendingDag), <[(cid::cid::Cid<64>, p2p::sync::manager::pending::PendingDag)]>::sort_unstable_by<<p2p::sync::manager::process::SyncManager<blockstore::DefraBlockstore<storage::dyn_store::DynStore>>>::due_pending_dag_retries::{closure#3}>::{closure#0}>",
+          "unique_bytes": 439
+        },
+        {
+          "symbol": "core::slice::sort::unstable::quicksort::quicksort::<cid::cid::Cid<64>, <cid::cid::Cid<64> as core::cmp::PartialOrd>::lt>",
+          "unique_bytes": 3443
+        }
+      ]
+    },
+    {
+      "family": "<workers::worker::local::Local>::spawn::<...>::{closure#0}",
+      "unique_executable_bytes": 71264,
+      "physical_bodies": 20,
+      "smallest_body_bytes": 309,
+      "largest_body_bytes": 17233,
+      "examples": [
+        {
+          "symbol": "<workers::worker::local::Local>::spawn::<workers::pool::background::until<defra_p2p_adapter::retry::spawn_failure_recorder<storage::dyn_store::DynStore>::{closure#0}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 2153
+        },
+        {
+          "symbol": "<workers::worker::local::Local>::spawn::<workers::pool::background::until<db::merge::governance::sweep::run_governance_sweep<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>>::{closure#0}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 14499
+        }
+      ]
+    },
+    {
+      "family": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_nodes::<...>::{closure#0}",
+      "unique_executable_bytes": 66629,
+      "physical_bodies": 32,
+      "smallest_body_bytes": 1647,
+      "largest_body_bytes": 2480,
+      "examples": [
+        {
+          "symbol": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_nodes::<<db::index::vector::engine::flat::Flat<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::search_where<f64, db::index::vector::engine::ann::AdmitAll>::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 2396
+        },
+        {
+          "symbol": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_nodes::<<db::index::vector::engine::ssg::Ssg<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::live_count_at_least::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 2062
+        }
+      ]
+    },
+    {
+      "family": "<serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<...>",
+      "unique_executable_bytes": 63372,
+      "physical_bodies": 60,
+      "smallest_body_bytes": 47,
+      "largest_body_bytes": 7250,
+      "examples": [
+        {
+          "symbol": "<serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<core::option::Option<chrono::datetime::DateTime<chrono::offset::utc::Utc>>>",
+          "unique_bytes": 309
+        },
+        {
+          "symbol": "<serde_json::value::ser::SerializeMap as serde_core::ser::SerializeStruct>::serialize_field::<core::option::Option<u64>>",
+          "unique_bytes": 270
+        }
+      ]
+    },
+    {
+      "family": "tokio::runtime::task::raw::shutdown::<...>",
+      "unique_executable_bytes": 62154,
+      "physical_bodies": 205,
+      "smallest_body_bytes": 179,
+      "largest_body_bytes": 411,
+      "examples": [
+        {
+          "symbol": "tokio::runtime::task::raw::shutdown::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>",
+          "unique_bytes": 179
+        },
+        {
+          "symbol": "tokio::runtime::task::raw::shutdown::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::multi_thread::handle::Handle>>",
+          "unique_bytes": 179
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::shared::smallsort::sort4_stable::<...>",
+      "unique_executable_bytes": 61808,
+      "physical_bodies": 95,
+      "smallest_body_bytes": 141,
+      "largest_body_bytes": 4402,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::shared::smallsort::sort4_stable::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}>",
+          "unique_bytes": 3862
+        },
+        {
+          "symbol": "core::slice::sort::shared::smallsort::sort4_stable::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}>",
+          "unique_bytes": 778
+        }
+      ]
+    },
+    {
+      "family": "serde_json::lexical::parse::parse_concise_float::<...>",
+      "unique_executable_bytes": 61341,
+      "physical_bodies": 20,
+      "smallest_body_bytes": 538,
+      "largest_body_bytes": 4163,
+      "examples": [
+        {
+          "symbol": "serde_json::lexical::parse::parse_concise_float::<f64>",
+          "unique_bytes": 4163
+        },
+        {
+          "symbol": "serde_json::lexical::parse::parse_concise_float::<f32>",
+          "unique_bytes": 4126
+        }
+      ]
+    },
+    {
+      "family": "<serde_json::value::Value as serde_core::ser::Serialize>::serialize::<...>",
+      "unique_executable_bytes": 61279,
+      "physical_bodies": 27,
+      "smallest_body_bytes": 1057,
+      "largest_body_bytes": 6431,
+      "examples": [
+        {
+          "symbol": "<serde_json::value::Value as serde_core::ser::Serialize>::serialize::<serde_json::value::ser::Serializer>",
+          "unique_bytes": 1777
+        },
+        {
+          "symbol": "<serde_json::value::Value as serde_core::ser::Serialize>::serialize::<&mut serde_json::ser::Serializer<&mut alloc::vec::Vec<u8>>>",
+          "unique_bytes": 1901
+        }
+      ]
+    },
+    {
+      "family": "<&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_struct::<...>",
+      "unique_executable_bytes": 58601,
+      "physical_bodies": 3,
+      "smallest_body_bytes": 19139,
+      "largest_body_bytes": 19763,
+      "examples": [
+        {
+          "symbol": "<&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_struct::<<schema::collection::CollectionVersion as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 19763
+        },
+        {
+          "symbol": "<&mut serde_json::de::Deserializer<serde_json::read::SliceRead> as serde_core::de::Deserializer>::deserialize_struct::<<schema::collection::CollectionVersion as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 19139
+        }
+      ]
+    },
+    {
+      "family": "<document::normal::NormalValue as serde_core::ser::Serialize>::serialize::<...>",
+      "unique_executable_bytes": 58438,
+      "physical_bodies": 4,
+      "smallest_body_bytes": 6844,
+      "largest_body_bytes": 17198,
+      "examples": [
+        {
+          "symbol": "<document::normal::NormalValue as serde_core::ser::Serialize>::serialize::<&mut ciborium::ser::Serializer<&mut alloc::vec::Vec<u8>>>",
+          "unique_bytes": 17198
+        },
+        {
+          "symbol": "<document::normal::NormalValue as serde_core::ser::Serialize>::serialize::<&mut ciborium::ser::Serializer<&mut alloc::vec::Vec<u8>>>",
+          "unique_bytes": 17198
+        }
+      ]
+    },
+    {
+      "family": "<serde_json::value::Value as serde_core::de::Deserialize>::deserialize::<...>",
+      "unique_executable_bytes": 56722,
+      "physical_bodies": 13,
+      "smallest_body_bytes": 190,
+      "largest_body_bytes": 4884,
+      "examples": [
+        {
+          "symbol": "<serde_json::value::Value as serde_core::de::Deserialize>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::StrRead>>",
+          "unique_bytes": 4309
+        },
+        {
+          "symbol": "<serde_json::value::Value as serde_core::de::Deserialize>::deserialize::<&mut serde_json::de::Deserializer<serde_json::read::StrRead>>",
+          "unique_bytes": 4884
+        }
+      ]
+    },
+    {
+      "family": "serde_json::de::from_slice::<...>",
+      "unique_executable_bytes": 54440,
+      "physical_bodies": 16,
+      "smallest_body_bytes": 245,
+      "largest_body_bytes": 11792,
+      "examples": [
+        {
+          "symbol": "serde_json::de::from_slice::<alloc::vec::Vec<alloc::string::String>>",
+          "unique_bytes": 358
+        },
+        {
+          "symbol": "serde_json::de::from_slice::<alloc::collections::btree::map::BTreeMap<alloc::string::String, u32>>",
+          "unique_bytes": 1755
+        }
+      ]
+    },
+    {
+      "family": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_map::<...>",
+      "unique_executable_bytes": 53468,
+      "physical_bodies": 3,
+      "smallest_body_bytes": 17751,
+      "largest_body_bytes": 17962,
+      "examples": [
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_map::<<p2p::message::se::QuerySEArtifactsRequest as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 17962
+        },
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_map::<<p2p::message::se::PushSEArtifactsRequest as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 17751
+        }
+      ]
+    },
+    {
+      "family": "<alloc::collections::btree::map::BTreeMap<_, _, _> as core::clone::Clone>::clone::clone_subtree::<...>",
+      "unique_executable_bytes": 52471,
+      "physical_bodies": 32,
+      "smallest_body_bytes": 418,
+      "largest_body_bytes": 2244,
+      "examples": [
+        {
+          "symbol": "<alloc::collections::btree::map::BTreeMap<_, _, _> as core::clone::Clone>::clone::clone_subtree::<alloc::vec::Vec<u8>, storage::backends::regolith::merge::head_set::Func, alloc::alloc::Global>",
+          "unique_bytes": 1319
+        },
+        {
+          "symbol": "<alloc::collections::btree::map::BTreeMap<_, _, _> as core::clone::Clone>::clone::clone_subtree::<alloc::string::String, p2p::replicator::ReplicationFilter, alloc::alloc::Global>",
+          "unique_bytes": 2149
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::shared::smallsort::insertion_sort_shift_left::<...>",
+      "unique_executable_bytes": 52245,
+      "physical_bodies": 99,
+      "smallest_body_bytes": 62,
+      "largest_body_bytes": 5845,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::shared::smallsort::insertion_sort_shift_left::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}>",
+          "unique_bytes": 2363
+        },
+        {
+          "symbol": "core::slice::sort::shared::smallsort::insertion_sort_shift_left::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}>",
+          "unique_bytes": 1405
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::shared::pivot::median3_rec::<...>",
+      "unique_executable_bytes": 50002,
+      "physical_bodies": 148,
+      "smallest_body_bytes": 155,
+      "largest_body_bytes": 2690,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::shared::pivot::median3_rec::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}>",
+          "unique_bytes": 2245
+        },
+        {
+          "symbol": "core::slice::sort::shared::pivot::median3_rec::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}>",
+          "unique_bytes": 439
+        }
+      ]
+    },
+    {
+      "family": "cranelift_codegen::machinst::compile::compile::<...>",
+      "unique_executable_bytes": 46752,
+      "physical_bodies": 3,
+      "smallest_body_bytes": 15484,
+      "largest_body_bytes": 15634,
+      "examples": [
+        {
+          "symbol": "cranelift_codegen::machinst::compile::compile::<cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley32::Pulley32>>",
+          "unique_bytes": 15634
+        },
+        {
+          "symbol": "cranelift_codegen::machinst::compile::compile::<cranelift_codegen::isa::pulley_shared::PulleyBackend<cranelift_codegen::isa::pulley64::Pulley64>>",
+          "unique_bytes": 15634
+        }
+      ]
+    },
+    {
+      "family": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_any::<...>",
+      "unique_executable_bytes": 45884,
+      "physical_bodies": 7,
+      "smallest_body_bytes": 6256,
+      "largest_body_bytes": 7144,
+      "examples": [
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_any::<serde_core::de::ignored_any::IgnoredAny>",
+          "unique_bytes": 6256
+        },
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&mut core::io::cursor::Cursor<&[u8]>> as serde_core::de::Deserializer>::deserialize_any::<serde::private::de::content::ContentVisitor>",
+          "unique_bytes": 6655
+        }
+      ]
+    },
+    {
+      "family": "<serde_yaml::de::DeserializerFromEvents>::visit_mapping::<...>",
+      "unique_executable_bytes": 45711,
+      "physical_bodies": 9,
+      "smallest_body_bytes": 407,
+      "largest_body_bytes": 10863,
+      "examples": [
+        {
+          "symbol": "<serde_yaml::de::DeserializerFromEvents>::visit_mapping::<<cli::config::Config as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 10863
+        },
+        {
+          "symbol": "<serde_yaml::de::DeserializerFromEvents>::visit_mapping::<<cli::config::workers::WorkersConfig as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 6007
+        }
+      ]
+    },
+    {
+      "family": "core::slice::sort::stable::driftsort_main::<...>",
+      "unique_executable_bytes": 43886,
+      "physical_bodies": 169,
+      "smallest_body_bytes": 183,
+      "largest_body_bytes": 308,
+      "examples": [
+        {
+          "symbol": "core::slice::sort::stable::driftsort_main::<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>, <[hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>]>::sort_by<<hickory_resolver::name_server::name_server_pool::NameServerPool<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>::try_send::{closure#0}::{closure#0}>::{closure#0}, alloc::vec::Vec<hickory_resolver::name_server::name_server::NameServer<hickory_resolver::name_server::connection_provider::GenericConnector<hickory_proto::runtime::tokio_runtime::TokioRuntimeProvider>>>>",
+          "unique_bytes": 230
+        },
+        {
+          "symbol": "core::slice::sort::stable::driftsort_main::<libp2p_identity::peer_id::PeerId, <[libp2p_identity::peer_id::PeerId]>::sort_by<<libp2p_gossipsub::behaviour::Behaviour>::heartbeat::{closure#3}>::{closure#0}, alloc::vec::Vec<libp2p_identity::peer_id::PeerId>>",
+          "unique_bytes": 274
+        }
+      ]
+    },
+    {
+      "family": "<wasmparser::binary_reader::BinaryReader>::visit_operator::<...>",
+      "unique_executable_bytes": 41804,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 19886,
+      "largest_body_bytes": 21918,
+      "examples": [
+        {
+          "symbol": "<wasmparser::binary_reader::BinaryReader>::visit_operator::<wasmparser::readers::core::operators::FrameStackAdapter<wasmparser::readers::core::operators::OperatorFactory>>",
+          "unique_bytes": 19886
+        },
+        {
+          "symbol": "<wasmparser::binary_reader::BinaryReader>::visit_operator::<<wasmparser::validator::core::ModuleState>::check_const_expr::VisitConstOperator>",
+          "unique_bytes": 21918
+        }
+      ]
+    },
+    {
+      "family": "<schema::collection::CollectionVersion>::finalize_relations_hashmap::<...>",
+      "unique_executable_bytes": 40770,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 20193,
+      "largest_body_bytes": 20577,
+      "examples": [
+        {
+          "symbol": "<schema::collection::CollectionVersion>::finalize_relations_hashmap::<<alloc::string::String>::new, <db::database::DB<storage::dyn_store::DynStore>>::load_collections::{closure#0}::{closure#0}::{closure#10}>",
+          "unique_bytes": 20577
+        },
+        {
+          "symbol": "<schema::collection::CollectionVersion>::finalize_relations_hashmap::<<alloc::string::String>::new, <db::database::DB<storage::dyn_store::DynStore>>::load_collections::{closure#0}::{closure#0}::{closure#10}>",
+          "unique_bytes": 20193
+        }
+      ]
+    },
+    {
+      "family": "<p2p::tracked_task::TrackedTask>::spawn::<...>::{closure#0}",
+      "unique_executable_bytes": 40132,
+      "physical_bodies": 13,
+      "smallest_body_bytes": 254,
+      "largest_body_bytes": 10927,
+      "examples": [
+        {
+          "symbol": "<p2p::tracked_task::TrackedTask>::spawn::<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<db::merge::txn_broadcaster::broadcast<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 2512
+        },
+        {
+          "symbol": "<p2p::tracked_task::TrackedTask>::spawn::<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::BroadcastMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::broadcast_update_result::{closure#0}::{closure#3}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 1790
+        }
+      ]
+    },
+    {
+      "family": "<serde::private::de::content::ContentRefDeserializer<ciborium::de::error::Error<core::io::error::Error>> as serde_core::de::Deserializer>::deserialize_seq::<...>",
+      "unique_executable_bytes": 39840,
+      "physical_bodies": 54,
+      "smallest_body_bytes": 41,
+      "largest_body_bytes": 1370,
+      "examples": [
+        {
+          "symbol": "<serde::private::de::content::ContentRefDeserializer<ciborium::de::error::Error<core::io::error::Error>> as serde_core::de::Deserializer>::deserialize_seq::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<alloc::vec::Vec<u8>>>",
+          "unique_bytes": 826
+        },
+        {
+          "symbol": "<serde::private::de::content::ContentRefDeserializer<ciborium::de::error::Error<core::io::error::Error>> as serde_core::de::Deserializer>::deserialize_seq::<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<core::option::Option<alloc::vec::Vec<u8>>>>",
+          "unique_bytes": 930
+        }
+      ]
+    },
+    {
+      "family": "<db::index::vector::engine::ivf::pq::IvfPq<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<...>::{closure#0}",
+      "unique_executable_bytes": 39642,
+      "physical_bodies": 9,
+      "smallest_body_bytes": 4394,
+      "largest_body_bytes": 4410,
+      "examples": [
+        {
+          "symbol": "<db::index::vector::engine::ivf::pq::IvfPq<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<f64>::{closure#0}",
+          "unique_bytes": 4394
+        },
+        {
+          "symbol": "<db::index::vector::engine::ivf::pq::IvfPq<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<f32>::{closure#0}",
+          "unique_bytes": 4394
+        }
+      ]
+    },
+    {
+      "family": "<&mut ciborium::de::Deserializer<&[u8]> as serde_core::de::Deserializer>::deserialize_any::<...>",
+      "unique_executable_bytes": 38733,
+      "physical_bodies": 5,
+      "smallest_body_bytes": 6222,
+      "largest_body_bytes": 8348,
+      "examples": [
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&[u8]> as serde_core::de::Deserializer>::deserialize_any::<ciborium::value::de::Visitor>",
+          "unique_bytes": 7508
+        },
+        {
+          "symbol": "<&mut ciborium::de::Deserializer<&[u8]> as serde_core::de::Deserializer>::deserialize_any::<serde_core::de::ignored_any::IgnoredAny>",
+          "unique_bytes": 6222
+        }
+      ]
+    },
+    {
+      "family": "cranelift_codegen::isa::pulley_shared::inst::generated::emit::<...>",
+      "unique_executable_bytes": 38520,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 19260,
+      "largest_body_bytes": 19260,
+      "examples": [
+        {
+          "symbol": "cranelift_codegen::isa::pulley_shared::inst::generated::emit::<cranelift_codegen::isa::pulley32::Pulley32>",
+          "unique_bytes": 19260
+        },
+        {
+          "symbol": "cranelift_codegen::isa::pulley_shared::inst::generated::emit::<cranelift_codegen::isa::pulley64::Pulley64>",
+          "unique_bytes": 19260
+        }
+      ]
+    },
+    {
+      "family": "<async_graphql::resolver_utils::container::Fields>::add_set::<...>::{closure#1}",
+      "unique_executable_bytes": 38123,
+      "physical_bodies": 7,
+      "smallest_body_bytes": 5292,
+      "largest_body_bytes": 5807,
+      "examples": [
+        {
+          "symbol": "<async_graphql::resolver_utils::container::Fields>::add_set::<async_graphql::dynamic::resolve::Service>::{closure#1}",
+          "unique_bytes": 5292
+        },
+        {
+          "symbol": "<async_graphql::resolver_utils::container::Fields>::add_set::<async_graphql::model::type::__Type>::{closure#1}",
+          "unique_bytes": 5433
+        }
+      ]
+    },
+    {
+      "family": "regalloc2::fastalloc::run::<...>",
+      "unique_executable_bytes": 37615,
+      "physical_bodies": 3,
+      "smallest_body_bytes": 12473,
+      "largest_body_bytes": 12669,
+      "examples": [
+        {
+          "symbol": "regalloc2::fastalloc::run::<cranelift_codegen::machinst::vcode::VCode<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley32::Pulley32>>>",
+          "unique_bytes": 12473
+        },
+        {
+          "symbol": "regalloc2::fastalloc::run::<cranelift_codegen::machinst::vcode::VCode<cranelift_codegen::isa::pulley_shared::inst::InstAndKind<cranelift_codegen::isa::pulley64::Pulley64>>>",
+          "unique_bytes": 12473
+        }
+      ]
+    },
+    {
+      "family": "<db::index::vector::engine::ivf::flat::IvfFlat<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<...>::{closure#0}",
+      "unique_executable_bytes": 36066,
+      "physical_bodies": 9,
+      "smallest_body_bytes": 3980,
+      "largest_body_bytes": 4021,
+      "examples": [
+        {
+          "symbol": "<db::index::vector::engine::ivf::flat::IvfFlat<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<f64>::{closure#0}",
+          "unique_bytes": 3980
+        },
+        {
+          "symbol": "<db::index::vector::engine::ivf::flat::IvfFlat<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>> as db::index::vector::engine::ann::VectorIndexEngine>::insert::<f32>::{closure#0}",
+          "unique_bytes": 3980
+        }
+      ]
+    },
+    {
+      "family": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_aux::<...>::{closure#0}",
+      "unique_executable_bytes": 36023,
+      "physical_bodies": 20,
+      "smallest_body_bytes": 1407,
+      "largest_body_bytes": 2441,
+      "examples": [
+        {
+          "symbol": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_aux::<<db::index::vector::engine::diskann::DiskAnn<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::search_graph<f64, db::index::vector::engine::ann::AdmitAll>::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 1718
+        },
+        {
+          "symbol": "<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView> as db::index::vector::store::VectorNodeStore>::iterate_aux::<<db::index::vector::engine::ivf::pq::IvfPq<db::index::vector::store::kv::KvNodeStore<datastore::multistore::NamespaceView>>>::search_lists<f64, db::index::vector::engine::ann::AdmitAll>::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 1673
+        }
+      ]
+    },
+    {
+      "family": "<<cli::config::sections::NetConfig as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_map::<...>",
+      "unique_executable_bytes": 35944,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 17972,
+      "largest_body_bytes": 17972,
+      "examples": [
+        {
+          "symbol": "<<cli::config::sections::NetConfig as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_map::<serde_yaml::de::MapAccess>",
+          "unique_bytes": 17972
+        },
+        {
+          "symbol": "<<cli::config::sections::NetConfig as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_map::<&mut serde_yaml::de::MapAccess>",
+          "unique_bytes": 17972
+        }
+      ]
+    },
+    {
+      "family": "db::write::prepare::resolve_input::<...>::{closure#0}",
+      "unique_executable_bytes": 34576,
+      "physical_bodies": 2,
+      "smallest_body_bytes": 16983,
+      "largest_body_bytes": 17593,
+      "examples": [
+        {
+          "symbol": "db::write::prepare::resolve_input::<storage::dyn_store::DynStore>::{closure#0}",
+          "unique_bytes": 17593
+        },
+        {
+          "symbol": "db::write::prepare::resolve_input::<storage::dyn_store::DynStore>::{closure#0}",
+          "unique_bytes": 16983
+        }
+      ]
+    },
+    {
+      "family": "tokio::runtime::task::raw::try_read_output::<...>",
+      "unique_executable_bytes": 33084,
+      "physical_bodies": 105,
+      "smallest_body_bytes": 205,
+      "largest_body_bytes": 451,
+      "examples": [
+        {
+          "symbol": "tokio::runtime::task::raw::try_read_output::<core::pin::Pin<alloc::boxed::Box<<edge::handle::Edge>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_task<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_non_authoritative_broadcast_task<<db::merge::broadcast_mutator::batch::BroadcastBatchMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as query::mutator::MutationBatchController>::run::{closure#0}::{closure#1}>::{closure#0}>::{closure#0}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>",
+          "unique_bytes": 317
+        },
+        {
+          "symbol": "tokio::runtime::task::raw::try_read_output::<core::pin::Pin<alloc::boxed::Box<<p2p::tracked_task::TrackedTask>::spawn<<p2p::sync::coordinator::SyncShutdownHandle>::spawn_pending_dag_fetch<p2p::sync::replication::handlers::handle_dag_needs_fetch<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}>::{closure#1}>::{closure#0}>>, alloc::sync::Arc<tokio::runtime::scheduler::current_thread::Handle>>",
+          "unique_bytes": 289
+        }
+      ]
+    },
+    {
+      "family": "<serde_json::value::Value as serde_core::de::Deserializer>::deserialize_struct::<...>",
+      "unique_executable_bytes": 32871,
+      "physical_bodies": 4,
+      "smallest_body_bytes": 3042,
+      "largest_body_bytes": 21273,
+      "examples": [
+        {
+          "symbol": "<serde_json::value::Value as serde_core::de::Deserializer>::deserialize_struct::<<p2p::replicator::LegacyFilter as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 3154
+        },
+        {
+          "symbol": "<serde_json::value::Value as serde_core::de::Deserializer>::deserialize_struct::<<schema::index::VectorIndexDescription as serde_core::de::Deserialize>::deserialize::__Visitor>",
+          "unique_bytes": 5402
+        }
+      ]
+    },
+    {
+      "family": "serde_json::lexical::bhcomp::bhcomp::<...>",
+      "unique_executable_bytes": 32829,
+      "physical_bodies": 10,
+      "smallest_body_bytes": 3185,
+      "largest_body_bytes": 3342,
+      "examples": [
+        {
+          "symbol": "serde_json::lexical::bhcomp::bhcomp::<f32>",
+          "unique_bytes": 3262
+        },
+        {
+          "symbol": "serde_json::lexical::bhcomp::bhcomp::<f64>",
+          "unique_bytes": 3342
+        }
+      ]
+    },
+    {
+      "family": "<serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeStruct>::serialize_field::<...>",
+      "unique_executable_bytes": 32804,
+      "physical_bodies": 36,
+      "smallest_body_bytes": 324,
+      "largest_body_bytes": 5958,
+      "examples": [
+        {
+          "symbol": "<serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeStruct>::serialize_field::<alloc::vec::Vec<schema::index::IndexDescription>>",
+          "unique_bytes": 3272
+        },
+        {
+          "symbol": "<serde_json::ser::Compound<&mut alloc::vec::Vec<u8>, serde_json::ser::CompactFormatter> as serde_core::ser::SerializeStruct>::serialize_field::<alloc::vec::Vec<schema::index::FullTextIndexDescription>>",
+          "unique_bytes": 1070
+        }
+      ]
+    },
+    {
+      "family": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<...>",
+      "unique_executable_bytes": 31243,
+      "physical_bodies": 91,
+      "smallest_body_bytes": 121,
+      "largest_body_bytes": 724,
+      "examples": [
+        {
+          "symbol": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&libp2p_swarm::connection::AsStrHashEq<either::Either<either::Either<either::Either<either::Either<either::Either<either::Either<either::Either<either::Either<either::Either<libp2p_swarm::stream_protocol::StreamProtocol, libp2p_swarm::stream_protocol::StreamProtocol>, either::Either<either::Either<libp2p_swarm::stream_protocol::StreamProtocol, &str>, either::Either<libp2p_swarm::stream_protocol::StreamProtocol, &str>>>, libp2p_swarm::stream_protocol::StreamProtocol>, libp2p_swarm::stream_protocol::StreamProtocol>, either::Either<either::Either<libp2p_gossipsub::protocol::ProtocolId, &str>, &str>>, either::Either<either::Either<libp2p_swarm::stream_protocol::StreamProtocol, &str>, &str>>, libp2p_swarm::stream_protocol::StreamProtocol>, &str>, &str>>>",
+          "unique_bytes": 537
+        },
+        {
+          "symbol": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&libp2p_request_response::InboundRequestId>",
+          "unique_bytes": 371
+        }
+      ]
+    },
+    {
+      "family": "<p2p::network::Network>::run::<...>::{closure#0}",
+      "unique_executable_bytes": 30193,
+      "physical_bodies": 7,
+      "smallest_body_bytes": 1461,
+      "largest_body_bytes": 20564,
+      "examples": [
+        {
+          "symbol": "<p2p::network::Network>::run::<<p2p::network::Network>::hand_off<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_or_run_non_authoritative_broadcast<<db::merge::broadcast_mutator::BroadcastMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as db::merge::broadcast_mutator::SeArtifactRepusher>::regenerate_and_push_se_artifacts::{closure#0}::{closure#0}>::{closure#0}::{closure#1}, <db::merge::broadcast_mutator::BroadcastMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as db::merge::broadcast_mutator::SeArtifactRepusher>::regenerate_and_push_se_artifacts::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 1592
+        },
+        {
+          "symbol": "<p2p::network::Network>::run::<<p2p::network::Network>::hand_off<db::merge::push_docs_network::send_pushlog<p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}, db::merge::push_docs_network::send_pushlog<p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}",
+          "unique_bytes": 1461
+        }
+      ]
+    },
+    {
+      "family": "dbus::arg::array_impl::get_dict_refarg_for_value_type::<...>",
+      "unique_executable_bytes": 30010,
+      "physical_bodies": 11,
+      "smallest_body_bytes": 2577,
+      "largest_body_bytes": 3179,
+      "examples": [
+        {
+          "symbol": "dbus::arg::array_impl::get_dict_refarg_for_value_type::<bool, <dbus::arg::Iter>::get<bool>>",
+          "unique_bytes": 2581
+        },
+        {
+          "symbol": "dbus::arg::array_impl::get_dict_refarg_for_value_type::<alloc::string::String, <dbus::arg::Iter>::get<alloc::string::String>>",
+          "unique_bytes": 2928
+        }
+      ]
+    },
+    {
+      "family": "<edge::handle::Edge>::spawn::<...>::{closure#0}",
+      "unique_executable_bytes": 29686,
+      "physical_bodies": 25,
+      "smallest_body_bytes": 423,
+      "largest_body_bytes": 13575,
+      "examples": [
+        {
+          "symbol": "<edge::handle::Edge>::spawn::<<p2p::network::Network>::run<<p2p::network::Network>::hand_off<<p2p::sync::coordinator::SyncCoordinator<blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport>>::spawn_or_run_non_authoritative_broadcast<<db::merge::broadcast_mutator::BroadcastMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as db::merge::broadcast_mutator::SeArtifactRepusher>::regenerate_and_push_se_artifacts::{closure#0}::{closure#0}>::{closure#0}::{closure#1}, <db::merge::broadcast_mutator::BroadcastMutator<storage::dyn_store::DynStore, blockstore::DefraBlockstore<storage::dyn_store::DynStore>, p2p::host::libp2p_transport::Libp2pTransport> as db::merge::broadcast_mutator::SeArtifactRepusher>::regenerate_and_push_se_artifacts::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 423
+        },
+        {
+          "symbol": "<edge::handle::Edge>::spawn::<<p2p::network::Network>::run<<p2p::network::Network>::hand_off<db::merge::push_docs_network::send_pushlog<p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}, db::merge::push_docs_network::send_pushlog<p2p::host::libp2p_transport::Libp2pTransport>::{closure#0}::{closure#0}::{closure#0}>::{closure#0}::{closure#0}>::{closure#0}>::{closure#0}",
+          "unique_bytes": 423
+        }
+      ]
+    }
+  ],
+  "runtime_family_bytes": 2895513,
+  "limitations": [
+    "Only explicit turbofish type arguments are normalized; receiver/trait identities remain distinct",
+    "Aliases and overlaps contribute bytes only once; variants are distinct physical bodies",
+    "Different layouts, comparators, effects and captured environments can require different bodies",
+    "Dictionary code/data, indirection and lost inlining must be measured before choosing sharing",
+    "Family totals are not savings predictions; no generic source rewrite or application optimization is implied"
+  ]
+}

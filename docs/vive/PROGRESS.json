@@ -1,0 +1,142 @@
+{
+  "phase": "pinned-cli-baselines-and-first-native-ffi-boundary",
+  "phase1": "complete",
+  "inventory": 100,
+  "dossiers_reviewed": 100,
+  "catalogues": {
+    "pros": 47,
+    "cons": 44
+  },
+  "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
+  "implementation_scope": "isolated-feasibility-prototypes-only",
+  "resume": "Read index.md, 14-size-optimization.md, this checkpoint and the Defra parity protocol. Preserve the original brief. Kernel and backend experiments are not full language or Defra parity.",
+  "evidence_gaps": [
+    16,
+    19,
+    35,
+    37,
+    44,
+    54,
+    57,
+    62,
+    63,
+    83,
+    88,
+    92,
+    93
+  ],
+  "requirements": 24,
+  "design_dispositions": 91,
+  "extracted_finding_records": 232,
+  "original_prompt_sha256": "9cdf5169f8710a1adc5809104ef77968f29ee835a16fe2699ee5b8466848c1f7",
+  "production_compiler": "Not implemented; arithmetic prototype now includes explicit wrapping_add",
+  "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
+  "prototypes": {
+    "arithmetic": "v2: checked native multiplication intrinsic, LLD preferred, three-choice release-size search, explicit export/unwind controls; Linux shared kernel and bare Wasm; explicit wrapping_add for Int64 operands",
+    "resource_ir_fixtures": 20,
+    "controlled_ssh_fault_scenarios": 9,
+    "parallel_queries": "96-node synthetic scheduling/cache model",
+    "size_attribution": "13 arithmetic/link/optimization controls with matched Rust, ELF parsing and interleaved warm timings",
+    "layout_sharing": "7 implementations across 1/8/32/64 layouts; shared/specialized/hybrid with matched proven Rust index arithmetic",
+    "index_lemmas": "192 Z3 UNSAT obligations plus non-vacuity and missing-invariant counterexample; FFI/compiler assumptions remain",
+    "defra_operand": "2,169 pairs per target/profile against Go/Rust controls; added native static FFI fixture compares pinned StoredDocument::apply and encoded records"
+  },
+  "validation": {
+    "integrity": "passed",
+    "arithmetic_negative_cases": 12,
+    "arithmetic_profile_checks": 30,
+    "resource_ir": "20 expected cases passed",
+    "controlled_cleanup": "9 cases passed",
+    "chromium": "122 documentation pages and 48 representative theme/viewport captures; live Wasm, search, menu and reduced motion passed",
+    "firefox": "mobile dark workbench and navigation passed",
+    "webkit": "unrun: missing libicudata.so.74",
+    "complete_language_soundness": "unrun",
+    "agent_token_study": "unrun",
+    "local_link_and_anchor_checks": 18764,
+    "size_regressions": "147 valid signed multiplication pairs per target/profile across native/Wasm and dev/size/speed; four overflow cases each; export/selection/unwind controls passed",
+    "sharing_fixtures": "Each of 7 implementations passed 5 lengths per layout and 9 error/edge cases, at 1/8/32/64 layouts",
+    "overview": "Chromium and Firefox: each passed 10 light/dark viewport cases down to 320px, raw-value comparisons, filtering, keyboard activation, real Wasm, no-JS content and local-only requests",
+    "defra_upstream_units": "Rust crdt: 10 priority/context library tests; Go internal/core/crdt: 3 base-key/delta-encoding tests; these do not exercise a replacement",
+    "counter_ffi": "3 added fixtures pass: 2,169 full-range pairs with pinned stored-document/encoding comparison, malformed byte lengths, duplicate-delivery boundary",
+    "counter_intrinsic": "Native/Wasm dev/size/speed: 2,169 pairs each, 512 sampled algebra triples per native profile, 3 compile-fail uses; ordinary-arithmetic regressions still pass",
+    "arithmetic_size_after_intrinsic": "1,848 bytes with default exports/unwind policy retained",
+    "rust_198_arithmetic_retune": "13 artifact controls repeated under Rust 1.98 / LLD22: candidate size 1848 bytes, speed1864, tuned Rust1904; 715 fixtures and39 overflow traps passed",
+    "firefox_new_baseline_report": "8 light/dark cases at 1440/768/375/320 passed",
+    "vive_identity": "Chromium and Firefox each passed 30 identity/theme/viewport cases down to 320px, actual ZIP download, nested 404, old preference migration, search and Wasm",
+    "vive_asset_integrity": "214 packaged files, all manifest hashes and ZIP contents; image sizes, 60 transparent logos, 14 transparent circular avatars, true 16/32/48 ICO; passed",
+    "rename_preservation": "Recorded numeric measurements and source hashes retained; labels and repository paths normalized, with before/after record hashes logged"
+  },
+  "next_steps": [
+    "Measure a complete-application O3/Os/Oz frontier on matched capability bundles and representative independent workloads before selecting a compiler policy",
+    "Prototype descriptor-shared ordinary drop and comparator/sort bodies guided by retained-code families; measure metadata and useful-work costs against tuned Rust",
+    "Build and validate the remaining release-full CLI and full FFI capability bundles; no feature-equivalence shortcut",
+    "Introduce typed byte spans and an audited canonical-value/CRDT adapter behind the independent database harness",
+    "Run full integration, mixed-node, migration and recovery suites before claiming parity or deployment improvement",
+    "Review async/resource rules, run held-out agent pilot and close remaining historical-source gaps"
+  ],
+  "measured_size_follow_up": {
+    "native_size_bytes": 1848,
+    "native_round_one_bytes": 13256,
+    "native_speed_bytes": 1864,
+    "strongest_direct_trap_rust_bytes": 1904,
+    "shared_64_layout_bytes": 1896,
+    "hybrid_64_layout_bytes": 2064,
+    "rust_shared_proven_64_layout_bytes": 1920,
+    "rust_fully_specialized_proven_64_layout_bytes": 9104,
+    "scope": "Linux x86-64 shared kernels only; no complete deployment/RSS/startup or Defra parity result"
+  },
+  "website": {
+    "url": "http://localhost:8787",
+    "hosting": "local-only, static site with Python loopback server",
+    "overview": "Evidence-led visual research journal, generated from recorded JSON",
+    "features": [
+      "Native size/speed profile comparison with actual hashes and warm timings",
+      "Interactive code-growth chart for 1/8/32/64 layouts and complete data table",
+      "Searchable 100-dossier browser with evidence-gap filters",
+      "Measured experiment ledger, design decisions and Defra acceptance path",
+      "Real local Wasm kernel demo",
+      "Full-text search, light/dark themes and 122 linked documentation pages"
+    ],
+    "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
+    "brand_gallery": "http://localhost:8787/brand/",
+    "brand_kit": "assets/brand/vive-brand-kit.zip"
+  },
+  "measured_defra_baselines": {
+    "rust_default_cli_bytes": 60249696,
+    "go_default_cli_bytes": 281161648,
+    "go_stripped_cli_bytes": 196310904,
+    "bundles": "Different capabilities; no paired parity reduction claim",
+    "toolchains": [
+      "Rust 1.98.0",
+      "Go 1.26.10"
+    ],
+    "same_code_diagnostic_attribution": true,
+    "repeated_generic_families": 852,
+    "repeated_family_code_bytes": 10316116,
+    "family_totals_are_savings_estimates": false,
+    "safe_icf_file_bytes_saved": 0,
+    "full_ffi_and_release_full_application_builds": "unrun"
+  },
+  "project_name": "Vive",
+  "naming": {
+    "current": "Vive",
+    "source_extension": ".vive",
+    "canonical_command": "./vive",
+    "status": "canonical-only; retired aliases removed"
+  },
+  "identity": {
+    "asset_files": 214,
+    "svg_masters": 84,
+    "zip_bytes": 2369009,
+    "manifest": "data/vive-brand-manifest.json",
+    "review": "results/vive-makeover-review.json",
+    "design_system": "Field Notes / split V",
+    "mascot_review": {
+      "concepts": 14,
+      "url": "http://localhost:8787/brand/mascots/",
+      "status": "awaiting owner mascot, palette and design approval",
+      "name_origin": "jive",
+      "after_approval": "Lock assets and palette; remove superseded variants; finish aesthetic GitHub README"
+    }
+  }
+}

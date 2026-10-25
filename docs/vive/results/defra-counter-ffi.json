@@ -1,0 +1,63 @@
+{
+  "scope": "Added native FFI parity fixture against unchanged pinned StoredDocument::apply, not a full database replacement",
+  "commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+  "status": "passed",
+  "commands": [
+    [
+      "clang",
+      "-std=gnu11",
+      "-c",
+      "-O3",
+      "-fPIC",
+      "-ffunction-sections",
+      "-fdata-sections",
+      "-fno-strict-aliasing",
+      "-funwind-tables",
+      "-fasynchronous-unwind-tables",
+      "$VIVE_ROOT/experiments/out/defra-counter-ffi/counter.c",
+      "-o",
+      "$VIVE_ROOT/experiments/out/defra-counter-ffi/counter.o"
+    ],
+    [
+      "ar",
+      "rcsD",
+      "$VIVE_ROOT/experiments/out/defra-counter-ffi/libvive_counter.a",
+      "$VIVE_ROOT/experiments/out/defra-counter-ffi/counter.o"
+    ],
+    [
+      "cargo",
+      "+1.98.0",
+      "rustc",
+      "--release",
+      "--locked",
+      "-p",
+      "document",
+      "--test",
+      "vive_counter_parity",
+      "--message-format=json",
+      "--",
+      "-L",
+      "native=$VIVE_ROOT/experiments/out/defra-counter-ffi"
+    ]
+  ],
+  "source_sha256": "0665e656de9a53f4fd87a386513a6d024657a81244b82b3596a07bbd6e031bbd",
+  "generated_c_sha256": "2d92ac2e9440b1df1e0efb564df7a1504aaa6a8f646509ddc739d546063cb593",
+  "harness_sha256": "ec62edf47156e60f95975afc374d826c140bba823471584f386c12b5fe8305d6",
+  "archive_sha256": "4d6baeb9b52152a30ce0a3f0b0717d5aa858dab47b893d2e90d885ab44d85558",
+  "archive_file_bytes": 1186,
+  "recorded_at": "2026-10-25T06:01:40.508694+00:00",
+  "build_seconds": 23.592059152957518,
+  "test_command": [
+    "$VIVE_ROOT/.research-cache/defradb-rust-baseline/target/release/deps/vive_counter_parity-58874dd4b808b8f9",
+    "--nocapture"
+  ],
+  "test_output": "\nrunning 3 tests\ntest duplicate_delivery_still_requires_upstream_deduplication ... ok\ntest truncated_operands_are_rejected_before_ffi ... ok\ntest counter_matches_pinned_stored_document ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n",
+  "test_exit_code": 0,
+  "test_log_sha256": "28d890486d48f5d3c16d138a833c3d9a1484cf06c9e465a0d32321c4a68a5d9d",
+  "tracked_source_edits": "",
+  "limitations": [
+    "The pinned implementation is the reference; it has not been replaced in shipping binaries",
+    "An added, separately hashed harness is untracked in the isolated checkout; tracked files and Cargo.lock remain unchanged",
+    "Only the scalar Int64 operand boundary and stored-document representation are compared; full FFI/header/integration parity is unrun"
+  ]
+}

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Research workbench CLI. Arithmetic compiler scope is intentionally explicit."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / 'experiments'))
+from compiler import Diagnostic, build, compile_source, run
+
+
+def main():
+    parser = argparse.ArgumentParser(prog='vive', description='Vive research workbench: specification + isolated feasibility tools')
+    parser.add_argument('--version', action='version', version='vive 0.1.0-research (arithmetic subset only)')
+    sub = parser.add_subparsers(dest='command', required=True)
+    for command in ('check', 'build', 'run'):
+        child = sub.add_parser(command)
+        child.add_argument('source')
+        child.add_argument('--json', action='store_true')
+        if command != 'check':
+            child.add_argument('--profile', choices=['dev', 'size', 'speed'], default='size')
+        if command == 'build':
+            child.add_argument('--target', choices=['native', 'wasm'], default='native')
+            child.add_argument('-o', '--output')
+            child.add_argument('--export',dest='exports',action='append',help='Keep only this external entry; repeat for multiple roots')
+            child.add_argument('--unwind-tables',choices=['keep','omit'],default='keep',help='Native metadata policy; arithmetic checks are unchanged')
+        if command == 'run':
+            child.add_argument('--input', type=int, default=10)
+            child.add_argument('--entry', default='kernel')
+    docs = sub.add_parser('docs'); docs.add_argument('--port', type=int, default=8787)
+    docs.add_argument('--build-only', action='store_true')
+    sub.add_parser('verify')
+    experiment = sub.add_parser('experiment')
+    experiment.add_argument('kind', choices=['resources', 'size', 'parallel', 'size-optimization', 'generic-sharing', 'defra-counter', 'all', 'all-research'])
+    args = parser.parse_args()
+    try:
+        if args.command == 'check':
+            functions = compile_source(Path(args.source).read_text())
+            result = dict(ok=True, functions=[f['name'] for f in functions], scope='arithmetic subset only')
+        elif args.command == 'build':
+            result = build(args.source, args.target, args.profile, args.output,args.exports,args.unwind_tables)
+        elif args.command == 'run':
+            result = run(args.source, args.input, args.entry, args.profile)
+        else:
+            python = ROOT / '.venv/bin/python'
+            interpreter = str(python) if python.exists() else sys.executable
+            if args.command == 'docs':
+                command = [interpreter, str(ROOT / 'scripts/build_site.py')]
+                if not args.build_only:
+                    command += ['--serve', '--port', str(args.port)]
+            elif args.command == 'verify':
+                command = [interpreter, str(ROOT / 'scripts/verify.py')]
+            else:
+                command = [interpreter, str(ROOT / 'experiments/run.py'), args.kind]
+            return subprocess.call(command, cwd=ROOT)
+        print(json.dumps(result, indent=2))
+        return 0
+    except Diagnostic as error:
+        print(json.dumps(dict(ok=False, diagnostic=error.as_dict())), file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as error:
+        print(json.dumps(dict(ok=False, diagnostic=dict(code='T000', message=str(error)))), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,0 +1,55 @@
+{
+  "engine": "Firefox",
+  "cases": [
+    {
+      "width": 1440,
+      "scroll": 1440,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "light"
+    },
+    {
+      "width": 768,
+      "scroll": 768,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "light"
+    },
+    {
+      "width": 375,
+      "scroll": 375,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "light"
+    },
+    {
+      "width": 320,
+      "scroll": 320,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "light"
+    },
+    {
+      "width": 1440,
+      "scroll": 1440,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "dark"
+    },
+    {
+      "width": 768,
+      "scroll": 768,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "dark"
+    },
+    {
+      "width": 375,
+      "scroll": 375,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "dark"
+    },
+    {
+      "width": 320,
+      "scroll": 320,
+      "h1": "From tiny kernels to pinned DefraDB baselines",
+      "theme": "dark"
+    }
+  ],
+  "errors": [],
+  "scope": "New baseline report in both themes at 1440/768/375/320 widths"
+}

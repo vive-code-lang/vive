@@ -1,0 +1,51 @@
+{
+  "access_date": "2026-10-24",
+  "notes": "Primary pages reviewed through web retrieval/search when direct HTTP was blocked. Search snippets are narrower evidence than full manuals; no quantitative comparison is inferred.",
+  "entries": [
+    {
+      "number": 16,
+      "url": "https://www.mathworks.com/help/matlab/matlab_prog/vectorization.html",
+      "scope": "Full vectorization page reviewed; matrix and array operations; R2026b."
+    },
+    {
+      "number": 19,
+      "url": "https://docwiki.embarcadero.com/RADStudio/Athens/en/Procedures_and_Functions_(Delphi)",
+      "scope": "Routine declarations, typed parameters, return types, forward/interface declarations reviewed."
+    },
+    {
+      "number": 35,
+      "url": "https://www.adaic.org/resources/add_content/standards/22rm/html/RM-9.html",
+      "scope": "Ada 2022 tasking chapter index reviewed; task-dependence chapter is the relevant normative follow-up."
+    },
+    {
+      "number": 37,
+      "url": "https://developer.salesforce.com/docs/platform/salesforce-app-limits-cheatsheet/guide/salesforce-app-limits-platform-apexgov.html",
+      "scope": "Vendor statement of runtime governors and unhandleable limit exceptions reviewed through search."
+    },
+    {
+      "number": 83,
+      "url": "https://documentation.softwareag.com/natural/nat911win/print/pg.pdf",
+      "scope": "Vendor programming-guide extract reviewed: reporting/structured modes and central field declarations."
+    },
+    {
+      "number": 88,
+      "url": "https://www.ibm.com/docs/en/SSY2V3_6.1/pdf/lrm.pdf",
+      "scope": "Vendor reference extract reviewed for picture conversion and numeric representations; condition handling also checked in IBM documentation."
+    },
+    {
+      "number": 92,
+      "url": "https://www.ibm.com/docs/en/i/7.5.0?topic=specifications-input",
+      "scope": "Vendor input-specification extract reviewed for records, fields, sequence and external descriptions."
+    },
+    {
+      "number": 44,
+      "url": "https://www.gnu.org/software/gawk/manual/html_node/Records.html",
+      "scope": "GNU manual record splitting and scalar string/number distinction reviewed through web extracts."
+    },
+    {
+      "number": 54,
+      "url": "https://www.gnu.org/s/bash/manual/html_node/Shell-Expansions.html",
+      "scope": "GNU manual expansion order and unquoted word splitting reviewed through web extracts."
+    }
+  ]
+}

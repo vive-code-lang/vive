@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180" role="img" aria-label="Source strokes converging into an artifact">
+<style>.line{animation:arrive 1.8s cubic-bezier(.22,1,.36,1) both}.b{animation-delay:.1s}.c{animation-delay:.2s}.d{animation-delay:.3s}@keyframes arrive{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:translateX(0)}}@media(prefers-reduced-motion:reduce){.line{animation:none}}</style>
+<rect width="320" height="180" fill="#f2f6fa"/><g stroke="#172b40" stroke-width="8"><path class="line" d="M48 42h184"/><path class="line b" d="M48 74h152"/><path class="line c" d="M48 106h120"/><path class="line d" d="M48 138h88"/></g><path d="m224 102 38 26-38 26" fill="none" stroke="#b83b29" stroke-width="8"/>
+</svg>

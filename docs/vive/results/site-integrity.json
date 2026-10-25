@@ -1,0 +1,37 @@
+{
+  "html_pages": 127,
+  "local_links_checked": 18836,
+  "selected_text_contrasts": [
+    {
+      "background": "#f2f6fa",
+      "text": "#172b40",
+      "ratio": 13.28
+    },
+    {
+      "background": "#f2f6fa",
+      "text": "#52677b",
+      "ratio": 5.39
+    },
+    {
+      "background": "#f2f6fa",
+      "text": "#b83b29",
+      "ratio": 5.23
+    },
+    {
+      "background": "#111e2b",
+      "text": "#e8eff6",
+      "ratio": 14.55
+    },
+    {
+      "background": "#111e2b",
+      "text": "#a7b8c8",
+      "ratio": 8.3
+    },
+    {
+      "background": "#111e2b",
+      "text": "#ff9d88",
+      "ratio": 8.38
+    }
+  ],
+  "limitation": "Static paths and selected token contrast only; not a complete WCAG audit"
+}

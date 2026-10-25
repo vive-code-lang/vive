@@ -1,0 +1,92 @@
+[
+  {
+    "url": "https://docs.wasmtime.dev/examples-minimal.html",
+    "access_date": "2026-10-24",
+    "sha256": "71d32c5678f2624f39b103bdb0c4f2d9cfe5ab7ce5c0b158e86a5cc11151d216",
+    "cache": ".research-cache/size-8b402dc6fc59.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://docs.wasmtime.dev/examples-minimal-cwasm.html",
+    "access_date": "2026-10-24",
+    "sha256": "32e776c5e9c0c5200107cbe74164c2e4a9e3095f885b20f2ee3ed8b8dde3430f",
+    "cache": ".research-cache/size-2cf1d5c94b94.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://docs.wasmtime.dev/examples-pre-compiling-wasm.html",
+    "access_date": "2026-10-24",
+    "sha256": "ee147e3bdd4b851d288e2a63b5adf2ff040a3dfc74fbebca082bdf19f7dc4d2a",
+    "cache": ".research-cache/size-56734cbe8c7d.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://lld.llvm.org/",
+    "access_date": "2026-10-24",
+    "sha256": "a3b3f71ebbd86a9ef91a4ec74378353692d95d9352a8ac12b82641abf2b9966e",
+    "cache": ".research-cache/size-30f78ea4c8b6.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://clang.llvm.org/docs/LanguageExtensions.html",
+    "access_date": "2026-10-24",
+    "sha256": "b3fc0421c6b9bf073d5cfb0fbf0797775fc10dc4840c945d212b2e10ef82042b",
+    "cache": ".research-cache/size-d9afa8aabeb0.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://microsoft.github.io/z3guide/docs/theories/Arithmetic/",
+    "access_date": "2026-10-24",
+    "sha256": "061e1f862cf36b3fd390e6bb798f021f99bf80cc947ff6d9473c62fdafcae7bb",
+    "cache": ".research-cache/size-a7d15f2f2c44.txt",
+    "status": "retrieved"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/cli/Cargo.toml",
+    "sha256": "83a0acd195924c64335973a27440ab517dd9980ca679be6d1afdfc4b6eaa2eb8",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-cli-Cargo.toml"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/src/lib.rs",
+    "sha256": "6566de3214c5464c4143259f58f13a49fd9ddb5b917fc2149a2bcfbcb06e9ed2",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-src-lib.rs"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/src/engine/sandbox.rs",
+    "sha256": "7e5ddeb6edef49c0054c47f8354c06489d7d6821fa888c3bca27f208ccb77886",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-src-engine-sandbox.rs"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/src/engine/shared.rs",
+    "sha256": "70213079dd37b874d4eb752dbc9242eafb3f65b2f8d49a6c57e3ff8e0020d5cc",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-src-engine-shared.rs"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/ffi/Cargo.toml",
+    "sha256": "75b930378caaa43f52d818079d6d4a1b208e85baafcbba411fc745f0d9edf058",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-ffi-Cargo.toml"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/src/engine/call/guest.rs",
+    "sha256": "3f7af04034bc2141252dfcde625272951f58b5c02de80efee515c6f61426133f",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-src-engine-call-guest.rs"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/src/wasm/shared_engine.rs",
+    "sha256": "dea95b684a2b46ceb291ba53336493b6360491735719190376ab3ad364dcc3f6",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-src-wasm-shared_engine.rs"
+  },
+  {
+    "url": "https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/crates/lens/Cargo.toml",
+    "sha256": "d167f3276a945e3033c2d52a19f9c753e22e7cc1eb9af9449943f29b67b6f3a4",
+    "status": "retrieved-pinned",
+    "cache": ".research-cache/defra-size/crates-lens-Cargo.toml"
+  }
+]

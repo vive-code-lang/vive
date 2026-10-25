@@ -1,0 +1,29 @@
+{
+  "name": "Vive",
+  "scope": "Identity asset integrity and rename preservation; no new performance claim",
+  "source_examples_preserved": 3,
+  "asset_files": 214,
+  "formats": {
+    ".md": 1,
+    ".json": 3,
+    ".png": 117,
+    ".gif": 3,
+    ".svg": 84,
+    ".xml": 1,
+    ".ico": 1,
+    ".webmanifest": 1,
+    ".txt": 3
+  },
+  "transparent_logo_pngs": 60,
+  "ico_sizes": [
+    16,
+    32,
+    48
+  ],
+  "svg_typography": "Outlined; no external hrefs",
+  "zip_integrity": "passed",
+  "zip_bytes": 2369009,
+  "transparent_circular_avatars": 14,
+  "canonical_naming": "Vive only; aliases removed",
+  "record_normalization": "Labels and host repository prefixes normalized; numeric measurements retained"
+}

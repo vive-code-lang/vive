@@ -1,0 +1,50 @@
+{
+  "name": "Vive",
+  "status": "canonical-only",
+  "canonical_command": "./vive",
+  "canonical_source_extension": ".vive",
+  "canonical_docs": "docs/vive",
+  "normalization": "At owner request, stored labels, source paths and command names use the canonical project name. Machine-specific repository prefixes use $VIVE_ROOT. Recorded byte counts, timings, source hashes and result values are unchanged; normalization is not a new performance measurement.",
+  "prompt_sha256": "45a1c9846b0cb591a67516d22a999eb9dedcd1a25f9d4625a658d3e9579bfc1c",
+  "source_example_sha256": {
+    "examples/defra/int64_counter.vive": "0665e656de9a53f4fd87a386513a6d024657a81244b82b3596a07bbd6e031bbd",
+    "examples/prototype/branch.vive": "9cbab1b1692d2107b736576be807bbe5e765adf61d57e8566d9b491dbc2f64d9",
+    "examples/prototype/kernel.vive": "c48ea738e88ada842a0e1b2d675727f862f6abe1b6250905daba2d9e5fe6427f"
+  },
+  "prior_record_sha256": {
+    "results/defra-linker-control.json": "2081aa8569be082a98b8fb6121f838b813c49e12d86e20912f00e518cb115fc0",
+    "results/arithmetic-rust-1.98.json": "8eb9fc50203ee66eb1b7b40c6edde1302b4e173e7426859ceb7e33aae7069b57",
+    "results/defra-counter-ffi.json": "4deac6974cc932b3e7d934b576190276093011a8f6a5b33dd9fc9ba9752398a5",
+    "results/resources.json": "98f5eda29a1b344d2a34fec5d8d349efd8f7dc7995ee3e980a5c3fbaa840274f",
+    "results/defra-retained-families.json": "29623d89b3fa3675d15a5b79b87998f5f0a81661cd2bfd8084fe58fb3dfd2865",
+    "results/size.json": "3055e08cf3e90faf3e10255a9b6864a5b5a07c58d05606cc634865dfeff871fd",
+    "results/defra-baseline-go.json": "3f4d0fcfef30b6428ad8cc302ece88ee554a060c3ea93a293dc245fed3fe81b3",
+    "results/size-optimization.json": "bc5d2f9758406a3c964dfe1565a8837a511d5931bebc3dc0ce0167e322afb8fa",
+    "results/generic-sharing.json": "1de6f135f307c85baf7faa4168c105c72079c1e701f7de8091e8b4f78f1fa635",
+    "results/visual-review.json": "ab559ed99071af8b1bb1e42a87a203d990f394a64a8e7ddb11fefdec33bd051d",
+    "results/size-round1.json": "3bad19e1cffdde31bd172ea1b11d5c1a8b53aa485cffad4a5cfcf296b31f4d22",
+    "results/verification.json": "6ec9bbd85be1ad2951b00d8ece20d5f07a65fe120517cebd7afad6b97a38affe",
+    "results/size-verification.json": "f428bf3d8923ddfa567f567413d8da430e24e7c5fbab3d770931cbf183edaee1",
+    "results/parallel.json": "8ca0dba9de54f6d3c7ef714a2d129729711f97d5421778eecddd066733f46c62",
+    "results/defra-counter.json": "ec7eb09eed9759af9f28868556517acffbf7b55c9b39a2cc9dd6ee11f5e25f7f",
+    "results/defra-baseline-rust.json": "d420678086c2b87b2f1faed01a00a8063a7a542119e859802c68f6da17c6e54a"
+  },
+  "current_record_sha256": {
+    "results/defra-linker-control.json": "70885e5843e1b722b03a0206946bbc8cdf4229c62aefc124b02921df749b7e92",
+    "results/arithmetic-rust-1.98.json": "5eb2235223a1d57250ca4d42fed92c8945db6f18a7ee1cb2aac1baf2b9c02558",
+    "results/defra-counter-ffi.json": "8d5c151bf904938c0d0ad5f98122f5620a86149c585dbd83014daa23d2e0789b",
+    "results/resources.json": "98f5eda29a1b344d2a34fec5d8d349efd8f7dc7995ee3e980a5c3fbaa840274f",
+    "results/defra-retained-families.json": "29623d89b3fa3675d15a5b79b87998f5f0a81661cd2bfd8084fe58fb3dfd2865",
+    "results/size.json": "7ffe8c9b0d0fb0c748c5ee71d0a65b6a3cfd6be2ecb70471d7e6eedd9592d89a",
+    "results/defra-baseline-go.json": "f8b6f4d4c26aae0550df21c3d49386308bf41fcea70104ec8c5efaaf9d3ac4df",
+    "results/size-optimization.json": "93869c27372e2a6a0d3fc9c86e1d8c939f77cbb02287fd526c2b70ee04611e75",
+    "results/generic-sharing.json": "7f5e106e5bf7ab9e95ad39c9759ddcb1edb2ec676fc992db388d67abaa1fc012",
+    "results/visual-review.json": "ab559ed99071af8b1bb1e42a87a203d990f394a64a8e7ddb11fefdec33bd051d",
+    "results/size-round1.json": "040bddd07ff0c803169ef49a87ef835d458e23125e2ff5a1ab8c75d367ca010e",
+    "results/verification.json": "6ec9bbd85be1ad2951b00d8ece20d5f07a65fe120517cebd7afad6b97a38affe",
+    "results/size-verification.json": "f428bf3d8923ddfa567f567413d8da430e24e7c5fbab3d770931cbf183edaee1",
+    "results/parallel.json": "8ca0dba9de54f6d3c7ef714a2d129729711f97d5421778eecddd066733f46c62",
+    "results/defra-counter.json": "9e8cd3d76073dfd38aadd5e0eb0570aedeacefc8dcce6f2dc9181c77ef697a77",
+    "results/defra-baseline-rust.json": "b1af74632638714df65c0ed6a9487b172bfec975371d9e894f8cb0a9a54becd4"
+  }
+}

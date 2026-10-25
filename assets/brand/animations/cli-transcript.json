@@ -1,0 +1,33 @@
+{
+  "scope": "Actual command output; GIF playback timing is edited and does not measure compilation latency",
+  "commands": [
+    {
+      "command": [
+        "./vive",
+        "--version"
+      ],
+      "stdout": "vive 0.1.0-research (arithmetic subset only)\n",
+      "exitCode": 0
+    },
+    {
+      "command": [
+        "./vive",
+        "check",
+        "examples/prototype/kernel.vive"
+      ],
+      "stdout": "{\n  \"ok\": true,\n  \"functions\": [\n    \"square\",\n    \"kernel\"\n  ],\n  \"scope\": \"arithmetic subset only\"\n}\n",
+      "exitCode": 0
+    },
+    {
+      "command": [
+        "./vive",
+        "run",
+        "examples/prototype/kernel.vive",
+        "--input",
+        "10"
+      ],
+      "stdout": "{\n  \"result\": 285,\n  \"artifact\": \"experiments/out/kernel.so\",\n  \"subset\": \"arithmetic-feasibility-subset-v2\"\n}\n",
+      "exitCode": 0
+    }
+  ]
+}

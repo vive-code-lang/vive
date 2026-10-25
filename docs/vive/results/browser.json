@@ -1,0 +1,681 @@
+{
+  "engine": "Chromium via Playwright",
+  "engineVersion": "149.0.7827.55",
+  "note": "Chrome DevTools MCP unavailable; real browser fallback used",
+  "pagesOpened": 122,
+  "matrix": [
+    {
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "laptop",
+      "theme": "light",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "light",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scroll": 1440,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "laptop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1280,
+        "scroll": 1280,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scroll": 768,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Think deeply.Ship smaller.",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/06-language-specification.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Vive provisional language specification",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/02-language-audit.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "The 100-language audit",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/languages/018-rust.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "18. Rust",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/14-size-optimization.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "Smaller binaries: attribution, sharing and selective specialization",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    },
+    {
+      "route": "/docs/15-defra-baselines.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scroll": 375,
+        "h1": "From tiny kernels to pinned DefraDB baselines",
+        "font": "SourceSans, sans-serif",
+        "loaded": true,
+        "theme": "dark",
+        "animationsDisabled": true
+      }
+    }
+  ],
+  "errors": []
+}

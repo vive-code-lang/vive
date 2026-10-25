@@ -1,0 +1,82 @@
+{
+  "engine": "chromium",
+  "version": "149.0.7827.55",
+  "scope": "Overview: actual result values, filtering, keyboard activation, real Wasm, both themes, no-JS content, local-only requests",
+  "matrix": [
+    {
+      "viewport": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "summaryBottom": 739.90625
+    },
+    {
+      "viewport": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "summaryBottom": 669.6875
+    },
+    {
+      "viewport": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scrollWidth": 768,
+      "summaryBottom": 674.8125
+    },
+    {
+      "viewport": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scrollWidth": 375,
+      "summaryBottom": 1146.3125
+    },
+    {
+      "viewport": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scrollWidth": 320,
+      "summaryBottom": 1248.9375
+    },
+    {
+      "viewport": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "summaryBottom": 739.90625
+    },
+    {
+      "viewport": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "summaryBottom": 669.6875
+    },
+    {
+      "viewport": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scrollWidth": 768,
+      "summaryBottom": 674.8125
+    },
+    {
+      "viewport": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scrollWidth": 375,
+      "summaryBottom": 1146.3125
+    },
+    {
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scrollWidth": 320,
+      "summaryBottom": 1248.9375
+    }
+  ],
+  "errors": [],
+  "requestOrigins": [
+    "http://127.0.0.1:8787"
+  ],
+  "recordedAt": "2026-10-25T09:15:21.868Z"
+}

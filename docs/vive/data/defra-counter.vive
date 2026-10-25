@@ -1,0 +1,5 @@
+// Pure integer operand merge, matching Defra's explicit modulo-2^64 rule.
+// Upstream storage/blockstore code retains delivery deduplication and state.
+pub fn merge_int64_operand(current: i64, increment: i64) -> i64 {
+    return wrapping_add(current, increment);
+}

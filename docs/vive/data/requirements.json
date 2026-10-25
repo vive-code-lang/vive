@@ -1,0 +1,491 @@
+[
+  {
+    "id": "REQ-001",
+    "title": "Independent correctness",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "All declared behavior fixtures pass without modifying the independent oracle or hiding skipped tests.",
+    "dependencies": [],
+    "findings": [
+      "PRO-007",
+      "CON-008"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-002",
+    "title": "Whole-task agent cost",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Measure full input/output/context/repair tokens; target median <=80% of strongest baseline, with confidence intervals and no correctness regression.",
+    "dependencies": [
+      "REQ-001",
+      "REQ-019"
+    ],
+    "findings": [
+      "PRO-023",
+      "PRO-043",
+      "PRO-047",
+      "CON-014",
+      "CON-026"
+    ],
+    "status": "confirmed goal; threshold provisional",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-003",
+    "title": "Familiar unambiguous source",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "Separate initial parse/type/test success; reject ambiguous source without silent repair; run cold-start and documented tasks.",
+    "dependencies": [
+      "REQ-002"
+    ],
+    "findings": [
+      "PRO-039",
+      "CON-025",
+      "CON-026"
+    ],
+    "status": "goal confirmed; syntax proposed",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-004",
+    "title": "Deterministic checking",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Canonical diagnostics and checked IR hashes match across workers 1/2/4/8 and cache on/off.",
+    "dependencies": [
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-018",
+      "PRO-024",
+      "CON-003"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-005",
+    "title": "Parallel body checking",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Independent bodies can be scheduled concurrently; measure check-only wall/CPU/RSS across graph shapes; avoid small-project slowdown >10% via sequential fallback.",
+    "dependencies": [
+      "REQ-004",
+      "REQ-006"
+    ],
+    "findings": [
+      "PRO-009",
+      "PRO-024",
+      "CON-015"
+    ],
+    "status": "confirmed goal; architecture proposed",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-006",
+    "title": "Correct incremental cache",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Private edits reuse unaffected checks; public contract edits invalidate all semantic dependents; corrupt/stale entries fail safely.",
+    "dependencies": [
+      "REQ-004",
+      "REQ-020"
+    ],
+    "findings": [
+      "PRO-017",
+      "PRO-018",
+      "CON-015"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-007",
+    "title": "Checked resource ownership",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Reject duplicated owners, use-after-close/move, invalid states and abandoned supported paths; test file/socket/SSH/transaction/task families.",
+    "dependencies": [
+      "REQ-017",
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-006",
+      "PRO-029",
+      "PRO-034",
+      "CON-005"
+    ],
+    "status": "confirmed goal; rules proposed",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-008",
+    "title": "Fallible async cleanup",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Normal/error/early/cancel/partial-init exits attempt bounded cleanup, report close failures and preserve local ownership outcomes; remote completion explicitly excluded.",
+    "dependencies": [
+      "REQ-007",
+      "REQ-009"
+    ],
+    "findings": [
+      "PRO-006",
+      "PRO-044",
+      "CON-005",
+      "CON-020"
+    ],
+    "status": "confirmed goal; async lowering unimplemented",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-009",
+    "title": "Safe bounded runtime concurrency",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Reject borrowed task escape and unsafe shared mutation; bound tasks/queues and test cancellation/backpressure; no deadlock-freedom claim.",
+    "dependencies": [
+      "REQ-007",
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-020",
+      "PRO-030",
+      "PRO-044",
+      "CON-010",
+      "CON-022",
+      "CON-029"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-010",
+    "title": "Optional runtime components",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Pure kernel imports no collector, scheduler, network or reflection subsystem; full apps disclose required runtime roots.",
+    "dependencies": [
+      "REQ-014"
+    ],
+    "findings": [
+      "PRO-013",
+      "PRO-014",
+      "CON-031"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-011",
+    "title": "Auditable interoperability",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "C/WIT adapters declare layouts, ownership, errors, callbacks, threads and unwind policy; malformed foreign values cannot enter safe types unchecked.",
+    "dependencies": [
+      "REQ-007",
+      "REQ-017"
+    ],
+    "findings": [
+      "PRO-001",
+      "PRO-019",
+      "PRO-026",
+      "CON-004",
+      "CON-019"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-012",
+    "title": "First-class Wasm",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Same deterministic fixtures pass native and bare Wasm; WASI 0.2/0.3 and browser host capabilities validated independently.",
+    "dependencies": [
+      "REQ-011",
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-032",
+      "CON-016",
+      "CON-039"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-013",
+    "title": "Measured deployment reach",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "Publish clean-runner cross-build/setup/capability matrix and failures for every claimed target.",
+    "dependencies": [
+      "REQ-012",
+      "REQ-020"
+    ],
+    "findings": [
+      "PRO-031",
+      "CON-016",
+      "CON-039"
+    ],
+    "status": "confirmed goal; priorities proposed",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-014",
+    "title": "Complete artifact accounting",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Publish stripped/unstripped/transfer/full installed bytes, static/dynamic/host dependencies, features and source/tool hashes.",
+    "dependencies": [
+      "REQ-020"
+    ],
+    "findings": [
+      "PRO-021",
+      "PRO-040",
+      "CON-019",
+      "CON-031",
+      "CON-037"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-015",
+    "title": "DefraDB equivalence and improvement",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0 ultimate",
+    "acceptance": "Pinned feature-equivalent Go/Rust/candidate suites pass; target >=20% full-footprint reduction and <=5% throughput regression at matched safety.",
+    "dependencies": [
+      "REQ-001",
+      "REQ-007",
+      "REQ-009",
+      "REQ-011",
+      "REQ-012",
+      "REQ-014",
+      "REQ-021"
+    ],
+    "findings": [
+      "PRO-038",
+      "PRO-046",
+      "CON-034",
+      "CON-040"
+    ],
+    "status": "confirmed ultimate goal; thresholds provisional",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-016",
+    "title": "Research provenance and coverage",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "100 numbered dossiers, exactly two canonical catalogues, all findings traced to sources/dispositions/requirements; gaps explicit.",
+    "dependencies": [],
+    "findings": [
+      "PRO-007",
+      "CON-023"
+    ],
+    "status": "confirmed deliverable",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-017",
+    "title": "Explicit trust boundary",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Safe code has no unchecked pointer/resource escape; unsafe/FFI contracts inventoried and independently fuzzed/reviewed.",
+    "dependencies": [
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-037",
+      "CON-002",
+      "CON-004",
+      "CON-042",
+      "CON-043"
+    ],
+    "status": "confirmed goal; soundness unproven",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-018",
+    "title": "Stable static semantics",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Primitive/union/generic/effect rules checked; identical overflow, bounds and evaluation semantics across profiles.",
+    "dependencies": [],
+    "findings": [
+      "PRO-003",
+      "PRO-012",
+      "PRO-017",
+      "PRO-027",
+      "PRO-035",
+      "CON-006",
+      "CON-018",
+      "CON-024",
+      "CON-032"
+    ],
+    "status": "confirmed goal; specific rules proposed",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-019",
+    "title": "Agent/editor interfaces",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "JSON diagnostics with spans/symbols; API summaries; revision-checked edits reject stale input; context cost recorded.",
+    "dependencies": [
+      "REQ-004",
+      "REQ-018"
+    ],
+    "findings": [
+      "PRO-043",
+      "PRO-047",
+      "CON-026",
+      "CON-044"
+    ],
+    "status": "proposed mechanisms for confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-020",
+    "title": "Reproducible builds and experiments",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Locks, source/toolchain/host hashes and exact commands reconstruct artifacts; disclose nondeterminism and unobservable billed usage.",
+    "dependencies": [],
+    "findings": [
+      "PRO-018",
+      "PRO-038",
+      "CON-003",
+      "CON-011"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-021",
+    "title": "Runtime and memory evaluation",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "Report repeated useful-work throughput, p50/p95 startup/latency and peak memory on equivalent workloads; no empty-program-only claim.",
+    "dependencies": [
+      "REQ-001",
+      "REQ-014"
+    ],
+    "findings": [
+      "PRO-004",
+      "PRO-040",
+      "PRO-042",
+      "CON-036",
+      "CON-037",
+      "CON-041"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-022",
+    "title": "Local readable specification",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P0",
+    "acceptance": "Local browser serves all dossiers/spec/matrices with search, usable navigation, light/dark, keyboard/mobile support, no remote runtime dependency.",
+    "dependencies": [
+      "REQ-016"
+    ],
+    "findings": [
+      "PRO-047",
+      "CON-044"
+    ],
+    "status": "confirmed deliverable",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-023",
+    "title": "Time to useful feedback",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "Measure check, emit, link, run, trace and next-edit latency independently; bounded redacted output; no release-only semantic changes.",
+    "dependencies": [
+      "REQ-004",
+      "REQ-006",
+      "REQ-019"
+    ],
+    "findings": [
+      "PRO-047",
+      "CON-024"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  },
+  {
+    "id": "REQ-024",
+    "title": "Surface and bloat control",
+    "rationale": "The brief prioritizes correct maintainable software, measured cost, safe resources and portable deployment.",
+    "priority": "P1",
+    "acceptance": "Every feature assigned to core/library/package/compiler/tool/UI with runtime, maintenance and context cost; deferred features are not advertised as available.",
+    "dependencies": [
+      "REQ-016"
+    ],
+    "findings": [
+      "PRO-039",
+      "CON-007",
+      "CON-014",
+      "CON-023"
+    ],
+    "status": "confirmed goal",
+    "validation": "Independent fixtures, negative corpus, and protocols in 11-evaluation.md",
+    "evidence": "100-language dossiers and catalogue links; measured subset only in results/",
+    "implementation": "research/prototype or unrun; see results"
+  }
+]

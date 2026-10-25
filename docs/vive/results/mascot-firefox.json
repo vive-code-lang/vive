@@ -1,0 +1,83 @@
+{
+  "engine": "firefox",
+  "version": "151.0",
+  "concepts": 14,
+  "transparentOriginals": 14,
+  "allPalettesAndCompare": "passed",
+  "favoritesPersistence": "passed",
+  "matrix": [
+    {
+      "label": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 702
+    },
+    {
+      "label": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 702
+    },
+    {
+      "label": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 682
+    },
+    {
+      "label": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 1133.0833740234375
+    },
+    {
+      "label": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 1087.9666748046875
+    },
+    {
+      "label": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scroll": 1440,
+      "heroBottom": 702
+    },
+    {
+      "label": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scroll": 1280,
+      "heroBottom": 702
+    },
+    {
+      "label": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scroll": 768,
+      "heroBottom": 682
+    },
+    {
+      "label": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scroll": 375,
+      "heroBottom": 1133.0833740234375
+    },
+    {
+      "label": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scroll": 320,
+      "heroBottom": 1087.9666748046875
+    }
+  ],
+  "download": "passed",
+  "staticConcepts": "passed",
+  "errors": []
+}

@@ -1,0 +1,29 @@
+{
+  "scope": "Arithmetic subset only",
+  "profiles": [
+    {
+      "profile": "dev",
+      "valid_multiplications": 147,
+      "native_overflow_traps": 4,
+      "wasm_overflow_traps": 4,
+      "export_filter_passed": true
+    },
+    {
+      "profile": "size",
+      "valid_multiplications": 147,
+      "native_overflow_traps": 4,
+      "wasm_overflow_traps": 4,
+      "export_filter_passed": true
+    },
+    {
+      "profile": "speed",
+      "valid_multiplications": 147,
+      "native_overflow_traps": 4,
+      "wasm_overflow_traps": 4,
+      "export_filter_passed": true
+    }
+  ],
+  "unwind_omission_explicit": true,
+  "unknown_export_rejected": true,
+  "source_sha256": "7f629090e377efe2e344a30b089e50ed0190e73061688aee10bb1536d68d2e43"
+}

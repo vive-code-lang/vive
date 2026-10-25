@@ -1,0 +1,136 @@
+{
+  "name": "Vive",
+  "round": 1,
+  "concept_count": 14,
+  "selection": "awaiting owner choice",
+  "generation": "built-in image generation; exact prompts in prompts.json",
+  "originals_unmodified": true,
+  "files": [
+    {
+      "id": "01-nori",
+      "path": "originals/01-nori.png",
+      "bytes": 955025,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "76011df08014e3256878a399494dd40c13f207e65a9560aed8dcb981a834e097"
+    },
+    {
+      "id": "02-momo",
+      "path": "originals/02-momo.png",
+      "bytes": 1222268,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "4d8507c1821383b8104d93225ca90a8495c4f6843b64b3d1211a2d5b52d13684"
+    },
+    {
+      "id": "03-yuzu",
+      "path": "originals/03-yuzu.png",
+      "bytes": 890634,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "5d8182292c4718f1c506f54954a61b865d0e825a0f79db08eb6b3f7e818550a7"
+    },
+    {
+      "id": "04-pip",
+      "path": "originals/04-pip.png",
+      "bytes": 984869,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "b0850ab65e6891754eddb5707e652eb19a87bc9e8b2e7fb3acbb44fd6f623a41"
+    },
+    {
+      "id": "05-pogo",
+      "path": "originals/05-pogo.png",
+      "bytes": 1028120,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "8f6b22ef483a3345cf97584061917d4a5ec4726cf468160b1ae3a10ef4bf971e"
+    },
+    {
+      "id": "06-boba",
+      "path": "originals/06-boba.png",
+      "bytes": 897325,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "11173314cf6258a71689a59ef42f414f4704d9ff96e3dfdbb4e691be067ffddd"
+    },
+    {
+      "id": "07-fable",
+      "path": "originals/07-fable.png",
+      "bytes": 1001906,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "af17f36e5e50c07083979b1bd40f45aa84698e4fcad354aded5503ba410ae86d"
+    },
+    {
+      "id": "08-clover",
+      "path": "originals/08-clover.png",
+      "bytes": 797244,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "5e06c2657a1d5a147cea782c49ba4244f7766c8f43f0e21ea9b5e316fd9bd658"
+    },
+    {
+      "id": "09-lumi",
+      "path": "originals/09-lumi.png",
+      "bytes": 1152929,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "0c4fd6b6095a667fb59ac87d095053be82aa99fd39d7868ebd98498829b3b8a6"
+    },
+    {
+      "id": "10-ruru",
+      "path": "originals/10-ruru.png",
+      "bytes": 823002,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "551f4837eeacc3ae0d445a6e3ca1ab0bac627d63c6c0d331a5ac1798e497fd9a"
+    },
+    {
+      "id": "11-pebble",
+      "path": "originals/11-pebble.png",
+      "bytes": 920583,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "63e13f965bdf7907466bedae6f6aa7e6524d2a7df7a8d44165cf4e3cf9bccce7"
+    },
+    {
+      "id": "12-pippa",
+      "path": "originals/12-pippa.png",
+      "bytes": 1098235,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "384720d0487cb4ecb2c2cdf28eb60e810eaf6e41d2b7f3f99f9b5e54a469af66"
+    },
+    {
+      "id": "13-jive",
+      "path": "originals/13-jive.png",
+      "bytes": 838408,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "90b3ecbbbcd5b6e36a9f293eabc7ae8cb4b9d2c8f70530e319a8a84185bae27e"
+    },
+    {
+      "id": "14-tempo",
+      "path": "originals/14-tempo.png",
+      "bytes": 1071791,
+      "width": 1254,
+      "height": 1254,
+      "alpha": true,
+      "sha256": "37b2cc3f378e16e84a88817578707f7b20b0a89d6fbe253d11fb81faf47a5534"
+    }
+  ]
+}

@@ -1,0 +1,1316 @@
+{
+  "scope": "Int64 counter operand primitive only; no state/delivery/storage/CRDT integration",
+  "recorded_at": "2026-10-25T05:42:47.037968+00:00",
+  "source_sha256": "0665e656de9a53f4fd87a386513a6d024657a81244b82b3596a07bbd6e031bbd",
+  "pinned_source_evidence": [
+    {
+      "path": ".research-cache/defradb-rust-baseline/crates/document/src/stored.rs",
+      "sha256": "4c096d10eafe10e31db004e4e65a179e04c3b3fc2bf07b492c32899a2581e628"
+    },
+    {
+      "path": ".research-cache/defradb-rust-baseline/crates/storage/src/backends/regolith/merge/mod.rs",
+      "sha256": "48f75b7f3704accf95cc1f0c28933a0831acc47cbc363e74630ca74ce594440b"
+    },
+    {
+      "path": ".research-cache/defradb-go-baseline/internal/core/crdt/counter.go",
+      "sha256": "e7bd50581730ffc8fb0d7d7597119327b655722bf0a1e75dd0add9c8bfb05084"
+    }
+  ],
+  "go_oracle": {
+    "command": [
+      "go",
+      "run",
+      "$VIVE_ROOT/experiments/out/defra-counter/oracle.go"
+    ],
+    "toolchain": "go1.26.10",
+    "source_sha256": "adcedd396860fc5eb3afd15bc5cba172ccc25f8770637a04153478205cca1495",
+    "cases": 2169
+  },
+  "rust_reference": {
+    "command": [
+      "rustc",
+      "+1.98.0",
+      "--edition=2021",
+      "--crate-type=cdylib",
+      "-C",
+      "linker=clang",
+      "-C",
+      "opt-level=3",
+      "-C",
+      "lto=fat",
+      "-C",
+      "codegen-units=1",
+      "-C",
+      "overflow-checks=on",
+      "-C",
+      "panic=abort",
+      "-C",
+      "strip=symbols",
+      "-C",
+      "force-unwind-tables=yes",
+      "-C",
+      "link-arg=-nostdlib",
+      "-C",
+      "link-arg=-Wl,--gc-sections",
+      "-C",
+      "link-arg=-Wl,--build-id=none",
+      "-C",
+      "link-arg=-Wl,-z,relro,-z,now",
+      "-C",
+      "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+      "$VIVE_ROOT/experiments/out/defra-counter/reference.rs",
+      "-o",
+      "$VIVE_ROOT/experiments/out/defra-counter/rust-reference.so"
+    ],
+    "source_sha256": "97de9af966a554232f7c1d604780d57b7d32eb7ec67625b5d60b4a0746e7cdb6",
+    "elf": {
+      "file_bytes": 1784,
+      "executable_section_bytes": 5,
+      "file_padding_bytes": 23,
+      "elf_and_section_table_bytes": 1216,
+      "sections": [
+        {
+          "name": ".dynsym",
+          "bytes": 48,
+          "memory_bytes": 48,
+          "flags": 2,
+          "address": 512,
+          "offset": 512
+        },
+        {
+          "name": ".gnu.hash",
+          "bytes": 32,
+          "memory_bytes": 32,
+          "flags": 2,
+          "address": 560,
+          "offset": 560
+        },
+        {
+          "name": ".dynstr",
+          "bytes": 21,
+          "memory_bytes": 21,
+          "flags": 2,
+          "address": 592,
+          "offset": 592
+        },
+        {
+          "name": ".eh_frame_hdr",
+          "bytes": 20,
+          "memory_bytes": 20,
+          "flags": 2,
+          "address": 616,
+          "offset": 616
+        },
+        {
+          "name": ".eh_frame",
+          "bytes": 52,
+          "memory_bytes": 52,
+          "flags": 2,
+          "address": 640,
+          "offset": 640
+        },
+        {
+          "name": ".text",
+          "bytes": 5,
+          "memory_bytes": 5,
+          "flags": 6,
+          "address": 4800,
+          "offset": 704
+        },
+        {
+          "name": ".dynamic",
+          "bytes": 128,
+          "memory_bytes": 128,
+          "flags": 3,
+          "address": 8904,
+          "offset": 712
+        },
+        {
+          "name": ".relro_padding",
+          "bytes": 0,
+          "memory_bytes": 3256,
+          "flags": 3,
+          "address": 9032,
+          "offset": 840
+        },
+        {
+          "name": ".comment",
+          "bytes": 139,
+          "memory_bytes": 139,
+          "flags": 48,
+          "address": 0,
+          "offset": 840
+        },
+        {
+          "name": ".shstrtab",
+          "bytes": 100,
+          "memory_bytes": 100,
+          "flags": 0,
+          "address": 0,
+          "offset": 979
+        }
+      ],
+      "exports": [
+        "merge_int64_operand"
+      ],
+      "needed": [],
+      "segments": [
+        {
+          "kind": 6,
+          "flags": 4,
+          "file_offset": 64,
+          "address": 64,
+          "file_bytes": 448,
+          "memory_bytes": 448,
+          "alignment": 8
+        },
+        {
+          "kind": 1,
+          "flags": 4,
+          "file_offset": 0,
+          "address": 0,
+          "file_bytes": 692,
+          "memory_bytes": 692,
+          "alignment": 4096
+        },
+        {
+          "kind": 1,
+          "flags": 5,
+          "file_offset": 704,
+          "address": 4800,
+          "file_bytes": 5,
+          "memory_bytes": 5,
+          "alignment": 4096
+        },
+        {
+          "kind": 1,
+          "flags": 6,
+          "file_offset": 712,
+          "address": 8904,
+          "file_bytes": 128,
+          "memory_bytes": 3384,
+          "alignment": 4096
+        },
+        {
+          "kind": 2,
+          "flags": 6,
+          "file_offset": 712,
+          "address": 8904,
+          "file_bytes": 128,
+          "memory_bytes": 128,
+          "alignment": 8
+        },
+        {
+          "kind": 1685382482,
+          "flags": 4,
+          "file_offset": 712,
+          "address": 8904,
+          "file_bytes": 128,
+          "memory_bytes": 3384,
+          "alignment": 1
+        },
+        {
+          "kind": 1685382480,
+          "flags": 4,
+          "file_offset": 616,
+          "address": 616,
+          "file_bytes": 20,
+          "memory_bytes": 20,
+          "alignment": 4
+        },
+        {
+          "kind": 1685382481,
+          "flags": 6,
+          "file_offset": 0,
+          "address": 0,
+          "file_bytes": 0,
+          "memory_bytes": 0,
+          "alignment": 0
+        }
+      ],
+      "writable_executable_load": false,
+      "executable_stack": false,
+      "relro": true,
+      "sha256": "00c001f7758d21f62174c9f023ce6b29a5f1cde620a2f70b9668990054407ce5"
+    },
+    "cases": 2169
+  },
+  "artifacts": [
+    {
+      "profile": "dev",
+      "native": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/dev.so",
+        "bytes": 4392,
+        "target": "native",
+        "profile": "dev",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-O0",
+          "-g",
+          "-fvisibility=hidden",
+          "-shared",
+          "-fPIC",
+          "-nostdlib",
+          "-Wl,--gc-sections",
+          "-Wl,--build-id=none",
+          "-Wl,-z,relro,-z,now",
+          "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+          "-funwind-tables",
+          "-fasynchronous-unwind-tables",
+          "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/dev.so"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-O0",
+            "bytes": 4392,
+            "seconds": 0.06258878199150786,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-O0",
+              "-g",
+              "-fvisibility=hidden",
+              "-shared",
+              "-fPIC",
+              "-nostdlib",
+              "-Wl,--gc-sections",
+              "-Wl,--build-id=none",
+              "-Wl,-z,relro,-z,now",
+              "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+              "-funwind-tables",
+              "-fasynchronous-unwind-tables",
+              "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/dev.so"
+            ]
+          }
+        ],
+        "selection": "fixed optimization level",
+        "unwind_tables": "keep",
+        "linker_policy": "lld"
+      },
+      "wasm": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/dev.wasm",
+        "bytes": 1349,
+        "target": "wasm",
+        "profile": "dev",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-O0",
+          "-g",
+          "-fvisibility=hidden",
+          "--target=wasm32",
+          "-nostdlib",
+          "-Wl,--no-entry",
+          "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+          "-Wl,--export=bl_fn_merge_int64_operand",
+          "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/dev.wasm"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-O0",
+            "bytes": 1349,
+            "seconds": 0.08040979300858453,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-O0",
+              "-g",
+              "-fvisibility=hidden",
+              "--target=wasm32",
+              "-nostdlib",
+              "-Wl,--no-entry",
+              "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+              "-Wl,--export=bl_fn_merge_int64_operand",
+              "$VIVE_ROOT/experiments/out/defra-counter/dev.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/dev.wasm"
+            ]
+          }
+        ],
+        "selection": "fixed optimization level",
+        "unwind_tables": "not-applicable",
+        "linker_policy": "wasm"
+      },
+      "elf": {
+        "file_bytes": 4392,
+        "executable_section_bytes": 193,
+        "file_padding_bytes": 38,
+        "elf_and_section_table_bytes": 2048,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 44,
+            "memory_bytes": 44,
+            "flags": 2,
+            "address": 616,
+            "offset": 616
+          },
+          {
+            "name": ".rela.plt",
+            "bytes": 24,
+            "memory_bytes": 24,
+            "flags": 66,
+            "address": 664,
+            "offset": 664
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 688,
+            "offset": 688
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 2,
+            "address": 720,
+            "offset": 720
+          },
+          {
+            "name": ".text",
+            "bytes": 161,
+            "memory_bytes": 161,
+            "flags": 6,
+            "address": 4928,
+            "offset": 832
+          },
+          {
+            "name": ".plt",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 6,
+            "address": 5104,
+            "offset": 1008
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 192,
+            "memory_bytes": 192,
+            "flags": 3,
+            "address": 9232,
+            "offset": 1040
+          },
+          {
+            "name": ".got.plt",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 3,
+            "address": 9424,
+            "offset": 1232
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 2832,
+            "flags": 3,
+            "address": 9456,
+            "offset": 1264
+          },
+          {
+            "name": ".debug_abbrev",
+            "bytes": 133,
+            "memory_bytes": 133,
+            "flags": 0,
+            "address": 0,
+            "offset": 1264
+          },
+          {
+            "name": ".debug_info",
+            "bytes": 187,
+            "memory_bytes": 187,
+            "flags": 0,
+            "address": 0,
+            "offset": 1397
+          },
+          {
+            "name": ".debug_rnglists",
+            "bytes": 23,
+            "memory_bytes": 23,
+            "flags": 0,
+            "address": 0,
+            "offset": 1584
+          },
+          {
+            "name": ".debug_str_offsets",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 0,
+            "address": 0,
+            "offset": 1607
+          },
+          {
+            "name": ".debug_str",
+            "bytes": 237,
+            "memory_bytes": 237,
+            "flags": 48,
+            "address": 0,
+            "offset": 1679
+          },
+          {
+            "name": ".debug_addr",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 0,
+            "address": 0,
+            "offset": 1916
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 1948
+          },
+          {
+            "name": ".debug_line",
+            "bytes": 200,
+            "memory_bytes": 200,
+            "flags": 0,
+            "address": 0,
+            "offset": 2064
+          },
+          {
+            "name": ".debug_line_str",
+            "bytes": 118,
+            "memory_bytes": 118,
+            "flags": 48,
+            "address": 0,
+            "offset": 2264
+          },
+          {
+            "name": ".symtab",
+            "bytes": 144,
+            "memory_bytes": 144,
+            "flags": 0,
+            "address": 0,
+            "offset": 2384
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 252,
+            "memory_bytes": 252,
+            "flags": 0,
+            "address": 0,
+            "offset": 2528
+          },
+          {
+            "name": ".strtab",
+            "bytes": 75,
+            "memory_bytes": 75,
+            "flags": 0,
+            "address": 0,
+            "offset": 2780
+          }
+        ],
+        "exports": [
+          "bl_fn_merge_int64_operand"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 820,
+            "memory_bytes": 820,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 832,
+            "address": 4928,
+            "file_bytes": 208,
+            "memory_bytes": 208,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 1040,
+            "address": 9232,
+            "file_bytes": 224,
+            "memory_bytes": 3056,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 1040,
+            "address": 9232,
+            "file_bytes": 192,
+            "memory_bytes": 192,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 1040,
+            "address": 9232,
+            "file_bytes": 224,
+            "memory_bytes": 3056,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 688,
+            "address": 688,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "80d46e1b2a74fc785b03f864a20b7e6e90bb90ccb0d36287d3386eb62a63f252"
+      },
+      "pairs_per_target": 2169,
+      "algebra_triples": 512
+    },
+    {
+      "profile": "size",
+      "native": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/size.so",
+        "bytes": 1752,
+        "target": "native",
+        "profile": "size",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-Os",
+          "-Wl,--strip-all",
+          "-fvisibility=hidden",
+          "-shared",
+          "-fPIC",
+          "-nostdlib",
+          "-Wl,--gc-sections",
+          "-Wl,--build-id=none",
+          "-Wl,-z,relro,-z,now",
+          "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+          "-funwind-tables",
+          "-fasynchronous-unwind-tables",
+          "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/size.opts.so"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-O3",
+            "bytes": 1760,
+            "seconds": 0.06991051399381831,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-O3",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "-shared",
+              "-fPIC",
+              "-nostdlib",
+              "-Wl,--gc-sections",
+              "-Wl,--build-id=none",
+              "-Wl,-z,relro,-z,now",
+              "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+              "-funwind-tables",
+              "-fasynchronous-unwind-tables",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.opt3.so"
+            ]
+          },
+          {
+            "optimization": "-Os",
+            "bytes": 1752,
+            "seconds": 0.07343373500043526,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-Os",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "-shared",
+              "-fPIC",
+              "-nostdlib",
+              "-Wl,--gc-sections",
+              "-Wl,--build-id=none",
+              "-Wl,-z,relro,-z,now",
+              "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+              "-funwind-tables",
+              "-fasynchronous-unwind-tables",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.opts.so"
+            ]
+          },
+          {
+            "optimization": "-Oz",
+            "bytes": 1752,
+            "seconds": 0.05649781401734799,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-Oz",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "-shared",
+              "-fPIC",
+              "-nostdlib",
+              "-Wl,--gc-sections",
+              "-Wl,--build-id=none",
+              "-Wl,-z,relro,-z,now",
+              "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+              "-funwind-tables",
+              "-fasynchronous-unwind-tables",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.optz.so"
+            ]
+          }
+        ],
+        "selection": "smallest linked bytes; equal-size preference O3, Os, Oz",
+        "unwind_tables": "keep",
+        "linker_policy": "lld"
+      },
+      "wasm": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/size.wasm",
+        "bytes": 87,
+        "target": "wasm",
+        "profile": "size",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-Oz",
+          "-Wl,--strip-all",
+          "-fvisibility=hidden",
+          "--target=wasm32",
+          "-nostdlib",
+          "-Wl,--no-entry",
+          "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+          "-Wl,--export=bl_fn_merge_int64_operand",
+          "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/size.wasm"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-Oz",
+            "bytes": 87,
+            "seconds": 0.07316301402170211,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-Oz",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "--target=wasm32",
+              "-nostdlib",
+              "-Wl,--no-entry",
+              "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+              "-Wl,--export=bl_fn_merge_int64_operand",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/size.wasm"
+            ]
+          }
+        ],
+        "selection": "fixed optimization level",
+        "unwind_tables": "not-applicable",
+        "linker_policy": "wasm"
+      },
+      "elf": {
+        "file_bytes": 1752,
+        "executable_section_bytes": 5,
+        "file_padding_bytes": 8,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 48,
+            "memory_bytes": 48,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 2,
+            "address": 560,
+            "offset": 560
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 592,
+            "offset": 592
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 20,
+            "memory_bytes": 20,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 52,
+            "memory_bytes": 52,
+            "flags": 2,
+            "address": 640,
+            "offset": 640
+          },
+          {
+            "name": ".text",
+            "bytes": 5,
+            "memory_bytes": 5,
+            "flags": 6,
+            "address": 4788,
+            "offset": 692
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8896,
+            "offset": 704
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3264,
+            "flags": 3,
+            "address": 9024,
+            "offset": 832
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 832
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 948
+          }
+        ],
+        "exports": [
+          "bl_fn_merge_int64_operand"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 692,
+            "memory_bytes": 692,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 692,
+            "address": 4788,
+            "file_bytes": 5,
+            "memory_bytes": 5,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 704,
+            "address": 8896,
+            "file_bytes": 128,
+            "memory_bytes": 3392,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 704,
+            "address": 8896,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 704,
+            "address": 8896,
+            "file_bytes": 128,
+            "memory_bytes": 3392,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 620,
+            "address": 620,
+            "file_bytes": 20,
+            "memory_bytes": 20,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "0c95779e34410805c63acd2ab933e69913814e1a542b78cba1cfc2aaf728129e"
+      },
+      "pairs_per_target": 2169,
+      "algebra_triples": 512
+    },
+    {
+      "profile": "speed",
+      "native": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/speed.so",
+        "bytes": 1760,
+        "target": "native",
+        "profile": "speed",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-O3",
+          "-Wl,--strip-all",
+          "-fvisibility=hidden",
+          "-shared",
+          "-fPIC",
+          "-nostdlib",
+          "-Wl,--gc-sections",
+          "-Wl,--build-id=none",
+          "-Wl,-z,relro,-z,now",
+          "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+          "-funwind-tables",
+          "-fasynchronous-unwind-tables",
+          "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/speed.so"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-O3",
+            "bytes": 1760,
+            "seconds": 0.04832041799090803,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-O3",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "-shared",
+              "-fPIC",
+              "-nostdlib",
+              "-Wl,--gc-sections",
+              "-Wl,--build-id=none",
+              "-Wl,-z,relro,-z,now",
+              "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+              "-funwind-tables",
+              "-fasynchronous-unwind-tables",
+              "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/speed.so"
+            ]
+          }
+        ],
+        "selection": "fixed optimization level",
+        "unwind_tables": "keep",
+        "linker_policy": "lld"
+      },
+      "wasm": {
+        "artifact": "$VIVE_ROOT/experiments/out/defra-counter/speed.wasm",
+        "bytes": 87,
+        "target": "wasm",
+        "profile": "speed",
+        "command": [
+          "/usr/sbin/clang",
+          "-std=gnu11",
+          "-fno-strict-aliasing",
+          "-fno-fast-math",
+          "-ffunction-sections",
+          "-fdata-sections",
+          "-O3",
+          "-Wl,--strip-all",
+          "-fvisibility=hidden",
+          "--target=wasm32",
+          "-nostdlib",
+          "-Wl,--no-entry",
+          "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+          "-Wl,--export=bl_fn_merge_int64_operand",
+          "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+          "-o",
+          "$VIVE_ROOT/experiments/out/defra-counter/speed.wasm"
+        ],
+        "implementation": "arithmetic-feasibility-subset-v2",
+        "generated_c": "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+        "exports": [
+          "merge_int64_operand"
+        ],
+        "backend_attempts": [
+          {
+            "optimization": "-O3",
+            "bytes": 87,
+            "seconds": 0.07741800602525473,
+            "command": [
+              "/usr/sbin/clang",
+              "-std=gnu11",
+              "-fno-strict-aliasing",
+              "-fno-fast-math",
+              "-ffunction-sections",
+              "-fdata-sections",
+              "-O3",
+              "-Wl,--strip-all",
+              "-fvisibility=hidden",
+              "--target=wasm32",
+              "-nostdlib",
+              "-Wl,--no-entry",
+              "-fuse-ld=$VIVE_ROOT/experiments/out/defra-counter/toolchain/wasm-ld",
+              "-Wl,--export=bl_fn_merge_int64_operand",
+              "$VIVE_ROOT/experiments/out/defra-counter/speed.c",
+              "-o",
+              "$VIVE_ROOT/experiments/out/defra-counter/speed.wasm"
+            ]
+          }
+        ],
+        "selection": "fixed optimization level",
+        "unwind_tables": "not-applicable",
+        "linker_policy": "wasm"
+      },
+      "elf": {
+        "file_bytes": 1760,
+        "executable_section_bytes": 5,
+        "file_padding_bytes": 16,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 48,
+            "memory_bytes": 48,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 2,
+            "address": 560,
+            "offset": 560
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 592,
+            "offset": 592
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 20,
+            "memory_bytes": 20,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 52,
+            "memory_bytes": 52,
+            "flags": 2,
+            "address": 640,
+            "offset": 640
+          },
+          {
+            "name": ".text",
+            "bytes": 5,
+            "memory_bytes": 5,
+            "flags": 6,
+            "address": 4800,
+            "offset": 704
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8904,
+            "offset": 712
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3256,
+            "flags": 3,
+            "address": 9032,
+            "offset": 840
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 840
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 956
+          }
+        ],
+        "exports": [
+          "bl_fn_merge_int64_operand"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 692,
+            "memory_bytes": 692,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 704,
+            "address": 4800,
+            "file_bytes": 5,
+            "memory_bytes": 5,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 712,
+            "address": 8904,
+            "file_bytes": 128,
+            "memory_bytes": 3384,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 712,
+            "address": 8904,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 712,
+            "address": 8904,
+            "file_bytes": 128,
+            "memory_bytes": 3384,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 620,
+            "address": 620,
+            "file_bytes": 20,
+            "memory_bytes": 20,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "b8caee2c7c61761e2f707e784de054a1560e7b66eb7026ad82833bcdb0caa65b"
+      },
+      "pairs_per_target": 2169,
+      "algebra_triples": 512
+    }
+  ],
+  "rejected_intrinsic_uses": [
+    "E0102",
+    "E0106",
+    "E0104"
+  ],
+  "result_sha256": "fa69b21b604deb455f5d375671525bc337f5b22db1527e1996e1156127076f6e",
+  "semantics": "Explicit wrapping_add is modulo 2^64; ordinary + remains checked in every profile",
+  "limitations": [
+    "Go standard signed-integer addition is the arithmetic oracle, not the complete upstream CRDT test suite",
+    "No delivery deduplication, delta decoding, document validation, persistence or Float32/Float64 merge is implemented",
+    "Algebra sampling is not a proof; primitive wrapping addition is not an idempotent merge by itself",
+    "No full-database parity or deployment/throughput improvement is inferred from kernel file sizes"
+  ]
+}

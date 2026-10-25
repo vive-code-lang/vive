@@ -1,0 +1,14 @@
+.research-cache/
+__pycache__/
+node_modules/
+site/
+experiments/out/
+playwright-report/
+.venv/
+docs/vive/results/screenshots/
+assets/**/*.zip
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

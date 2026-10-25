@@ -1,0 +1,65 @@
+{
+  "scope": "Manual design judgment plus measured browser and static checks; no complete WCAG certification",
+  "design_direction": "Field Notes; provisional working identity",
+  "technical_scores_0_to_4_subjective": {
+    "accessibility": 3,
+    "performance": 3,
+    "theming": 4,
+    "responsive_layout": 4,
+    "anti_patterns": 4
+  },
+  "ux_scores_0_to_4_subjective": {
+    "hierarchy": 4,
+    "information_architecture": 3.5,
+    "emotional_tone": 3.5,
+    "cognitive_load": 3.5
+  },
+  "evidence": {
+    "chromium": "All 119 documentation pages opened; 32 page/theme/viewport captures; actual Wasm/search/menu/reduced-motion checks passed",
+    "firefox": "390px dark mobile workbench, search and docs navigation passed",
+    "webkit": "Unrun: missing libicudata.so.74 on host",
+    "chrome_devtools_mcp": "Unavailable; used real Playwright-driven browsers",
+    "links_and_contrast": "See site-integrity.json; selected text contrasts exceed 4.5:1",
+    "framework_version": "Playwright 1.64.0-alpha-1790635538000; cached engine paths explicitly selected"
+  },
+  "issues": [
+    {
+      "severity": "P2",
+      "item": "Safari/WebKit rendering remains unverified until its host libraries are available"
+    },
+    {
+      "severity": "P2",
+      "item": "Assistive-technology and complete automated accessibility auditing remain unrun"
+    },
+    {
+      "severity": "P3",
+      "item": "Long source tables need intentional horizontal scrolling on small screens"
+    }
+  ],
+  "fixed_findings": [
+    "Long provenance hash caused mobile overflow; inline code and prose now wrap",
+    "Hero workbench fits a 1280x720 laptop",
+    "Font files are self-hosted, compressed WOFF2 with OFL licenses",
+    "Screenshots wait for entrance animations to finish",
+    "Mobile reading navigation preserves all content"
+  ],
+  "asset_inventory": [
+    "logo.svg",
+    "animated-mark.svg",
+    "hero.svg",
+    "readme-hero.png",
+    "github-preview.png",
+    "share.png",
+    "apple-touch-icon.png",
+    "logo-light@1x.png",
+    "logo-light@2x.png",
+    "logo-light@3x.png",
+    "logo-dark@1x.png",
+    "logo-dark@2x.png",
+    "logo-dark@3x.png",
+    "atlas-preview.png",
+    "atlas-preview-dark.png",
+    "fonts/manifest.json"
+  ],
+  "limitations": "No previous UI existed for before/after comparison. This is a docs/README identity, not final naming or a social-media campaign."
+}

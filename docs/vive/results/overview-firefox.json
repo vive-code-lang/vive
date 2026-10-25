@@ -1,0 +1,82 @@
+{
+  "engine": "firefox",
+  "version": "151.0",
+  "scope": "Overview: actual result values, filtering, keyboard activation, real Wasm, both themes, no-JS content, local-only requests",
+  "matrix": [
+    {
+      "viewport": "desktop",
+      "theme": "light",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "summaryBottom": 739.9666748046875
+    },
+    {
+      "viewport": "laptop",
+      "theme": "light",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "summaryBottom": 669.7166748046875
+    },
+    {
+      "viewport": "tablet",
+      "theme": "light",
+      "width": 768,
+      "scrollWidth": 768,
+      "summaryBottom": 674.9000244140625
+    },
+    {
+      "viewport": "mobile",
+      "theme": "light",
+      "width": 375,
+      "scrollWidth": 375,
+      "summaryBottom": 1146.5333251953125
+    },
+    {
+      "viewport": "small-mobile",
+      "theme": "light",
+      "width": 320,
+      "scrollWidth": 320,
+      "summaryBottom": 1249.183349609375
+    },
+    {
+      "viewport": "desktop",
+      "theme": "dark",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "summaryBottom": 739.9666748046875
+    },
+    {
+      "viewport": "laptop",
+      "theme": "dark",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "summaryBottom": 669.7166748046875
+    },
+    {
+      "viewport": "tablet",
+      "theme": "dark",
+      "width": 768,
+      "scrollWidth": 768,
+      "summaryBottom": 674.9000244140625
+    },
+    {
+      "viewport": "mobile",
+      "theme": "dark",
+      "width": 375,
+      "scrollWidth": 375,
+      "summaryBottom": 1146.5333251953125
+    },
+    {
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "width": 320,
+      "scrollWidth": 320,
+      "summaryBottom": 1249.183349609375
+    }
+  ],
+  "errors": [],
+  "requestOrigins": [
+    "http://127.0.0.1:8787"
+  ],
+  "recordedAt": "2026-10-25T02:57:26.098Z"
+}

@@ -1,0 +1,410 @@
+{
+  "url": "https://www.bairesdev.com/blog/top-programming-languages/",
+  "title": "The 100 Top Programming Languages in 2025",
+  "access_date": "2026-10-24",
+  "stated_update": "June 2nd 2026",
+  "retrieval": "web tool rendered page; direct HTTP returned 403",
+  "coverage": "100 numbered headings extracted, contiguous 1-100. Names preserved; article prose intentionally excluded.",
+  "entries": [
+    {
+      "number": 1,
+      "name": "C"
+    },
+    {
+      "number": 2,
+      "name": "Java"
+    },
+    {
+      "number": 3,
+      "name": "Python"
+    },
+    {
+      "number": 4,
+      "name": "C++"
+    },
+    {
+      "number": 5,
+      "name": "C#"
+    },
+    {
+      "number": 6,
+      "name": "JavaScript"
+    },
+    {
+      "number": 7,
+      "name": "PHP"
+    },
+    {
+      "number": 8,
+      "name": "R"
+    },
+    {
+      "number": 9,
+      "name": "SQL"
+    },
+    {
+      "number": 10,
+      "name": "Go"
+    },
+    {
+      "number": 11,
+      "name": "Swift"
+    },
+    {
+      "number": 12,
+      "name": "Perl"
+    },
+    {
+      "number": 13,
+      "name": "Assembly language"
+    },
+    {
+      "number": 14,
+      "name": "Visual Basic"
+    },
+    {
+      "number": 15,
+      "name": "Ruby"
+    },
+    {
+      "number": 16,
+      "name": "MATLAB"
+    },
+    {
+      "number": 17,
+      "name": "Objective-C"
+    },
+    {
+      "number": 18,
+      "name": "Rust"
+    },
+    {
+      "number": 19,
+      "name": "Delphi/Object Pascal"
+    },
+    {
+      "number": 20,
+      "name": "Classic Visual Basic"
+    },
+    {
+      "number": 21,
+      "name": "SAS"
+    },
+    {
+      "number": 22,
+      "name": "Scratch"
+    },
+    {
+      "number": 23,
+      "name": "D"
+    },
+    {
+      "number": 24,
+      "name": "Dart"
+    },
+    {
+      "number": 25,
+      "name": "PL/SQL"
+    },
+    {
+      "number": 26,
+      "name": "Logo"
+    },
+    {
+      "number": 27,
+      "name": "COBOL"
+    },
+    {
+      "number": 28,
+      "name": "Kotlin"
+    },
+    {
+      "number": 29,
+      "name": "Julia"
+    },
+    {
+      "number": 30,
+      "name": "ABAP"
+    },
+    {
+      "number": 31,
+      "name": "Scala"
+    },
+    {
+      "number": 32,
+      "name": "Transact-SQL"
+    },
+    {
+      "number": 33,
+      "name": "Scheme"
+    },
+    {
+      "number": 34,
+      "name": "Prolog"
+    },
+    {
+      "number": 35,
+      "name": "Ada"
+    },
+    {
+      "number": 36,
+      "name": "Lisp"
+    },
+    {
+      "number": 37,
+      "name": "Apex"
+    },
+    {
+      "number": 38,
+      "name": "Lua"
+    },
+    {
+      "number": 39,
+      "name": "Fortran"
+    },
+    {
+      "number": 40,
+      "name": "Haskell"
+    },
+    {
+      "number": 41,
+      "name": "Hack"
+    },
+    {
+      "number": 42,
+      "name": "VBScript"
+    },
+    {
+      "number": 43,
+      "name": "TypeScript"
+    },
+    {
+      "number": 44,
+      "name": "AWK"
+    },
+    {
+      "number": 45,
+      "name": "ActionScript"
+    },
+    {
+      "number": 46,
+      "name": "Tcl"
+    },
+    {
+      "number": 47,
+      "name": "Smalltalk"
+    },
+    {
+      "number": 48,
+      "name": "(Visual) FoxPro"
+    },
+    {
+      "number": 49,
+      "name": "Solidity"
+    },
+    {
+      "number": 50,
+      "name": "PowerShell"
+    },
+    {
+      "number": 51,
+      "name": "ABC"
+    },
+    {
+      "number": 52,
+      "name": "Algol"
+    },
+    {
+      "number": 53,
+      "name": "APL"
+    },
+    {
+      "number": 54,
+      "name": "Bash"
+    },
+    {
+      "number": 55,
+      "name": "Carbon"
+    },
+    {
+      "number": 56,
+      "name": "CFML"
+    },
+    {
+      "number": 57,
+      "name": "CHILL"
+    },
+    {
+      "number": 58,
+      "name": "CLIPS"
+    },
+    {
+      "number": 59,
+      "name": "Clojure"
+    },
+    {
+      "number": 60,
+      "name": "CLU"
+    },
+    {
+      "number": 61,
+      "name": "Crystal"
+    },
+    {
+      "number": 62,
+      "name": "Curl"
+    },
+    {
+      "number": 63,
+      "name": "DiBOL"
+    },
+    {
+      "number": 64,
+      "name": "Eiffel"
+    },
+    {
+      "number": 65,
+      "name": "Elixir"
+    },
+    {
+      "number": 66,
+      "name": "Elm"
+    },
+    {
+      "number": 67,
+      "name": "Erlang"
+    },
+    {
+      "number": 68,
+      "name": "F#"
+    },
+    {
+      "number": 69,
+      "name": "Forth"
+    },
+    {
+      "number": 70,
+      "name": "GAMS"
+    },
+    {
+      "number": 71,
+      "name": "Groovy"
+    },
+    {
+      "number": 72,
+      "name": "Icon"
+    },
+    {
+      "number": 73,
+      "name": "Inform"
+    },
+    {
+      "number": 74,
+      "name": "Io"
+    },
+    {
+      "number": 75,
+      "name": "J"
+    },
+    {
+      "number": 76,
+      "name": "JScript"
+    },
+    {
+      "number": 77,
+      "name": "LabVIEW"
+    },
+    {
+      "number": 78,
+      "name": "Ladder Logic"
+    },
+    {
+      "number": 79,
+      "name": "ML"
+    },
+    {
+      "number": 80,
+      "name": "Modula-2"
+    },
+    {
+      "number": 81,
+      "name": "Mojo"
+    },
+    {
+      "number": 82,
+      "name": "MQL5"
+    },
+    {
+      "number": 83,
+      "name": "NATURAL"
+    },
+    {
+      "number": 84,
+      "name": "Nim"
+    },
+    {
+      "number": 85,
+      "name": "OCaml"
+    },
+    {
+      "number": 86,
+      "name": "Occam"
+    },
+    {
+      "number": 87,
+      "name": "OpenCL"
+    },
+    {
+      "number": 88,
+      "name": "PL/I"
+    },
+    {
+      "number": 89,
+      "name": "PureScript"
+    },
+    {
+      "number": 90,
+      "name": "Q"
+    },
+    {
+      "number": 91,
+      "name": "Ring"
+    },
+    {
+      "number": 92,
+      "name": "RPG"
+    },
+    {
+      "number": 93,
+      "name": "S"
+    },
+    {
+      "number": 94,
+      "name": "SPARK"
+    },
+    {
+      "number": 95,
+      "name": "Stata"
+    },
+    {
+      "number": 96,
+      "name": "SystemVerilog"
+    },
+    {
+      "number": 97,
+      "name": "VHDL"
+    },
+    {
+      "number": 98,
+      "name": "Wolfram"
+    },
+    {
+      "number": 99,
+      "name": "X++"
+    },
+    {
+      "number": 100,
+      "name": "Zig"
+    }
+  ]
+}

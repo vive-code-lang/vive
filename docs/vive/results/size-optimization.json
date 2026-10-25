@@ -1,0 +1,3819 @@
+{
+  "scope": "Equivalent checked arithmetic shared libraries, not full application footprint",
+  "environment": {
+    "platform": "Linux-6.18.54.1-microsoft-standard-WSL2-x86_64-with-glibc2.40",
+    "cpu_model": "Intel(R) Core(TM) Ultra 9 185H",
+    "logical_cpus": 6,
+    "affinity_cpus": 6,
+    "versions": {
+      "rustc": "rustc 1.87.0 (17067e9ac 2025-05-09)",
+      "clang": "clang version 18.1.8",
+      "node": "v24.21.0",
+      "python3": "Python 3.12.7"
+    }
+  },
+  "pinned_cpu": 3,
+  "artifacts": [
+    {
+      "name": "legacy-c",
+      "language": "c",
+      "opt_level": "z",
+      "linker": "system",
+      "path": "experiments/out/size-optimization/legacy-c.so",
+      "bytes": 13256,
+      "attribution": {
+        "file_bytes": 13256,
+        "executable_section_bytes": 154,
+        "file_padding_bytes": 11038,
+        "elf_and_section_table_bytes": 1344,
+        "sections": [
+          {
+            "name": ".gnu.hash",
+            "bytes": 40,
+            "memory_bytes": 40,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 552,
+            "offset": 552
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 624,
+            "offset": 624
+          },
+          {
+            "name": ".rela.plt",
+            "bytes": 24,
+            "memory_bytes": 24,
+            "flags": 66,
+            "address": 656,
+            "offset": 656
+          },
+          {
+            "name": ".plt",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 6,
+            "address": 4096,
+            "offset": 4096
+          },
+          {
+            "name": ".text",
+            "bytes": 122,
+            "memory_bytes": 122,
+            "flags": 6,
+            "address": 4128,
+            "offset": 4128
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 8192,
+            "offset": 8192
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 124,
+            "memory_bytes": 124,
+            "flags": 2,
+            "address": 8232,
+            "offset": 8232
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 240,
+            "memory_bytes": 240,
+            "flags": 3,
+            "address": 16120,
+            "offset": 12024
+          },
+          {
+            "name": ".got.plt",
+            "bytes": 32,
+            "memory_bytes": 32,
+            "flags": 3,
+            "address": 16360,
+            "offset": 12264
+          },
+          {
+            "name": ".comment",
+            "bytes": 21,
+            "memory_bytes": 21,
+            "flags": 48,
+            "address": 0,
+            "offset": 12296
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 104,
+            "memory_bytes": 104,
+            "flags": 0,
+            "address": 0,
+            "offset": 12317
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 680,
+            "memory_bytes": 680,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 4096,
+            "address": 4096,
+            "file_bytes": 154,
+            "memory_bytes": 154,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 8192,
+            "address": 8192,
+            "file_bytes": 164,
+            "memory_bytes": 164,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 12024,
+            "address": 16120,
+            "file_bytes": 272,
+            "memory_bytes": 272,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 12024,
+            "address": 16120,
+            "file_bytes": 240,
+            "memory_bytes": 240,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 8192,
+            "address": 8192,
+            "file_bytes": 36,
+            "memory_bytes": 36,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 16
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 12024,
+            "address": 16120,
+            "file_bytes": 264,
+            "memory_bytes": 264,
+            "alignment": 1
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "4d078d56c831075c46d4e6710d2cae62788ca307815456fd53abfd83e8ff5343"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-D__wasm__",
+        "-funwind-tables",
+        "-fasynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "$VIVE_ROOT/experiments/out/size-optimization/legacy-c.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/legacy-c.so"
+      ],
+      "build_seconds": 0.05499807000160217,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 31115.98046875,
+        "minimum_ns": 29260.671875,
+        "maximum_ns": 33478.9140625
+      }
+    },
+    {
+      "name": "builtin-system-link",
+      "language": "c",
+      "opt_level": "z",
+      "linker": "system",
+      "path": "experiments/out/size-optimization/builtin-system-link.so",
+      "bytes": 13040,
+      "attribution": {
+        "file_bytes": 13040,
+        "executable_section_bytes": 50,
+        "file_padding_bytes": 11325,
+        "elf_and_section_table_bytes": 1152,
+        "sections": [
+          {
+            "name": ".gnu.hash",
+            "bytes": 40,
+            "memory_bytes": 40,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 552,
+            "offset": 552
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 624,
+            "offset": 624
+          },
+          {
+            "name": ".text",
+            "bytes": 50,
+            "memory_bytes": 50,
+            "flags": 6,
+            "address": 4096,
+            "offset": 4096
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 8192,
+            "offset": 8192
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 64,
+            "memory_bytes": 64,
+            "flags": 2,
+            "address": 8224,
+            "offset": 8224
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 176,
+            "memory_bytes": 176,
+            "flags": 3,
+            "address": 16208,
+            "offset": 12112
+          },
+          {
+            "name": ".comment",
+            "bytes": 21,
+            "memory_bytes": 21,
+            "flags": 48,
+            "address": 0,
+            "offset": 12288
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 85,
+            "memory_bytes": 85,
+            "flags": 0,
+            "address": 0,
+            "offset": 12309
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 651,
+            "memory_bytes": 651,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 4096,
+            "address": 4096,
+            "file_bytes": 50,
+            "memory_bytes": 50,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 8192,
+            "address": 8192,
+            "file_bytes": 96,
+            "memory_bytes": 96,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 12112,
+            "address": 16208,
+            "file_bytes": 176,
+            "memory_bytes": 176,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 12112,
+            "address": 16208,
+            "file_bytes": 176,
+            "memory_bytes": 176,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 8192,
+            "address": 8192,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 16
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 12112,
+            "address": 16208,
+            "file_bytes": 176,
+            "memory_bytes": 176,
+            "alignment": 1
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "123ef217863830990ff9a36e61f5d97b2b6b4d271cb0bae599f74cebfe88f67b"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-funwind-tables",
+        "-fasynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "$VIVE_ROOT/experiments/out/size-optimization/builtin-system-link.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/builtin-system-link.so"
+      ],
+      "build_seconds": 0.05649670696584508,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6187.94140625,
+        "minimum_ns": 6028.42578125,
+        "maximum_ns": 6600.484375
+      }
+    },
+    {
+      "name": "candidate-current",
+      "language": "c",
+      "opt_level": "z",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/candidate-current.so",
+      "bytes": 1848,
+      "attribution": {
+        "file_bytes": 1848,
+        "executable_section_bytes": 50,
+        "file_padding_bytes": 7,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 68,
+            "memory_bytes": 68,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 50,
+            "memory_bytes": 50,
+            "flags": 6,
+            "address": 4844,
+            "offset": 748
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8992,
+            "offset": 800
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3168,
+            "flags": 3,
+            "address": 9120,
+            "offset": 928
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 928
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1044
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 748,
+            "memory_bytes": 748,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 748,
+            "address": 4844,
+            "file_bytes": 50,
+            "memory_bytes": 50,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 3296,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 3296,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "6ca5417b9f4c1c5e2c9b417cab2b6a2af80879c1d7edd3fccabc7f6c76c44d8a"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-funwind-tables",
+        "-fasynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-Wl,-z,relro,-z,now",
+        "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-current.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-current.so"
+      ],
+      "build_seconds": 0.04539772297721356,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6308.07421875,
+        "minimum_ns": 6032.67578125,
+        "maximum_ns": 6899.078125
+      }
+    },
+    {
+      "name": "candidate-Os",
+      "language": "c",
+      "opt_level": "s",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/candidate-Os.so",
+      "bytes": 1848,
+      "attribution": {
+        "file_bytes": 1848,
+        "executable_section_bytes": 49,
+        "file_padding_bytes": 8,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 68,
+            "memory_bytes": 68,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 49,
+            "memory_bytes": 49,
+            "flags": 6,
+            "address": 4844,
+            "offset": 748
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8992,
+            "offset": 800
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3168,
+            "flags": 3,
+            "address": 9120,
+            "offset": 928
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 928
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1044
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 748,
+            "memory_bytes": 748,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 748,
+            "address": 4844,
+            "file_bytes": 49,
+            "memory_bytes": 49,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 3296,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 800,
+            "address": 8992,
+            "file_bytes": 128,
+            "memory_bytes": 3296,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "fd8623a8034ef1bc856bc7a91bbae4c8730ae81ad3821de8cea61c8dbb134e7c"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-funwind-tables",
+        "-fasynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-Wl,-z,relro,-z,now",
+        "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-Os.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-Os.so"
+      ],
+      "build_seconds": 0.0495015470078215,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 4846.03125,
+        "minimum_ns": 4600.80859375,
+        "maximum_ns": 6842.109375
+      }
+    },
+    {
+      "name": "candidate-O3",
+      "language": "c",
+      "opt_level": "3",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/candidate-O3.so",
+      "bytes": 1864,
+      "attribution": {
+        "file_bytes": 1864,
+        "executable_section_bytes": 60,
+        "file_padding_bytes": 13,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 68,
+            "memory_bytes": 68,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 60,
+            "memory_bytes": 60,
+            "flags": 6,
+            "address": 4848,
+            "offset": 752
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9008,
+            "offset": 816
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3152,
+            "flags": 3,
+            "address": 9136,
+            "offset": 944
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 944
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1060
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 748,
+            "memory_bytes": 748,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 752,
+            "address": 4848,
+            "file_bytes": 60,
+            "memory_bytes": 60,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 816,
+            "address": 9008,
+            "file_bytes": 128,
+            "memory_bytes": 3280,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 816,
+            "address": 9008,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 816,
+            "address": 9008,
+            "file_bytes": 128,
+            "memory_bytes": 3280,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "b0e3af1db5cd7a930f41d167047e5cdacdc45bb70ed504db9b1488b69ed931a6"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-O3",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-funwind-tables",
+        "-fasynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-Wl,-z,relro,-z,now",
+        "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-O3.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-O3.so"
+      ],
+      "build_seconds": 0.05361408501630649,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 4712.8671875,
+        "minimum_ns": 4652.171875,
+        "maximum_ns": 6059.953125
+      }
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "language": "c",
+      "opt_level": "z",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/candidate-omit-unwind.so",
+      "bytes": 1544,
+      "attribution": {
+        "file_bytes": 1544,
+        "executable_section_bytes": 50,
+        "file_padding_bytes": 7,
+        "elf_and_section_table_bytes": 1032,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 456,
+            "offset": 456
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 528,
+            "offset": 528
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 564,
+            "offset": 564
+          },
+          {
+            "name": ".text",
+            "bytes": 50,
+            "memory_bytes": 50,
+            "flags": 6,
+            "address": 4687,
+            "offset": 591
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8840,
+            "offset": 648
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3320,
+            "flags": 3,
+            "address": 8968,
+            "offset": 776
+          },
+          {
+            "name": ".comment",
+            "bytes": 116,
+            "memory_bytes": 116,
+            "flags": 48,
+            "address": 0,
+            "offset": 776
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 76,
+            "memory_bytes": 76,
+            "flags": 0,
+            "address": 0,
+            "offset": 892
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 392,
+            "memory_bytes": 392,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 591,
+            "memory_bytes": 591,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 591,
+            "address": 4687,
+            "file_bytes": 50,
+            "memory_bytes": 50,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 648,
+            "address": 8840,
+            "file_bytes": 128,
+            "memory_bytes": 3448,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 648,
+            "address": 8840,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 8840,
+            "file_bytes": 128,
+            "memory_bytes": 3448,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "b36bcac18cf670449cb5f5edfd97da390568f7a510e81f9c80658c24b702a2ba"
+      },
+      "source_sha256": "3b2a2d59db23bd21239f4bfa135d14b71713233849cb877f675d64bbdd79fa05",
+      "command": [
+        "clang",
+        "-std=gnu11",
+        "-shared",
+        "-fPIC",
+        "-nostdlib",
+        "-Oz",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-fno-fast-math",
+        "-fno-strict-aliasing",
+        "-Wl,--strip-all",
+        "-fno-unwind-tables",
+        "-fno-asynchronous-unwind-tables",
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-Wl,-z,relro,-z,now",
+        "-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-omit-unwind.c",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/candidate-omit-unwind.so"
+      ],
+      "build_seconds": 0.05288111697882414,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6392.359375,
+        "minimum_ns": 6149.453125,
+        "maximum_ns": 7842.359375
+      }
+    },
+    {
+      "name": "rust-standard-Oz",
+      "language": "rust-standard",
+      "opt_level": "z",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-standard-Oz.so",
+      "bytes": 2344,
+      "attribution": {
+        "file_bytes": 2344,
+        "executable_section_bytes": 137,
+        "file_padding_bytes": 18,
+        "elf_and_section_table_bytes": 1344,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".rela.dyn",
+            "bytes": 24,
+            "memory_bytes": 24,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 52,
+            "memory_bytes": 52,
+            "flags": 2,
+            "address": 672,
+            "offset": 672
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 196,
+            "memory_bytes": 196,
+            "flags": 2,
+            "address": 728,
+            "offset": 728
+          },
+          {
+            "name": ".text",
+            "bytes": 137,
+            "memory_bytes": 137,
+            "flags": 6,
+            "address": 5024,
+            "offset": 928
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 176,
+            "memory_bytes": 176,
+            "flags": 3,
+            "address": 9264,
+            "offset": 1072
+          },
+          {
+            "name": ".got",
+            "bytes": 8,
+            "memory_bytes": 8,
+            "flags": 3,
+            "address": 9440,
+            "offset": 1248
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 2840,
+            "flags": 3,
+            "address": 9448,
+            "offset": 1256
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 1256
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 115,
+            "memory_bytes": 115,
+            "flags": 0,
+            "address": 0,
+            "offset": 1395
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 924,
+            "memory_bytes": 924,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 928,
+            "address": 5024,
+            "file_bytes": 137,
+            "memory_bytes": 137,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 1072,
+            "address": 9264,
+            "file_bytes": 184,
+            "memory_bytes": 3024,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 1072,
+            "address": 9264,
+            "file_bytes": 176,
+            "memory_bytes": 176,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 1072,
+            "address": 9264,
+            "file_bytes": 184,
+            "memory_bytes": 3024,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 672,
+            "address": 672,
+            "file_bytes": 52,
+            "memory_bytes": 52,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "3820fa3a07dc967ee287fd592408db9539b175d265d4b8da2e02f27a70693534"
+      },
+      "source_sha256": "dc0cf9f5e5b3367f29c0581fa68804ffef69476d0f34595ca5931b492985032d",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=z",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-Oz.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-Oz.so"
+      ],
+      "build_seconds": 0.13275032199453562,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 13062.71484375,
+        "minimum_ns": 11891.87109375,
+        "maximum_ns": 15013.92578125
+      }
+    },
+    {
+      "name": "rust-standard-Os",
+      "language": "rust-standard",
+      "opt_level": "s",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-standard-Os.so",
+      "bytes": 2048,
+      "attribution": {
+        "file_bytes": 2048,
+        "executable_section_bytes": 105,
+        "file_padding_bytes": 17,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 52,
+            "memory_bytes": 52,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 156,
+            "memory_bytes": 156,
+            "flags": 2,
+            "address": 704,
+            "offset": 704
+          },
+          {
+            "name": ".text",
+            "bytes": 105,
+            "memory_bytes": 105,
+            "flags": 6,
+            "address": 4960,
+            "offset": 864
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9168,
+            "offset": 976
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 2992,
+            "flags": 3,
+            "address": 9296,
+            "offset": 1104
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 1104
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1243
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 860,
+            "memory_bytes": 860,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 864,
+            "address": 4960,
+            "file_bytes": 105,
+            "memory_bytes": 105,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 976,
+            "address": 9168,
+            "file_bytes": 128,
+            "memory_bytes": 3120,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 976,
+            "address": 9168,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 976,
+            "address": 9168,
+            "file_bytes": 128,
+            "memory_bytes": 3120,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 52,
+            "memory_bytes": 52,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "c3ac8b6cea58071df898fefa5ee713a22c6de5bfbfce28e2a4e4a2d8102f04ad"
+      },
+      "source_sha256": "dc0cf9f5e5b3367f29c0581fa68804ffef69476d0f34595ca5931b492985032d",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=s",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-Os.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-Os.so"
+      ],
+      "build_seconds": 0.135433120012749,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6210.3046875,
+        "minimum_ns": 6032.95703125,
+        "maximum_ns": 8434.28515625
+      }
+    },
+    {
+      "name": "rust-standard-O3",
+      "language": "rust-standard",
+      "opt_level": "3",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-standard-O3.so",
+      "bytes": 2064,
+      "attribution": {
+        "file_bytes": 2064,
+        "executable_section_bytes": 105,
+        "file_padding_bytes": 25,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 52,
+            "memory_bytes": 52,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 164,
+            "memory_bytes": 164,
+            "flags": 2,
+            "address": 704,
+            "offset": 704
+          },
+          {
+            "name": ".text",
+            "bytes": 105,
+            "memory_bytes": 105,
+            "flags": 6,
+            "address": 4976,
+            "offset": 880
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9184,
+            "offset": 992
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 2976,
+            "flags": 3,
+            "address": 9312,
+            "offset": 1120
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 1120
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1259
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 868,
+            "memory_bytes": 868,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 880,
+            "address": 4976,
+            "file_bytes": 105,
+            "memory_bytes": 105,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 992,
+            "address": 9184,
+            "file_bytes": 128,
+            "memory_bytes": 3104,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 992,
+            "address": 9184,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 992,
+            "address": 9184,
+            "file_bytes": 128,
+            "memory_bytes": 3104,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 52,
+            "memory_bytes": 52,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "fc4424d5036b40a344d17bbf0067d3d3f4a61f2115a89b2f507371b3b38e7977"
+      },
+      "source_sha256": "dc0cf9f5e5b3367f29c0581fa68804ffef69476d0f34595ca5931b492985032d",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-O3.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-standard-O3.so"
+      ],
+      "build_seconds": 0.13284418603871018,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 4959.10546875,
+        "minimum_ns": 4669.17578125,
+        "maximum_ns": 10237.06640625
+      }
+    },
+    {
+      "name": "rust-direct-Oz",
+      "language": "rust-direct",
+      "opt_level": "z",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-direct-Oz.so",
+      "bytes": 1904,
+      "attribution": {
+        "file_bytes": 1904,
+        "executable_section_bytes": 66,
+        "file_padding_bytes": 8,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 84,
+            "memory_bytes": 84,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 66,
+            "memory_bytes": 66,
+            "flags": 6,
+            "address": 4860,
+            "offset": 764
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9024,
+            "offset": 832
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3136,
+            "flags": 3,
+            "address": 9152,
+            "offset": 960
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 960
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1099
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 764,
+            "memory_bytes": 764,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 764,
+            "address": 4860,
+            "file_bytes": 66,
+            "memory_bytes": 66,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "8340c30193963e6db50e1c6631c3fd8f80f9b7bd9d5cdfc2a4025a205b0fa0c0"
+      },
+      "source_sha256": "0efdd80654fdbff1df730f0d2cf83f4cd96f83d3cb6da2f4f6f09df6d4c3ed1e",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=z",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-Oz.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-Oz.so"
+      ],
+      "build_seconds": 0.13555839098989964,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6893.390625,
+        "minimum_ns": 6070.75,
+        "maximum_ns": 9163.0703125
+      }
+    },
+    {
+      "name": "rust-direct-Os",
+      "language": "rust-direct",
+      "opt_level": "s",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-direct-Os.so",
+      "bytes": 1904,
+      "attribution": {
+        "file_bytes": 1904,
+        "executable_section_bytes": 66,
+        "file_padding_bytes": 8,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 84,
+            "memory_bytes": 84,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 66,
+            "memory_bytes": 66,
+            "flags": 6,
+            "address": 4860,
+            "offset": 764
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9024,
+            "offset": 832
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3136,
+            "flags": 3,
+            "address": 9152,
+            "offset": 960
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 960
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1099
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 764,
+            "memory_bytes": 764,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 764,
+            "address": 4860,
+            "file_bytes": 66,
+            "memory_bytes": 66,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "8340c30193963e6db50e1c6631c3fd8f80f9b7bd9d5cdfc2a4025a205b0fa0c0"
+      },
+      "source_sha256": "0efdd80654fdbff1df730f0d2cf83f4cd96f83d3cb6da2f4f6f09df6d4c3ed1e",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=s",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-Os.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-Os.so"
+      ],
+      "build_seconds": 0.14494214800652117,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 6222.7890625,
+        "minimum_ns": 5988.64453125,
+        "maximum_ns": 7479.93359375
+      }
+    },
+    {
+      "name": "rust-direct-O3",
+      "language": "rust-direct",
+      "opt_level": "3",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-direct-O3.so",
+      "bytes": 1904,
+      "attribution": {
+        "file_bytes": 1904,
+        "executable_section_bytes": 64,
+        "file_padding_bytes": 10,
+        "elf_and_section_table_bytes": 1216,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 512,
+            "offset": 512
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 584,
+            "offset": 584
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 620,
+            "offset": 620
+          },
+          {
+            "name": ".eh_frame_hdr",
+            "bytes": 28,
+            "memory_bytes": 28,
+            "flags": 2,
+            "address": 648,
+            "offset": 648
+          },
+          {
+            "name": ".eh_frame",
+            "bytes": 84,
+            "memory_bytes": 84,
+            "flags": 2,
+            "address": 680,
+            "offset": 680
+          },
+          {
+            "name": ".text",
+            "bytes": 64,
+            "memory_bytes": 64,
+            "flags": 6,
+            "address": 4864,
+            "offset": 768
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 9024,
+            "offset": 832
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3136,
+            "flags": 3,
+            "address": 9152,
+            "offset": 960
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 960
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 100,
+            "memory_bytes": 100,
+            "flags": 0,
+            "address": 0,
+            "offset": 1099
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 448,
+            "memory_bytes": 448,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 764,
+            "memory_bytes": 764,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 768,
+            "address": 4864,
+            "file_bytes": 64,
+            "memory_bytes": 64,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 832,
+            "address": 9024,
+            "file_bytes": 128,
+            "memory_bytes": 3264,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382480,
+            "flags": 4,
+            "file_offset": 648,
+            "address": 648,
+            "file_bytes": 28,
+            "memory_bytes": 28,
+            "alignment": 4
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "84b12b852a00fef6f7f5e12066398e34023494ccf3d959319ec85a0066550c5e"
+      },
+      "source_sha256": "0efdd80654fdbff1df730f0d2cf83f4cd96f83d3cb6da2f4f6f09df6d4c3ed1e",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=yes",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-O3.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-O3.so"
+      ],
+      "build_seconds": 0.13349061500048265,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 4886.046875,
+        "minimum_ns": 4686.59765625,
+        "maximum_ns": 6641.9140625
+      }
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "language": "rust-direct",
+      "opt_level": "3",
+      "linker": "lld",
+      "path": "experiments/out/size-optimization/rust-direct-O3-omit-unwind.so",
+      "bytes": 1576,
+      "attribution": {
+        "file_bytes": 1576,
+        "executable_section_bytes": 64,
+        "file_padding_bytes": 2,
+        "elf_and_section_table_bytes": 1032,
+        "sections": [
+          {
+            "name": ".dynsym",
+            "bytes": 72,
+            "memory_bytes": 72,
+            "flags": 2,
+            "address": 456,
+            "offset": 456
+          },
+          {
+            "name": ".gnu.hash",
+            "bytes": 36,
+            "memory_bytes": 36,
+            "flags": 2,
+            "address": 528,
+            "offset": 528
+          },
+          {
+            "name": ".dynstr",
+            "bytes": 27,
+            "memory_bytes": 27,
+            "flags": 2,
+            "address": 564,
+            "offset": 564
+          },
+          {
+            "name": ".text",
+            "bytes": 64,
+            "memory_bytes": 64,
+            "flags": 6,
+            "address": 4688,
+            "offset": 592
+          },
+          {
+            "name": ".dynamic",
+            "bytes": 128,
+            "memory_bytes": 128,
+            "flags": 3,
+            "address": 8848,
+            "offset": 656
+          },
+          {
+            "name": ".relro_padding",
+            "bytes": 0,
+            "memory_bytes": 3312,
+            "flags": 3,
+            "address": 8976,
+            "offset": 784
+          },
+          {
+            "name": ".comment",
+            "bytes": 139,
+            "memory_bytes": 139,
+            "flags": 48,
+            "address": 0,
+            "offset": 784
+          },
+          {
+            "name": ".shstrtab",
+            "bytes": 76,
+            "memory_bytes": 76,
+            "flags": 0,
+            "address": 0,
+            "offset": 923
+          }
+        ],
+        "exports": [
+          "bl_fn_kernel",
+          "bl_fn_square"
+        ],
+        "needed": [],
+        "segments": [
+          {
+            "kind": 6,
+            "flags": 4,
+            "file_offset": 64,
+            "address": 64,
+            "file_bytes": 392,
+            "memory_bytes": 392,
+            "alignment": 8
+          },
+          {
+            "kind": 1,
+            "flags": 4,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 591,
+            "memory_bytes": 591,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 5,
+            "file_offset": 592,
+            "address": 4688,
+            "file_bytes": 64,
+            "memory_bytes": 64,
+            "alignment": 4096
+          },
+          {
+            "kind": 1,
+            "flags": 6,
+            "file_offset": 656,
+            "address": 8848,
+            "file_bytes": 128,
+            "memory_bytes": 3440,
+            "alignment": 4096
+          },
+          {
+            "kind": 2,
+            "flags": 6,
+            "file_offset": 656,
+            "address": 8848,
+            "file_bytes": 128,
+            "memory_bytes": 128,
+            "alignment": 8
+          },
+          {
+            "kind": 1685382482,
+            "flags": 4,
+            "file_offset": 656,
+            "address": 8848,
+            "file_bytes": 128,
+            "memory_bytes": 3440,
+            "alignment": 1
+          },
+          {
+            "kind": 1685382481,
+            "flags": 6,
+            "file_offset": 0,
+            "address": 0,
+            "file_bytes": 0,
+            "memory_bytes": 0,
+            "alignment": 0
+          }
+        ],
+        "writable_executable_load": false,
+        "executable_stack": false,
+        "relro": true,
+        "sha256": "d89a99fa05270a84a8eaff4bcbf043095be89f57e54711deb4f8a216d60a70e0"
+      },
+      "source_sha256": "0efdd80654fdbff1df730f0d2cf83f4cd96f83d3cb6da2f4f6f09df6d4c3ed1e",
+      "command": [
+        "rustc",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "linker=clang",
+        "-C",
+        "panic=abort",
+        "-C",
+        "overflow-checks=on",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "lto=fat",
+        "-C",
+        "codegen-units=1",
+        "-C",
+        "strip=symbols",
+        "-C",
+        "force-unwind-tables=no",
+        "-C",
+        "link-arg=-nostdlib",
+        "-C",
+        "link-arg=-Wl,--gc-sections",
+        "-C",
+        "link-arg=-Wl,--build-id=none",
+        "-C",
+        "link-arg=-Wl,-z,relro,-z,now",
+        "-C",
+        "link-arg=-fuse-ld=/home/shahzad/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld/ld.lld",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-O3-omit-unwind.rs",
+        "-o",
+        "$VIVE_ROOT/experiments/out/size-optimization/rust-direct-O3-omit-unwind.so"
+      ],
+      "build_seconds": 0.12903768802061677,
+      "correctness_cases": 55,
+      "overflow_trap_cases": 3,
+      "timing": {
+        "median_ns": 4957.515625,
+        "minimum_ns": 4711.265625,
+        "maximum_ns": 5374.015625
+      }
+    }
+  ],
+  "timing_samples": [
+    {
+      "name": "legacy-c",
+      "repeat": 0,
+      "ns_per_call": 31462.98046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 0,
+      "ns_per_call": 8033.52734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 0,
+      "ns_per_call": 6388.24609375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 0,
+      "ns_per_call": 6552.109375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 0,
+      "ns_per_call": 4984.8125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 0,
+      "ns_per_call": 5645.0,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 0,
+      "ns_per_call": 6202.96484375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 0,
+      "ns_per_call": 6392.359375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 0,
+      "ns_per_call": 5020.0234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 0,
+      "ns_per_call": 6587.08984375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 0,
+      "ns_per_call": 15013.92578125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 0,
+      "ns_per_call": 6545.01953125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 0,
+      "ns_per_call": 4886.046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 1,
+      "ns_per_call": 6457.02734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 1,
+      "ns_per_call": 31060.90625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 1,
+      "ns_per_call": 8381.2421875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 1,
+      "ns_per_call": 4971.82421875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 1,
+      "ns_per_call": 6553.60546875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 1,
+      "ns_per_call": 4882.5234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 1,
+      "ns_per_call": 6409.21484375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 1,
+      "ns_per_call": 6484.95703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 1,
+      "ns_per_call": 4973.74609375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 1,
+      "ns_per_call": 4924.4921875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 1,
+      "ns_per_call": 4947.328125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 1,
+      "ns_per_call": 6381.9453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 1,
+      "ns_per_call": 13062.71484375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 2,
+      "ns_per_call": 4996.98046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 2,
+      "ns_per_call": 4959.10546875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 2,
+      "ns_per_call": 6421.91015625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 2,
+      "ns_per_call": 4920.0859375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 2,
+      "ns_per_call": 7015.89453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 2,
+      "ns_per_call": 4959.84765625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 2,
+      "ns_per_call": 32081.65234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 2,
+      "ns_per_call": 4994.31640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 2,
+      "ns_per_call": 6354.87109375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 2,
+      "ns_per_call": 6375.23046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 2,
+      "ns_per_call": 6366.3359375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 2,
+      "ns_per_call": 6210.3046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 2,
+      "ns_per_call": 12225.1015625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 3,
+      "ns_per_call": 4846.03125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 3,
+      "ns_per_call": 9163.0703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 3,
+      "ns_per_call": 10237.06640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 3,
+      "ns_per_call": 6253.2734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 3,
+      "ns_per_call": 6257.6171875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 3,
+      "ns_per_call": 13226.03125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 3,
+      "ns_per_call": 6308.07421875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 3,
+      "ns_per_call": 6203.55078125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 3,
+      "ns_per_call": 7549.5234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 3,
+      "ns_per_call": 6059.953125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 3,
+      "ns_per_call": 30327.50390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 3,
+      "ns_per_call": 4711.265625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 3,
+      "ns_per_call": 4710.4140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 4,
+      "ns_per_call": 30940.78125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 4,
+      "ns_per_call": 5017.95703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 4,
+      "ns_per_call": 12291.5234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 4,
+      "ns_per_call": 4836.98828125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 4,
+      "ns_per_call": 6188.4453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 4,
+      "ns_per_call": 4908.48046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 4,
+      "ns_per_call": 4763.12109375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 4,
+      "ns_per_call": 7842.359375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 4,
+      "ns_per_call": 6877.0703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 4,
+      "ns_per_call": 4600.80859375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 4,
+      "ns_per_call": 6163.20703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 4,
+      "ns_per_call": 6040.09765625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 4,
+      "ns_per_call": 6121.8515625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 5,
+      "ns_per_call": 4681.0703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 5,
+      "ns_per_call": 4620.234375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 5,
+      "ns_per_call": 31242.953125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 5,
+      "ns_per_call": 6126.28125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 5,
+      "ns_per_call": 4652.171875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 5,
+      "ns_per_call": 6004.25390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 5,
+      "ns_per_call": 6216.74609375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 5,
+      "ns_per_call": 6063.7734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 5,
+      "ns_per_call": 6032.67578125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 5,
+      "ns_per_call": 11891.87109375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 5,
+      "ns_per_call": 6911.19921875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 5,
+      "ns_per_call": 4846.84375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 5,
+      "ns_per_call": 4910.96875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 6,
+      "ns_per_call": 4851.73046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 6,
+      "ns_per_call": 6233.00390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 6,
+      "ns_per_call": 6187.94140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 6,
+      "ns_per_call": 6239.80859375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 6,
+      "ns_per_call": 4836.52734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 6,
+      "ns_per_call": 4760.2890625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 6,
+      "ns_per_call": 6207.6484375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 6,
+      "ns_per_call": 6216.75390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 6,
+      "ns_per_call": 13137.69140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 6,
+      "ns_per_call": 7479.93359375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 6,
+      "ns_per_call": 29260.671875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 6,
+      "ns_per_call": 4669.17578125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 6,
+      "ns_per_call": 4702.00390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 7,
+      "ns_per_call": 8434.28515625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 7,
+      "ns_per_call": 6913.14453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 7,
+      "ns_per_call": 6899.078125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 7,
+      "ns_per_call": 6149.453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 7,
+      "ns_per_call": 6066.984375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 7,
+      "ns_per_call": 4837.546875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 7,
+      "ns_per_call": 4686.9375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 7,
+      "ns_per_call": 4602.2734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 7,
+      "ns_per_call": 4675.640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 7,
+      "ns_per_call": 6028.42578125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 7,
+      "ns_per_call": 6641.9140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 7,
+      "ns_per_call": 31206.6953125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 7,
+      "ns_per_call": 12005.14453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 8,
+      "ns_per_call": 12900.2421875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 8,
+      "ns_per_call": 6590.96875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 8,
+      "ns_per_call": 6842.109375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 8,
+      "ns_per_call": 6848.28515625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 8,
+      "ns_per_call": 33478.9140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 8,
+      "ns_per_call": 5204.26171875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 8,
+      "ns_per_call": 4979.6875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 8,
+      "ns_per_call": 4712.8671875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 8,
+      "ns_per_call": 6044.81640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 8,
+      "ns_per_call": 6142.51953125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 8,
+      "ns_per_call": 6185.5546875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 8,
+      "ns_per_call": 6044.1640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 8,
+      "ns_per_call": 6237.96875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 9,
+      "ns_per_call": 6087.64453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 9,
+      "ns_per_call": 4686.59765625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 9,
+      "ns_per_call": 6177.6796875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 9,
+      "ns_per_call": 6329.203125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 9,
+      "ns_per_call": 4957.515625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 9,
+      "ns_per_call": 7517.7890625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 9,
+      "ns_per_call": 5988.64453125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 9,
+      "ns_per_call": 13167.02734375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 9,
+      "ns_per_call": 5176.78515625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 9,
+      "ns_per_call": 6893.390625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 9,
+      "ns_per_call": 5134.0546875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 9,
+      "ns_per_call": 31115.98046875,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 9,
+      "ns_per_call": 4691.703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "legacy-c",
+      "repeat": 10,
+      "ns_per_call": 30172.09765625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-omit-unwind",
+      "repeat": 10,
+      "ns_per_call": 6757.42578125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3",
+      "repeat": 10,
+      "ns_per_call": 5108.33203125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Os",
+      "repeat": 10,
+      "ns_per_call": 6222.7890625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-O3",
+      "repeat": 10,
+      "ns_per_call": 4685.8359375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Os",
+      "repeat": 10,
+      "ns_per_call": 6032.95703125,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-Oz",
+      "repeat": 10,
+      "ns_per_call": 6070.75,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-current",
+      "repeat": 10,
+      "ns_per_call": 6052.24609375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "candidate-Os",
+      "repeat": 10,
+      "ns_per_call": 4738.81640625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "builtin-system-link",
+      "repeat": 10,
+      "ns_per_call": 6600.484375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-O3",
+      "repeat": 10,
+      "ns_per_call": 6654.59375,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-standard-Oz",
+      "repeat": 10,
+      "ns_per_call": 14924.140625,
+      "input": 10000,
+      "batch": 256
+    },
+    {
+      "name": "rust-direct-O3-omit-unwind",
+      "repeat": 10,
+      "ns_per_call": 5374.015625,
+      "input": 10000,
+      "batch": 256
+    }
+  ],
+  "protocol": "Both exports preserved; all arithmetic stays checked. Current default retains unwind tables. Rust tests standard checked unwrap plus tuned direct traps, Oz/Os/O3, same Clang linker driver and LLD flags. Timing order shuffled across eleven repeats.",
+  "exclusions": [
+    "No header overlap, executable stack, writable executable loads, section-header deletion or runtime packer",
+    "Loader/caller footprint is common but excluded from kernel bytes",
+    "Timing is a repeated warm microbenchmark, not database throughput"
+  ],
+  "unrun": [
+    "DefraDB feature/performance parity",
+    "Process startup and RSS",
+    "Rust/Clang toolchain-version matching",
+    "OS/architecture generalization"
+  ],
+  "recorded_at": "2026-10-24T18:10:08.190973+00:00"
+}

@@ -1,0 +1,1629 @@
+[
+  {
+    "id": "PRO-001",
+    "key": "abi",
+    "definition": "Explicit representation and a stable foreign calling boundary permit incremental library reuse.",
+    "disposition": "targeted",
+    "mechanism": "C ABI with opaque handles and ownership annotations",
+    "cost": "Wrappers, ABI tests, target layouts",
+    "validation": "FFI round trips and invalid ownership tests",
+    "contributors": [
+      1
+    ],
+    "related": [
+      "CON-042"
+    ]
+  },
+  {
+    "id": "PRO-002",
+    "key": "abstraction",
+    "definition": "Representation hiding separates client contracts from implementation choices.",
+    "disposition": "targeted",
+    "mechanism": "Nominal records, private fields, declared interfaces",
+    "cost": "Interface and visibility checking",
+    "validation": "Change private layout without invalidating client checks",
+    "contributors": [
+      2,
+      4,
+      31,
+      60
+    ],
+    "related": [
+      "CON-007",
+      "CON-014",
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-003",
+    "key": "algebraic-data",
+    "definition": "Closed alternatives and exhaustive matching exclude invalid state combinations.",
+    "disposition": "targeted",
+    "mechanism": "Tagged unions and exhaustive match",
+    "cost": "Tag layout and match diagnostics",
+    "validation": "Add a variant and require all affected matches to fail",
+    "contributors": [
+      68
+    ],
+    "related": [
+      "CON-004"
+    ]
+  },
+  {
+    "id": "PRO-004",
+    "key": "array",
+    "definition": "Bulk array operations expose shapes and remove repetitive index bookkeeping.",
+    "disposition": "deferred",
+    "mechanism": "Optional shaped-array library over spans",
+    "cost": "Shape rules, temporary allocation, numerical kernels",
+    "validation": "Shape-negative tests and transfer-inclusive kernel benchmarks",
+    "contributors": [
+      8,
+      16,
+      39,
+      53,
+      75,
+      93
+    ],
+    "related": [
+      "CON-002",
+      "CON-016",
+      "CON-017",
+      "CON-021",
+      "CON-026"
+    ]
+  },
+  {
+    "id": "PRO-005",
+    "key": "bounded-work",
+    "definition": "Explicit budgets expose and constrain work on shared infrastructure.",
+    "disposition": "targeted",
+    "mechanism": "Bounded task pools, channels, trace output, query budgets",
+    "cost": "Budget accounting and explicit exhaustion paths",
+    "validation": "Overload and resource-exhaustion fault tests",
+    "contributors": [
+      37,
+      49
+    ],
+    "related": [
+      "CON-016",
+      "CON-030"
+    ]
+  },
+  {
+    "id": "PRO-006",
+    "key": "cleanup",
+    "definition": "Scope-associated cleanup releases resources on supported control-flow exits.",
+    "disposition": "targeted",
+    "mechanism": "Checked using scopes and generated cleanup ladders",
+    "cost": "Hidden control-flow edges must remain inspectable",
+    "validation": "Normal, early, error, partial-init and cancellation paths",
+    "contributors": [
+      4,
+      5,
+      18,
+      38,
+      84
+    ],
+    "related": [
+      "CON-004",
+      "CON-005",
+      "CON-007",
+      "CON-009",
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-007",
+    "key": "contracts",
+    "definition": "Executable preconditions, postconditions and invariants clarify observable obligations.",
+    "disposition": "partial",
+    "mechanism": "Library assertions and independent contract tests initially",
+    "cost": "Runtime checks and specification maintenance",
+    "validation": "Mutation tests that violate a contract without weakening it",
+    "contributors": [
+      64,
+      94,
+      96
+    ],
+    "related": [
+      "CON-008",
+      "CON-012",
+      "CON-027"
+    ]
+  },
+  {
+    "id": "PRO-008",
+    "key": "data-parallel",
+    "definition": "Explicit work-item and memory-space information enables parallel kernel optimization.",
+    "disposition": "deferred",
+    "mechanism": "Optional accelerator packages with typed device buffers",
+    "cost": "Drivers, transfer, device validation",
+    "validation": "Per-device correctness and end-to-end transfer benchmarks",
+    "contributors": [
+      87
+    ],
+    "related": [
+      "CON-001"
+    ]
+  },
+  {
+    "id": "PRO-009",
+    "key": "dataflow",
+    "definition": "Dependency graphs expose independent work and causal ordering.",
+    "disposition": "targeted",
+    "mechanism": "Compiler query DAG and explicit runtime task joins",
+    "cost": "Graph building, effects, scheduler overhead",
+    "validation": "Independent and chain graphs across core counts",
+    "contributors": [
+      77,
+      97
+    ],
+    "related": [
+      "CON-012",
+      "CON-044"
+    ]
+  },
+  {
+    "id": "PRO-010",
+    "key": "declarative",
+    "definition": "Domain constraints can separate desired results from search or execution strategy.",
+    "disposition": "deferred",
+    "mechanism": "Optional solvers/rule libraries with bounded evaluation",
+    "cost": "Search termination and semantic teaching",
+    "validation": "Small independently solved fixtures and exhaustion tests",
+    "contributors": [
+      34,
+      58,
+      70,
+      98
+    ],
+    "related": [
+      "CON-017",
+      "CON-033",
+      "CON-035"
+    ]
+  },
+  {
+    "id": "PRO-011",
+    "key": "dsl",
+    "definition": "Domain APIs reduce repeated scaffolding by exposing operations in problem vocabulary.",
+    "disposition": "partial",
+    "mechanism": "Ordinary typed libraries before extra grammar",
+    "cost": "API discovery and domain teaching",
+    "validation": "Count complete task tokens including library summaries",
+    "contributors": [
+      15,
+      56,
+      62,
+      71,
+      73
+    ],
+    "related": [
+      "CON-013",
+      "CON-016",
+      "CON-024",
+      "CON-025"
+    ]
+  },
+  {
+    "id": "PRO-012",
+    "key": "effects",
+    "definition": "Explicit effect boundaries distinguish pure computation from external interaction.",
+    "disposition": "targeted",
+    "mechanism": "Finite named effect sets on public functions",
+    "cost": "Effect propagation and foreign declarations",
+    "validation": "Reject undeclared I/O and unsafe effects",
+    "contributors": [
+      89
+    ],
+    "related": [
+      "CON-019"
+    ]
+  },
+  {
+    "id": "PRO-013",
+    "key": "embedding",
+    "definition": "A small host interface makes application extension feasible without recreating the host.",
+    "disposition": "partial",
+    "mechanism": "Opaque C handles and optional Wasm component adapters",
+    "cost": "Boundary validation, host footprint",
+    "validation": "Embed a deterministic kernel in a native and Wasm host",
+    "contributors": [
+      38,
+      69,
+      91
+    ],
+    "related": [
+      "CON-004",
+      "CON-014",
+      "CON-038"
+    ]
+  },
+  {
+    "id": "PRO-014",
+    "key": "explicit-allocation",
+    "definition": "Visible allocation policy allows callers to control lifetime and allocation failure.",
+    "disposition": "targeted",
+    "mechanism": "Allocator capabilities and scoped arenas in libraries",
+    "cost": "Longer signatures and lifetime constraints",
+    "validation": "Fault-injected allocation failure and peak-memory tests",
+    "contributors": [
+      100
+    ],
+    "related": [
+      "CON-032"
+    ]
+  },
+  {
+    "id": "PRO-015",
+    "key": "gradual",
+    "definition": "Boundary annotations allow safety improvements without an all-at-once rewrite.",
+    "disposition": "partial",
+    "mechanism": "Validated foreign adapters rather than dynamic safe modules",
+    "cost": "Duplicated schemas and wrapper maintenance",
+    "validation": "Reject invalid foreign values before safe code observes them",
+    "contributors": [
+      7
+    ],
+    "related": [
+      "CON-006"
+    ]
+  },
+  {
+    "id": "PRO-016",
+    "key": "immutable-data",
+    "definition": "Immutable values simplify sharing and reduce accidental state dependencies.",
+    "disposition": "targeted",
+    "mechanism": "Immutable bindings and shared borrows by default",
+    "cost": "Copies or persistent-node allocation when needed",
+    "validation": "Reject mutation through shared access",
+    "contributors": [
+      59
+    ],
+    "related": [
+      "CON-040"
+    ]
+  },
+  {
+    "id": "PRO-017",
+    "key": "inference",
+    "definition": "Local inference removes redundant annotations while preserving static checking.",
+    "disposition": "targeted",
+    "mechanism": "Bidirectional local inference with declared public types",
+    "cost": "Annotation burden at boundaries",
+    "validation": "Check bodies independently from private dependencies",
+    "contributors": [
+      61,
+      79,
+      85
+    ],
+    "related": [
+      "CON-015",
+      "CON-018",
+      "CON-029"
+    ]
+  },
+  {
+    "id": "PRO-018",
+    "key": "interfaces",
+    "definition": "Declared module contracts support separate reasoning and compilation.",
+    "disposition": "targeted",
+    "mechanism": "Versioned semantic interface records and content hashes",
+    "cost": "Public annotations and cycle handling",
+    "validation": "Private-body edit invalidation and cycle diagnostics",
+    "contributors": [
+      10,
+      19,
+      43,
+      80
+    ],
+    "related": [
+      "CON-011",
+      "CON-016",
+      "CON-031",
+      "CON-043"
+    ]
+  },
+  {
+    "id": "PRO-019",
+    "key": "interop",
+    "definition": "Explicit foreign adaptation permits incremental adoption of existing native software.",
+    "disposition": "targeted",
+    "mechanism": "C-compatible wrappers around Rust libraries",
+    "cost": "Rust ABI is unstable; packaging can retain large dependencies",
+    "validation": "Pinned ABI conformance and whole-footprint measurement",
+    "contributors": [
+      17,
+      100
+    ],
+    "related": [
+      "CON-009",
+      "CON-032"
+    ]
+  },
+  {
+    "id": "PRO-020",
+    "key": "isolation",
+    "definition": "Separated mutable state and explicit messages reduce accidental shared-memory access.",
+    "disposition": "targeted",
+    "mechanism": "Move-only task transfer and typed bounded channels",
+    "cost": "Copy/serialization cost and protocol design",
+    "validation": "Reject borrowed scope escape and unsafe cross-task aliases",
+    "contributors": [
+      24,
+      67
+    ],
+    "related": [
+      "CON-022",
+      "CON-041"
+    ]
+  },
+  {
+    "id": "PRO-021",
+    "key": "layout-control",
+    "definition": "Explicit layouts and sections permit targeted hardware/size optimization.",
+    "disposition": "partial",
+    "mechanism": "repr(C), explicit scalar widths, backend section control",
+    "cost": "Portability constraints and padding",
+    "validation": "Cross-target layout fixtures and disassembly inspection",
+    "contributors": [
+      1,
+      13
+    ],
+    "related": [
+      "CON-039",
+      "CON-042"
+    ]
+  },
+  {
+    "id": "PRO-022",
+    "key": "lexical-scope",
+    "definition": "Lexical bindings make name resolution and resource scope predictable.",
+    "disposition": "targeted",
+    "mechanism": "Lexical scope with no implicit ambient imports",
+    "cost": "A small amount of explicit qualification",
+    "validation": "Shadowing and scope-exit negative tests",
+    "contributors": [
+      33,
+      52
+    ],
+    "related": [
+      "CON-017"
+    ]
+  },
+  {
+    "id": "PRO-023",
+    "key": "libraries",
+    "definition": "Established libraries eliminate implementation work that syntax cannot eliminate.",
+    "disposition": "partial",
+    "mechanism": "Reuse tested Rust/C packages through explicit boundaries",
+    "cost": "Dependency footprint, licenses, wrapper context",
+    "validation": "Dependency tasks compared against direct Rust reuse",
+    "contributors": [
+      3
+    ],
+    "related": [
+      "CON-013"
+    ]
+  },
+  {
+    "id": "PRO-024",
+    "key": "local-checking",
+    "definition": "Small explicit dependency units permit independent checking and narrow invalidation.",
+    "disposition": "targeted",
+    "mechanism": "Parse interfaces before parallel body checking",
+    "cost": "Graph critical paths and cache costs",
+    "validation": "Measure check-only clean and incremental phases",
+    "contributors": [
+      10
+    ],
+    "related": [
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-025",
+    "key": "metaprogramming",
+    "definition": "Structured source transformations can eliminate repetitive generated implementation.",
+    "disposition": "deferred",
+    "mechanism": "Compiler-owned derives first; sandboxed generators later",
+    "cost": "Expansion size, cache invalidation, source maps",
+    "validation": "Expansion budgets and generated-source diagnostics",
+    "contributors": [
+      33,
+      36
+    ],
+    "related": [
+      "CON-007",
+      "CON-017"
+    ]
+  },
+  {
+    "id": "PRO-026",
+    "key": "migration",
+    "definition": "A planned compatibility boundary reduces adoption cost for existing programs.",
+    "disposition": "targeted",
+    "mechanism": "Constrained Rust projection as a competing prototype",
+    "cost": "Two source maps and semantics agreement",
+    "validation": "Same held-out tasks against direct Rust and projection",
+    "contributors": [
+      14,
+      41,
+      43,
+      55
+    ],
+    "related": [
+      "CON-006",
+      "CON-016",
+      "CON-023",
+      "CON-043"
+    ]
+  },
+  {
+    "id": "PRO-027",
+    "key": "null-safety",
+    "definition": "Explicit optional values make absence visible in the static interface.",
+    "disposition": "targeted",
+    "mechanism": "Option[T], exhaustive matching, no implicit null",
+    "cost": "Some unwrap/match boilerplate",
+    "validation": "Reject use of absent values and unchecked foreign pointers",
+    "contributors": [
+      28
+    ],
+    "related": [
+      "CON-004"
+    ]
+  },
+  {
+    "id": "PRO-028",
+    "key": "object-pipeline",
+    "definition": "Typed pipeline values avoid repeatedly parsing text between operations.",
+    "disposition": "partial",
+    "mechanism": "Typed iterators and structured process results",
+    "cost": "Schema and adapter definitions",
+    "validation": "Malformed-input and schema-change pipeline tests",
+    "contributors": [
+      50
+    ],
+    "related": [
+      "CON-016"
+    ]
+  },
+  {
+    "id": "PRO-029",
+    "key": "ownership",
+    "definition": "Unique ownership and constrained borrowing protect lifetime and mutation relationships.",
+    "disposition": "targeted",
+    "mechanism": "Affine ordinary values, lexical borrows, stricter resource obligations",
+    "cost": "Aliasing restrictions and explicit transfer",
+    "validation": "Use-after-move, alias, and lifetime compile-fail corpus",
+    "contributors": [
+      18,
+      81,
+      84
+    ],
+    "related": [
+      "CON-005",
+      "CON-009",
+      "CON-023"
+    ]
+  },
+  {
+    "id": "PRO-030",
+    "key": "parallel-runtime",
+    "definition": "Explicit shared-memory parallel primitives make CPU work available beyond one event loop.",
+    "disposition": "targeted",
+    "mechanism": "Opt-in scoped worker pool with bounded parallel map",
+    "cost": "Startup, scheduling, synchronization",
+    "validation": "Useful-work scaling and small-input sequential threshold",
+    "contributors": [
+      85
+    ],
+    "related": [
+      "CON-029"
+    ]
+  },
+  {
+    "id": "PRO-031",
+    "key": "platform",
+    "definition": "A widely available host reduces application distribution and setup work.",
+    "disposition": "partial",
+    "mechanism": "Browser Wasm adapter and native deployment packages",
+    "cost": "Host capability differences and glue",
+    "validation": "Clean-machine setup and host capability conformance",
+    "contributors": [
+      6,
+      45,
+      76
+    ],
+    "related": [
+      "CON-006",
+      "CON-021"
+    ]
+  },
+  {
+    "id": "PRO-032",
+    "key": "portable-ir",
+    "definition": "A specified intermediate representation decouples frontend checking from machine targets.",
+    "disposition": "targeted",
+    "mechanism": "Typed ownership/effect IR lowered to native and Wasm",
+    "cost": "Backend implementation and semantic validation",
+    "validation": "Differential native/Wasm observable behavior",
+    "contributors": [
+      2
+    ],
+    "related": [
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-033",
+    "key": "proofs",
+    "definition": "Restricted semantics and explicit contracts permit stronger automated property checking.",
+    "disposition": "deferred",
+    "mechanism": "Optional proof tools over a stable IR and contracts",
+    "cost": "Annotations, solver cost and trust assumptions",
+    "validation": "Disclosed assumptions and proof-regression fixtures",
+    "contributors": [
+      94
+    ],
+    "related": [
+      "CON-027"
+    ]
+  },
+  {
+    "id": "PRO-034",
+    "key": "protocol-state",
+    "definition": "State-indexed interfaces make legal protocol transitions inspectable.",
+    "disposition": "targeted",
+    "mechanism": "Nominal typestates with consuming transition calls",
+    "cost": "State explosion and wrapper author obligations",
+    "validation": "SSH unauthenticated/authenticated/closed negative cases",
+    "contributors": [
+      57
+    ],
+    "related": [
+      "CON-014"
+    ]
+  },
+  {
+    "id": "PRO-035",
+    "key": "purity",
+    "definition": "Pure computation boundaries support local reasoning and deterministic testing.",
+    "disposition": "targeted",
+    "mechanism": "Functions without declared effects cannot call effectful APIs",
+    "cost": "Explicit capability threading",
+    "validation": "Deterministic kernel fixtures and undeclared-effect errors",
+    "contributors": [
+      40,
+      59
+    ],
+    "related": [
+      "CON-036",
+      "CON-040"
+    ]
+  },
+  {
+    "id": "PRO-036",
+    "key": "query",
+    "definition": "Query representations permit set-oriented planning and data-local optimization.",
+    "disposition": "deferred",
+    "mechanism": "Defra query engine reused first, query IR library later",
+    "cost": "Large planner and semantic compatibility surface",
+    "validation": "Pinned DQL fixtures, plans and data distributions",
+    "contributors": [
+      9,
+      90
+    ],
+    "related": [
+      "CON-026",
+      "CON-034"
+    ]
+  },
+  {
+    "id": "PRO-037",
+    "key": "safety-partition",
+    "definition": "Explicit safe and trusted regions make the proof boundary reviewable.",
+    "disposition": "targeted",
+    "mechanism": "unsafe functions require explicit unsafe call blocks",
+    "cost": "Human audit, foreign contracts, trust inventory",
+    "validation": "No silent safe-to-unsafe promotion",
+    "contributors": [
+      18,
+      23
+    ],
+    "related": [
+      "CON-004",
+      "CON-005"
+    ]
+  },
+  {
+    "id": "PRO-038",
+    "key": "schema",
+    "definition": "Explicit data and serialization contracts preserve long-lived interoperability.",
+    "disposition": "targeted",
+    "mechanism": "Nominal records plus independently specified wire codecs",
+    "cost": "Schema evolution and exact encoding tests",
+    "validation": "Defra IDs, float bits, canonical CBOR and migration fixtures",
+    "contributors": [
+      27,
+      63,
+      83,
+      88,
+      92
+    ],
+    "related": [
+      "CON-007",
+      "CON-016",
+      "CON-021"
+    ]
+  },
+  {
+    "id": "PRO-039",
+    "key": "small-core",
+    "definition": "A compact composable semantic kernel controls teaching and implementation surface.",
+    "disposition": "targeted",
+    "mechanism": "One ordinary control syntax, no implicit conversions or dynamic eval",
+    "cost": "Some domain tasks require library calls",
+    "validation": "Language-surface budget and cold-start agent tasks",
+    "contributors": [
+      33,
+      46,
+      51,
+      74
+    ],
+    "related": [
+      "CON-013",
+      "CON-014",
+      "CON-017",
+      "CON-028"
+    ]
+  },
+  {
+    "id": "PRO-040",
+    "key": "specialization",
+    "definition": "Selective specialization can remove abstraction overhead for concrete hot paths.",
+    "disposition": "partial",
+    "mechanism": "Shared generic bodies by default with opt-in measured specialization",
+    "cost": "Dispatch overhead versus code duplication",
+    "validation": "Symbol attribution, code-size and throughput sweeps",
+    "contributors": [
+      4,
+      29
+    ],
+    "related": [
+      "CON-007",
+      "CON-037"
+    ]
+  },
+  {
+    "id": "PRO-041",
+    "key": "state-machine",
+    "definition": "Explicit state/event transitions clarify behavior and support replayable tests.",
+    "disposition": "targeted",
+    "mechanism": "Tagged state models and ordinary transition functions",
+    "cost": "Extra state modeling and transition fixtures",
+    "validation": "Event replay and invalid-transition tests",
+    "contributors": [
+      66,
+      78,
+      82
+    ],
+    "related": [
+      "CON-016",
+      "CON-019",
+      "CON-039"
+    ]
+  },
+  {
+    "id": "PRO-042",
+    "key": "streams",
+    "definition": "Streaming combinators avoid repeated loops and can bound intermediate storage.",
+    "disposition": "targeted",
+    "mechanism": "Typed pull iterators with explicit failure and cancellation",
+    "cost": "Iterator abstraction and retained-state accounting",
+    "validation": "Large-input peak memory and partial-consumption cleanup",
+    "contributors": [
+      12,
+      21,
+      44,
+      72
+    ],
+    "related": [
+      "CON-006",
+      "CON-016",
+      "CON-017",
+      "CON-033"
+    ]
+  },
+  {
+    "id": "PRO-043",
+    "key": "structured-editing",
+    "definition": "Schema-validated edits can rule out malformed source transformations.",
+    "disposition": "partial",
+    "mechanism": "Versioned symbol/span edit protocol with preconditions",
+    "cost": "Tool schema and context-loading cost",
+    "validation": "Reject stale edits and compare payload tokens",
+    "contributors": [
+      22
+    ],
+    "related": [
+      "CON-044"
+    ]
+  },
+  {
+    "id": "PRO-044",
+    "key": "structured-tasks",
+    "definition": "Child-task lifetimes tied to scopes prevent ordinary unowned task escape.",
+    "disposition": "targeted",
+    "mechanism": "Join/cancel scope before resource teardown",
+    "cost": "Cancellation coordination and cleanup latency",
+    "validation": "Child failure, parent cancellation and escaped-borrow tests",
+    "contributors": [
+      11,
+      35,
+      86
+    ],
+    "related": [
+      "CON-010",
+      "CON-020",
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-045",
+    "key": "supervision",
+    "definition": "Owned failure relationships make service recovery policies explicit.",
+    "disposition": "deferred",
+    "mechanism": "Library supervisors with restart budgets and idempotency contracts",
+    "cost": "External duplicate effects and restart storms",
+    "validation": "Crash/restart fault injection with observable external actions",
+    "contributors": [
+      65
+    ],
+    "related": [
+      "CON-031"
+    ]
+  },
+  {
+    "id": "PRO-046",
+    "key": "transaction-locality",
+    "definition": "Placing operations near transactional data reduces orchestration and round trips.",
+    "disposition": "partial",
+    "mechanism": "Typed transaction wrappers with commit/rollback obligations",
+    "cost": "Lock duration and host dependence",
+    "validation": "Rollback, contention, crash-recovery and parity tests",
+    "contributors": [
+      25,
+      30,
+      32,
+      48,
+      99
+    ],
+    "related": [
+      "CON-016",
+      "CON-021",
+      "CON-034"
+    ]
+  },
+  {
+    "id": "PRO-047",
+    "key": "workflow",
+    "definition": "A short observe-edit-run loop can localize behavioral failures efficiently.",
+    "disposition": "targeted",
+    "mechanism": "Fast check/run CLI, bounded traces, structured diagnostics",
+    "cost": "Instrumentation and context costs",
+    "validation": "Time-to-useful-feedback and whole-task tokens",
+    "contributors": [
+      20,
+      26,
+      42,
+      47,
+      54,
+      95
+    ],
+    "related": [
+      "CON-003",
+      "CON-013",
+      "CON-016",
+      "CON-021",
+      "CON-028"
+    ]
+  },
+  {
+    "id": "CON-001",
+    "key": "accelerator-portability",
+    "definition": "Device capabilities, drivers and transfer behavior vary.",
+    "disposition": "deferred",
+    "mechanism": "Separate accelerator target and feature manifests",
+    "cost": "MVP has no GPU implementation",
+    "validation": "Per-device compile and behavior matrix",
+    "contributors": [
+      87
+    ],
+    "related": [
+      "PRO-008"
+    ]
+  },
+  {
+    "id": "CON-002",
+    "key": "alias-assumptions",
+    "definition": "Optimization becomes invalid when alias or layout assumptions are violated.",
+    "disposition": "mitigated",
+    "mechanism": "Safe borrowing plus validated foreign layouts",
+    "cost": "Unsafe/FFI remains trusted",
+    "validation": "Aliasing and foreign-layout differential tests",
+    "contributors": [
+      1,
+      39
+    ],
+    "related": [
+      "PRO-001",
+      "PRO-004"
+    ]
+  },
+  {
+    "id": "CON-003",
+    "key": "ambient-state",
+    "definition": "Unrecorded runtime environment or image state prevents reproducible reconstruction.",
+    "disposition": "mitigated",
+    "mechanism": "Locked inputs, clean builds, explicit capabilities",
+    "cost": "External service state cannot be fully captured",
+    "validation": "Clean-room source reconstruction",
+    "contributors": [
+      47
+    ],
+    "related": [
+      "PRO-047"
+    ]
+  },
+  {
+    "id": "CON-004",
+    "key": "boundary-trust",
+    "definition": "Foreign or trusted declarations can assert guarantees not established by the checker.",
+    "disposition": "accepted",
+    "mechanism": "Small audited wrappers and runtime validation",
+    "cost": "Some external contracts always remain assumptions",
+    "validation": "Fault injection and boundary fuzzing",
+    "contributors": [
+      3,
+      18,
+      23,
+      28,
+      38,
+      68,
+      84
+    ],
+    "related": [
+      "PRO-003",
+      "PRO-006",
+      "PRO-013",
+      "PRO-023",
+      "PRO-027",
+      "PRO-029",
+      "PRO-037"
+    ]
+  },
+  {
+    "id": "CON-005",
+    "key": "cleanup-gap",
+    "definition": "At-most-once ownership does not itself require successful resource disposal.",
+    "disposition": "mitigated",
+    "mechanism": "Checked obligations plus bounded close attempts and explicit error reporting",
+    "cost": "Crash, abort and remote partition are outside the proof",
+    "validation": "Resource CFG and close-failure fixtures",
+    "contributors": [
+      5,
+      18
+    ],
+    "related": [
+      "PRO-006",
+      "PRO-029"
+    ]
+  },
+  {
+    "id": "CON-006",
+    "key": "coercion",
+    "definition": "Implicit conversion can accept a different computation from the one intended.",
+    "disposition": "mitigated",
+    "mechanism": "Explicit checked casts and uniform scalar types",
+    "cost": "Foreign parsing still needs validation",
+    "validation": "Conversion boundary and overflow corpus",
+    "contributors": [
+      6,
+      7,
+      14,
+      44
+    ],
+    "related": [
+      "PRO-015",
+      "PRO-026",
+      "PRO-031",
+      "PRO-042"
+    ]
+  },
+  {
+    "id": "CON-007",
+    "key": "complexity",
+    "definition": "Interacting features impose nonlocal reasoning and compiler/search cost.",
+    "disposition": "mitigated",
+    "mechanism": "Small core, local inference, explicit dictionaries",
+    "cost": "Compiler and libraries still require teaching",
+    "validation": "Feature budget and diagnostic repair study",
+    "contributors": [
+      4,
+      31,
+      36,
+      88
+    ],
+    "related": [
+      "PRO-002",
+      "PRO-006",
+      "PRO-025",
+      "PRO-038"
+    ]
+  },
+  {
+    "id": "CON-008",
+    "key": "contract-limits",
+    "definition": "Assertions and local contracts prove only the checked property under assumptions.",
+    "disposition": "accepted",
+    "mechanism": "Independent tests and explicit proof/assumption labels",
+    "cost": "Intent and external truth are not fully formalized",
+    "validation": "Mutation tests and assumption review",
+    "contributors": [
+      64
+    ],
+    "related": [
+      "PRO-007"
+    ]
+  },
+  {
+    "id": "CON-009",
+    "key": "cycle-cost",
+    "definition": "Reference counting cannot reclaim arbitrary strong cycles without extra mechanisms.",
+    "disposition": "mitigated",
+    "mechanism": "Unique owners and arenas; explicit shared ownership library",
+    "cost": "Cyclic shared graphs need weak edges or a collector package",
+    "validation": "Cycle and allocation-lifetime tests",
+    "contributors": [
+      11,
+      17,
+      84
+    ],
+    "related": [
+      "PRO-006",
+      "PRO-019",
+      "PRO-044"
+    ]
+  },
+  {
+    "id": "CON-010",
+    "key": "deadlock",
+    "definition": "Synchronized tasks can wait forever despite safe memory access.",
+    "disposition": "accepted",
+    "mechanism": "Structured tasks, cancellation, lock-order guidance, timeouts",
+    "cost": "No general deadlock-freedom claim",
+    "validation": "Bounded protocol exploration and timeout tests",
+    "contributors": [
+      10,
+      86
+    ],
+    "related": [
+      "PRO-024",
+      "PRO-044"
+    ]
+  },
+  {
+    "id": "CON-011",
+    "key": "dialect-friction",
+    "definition": "A shared language name can hide incompatible semantics and libraries.",
+    "disposition": "mitigated",
+    "mechanism": "Edition, compiler, target and dependency locks",
+    "cost": "Foreign dialect versions remain external",
+    "validation": "Pinned compatibility fixtures",
+    "contributors": [
+      80
+    ],
+    "related": [
+      "PRO-018"
+    ]
+  },
+  {
+    "id": "CON-012",
+    "key": "domain-mismatch",
+    "definition": "A specialist execution model cannot be compared directly using general software metrics.",
+    "disposition": "inapplicable",
+    "mechanism": "Preserve domain-specific lessons but omit hardware/VM parity claims",
+    "cost": "HDL synthesis is outside MVP",
+    "validation": "Review metric definitions before comparison",
+    "contributors": [
+      96,
+      97
+    ],
+    "related": [
+      "PRO-007",
+      "PRO-009"
+    ]
+  },
+  {
+    "id": "CON-013",
+    "key": "dynamic-errors",
+    "definition": "Unvalidated dynamic operations defer failures until execution.",
+    "disposition": "mitigated",
+    "mechanism": "Static core and validated dynamic boundaries",
+    "cost": "Logical behavior still needs tests",
+    "validation": "Negative type corpus plus external-input fuzzing",
+    "contributors": [
+      3,
+      15,
+      26,
+      38,
+      74
+    ],
+    "related": [
+      "PRO-011",
+      "PRO-013",
+      "PRO-023",
+      "PRO-039",
+      "PRO-047"
+    ]
+  },
+  {
+    "id": "CON-014",
+    "key": "ecosystem-gap",
+    "definition": "Language simplicity does not create maintained libraries and deployment tools.",
+    "disposition": "accepted",
+    "mechanism": "Reuse native libraries and compare a constrained Rust alternative",
+    "cost": "Bindings and unfamiliar APIs can erase token savings",
+    "validation": "Held-out dependency tasks and footprint audit",
+    "contributors": [
+      51,
+      57,
+      60,
+      91
+    ],
+    "related": [
+      "PRO-002",
+      "PRO-013",
+      "PRO-034",
+      "PRO-039"
+    ]
+  },
+  {
+    "id": "CON-015",
+    "key": "global-inference",
+    "definition": "Nonlocal inference increases invalidation and required editing context.",
+    "disposition": "mitigated",
+    "mechanism": "Declared public signatures and body-local inference",
+    "cost": "Private generic dependencies can still expand work",
+    "validation": "Private edit and wide graph incremental checking",
+    "contributors": [
+      61
+    ],
+    "related": [
+      "PRO-017"
+    ]
+  },
+  {
+    "id": "CON-016",
+    "key": "host-lock-in",
+    "definition": "A runtime, vendor platform or application host constrains reach and total cost.",
+    "disposition": "mitigated",
+    "mechanism": "Explicit host profiles and optional runtime modules",
+    "cost": "OS APIs, licenses and services remain constraints",
+    "validation": "Clean-machine target/workload setup matrix",
+    "contributors": [
+      16,
+      19,
+      21,
+      24,
+      25,
+      30,
+      37,
+      41,
+      50,
+      56,
+      62,
+      82,
+      83,
+      92,
+      95,
+      99
+    ],
+    "related": [
+      "PRO-004",
+      "PRO-005",
+      "PRO-011",
+      "PRO-018",
+      "PRO-020",
+      "PRO-026",
+      "PRO-028",
+      "PRO-038",
+      "PRO-041",
+      "PRO-042",
+      "PRO-046",
+      "PRO-047"
+    ]
+  },
+  {
+    "id": "CON-017",
+    "key": "implicit-evaluation",
+    "definition": "Context-dependent evaluation or expansion hides work and control flow.",
+    "disposition": "mitigated",
+    "mechanism": "Strict left-to-right evaluation and explicit staging",
+    "cost": "Library algorithms can still perform large work",
+    "validation": "Evaluation-order and expansion-budget tests",
+    "contributors": [
+      8,
+      12,
+      33,
+      52,
+      98
+    ],
+    "related": [
+      "PRO-004",
+      "PRO-010",
+      "PRO-022",
+      "PRO-039",
+      "PRO-042"
+    ]
+  },
+  {
+    "id": "CON-018",
+    "key": "inference-limits",
+    "definition": "Inference with mutation and polymorphism requires restrictions to remain sound.",
+    "disposition": "accepted",
+    "mechanism": "Monomorphic mutable bindings and rank-1 explicit generics",
+    "cost": "Some annotations remain necessary",
+    "validation": "Polymorphic-reference and recursive inference negative cases",
+    "contributors": [
+      79
+    ],
+    "related": [
+      "PRO-017"
+    ]
+  },
+  {
+    "id": "CON-019",
+    "key": "interop-friction",
+    "definition": "Safe interoperation requires glue, validation and deployment support.",
+    "disposition": "accepted",
+    "mechanism": "Generated wrappers with explicit ownership/effects",
+    "cost": "Wrapper and host costs count in total metrics",
+    "validation": "Boundary-inclusive task and footprint measurement",
+    "contributors": [
+      66,
+      89
+    ],
+    "related": [
+      "PRO-012",
+      "PRO-041"
+    ]
+  },
+  {
+    "id": "CON-020",
+    "key": "isolation-complexity",
+    "definition": "Suspension, actor reentrancy and ownership interact across task boundaries.",
+    "disposition": "mitigated",
+    "mechanism": "Task-bound borrows and explicit owner-task protocols",
+    "cost": "Async state invariants still require design",
+    "validation": "Reentrant callback and suspension tests",
+    "contributors": [
+      11
+    ],
+    "related": [
+      "PRO-044"
+    ]
+  },
+  {
+    "id": "CON-021",
+    "key": "legacy-host",
+    "definition": "Host lifecycle and historical dependencies make old applications hard to redeploy.",
+    "disposition": "mitigated",
+    "mechanism": "Reproducible build inputs and isolated compatibility adapters",
+    "cost": "External platform support cannot be guaranteed forever",
+    "validation": "Migration and clean-host tests",
+    "contributors": [
+      20,
+      27,
+      42,
+      45,
+      48,
+      63,
+      76,
+      93
+    ],
+    "related": [
+      "PRO-004",
+      "PRO-031",
+      "PRO-038",
+      "PRO-046",
+      "PRO-047"
+    ]
+  },
+  {
+    "id": "CON-022",
+    "key": "mailbox-growth",
+    "definition": "Unbounded queues turn load or stale messages into memory and latency growth.",
+    "disposition": "mitigated",
+    "mechanism": "Bounded channels and explicit backpressure outcomes",
+    "cost": "Budget selection is workload-dependent",
+    "validation": "Overload and stale-reply memory tests",
+    "contributors": [
+      10,
+      67
+    ],
+    "related": [
+      "PRO-020",
+      "PRO-024"
+    ]
+  },
+  {
+    "id": "CON-023",
+    "key": "maturity",
+    "definition": "Design goals in evolving projects are weaker evidence than tested guarantees.",
+    "disposition": "accepted",
+    "mechanism": "Experimental status, version pins, explicit acceptance gates",
+    "cost": "New compiler maturity will take years",
+    "validation": "Regression history, fuzzing and independent audits",
+    "contributors": [
+      55,
+      81
+    ],
+    "related": [
+      "PRO-026",
+      "PRO-029"
+    ]
+  },
+  {
+    "id": "CON-024",
+    "key": "mode-drift",
+    "definition": "Different semantic or typing modes create inconsistent expectations.",
+    "disposition": "mitigated",
+    "mechanism": "One safe semantics across dev/size/speed profiles",
+    "cost": "Backend bugs can still diverge",
+    "validation": "Cross-profile differential tests",
+    "contributors": [
+      71
+    ],
+    "related": [
+      "PRO-011"
+    ]
+  },
+  {
+    "id": "CON-025",
+    "key": "natural-language-ambiguity",
+    "definition": "Familiar words can invite meanings outside a formal grammar.",
+    "disposition": "mitigated",
+    "mechanism": "Small formal syntax and no silent semantic repair",
+    "cost": "New syntax still requires teaching",
+    "validation": "Adversarial parse and agent misunderstanding tasks",
+    "contributors": [
+      73
+    ],
+    "related": [
+      "PRO-011"
+    ]
+  },
+  {
+    "id": "CON-026",
+    "key": "notation-cost",
+    "definition": "Dense specialized notation shifts effort into teaching and tokenization.",
+    "disposition": "mitigated",
+    "mechanism": "Familiar ASCII syntax and canonical formatting",
+    "cost": "Compactness versus clarity remains empirical",
+    "validation": "Multiple tokenizer and cold-start trials",
+    "contributors": [
+      53,
+      75,
+      90
+    ],
+    "related": [
+      "PRO-004",
+      "PRO-036"
+    ]
+  },
+  {
+    "id": "CON-027",
+    "key": "proof-cost",
+    "definition": "Proof annotations, solver work and assumptions add engineering cost.",
+    "disposition": "deferred",
+    "mechanism": "Optional proof tooling beyond ordinary checked obligations",
+    "cost": "No full correctness proof in MVP",
+    "validation": "Measure annotation and proof-repair effort",
+    "contributors": [
+      94
+    ],
+    "related": [
+      "PRO-033"
+    ]
+  },
+  {
+    "id": "CON-028",
+    "key": "quoting",
+    "definition": "Text substitution and re-evaluation can change data into unintended code or arguments.",
+    "disposition": "mitigated",
+    "mechanism": "Typed process arguments and no implicit eval",
+    "cost": "An explicitly invoked shell retains shell semantics",
+    "validation": "Adversarial argument and quoting fixtures",
+    "contributors": [
+      46,
+      54
+    ],
+    "related": [
+      "PRO-039",
+      "PRO-047"
+    ]
+  },
+  {
+    "id": "CON-029",
+    "key": "race-limits",
+    "definition": "Memory safety does not automatically prove race freedom or liveness.",
+    "disposition": "mitigated",
+    "mechanism": "Transfer/share traits and synchronized mutation interfaces",
+    "cost": "Unsafe code and protocol liveness remain external",
+    "validation": "Race-negative and synchronization tests",
+    "contributors": [
+      85
+    ],
+    "related": [
+      "PRO-030"
+    ]
+  },
+  {
+    "id": "CON-030",
+    "key": "reentrancy",
+    "definition": "External calls or awaits can invalidate state assumptions before completion.",
+    "disposition": "mitigated",
+    "mechanism": "Effects expose callbacks/awaits; prohibit reentrant access to exclusive borrows",
+    "cost": "Logical reentrancy still needs invariants",
+    "validation": "Adversarial callback and event-order tests",
+    "contributors": [
+      6,
+      11,
+      49
+    ],
+    "related": [
+      "PRO-005",
+      "PRO-031",
+      "PRO-044"
+    ]
+  },
+  {
+    "id": "CON-031",
+    "key": "runtime-footprint",
+    "definition": "Schedulers, collectors, metadata and libraries retain deployment cost.",
+    "disposition": "mitigated",
+    "mechanism": "Optional runtime components and whole-deployment accounting",
+    "cost": "Full database dependencies may dominate",
+    "validation": "Native/Wasm dependency and symbol attribution",
+    "contributors": [
+      2,
+      5,
+      10,
+      35,
+      61,
+      65
+    ],
+    "related": [
+      "PRO-006",
+      "PRO-017",
+      "PRO-024",
+      "PRO-032",
+      "PRO-044",
+      "PRO-045"
+    ]
+  },
+  {
+    "id": "CON-032",
+    "key": "safety-modes",
+    "definition": "Optimization profiles can alter safety checks and observable behavior.",
+    "disposition": "mitigated",
+    "mechanism": "Checked arithmetic, bounds and resource semantics in every profile",
+    "cost": "Optimization may require proof of check elimination",
+    "validation": "Identical negative corpus across all profiles",
+    "contributors": [
+      100
+    ],
+    "related": [
+      "PRO-014"
+    ]
+  },
+  {
+    "id": "CON-033",
+    "key": "search-cost",
+    "definition": "Implicit search, backtracking or rule firing can perform unbounded work.",
+    "disposition": "deferred",
+    "mechanism": "Optional bounded solver/generator APIs",
+    "cost": "General search termination is not promised",
+    "validation": "Search-budget exhaustion and independent answer checks",
+    "contributors": [
+      34,
+      58,
+      72
+    ],
+    "related": [
+      "PRO-010",
+      "PRO-042"
+    ]
+  },
+  {
+    "id": "CON-034",
+    "key": "semantic-traps",
+    "definition": "Null, bag, ordering and transaction rules can make valid syntax behave unexpectedly.",
+    "disposition": "mitigated",
+    "mechanism": "Explicit option/order semantics and pinned database adapters",
+    "cost": "Defra and foreign SQL semantics must be preserved",
+    "validation": "Adversarial query and transaction fixtures",
+    "contributors": [
+      9,
+      32
+    ],
+    "related": [
+      "PRO-036",
+      "PRO-046"
+    ]
+  },
+  {
+    "id": "CON-035",
+    "key": "solver-cost",
+    "definition": "Compact models may require expensive, unavailable or numerically fragile solving.",
+    "disposition": "deferred",
+    "mechanism": "Optional solver packages with explicit status and budgets",
+    "cost": "No solver in core or MVP",
+    "validation": "Known optima, infeasibility and timeout tests",
+    "contributors": [
+      70
+    ],
+    "related": [
+      "PRO-010"
+    ]
+  },
+  {
+    "id": "CON-036",
+    "key": "space-latency",
+    "definition": "Deferred work and retained closures can hide allocation and latency.",
+    "disposition": "mitigated",
+    "mechanism": "Strict evaluation, explicit iterators and bounded task state",
+    "cost": "Algorithmic retention still requires profiling",
+    "validation": "Peak heap and cold-start measurements",
+    "contributors": [
+      40
+    ],
+    "related": [
+      "PRO-035"
+    ]
+  },
+  {
+    "id": "CON-037",
+    "key": "specialization-cost",
+    "definition": "Monomorphization and specialization trade execution speed for build work and code size.",
+    "disposition": "mitigated",
+    "mechanism": "Shared generic ABI with budgeted opt-in specialization",
+    "cost": "Dictionary dispatch may cost throughput",
+    "validation": "Code-size/throughput/compile-time sweeps",
+    "contributors": [
+      4,
+      29
+    ],
+    "related": [
+      "PRO-006",
+      "PRO-040"
+    ]
+  },
+  {
+    "id": "CON-038",
+    "key": "stack-obligations",
+    "definition": "Implicit untyped stack effects move composition obligations outside local types.",
+    "disposition": "mitigated",
+    "mechanism": "Typed calls and explicit parameters",
+    "cost": "Backend stacks still need correct lowering",
+    "validation": "IR verifier and calling-convention tests",
+    "contributors": [
+      69
+    ],
+    "related": [
+      "PRO-013"
+    ]
+  },
+  {
+    "id": "CON-039",
+    "key": "target-coupling",
+    "definition": "ISA, device and OS assumptions reduce source/deployment portability.",
+    "disposition": "mitigated",
+    "mechanism": "Portable core with explicit target-specific adapters",
+    "cost": "Some features remain unavailable on some hosts",
+    "validation": "Declared target/capability matrix tests",
+    "contributors": [
+      13,
+      78
+    ],
+    "related": [
+      "PRO-021",
+      "PRO-041"
+    ]
+  },
+  {
+    "id": "CON-040",
+    "key": "transaction-effects",
+    "definition": "Retried transactions can duplicate external effects.",
+    "disposition": "mitigated",
+    "mechanism": "Separate retryable pure updates from external actions",
+    "cost": "Distributed exactly-once effects are not guaranteed",
+    "validation": "Retry, duplicate-delivery and recovery tests",
+    "contributors": [
+      59
+    ],
+    "related": [
+      "PRO-016"
+    ]
+  },
+  {
+    "id": "CON-041",
+    "key": "transfer-cost",
+    "definition": "Isolation and messaging can add copying, serialization and scheduling cost.",
+    "disposition": "accepted",
+    "mechanism": "Move transfer where valid and measured shared buffers",
+    "cost": "Cross-host serialization remains necessary",
+    "validation": "Transfer-inclusive latency and allocation benchmarks",
+    "contributors": [
+      24
+    ],
+    "related": [
+      "PRO-020"
+    ]
+  },
+  {
+    "id": "CON-042",
+    "key": "unsafe",
+    "definition": "Unchecked pointers and lifetime/alias assumptions can invalidate program safety.",
+    "disposition": "mitigated",
+    "mechanism": "Safe checked subset and explicit audited unsafe boundary",
+    "cost": "Compiler and foreign code remain in trusted base",
+    "validation": "Fuzzing, sanitizer runs and negative lifetime corpus",
+    "contributors": [
+      1,
+      4,
+      100
+    ],
+    "related": [
+      "PRO-001",
+      "PRO-006",
+      "PRO-014"
+    ]
+  },
+  {
+    "id": "CON-043",
+    "key": "unsoundness",
+    "definition": "Erased or intentionally unsound types can certify code whose runtime values violate them.",
+    "disposition": "mitigated",
+    "mechanism": "Sound static core plus runtime validation at foreign boundaries",
+    "cost": "Soundness proof and implementation validation still pending",
+    "validation": "Preservation/progress review and malformed-FFI tests",
+    "contributors": [
+      43
+    ],
+    "related": [
+      "PRO-026"
+    ]
+  },
+  {
+    "id": "CON-044",
+    "key": "visual-cost",
+    "definition": "Graphical source can increase diff, merge and language-model context costs.",
+    "disposition": "accepted",
+    "mechanism": "Readable text source with optional structural views",
+    "cost": "No visual-first authoring environment in MVP",
+    "validation": "Edit/merge task comparisons",
+    "contributors": [
+      22,
+      77
+    ],
+    "related": [
+      "PRO-009",
+      "PRO-043"
+    ]
+  }
+]

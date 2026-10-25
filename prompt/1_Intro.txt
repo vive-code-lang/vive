@@ -1,0 +1,186 @@
+You are leading research, requirements engineering, language design, compiler architecture, and implementation planning for a new programming language provisionally called **Vive**.
+
+Your assignment is to complete the research sequence below and produce an evidence-backed specification and practical build plan. Do not stop after an initial comparison or a proposed research outline. Carry the work through the 100-language audit, the two consolidated pros/cons catalogues, architectural synthesis, and final roadmap. Small, isolated feasibility prototypes are appropriate; defer substantial production implementation until this research phase is complete.
+
+**1. Project context and design ambition**
+
+- The project was previously called CoLang. Vive is the temporary working name. Final naming, branding, and SEO are deferred. Use `docs/vive/` if the repository has no established documentation convention.
+- The original ambition was to learn from C, C++, Rust, Go, Python, Mojo by Modular, TypeScript, and other languages, combining useful strengths and avoiding weaknesses.
+- The primary use case is now agent-assisted vibe coding: people describe desired behavior and evaluate results; agents generate, modify, test, debug, and maintain the implementation. Users may not understand or routinely read the source.
+- Prioritize agent effectiveness, first-attempt correctness, total token cost, runtime efficiency, safety, fast iteration, small deployed artifacts, and broad deployment. Preserve expert inspectability and useful human readability where practical. Intentional obfuscation is not a goal.
+- Design from the ground up while reusing proven infrastructure where justified. A new language does not require writing every backend, linker, runtime, or library from scratch.
+- The long-term ambition is a compact language with strong parallelism, fast compilation, safe resource handling, native performance, and first-class WebAssembly compatibility. Aim to exceed Rust on explicitly measured portability/deployment and artifact-size workloads where feasible.
+- No syntax, type system, ownership model, backend, implementation language, platform matrix, extension, or runtime design has been selected. Do not present a candidate mechanism as an agreed requirement.
+
+Treat capturing all useful strengths and avoiding all or most weaknesses as an optimization objective. Preserve the ambition, but expose incompatible goals, costs, and limits rather than claiming universal superiority. Favor a small set of composable mechanisms over one special feature per language studied.
+
+**2. Phase 1: inspect the project and complete foundational research**
+
+Inspect the available repository, existing CoLang implementation, documentation, tests, and prototypes. Follow repository instructions, preserve work, and identify reusable components. Do not broadly rename or rewrite the project merely because its working name changed. If no implementation is available, state that assumption and proceed.
+
+Research the original reference languages and relevant agent-oriented language/toolchain work. Examine strengths, weaknesses, semantics, compiler strategies, ecosystem constraints, and model familiarity. Translate findings into provisional requirements and design alternatives.
+
+Compare a new language against a constrained dialect/transpiler and an established language with better agent tooling. Consider a typed intermediate representation with readable projections if useful. Investigate whether unfamiliar syntax, documentation overhead, weak libraries, and additional repair attempts could erase expected savings. Define experiments that could falsify the new-language premise.
+
+Identify the needs of people directing development, agents implementing it, and engineers auditing or operating the result. Consider CLI tools, services, automation, data processing, systems components, and AI workloads; recommend a focused first workload. Treat special features for applications containing AI agents as a separate question from making the language efficient for coding agents.
+
+Produce a provisional feasibility report, requirements baseline, evaluation plan, and initial build outline. These are inputs to the next phase, not final architecture decisions.
+
+**3. Phase 2: mandatory extensive research on all 100 listed languages**
+
+After Phase 1, perform a deeper audit of every numbered entry at:
+
+https://www.bairesdev.com/blog/top-programming-languages/
+
+Extract the complete numbered inventory. Record the page title, access date, stated update date, and a reproducible inventory snapshot. Verify coverage against the source. Preserve its entry numbers and explain aliases, families, dialects, duplicates, frameworks, and specialist languages. If the page changes or does not contain exactly 100 entries, document the discrepancy; do not silently drop entries, invent replacements, or count supplemental languages toward the required inventory.
+
+Use this article as the coverage checklist, not the sole technical authority or a ranking to copy. Verify technical claims with official specifications, compiler/runtime documentation, source repositories, papers, and reproducible experiments. Include supplemental languages when they offer important lessons, clearly separated from the 100-entry audit.
+
+Create a substantive dossier for each entry containing:
+
+- Identity, version or dialect, domain, maturity, and source references.
+- Specific advantages, their enabling mechanisms, and the workloads where they apply.
+- Specific disadvantages, root causes, and conditions under which they matter.
+- Lessons for agent generation, syntax errors, editing, token use, diagnostics, and repair.
+- Relevant lessons for typing, safety, resources, concurrency, parallelism, compilation, portability, WebAssembly, performance, binary size, interoperability, and tooling.
+- Evidence quality, unresolved claims, and applicability to Vive.
+- An initial adopt/adapt/defer/reject recommendation for useful mechanisms.
+
+Research general-purpose and specialist entries fairly. Do not dismiss an entry because Vive is not targeting its domain; examine transferable lessons. Equally, do not force unsupported comparisons or fabricate a fixed number of pros/cons. Mark unknowns and non-applicable dimensions explicitly.
+
+Distinguish language semantics from compiler choices, runtime behavior, ecosystem advantages, and historical adoption. A mature package ecosystem is a real advantage, but it cannot be obtained merely by adding syntax. Avoid generic copied descriptions such as “fast but difficult” without causes and evidence.
+
+Maintain a coverage ledger: inventory entry, dossier, sources, extracted findings, review status, and unresolved gaps. Work in checkpointed batches and keep a resumable progress file. Do not mark the audit complete while entries remain unexamined.
+
+**4. Produce exactly two canonical consolidated findings catalogues**
+
+After the individual dossiers, synthesize the total set of distinct findings into:
+
+1. **MASTER_PROS**: every materially distinct supported advantage or positive lesson identified across the research.
+2. **MASTER_CONS**: every materially distinct supported disadvantage, failure mode, cost, or limitation identified across the research.
+
+These are two comprehensive final lists, in addition to the per-language dossiers. Do not replace them with a short executive summary or a top-ten selection.
+
+Give each item a stable identifier, such as `PRO-001` or `CON-001`, and include its definition, contributing languages, sources, mechanism/root cause, conditions, evidence confidence, relevance to Vive, and related or conflicting items. Deduplicate equivalent findings while preserving all provenance and meaningful distinctions. Do not manufacture duplicates to inflate coverage. Include cross-cutting findings discovered during synthesis and identify them as such.
+
+Preserve context: a feature may be advantageous for one workload and disadvantageous for another. Retain both findings and their conditions. Ensure every substantive dossier finding maps to a catalogue item or an explained exclusion. Report counts and unresolved evidence gaps honestly.
+
+**5. Phase 3: additional research and architectural synthesis**
+
+Only after the catalogues exist, investigate how Vive could capture every applicable pro and eliminate or minimize every applicable con with minimal bloat. Research beyond the initial 100 entries wherever a design question requires deeper evidence. Revisit earlier assumptions and prototypes as findings change.
+
+Develop at least three internally consistent architectures. Evaluate syntax, static/dynamic typing, inference, generics, errors/effects, nullability, mutability, modules, visibility, metaprogramming, reflection, memory management, execution models, concurrency, and foreign interfaces. Compare ownership/borrowing, garbage collection, reference counting, arenas, and justified combinations without prematurely selecting one.
+
+Assess native compilation, bytecode, WebAssembly, transpilation, and hybrid strategies; examine suitable backends such as LLVM, MLIR, or Cranelift. Include bootstrap cost, library reuse, ABI boundaries, maintainability, and future evolution. Treat CPU, GPU, and other accelerators as separate scope and runtime-cost decisions.
+
+Build a design coverage matrix mapping every `PRO-*` and `CON-*` to proposed mechanisms, requirements, evidence, validation, costs, and disposition. For pros, distinguish achieved, targeted, partial, deferred, incompatible, and inapplicable. For cons, distinguish eliminated under stated assumptions, mitigated, accepted, deferred, and inapplicable. A proposal is not an achieved result.
+
+Document conflicts and tradeoffs explicitly. Compare alternative combinations and identify choices that improve one objective without worsening another where possible. Do not optimize by simply counting how many pros a design claims. Prioritize correctness and the project's actual workloads, with transparent assumptions and weighting.
+
+Define bloat across language surface area, compiler complexity, runtime dependencies, executable size, required documentation, and agent context. For each proposed feature, ask whether it belongs in the core language, standard library, optional package, compiler, agent tool, or user interface. Explain why its benefit justifies its total cost.
+
+**6. Parallel compilation, concurrent type checking, and runtime parallelism**
+
+Treat these as separate priority requirements:
+
+- The compiler must be designed to support parallel/concurrent type checking wherever dependencies permit, with incremental and cached checking.
+- The language must support safe concurrent and parallel programs with explicit, inspectable semantics.
+
+Research module interfaces, separate compilation, dependency graphs, cyclic dependencies, local versus global inference, generic checking/instantiation, immutable compiler data, cache invalidation, and scheduling. Explain how design choices enable or obstruct concurrent type checking. Identify serial bottlenecks and preserve soundness and deterministic diagnostics independent of thread scheduling.
+
+Measure clean and incremental checks, wall time, CPU time, memory, scaling across core counts, and behavior on small and large projects. Keep type-checking time distinct from parsing, code generation, optimization, and linking. Avoid parallel overhead that harms small interactive workloads.
+
+For program execution, investigate structured concurrency, task lifetimes, cancellation, synchronization, ownership transfer, channels, actors, async I/O, and data-parallel operations. Assess race prevention, resource ownership across tasks, and the limits of deadlock checking. Maximize useful parallelism without hidden unbounded work or mandatory heavyweight runtimes for trivial programs.
+
+**7. Type-checked resource management beyond memory**
+
+Investigate compile-time enforcement of resource lifecycle obligations, including SSH sessions/channels, files, sockets, database connections/transactions, locks, subprocesses, temporary files, GPU resources, and background tasks.
+
+Evaluate linear/affine types, ownership and borrowing, typestate, effects, capabilities, scoped cleanup, RAII/defer-like mechanisms, session types, and structured concurrency. Compare their guarantees, inference burden, usability, diagnostics, compile cost, runtime cost, and portability. In particular, distinguish at-most-once use from an obligation to release a resource.
+
+Use SSH as a required case study. Specify and demonstrate:
+
+- Acquisition, authentication, use, ownership transfer, and disposal obligations.
+- Cleanup on normal return, early return, errors, partial initialization, cancellation, and supported unwinding paths.
+- Rejection of use-after-close, invalid state transitions, accidental ownership duplication, and paths that abandon required cleanup.
+- Safe sharing or transfer between concurrent tasks, including tasks escaping a scope.
+- Asynchronous/fallible cleanup, close failures, timeouts, and intentionally long-lived connections with explicit owners.
+
+Separate what types prove, what runtime code enforces, and what remains an external assumption. Do not equate a checked cleanup obligation with proof that a remote SSH server actually closed a session after a network partition or process crash. Address FFI and unsafe escape hatches explicitly.
+
+Provide accepted and rejected program examples, expected diagnostics, and prototype validation with controlled resources/fault injection where feasible. State which guarantees are implemented, proposed, or unsupported.
+
+**8. WebAssembly, deployment reach, and small binaries**
+
+Make WebAssembly a first-class design consideration. Research browser Wasm, relevant WASI versions, component interfaces, host capabilities, and applicable maturity constraints. Examine allocation, exceptions, async work, threading/atomics, filesystem/network access, and host interoperation for each environment. Do not assume identical capabilities across browsers, WASI runtimes, and native targets.
+
+Produce a target matrix covering realistic priorities among Linux, Windows, macOS, x86-64, ARM64, browsers, server/edge Wasm, mobile integration, and embedded/freestanding environments. Define cross-compilation, deployment steps, toolchain dependencies, linking, supported capabilities, and fallback strategies.
+
+Turn “deploy everywhere better than Rust” into falsifiable goals on a declared target/workload matrix: supported targets and capabilities, setup friction, cross-build reliability, host dependencies, artifact size, startup, and runtime behavior. Investigate platform rules and library availability rather than assuming source portability guarantees deployability.
+
+Research size-aware compilation/linking, dead-code elimination, reachability, generic code sharing versus monomorphization, runtime modularity, reflection metadata, allocation strategies, and optional standard-library components. Compare relevant established toolchains using equivalent features and safety settings.
+
+Measure stripped and unstripped artifacts, native and Wasm outputs, static/dynamic dependencies, cold startup, peak memory, and total required deployment footprint. Separate compression/transfer size from executable size. Include trivial programs and representative applications; do not claim success from an empty-program benchmark or by hiding a large runtime outside the binary.
+
+Explain tradeoffs among smallest binaries, fastest builds, highest throughput, lowest memory, and safety. Evaluate fast-development, size-focused, and throughput-focused profiles while keeping language semantics and safety guarantees consistent.
+
+**9. Agent-friendly syntax and fast compile/run feedback**
+
+Optimize for high first-attempt success with existing agents. Favor familiar patterns, predictable semantics, limited ambiguity, canonical formatting, consistent APIs, and a small number of ways to express common operations. Test candidate syntax against familiar language baselines instead of assuming novelty or shorter text helps.
+
+Define “one-shot” precisely. Measure initial parsing success, initial type-check success, independent test success before repair, and eventual success separately. Track typos, syntax confusion, incorrect library calls, ownership/effect mistakes, and semantic errors. Avoid silently repairing ambiguous source in ways that conceal a different program.
+
+Investigate compact diagnostics, stable symbols, syntax-aware edits, API summaries, selective context retrieval, machine-readable interfaces, incremental checks, targeted tests, and coordination of concurrent edits. Count their context and tooling costs. Keep syntax unfamiliarity and new-language teaching overhead visible.
+
+Make the instrument-compile-run-observe-edit loop a first-class workflow. Research fast development code generation, caching, incremental linking, execution harnesses, bounded traces, structured print/debug output, and selective instrumentation. Compare these with relevant interpreter, REPL, and JIT approaches.
+
+Measure time to useful feedback on edits. Preserve strong static checks, useful diagnostics, source-level debugging, and failure localization; execution feedback complements these. Account for output-token costs and sensitive-data redaction when adding tracing. Release optimization must not cause different program semantics from the fast development mode.
+
+Provide provisional examples for data transformation, typed APIs, recoverable errors, resource lifetimes, parallel work, and multi-file changes. Explain likely agent failure modes and test them.
+
+**10. Requirements and evidence-based evaluation**
+
+Maintain a requirements matrix with stable IDs, rationale, priority, acceptance criteria, dependencies, evidence, and validation method. Distinguish confirmed goals, proposed mechanisms, assumptions, and unresolved decisions. Trace requirements to the pros/cons catalogues and architecture records. Define MVP non-goals explicitly.
+
+The central optimization target is **total cost of reaching correct, tested, maintainable software**, alongside deployment performance and safety constraints.
+
+Benchmark new construction, modification, debugging, refactoring, dependency use, resource misuse, concurrency, and multi-file maintenance. Measure input/output tokens over the entire task, documentation/context loading, tool output, diagnostics, repairs, regressions, calls, elapsed time, monetary cost, compile/check times, runtime speed, memory, startup, and artifact size.
+
+Use independent correctness tests, equivalent functionality, comparable safety/optimization settings, pinned toolchain/model versions, disclosed hardware, comparable tools and budgets, repeated runs, and reported variability. Include cold-start and experienced-agent/documented conditions. Use multiple tokenizers and multiple agent/model configurations when access permits. Track cached/uncached usage and identify billed costs that are not observable. Do not count undocumented hidden work as free.
+
+Select relevant baselines by workload, including Rust for explicit portability/size/safety comparisons and suitable C/C++, Go, Python, TypeScript, or other implementations where applicable. Do not compare an optimized Vive result only against deliberately weak defaults.
+
+Propose measurable success thresholds and justify their calibration. Label each claim as documented, measured, estimated, hypothesized, or unresolved. Never invent results. If a tool, compiler, model, or platform is unavailable, provide a reproducible protocol and mark the experiment unrun.
+
+**11. Final architecture and implementation roadmap**
+
+After synthesis and targeted experiments, recommend an architecture with decision records, rejected alternatives, uncertainty, reversibility, and explicit residual disadvantages. Include grammar/semantics, type/resource/effect rules, compiler pipeline, interfaces, runtime boundaries, execution profiles, packages, FFI, testing, diagnostics, editor support, debugging, profiling, reproducible builds, and version evolution at the level needed to start implementation.
+
+Provide a narrow proof of concept, MVP, experimental developer release, and production-readiness roadmap. For each stage specify objectives, deliverables, dependencies, critical path, work that can run concurrently, acceptance tests, exit criteria, risks, and rough effort ranges with staffing assumptions. Define reasons to stop, simplify, or change direction.
+
+Order work around the largest uncertainties. The earliest prototypes should test syntax/agent success, resource obligations, concurrent type checking, compile/run latency, and Wasm/native size where practical. Identify which experiments are feasible before a complete compiler exists.
+
+Do not assume self-hosting, a custom IDE, a large package registry, GPU support, or every target is required for the MVP. Demonstrate how the first implementation can grow toward the broader vision without committing to speculative features prematurely.
+
+**12. Required deliverables and completion criteria**
+
+Use the repository's documentation convention, or `docs/vive/`. Produce:
+
+1. Project inventory and Phase 1 feasibility report.
+2. The complete source inventory and a 100-entry coverage ledger.
+3. A substantive dossier for every listed entry, plus separately identified supplemental research.
+4. Exactly two canonical consolidated findings lists: `MASTER_PROS.md` and `MASTER_CONS.md`.
+5. A traceable requirements matrix and explicit MVP non-goals.
+6. At least three architecture alternatives and the selected decision records.
+7. A full pro/con-to-design coverage and conflict matrix.
+8. A provisional language specification and accepted/rejected examples, including the SSH resource case.
+9. Compiler parallelism, runtime concurrency, resource-safety, portability, and binary-size design notes.
+10. Reproducible experiment protocols, any prototype code, actual results, and an honest list of unrun validations.
+11. The phased build plan, prioritized backlog, risk register, assumptions, open questions, and bibliography.
+12. A concise executive recommendation explaining what the design can plausibly achieve, what remains uncertain, and which tradeoffs remain.
+
+Keep machine-readable inventories/matrices alongside readable documentation where useful. Check referential consistency, coverage counts, source provenance, and unresolved placeholders. Every required language must be accounted for; every catalogue item must receive a design disposition; every claimed improvement must have evidence or a clearly marked validation plan.
+
+Work autonomously within this research scope. Ask focused questions only when necessary, and continue independent work meanwhile. Checkpoint progress and preserve findings across sessions. Do not truncate the 100-language research to save time or present incomplete coverage as finished. If a genuine external blocker prevents completion, report exactly what is complete, what is missing, and how to resume.
+
+Begin with repository inspection and a concise statement of the highest-risk assumptions. Then complete Phase 1, the extensive 100-language audit, both master catalogues, further architectural research, and the final reviewable requirements and build plan in that order.

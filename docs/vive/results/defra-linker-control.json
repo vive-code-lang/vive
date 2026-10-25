@@ -1,0 +1,437 @@
+{
+  "scope": "Same default CLI capability bundle; safe ICF linker control, not a language rewrite",
+  "commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+  "status": "built-and-help-smoke-passed",
+  "command": [
+    "cargo",
+    "+1.98.0",
+    "rustc",
+    "--release",
+    "--locked",
+    "-p",
+    "cli",
+    "--bin",
+    "defra",
+    "--",
+    "-C",
+    "link-arg=-Wl,--icf=safe"
+  ],
+  "environment": {
+    "CARGO_BUILD_JOBS": "2",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_TERMINAL_PROMPT": "0"
+  },
+  "baseline_sha256": "b3808c3a6bd8f78398870a6bb7053ba6375e18ba6d753d540d2dae444bc0bcaa",
+  "recorded_at": "2026-10-25T06:12:03.805510+00:00",
+  "build_seconds": 669.4534360220423,
+  "log_sha256": "c31c78ec613a2a773f5c071a786140bb3a16734fa9d841a56dce387208d9c5e9",
+  "artifact": "experiments/out/defra-baseline/rust-cli-icf-safe",
+  "elf": {
+    "file_bytes": 60249696,
+    "executable_section_bytes": 46974969,
+    "file_padding_bytes": 1051,
+    "elf_and_section_table_bytes": 2912,
+    "sections": [
+      {
+        "name": ".interp",
+        "bytes": 28,
+        "memory_bytes": 28,
+        "flags": 2,
+        "address": 736,
+        "offset": 736
+      },
+      {
+        "name": ".note.ABI-tag",
+        "bytes": 32,
+        "memory_bytes": 32,
+        "flags": 2,
+        "address": 764,
+        "offset": 764
+      },
+      {
+        "name": ".note.gnu.build-id",
+        "bytes": 36,
+        "memory_bytes": 36,
+        "flags": 2,
+        "address": 796,
+        "offset": 796
+      },
+      {
+        "name": ".dynsym",
+        "bytes": 5952,
+        "memory_bytes": 5952,
+        "flags": 2,
+        "address": 832,
+        "offset": 832
+      },
+      {
+        "name": ".gnu.version",
+        "bytes": 496,
+        "memory_bytes": 496,
+        "flags": 2,
+        "address": 6784,
+        "offset": 6784
+      },
+      {
+        "name": ".gnu.version_r",
+        "bytes": 544,
+        "memory_bytes": 544,
+        "flags": 2,
+        "address": 7280,
+        "offset": 7280
+      },
+      {
+        "name": ".gnu.hash",
+        "bytes": 28,
+        "memory_bytes": 28,
+        "flags": 2,
+        "address": 7824,
+        "offset": 7824
+      },
+      {
+        "name": ".dynstr",
+        "bytes": 3968,
+        "memory_bytes": 3968,
+        "flags": 2,
+        "address": 7852,
+        "offset": 7852
+      },
+      {
+        "name": ".rela.dyn",
+        "bytes": 1908240,
+        "memory_bytes": 1908240,
+        "flags": 2,
+        "address": 11824,
+        "offset": 11824
+      },
+      {
+        "name": ".rela.plt",
+        "bytes": 576,
+        "memory_bytes": 576,
+        "flags": 66,
+        "address": 1920064,
+        "offset": 1920064
+      },
+      {
+        "name": ".gcc_except_table",
+        "bytes": 2338228,
+        "memory_bytes": 2338228,
+        "flags": 2,
+        "address": 1920640,
+        "offset": 1920640
+      },
+      {
+        "name": ".rodata",
+        "bytes": 3446408,
+        "memory_bytes": 3446408,
+        "flags": 50,
+        "address": 4259840,
+        "offset": 4259840
+      },
+      {
+        "name": ".eh_frame_hdr",
+        "bytes": 429732,
+        "memory_bytes": 429732,
+        "flags": 2,
+        "address": 7706248,
+        "offset": 7706248
+      },
+      {
+        "name": ".eh_frame",
+        "bytes": 3557164,
+        "memory_bytes": 3557164,
+        "flags": 2,
+        "address": 8135984,
+        "offset": 8135984
+      },
+      {
+        "name": ".text",
+        "bytes": 46974529,
+        "memory_bytes": 46974529,
+        "flags": 6,
+        "address": 11697280,
+        "offset": 11693184
+      },
+      {
+        "name": ".init",
+        "bytes": 27,
+        "memory_bytes": 27,
+        "flags": 6,
+        "address": 58671812,
+        "offset": 58667716
+      },
+      {
+        "name": ".fini",
+        "bytes": 13,
+        "memory_bytes": 13,
+        "flags": 6,
+        "address": 58671840,
+        "offset": 58667744
+      },
+      {
+        "name": ".plt",
+        "bytes": 400,
+        "memory_bytes": 400,
+        "flags": 6,
+        "address": 58671856,
+        "offset": 58667760
+      },
+      {
+        "name": ".tdata",
+        "bytes": 888,
+        "memory_bytes": 888,
+        "flags": 1027,
+        "address": 58676352,
+        "offset": 58668160
+      },
+      {
+        "name": ".tbss",
+        "bytes": 0,
+        "memory_bytes": 1544,
+        "flags": 1027,
+        "address": 58677240,
+        "offset": 58669048
+      },
+      {
+        "name": ".fini_array",
+        "bytes": 16,
+        "memory_bytes": 16,
+        "flags": 3,
+        "address": 58677240,
+        "offset": 58669048
+      },
+      {
+        "name": ".init_array",
+        "bytes": 32,
+        "memory_bytes": 32,
+        "flags": 2097155,
+        "address": 58677256,
+        "offset": 58669064
+      },
+      {
+        "name": ".data.rel.ro",
+        "bytes": 1466848,
+        "memory_bytes": 1466848,
+        "flags": 2097155,
+        "address": 58677312,
+        "offset": 58669120
+      },
+      {
+        "name": ".dynamic",
+        "bytes": 480,
+        "memory_bytes": 480,
+        "flags": 3,
+        "address": 60144160,
+        "offset": 60135968
+      },
+      {
+        "name": ".got",
+        "bytes": 2856,
+        "memory_bytes": 2856,
+        "flags": 3,
+        "address": 60144640,
+        "offset": 60136448
+      },
+      {
+        "name": ".got.plt",
+        "bytes": 216,
+        "memory_bytes": 216,
+        "flags": 3,
+        "address": 60147496,
+        "offset": 60139304
+      },
+      {
+        "name": ".relro_padding",
+        "bytes": 0,
+        "memory_bytes": 2048,
+        "flags": 3,
+        "address": 60147712,
+        "offset": 60139520
+      },
+      {
+        "name": ".tm_clone_table",
+        "bytes": 0,
+        "memory_bytes": 0,
+        "flags": 3,
+        "address": 60151808,
+        "offset": 60139520
+      },
+      {
+        "name": ".data",
+        "bytes": 107336,
+        "memory_bytes": 107336,
+        "flags": 3,
+        "address": 60151808,
+        "offset": 60139520
+      },
+      {
+        "name": ".bss",
+        "bytes": 0,
+        "memory_bytes": 311704,
+        "flags": 3,
+        "address": 60259200,
+        "offset": 60246856
+      },
+      {
+        "name": ".comment",
+        "bytes": 218,
+        "memory_bytes": 218,
+        "flags": 48,
+        "address": 0,
+        "offset": 60246856
+      },
+      {
+        "name": ".gnu_debuglink",
+        "bytes": 104,
+        "memory_bytes": 104,
+        "flags": 0,
+        "address": 0,
+        "offset": 60247076
+      },
+      {
+        "name": ".shstrtab",
+        "bytes": 338,
+        "memory_bytes": 338,
+        "flags": 0,
+        "address": 0,
+        "offset": 60247180
+      }
+    ],
+    "exports": [],
+    "needed": [
+      "libdbus-1.so.3",
+      "libgcc_s.so.1",
+      "libm.so.6",
+      "libc.so.6"
+    ],
+    "segments": [
+      {
+        "kind": 6,
+        "flags": 4,
+        "file_offset": 64,
+        "address": 64,
+        "file_bytes": 672,
+        "memory_bytes": 672,
+        "alignment": 8
+      },
+      {
+        "kind": 3,
+        "flags": 4,
+        "file_offset": 736,
+        "address": 736,
+        "file_bytes": 28,
+        "memory_bytes": 28,
+        "alignment": 1
+      },
+      {
+        "kind": 1,
+        "flags": 4,
+        "file_offset": 0,
+        "address": 0,
+        "file_bytes": 11693148,
+        "memory_bytes": 11693148,
+        "alignment": 4096
+      },
+      {
+        "kind": 1,
+        "flags": 5,
+        "file_offset": 11693184,
+        "address": 11697280,
+        "file_bytes": 46974976,
+        "memory_bytes": 46974976,
+        "alignment": 4096
+      },
+      {
+        "kind": 1,
+        "flags": 6,
+        "file_offset": 58668160,
+        "address": 58676352,
+        "file_bytes": 1471360,
+        "memory_bytes": 1473408,
+        "alignment": 4096
+      },
+      {
+        "kind": 1,
+        "flags": 6,
+        "file_offset": 60139520,
+        "address": 60151808,
+        "file_bytes": 107336,
+        "memory_bytes": 419096,
+        "alignment": 4096
+      },
+      {
+        "kind": 7,
+        "flags": 4,
+        "file_offset": 58668160,
+        "address": 58676352,
+        "file_bytes": 888,
+        "memory_bytes": 2432,
+        "alignment": 8
+      },
+      {
+        "kind": 2,
+        "flags": 6,
+        "file_offset": 60135968,
+        "address": 60144160,
+        "file_bytes": 480,
+        "memory_bytes": 480,
+        "alignment": 8
+      },
+      {
+        "kind": 1685382482,
+        "flags": 4,
+        "file_offset": 58668160,
+        "address": 58676352,
+        "file_bytes": 1471360,
+        "memory_bytes": 1473408,
+        "alignment": 1
+      },
+      {
+        "kind": 1685382480,
+        "flags": 4,
+        "file_offset": 7706248,
+        "address": 7706248,
+        "file_bytes": 429732,
+        "memory_bytes": 429732,
+        "alignment": 4
+      },
+      {
+        "kind": 1685382481,
+        "flags": 6,
+        "file_offset": 0,
+        "address": 0,
+        "file_bytes": 0,
+        "memory_bytes": 0,
+        "alignment": 0
+      },
+      {
+        "kind": 4,
+        "flags": 4,
+        "file_offset": 764,
+        "address": 764,
+        "file_bytes": 68,
+        "memory_bytes": 68,
+        "alignment": 4
+      }
+    ],
+    "writable_executable_load": false,
+    "executable_stack": false,
+    "relro": true,
+    "sha256": "b3808c3a6bd8f78398870a6bb7053ba6375e18ba6d753d540d2dae444bc0bcaa"
+  },
+  "baseline_bytes": 60249696,
+  "bytes_saved": 0,
+  "baseline_executable_bytes": 46974969,
+  "executable_bytes_saved": 0,
+  "smoke_command": [
+    "$VIVE_ROOT/experiments/out/defra-baseline/rust-cli-icf-safe",
+    "--help"
+  ],
+  "smoke_exit_code": 0,
+  "tracked_source_edits": "",
+  "limitations": [
+    "Full CLI integration/FFI suite has not executed against this control",
+    "No app throughput, startup or RSS measurement",
+    "This is available to Rust itself and cannot count as an intrinsic language advantage"
+  ]
+}
