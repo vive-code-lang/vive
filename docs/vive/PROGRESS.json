@@ -9,7 +9,7 @@
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
   "implementation_scope": "Python numeric-domain frontend and independent Lean-checked systems core; no integrated production compiler",
-  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work.",
+  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. Owner requests leaving core/ untouched until later consolidation.",
   "evidence_gaps": [
     16,
     19,
@@ -48,12 +48,12 @@
     "arithmetic_profile_checks": 30,
     "resource_ir": "20 expected cases passed",
     "controlled_cleanup": "9 cases passed",
-    "chromium": "122 documentation pages and 48 representative theme/viewport captures; live Wasm, search, menu and reduced motion passed",
+    "chromium": "Last full browser run: 125 documentation pages and 48 theme/viewport cases; the added Lean checkpoint page passed static link/anchor checks",
     "firefox": "mobile dark workbench and navigation passed",
     "webkit": "unrun: missing libicudata.so.74",
     "complete_language_soundness": "unrun",
     "agent_token_study": "unrun",
-    "local_link_and_anchor_checks": 19482,
+    "local_link_and_anchor_checks": 20055,
     "size_regressions": "147 valid signed multiplication pairs per target/profile across native/Wasm and dev/size/speed; four overflow cases each; export/selection/unwind controls passed",
     "sharing_fixtures": "Each of 7 implementations passed 5 lengths per layout and 9 error/edge cases, at 1/8/32/64 layouts",
     "overview": "Chromium and Firefox: each passed 10 light/dark viewport cases down to 320px, raw-value comparisons, filtering, keyboard activation, real Wasm, no-JS content and local-only requests",
@@ -71,7 +71,8 @@
     "first_principles_page": "8 Chromium light/dark viewport checks, 320/768/1280/1440px; live kernel still returns285",
     "domain_frontend": "3,774 valid native checks, 48 sampled native traps, 4,647 Wasm cases across dev/size/speed; 11 frontend tests",
     "theme_motion": "Chromium and Firefox each passed four theme configurations, four new variants, animation controls, reduced motion, real downloads and 20 theme/viewport cases",
-    "theme_asset_integrity": "4 new transparent originals, 18 self-contained animated SVGs, eight 30-frame GIFs and eight VP9 WebMs checked; 24 text-role contrast pairs exceed4.5"
+    "theme_asset_integrity": "4 new transparent originals, 18 self-contained animated SVGs, eight 30-frame GIFs and eight VP9 WebMs checked; 24 text-role contrast pairs exceed4.5",
+    "lean_core": "13 kernel-checked theorems; axiom audit uses only propext; includes finite-trace, halting/nontermination and idealized-core Turing-completeness proofs"
   },
   "next_steps": [
     "Integrate the verified systems core with the numeric frontend while preserving the core theorems and independent native conformance tests",
@@ -104,7 +105,7 @@
       "Searchable 100-dossier browser with evidence-gap filters",
       "Measured experiment ledger, design decisions and Defra acceptance path",
       "Real local Wasm kernel demo",
-      "Full-text search, light/dark themes and 125 linked documentation pages"
+      "Full-text search, light/dark themes and 126 linked documentation pages"
     ],
     "source": "scripts/build_overview.py; assets/overview.css; assets/overview.js",
     "brand_gallery": "http://localhost:8787/brand/",
@@ -191,5 +192,41 @@
     "socket_replay": "155 prefixes across echo, early EOF and cancellation; each descriptor closed once",
     "measurement_provenance": "Imported raw benchmark tables and captured C/assembly/IR/diffs unchanged; timings were not rerun",
     "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim."
+  },
+  "formal_verification": {
+    "toolchain": "Lean 4.35.0",
+    "status": "kernel-checked core model",
+    "required_theorems": 13,
+    "axioms": [
+      "propext"
+    ],
+    "record": "results/lean-core.json",
+    "source": "proofs/lean/",
+    "turing_completeness": "Constructive finite binary-TM simulation by an idealized two-stack while core",
+    "current_frontend_turing_completeness": "unproved; corresponding unbounded storage is not implemented",
+    "full_compiler_soundness": "unproved"
+  },
+  "merge_handoff": {
+    "request": "Consolidate, commit and push before another agent merges development",
+    "proof_owned_paths": [
+      "proofs/lean/",
+      "scripts/check_lean.py"
+    ],
+    "frontend_runtime_changes": false,
+    "shared_changes": [
+      "AGENTS.md",
+      "Makefile optional proof target",
+      ".gitignore proof build output",
+      "docs/vive/19-lean-core.md",
+      "docs/vive/PROGRESS.json",
+      "scripts/build_site.py sidebar"
+    ],
+    "post_merge_checks": [
+      "make proof",
+      "./vive verify",
+      "./vive docs --build-only",
+      ".venv/bin/python scripts/check_site.py"
+    ],
+    "core_folder_policy": "Preserved from origin/main without modifications; consolidation deferred at owner request"
   }
 }

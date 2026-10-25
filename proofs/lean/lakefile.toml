@@ -1,0 +1,6 @@
+name = "viveProofs"
+version = "0.1.0"
+defaultTargets = ["ViveProofs"]
+
+[[lean_lib]]
+name = "ViveProofs"

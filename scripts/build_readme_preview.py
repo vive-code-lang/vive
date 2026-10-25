@@ -13,6 +13,8 @@ def render_readme():
         if value.startswith('docs/vive/'):value='docs/'+value[len('docs/vive/'):]
         if value.startswith('docs/') and value.endswith('.md'):value=value[:-3]+'.html'
         if value=='AGENTS.md':value='source/AGENTS.md'
+        if value.startswith('core/'):
+            value='https://github.com/vive-code-lang/vive/blob/main/'+value
         return 'href="'+value+'"'
     content=re.sub(r'href="([^"]+)"',link,content)
     return '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vive README preview</title><style>
