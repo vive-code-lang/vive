@@ -9,13 +9,16 @@ Observed on 2026-10-25 at approximately 23:00 UTC. These are local executions of
 | Rust repository commit | `76e33a06a85d4e5108a59f2aac92070df70e51de` |
 | Workflow / artifact | [CI run 40167502467](https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502467), artifact `12588654493`, `defra-ci-binaries` |
 | Build | `cargo build -p cli --profile super-dev`; the workflow copies `target/super-dev/defra` into the artifact. This is a CI integration binary, **not a release-profile measurement**. |
-| Binary self-report | version `0.5.0`, exact commit above, `rust: "1.98 linux/x86_64"`, Go compat `53f0e76a3` |
+| Binary self-report | version `0.5.0`, exact commit above, `rust: "1.98 linux/x86_64"`, Go compat `53f0e76a3`. The `1.98` is package MSRV metadata. |
+| Actual compiler | Exact build-job log: `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, release `1.99.1`. |
 | Node configuration | Memory store; `--no-p2p --no-keyring --workers 1`; loopback-only HTTP at `127.0.0.1:19112` / `19113` / `19114`; isolated task-owned root directories. The ACP case additionally uses `--document-acp-type local`. |
 | Lifecycle | Each Python driver starts its own subprocess, runs requests, sends terminate, waits, and kills only that subprocess if needed. All successful runs exited `0`; no node remains running. |
 | Comparator scope | Same node and data before/after index creation; independent integer ordering; 11-field/12-field control. No Go executable was run. |
 | Performance scope | None. The probes establish behavior, not throughput or latency. |
 
 The binary reported its exact Git commit via `defra version --format json`; the preserved output is `semantic-probes/version.json`. Its `rust: "1.98 ..."` string comes from package `rust-version` metadata, not an observed `rustc --version`, and is not used to identify the actual compiler. Workflow source identifies the profile at [ci.yml:192–203](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/.github/workflows/ci.yml#L192-L203). The artifact ZIP is approximately 90.6 MB compressed and contains `defra` and `defra-iroh`; only `defra` was extracted. Neither executable nor ZIP is copied into the research reservation.
+
+Actual compiler provenance comes from [build job 121091475543](https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502467/job/121091475543), which printed `rustc +stable --version --verbose` at 06:00:17 UTC. The binary's version field uses `env!("CARGO_PKG_RUST_VERSION")` at [defra-version/src/lib.rs:60–65](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/defra-version/src/lib.rs#L60-L65).
 
 Successful probes use raw HTTP POST `/api/v0/graphql` with `Content-Type: application/json`, retaining the complete status and body. Schema/index creation uses the same binary's CLI against that loopback node. CLI `--url` expects a socket address without `http://`; the HTTP client uses the URL scheme.
 

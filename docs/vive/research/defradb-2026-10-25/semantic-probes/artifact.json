@@ -11,5 +11,16 @@
   "retrieved_utc": "2026-10-25T22:59Z",
   "local_binary": "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
   "network": "loopback HTTP only, P2P disabled",
-  "evidence": "version.json plus workflow source and GitHub Actions artifact metadata"
+  "evidence": "version.json plus workflow source and GitHub Actions artifact metadata",
+  "actual_compiler": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "compiler_evidence_job_id": 121091475543,
+  "compiler_evidence_utc": "2026-10-25T06:00:17Z",
+  "binary_rust_field_semantics": "package MSRV from CARGO_PKG_RUST_VERSION, not compiler version",
+  "compiler_evidence_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502467/job/121091475543",
+  "compiler_evidence_excerpt": [
+    "2026-10-25T06:00:17.3919354Z ##[start-action display=rustc +stable --version --verbose;id=__dtolnay_rust-toolchain.__run_10]",
+    "2026-10-25T06:00:17.4107314Z rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "2026-10-25T06:00:17.4108484Z binary: rustc",
+    "2026-10-25T06:00:17.4109976Z release: 1.99.1"
+  ]
 }

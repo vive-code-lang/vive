@@ -7,6 +7,7 @@ Start with the [main synthesis](../../19-defradb-language-design.md). This direc
 - [First-port contract](first-port-contract.md): concrete native interface, ownership, error behavior and acceptance for index planning and the probe controller.
 - [Language decision ledger](language-decisions.md): 18 recommendations mapped to existing Vive requirements, with alternatives and falsification tests.
 - [Design alternatives](design-alternatives.md): native Vive, improved Rust tooling, and a managed runtime as serious competing designs.
+- [Go/Rust capability inventory](capability-inventory.md): source-present features, execution evidence and the first component's exclusions.
 - [Independent adversarial review](adversarial-review.md): challenges to the recommendation and source-derived counterexamples.
 - [Five reproduced semantic defects](semantic-probes.md): exact-head CI binary, same-collection before/after-index controls, and archived scripts/raw observations in [semantic-probes/](semantic-probes/).
 - [Current Go helper controls](go-helper-probes.md): six executed cases from the original Go comparison/array helpers, with the temporary test overlay and command receipt.

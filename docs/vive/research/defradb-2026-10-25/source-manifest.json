@@ -42,10 +42,11 @@
     "ci_run": 40167502467,
     "artifact_id": 12588654493,
     "profile": "super-dev",
-    "compiler_version": "Not established by the binary self-report; that field contains package rust-version metadata.",
+    "compiler_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13), verified in exact build job 121091475543.",
     "configuration": "Memory store, one worker, loopback HTTP, no P2P, no keyring; local ACP for the authorization case.",
     "confirmed_cases": 5,
-    "evidence": "semantic-probes.md and semantic-probes/"
+    "evidence": "semantic-probes.md and semantic-probes/",
+    "binary_rust_field": "Package MSRV 1.98, not actual compiler version."
   },
   "go_helper_probes": {
     "commit": "a19570c8200a4e4d98fb572183157e828379cb98",

@@ -1,6 +1,6 @@
 # DefraDB parity, evidence, and the acceptance system Vive needs
 
-Research snapshot: 2026-10-25. This is source analysis plus inspection of upstream CI results, not a local rerun of DefraDB or a Vive port. The central recommendation is to build a **three-way differential acceptance system** before replacing the first planner pass: frozen Rust, Rust with the Vive component, and the explicitly named Go compatibility baseline. Keep a separate forward-compatibility lane against current Go.
+Research snapshot: 2026-10-25. This memo records source analysis plus inspection of upstream CI results; subsequent local executions of five focused query cases are recorded separately in [semantic-probes.md](semantic-probes.md). No Vive database port was built. The central recommendation is to build a **three-way differential acceptance system** before replacing the first planner pass: frozen Rust, Rust with the Vive component, and the explicitly named Go compatibility baseline. Keep a separate forward-compatibility lane against current Go.
 
 ## 1. Four identities must stay separate
 
