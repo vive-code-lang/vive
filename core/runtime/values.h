@@ -169,6 +169,24 @@ static inline bool vv_buffer_remove(vv_buffer *buf, uint64_t index, void *out, s
     return true;
 }
 
+/* [0, kept) and [read, len) own the live elements. Open, step and finish
+   transfer custody of the same backing allocation without growing it. */
+typedef struct {
+    vv_buffer storage;
+    size_t kept;
+    size_t read;
+} vv_compact;
+
+static inline vv_buffer vv_compact_finish(vv_compact *c, size_t stride) {
+    vv_buffer b = c->storage;
+    if (c->kept < c->read && c->read < b.len) {
+        unsigned char *data = b.data;
+        memmove(data + c->kept * stride, data + c->read * stride, (b.len - c->read) * stride);
+    }
+    b.len -= c->read - c->kept;
+    return b;
+}
+
 /* The caller has already dropped the initialized prefix. */
 static inline void vv_buffer_free(vv_buffer *buf) {
     VV_FREE(buf->data);

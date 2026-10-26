@@ -25,3 +25,11 @@ Run from `core/` on Linux with Rust, GCC 13, Clang 18 and GNU binutils.
 lake build vive nativeC
 python3 design/protocol-obligations/foreign/check.py --out /tmp/vive-retained-file
 ```
+
+## Which file can an adapter write?
+
+An input name can refer to one file when a decoder opens it and another when it opens the output. In the Linux encoder at `427195f`, redirecting an input symlink between those two opens made a successful encode overwrite its own 4,673-byte input. The same command refused a genuinely distinct destination because it had become the new target of the symlink. The diagnostic encoder released all five handles it acquired on the first path and all three on the second.
+
+The file identity model lets a directory entry change between any two adapter operations. Lean proves that a policy seeing only the later input lookup and the destination can protect the originally opened input only by denying every write. An adapter that saves a token at acquisition can accept exactly the distinct destinations if and only if that token distinguishes the possible live object identities. [File identity model and proofs](FileIdentity.lean)
+
+In the model, admission returns a writer for the same output object that passed the comparison. Any finite sequence of writes through admitted writers preserves the contents of every protected input, even with intervening renames. The theorem assumes the host keeps those object identities stable while their handles are held. It covers the declared set of inputs. An adapter that later opens another image or plane must check it against the live output at acquisition. A separate `unlink(path)` after an earlier identity check can remove a different writer’s replacement. Run `lake env lean design/protocol-obligations/foreign/FileIdentity.lean` from `core/`.

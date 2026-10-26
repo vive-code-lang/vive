@@ -86,7 +86,7 @@ private def cmpExpr (op : Cmp) := match op with
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .buf t | .slots t => return t
+  | .buf t | .slots t | .compact t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -192,6 +192,23 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
+  | .compactOpen dst src =>
+    return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
+  | .compactFinish dst src =>
+    let t := e.layout.ctype (← elemType e src)
+    return success (r dst ++ " = vv_compact_finish(&" ++ r src ++ ", sizeof(" ++ t ++ "));")
+  | .compactNext i dst =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
+  | .compactKeep i src =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
+    return guarded (c ++ ".kept < " ++ c ++ ".read") (cell ++ " = " ++ r src ++ ";")
+  | .compactLast dst i =>
+    let c := r i
+    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
+    return guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then return cond ("vv_owner_grow" ++ args ++ ")") yes no

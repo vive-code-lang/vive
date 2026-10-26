@@ -63,7 +63,7 @@ private def builtinAtom : String → Option Ty
   | "word" => some .word | "owner" => some .owner | "span" => some .span
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
 
-def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "ref"].contains name
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref"].contains name
 
 /-- A procedure can declare `K:key`; records and aliases need only names. -/
 def declaredProc (source : String) : Result (String × List String × List String) := do
@@ -111,9 +111,13 @@ private partial def resolve (aliases : List Alias) (records : Option RecordAriti
     if let some t := builtinAtom n then
       arity n 0 ts.length
       return t
-    if n == "buffer" || n == "slots" || n == "ref" then
+    if ["buffer", "slots", "compact", "ref"].contains n then
       let [t] := ts | throw s!"expected {n}<type>"
-      return if n == "buffer" then .buf t else if n == "slots" then .slots t else .ref t
+      return match n with
+        | "buffer" => .buf t
+        | "slots" => .slots t
+        | "compact" => .compact t
+        | _ => .ref t
     if let some a := aliases.find? (·.name == n) then
       arity n a.params.length ts.length
       if path.contains n then throw s!"{a.location}: cyclic type alias '{n}'"

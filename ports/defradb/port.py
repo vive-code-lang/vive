@@ -75,6 +75,7 @@ def install(checkout: Path, compiler: Path) -> None:
     plan = checkout / "crates/query/src/plan"
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
+    heads = checkout / "crates/db/src/block/builder"
     keys = checkout / "crates/storage/src/keys/utils"
     docid = checkout / "crates/defra-core/src"
 
@@ -105,6 +106,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("cursor/backward_next.vive", "backward_next", plan / "vive_cursor_backward_next.rs"),
         ("cursor/backward.vive", "backward_row", plan / "vive_cursor_backward_row.rs"),
         ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
+        ("head_priority/decode.vive", "head_priority", heads / "vive_head_priority_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
@@ -118,6 +120,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("lww/binding.rs", crdt / "vive_lww_binding.rs"),
         ("counter_delta/binding.rs", crdt / "vive_counter_delta_binding.rs"),
         ("field_validation/binding.rs", collection / "vive_field_validation_binding.rs"),
+        ("head_priority/binding.rs", heads / "vive_head_priority.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
@@ -125,7 +128,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid"):
+    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -149,7 +152,7 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view
         cargo("-p", "defra-core", "-p", "document")
         cargo("-p", "db", "--test", "docid")
     if "db" in suites:
-        cargo("-p", "db", "--test", "vive_query_port")
+        cargo("-p", "db", "--test", "vive_query_port", "--test", "vive_head_priority")
         cargo("-p", "db", "--test", "vive_field_validation")
         if surface:
             cargo("-p", "db", "--test", "vive_doc_stream")
@@ -186,6 +189,7 @@ def main() -> None:
     )
     subprocess.run(["git", "checkout", "--detach", PIN], cwd=checkout, check=True)
     shutil.copyfile(HERE / "tests/vive_query_port.rs", checkout / "crates/db/tests/vive_query_port.rs")
+    shutil.copyfile(HERE / "tests/head_priority.rs", checkout / "crates/db/tests/vive_head_priority.rs")
     shutil.copyfile(HERE / "tests/field_validation.rs", checkout / "crates/db/tests/vive_field_validation.rs")
     shutil.copyfile(HERE / "lww/transactions.rs", checkout / "crates/crdt/tests/vive_lww.rs")
     shutil.copyfile(HERE / "tests/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
