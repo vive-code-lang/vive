@@ -162,6 +162,16 @@ Rust; moving it into generated code requires explicit SIMD/target support
 and its own parity checks. Do not quietly substitute a cheaper arithmetic
 path or call an unchanged numerical library a completed kernel port.
 
+A pinned-source probe makes the arithmetic distinction concrete: for point
+`4097` and centroids `[4096, 4097]`, training's norm/dot expression chooses
+centroid 0, while `Centroids::nearest` chooses centroid 1. Preserve both
+expressions. For PQ, carry the book-shape invariant from training or the
+persisted decoder: `k * dimensions <= values.len()`. `from_books` alone does
+not establish it. A foreign import needs a single shape check before a safe
+bulk view is exposed; repeated checks in each distance are unnecessary.
+The natural-number index lemma does not itself prove fixed-width arithmetic
+cannot overflow.
+
 ## Acceptance workloads
 
 1. **Complete training:** Run the unchanged Rust function and separately
