@@ -1,0 +1,119 @@
+--- a/configure
++++ b/configure
+@@ -274,4 +274,5 @@
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
++  --enable-libvive-qoi     use Vive for the native QOI codecs [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_qoi
+     gmp
+     libaribb24
+@@ -7366,4 +7368,5 @@
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
++enabled libvive_qoi       && { require libvive_qoi qoi_vive.h "vive_qoi_header vive_qoi_info vive_qoi_decode_frame vive_qoi_encode_frame" -lvive_qoi; avcodec_extralibs="$avcodec_extralibs libvive_qoi_extralibs"; }
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+ enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
+--- a/libavcodec/qoidec.c
++++ b/libavcodec/qoidec.c
+@@ -25,8 +25,43 @@
+ #include "thread.h"
+ #include "qoi.h"
++#if CONFIG_LIBVIVE_QOI
++#include "qoi_frame.h"
++#endif
+ 
+ static int qoi_decode_frame(AVCodecContext *avctx, AVFrame *p,
+                             int *got_frame, AVPacket *avpkt)
+ {
++#if CONFIG_LIBVIVE_QOI
++    uint64_t dims, info, written;
++    ViveQOIPlane plane;
++    int width, height, channels, ret;
++
++    *got_frame = 0;
++    if (avpkt->size < 20 || !vive_qoi_header(avpkt->data, avpkt->size, &dims) ||
++        !vive_qoi_info(avpkt->data, avpkt->size, &info))
++        return AVERROR_INVALIDDATA;
++    width = dims >> 32;
++    height = (uint32_t)dims;
++    channels = info >> 8;
++    if ((ret = ff_set_dimensions(avctx, width, height)) < 0)
++        return ret;
++    avctx->pix_fmt = channels == 3 ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_RGBA;
++    if (info & 1)
++        avctx->color_trc = AVCOL_TRC_LINEAR;
++    if (avctx->skip_frame >= AVDISCARD_ALL)
++        return avpkt->size;
++    if ((ret = ff_thread_get_buffer(avctx, p, 0)) < 0)
++        return ret;
++
++    if (!vive_qoi_plane(width, height, p->linesize[0], channels, &plane) ||
++        !vive_qoi_decode_frame(avpkt->data, avpkt->size, p->data[0] - plane.before, plane.span,
++                               plane.stride, channels, plane.reverse, &written) ||
++        written != (uint64_t)width * height * channels) {
++        av_frame_unref(p);
++        return AVERROR_INVALIDDATA;
++    }
++    *got_frame = 1;
++    return avpkt->size;
++#else
+     int width, height, channels, space, run = 0;
+     uint8_t index[64][4] = { 0 };
+@@ -110,4 +145,5 @@
+ 
+     return avpkt->size;
++#endif
+ }
+ 
+--- a/libavcodec/qoienc.c
++++ b/libavcodec/qoienc.c
+@@ -25,8 +25,38 @@
+ #include "encode.h"
+ #include "qoi.h"
++#if CONFIG_LIBVIVE_QOI
++#include "qoi_frame.h"
++#endif
+ 
+ static int qoi_encode_frame(AVCodecContext *avctx, AVPacket *pkt,
+                             const AVFrame *pict, int *got_packet)
+ {
++#if CONFIG_LIBVIVE_QOI
++    int channels = avctx->pix_fmt == AV_PIX_FMT_RGBA ? 4 : 3;
++    int width = avctx->width, height = avctx->height, ret;
++    ViveQOIPlane plane;
++    uint64_t written, capacity;
++
++    *got_packet = 0;
++    if (!vive_qoi_plane(width, height, pict->linesize[0], channels, &plane))
++        return AVERROR(EINVAL);
++    capacity = (uint64_t)width * height;
++    if (capacity > (INT_MAX - 22) / (channels + 1))
++        return AVERROR(EINVAL);
++    capacity = capacity * (channels + 1) + 22;
++    if ((ret = ff_alloc_packet(avctx, pkt, capacity)) < 0)
++        return ret;
++    if (!vive_qoi_encode_frame(pict->data[0] - plane.before, plane.span,
++                               pkt->data, capacity, width, height, plane.stride,
++                               channels, plane.reverse, avctx->color_trc == AVCOL_TRC_LINEAR,
++                               &written) ||
++        written < 23 || written > capacity) {
++        av_packet_unref(pkt);
++        return AVERROR_EXTERNAL;
++    }
++    av_shrink_packet(pkt, written);
++    *got_packet = 1;
++    return 0;
++#else
+     const int channels = 3 + (avctx->pix_fmt == AV_PIX_FMT_RGBA);
+     uint8_t px_prev[4] = { 0, 0, 0, 255 };
+@@ -125,4 +155,5 @@
+ 
+     return 0;
++#endif
+ }
+ 

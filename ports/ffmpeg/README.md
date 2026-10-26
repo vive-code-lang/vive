@@ -6,7 +6,7 @@ This port uses FFmpeg 8.1.1 as a compatibility target for Vive. The codec kernel
 |---|---|---|
 | G.711 A-law and μ-law | Packed S16LE PCM to either law and back, mono or stereo | Both full sample domains, files/pipes, actual FFmpeg codec callbacks and upstream FATE |
 | RIFF/WAVE | Little-endian RIFF, one `fmt ` and one `data` chunk, PCM16/A-law/μ-law, classic or standard extensible headers | Padded unknown chunks, chunk order, truncated files, channel/rate/frame validation, FFmpeg readback and bit-exact header comparisons |
-| QOI v1 | One QOI image to RGBA, and one RGBA image to QOI | All six opcode families, frame boundaries, malformed packets and cross-decoding with upstream |
+| QOI v1 | Standalone RGBA images and upstream RGB24/RGBA frames with padding or negative row stride | All six opcode families, all 13 FATE frames, file and pipe FATE, live callback and allocation-refusal checks |
 
 ## Build and run
 
@@ -28,14 +28,17 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 ## Check the port
 
 ```sh
-python3 ports/ffmpeg/check.py --extensible
+python3 ports/ffmpeg/check.py --fate
 python3 ports/ffmpeg/qoi_check.py
 python3 ports/ffmpeg/upstream/build.py
 python3 ports/ffmpeg/upstream/build.py --vive-lib .research-cache/ffmpeg/vive/libvive_g711.a
 python3 ports/ffmpeg/upstream/check.py --fate
+python3 ports/ffmpeg/upstream/qoi_build.py --mode stock
+python3 ports/ffmpeg/upstream/qoi_build.py --mode vive
+python3 ports/ffmpeg/upstream/qoi_upstream_check.py
 ```
 
-The audio suite enumerates every signed 16-bit input to each G.711 encoder and every possible codeword to each decoder. The WAV tests compare exact audio, format and framing, and check the complete header where upstream's bit-exact command emits one. Reference outcomes on malformed inputs are recorded separately because FFmpeg sometimes recovers from files the Vive parser explicitly refuses. QOI encoding is tested by comparing decoded pixels in both directions; valid encoders can choose different opcode sequences. [Substitution and FATE checks](upstream/README.md)
+The audio suite enumerates every signed 16-bit input to each G.711 encoder and every possible codeword to each decoder. The WAV tests compare exact audio, format and framing, and check the complete header where upstream's bit-exact command emits one. Reference outcomes on malformed inputs are recorded separately because FFmpeg sometimes recovers from files the Vive parser explicitly refuses. QOI encoding is tested by comparing decoded pixels in both directions. The 13 FATE images also produced identical compressed packets. [G.711 substitution](upstream/README.md) · [QOI substitution](upstream/QOI.md)
 
 ## Language work
 
