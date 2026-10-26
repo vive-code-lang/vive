@@ -26,48 +26,27 @@ refused:
   return err
 end
 
-# Linearize a full ring in a fresh store. Only allocation can refuse for
-# a valid ring. On any failed transfer, undo the prefix already moved.
+# A full ring is a suffix followed by a prefix. When head is nonzero,
+# insert the new vacancies before that suffix and advance head past them.
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok cells head cap err cells head cap
-  locals fresh:slots<T> next:word mask:word i:word pos:word
+  locals next:word
   eq cap 0 -> first double
 first:
   set next 4
-  jump reserve
+  jump extend
 double:
   le cap 9223372036854775807 else refused
   add next cap cap
-reserve:
-  slots.init fresh next else refused
-  sub mask cap 1
-  set i 0
-copy:
-  lt i cap -> one install
-one:
-  add pos head i
-  and pos pos mask
-  slots.move cells pos fresh i else undo
-  add i i 1
-  jump copy
-install:
-  drop cells
-  move fresh cells
-  set head 0
+  eq head 0 -> extend wrapped
+extend:
+  slots.reserve cells next else refused
+  jump done
+wrapped:
+  slots.reserve_gap cells next head else refused
+  add head head cap
+done:
   set cap next
   return ok
-undo:
-  eq i 0 -> cancel previous
-previous:
-  sub i i 1
-  add pos head i
-  and pos pos mask
-  # The forward move filled fresh[i] and vacated cells[pos]; neither has
-  # been touched since. Failure here contradicts that completed transfer.
-  slots.move fresh i cells pos -> undo broken
-broken:
-  fault
-cancel:
-  drop fresh
 refused:
   return err
 end
@@ -208,4 +187,15 @@ end
 proc deque_drop<T> in deq:Deque<T> ok - err -
   drop deq
   return ok
+end
+
+
+proc deque_release_empty<T> in deq:Deque<T> ok - err deq
+  locals cells:slots<T> head:word
+  unpack deq cells head
+  slots.release_empty cells else occupied
+  return ok
+occupied:
+  pack deq cells head
+  return err
 end

@@ -4,7 +4,7 @@ Import a collection relative to your source file. Its representation is private,
 
 | Library | Public operations | Ownership on success |
 | --- | --- | --- |
-| [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_len`, `deque_open/close`, `deque_drop` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
+| [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_len`, `deque_open/close`, `deque_drop`, `deque_release_empty` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
 | [HashMap<K,V>](owned_hash_map.vive) | `map_init`, `map_put`, `map_insert`, `map_contains`, `map_get`, `map_get_key_value`, `map_open/close`, `map_take_entry`, `map_remove`, `map_len`, `map_drop` | Put replaces the value of an equal key and keeps the original key. Insert keeps the original pair on a duplicate, drops the incoming pair, and returns an inserted flag. |
 | [HashSet<K>](owned_hash_set.vive) | `set_init`, `set_insert`, `set_contains`, `set_get`, `set_take`, `set_erase`, `set_len`, `set_drop` | Duplicate insert drops the incoming key and returns zero. Take returns the original stored key; erase drops it. |
 
@@ -14,6 +14,8 @@ Failed allocation during insertion leaves both the collection and the incoming v
 lake exe vive run examples/owned-collections.vive
 # {"status":"ok","result":42}
 ```
+
+**Resources in a deque.** A push moves its element into the ring or returns the original element and deque on refusal. This works even when the element requires explicit settlement. Pop and settle each element, then call `deque_release_empty` to release the backing store. Its failure exit returns a nonempty deque intact. A full wrapped ring grows by inserting vacant slots before its head. This preserves the logical sequence and leaves the ring unchanged if allocation fails. [Resource lifecycle checks](../bench/deque-gap/README.md)
 
 **Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
 

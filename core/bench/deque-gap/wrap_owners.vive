@@ -1,0 +1,50 @@
+import wrap.vive
+
+private proc push_id in q:Deque<owner> id:word ok = err =
+  locals item:owner check:word
+  xor check id 90
+  owner.from item id check else refused
+  call deque_push_back<owner> q item else held
+  return ok
+held:
+  drop item
+refused:
+  return err
+end
+
+proc wrap_owners_run in n:word mode:word result?:word ok n mode result err n mode
+  locals q:Deque<owner> i:word item:owner value:word
+  call deque_init<owner> q n else refused
+  set i 0
+fill:
+  lt i n else rotate
+  call push_id q i else bad
+  add i i 1
+  jump fill
+rotate:
+  call wrap_rotate<owner> q n mode else bad
+  call push_id q n else bad
+  set result 0
+  set i 0
+drain:
+  call wrap_pop<owner> q i item else done
+  owner.load value item 0 else bad_item
+  mul result result 33
+  add result result value
+  owner.load value item 1 else bad_item
+  mul result result 33
+  add result result value
+  drop item
+  add i i 1
+  jump drain
+done:
+  drop q
+  return ok
+bad_item:
+  drop item
+  drop result
+bad:
+  drop q
+refused:
+  return err
+end

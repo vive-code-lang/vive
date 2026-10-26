@@ -1,0 +1,54 @@
+import storage
+
+proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
+  locals cells:slots<owner> item:owner i:word bits:word live:word id:word n:word
+  slots.init cells cap else refused
+  set i 0
+  set bits mask
+fill:
+  lt i cap else grow
+  and live bits 1
+  eq live 0 -> advance one
+one:
+  add id i 10
+  owner.from item id else bad
+  slots.put cells i item else bad_item
+advance:
+  shr bits bits 1
+  add i i 1
+  jump fill
+grow:
+  slots.reserve_gap cells next cut -> grown retained
+grown:
+  set result 17
+  jump inspect
+retained:
+  set result 31
+inspect:
+  slots.capacity n cells
+  set i 0
+read:
+  lt i n else done
+  mul result result 33
+  slots.take cells i item else missing
+  owner.load id item 0 else bad_read
+  add result result id
+  drop item
+missing:
+  add i i 1
+  jump read
+done:
+  slots.release_empty cells else bad_result
+  return ok
+bad_read:
+  drop item
+bad_result:
+  drop result
+bad:
+  drop cells
+refused:
+  return err
+bad_item:
+  drop item
+  jump bad
+end

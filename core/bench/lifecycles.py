@@ -4,6 +4,7 @@ import csv
 from datetime import datetime, timezone
 import itertools
 import json
+import os
 from pathlib import Path
 import shutil
 
@@ -63,3 +64,60 @@ def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):
     env.update(source_revision=args.source_revision,run_start_utc=started,
                run_end_utc=datetime.now(timezone.utc).isoformat())
     (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
+
+
+def build_previous(out, previous_core, source, kind, flags):
+    symbol = f"vive_{kind}"
+    unit = out / "previous.c"
+    unit.write_text(run(previous_core / ".lake/build/bin/nativeC", "export", source, f"{kind}_run", symbol).stdout)
+    cc = os.environ.get("CC", "clang")
+    obj = out / "previous.o"
+    run(cc, *flags, "-std=c11", "-DVIVE_OBSERVE=0", "-I", previous_core / "runtime", "-c", unit, "-o", obj)
+    for suffix in ("", "-audit"):
+        audit = [out / "audit.o"] if suffix else []
+        run(cc, out / f"{kind}-vive{suffix}-clock.o", *audit, obj, "-pthread", "-lm", "-ldl",
+            "-o", out / f"{kind}-previous{suffix}")
+
+
+def compare_lifecycles(args, core, workloads, digest, payload_count):
+    out = args.out.resolve()
+    bins = core / ".lake/build/bin"
+    started = datetime.now(timezone.utc).isoformat()
+    cases, rows = [], []
+    arms = ("vive", "rust", "cpp", "previous")
+    for kind, source, controls, modes, previous_source in workloads:
+        sub = out / kind
+        sub.mkdir(parents=True, exist_ok=True)
+        env = build(sub, bins, source, (kind,), controls=controls)
+        build_previous(sub, args.previous_core.resolve(), previous_source, kind, env["c_flags"])
+        cohort = [(kind, mode) for mode in modes]
+        verify(sub, bins, source, cohort, digest, payload_count, apps=arms)
+        with (sub / "allocations.tsv").open() as f:
+            rows.extend(csv.DictReader(f, delimiter="\t"))
+        for app in arms:
+            name = f"{kind}-{app}"
+            shutil.copy2(sub / name, out / name)
+        cases.extend(cohort)
+    with (out / "allocations.tsv").open("w") as f:
+        writer = csv.DictWriter(f, rows[0].keys(), delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"{len(rows)} allocation audits and all reference/native digests passed.", flush=True)
+    if args.cpu is not None:
+        model = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                     if line.startswith("model name"))
+        env.update(cpu=args.cpu, cpu_model=model, blocks=24, repeats=4)
+        measure(out, args.cpu, cases, digest, repeats=4, apps=arms)
+    env.update(source_revision=args.source_revision, previous_revision=args.previous_revision,
+               run_start_utc=started, run_end_utc=datetime.now(timezone.utc).isoformat())
+    (out / "environment.json").write_text(json.dumps(env, indent=2) + "\n")
+
+
+def comparison_args(description):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--previous-core", type=Path, required=True)
+    parser.add_argument("--previous-revision", required=True)
+    parser.add_argument("--source-revision", required=True)
+    parser.add_argument("--cpu", type=int)
+    return parser.parse_args()

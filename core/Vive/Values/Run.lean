@@ -2,6 +2,7 @@ import Vive.Values.KeyLower
 import Vive.Values.Span
 import Vive.Values.Compaction
 import Vive.Values.IndexedBuffer
+import Vive.OwnedSlots
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -326,6 +327,17 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       | _ => throw "reference: expected element storage"
     if count != 0 then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
+  | .reserveGap table capacity cut => do
+    let (count, cells) ← readIndexed slots table
+    let at_ := (← readArg slots cut).toNat
+    if at_ > cells.size then return ⟨false, slots, mem⟩
+    let n := (← readArg slots capacity).toNat
+    if n ≤ cells.size then return ⟨true, slots, mem⟩
+    let width := n - cells.size
+    let (allowed, mem) := request policy mem width
+    if !allowed then return ⟨false, slots, mem⟩
+    let grown := (OwnedSlots.openGap cells.toList at_ width).toArray
+    return ⟨true, slots.set! table (.some (.indexed count grown)), mem⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem cap
