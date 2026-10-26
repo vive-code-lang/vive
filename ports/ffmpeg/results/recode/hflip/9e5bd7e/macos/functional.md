@@ -15,7 +15,7 @@ The checked-in native probe cloned real decoder frames and compared their held b
 
 A hard eighth read left seven complete filtered pictures matching stock. Refusing the third mux write preserved the first two stock packets, including their 255 compressed bytes and packet clocks. Cancelling a full queue released the queued picture and refused the producer’s next offer. All four clients refused an input/output alias and preserved the source file. The hook profiles released every tracked handle on each failure and published no result counters. [Failure observations](faults.json)
 
-For a fresh run, set `SRC` to the filtered revision’s `ports/ffmpeg` tree, `BIN` to the directory containing the four profile builds, and `BASELINE` to the unfiltered `c2be66d` public executable. `STOCK` and `HYBRID` are the paired FFmpeg build directories. The second command compiles the exact native probe with each diagnostic profile’s checked objects. [Five original top-level launches and exits](runtime-launches.json) · [Build provenance](builds.md)
+For a fresh run, set `SRC` to the filtered revision’s `ports/ffmpeg` tree, `BIN` to the directory containing the four profile builds, and `BASELINE` to the unfiltered `c2be66d` public executable. `STOCK` and `HYBRID` are the paired FFmpeg build directories. The second command compiles the exact native probe with each diagnostic profile’s checked objects. A subsequent review tightened the alias and third-write checks and replayed them against the original traces. [Five original top-level launches and exits](runtime-launches.json) · [Later refusal checks](refusal-replay.md) · [Build provenance](builds.md)
 
 ```sh
 python3 ports/ffmpeg/results/recode/hflip/9e5bd7e/macos/check.py \

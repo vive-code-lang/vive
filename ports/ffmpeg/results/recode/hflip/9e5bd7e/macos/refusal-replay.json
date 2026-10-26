@@ -1,0 +1,470 @@
+{
+  "application_git": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "as_run_checker_git": "8fd19af87cf2b28981c8335c24541c0b305b8dbc",
+  "darwin_eagain": 35,
+  "independent_logs": {
+    "exact-m5/public/alias.log": {
+      "header_error": "vive-ffmpeg: write Matroska header: Invalid argument",
+      "rejected_mutations": [
+        "missing-header-diagnostic",
+        "wrong-header-error",
+        "wrong-error-site",
+        "conflicting-error"
+      ],
+      "as_run": {
+        "exit": 1,
+        "input_unchanged": true
+      }
+    },
+    "exact-m5/diagnostic/alias.log": {
+      "header_error": "vive-ffmpeg: write Matroska header: Invalid argument",
+      "rejected_mutations": [
+        "missing-header-diagnostic",
+        "wrong-header-error",
+        "wrong-error-site",
+        "conflicting-error",
+        "header-after-refusal"
+      ],
+      "trace": {
+        "header": 0,
+        "trailer": 0,
+        "cancelled": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "as_run": {
+        "exit": 1,
+        "input_unchanged": true
+      }
+    },
+    "exact-m5/diagnostic/read8.log": {
+      "trace": {
+        "decoded": 7,
+        "offered": 7,
+        "transformed": 7,
+        "accepted": 7,
+        "encoder_retried": 4,
+        "decoder_retried": 4,
+        "decoder_drain": [
+          250
+        ],
+        "encoder_drain": [
+          6,
+          4,
+          5
+        ],
+        "dropped": 0,
+        "refused": 0,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "rejected_mutations": [
+        "missing-read-rejection"
+      ],
+      "as_run_exit": 1
+    },
+    "exact-m5/diagnostic/write3.log": {
+      "trace": {
+        "decoded": 8,
+        "offered": 8,
+        "transformed": 7,
+        "accepted": 6,
+        "encoder_retried": 3,
+        "decoder_retried": 8,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 0,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "write_events": [
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "reject",
+          3
+        ],
+        [
+          "error",
+          -22
+        ]
+      ],
+      "rejected_mutations": [
+        "missing-second-write-success",
+        "missing-third-attempt",
+        "missing-rejection",
+        "wrong-rejection-ordinal",
+        "error-before-rejection",
+        "missing-write-error",
+        "wrong-write-errno",
+        "different-error-packet",
+        "extra-write-attempt",
+        "extra-write-success",
+        "extra-write-error",
+        "encoder-flush-ok",
+        "encoder-flush-again",
+        "encoder-flush-eof",
+        "encoder-flush-error",
+        "injected-flush",
+        "injected-flush_again"
+      ],
+      "decoder_flush_control_accepted": true,
+      "as_run_exit": 1
+    },
+    "exact-m5/diagnostic/cancel-full.log": {
+      "trace": {
+        "decoded": 2,
+        "offered": 1,
+        "transformed": 0,
+        "accepted": 0,
+        "encoder_retried": 0,
+        "decoder_retried": 2,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 1,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "rejected_mutations": [
+        "missing-refused-offer"
+      ],
+      "as_run_exit": 1
+    },
+    "exact-m5/public-sanitized/alias.log": {
+      "header_error": "vive-ffmpeg: write Matroska header: Invalid argument",
+      "rejected_mutations": [
+        "missing-header-diagnostic",
+        "wrong-header-error",
+        "wrong-error-site",
+        "conflicting-error"
+      ],
+      "as_run": {
+        "exit": 1,
+        "input_unchanged": true
+      }
+    },
+    "exact-m5/diagnostic-sanitized/alias.log": {
+      "header_error": "vive-ffmpeg: write Matroska header: Invalid argument",
+      "rejected_mutations": [
+        "missing-header-diagnostic",
+        "wrong-header-error",
+        "wrong-error-site",
+        "conflicting-error",
+        "header-after-refusal"
+      ],
+      "trace": {
+        "header": 0,
+        "trailer": 0,
+        "cancelled": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "as_run": {
+        "exit": 1,
+        "input_unchanged": true
+      }
+    },
+    "exact-m5/diagnostic-sanitized/read8.log": {
+      "trace": {
+        "decoded": 7,
+        "offered": 7,
+        "transformed": 7,
+        "accepted": 7,
+        "encoder_retried": 4,
+        "decoder_retried": 4,
+        "decoder_drain": [
+          250
+        ],
+        "encoder_drain": [
+          6,
+          4,
+          5
+        ],
+        "dropped": 0,
+        "refused": 0,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "rejected_mutations": [
+        "missing-read-rejection"
+      ],
+      "as_run_exit": 1
+    },
+    "exact-m5/diagnostic-sanitized/write3.log": {
+      "trace": {
+        "decoded": 9,
+        "offered": 8,
+        "transformed": 7,
+        "accepted": 6,
+        "encoder_retried": 3,
+        "decoder_retried": 9,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 1,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "write_events": [
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "reject",
+          3
+        ],
+        [
+          "error",
+          -22
+        ]
+      ],
+      "rejected_mutations": [
+        "missing-second-write-success",
+        "missing-third-attempt",
+        "missing-rejection",
+        "wrong-rejection-ordinal",
+        "error-before-rejection",
+        "missing-write-error",
+        "wrong-write-errno",
+        "different-error-packet",
+        "extra-write-attempt",
+        "extra-write-success",
+        "extra-write-error",
+        "encoder-flush-ok",
+        "encoder-flush-again",
+        "encoder-flush-eof",
+        "encoder-flush-error",
+        "injected-flush",
+        "injected-flush_again"
+      ],
+      "decoder_flush_control_accepted": true,
+      "as_run_exit": 1
+    },
+    "exact-m5/diagnostic-sanitized/cancel-full.log": {
+      "trace": {
+        "decoded": 2,
+        "offered": 1,
+        "transformed": 0,
+        "accepted": 0,
+        "encoder_retried": 0,
+        "decoder_retried": 2,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 1,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "rejected_mutations": [
+        "missing-refused-offer"
+      ],
+      "as_run_exit": 1
+    }
+  },
+  "additional_canonical_logs": {
+    "exact-official/diagnostic-refused.log": {
+      "trace": {
+        "decoded": 8,
+        "offered": 8,
+        "transformed": 7,
+        "accepted": 6,
+        "encoder_retried": 3,
+        "decoder_retried": 8,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 0,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "write_events": [
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "reject",
+          3
+        ],
+        [
+          "error",
+          -22
+        ]
+      ],
+      "rejected_mutations": [
+        "missing-second-write-success",
+        "missing-third-attempt",
+        "missing-rejection",
+        "wrong-rejection-ordinal",
+        "error-before-rejection",
+        "missing-write-error",
+        "wrong-write-errno",
+        "different-error-packet",
+        "extra-write-attempt",
+        "extra-write-success",
+        "extra-write-error",
+        "encoder-flush-ok",
+        "encoder-flush-again",
+        "encoder-flush-eof",
+        "encoder-flush-error",
+        "injected-flush",
+        "injected-flush_again"
+      ],
+      "decoder_flush_control_accepted": true
+    },
+    "exact-official/diagnostic-sanitized-refused.log": {
+      "trace": {
+        "decoded": 9,
+        "offered": 8,
+        "transformed": 7,
+        "accepted": 6,
+        "encoder_retried": 3,
+        "decoder_retried": 9,
+        "decoder_drain": [],
+        "encoder_drain": [],
+        "dropped": 1,
+        "refused": 1,
+        "cancelled": 1,
+        "header": 1,
+        "trailer": 1,
+        "workers": {
+          "decode": 0,
+          "encode": 0
+        }
+      },
+      "write_events": [
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "ok",
+          0
+        ],
+        [
+          "attempt"
+        ],
+        [
+          "reject",
+          3
+        ],
+        [
+          "error",
+          -22
+        ]
+      ],
+      "rejected_mutations": [
+        "missing-second-write-success",
+        "missing-third-attempt",
+        "missing-rejection",
+        "wrong-rejection-ordinal",
+        "error-before-rejection",
+        "missing-write-error",
+        "wrong-write-errno",
+        "different-error-packet",
+        "extra-write-attempt",
+        "extra-write-success",
+        "extra-write-error",
+        "encoder-flush-ok",
+        "encoder-flush-again",
+        "encoder-flush-eof",
+        "encoder-flush-error",
+        "injected-flush",
+        "injected-flush_again"
+      ],
+      "decoder_flush_control_accepted": true
+    }
+  },
+  "accepted_logs": 12,
+  "rejected_mutations": 90,
+  "scope": "Offline trace assertions. Independent exit statuses and unchanged alias inputs are historical observations. Packet payloads and input bytes were not re-read in this replay."
+}
