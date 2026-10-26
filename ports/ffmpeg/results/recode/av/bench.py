@@ -9,6 +9,7 @@ from pathlib import Path
 import platform
 import random
 import resource
+import runpy
 import struct
 import subprocess
 import sys
@@ -34,11 +35,13 @@ STREAM = ("index,codec_type,codec_name,profile,level,codec_tag_string,time_base,
           "sample_aspect_ratio,r_frame_rate,avg_frame_rate,has_b_frames,sample_rate,channels,extradata")
 
 
-def make_input(stock, fixtures, work, name):
+def make_input(stock, fixtures, work, name, retained):
     count, offset, audio_index = AUDIO[name]
     source = work / (name + "-input.mkv")
     video = fixtures / (name + ".mkv")
     samples = b"".join(struct.pack("<h", (i * 7919 + i // 17) % 65536 - 32768) for i in range(count))
+    if retained is not None:
+        return retained / source.name, video, samples
     wav = work / (name + ".wav")
     with wave.open(str(wav), "wb") as f:
         f.setparams((1, 2, 48000, count, "NONE", ""))
@@ -82,10 +85,10 @@ def tracks(facts, index, clock="default"):
     return [row[1:] for row in facts[clock] if row[0] == index]
 
 
-def stock_case(stock, fixtures, work, name, env):
+def stock_case(stock, fixtures, work, name, env, retained):
     width, height, pictures, num, den = CASES[name]
     count, offset, audio_idx = AUDIO[name]
-    src, video, samples = make_input(stock, fixtures, work, name)
+    src, video, samples = make_input(stock, fixtures, work, name, retained)
     source, data = inspect(stock, src)
     original, orig_data = inspect(stock, video)
     same("unchanged input MPEG-4 payloads", data["video"], orig_data["video"])
@@ -215,6 +218,44 @@ def gate_hooks(hooks, port, stock, src, work, name, env, info, wanted, pixels, s
         retained_packets=partial["nofill"], resources=record["acquired_and_released"], decoder_joined=record["decoder_joined"])
 
 
+def qualify_duration(stock, clients, src, work, name, source_facts, pixels, samples):
+    # Read the Info bytes with the same independent parser that observed the missing field.
+    observe = runpy.run_path(str(PORT / "results/recode/av/b9d23b1/macos/bench-duration.py"))["observe"]
+    probe = stock.with_name("ffprobe")
+    expected = {"short": (375, 375), "medium": (4003, 4004), "large": (3333, 3333)}[name]
+    result = dict(input=observe(probe, src))
+    for transport, ticks in zip(("stdout", "seekable"), expected, strict=True):
+        records = result[transport] = {}
+        for arm, exe in clients.items():
+            if transport == "stdout":
+                out = work / f"{name}-{arm}.mkv"
+            else:
+                out = work / f"{name}-{arm}-seekable.mkv"
+                good(command(exe, src, out))
+            details = observe(probe, out)
+            field = details["segment_info"]["duration_element"]
+            if field is None:
+                raise AssertionError(f"{name}/{arm}/{transport}: missing Matroska Segment Duration")
+            same("physical Segment Duration", field["ticks"], ticks)
+            same("FFprobe format.duration", details["ffprobe"]["format"]["duration"], f"{ticks/1000:.6f}")
+            if transport == "seekable":
+                facts, payload = inspect(stock, out)
+                if arm == "stock":
+                    seek_facts, seek_payload = facts, payload
+                else:
+                    same("seekable stream parameters, packet clocks and pictures", facts, seek_facts)
+                    for kind in ("video", "audio"):
+                        same("seekable " + kind + " packet bytes", payload[kind], seek_payload[kind])
+                same("seekable decoded YUV", planes(stock, out), pixels)
+                same("seekable authored PCM", decoded(stock, out, "a", ""), samples)
+                same("seekable and stdout display", facts["display"], source_facts["display"])
+            records[arm] = details
+        for arm in clients.keys() - {"stock"}:
+            same("identical encoded duration field", records[arm]["segment_info"]["duration_element"]["hex"],
+                 records["stock"]["segment_info"]["duration_element"]["hex"])
+    return result
+
+
 def measure(commands, env):
     # Order matches the shared recode control. Keep warmup timing, argv and exits too.
     rng = random.Random(SEED)
@@ -262,10 +303,14 @@ def main():
     p.add_argument("--library-revision")
     p.add_argument("--library-patch-revision")
     p.add_argument("--fixtures", type=Path, default=CACHE/"recode-bench/regenerated-fixtures")
+    p.add_argument("--retained-inputs", type=Path, help="read the existing name-input.mkv files without regenerating them")
+    p.add_argument("--duration-report", type=Path, help="require stock-matched Segment Duration and media on stdout and named files")
     p.add_argument("--work", required=True, type=Path)
     p.add_argument("--gate", required=True, type=Path)
     p.add_argument("--measure", type=Path)
     a = p.parse_args()
+    if a.duration_report and not (a.vive and a.hooks):
+        p.error("--duration-report requires both release clients")
     if a.hooks and not a.vive:
         p.error("--hooks requires --vive")
     if a.measure and not all((a.vive, a.hooks, a.revision, a.compiler_revision, a.library_revision, a.library_patch_revision)):
@@ -277,9 +322,9 @@ def main():
     env = {k:v for k,v in os.environ.items() if not k.startswith(("VIVE_", "ASAN_", "UBSAN_"))}
     version = good([stock, "-version"]).stdout.decode().splitlines()[:3]
     assert f"version {RELEASE} " in version[0]
-    observations, commands = {}, {}
+    observations, commands, durations = {}, {}, {}
     for name in AUDIO:
-        src, info, wanted, pixels, samples = stock_case(stock, a.fixtures, a.work, name, env)
+        src, info, wanted, pixels, samples = stock_case(stock, a.fixtures, a.work, name, env, a.retained_inputs)
         commands[name, "stock"] = command(stock, src, "-")
         if a.vive:
             dest = a.work / (name + "-vive.mkv")
@@ -294,6 +339,9 @@ def main():
             info["candidate_output_file_bytes"] = dest.stat().st_size
         if a.hooks:
             gate_hooks(a.hooks.resolve(), a.app_source.resolve(), stock, src, a.work, name, env, info, wanted, pixels, samples)
+        if a.duration_report:
+            clients = {"stock":stock, "vive":a.vive.resolve(), "hooks":a.hooks.resolve()}
+            durations[name] = qualify_duration(stock, clients, src, a.work, name, info["stock"], pixels, samples)
         observations[name] = info
     refs = dict(ffmpeg=REVISION, candidate=a.revision, compiler=a.compiler_revision,
                 hybrid_library=a.library_revision, image2_patch=a.library_patch_revision)
@@ -304,6 +352,9 @@ def main():
                   candidate_checked=bool(a.vive), workloads=observations)
     a.gate.parent.mkdir(parents=True, exist_ok=True)
     a.gate.write_text(json.dumps(result, separators=(",", ":"))+"\n")
+    if a.duration_report:
+        a.duration_report.parent.mkdir(parents=True, exist_ok=True)
+        a.duration_report.write_text(json.dumps(dict(revisions=refs, cases=durations), indent=2)+"\n")
     print(f"Admitted {sum(c['expected_pictures'] for c in observations.values())} pictures; "
           f"{sum(c['samples'] for c in observations.values())} PCM samples; checked={bool(a.vive)}", flush=True)
     if a.measure:
@@ -323,7 +374,7 @@ def main():
         for name in AUDIO:
             wall[name]["cpu_ratios"] = cpu[name]["wall_ratios"]
         a.measure.write_text(json.dumps(dict(
-            revisions=refs, executables=sizes, gate=a.gate.name, raw=raw.name,
+            revisions=refs, executables=sizes, gate=a.gate.name, duration_gate=a.duration_report.name if a.duration_report else None, raw=raw.name,
             host=dict(platform=platform.platform(), cpu=good(["sysctl","-n","machdep.cpu.brand_string"]).stdout.decode().strip(),
                       logical_cpus=os.cpu_count(),python=platform.python_version(),placement="OS default"),
             started_utc=start, finished_utc=finish, initial_load=initial_load,final_load=os.getloadavg(),
