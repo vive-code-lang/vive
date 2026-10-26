@@ -1,0 +1,2 @@
+module pilot.implication;
+pub solve(a: Bool, b: Bool) -> Bool { return !a || b; }

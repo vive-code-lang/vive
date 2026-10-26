@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `11856142f2e19ec2d7a5d629bc727082545fe40a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.4 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `11856142f2e19ec2d7a5d629bc727082545fe40a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -11,6 +11,8 @@ This reference describes the implemented Core language and the separately identi
 The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
+
+Surface's private scalar-parameter inference resolves its nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 ![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
 

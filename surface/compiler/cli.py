@@ -47,7 +47,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
     parser.add_argument('command', choices=['check', 'api', 'emit-core', 'emit-core-export', 'run', 'build'])
     parser.add_argument('source', type=Path)
-    parser.add_argument('--entry', default='main')
+    parser.add_argument('--entry', help='public function; defaults to main for execution, all exports for api')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--map', dest='source_map', type=Path)
@@ -57,10 +57,11 @@ def main(argv=None):
         source = args.source.read_text(encoding='utf-8')
         checked = Checked(source)
         if args.command == 'api':
-            print(json.dumps(checked.api(), sort_keys=True)); return 0
+            print(json.dumps(checked.api(args.entry), sort_keys=True)); return 0
         if args.command == 'check':
             print(json.dumps({'status': 'checked', 'profile': PROFILE,
                               'functions': len(checked.functions), 'core_admission': 'not-run'})); return 0
+        args.entry = args.entry or 'main'
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):
             raise ValueError('--inputs must be a JSON array')

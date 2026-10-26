@@ -11,12 +11,14 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
 | Semantic baseline, S1 | Scalar corpus verified; broader coverage in progress | Independent literal/formula expectations and source rejections exercise scalar-0; resource/concurrency corpora remain incomplete |
 | Surface checker and automatic lowering, S2 | First scalar path implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
-| Agent efficiency, S3 | Unmeasured | At least 2x is the minimum gate, including failures and tool/context costs |
+| Agent efficiency, S3 | Whole-task study unrun; source probe below floor | Six scalar tasks measure a median source ratio of 0.670; at least 2x remains the minimum, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
 
-The first path is executable through `./surface/vive`, with 341 independent input cases passing Core admission/reference and native `-O0`/`-O2`, plus source-edit, public-CLI and deliberately broken guard/comparison controls. The [report](../docs/spec/results/surface-scalar.json) retains exact inputs, Git provenance, toolchains and timings. Continue broader S1 coverage and prepare the host/traversal and richer-value S2 slices; neither all of S1 nor all of S2 is complete. No token-efficiency or deployment-size win is claimed.
+The first path is executable through `./surface/vive`, with 367 independent input cases passing Core admission/reference and native `-O0`/`-O2`, plus source-edit, public-CLI and deliberately broken guard/comparison controls. The [report](../docs/spec/results/surface-scalar.json) retains exact inputs, Git provenance, toolchains and timings. Continue broader S1 coverage and prepare the host/traversal and richer-value S2 slices; neither all of S1 nor all of S2 is complete. No token-efficiency or deployment-size win is claimed.
 
 The owner approved this sequence and explicitly requires [independent behavior and full-flow integration tests](TESTING.md). Every supported slice must run real Surface source through generated, admitted Core and native output against independent expectations. [STATE.md](STATE.md) documents crash recovery; `PROGRESS.json` retains the resumable implementation checkpoint.
+
+The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Next, evaluate optional module/declaration forms and revision-checked edits with their complete context cost; preserve nominal distinctions and explicit public boundaries. Also compare shared private Core procedures with current bounded inlining on repeated-helper workloads before choosing a code-size policy. None of these experiments may redefine the minimum gate around the current result.
 
 ### First executable checkpoint
 

@@ -40,6 +40,10 @@ class SourceContracts(unittest.TestCase):
             ('pub f(n:N)->N { return n }', 'S_SYNTAX'),
             ('pub f(a:Bool,b:Bool,c:Bool)->Bool { return a == b == c; }', 'S_SYNTAX'),
             ('pub f(n:N)->Bool { return n < n < n; }', 'S_SYNTAX'),
+            ('pub f(n)->N { return n; }', 'S_SIGNATURE'),
+            ('f(n)->N { return 0; }', 'S_INFERENCE'),
+            ('domain Other = 0..10; id(n)->N { return n; } pub f(n:Other)->N { return id(n); }', 'S_TYPE'),
+            ('domain Other = 0..10; pub f()->N { x := 1; a := N(x); b := Other(x); return a; }', 'S_INFERENCE'),
         ]
         for source, code in cases:
             with self.subTest(source=source):
@@ -61,6 +65,18 @@ class SourceContracts(unittest.TestCase):
         self.assertEqual(a['fingerprint'], b['fingerprint'])
         self.assertNotEqual(a['fingerprint'], c['fingerprint'])
 
+    def test_selected_api_is_closed_and_changes_only_with_its_contract(self):
+        source = PREFIX + 'domain Other = 0..20; pub f(n:N)->N { return n; } pub g(n:Other)->Other { return n; }'
+        api = Checked(source).api('f')
+        self.assertEqual(api['domains'], {'N': [0, 10]})
+        self.assertEqual(set(api['functions']), {'f'})
+        self.assertEqual(api, Checked(source.replace('0..20', '0..30')).api('f'))
+        self.assertNotEqual(api['fingerprint'], Checked(source.replace('0..10', '0..9')).api('f')['fingerprint'])
+        for entry in ('missing', 'private'):
+            with self.assertRaises(Diagnostic) as caught:
+                Checked(source + 'private(n:N)->N { return n; }').api(entry)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+
     def test_transport_and_entry(self):
         source = PREFIX + 'pub f(n:N)->N { return n; }'
         for entry, args, code in [('missing', [0], 'S_ENTRY'), ('f', [], 'S_INPUT'),
@@ -70,6 +86,31 @@ class SourceContracts(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     compile_source(source, entry, args)
                 self.assertEqual(caught.exception.code, code)
+
+    def test_private_parameter_inference_preserves_explicit_contract(self):
+        explicit = PREFIX + 'id(n:N)->N { return n; } pub f(n:N)->N { return id(n); }'
+        inferred = explicit.replace('id(n:N)', 'id(n)')
+        a, _, api_a = compile_source(explicit, 'f', [4])
+        b, _, api_b = compile_source(inferred, 'f', [4])
+        self.assertEqual(a, b)
+        self.assertEqual(api_a, api_b)
+
+    def test_inference_is_independent_of_declaration_order(self):
+        domain = PREFIX + 'domain Other = 0..20; '
+        helper = 'narrow(x)->N { return N(x); }'
+        entry = 'pub f(n:Other)->N { return narrow(n); }'
+        a, _, api_a = compile_source(domain + helper + entry, 'f', [5])
+        b, _, api_b = compile_source(domain + entry + helper, 'f', [5])
+        self.assertEqual(a, b)
+        self.assertEqual(api_a, api_b)
+
+    def test_inferred_unused_parameter_uses_all_calls_not_a_default(self):
+        source = PREFIX + 'ignore(x)->N { return 0; } pub f(n:Bool)->N { return ignore(n); }'
+        self.assertEqual(Checked(source).functions['ignore'].parameter_types[0].root().name, 'Bool')
+        conflict = PREFIX + 'ignore(x)->N { return 0; } pub f(n:N)->N { return ignore(n); } pub g(n:Bool)->N { return ignore(n); }'
+        with self.assertRaises(Diagnostic) as caught:
+            Checked(conflict)
+        self.assertEqual(caught.exception.code, 'S_TYPE')
 
     def test_source_and_budget_controls(self):
         with self.assertRaises(Diagnostic) as caught:

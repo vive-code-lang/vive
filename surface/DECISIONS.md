@@ -59,6 +59,10 @@ The first profile limits nominal numeric domains to nonnegative bounds at most `
 
 ## How earlier documents are interpreted
 
+The private-inference checkpoint removes optional private parameter annotations while keeping one nominal contract per parameter, explicit public boundaries and explicit results. It introduces no generic specialization or new runtime dependency. Conversion context is applied only after calls/bodies constrain the operand. Selective `api --entry` retrieval returns the chosen closed contract; it does not weaken checking or bypass unrelated source errors.
+
+The six-task scalar source probe is below the minimum 2x floor: a median Surface/Core ratio near 0.670 with both recorded tokenizers. Preserve this negative result and the handwritten controls. Use it to evaluate declaration overhead and context retrieval before freezing syntax; do not treat a smaller API response as a whole-task efficiency pass.
+
 - The [revision 0.1 specification](../docs/vive/06-language-specification.md) is a proposed design snapshot, not the final Surface grammar.
 - [ADR-006's familiar-source candidate](../docs/vive/04-architecture.md#adr-006-familiar-source-and-machine-readable-tooling) is one authoring control after the owner reopened source design. Its source-authority assumption does not settle the structured-edit experiment.
 - [ADR-004's Rust/LLVM recommendation](../docs/vive/04-architecture.md#adr-004-backend-independent-ir-one-production-backend-first) does not mandate a new Rust frontend or an additional backend before the Core connector works.

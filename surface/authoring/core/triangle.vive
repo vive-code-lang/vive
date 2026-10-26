@@ -1,0 +1,17 @@
+import storage
+proc solve in n:word out?:word ok = out err =
+  locals i:word
+  le n 20 else failed
+  set out 0
+  set i 0
+loop:
+  lt i n else done
+  add i i 1
+  add out out i
+  jump loop
+done:
+  drop i
+  return ok
+failed:
+  return err
+end

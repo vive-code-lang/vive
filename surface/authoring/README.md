@@ -11,3 +11,31 @@ Use the same algorithm on both sides. The direct-Core control may exploit proved
 The initial task set covers a reduction loop, checked subtraction, a boundary clamp, Boolean implication, a piecewise tariff and repeated checked helper calls. Whole-module and optional repeated-use costs must be reported separately. No external helper, generated wrapper or type-prelude cost may disappear from one side's accounting.
 
 The protocol and candidate sources are development material. Published tasks and expectations must not later be presented as unseen evaluation cases. See [the complete measurement protocol](../TOKENS.md) and [independent testing requirements](../TESTING.md).
+
+## Measured development result
+
+The first run passes 227 inputs through both Core references and four native routes (Surface/Core, each at `-O0` and `-O2`). Both pinned tokenizers return the counts below. [The raw report](../../docs/spec/results/surface-authoring.json) retains inputs, observed outcomes, tool versions and Git provenance.
+
+| Task | Surface tokens | Handwritten Core tokens | Surface / Core |
+| --- | ---: | ---: | ---: |
+| Triangle loop | 71 | 87 | 0.816 |
+| Checked difference | 32 | 61 | 0.525 |
+| Clamp | 51 | 51 | 1.000 |
+| Boolean implication | 25 | 59 | 0.424 |
+| Piecewise tariff | 66 | 79 | 0.835 |
+| Checked helper composition | 41 | 116 | 0.353 |
+
+The median paired ratio is **0.670**, about **1.49x efficiency**. The minimum 2x floor is **not met** on this small development set. Complete source totals are 286 Surface and 453 Core tokens; the ratio of totals is a separate statistic from the median paired ratio. Short kernels can spend as much on source contracts as Core spends on their complete instruction bodies. Structured control and repeated helper calls help, but they do not establish a universal saving. Preserve the controls while investigating declaration overhead and whole-task costs.
+
+Selective API retrieval on the 21-export regression module returns 97 output tokens for `inferred_compose`, compared with 539 (`o200k_base`) or 538 (`cl100k_base`) for all exports. The selected response retains its numeric contract and fingerprint. This measures CLI response size only; request envelopes, cache state and total model work are excluded, so it is not a whole-agent result.
+
+## Reproduce
+
+Build Core's pinned `vive`/`nativeC` executables, then use an environment with the optional counter:
+
+```sh
+.venv/bin/pip install -r surface/authoring/requirements.txt
+.venv/bin/python surface/authoring/run.py --artifacts /tmp/vive-scalar-pilot --report /tmp/vive-scalar-pilot.json
+```
+
+The artifact directory must be new. Missing tools, an oracle mismatch or a native failure fail the run; a poor token ratio is retained as a valid negative measurement. Core bodies are authored independently of emitted Surface Core. The source check initially caught an ordinary-System `with` spelling in the typed private call control; the corrected control uses the typed call form. This single-author development probe makes no first-attempt accuracy claim.

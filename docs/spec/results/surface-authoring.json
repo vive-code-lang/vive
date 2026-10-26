@@ -1,0 +1,7742 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "study": "scalar-source-pilot-1",
+  "tasks": [
+    {
+      "id": "triangle",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 71,
+          "core": 87
+        },
+        "cl100k_base": {
+          "surface": 71,
+          "core": 87
+        }
+      },
+      "ratios": {
+        "o200k_base": 0.8160919540229885,
+        "cl100k_base": 0.8160919540229885
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/triangle.vive",
+        "core": "surface/authoring/core/triangle.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 15
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 15
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 15
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 15
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 15
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 15
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 15
+            }
+          }
+        },
+        {
+          "inputs": [
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 21
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 21
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 21
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 21
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 21
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 21
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 21
+            }
+          }
+        },
+        {
+          "inputs": [
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 28
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 28
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 28
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 28
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 28
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 28
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 28
+            }
+          }
+        },
+        {
+          "inputs": [
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 36
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 36
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 36
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 36
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 36
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 36
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 36
+            }
+          }
+        },
+        {
+          "inputs": [
+            9
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 45
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 45
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 45
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 45
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 45
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 45
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 45
+            }
+          }
+        },
+        {
+          "inputs": [
+            10
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 55
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 55
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 55
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 55
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 55
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 55
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 55
+            }
+          }
+        },
+        {
+          "inputs": [
+            11
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 66
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 66
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 66
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 66
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 66
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 66
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 66
+            }
+          }
+        },
+        {
+          "inputs": [
+            12
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 78
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 78
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 78
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 78
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 78
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 78
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 78
+            }
+          }
+        },
+        {
+          "inputs": [
+            13
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 91
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 91
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 91
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 91
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 91
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 91
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 91
+            }
+          }
+        },
+        {
+          "inputs": [
+            14
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 105
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 105
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 105
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 105
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 105
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 105
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 105
+            }
+          }
+        },
+        {
+          "inputs": [
+            15
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 120
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 120
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 120
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 120
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 120
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 120
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 120
+            }
+          }
+        },
+        {
+          "inputs": [
+            16
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 136
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 136
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 136
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 136
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 136
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 136
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 136
+            }
+          }
+        },
+        {
+          "inputs": [
+            17
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 153
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 153
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 153
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 153
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 153
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 153
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 153
+            }
+          }
+        },
+        {
+          "inputs": [
+            18
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 171
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 171
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 171
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 171
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 171
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 171
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 171
+            }
+          }
+        },
+        {
+          "inputs": [
+            19
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 190
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 190
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 190
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 190
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 190
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 190
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 190
+            }
+          }
+        },
+        {
+          "inputs": [
+            20
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 210
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 210
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 210
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 210
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 210
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 210
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 210
+            }
+          }
+        },
+        {
+          "inputs": [
+            21
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15704,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.078562,
+        "surface-O2": 0.098541,
+        "core-O0": 0.078762,
+        "core-O2": 0.102117
+      }
+    },
+    {
+      "id": "difference",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 32,
+          "core": 61
+        },
+        "cl100k_base": {
+          "surface": 32,
+          "core": 61
+        }
+      },
+      "ratios": {
+        "o200k_base": 0.5245901639344263,
+        "cl100k_base": 0.5245901639344263
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/difference.vive",
+        "core": "surface/authoring/core/difference.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            1
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            3
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            4
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            3
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            4
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            3
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            4
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            4
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            3,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            4,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            5,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            6,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            7,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            8,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 9
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 9
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 9
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            9
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            9,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 9
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 9
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 9
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            9
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            10
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            10,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            0
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            1
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            3
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            4
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            5
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            6
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            7
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            8
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11,
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15704,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.091567,
+        "surface-O2": 0.097461,
+        "core-O0": 0.088908,
+        "core-O2": 0.091569
+      }
+    },
+    {
+      "id": "clamp",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 51,
+          "core": 51
+        },
+        "cl100k_base": {
+          "surface": 51,
+          "core": 51
+        }
+      },
+      "ratios": {
+        "o200k_base": 1.0,
+        "cl100k_base": 1.0
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/clamp.vive",
+        "core": "surface/authoring/core/clamp.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            9
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 9
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 9
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 9
+            }
+          }
+        },
+        {
+          "inputs": [
+            10
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            11
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            4294967295
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            4294967296
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15736,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.076875,
+        "surface-O2": 0.102095,
+        "core-O0": 0.091402,
+        "core-O2": 0.089628
+      }
+    },
+    {
+      "id": "implication",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 25,
+          "core": 59
+        },
+        "cl100k_base": {
+          "surface": 25,
+          "core": 59
+        }
+      },
+      "ratios": {
+        "o200k_base": 0.423728813559322,
+        "cl100k_base": 0.423728813559322
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/implication.vive",
+        "core": "surface/authoring/core/implication.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            0,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 1
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 1
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 1
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 1
+            }
+          }
+        },
+        {
+          "inputs": [
+            1,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            0
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            1
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            2,
+            2
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15736,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.113789,
+        "surface-O2": 0.106363,
+        "core-O0": 0.131818,
+        "core-O2": 0.132905
+      }
+    },
+    {
+      "id": "tariff",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 66,
+          "core": 79
+        },
+        "cl100k_base": {
+          "surface": 66,
+          "core": 79
+        }
+      },
+      "ratios": {
+        "o200k_base": 0.8354430379746836,
+        "cl100k_base": 0.8354430379746836
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/tariff.vive",
+        "core": "surface/authoring/core/tariff.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 0
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 0
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 0
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 0
+            }
+          }
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 13
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 13
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 13
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 13
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 13
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 13
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 13
+            }
+          }
+        },
+        {
+          "inputs": [
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 16
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 16
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 16
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 16
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 16
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 16
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 16
+            }
+          }
+        },
+        {
+          "inputs": [
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 19
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 19
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 19
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 19
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 19
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 19
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 19
+            }
+          }
+        },
+        {
+          "inputs": [
+            9
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 22
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 22
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 22
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 22
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 22
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 22
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 22
+            }
+          }
+        },
+        {
+          "inputs": [
+            10
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 25
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 25
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 25
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 25
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 25
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 25
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 25
+            }
+          }
+        },
+        {
+          "inputs": [
+            11
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 28
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 28
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 28
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 28
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 28
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 28
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 28
+            }
+          }
+        },
+        {
+          "inputs": [
+            12
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 31
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 31
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 31
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 31
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 31
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 31
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 31
+            }
+          }
+        },
+        {
+          "inputs": [
+            13
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 34
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 34
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 34
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 34
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 34
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 34
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 34
+            }
+          }
+        },
+        {
+          "inputs": [
+            14
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 37
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 37
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 37
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 37
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 37
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 37
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 37
+            }
+          }
+        },
+        {
+          "inputs": [
+            15
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 40
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 40
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 40
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 40
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 40
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 40
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 40
+            }
+          }
+        },
+        {
+          "inputs": [
+            16
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 43
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 43
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 43
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 43
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 43
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 43
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 43
+            }
+          }
+        },
+        {
+          "inputs": [
+            17
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 46
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 46
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 46
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 46
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 46
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 46
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 46
+            }
+          }
+        },
+        {
+          "inputs": [
+            18
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 49
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 49
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 49
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 49
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 49
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 49
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 49
+            }
+          }
+        },
+        {
+          "inputs": [
+            19
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 52
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 52
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 52
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 52
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 52
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 52
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 52
+            }
+          }
+        },
+        {
+          "inputs": [
+            20
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 55
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 55
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 55
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 55
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 55
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 55
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 55
+            }
+          }
+        },
+        {
+          "inputs": [
+            21
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15704,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.111337,
+        "surface-O2": 0.117099,
+        "core-O0": 0.128676,
+        "core-O2": 0.124387
+      }
+    },
+    {
+      "id": "compose",
+      "status": "passed",
+      "source_tokens": {
+        "o200k_base": {
+          "surface": 41,
+          "core": 116
+        },
+        "cl100k_base": {
+          "surface": 41,
+          "core": 116
+        }
+      },
+      "ratios": {
+        "o200k_base": 0.35344827586206895,
+        "cl100k_base": 0.35344827586206895
+      },
+      "sources": {
+        "surface": "surface/authoring/surface/compose.vive",
+        "core": "surface/authoring/core/compose.vive"
+      },
+      "cases": [
+        {
+          "inputs": [
+            0
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 2
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 2
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 2
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 2
+            }
+          }
+        },
+        {
+          "inputs": [
+            1
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 3
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 3
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 3
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 3
+            }
+          }
+        },
+        {
+          "inputs": [
+            2
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 4
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 4
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 4
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 4
+            }
+          }
+        },
+        {
+          "inputs": [
+            3
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 5
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 5
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 5
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 5
+            }
+          }
+        },
+        {
+          "inputs": [
+            4
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 6
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 6
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 6
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 6
+            }
+          }
+        },
+        {
+          "inputs": [
+            5
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 7
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 7
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 7
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 7
+            }
+          }
+        },
+        {
+          "inputs": [
+            6
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 8
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 8
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 8
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 8
+            }
+          }
+        },
+        {
+          "inputs": [
+            7
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 9
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 9
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 9
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 9
+            }
+          }
+        },
+        {
+          "inputs": [
+            8
+          ],
+          "expected": {
+            "status": "ok",
+            "value": 10
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "ok",
+              "value": 10
+            },
+            "reference-core": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "surface-O2": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O0": {
+              "status": "ok",
+              "value": 10
+            },
+            "core-O2": {
+              "status": "ok",
+              "value": 10
+            }
+          }
+        },
+        {
+          "inputs": [
+            9
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            10
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            11
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        },
+        {
+          "inputs": [
+            18446744073709551615
+          ],
+          "expected": {
+            "status": "trap"
+          },
+          "outcomes": {
+            "reference-surface": {
+              "status": "trap"
+            },
+            "reference-core": {
+              "status": "trap"
+            },
+            "surface-O0": {
+              "status": "trap"
+            },
+            "surface-O2": {
+              "status": "trap"
+            },
+            "core-O0": {
+              "status": "trap"
+            },
+            "core-O2": {
+              "status": "trap"
+            }
+          }
+        }
+      ],
+      "native_driver_bytes": {
+        "surface-O0": 15704,
+        "surface-O2": 15672,
+        "core-O0": 15736,
+        "core-O2": 15672
+      },
+      "native_compile_seconds": {
+        "surface-O0": 0.129475,
+        "surface-O2": 0.130863,
+        "core-O0": 0.138695,
+        "core-O2": 0.166169
+      }
+    }
+  ],
+  "whole_agent_cost": "unmeasured",
+  "git_base": "a484519c9d760915e0eb02b37209c6bac8d9bf79",
+  "task_protocol_commit": "fe9d7fed5c3a168db187a5899eee2dad63c4872c",
+  "pending_paths": [
+    " M surface/PROGRESS.json",
+    " M surface/compiler/cli.py",
+    " M surface/compiler/frontend.py",
+    " M surface/spec/grammar.ebnf",
+    " M surface/tests/integration.py",
+    " M surface/tests/oracles.py",
+    " M surface/tests/programs/scalars.vive",
+    " M surface/tests/test_frontend.py",
+    "?? surface/authoring/core/",
+    "?? surface/authoring/oracles.py",
+    "?? surface/authoring/run.py",
+    "?? surface/authoring/surface/"
+  ],
+  "toolchains": {
+    "c": "cc (GCC) 14.2.1 20240910",
+    "tiktoken": "0.12.0",
+    "python": "3.12.7"
+  },
+  "method": "Complete-source engineering probe by one implementer; not blind authoring or a held-out success study",
+  "source_paths": [
+    "surface/authoring/tasks.json",
+    "surface/authoring/oracles.py",
+    "surface/authoring/run.py"
+  ],
+  "stage": "complete",
+  "api_retrieval": {
+    "source": "surface/tests/programs/scalars.vive",
+    "selected_entry": "inferred_compose",
+    "complete_export_count": 21,
+    "output_tokens": {
+      "o200k_base": {
+        "all_exports": 539,
+        "selected_export": 97
+      },
+      "cl100k_base": {
+        "all_exports": 538,
+        "selected_export": 97
+      }
+    },
+    "scope": "Exact CLI output counts only; not a model run or a direct-Core baseline. Request/tool envelopes and cache state are excluded."
+  },
+  "summaries": {
+    "o200k_base": {
+      "median_surface_core_ratio": 0.6703410589787073,
+      "source_2x_floor_met_on_this_development_set": false,
+      "total_tokens": {
+        "surface": 286,
+        "core": 453
+      }
+    },
+    "cl100k_base": {
+      "median_surface_core_ratio": 0.6703410589787073,
+      "source_2x_floor_met_on_this_development_set": false,
+      "total_tokens": {
+        "surface": 286,
+        "core": 453
+      }
+    }
+  },
+  "cases": 227,
+  "limitations": [
+    "Finite closed scalar programs; no full language, resource or concurrency coverage.",
+    "Single implementer and published expectations; no blind authoring, repeated models or held-out success claims.",
+    "Source counts only; prompts, context, tools, repairs, failures and whole-agent costs remain unmeasured.",
+    "Native sizes include the observation driver; not production deployment comparisons.",
+    "Git base identifies the starting revision; pending paths describe uncommitted work, not a source attestation."
+  ]
+}

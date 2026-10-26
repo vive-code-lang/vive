@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.4 - contract revision 3
+
+Surface adds optional private scalar parameter annotations under bounded monomorphic inference. Public parameters and all scalar results remain explicit; conflicting callers, unresolved parameters and ambiguous conversion contexts reject. Conversion constraints resolve after call/body constraints so declaration order does not choose a type. Existing explicitly typed source retains its meaning. The grammar change is additive; Core admission, callable ABI and the 20 shared runtime contracts remain unchanged, so contract revision 3 is retained.
+
+The scalar API command can select a public function and its closed numeric-domain dependencies. It preserves a canonical contract fingerprint and validates the whole source. This reduces returned context without claiming incremental compilation or whole-agent savings. Independent standalone/native and callable Rust tests cover the expanded inference corpus. The six-task source probe remains development evidence, below the minimum 2x floor; it is not a language-efficiency acceptance result.
+
 ## 0.1-draft.3 - contract revision 3
 
 Core source admission now rejects two explicit states of one frame that select the same live fields, including reordered fields and unused declarations. This narrows previously accepted source, so the paired edition and contract revision advance. Migration requires removing a redundant structural alias or using an admitted nominal resource family for distinct protocol phases. One explicit full/empty alias, implicit layouts and raw cleanup remain legal; the rule does not enforce terminal actions or dynamic instance identity. Surface grammar and implemented connectors are unchanged, and all VC/SF/RP identifiers remain.

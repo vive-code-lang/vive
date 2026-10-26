@@ -46,3 +46,9 @@ stall(n: Tiny) -> Tiny { while n == 10 { n = n; } return n; }
 first(a: Tiny, b: Tiny) -> Tiny { return a; }
 pub evaluation_order(n: Tiny) -> Tiny { return first(bump(n), stall(n)); }
 pub constant_conversion(n: Tiny) -> Tiny { return Tiny(1 + 2) + n; }
+private_bump(n) -> Tiny { return n + 1; }
+pub inferred_compose(n: Tiny) -> Tiny { return private_bump(private_bump(n)); }
+private_narrow(n) -> Tiny { return Tiny(n); }
+pub inferred_conversion(n: Total) -> Tiny { return private_narrow(n); }
+private_not(value) -> Bool { return !value; }
+pub inferred_bool(value: Bool) -> Bool { return private_not(value); }

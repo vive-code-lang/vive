@@ -1,0 +1,10 @@
+import storage
+proc solve in a:word b:word out?:word ok = out err =
+  le a 10 else failed
+  le b 10 else failed
+  le b a else failed
+  sub out a b
+  return ok
+failed:
+  return err
+end

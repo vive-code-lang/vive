@@ -10,6 +10,8 @@
 
 Current checkpoint: scalar-0 is implemented and has independent Core/reference/native integration evidence. A Python standard-library frontend is the development implementation choice; this does not settle the production compiler language or add a Python runtime dependency to generated programs. The root numeric prototype remains separate. Broader S1/S2 work and the agent study remain open.
 
+The next checkpoint adds monomorphic private-parameter inference, selective API retrieval and the fixed six-task source probe. Its source ratio is below the minimum efficiency floor; retain that negative result. Use `PROGRESS.json` to distinguish already verified inference/pilot work from the next sharing or resource experiment. A published checkpoint is a recovery point, not an instruction to stop autonomous development.
+
 ```sh
 python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
 python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json

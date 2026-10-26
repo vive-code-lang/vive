@@ -13,6 +13,7 @@ Surface targets **at least 2x token efficiency versus equivalent direct Core aut
 ```sh
 ./surface/vive check surface/spec/examples/sum.vive
 ./surface/vive api surface/spec/examples/sum.vive
+./surface/vive api surface/tests/programs/scalars.vive --entry inferred_compose
 ./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
 ./surface/vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output /tmp/vive-sum
 /tmp/vive-sum
@@ -49,6 +50,8 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 | [Resume development](STATE.md) | Crash recovery and durable checkpoint procedure |
 
 The [first executable checkpoint](PLAN.md#first-executable-checkpoint) now has scalar behavior and real Core/native integration evidence. Broader resource/concurrency cases, richer values, the recovered ordering host entry and scoped traversal remain joint follow-ups. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+
+Private scalar helpers can infer parameter contracts while public signatures and results stay explicit. The [six-task source probe](authoring/README.md) measures the current syntax against handwritten Core; it remains below the required minimum and does not measure whole-agent cost.
 
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 

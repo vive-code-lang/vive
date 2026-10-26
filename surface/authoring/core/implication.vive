@@ -1,0 +1,9 @@
+import storage
+proc solve in a:word b:word out?:word ok = out err =
+  le a 1 else failed
+  le b 1 else failed
+  select.eq out a 0 1 b
+  return ok
+failed:
+  return err
+end

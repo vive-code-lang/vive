@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "scalar-0-implemented",
+  "phase": "private-inference-and-source-pilot-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -12,7 +12,8 @@
     "bounded acyclic call inlining",
     "generated System Core with public admission/reference/native C",
     "source diagnostics/maps and public contract fingerprints",
-    "callable scalar word exports through Core admission with runtime inputs"
+    "callable scalar word exports through Core admission with runtime inputs",
+    "monomorphic private parameter inference and selective closed API retrieval"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -52,7 +53,8 @@
       "gates": [
         "G2"
       ],
-      "deliverable": "Held-out source and whole-task minimum 2x efficiency gate versus Core, continued improvement beyond it, familiar/compact/structured comparison and established-language baselines"
+      "deliverable": "Held-out source and whole-task minimum 2x efficiency gate versus Core, continued improvement beyond it, familiar/compact/structured comparison and established-language baselines",
+      "development_evidence": "Six-task source probe below floor, 0.670 median ratio; held-out study not started"
     },
     {
       "id": "S4",
@@ -160,7 +162,7 @@
     "matched_source_surface_core_ratio": 0.5,
     "whole_task_surface_core_ratio": 0.5,
     "established_language_hurdle_ratio": 0.8,
-    "status": "target-unrun",
+    "status": "minimum-not-met-in-development-source-probe; whole-task-unrun",
     "safety_correctness_runtime_guardrails": true,
     "include_setup_context_schema_tools_repairs_and_failures": true,
     "minimum_efficiency_factor": 2.0,
@@ -188,7 +190,7 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.3",
+    "edition": "0.1-draft.4",
     "contract_revision": 3,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
@@ -217,7 +219,8 @@
     "experiments": "surface/EXPERIMENTS.md",
     "research_review_date": "2026-10-26",
     "novelty_status": "Prior art reviewed; unprecedented syntax is not established",
-    "new_token_or_deployment_measurements": false
+    "new_token_or_deployment_measurements": true,
+    "measurement_scope": "Six-task source counts and exact API CLI-output counts only; whole-agent and deployment gains remain unmeasured"
   },
   "next_checkpoint": {
     "document": "surface/PLAN.md#first-executable-checkpoint",
@@ -267,6 +270,97 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "verified-checkpoint",
+    "base_commit": "58450412c838a3e33d4b22b0227e13429923bbc1",
+    "owner": "Shahzad/Codex",
+    "scope": [
+      "surface/compiler/",
+      "surface/tests/",
+      "surface/authoring/",
+      "surface/spec/",
+      "paired specification metadata"
+    ],
+    "step": "Private inference, selective API, standalone/callable gates and source probe verified; publish this checkpoint then continue the shared-procedure experiment",
+    "resume_commands": [
+      "git status --short",
+      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
+    ],
+    "remaining": [
+      "Publish verified inference/authoring checkpoint",
+      "Compare shared private procedures against current inline lowering using identical independent inputs",
+      "Continue broader resource/value cases and agent study preparation"
+    ],
+    "verified_this_checkpoint": [
+      "11 source/oracle test groups",
+      "367 standalone cases at reference/-O0/-O2",
+      "369 callable cases at reference and native Rust with Clang and GCC",
+      "227 source-pilot cases through both references and four native paths"
+    ],
+    "continue_after_checkpoint": true
+  },
+  "surface_conformance_report": "docs/spec/results/surface-scalar.json",
+  "next_work": [
+    {
+      "priority": 1,
+      "task": "Extend independent S1 value, outcome, resource and concurrency contracts before implementing each admitted slice",
+      "guardrail": "Preserve all 24 RP profiles including SSH; do not claim generic phase/instance guarantees beyond Core admission."
+    },
+    {
+      "priority": 2,
+      "task": "Prepare the six-task development pilot using the implemented scalar compiler and idiomatic direct Core controls",
+      "guardrail": "Count context, edits, diagnostics, failures and tool calls; at least 2x remains unmeasured and the pilot is not an S3 pass."
+    },
+    {
+      "priority": 3,
+      "task": "Coordinate the reviewed Rust-host ordering/traversal entry and richer-value Surface lowering with Core owners",
+      "guardrail": "Keep profiles separate; require independent full-flow native integration for each new capability."
+    }
+  ],
+  "verification": {
+    "source_oracle_groups": 11,
+    "independent_inputs": 367,
+    "execution_profiles": [
+      "Core reference",
+      "native C -O0",
+      "native C -O2"
+    ],
+    "mutation_controls": 2,
+    "source_edit_controls": true,
+    "public_cli_controls": true,
+    "surface_report": "docs/spec/results/surface-scalar.json",
+    "core_report": "docs/spec/results/conformance.json",
+    "browser_report": "docs/spec/results/browser.json",
+    "remote_ci": "workflow updated; hosted execution not yet observed",
+    "not_established": [
+      "General Surface compiler correctness proof",
+      "Resource/concurrency lowering",
+      "Rust-host/traversal Surface integration",
+      "Token-efficiency target",
+      "Deployment-size or performance superiority",
+      "Full application parity"
+    ],
+    "integrated_run_status": "passed",
+    "source_revision": "Working-tree implementation on a484519; published with this checkpoint",
+    "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
+    "browser_report_revision": "Current paired draft.4 content checked with Chromium CDP",
+    "atlas_report_revision": "Current 182-page local atlas checked",
+    "artifact_retention": "Standalone and callable Core/map/C/native witnesses retained privately; public reports contain portable case observations",
+    "direct_exports": {
+      "report": "docs/spec/results/surface-exports.json",
+      "source_revision": "Working-tree inference change on a484519; see report Git base and limitations",
+      "exports": 24,
+      "independent_inputs": 369,
+      "native_compilers": [
+        "Clang 18",
+        "GCC 14"
+      ],
+      "reference_calls": 738,
+      "rust_calls": 738,
+      "runtime_object_linked": false
+    }
+  },
+  "surface_export_report": "docs/spec/results/surface-exports.json",
+  "previous_checkpoint": {
+    "status": "verified-checkpoint",
     "base_commit": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
     "canonical_scalar_commit": "0aef7a728433c27b89af3a0007a163f1d06dfc4a",
     "owner": "Jeff/Vive Sync f89",
@@ -298,66 +392,22 @@
     ],
     "publication_tracking": "Use Git history and the bridge/canonical ref receipts for publication state; retained evidence does not by itself claim canonical delivery."
   },
-  "surface_conformance_report": "docs/spec/results/surface-scalar.json",
-  "next_work": [
-    {
-      "priority": 1,
-      "task": "Extend independent S1 value, outcome, resource and concurrency contracts before implementing each admitted slice",
-      "guardrail": "Preserve all 24 RP profiles including SSH; do not claim generic phase/instance guarantees beyond Core admission."
-    },
-    {
-      "priority": 2,
-      "task": "Prepare the six-task development pilot using the implemented scalar compiler and idiomatic direct Core controls",
-      "guardrail": "Count context, edits, diagnostics, failures and tool calls; at least 2x remains unmeasured and the pilot is not an S3 pass."
-    },
-    {
-      "priority": 3,
-      "task": "Coordinate the reviewed Rust-host ordering/traversal entry and richer-value Surface lowering with Core owners",
-      "guardrail": "Keep profiles separate; require independent full-flow native integration for each new capability."
+  "token_measurements": {
+    "report": "docs/spec/results/surface-authoring.json",
+    "kind": "six-task complete-source development probe",
+    "independent_input_cases": 227,
+    "median_surface_core_ratio": 0.6703410589787073,
+    "minimum_source_floor_met": false,
+    "whole_agent_cost": "unmeasured",
+    "api_response_tokens": {
+      "o200k_base": {
+        "all_exports": 539,
+        "selected_export": 97
+      },
+      "cl100k_base": {
+        "all_exports": 538,
+        "selected_export": 97
+      }
     }
-  ],
-  "verification": {
-    "source_oracle_groups": 7,
-    "independent_inputs": 341,
-    "execution_profiles": [
-      "Core reference",
-      "native C -O0",
-      "native C -O2"
-    ],
-    "mutation_controls": 2,
-    "source_edit_controls": true,
-    "public_cli_controls": true,
-    "surface_report": "docs/spec/results/surface-scalar.json",
-    "core_report": "docs/spec/results/conformance.json",
-    "browser_report": "docs/spec/results/browser.json",
-    "remote_ci": "workflow updated; hosted execution not yet observed",
-    "not_established": [
-      "General Surface compiler correctness proof",
-      "Resource/concurrency lowering",
-      "Rust-host/traversal Surface integration",
-      "Token-efficiency target",
-      "Deployment-size or performance superiority",
-      "Full application parity"
-    ],
-    "integrated_run_status": "passed",
-    "source_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
-    "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
-    "browser_report_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
-    "atlas_report_revision": "da9517f2cb44dada2e7a8b5f5eff23ca009bcf2f",
-    "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff.",
-    "direct_exports": {
-      "report": "docs/spec/results/surface-exports.json",
-      "source_revision": "7124ab67b331d3679091ded2c9c3bfd17153b348",
-      "exports": 21,
-      "independent_inputs": 343,
-      "native_compilers": [
-        "Clang 18",
-        "GCC 13"
-      ],
-      "reference_calls": 686,
-      "rust_calls": 686,
-      "runtime_object_linked": false
-    }
-  },
-  "surface_export_report": "docs/spec/results/surface-exports.json"
+  }
 }

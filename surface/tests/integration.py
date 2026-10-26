@@ -80,7 +80,7 @@ def case_run(case, root, cc, bins):
     emission_time = time.monotonic() - started
     records = json.loads(mapping.read_text())
     assert records['mappings'] and all(r['line'] > 0 and r['column'] > 0 for r in records['mappings'])
-    is_bool = case['entry'] in ('short_and', 'short_or', 'boolean')
+    is_bool = case['entry'] in ('short_and', 'short_or', 'boolean', 'inferred_bool')
     outputs, sizes, times = execute_core(core, directory, cc, bins, is_bool=is_bool)
     times['surface_emit_process'] = round(emission_time, 6)
     for stage, value in outputs.items():

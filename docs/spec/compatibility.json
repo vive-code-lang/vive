@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.3",
+  "edition": "0.1-draft.4",
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 3,
@@ -916,7 +916,7 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local inference, branches/loops and acyclic inlined calls; standalone System and callable typed word entries",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic inlined calls; standalone System and callable typed word entries",
     "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm",
     "export_evidence": "docs/spec/results/surface-exports.json"
   }

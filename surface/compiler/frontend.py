@@ -113,6 +113,7 @@ class Function:
     result: str
     body: list
     bindings: list = field(default_factory=list)
+    parameter_types: list = field(default_factory=list)
 
 
 RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
@@ -188,7 +189,10 @@ class Parser:
                     while True:
                         if self.token.text in ('view', 'edit', 'take'):
                             fail('S_UNSUPPORTED', 'explicit access modes are outside scalar-0', self.token)
-                        param = self.name(); self.take(':'); kind = self.name()
+                        param = self.name()
+                        kind = self.name() if self.accept(':') else None
+                        if public and kind is None:
+                            fail('S_SIGNATURE', 'public parameters require explicit contracts', param)
                         params.append((param, kind))
                         if not self.accept(','):
                             break
@@ -296,22 +300,37 @@ class Checked:
     def __init__(self, source):
         self.source = source
         self.module, self.domains, self.functions = Parser(source).parse()
-        self.nodes, self.stored, self.calls = [], [], {}
+        self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         for fn in self.functions.values():
             self.named_type(fn.result, fn.token)
             for _, kind in fn.params:
-                self.named_type(kind.text, kind)
+                fn.parameter_types.append(self.named_type(kind.text, kind) if kind else Type())
         for fn in self.functions.values():
             self.current = fn
             scope = {}
-            for token, kind in fn.params:
+            for (token, _), kind in zip(fn.params, fn.parameter_types):
                 if token.text in scope:
                     fail('S_DUPLICATE', 'duplicate parameter', token)
-                binding = Binding(token.text, token, Type(kind.text))
+                binding = Binding(token.text, token, kind)
                 scope[token.text] = binding; fn.bindings.append(binding)
             self.calls[fn.name] = set()
             if not self.statements(fn.body, [scope], 0, reuse_scope=True):
                 fail('S_RETURN', 'function can finish without returning a value', fn.token)
+        # Apply conversion context only after all call/body constraints are known.
+        # A cast's destination must not prematurely fix a private input's domain.
+        contexts = {}
+        for node in self.conversions:
+            operand = node.children[0].type.root()
+            if operand.name is None:
+                contexts.setdefault(operand, []).append(node)
+        for operand, nodes in contexts.items():
+            if len({node.value for node in nodes}) != 1:
+                fail('S_INFERENCE', 'ambiguous conversion operand contract; add an annotation', nodes[0].token)
+            unify(operand, nodes[0].type, nodes[0].token)
+        for fn in self.functions.values():
+            for (token, _), kind in zip(fn.params, fn.parameter_types):
+                if kind.root().name is None:
+                    fail('S_INFERENCE', 'unresolved private parameter contract; add an annotation', token)
         for node in self.nodes:
             name = node.type.root().name
             if name is None:
@@ -377,16 +396,15 @@ class Checked:
                     fail('S_ARITY', 'domain conversion expects one argument', node.token)
                 node.kind = 'convert'
                 unify(node.type, Type(node.value), node.token)
-                if node.children[0].type.root().name is None:
-                    unify(node.children[0].type, node.type, node.token)
+                self.conversions.append(node)
             else:
                 fn = self.functions.get(node.value)
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
                 if len(node.children) != len(fn.params):
                     fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
-                for arg, (_, kind) in zip(node.children, fn.params):
-                    unify(arg.type, Type(kind.text), arg.token); self.stored.append(arg)
+                for arg, kind in zip(node.children, fn.parameter_types):
+                    unify(arg.type, kind, arg.token); self.stored.append(arg)
                 unify(node.type, Type(fn.result), node.token)
                 self.calls[self.current.name].add(fn.name)
 
@@ -468,11 +486,20 @@ class Checked:
                 if not low <= node.constant <= high:
                     fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
 
-    def api(self):
+    def api(self, entry=None):
+        functions = {n: f for n, f in self.functions.items() if f.public}
+        domains = self.domains
+        if entry is not None:
+            if entry not in functions:
+                fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
+            functions = {entry: functions[entry]}
+            fn = functions[entry]
+            used = {fn.result, *(kind.text for _, kind in fn.params)}
+            domains = {name: bounds for name, bounds in domains.items() if name in used}
         contract = {'profile': PROFILE, 'module': self.module,
-                    'domains': {n: list(v) for n, v in sorted(self.domains.items())},
+                    'domains': {n: list(v) for n, v in sorted(domains.items())},
                     'functions': {n: {'parameters': [[t.text, k.text] for t, k in f.params],
-                                      'result': f.result} for n, f in sorted(self.functions.items()) if f.public}}
+                                      'result': f.result} for n, f in sorted(functions.items())}}
         fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         return {**contract, 'fingerprint': fingerprint}
 

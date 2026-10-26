@@ -1,0 +1,4 @@
+module pilot.compose;
+domain Tiny = 0..10;
+inc(n) -> Tiny { return n + 1; }
+pub solve(n: Tiny) -> Tiny { return inc(inc(n)); }

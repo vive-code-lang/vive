@@ -1,0 +1,3 @@
+module pilot.difference;
+domain Tiny = 0..10;
+pub solve(a: Tiny, b: Tiny) -> Tiny { return a - b; }

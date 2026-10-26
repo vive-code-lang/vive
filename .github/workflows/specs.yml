@@ -63,3 +63,7 @@ jobs:
         run: python surface/tests/integration.py --report "$RUNNER_TEMP/surface-scalar.json"
       - name: Callable Surface exports through Core reference and Rust
         run: python surface/tests/exports.py --artifacts "$RUNNER_TEMP/surface-exports"
+      - name: Install the development source-token counter
+        run: python -m pip install -r surface/authoring/requirements.txt
+      - name: Validate both authoring controls and record source counts
+        run: python surface/authoring/run.py --artifacts "$RUNNER_TEMP/surface-authoring" --report "$RUNNER_TEMP/surface-authoring.json"
