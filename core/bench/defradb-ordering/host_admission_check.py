@@ -16,6 +16,8 @@ def main():
         ('large index',source.replace('get condition conditions i else invalid_order','get condition conditions 18446744073709551616 else invalid_order'),'exceeds a word'),
         ('host write',source.replace('len n conditions','store conditions 0 0'),'primitive requires'),
         ('unknown host type',source.replace('fields:slice.str desc:bool','fields:slice.str desc:bool unknown:Undeclared'),'host types must refer'),
+        ('repeated success result',source.replace('ok result:word err result:word','ok result:word result:str err result:word'),'duplicate host result slot'),
+        ('repeated failure result',source.replace('ok result:word err result:word','ok result:word err result:word result:word'),'duplicate host result slot'),
         ('borrow escape','''host Box name:str
 proc escaped in box:Box text ok text:str err text:str
   field text box Box.name

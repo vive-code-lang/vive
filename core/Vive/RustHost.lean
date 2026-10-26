@@ -60,6 +60,7 @@ private def signature (s : SignatureNames) : Result (Signature Ctx) := do
   unless names.Nodup do throw "duplicate host slot"
   let exit := fun tokens => do
     let fields ← tokens.mapM binding
+    unless (fields.map Prod.fst).Nodup do throw "duplicate host result slot"
     for (name,_) in fields do discard <| nameIndex "result" name names
     return names.map fun n => (fields.lookup n).getD .vacant
   return ⟨names,xs.map Prod.snd,(← exit s.success,← exit s.failure)⟩

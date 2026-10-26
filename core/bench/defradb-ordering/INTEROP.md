@@ -139,6 +139,9 @@ retention, ownership conversion, unknown call or external effect. Exported
 results must be scalar. The generated module uses safe Rust and explicit
 associated-type lifetime bounds. Host accessors are trusted to implement their
 declared read-only projections; Rust checks their memory safety and lifetimes.
+Getter purity is not checked: safe Rust can mutate interior state through a
+shared reference. The supplied DefraDB bindings are direct field projections;
+the compiler does not establish this property for arbitrary host code.
 There is no new Lean proof of native correspondence or general Rust ABI layout.
 
 From `core/`, build and use the compiler entry point:
