@@ -57,6 +57,39 @@ static void vive_chroma_prediction(uint8_t *dst, ptrdiff_t stride, unsigned dept
                                     (uint64_t)stride, depth, height, mode, &samples));
 }
 
+/* pred8x8l receives availability flags, not a top-right pointer. FFmpeg gives
+ * filtered predictors a real extra top edge only when the flag is set. */
+static void vive_luma8_prediction(uint8_t *dst, int tl, int tr, ptrdiff_t stride,
+                                  unsigned depth, unsigned mode)
+{
+    static const uint8_t edges[] = {1,2,3,0,2,1,0,1,7,7,7,1,2};
+    const unsigned mask = edges[mode];
+    const ptrdiff_t unit = 1 + (depth > 8), width = 8 * unit;
+    ptrdiff_t last = 7 * stride, lo = FFMIN(0, last), hi = FFMAX(0, last) + width;
+    if (mask & 2)
+        lo -= unit;
+    if (mask & 1) {
+        const int count = !tr ? 8 : (mode == 7 || mode == 11 ? 16 : 9);
+        lo = FFMIN(lo, -stride);
+        hi = FFMAX(hi, -stride + count * unit);
+    }
+    if (((mask & 3) && tl) || (mask & 4)) {
+        lo = FFMIN(lo, -stride-unit);
+        hi = FFMAX(hi, -stride);
+    }
+    uint8_t scratch[50];
+    uint64_t samples;
+    av_assert0(vive_h264_pred_luma8(dst + lo, (size_t)(hi-lo), scratch, sizeof(scratch),
+                                   (uint64_t)-lo, (uint64_t)stride, depth, mode, tl, tr, &samples));
+}
+
+#define VIVE_FL(D,M) \
+static void vive_fl_ ## D ## _ ## M(uint8_t *d, int tl, int tr, ptrdiff_t s) \
+{ vive_luma8_prediction(d, tl, tr, s, D, M); }
+#define VIVE_FL_MODES(D)                                                        \
+    VIVE_FL(D,0) VIVE_FL(D,1) VIVE_FL(D,2) VIVE_FL(D,4) VIVE_FL(D,5) VIVE_FL(D,6) \
+    VIVE_FL(D,7) VIVE_FL(D,8) VIVE_FL(D,9) VIVE_FL(D,10) VIVE_FL(D,11) VIVE_FL(D,12)
+
 #define VIVE_PRED16(D, MODE)                                                       \
 static void vive_pred16_ ## D ## _ ## MODE(uint8_t *d, ptrdiff_t s)                \
 { vive_predict(d, NULL, s, D, 16, MODE); }
@@ -78,7 +111,7 @@ static void vive_chr_ ## D ## _ ## H ## _ ## M(uint8_t *d, ptrdiff_t s)         
     VIVE_PRED4(D, 4) VIVE_PRED4(D, 5) VIVE_PRED4(D, 6)     \
     VIVE_PRED4(D, 7) VIVE_PRED4(D, 8) VIVE_PRED4(D, 9)     \
     VIVE_PRED4(D, 10) VIVE_PRED4(D, 11) VIVE_PRED4(D, 12)  \
-    VIVE_CHROMA_MODES(D,8) VIVE_CHROMA_MODES(D,16)
+    VIVE_CHROMA_MODES(D,8) VIVE_CHROMA_MODES(D,16) VIVE_FL_MODES(D)
 VIVE_PRED_DEPTH(8)
 VIVE_PRED_DEPTH(9)
 VIVE_PRED_DEPTH(10)
@@ -87,6 +120,7 @@ VIVE_PRED_DEPTH(14)
 
 static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
 {
+#define FL(D,SLOT,M) h->pred8x8l[SLOT] = vive_fl_ ## D ## _ ## M
 #define CHR(D,SLOT,M) h->pred8x8[SLOT] = chroma <= 1 ? vive_chr_ ## D ## _8_ ## M : vive_chr_ ## D ## _16_ ## M
 #define INSTALL(D)                                                             \
     case D:                                                                    \
@@ -120,6 +154,18 @@ static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
         CHR(D, ALZHEIMER_DC_0LT_PRED8x8, 8); \
         CHR(D, ALZHEIMER_DC_L00_PRED8x8, 9); \
         CHR(D, ALZHEIMER_DC_0L0_PRED8x8, 10); \
+        FL(D, VERT_PRED, 0); \
+        FL(D, HOR_PRED, 1); \
+        FL(D, DC_PRED, 2); \
+        FL(D, LEFT_DC_PRED, 4); \
+        FL(D, TOP_DC_PRED, 5); \
+        FL(D, DC_128_PRED, 6); \
+        FL(D, DIAG_DOWN_LEFT_PRED, 7); \
+        FL(D, DIAG_DOWN_RIGHT_PRED, 8); \
+        FL(D, VERT_RIGHT_PRED, 9); \
+        FL(D, HOR_DOWN_PRED, 10); \
+        FL(D, VERT_LEFT_PRED, 11); \
+        FL(D, HOR_UP_PRED, 12); \
         break
     switch (depth) {
         INSTALL(8);
@@ -130,7 +176,10 @@ static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
     }
 #undef INSTALL
 #undef CHR
+#undef FL
 }
+#undef VIVE_FL_MODES
+#undef VIVE_FL
 #undef VIVE_CHROMA_MODES
 #undef VIVE_CHR
 #undef VIVE_PRED_DEPTH

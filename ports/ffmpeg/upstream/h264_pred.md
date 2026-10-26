@@ -1,8 +1,26 @@
 # H.264 spatial intra prediction
 
-The opt-in decoder installs all 30 ordinary H.264 spatial prediction callbacks for 4×4 luma, 16×16 luma and chroma on little-endian hosts. High-profile 8×8 filtered luma, lossless predictor-add callbacks and inter prediction still run in FFmpeg. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+The opt-in decoder installs all 42 ordinary H.264 spatial prediction callbacks for 4×4, filtered 8×8 and 16×16 luma and both chroma geometries on little-endian hosts. The ten special lossless predictor-add callbacks and inter prediction still run in FFmpeg. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
 
-## Chroma prediction
+## Filtered 8×8 luma
+
+The twelve high-profile luma predictors use a filtered top/left boundary. The adapter supplies the native plane, the actual neighbor availability flags, and 50 bytes of disjoint stack workspace. Checked code captures the filtered neighboring samples before writing the destination and applies each directional interpolation. Top-right samples replicate the last top sample when unavailable. Bounds checks admit only the neighbors used by the selected mode, and return failure before storing into an inadmissible picture. [Checked predictor and interpolation](../h264_pred.vive)
+
+The same eighteen FFmpeg streams decoded identically to stock on both macOS arm64 and Linux x86-64. The trace recorded 4,816 calls to the new filtered block, including every mode. Across all predictors there were 114,924 calls and 53 distinct shape/mode combinations. The sanitizer guard compared 33,120 direct calls across all five depths, both stride signs, tight rows, and all four combinations of the two availability flags. Seven additional refusals left the destination and supplied workspace unchanged, bringing the total to 22. [Counts by stream and mode](h264_pred_filtered_results.json)
+
+On the seven original timing inputs, adding filtered luma to the thirty-entry build took 0.988–1.039× as long. The largest median difference was on High 8-bit. Registering all forty-two entries took 1.028–1.210× the stock decoder's time. Hardware, packet replay, and the 12-round balanced three-arm design match the chroma methodology below. The filtered campaign used fresh same-round measurements for all three binaries. The timer covers decoding preloaded packets and frames. Of 252 timed intervals, 144 were shorter than 100 ms. The functional traces for the timed inputs exercised eleven filtered modes, with no new calls on Baseline or the two generated intra16 streams. The rare MBAFF fixtures were functional checks outside the timing cohort. [Raw timing, interquartile ranges and throughput](h264_pred_filtered_f89.json)
+
+| Stream | All forty-two / stock | All forty-two / previous thirty |
+| --- | ---: | ---: |
+| Baseline 8-bit | 1.112 | 0.994 |
+| High 8-bit | 1.099 | 1.039 |
+| High 10 | 1.065 | 1.015 |
+| Intra 16×16, 8-bit | 1.210 | 0.995 |
+| Intra 16×16, 10-bit | 1.202 | 0.988 |
+| High 4:2:2, 8-bit | 1.028 | 0.999 |
+| High 4:2:2, 10-bit field | 1.033 | 1.000 |
+
+## Earlier thirty-entry chroma registration
 
 The eleven chroma callback entries operate on either an 8×8 or an 8×16 block according to the chroma format. They implement horizontal, vertical, plane, combined and one-edge DC, midpoint, and the four partial-left DC cases for macroblock-adaptive frame/field decoding. The checked source admits only the available edges. With a tightly packed 8×16 destination, the first left sample in the lower half can alias the last destination in the upper half. The checked program computes and writes the two halves in FFmpeg's order in those cases. The host adapter supplies one plane and a signed stride.
 

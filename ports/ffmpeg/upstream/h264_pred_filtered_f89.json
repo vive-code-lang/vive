@@ -1,0 +1,1476 @@
+{
+  "started_utc": "2026-10-26T21:11:56.178846+00:00",
+  "finished_utc": "2026-10-26T21:12:19.372950+00:00",
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cpu": 42,
+  "repeats": 12,
+  "pairs": 12,
+  "summary": {
+    "baseline": {
+      "fps": {
+        "stock": 5230.375506847166,
+        "vive": 4723.974795289836,
+        "previous": 4698.558448542108
+      },
+      "vive_over_stock": 1.1123799123301015,
+      "iqr": [
+        1.1064522383379243,
+        1.1143305349560122
+      ],
+      "vive_over_previous": 0.9942305908311178,
+      "iqr_previous": [
+        0.9912787483801,
+        0.9978238672763892
+      ]
+    },
+    "high": {
+      "fps": {
+        "stock": 4314.844812300899,
+        "vive": 3937.7683377781873,
+        "previous": 4094.048159515428
+      },
+      "vive_over_stock": 1.0989304577162453,
+      "iqr": [
+        1.0882634347719902,
+        1.10571705003965
+      ],
+      "vive_over_previous": 1.0391087283281482,
+      "iqr_previous": [
+        1.0344366673014989,
+        1.0448014515462534
+      ]
+    },
+    "high10": {
+      "fps": {
+        "stock": 2422.5919651110253,
+        "vive": 2280.3302353630934,
+        "previous": 2315.350640413175
+      },
+      "vive_over_stock": 1.0652844213670365,
+      "iqr": [
+        1.0455071550736528,
+        1.073834250097645
+      ],
+      "vive_over_previous": 1.0153417224831198,
+      "iqr_previous": [
+        1.0080562218462372,
+        1.023889702544123
+      ]
+    },
+    "intra16-8": {
+      "fps": {
+        "stock": 10516.770117278764,
+        "vive": 8771.536280058916,
+        "previous": 8747.855565636924
+      },
+      "vive_over_stock": 1.2098095920495742,
+      "iqr": [
+        1.1816046755172116,
+        1.2242580626254829
+      ],
+      "vive_over_previous": 0.994810669978866,
+      "iqr_previous": [
+        0.9631396138170734,
+        1.0046060015438347
+      ]
+    },
+    "intra16-10": {
+      "fps": {
+        "stock": 9675.983479860692,
+        "vive": 8018.814093540104,
+        "previous": 7905.177629592947
+      },
+      "vive_over_stock": 1.2024953923654145,
+      "iqr": [
+        1.1835199692232266,
+        1.240005871345021
+      ],
+      "vive_over_previous": 0.9879385647451184,
+      "iqr_previous": [
+        0.9740449648166152,
+        0.9967766118462185
+      ]
+    },
+    "yuv422p": {
+      "fps": {
+        "stock": 19072.41917096062,
+        "vive": 18556.73963873987,
+        "previous": 18511.167803583736
+      },
+      "vive_over_stock": 1.0280256065223095,
+      "iqr": [
+        1.0209494464531172,
+        1.0370150875476494
+      ],
+      "vive_over_previous": 0.9994616777449455,
+      "iqr_previous": [
+        0.9942050459365298,
+        1.0107147288317528
+      ]
+    },
+    "yuv422p10le-field": {
+      "fps": {
+        "stock": 17966.723838213402,
+        "vive": 17432.217439692024,
+        "previous": 17344.337689281347
+      },
+      "vive_over_stock": 1.0330939698518455,
+      "iqr": [
+        1.0151211371054492,
+        1.0435986514678892
+      ],
+      "vive_over_previous": 1.0001669977465584,
+      "iqr_previous": [
+        0.992401307037013,
+        1.0162343122984847
+      ]
+    }
+  },
+  "rows": [
+    {
+      "pair": 0,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 23908676,
+        "stock": 20133017,
+        "previous": 24439422
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "intra16-8",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "previous": 22126372,
+        "vive": 21016414,
+        "stock": 18232138
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "high",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "previous": 139815960,
+        "stock": 134618632,
+        "vive": 148830075
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 254128890,
+        "stock": 239588361,
+        "previous": 250407745
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "yuv422p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "vive": 12925210,
+        "previous": 12939109,
+        "stock": 12656408
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 110033821,
+        "previous": 123498828,
+        "vive": 122042711
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "stock": 13156790,
+        "previous": 13527375,
+        "vive": 13710291
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "stock": 13263887,
+        "vive": 13128099,
+        "previous": 13201096
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "intra16-10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "previous": 23673119,
+        "vive": 24129576,
+        "stock": 19206745
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 18321084,
+        "previous": 21874227,
+        "vive": 21775836
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 144319674,
+        "stock": 130700020,
+        "previous": 138409509
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "high10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "previous": 249557727,
+        "stock": 236277523,
+        "vive": 251311815
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "yuv422p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "stock": 12591513,
+        "vive": 13093675,
+        "previous": 12975759
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 110822727,
+        "vive": 123004510,
+        "previous": 123832547
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "previous": 14084066,
+        "stock": 13501145,
+        "vive": 13912160
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 134731380,
+        "vive": 148304841,
+        "previous": 143122472
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 256775573,
+        "previous": 238504091,
+        "stock": 239357168
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "intra16-10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "previous": 24481286,
+        "vive": 25526733,
+        "stock": 21414280
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 18327966,
+        "previous": 22331463,
+        "vive": 22200140
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 110218206,
+        "vive": 122574788,
+        "previous": 123002338
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "yuv422p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "stock": 12655115,
+        "vive": 12909262,
+        "previous": 12727779
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "previous": 13306563,
+        "stock": 13553454,
+        "vive": 13630864
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "high",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 133913498,
+        "previous": 142862452,
+        "vive": 148130248
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 18281039,
+        "vive": 22089854,
+        "previous": 22020646
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 19654185,
+        "vive": 24264507,
+        "previous": 24530929
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "baseline",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "previous": 122561901,
+        "vive": 121967222,
+        "stock": 109101363
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "yuv422p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "stock": 12546408,
+        "previous": 13112784,
+        "vive": 12884818
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "high10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "previous": 249956817,
+        "stock": 237443057,
+        "vive": 255731441
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 121629455,
+        "stock": 110733859,
+        "previous": 124576669
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 133334682,
+        "vive": 148875323,
+        "previous": 143054223
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "intra16-8",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "previous": 22228831,
+        "stock": 18473653,
+        "vive": 23044738
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "stock": 14343111,
+        "previous": 13946738,
+        "vive": 13903051
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 257491708,
+        "previous": 250905110,
+        "stock": 237583315
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "yuv422p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "vive": 13087423,
+        "previous": 12963834,
+        "stock": 12650665
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 24102144,
+        "stock": 20023875,
+        "previous": 24426088
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "yuv422p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "previous": 12991543,
+        "vive": 12970304,
+        "stock": 12518876
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 110618268,
+        "previous": 124152189,
+        "vive": 123248915
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "vive": 13777326,
+        "stock": 13530294,
+        "previous": 13940187
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "intra16-10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "previous": 24321063,
+        "stock": 19970072,
+        "vive": 24173239
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 253891342,
+        "stock": 237940697,
+        "previous": 249727250
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "high",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 146269115,
+        "previous": 140914452,
+        "stock": 133650961
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 22144132,
+        "stock": 17932512,
+        "previous": 22190021
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "yuv422p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "vive": 13252459,
+        "stock": 12559185,
+        "previous": 12887657
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "high",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "previous": 140626645,
+        "stock": 134154112,
+        "vive": 146282377
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "intra16-8",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "previous": 21868704,
+        "vive": 22198416,
+        "stock": 18027640
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "baseline",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "previous": 122619696,
+        "vive": 122214328,
+        "stock": 109840800
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 238132782,
+        "previous": 251386033,
+        "vive": 254073162
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "vive": 13757911,
+        "previous": 13879754,
+        "stock": 13362514
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 23978807,
+        "previous": 23851428,
+        "stock": 19960375
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 119884603,
+        "previous": 119362642,
+        "stock": 106503897
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "high10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "previous": 239309005,
+        "vive": 248244762,
+        "stock": 224109467
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "high",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "previous": 135388473,
+        "vive": 139330806,
+        "stock": 130302482
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "yuv422p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "previous": 12966459,
+        "stock": 12575729,
+        "vive": 12941413
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "vive": 13886575,
+        "previous": 13987360,
+        "stock": 13370459
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "intra16-10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "previous": 23769228,
+        "stock": 19505427,
+        "vive": 22850078
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 22003310,
+        "previous": 21807146,
+        "stock": 18007565
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 119234465,
+        "stock": 107093336,
+        "previous": 113647888
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 17917928,
+        "vive": 23619588,
+        "previous": 23785177
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "yuv422p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "vive": 11837910,
+        "stock": 11029163,
+        "previous": 11385448
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "intra16-8",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "previous": 21791473,
+        "stock": 17539283,
+        "vive": 20836659
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 139918853,
+        "stock": 130145763,
+        "previous": 140757502
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 236298704,
+        "previous": 243500802,
+        "vive": 247353740
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "previous": 13936230,
+        "vive": 13996996,
+        "stock": 13353545
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "high10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "previous": 246132965,
+        "vive": 248200162,
+        "stock": 238624982
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 21448643,
+        "stock": 18451711,
+        "previous": 22216026
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "yuv422p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "previous": 13012029,
+        "stock": 12737919,
+        "vive": 13011997
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 20095105,
+        "previous": 24254786,
+        "vive": 23283186
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "vive": 13746614,
+        "stock": 12976588,
+        "previous": 13273917
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "high",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 133710221,
+        "previous": 137870565,
+        "vive": 146695663
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "baseline",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "previous": 122021790,
+        "stock": 110350758,
+        "vive": 121082447
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 235936336,
+        "vive": 238923975,
+        "previous": 242359946
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "yuv422p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "stock": 11968784,
+        "previous": 12457147,
+        "vive": 11835087
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 18372600,
+        "vive": 20213524,
+        "previous": 21445659
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 21528370,
+        "previous": 24401686,
+        "stock": 19726887
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "high",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 142948708,
+        "previous": 143596088,
+        "stock": 132135121
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "previous": 13336965,
+        "vive": 13671238,
+        "stock": 13199425
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "baseline",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "previous": 121747536,
+        "stock": 109345119,
+        "vive": 121895235
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 21680375,
+        "previous": 21876301,
+        "stock": 17890815
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "yuv422p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 240,
+      "sample": 5208,
+      "ns": {
+        "previous": 13227098,
+        "vive": 12805779,
+        "stock": 12846469
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "high",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "previous": 137289547,
+        "vive": 144305605,
+        "stock": 129639912
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 18074895,
+        "previous": 23732548,
+        "vive": 23255409
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 240,
+      "sample": 18648,
+      "ns": {
+        "stock": 12221071,
+        "vive": 13843062,
+        "previous": 13795242
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 117710718,
+        "previous": 122292966,
+        "stock": 110275062
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 238023694,
+        "vive": 247943604,
+        "previous": 247996004
+      }
+    }
+  ]
+}

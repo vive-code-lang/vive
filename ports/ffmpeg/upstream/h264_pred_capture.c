@@ -44,3 +44,15 @@ bool vive_h264_pred_chroma(uint8_t *p, size_t n, uint64_t origin, uint64_t strid
     record(depth, 32 + height, mode);
     return true;
 }
+
+ViveH264Luma8 vive_traced_h264_pred_luma8;
+bool vive_h264_pred_luma8(uint8_t *p, size_t n, uint8_t *scratch, size_t capacity,
+                          uint64_t origin, uint64_t stride, uint64_t depth, uint64_t mode,
+                          uint64_t tl, uint64_t tr, uint64_t *out)
+{
+    if (!vive_traced_h264_pred_luma8(p, n, scratch, capacity, origin, stride, depth, mode, tl, tr, out) ||
+        *out != 64)
+        abort();
+    record(depth, 8, mode);
+    return true;
+}

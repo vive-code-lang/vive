@@ -126,6 +126,80 @@ static void test_chroma(H264PredContext *c, H264PredContext *v, int d, int h, in
     free(actual); free(raw);
 }
 
+static void test_luma8(H264PredContext *stock, H264PredContext *view, int depth, int mode,
+                       int stride, int tl, int tr)
+{
+    int unit=1+(depth>8), width=8*unit;
+    int top = mode==0 || mode==2 || mode==5 || (7<=mode && mode<=11);
+    int left = mode==1 || mode==2 || mode==4 || (8<=mode && mode<=10) || mode==12;
+    int corner = ((top || left) && tl) || (8<=mode && mode<=10);
+    /* Enumerate the exact caller-usable extent. Give the oracle its normal
+     * padded picture, including the rows before and after the tight block. */
+    int lo=0, hi=width;
+    for(int y=0;y<8;++y) {
+        lo=FFMIN(lo,y*stride-(left?unit:0));
+        hi=FFMAX(hi,y*stride+width);
+    }
+    if(top) {
+        int count=8+(tr?1:0);
+        if(tr && (mode==7 || mode==11)) count=16;
+        for(int x=0;x<count;++x) {
+            lo=FFMIN(lo,-stride+x*unit);
+            hi=FFMAX(hi,-stride+(x+1)*unit);
+        }
+    }
+    if(corner) {
+        lo=FFMIN(lo,-stride-unit);
+        hi=FFMAX(hi,-stride);
+    }
+    int all_lo=FFMIN(FFMIN(-stride,7*stride),0)-unit;
+    int all_hi=FFMAX(FFMAX(-stride+16*unit,7*stride+width),width);
+    uint8_t *raw=malloc(all_hi-all_lo+64), *dst=raw-all_lo;
+    while((uintptr_t)dst&31) ++dst;
+    uint8_t *actual=malloc(hi-lo);
+    for(int at=all_lo;at<all_hi;at+=unit) {
+        unsigned v=rnd()&((1U<<depth)-1);
+        dst[at]=v;
+        if(unit==2) dst[at+1]=v>>8;
+    }
+    memcpy(actual,dst+lo,hi-lo);
+    stock->pred8x8l[slots4[mode]](dst,tl,tr,stride);
+    view->pred8x8l[slots4[mode]](actual-lo,tl,tr,stride);
+    if(memcmp(actual,dst+lo,hi-lo)) {
+        fprintf(stderr,"filtered mismatch depth=%d mode=%d pitch=%d tl=%d tr=%d\n",depth,mode,stride,tl,tr);
+        for (int i=0;i<hi-lo;++i) if(actual[i]!=dst[lo+i]) {
+            fprintf(stderr,"at relative %d: checked %u stock %u\n",i+lo,actual[i],dst[lo+i]);
+            break;
+        }
+        abort();
+    }
+    free(actual);free(raw);
+}
+
+static int filter_refusals(void)
+{
+    uint8_t plane[320], scratch[50], entry[320], scratch0[50];
+    uint64_t result=UINT64_C(0x12345678);
+    for(size_t i=0;i<sizeof(plane);++i) plane[i]=rnd();
+    memset(scratch,0xfb,sizeof(scratch));
+    memcpy(entry,plane,sizeof(plane)); memcpy(scratch0,scratch,sizeof(scratch));
+    /* In the negative-stride case the top edge follows the last output byte. */
+#define FILTER_NO(N,T,NT,O,S,D,M,TL,TR) do {                                      \
+    av_assert0(!vive_h264_pred_luma8(plane,N,T,NT,O,S,D,M,TL,TR,&result));       \
+    av_assert0(result==UINT64_C(0x12345678) && !memcmp(entry,plane,sizeof(plane)) \
+               && !memcmp(scratch0,scratch,sizeof(scratch)));                    \
+} while(0)
+    FILTER_NO(320,scratch,49,48,16,8,8,1,1);
+    FILTER_NO(320,plane+1,50,48,16,8,8,1,1);
+    FILTER_NO(320,scratch,50,16,16,8,8,0,0);
+    FILTER_NO(128,scratch,50,112,-16,8,7,0,1);
+    FILTER_NO(136,scratch,50,112,-16,8,0,0,1);
+    FILTER_NO(320,scratch,50,48,16,8,3,1,1);
+    FILTER_NO(320,scratch,50,48,UINT64_C(0x8000000000000000),8,1,1,1);
+#undef FILTER_NO
+    return 7;
+}
+
 static int refusals(void)
 {
     uint8_t p[576], saved[576]; uint64_t out = UINT64_C(0xfeed);
@@ -197,5 +271,21 @@ int main(void)
                         }
         }
     }
-    printf("%d independent predictor comparisons and %d untouched refusals\n", comparisons, refusals());
+    for (int di=0; di<5; ++di) {
+        const int d=depths[di], unit=1+(d>8);
+        H264PredContext c={0}, v={0};
+        ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,1);
+        vive_h264_pred_init(&v,d,1);
+        for(int m=0; m<13; ++m) {
+            if(m==3) continue;
+            for(int flags=0; flags<4; ++flags)
+                for(int st=-1; st<=1; st+=2)
+                    for(int pitch=8; pitch<=32; pitch*=2)
+                        for(int rep=0; rep<8; ++rep) {
+                            test_luma8(&c,&v,d,m,st*pitch*unit,flags&1?0x8000:0,flags&2?0x4000:0);
+                            ++comparisons;
+                        }
+        }
+    }
+    printf("%d independent predictor comparisons and %d untouched refusals\n", comparisons, refusals()+filter_refusals());
 }

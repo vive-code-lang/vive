@@ -99,7 +99,7 @@ def compare(tmp, stock, checked, traced, stream, fmt, frames, frame_bytes, evide
     assert actual == target == instrumented and len(target) == frames * frame_bytes, stream
     counts = collections.Counter()
     for depth, side, mode in struct.iter_unpack("3B", path.read_bytes()):
-        assert 8 <= depth <= 14 and side in (4, 16, 40, 48)
+        assert 8 <= depth <= 14 and side in (4, 8, 16, 40, 48)
         if side < 32:
             counts[f"{side}x{side}/{MODES[mode]}"] += 1
         else:
@@ -158,6 +158,8 @@ def main():
         if args.encoder or any(s[0].stem.startswith("intra16-") for s in streams):
             expected.update(f"16x16/{m}" for m in MODES[:7])
             expected.update(f"4x4/{m}" for m in MODES if m != "plane")
+            if args.extended:
+                expected.update(f"8x8/{m}" for m in MODES if m != "plane")
         assert expected <= counts, expected - counts
         data = json.dumps(result, indent=2) + "\n"
         if args.json:
