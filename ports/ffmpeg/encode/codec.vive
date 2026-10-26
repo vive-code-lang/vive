@@ -1,0 +1,305 @@
+import storage
+
+# Only this module can unpack FFmpeg handles. A retry owns the rejected frame
+# and its encoder until a receive makes progress or the caller abandons both.
+resource Y4MInput h:word
+resource Mpeg4Encoder h:word
+resource DrainingMpeg4 h:word
+resource EncodeSetup h:word
+resource EncodeWriter h:word
+resource EncodeEnded h:word
+resource FrameShell h:word
+resource EncodeFrame h:word
+resource SentFrame h:word
+resource RetryFrame encoder:word frame:word
+resource PacketShell h:word
+resource EncodedPacket h:word
+
+private foreign trusted nounwind proc raw_input c ve_input_open in h?:word ok h err -
+private foreign trusted nounwind proc raw_info c ve_input_info in input:word width?:word height?:word yuv?:word progressive?:word fps_num?:word fps_den?:word ok = width height yuv progressive fps_num fps_den err =
+private foreign trusted nounwind proc raw_encoder c ve_encoder_open in input:word h?:word ok = h err =
+private foreign trusted nounwind proc raw_output c ve_output_new in h?:word ok h err -
+private foreign trusted nounwind proc raw_header c ve_header in encoder:word output:word ok = err =
+private foreign trusted nounwind proc raw_frame c ve_frame_new in h?:word ok h err -
+private foreign trusted nounwind proc raw_packet c ve_packet_new in h?:word ok h err -
+private foreign trusted nounwind proc raw_read c ve_read in input:word frame:word why?:word ok = err = why
+private foreign trusted nounwind proc raw_send c ve_send in encoder:word frame:word why?:word ok = err = why
+private foreign trusted nounwind proc raw_flush c ve_flush in encoder:word why?:word ok = err = why
+private foreign trusted nounwind proc raw_receive c ve_receive in encoder:word packet:word why?:word ok = err = why
+private foreign trusted nounwind proc raw_write c ve_write in output:word packet:word ok = err =
+private foreign trusted nounwind proc raw_frame_unref c ve_frame_unref in frame:word ok = err =
+private foreign trusted nounwind proc raw_packet_unref c ve_packet_unref in packet:word ok = err =
+private foreign trusted nounwind proc raw_trailer c ve_trailer in output:word ok = err =
+private foreign trusted nounwind proc raw_frame_free c ve_frame_free in h:word ok - err -
+private foreign trusted nounwind proc raw_packet_free c ve_packet_free in h:word ok - err -
+private foreign trusted nounwind proc raw_output_close c ve_output_close in h:word ok - err -
+private foreign trusted nounwind proc raw_encoder_close c ve_encoder_close in h:word ok - err -
+private foreign trusted nounwind proc raw_input_close c ve_input_close in h:word ok - err -
+
+proc enc_input in input?:Y4MInput ok input err -
+  locals h:word
+  call raw_input h ?
+  pack input h
+  return ok
+end
+
+proc enc_output in setup?:EncodeSetup ok setup err -
+  locals h:word
+  call raw_output h ?
+  pack setup h
+  return ok
+end
+
+proc enc_frame in frame?:FrameShell ok frame err -
+  locals h:word
+  call raw_frame h ?
+  pack frame h
+  return ok
+end
+
+proc enc_packet in packet?:PacketShell ok packet err -
+  locals h:word
+  call raw_packet h ?
+  pack packet h
+  return ok
+end
+
+# The fixed profile accepts progressive native YUV420P and a positive frame rate.
+proc enc_open in input:Y4MInput encoder?:Mpeg4Encoder ok input encoder err input
+  locals i:word e:word w:word h:word yuv:word progressive:word num:word den:word
+  unpack input i
+  call raw_info i w h yuv progressive num den else failed
+  eq yuv 1 else failed
+  eq progressive 1 else failed
+  lt 0 w else failed
+  lt 0 h else failed
+  lt 0 num else failed
+  lt 0 den else failed
+  call raw_encoder i e else failed
+  pack input i
+  pack encoder e
+  return ok
+failed:
+  pack input i
+  return err
+end
+
+proc enc_header in encoder:Mpeg4Encoder setup:EncodeSetup writer?:EncodeWriter ok encoder writer err encoder setup
+  locals e:word o:word
+  unpack encoder e
+  unpack setup o
+  call raw_header e o else failed
+  pack encoder e
+  pack writer o
+  return ok
+failed:
+  pack encoder e
+  pack setup o
+  return err
+end
+
+# Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
+proc enc_read in input:Y4MInput empty:FrameShell frame?:EncodeFrame why?:word ok input frame err input empty why
+  locals i:word f:word
+  unpack input i
+  unpack empty f
+  call raw_read i f why else failed
+  pack input i
+  pack frame f
+  return ok
+failed:
+  pack input i
+  pack empty f
+  return err
+end
+
+# send_frame never owns the caller's reference. Success leaves an accepted
+# frame that can only be released. A refusal retains the exact frame and codec.
+proc enc_send in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame retry?:RetryFrame why?:word ok encoder sent err retry why
+  locals e:word f:word
+  unpack encoder e
+  unpack frame f
+  call raw_send e f why else retained
+  pack encoder e
+  pack sent f
+  return ok
+retained:
+  pack retry e f
+  return err
+end
+
+proc enc_retry_receive in retry:RetryFrame empty:PacketShell encoder?:Mpeg4Encoder frame?:EncodeFrame packet?:EncodedPacket why?:word ok encoder frame packet err retry empty why
+  locals e:word f:word p:word
+  unpack retry e f
+  unpack empty p
+  call raw_receive e p why else retained
+  pack encoder e
+  pack frame f
+  pack packet p
+  return ok
+retained:
+  pack retry e f
+  pack empty p
+  return err
+end
+
+proc enc_cancel_send in retry:RetryFrame encoder?:Mpeg4Encoder empty?:FrameShell ok encoder empty err encoder empty
+  locals e:word f:word
+  unpack retry e f
+  call raw_frame_unref f else failed
+  pack encoder e
+  pack empty f
+  return ok
+failed:
+  pack encoder e
+  pack empty f
+  return err
+end
+
+proc enc_flush in encoder:Mpeg4Encoder draining?:DrainingMpeg4 why?:word ok draining err encoder why
+  locals e:word
+  unpack encoder e
+  call raw_flush e why else failed
+  pack draining e
+  return ok
+failed:
+  pack encoder e
+  return err
+end
+
+proc enc_receive in encoder:Mpeg4Encoder empty:PacketShell packet?:EncodedPacket why?:word ok encoder packet err encoder empty why
+  locals e:word p:word
+  unpack encoder e
+  unpack empty p
+  call raw_receive e p why else failed
+  pack encoder e
+  pack packet p
+  return ok
+failed:
+  pack encoder e
+  pack empty p
+  return err
+end
+
+proc enc_drain in encoder:DrainingMpeg4 empty:PacketShell packet?:EncodedPacket why?:word ok encoder packet err encoder empty why
+  locals e:word p:word
+  unpack encoder e
+  unpack empty p
+  call raw_receive e p why else failed
+  pack encoder e
+  pack packet p
+  return ok
+failed:
+  pack encoder e
+  pack empty p
+  return err
+end
+
+proc enc_release_sent in held:SentFrame empty?:FrameShell ok empty err empty
+  locals h:word
+  unpack held h
+  call raw_frame_unref h else failed
+  pack empty h
+  return ok
+failed:
+  pack empty h
+  return err
+end
+
+proc enc_drop_frame in held:EncodeFrame empty?:FrameShell ok empty err empty
+  locals h:word
+  unpack held h
+  call raw_frame_unref h else failed
+  pack empty h
+  return ok
+failed:
+  pack empty h
+  return err
+end
+
+proc enc_drop_packet in held:EncodedPacket empty?:PacketShell ok empty err empty
+  locals h:word
+  unpack held h
+  call raw_packet_unref h else failed
+  pack empty h
+  return ok
+failed:
+  pack empty h
+  return err
+end
+
+# Each received packet carries its own reference and source time base. A mux
+# write consumes it even on failure and returns an empty shell on both exits.
+proc enc_write in writer:EncodeWriter packet:EncodedPacket empty?:PacketShell ok writer empty err writer empty
+  locals o:word p:word
+  unpack writer o
+  unpack packet p
+  call raw_write o p else failed
+  pack writer o
+  pack empty p
+  return ok
+failed:
+  pack writer o
+  pack empty p
+  return err
+end
+
+proc enc_trailer in writer:EncodeWriter ended?:EncodeEnded ok ended err ended
+  locals o:word
+  unpack writer o
+  call raw_trailer o else failed
+  pack ended o
+  return ok
+failed:
+  pack ended o
+  return err
+end
+
+proc enc_free_frame in owned:FrameShell ok - err -
+  locals h:word
+  unpack owned h
+  call raw_frame_free h ?
+  return ok
+end
+
+proc enc_free_packet in owned:PacketShell ok - err -
+  locals h:word
+  unpack owned h
+  call raw_packet_free h ?
+  return ok
+end
+
+proc enc_close_input in owned:Y4MInput ok - err -
+  locals h:word
+  unpack owned h
+  call raw_input_close h ?
+  return ok
+end
+
+proc enc_close_encoder in owned:Mpeg4Encoder ok - err -
+  locals h:word
+  unpack owned h
+  call raw_encoder_close h ?
+  return ok
+end
+
+proc enc_close_draining in owned:DrainingMpeg4 ok - err -
+  locals h:word
+  unpack owned h
+  call raw_encoder_close h ?
+  return ok
+end
+
+proc enc_abort_setup in owned:EncodeSetup ok - err -
+  locals h:word
+  unpack owned h
+  call raw_output_close h ?
+  return ok
+end
+
+proc enc_close_output in owned:EncodeEnded ok - err -
+  locals h:word
+  unpack owned h
+  call raw_output_close h ?
+  return ok
+end

@@ -1,0 +1,136 @@
+import codec.vive
+
+# Fill the encoder until send is refused. Each retry must first receive and
+# write one packet; the checked retry ticket preserves the identical AVFrame.
+private proc encode_pump in input:Y4MInput encoder:Mpeg4Encoder writer:EncodeWriter empty:FrameShell slot:PacketShell limit:word frames?:word packets?:word ok input writer empty slot limit frames packets err input writer empty slot limit
+  locals frame:EncodeFrame sent:SentFrame retry:RetryFrame packet:EncodedPacket draining:DrainingMpeg4 why:word accepted:word written:word
+  set accepted 0
+  set written 0
+next:
+  eq accepted limit -> flush read
+read:
+  call enc_read input empty frame why else input_stopped
+submit:
+  call enc_send encoder frame sent retry why else not_sent
+  call enc_release_sent sent empty else active_error
+  add accepted accepted 1
+  jump next
+not_sent:
+  eq why 1 -> make_room cancel
+make_room:
+  drop why
+  call enc_retry_receive retry slot encoder frame packet why else cancel
+  call enc_write writer packet slot else discard_frame
+  add written written 1
+  jump submit
+cancel:
+  call enc_cancel_send retry encoder empty -> active_error active_error
+discard_frame:
+  call enc_drop_frame frame empty -> active_error active_error
+input_stopped:
+  eq why 0 -> input_done maybe_again
+maybe_again:
+  eq why 1 -> read_again active_error
+read_again:
+  drop why
+  jump read
+input_done:
+  drop why
+flush:
+  call enc_flush encoder draining why -> drain flush_refused
+flush_refused:
+  eq why 1 else active_error
+  drop why
+  call enc_receive encoder slot packet why else active_error
+  call enc_write writer packet slot else active_error
+  add written written 1
+  jump flush
+drain:
+  call enc_drain draining slot packet why else drain_stopped
+  call enc_write writer packet slot else draining_error
+  add written written 1
+  jump drain
+drain_stopped:
+  eq why 0 else draining_error
+  call enc_close_draining draining ?
+  set frames accepted
+  set packets written
+  return ok
+draining_error:
+  call enc_close_draining draining -> refused refused
+active_error:
+  call enc_close_encoder encoder -> refused refused
+refused:
+  return err
+end
+
+private proc encode_frames in input:Y4MInput encoder:Mpeg4Encoder writer:EncodeWriter limit:word frames?:word packets?:word ok input writer limit frames packets err input writer limit
+  locals frame:FrameShell slot:PacketShell n:word m:word
+  call enc_frame frame else close_encoder
+  call enc_packet slot else close_frame_encoder
+  call encode_pump input encoder writer frame slot limit n m else free_both
+  call enc_free_frame frame else free_packet
+  call enc_free_packet slot ?
+  set frames n
+  set packets m
+  return ok
+free_both:
+  call enc_free_frame frame -> free_packet free_packet
+free_packet:
+  call enc_free_packet slot -> refused refused
+close_frame_encoder:
+  call enc_free_frame frame -> close_encoder close_encoder
+close_encoder:
+  call enc_close_encoder encoder -> refused refused
+refused:
+  return err
+end
+
+# Once a header has succeeded, every result attempts one trailer and closes
+# the writer. Publish counts only after frames, packets and handles are clear.
+private proc encode_to_file in input:Y4MInput encoder:Mpeg4Encoder limit:word frames?:word packets?:word ok input limit frames packets err input limit
+  locals setup:EncodeSetup writer:EncodeWriter ended:EncodeEnded n:word m:word success:word
+  call enc_output setup else close_encoder
+  call enc_header encoder setup writer else close_setup
+  call encode_frames input encoder writer limit n m -> encoded interrupted
+encoded:
+  set success 1
+  jump trailer
+interrupted:
+  set success 0
+  set n 0
+  set m 0
+trailer:
+  call enc_trailer writer ended else trailer_failed
+  jump finish
+trailer_failed:
+  set success 0
+finish:
+  call enc_close_output ended ?
+  eq success 1 ?
+  set frames n
+  set packets m
+  return ok
+close_setup:
+  call enc_abort_setup setup -> close_encoder close_encoder
+close_encoder:
+  call enc_close_encoder encoder -> refused refused
+refused:
+  return err
+end
+
+# UINT64_MAX means all frames. Limit zero still writes a header and trailer.
+proc encode_mpeg4 in limit:word frames?:word packets?:word ok = frames packets err =
+  locals input:Y4MInput encoder:Mpeg4Encoder n:word m:word
+  call enc_input input ?
+  call enc_open input encoder else close_input
+  call encode_to_file input encoder limit n m else close_input
+  call enc_close_input input ?
+  set frames n
+  set packets m
+  return ok
+close_input:
+  call enc_close_input input -> refused refused
+refused:
+  return err
+end
