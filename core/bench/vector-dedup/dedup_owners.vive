@@ -1,0 +1,39 @@
+import workload.vive
+
+proc dedup_owners_run in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> data:owner i:word rank:word tail:word h:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else compact
+  call dedup_rank i mode rank else bad
+  xor tail rank 90
+  owner.from data rank tail else bad
+  drop rank
+  buffer.put vec data else held
+  add i i 1
+  jump fill
+compact:
+  call vector_dedup<owner> vec else bad
+  buffer.len h vec
+drain:
+  buffer.take vec data else done
+  owner.load rank data 0 else held
+  owner.load tail data 1 else held
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h tail
+  drop data
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+held:
+  drop data
+bad:
+  drop vec
+refused:
+  return err
+end

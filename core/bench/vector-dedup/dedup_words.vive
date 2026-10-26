@@ -1,0 +1,30 @@
+import workload.vive
+
+proc dedup_words_run in n:word mode:word result?:word ok = result err =
+  locals vec:Vector<word> i:word rank:word h:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else compact
+  call dedup_rank i mode rank else bad
+  buffer.put vec rank else bad
+  add i i 1
+  jump fill
+compact:
+  call vector_dedup<word> vec else bad
+  buffer.len h vec
+drain:
+  buffer.take vec rank else done
+  mul h h 33
+  add h h rank
+  drop rank
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+bad:
+  drop vec
+refused:
+  return err
+end

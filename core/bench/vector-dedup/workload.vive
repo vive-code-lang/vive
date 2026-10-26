@@ -1,0 +1,21 @@
+import ../../std/dedup.vive
+
+proc dedup_rank in i:word mode:word rank?:word ok = rank err =
+  eq mode 0 -> distinct runs
+distinct:
+  set rank i
+  return ok
+runs:
+  eq mode 1 -> groups other
+groups:
+  shr rank i 3
+  return ok
+other:
+  eq mode 2 -> equal alternating
+equal:
+  set rank 0
+  return ok
+alternating:
+  and rank i 1
+  return ok
+end
