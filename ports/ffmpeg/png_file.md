@@ -44,14 +44,15 @@ libavcodec. [CLI usage and cross-codec checks](results/png/standalone/image-cli.
   [Checked parser](png_file.vive) · [Checked raster](png_file_raster.vive) ·
   [W3C PNG Third Edition, tRNS](https://www.w3.org/TR/png-3/#11tRNS).
 
-The current row ABI takes whole borrowed views. The renderer copies each
-filtered row into a full-width residual buffer and uses another full-width
-buffer for its previous row. Predictor dependencies run leftward within a
-pass, so bytes beyond the real pass width cannot change a real pixel. For a
-512 × 384 RGBA8 Adam7 image these 720 row calls process 1,474,560 bytes for
-786,432 real pixel bytes. In an ordinary image of the same size every processed
-byte belongs to a real pixel. The buffer and its checked copy remain part
-of the standalone workload.
+The renderer calls the existing row filter with `filtered[pos,n]` and
+`row[0,n]`. Core checks both bounds before the call. The filter receives
+exactly the bytes in this pass row and writes the reconstructed data into
+the previous-row buffer. At 512 × 384 RGBA8 the 720 Adam7 rows now process
+786,432 pixel bytes. The earlier full-width renderer processed 1,474,560
+bytes and copied every residual byte into a second row buffer. Two
+interlaced whole-file workloads took 0.897× and 0.856× their earlier times
+on the Xeon. The ordinary-file interquartile ranges included parity.
+[Checked windows, numeric-offset control and raw observations](results/png/windows/)
 
 ## Public C ABI
 
@@ -69,7 +70,8 @@ renders into private memory and publishes only after all stages succeed,
 including zlib integrity, scanline filters and pixel assembly. Refusal
 leaves the destination and scalar results untouched. A caller can reuse the
 remaining capacity after a shorter successful decode. The host allocates
-filtered bytes, a temporary contiguous IDAT buffer and a row/image arena.
+filtered bytes, a temporary contiguous IDAT buffer and a row/image arena
+containing one previous row and the unpublished image.
 The compressed buffer is freed before the arena is allocated. [ABI declarations](png_file.h).
 
 The supported profile excludes indexed, grayscale, sub-byte, 16-bit and
