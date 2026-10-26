@@ -111,6 +111,6 @@ private def callCut (entry : Ctx) : Cut :=
     if entry.2.2.isSome then .left else .right)
 
 def resolver (imports : List Library) : Resolver Ctx Op Cut :=
-  ⟨signature imports, lower imports, cut imports, callCut⟩
+  ⟨signature imports, lower imports, cut imports, callCut, (·.1.1)⟩
 
 end Vive.Std.Primitives

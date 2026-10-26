@@ -30,3 +30,17 @@ CC=clang CXX=clang++ python3 bench/collections/run.py --out /tmp/vive-word-colle
 ```
 
 The [collection tests](check.py) compare operation traces to independent models, including empty and oversize accesses, keys zero and UINT64_MAX, wrapped growth, a full cycle of displaced groups after deletion, allocation refusal and reuse after failure. They compare each native run to the raw machine and require exactly one release receipt per issued epoch. The Lean audit covers the core’s ownership rules and the key mixer’s injectivity; the native backend, allocator and C compiler remain outside the proof.
+
+## Library-declared frames
+
+With vector, deque, map and set storage declared in Vive source, the same runner collected another [360 timing samples](frame-timings.tsv). The named-frame clients call the public disposal procedure and carry the digest in a separate caller slot. Python, Vive, C++ and Rust agreed for all five workloads at 32 and 65,536 elements; the smaller cases also matched the Lean machine, including release receipts.
+
+| Workload | Vive (ms) | C++ (ms) | Rust (ms) | Vive/C++ | Vive/Rust |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Growing vector | 0.268 | 0.454 | 0.250 | 0.580 | 1.078 |
+| Growing deque | 0.396 | 0.415 | 0.371 | 0.930 | 1.032 |
+| Growing map | 3.926 | 8.369 | 3.640 | 0.471 | 1.092 |
+| Vector, capacity reserved | 0.260 | 0.247 | 0.248 | 1.051 | 1.050 |
+| Map, capacity reserved | 2.243 | 6.780 | 1.769 | 0.317 | 1.231 |
+
+These are medians from 24 paired blocks of eight invocations on the Xeon 8573C, CPU 30, with the compiler versions and build settings above. Vive used the unified runtime with `VIVE_OBSERVE=1` for its checked digest and receipts. This compares the three implementations; it does not isolate the cost of adding frames. All five timed C files were byte-identical to fresh output from the final compiler, including the native export changes. The independent [erasure test](frames.py) also compares emitted C for the same raw-slot and named-frame program. Set operations are covered by model tests but have no separate timing.

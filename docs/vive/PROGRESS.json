@@ -32,7 +32,12 @@
   "production_compiler": "Research frontend 0.2 implements monomorphic domain inference and checked native/Wasm lowering; no production compiler",
   "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
   "prototypes": {
-    "word_collections": "Checked Core procedure libraries: word vector, ring deque, hash map and set. Native timings and model traces are in core/bench/collections/.",
+    "word_collections": "Checked Core libraries: word vector, ring deque, hash map and set. Their storage, public word fields, construction states and private helpers are declared in Vive. Named frames erase to checked slots. Source conformance, model traces and native timings are in core/bench/collections/.",
+    "source_frames": {
+      "scope": "Core source-file visibility and nominal slot routing; no runtime tags or new collection primitives. Raw machine IR remains outside the source privacy boundary.",
+      "checks": "14 invalid source clients, 4 host boundary rejections, independent C wrapper, and identical generated C for raw and framed programs.",
+      "measurements": "core/bench/collections/frame-timings.tsv"
+    },
     "arithmetic": "v2: checked native multiplication intrinsic, LLD preferred, three-choice release-size search, explicit export/unwind controls; Linux shared kernel and bare Wasm; explicit wrapping_add for Int64 operands",
     "resource_ir_fixtures": 20,
     "controlled_ssh_fault_scenarios": 9,

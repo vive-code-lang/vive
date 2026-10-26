@@ -1,8 +1,17 @@
-# Growable ring. The owner carries the allocation, and length, mask and head
-# are its descriptor. Pass the frame returned by init between calls. Logical
-# element i lives at (head+i)&mask. Only value and index are caller inputs.
+frame Deque data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
+  expose value index
+  state capacity index
+end
 
-proc seq_init in data value index length mask head slot cursor ok data:owner value:word index:word length:word mask:word head:word slot:word cursor:word err -
+frame Vector data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
+  expose value index
+  state capacity index
+end
+
+# Growable ring. The owner carries the allocation, and length, mask and head
+# are its private descriptor. Element i lives at (head+i)&mask.
+
+proc seq_init in %Deque.empty ok %Deque err %Deque.empty
   set index 0
   call seq_with_capacity -> ready refused
 ready:
@@ -13,7 +22,7 @@ refused:
 end
 
 # index is the minimum number of elements; the result is an empty ring.
-proc seq_with_capacity in data value index:word length mask head slot cursor ok data:owner value:word index:word length:word mask:word head:word slot:word cursor:word err index:word
+proc seq_with_capacity in %Deque.capacity ok %Deque err %Deque.capacity
   set slot 8
 size:
   le index slot -> allocate grow
@@ -36,7 +45,7 @@ refused:
   return err
 end
 
-proc seq_grow in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+private proc seq_grow in %Deque ok = err =
   # Extend the same owner, then move only the wrapped prefix to the new half.
   lt mask 1152921504606846975 else failed
   add slot mask 1
@@ -49,7 +58,7 @@ failed:
   return err
 end
 
-proc seq_push_back in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_push_back in %Deque ok = err =
   le length mask -> push grow
 grow:
   call seq_grow else failed
@@ -63,7 +72,7 @@ failed:
   return err
 end
 
-proc seq_push_front in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_push_front in %Deque ok = err =
   le length mask -> push grow
 grow:
   call seq_grow else failed
@@ -78,7 +87,7 @@ failed:
   return err
 end
 
-proc seq_position in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+private proc seq_position in %Deque ok = err =
   lt index length -> address failed
 address:
   add slot head index
@@ -88,7 +97,7 @@ failed:
   return err
 end
 
-proc seq_get in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_get in %Deque ok = err =
   call seq_position else failed
   load value data slot else failed
   return ok
@@ -96,7 +105,7 @@ failed:
   return err
 end
 
-proc seq_set in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_set in %Deque ok = err =
   call seq_position else failed
   store data slot value else failed
   return ok
@@ -104,12 +113,12 @@ failed:
   return err
 end
 
-proc seq_len in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_len in %Deque ok = err =
   set value length
   return ok
 end
 
-proc seq_pop_back in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_pop_back in %Deque ok = err =
   eq length 0 -> failed pop
 pop:
   sub length length 1
@@ -121,7 +130,7 @@ failed:
   return err
 end
 
-proc seq_pop_front in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+proc seq_pop_front in %Deque ok = err =
   eq length 0 -> failed pop
 pop:
   sub length length 1
@@ -132,4 +141,69 @@ pop:
   return ok
 failed:
   return err
+end
+
+proc seq_drop in %Deque ok %Deque.empty err %Deque.empty
+  cleanup
+  return ok
+end
+
+# Dense vector/stack. Its head stays zero and growth uses the same owned
+# buffer as the deque. The checked store also tests available capacity.
+
+proc vec_init in %Vector.empty ok %Vector err %Vector.empty
+  tail seq_init
+end
+
+proc vec_with_capacity in %Vector.capacity ok %Vector err %Vector.capacity
+  tail seq_with_capacity
+end
+
+proc vec_push in %Vector ok = err =
+  store data length value -> appended grow
+grow:
+  call seq_grow else failed
+  store data length value else failed
+appended:
+  add length length 1
+  return ok
+failed:
+  return err
+end
+
+proc vec_pop in %Vector ok = err =
+  eq length 0 -> failed pop
+pop:
+  sub length length 1
+  load value data length else failed
+  return ok
+failed:
+  return err
+end
+
+proc vec_get in %Vector ok = err =
+  lt index length -> element failed
+element:
+  load value data index else failed
+  return ok
+failed:
+  return err
+end
+
+proc vec_set in %Vector ok = err =
+  lt index length -> element failed
+element:
+  store data index value else failed
+  return ok
+failed:
+  return err
+end
+
+proc vec_len in %Vector ok = err =
+  tail seq_len
+end
+
+proc vec_drop in %Vector ok %Vector.empty err %Vector.empty
+  cleanup
+  return ok
 end

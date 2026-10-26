@@ -26,6 +26,7 @@ def Entry.slots {p : LowLevel.Checked} (e : Entry p) := e.scratch + 2
 
 def check (p : LowLevel.Checked) (name : String) : Frontend.Result (Entry p) := do
   let i ← Frontend.nameIndex "exported procedure" name p.names
+  p.checkHostEntry i 2
   match lookup : p.core[i]? with
   | none => throw s!"missing exported procedure '{name}'"
   | some decl =>

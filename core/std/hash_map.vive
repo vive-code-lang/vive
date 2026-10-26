@@ -1,9 +1,19 @@
+frame Map data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
+  expose key value
+  state capacity key
+end
+
+frame Set data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
+  expose key value
+  state capacity key
+end
+
 # Eight buckets share a control word of eight byte tags and a count of entries
 # displaced past the group. Payload pairs follow the control area in the same owner.
 # An empty lane has its high bit clear. A nonempty lane stores 128 + the top 7 hash bits.
 # Stored payload keys are the reversible SplitMix64 finalizer, including zero.
 
-proc map_init in data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err -
+proc map_init in %Map.empty ok %Map err %Map.empty
   set key 0
   call map_with_capacity -> ready refused
 ready:
@@ -13,7 +23,7 @@ refused:
   return err
 end
 
-proc map_with_capacity in data key:word value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err key:word
+proc map_with_capacity in %Map.capacity ok %Map err %Map.capacity
   # A group holds eight pairs; reserve at most six elements per group on average.
   set group 1
   set tmp 6
@@ -50,7 +60,7 @@ refused:
   return err
 end
 
-proc map_hash in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+private proc map_hash in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
   shr tmp key 30
   xor hash key tmp
   mul hash hash 13787848793156543929
@@ -62,7 +72,7 @@ proc map_hash in data:owner key:word value:word mask:word hash:word group:word p
   return ok
 end
 
-proc map_address in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+private proc map_address in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
   # shift is eight times the lane number. Each pair occupies two words.
   add pos mask 1
   mul pos pos 2
@@ -73,7 +83,7 @@ proc map_address in data:owner key:word value:word mask:word hash:word group:wor
   return ok
 end
 
-proc map_seek in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+private proc map_seek in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
   call map_hash else failed
   shr tag hash 57
   add tag tag 128
@@ -122,7 +132,7 @@ failed:
   return err
 end
 
-proc map_place in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
+private proc map_place in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word ok = err =
   # The caller has established this key is absent and that a free lane exists.
   shr tag hash 57
   add tag tag 128
@@ -156,7 +166,7 @@ failed:
   return err
 end
 
-proc map_grow cold in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+private proc map_grow cold in %Map ok = err =
   # Rebuild into a second owner. Keep the original map and arguments on refusal.
   lt mask 72057594037927935 else failed
   add tmp mask 1
@@ -212,7 +222,7 @@ failed:
   return err
 end
 
-proc map_put in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+proc map_put in %Map ok = err =
   call map_seek else failed
   eq bits 0 -> absent update
 update:
@@ -233,7 +243,7 @@ failed:
   return err
 end
 
-proc map_get in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+proc map_get in %Map ok = err =
   call map_seek else failed
   eq bits 0 -> failed found
 found:
@@ -244,7 +254,7 @@ failed:
   return err
 end
 
-proc map_erase in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+proc map_erase in %Map ok = err =
   call map_seek else failed
   eq bits 0 -> failed found
 found:
@@ -274,7 +284,44 @@ failed:
   return err
 end
 
-proc map_len in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+proc map_len in %Map ok = err =
   set value count
+  return ok
+end
+
+proc map_drop in %Map ok %Map.empty err %Map.empty
+  cleanup
+  return ok
+end
+
+# A set uses membership value 1, and a missing key takes the error edge.
+
+proc set_init in %Set.empty ok %Set err %Set.empty
+  tail map_init
+end
+
+proc set_with_capacity in %Set.capacity ok %Set err %Set.capacity
+  tail map_with_capacity
+end
+
+proc set_insert in %Set ok = err =
+  set value 1
+  tail map_put
+end
+
+proc set_contains in %Set ok = err =
+  tail map_get
+end
+
+proc set_erase in %Set ok = err =
+  tail map_erase
+end
+
+proc set_len in %Set ok = err =
+  tail map_len
+end
+
+proc set_drop in %Set ok %Set.empty err %Set.empty
+  cleanup
   return ok
 end

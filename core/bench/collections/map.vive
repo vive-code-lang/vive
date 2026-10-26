@@ -1,6 +1,6 @@
 import ../../std/hash_map.vive
 
-proc main in data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old digest i n state limit_n ok digest:word err -
+proc main in %Map.empty digest i n state limit_n ok digest:word err -
   branch small large
 small:
   set n 32
@@ -45,28 +45,15 @@ erase:
   add i i 1
   lt i n -> erase finish
 finish:
-  release data
-  clear key
-  clear value
-  clear mask
-  clear hash
-  clear group
-  clear pos
-  clear shift
-  clear tag
-  clear bits
-  clear tmp
-  clear ctrl
-  clear count
-  clear scan
-  clear lanes
-  clear saved_hash
-  clear saved_value
+  call map_drop else drop_failed
   clear i
   clear n
   clear state
   clear limit_n
   return ok
+drop_failed:
+  cleanup
+  return err
 failed:
   cleanup
   return err

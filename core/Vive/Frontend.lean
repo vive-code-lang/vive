@@ -1,3 +1,4 @@
+import Vive.FrameSyntax
 import Vive.Functions
 import Vive.Std.Manifest
 import Vive.System
@@ -33,6 +34,7 @@ structure Procedure where
   name : String
   signature : List String
   cold : Bool := false
+  isPrivate : Bool := false
   imports : List Library := []
   labels : List (String × Nat) := []
   body : Array Line := #[]
@@ -41,6 +43,7 @@ structure Procedure where
 structure Document where
   dependencies : Array String := #[]
   procs : Array Procedure := #[]
+  frames : Array FrameSyntax.Frame := #[]
   deriving Inhabited, Repr
 
 private def inProc (p : Procedure) (ln : Line) (atPC : Nat) : String :=
@@ -48,17 +51,10 @@ private def inProc (p : Procedure) (ln : Line) (atPC : Nat) : String :=
   let block := scope.map Prod.fst |>.getD "entry"
   s!"{ln.location}: {p.name}/{block}: {String.intercalate " " ln.words}"
 
-private def identifier (name : String) : Result String := do
-  let first :: rest := name.toList | throw "expected a name"
-  unless (first.isAlpha || first == '_') &&
-      rest.all (fun c => c.isAlphanum || c == '_' || c == '-') do
-    throw s!"invalid name '{name}'; a name must start with a letter or underscore"
-  return name
-
 private def addStatement (p : Procedure) (ln : Line) : Result Procedure := do
   let first := ln.words.head!
   if first.endsWith ":" then
-    let name ← (identifier (first.dropRight 1)).mapError (fun e => s!"{ln.location}: {e}")
+    let name ← (SourceSlots.identifier (first.dropRight 1)).mapError (fun e => s!"{ln.location}: {e}")
     if p.labels.any (fun l => l.1 == name) then
       problem ln s!"duplicate label '{name}' in {p.name}"
     let p := { p with labels := p.labels ++ [(name, p.body.size)] }
@@ -71,8 +67,15 @@ def parse (source : String) (file : Option String := none) : Result Document := 
   let mut program : Document := {}
   let mut imports : List Library := []
   let mut current : Option Procedure := none
+  let mut frame : Option FrameSyntax.Frame := none
   for ln in lines source file do
-    if let some p := current then
+    if let some f := frame then
+      if ln.words == ["end"] then
+        program := { program with frames := program.frames.push f }
+        frame := none
+      else
+        frame := some (← (FrameSyntax.clause f ln.words).mapError fun e => s!"{ln.location}: {e}")
+    else if let some p := current then
       if ln.words == ["end"] then
         if p.body.isEmpty then problem ln s!"empty procedure {p.name}"
         if p.labels.any (fun l => l.2 ≥ p.body.size) then
@@ -82,22 +85,28 @@ def parse (source : String) (file : Option String := none) : Result Document := 
       else
         current := some (← addStatement p ln)
     else
-      match ln.words with
+      let (isPrivate, decl) := match ln.words with
+        | "private" :: "proc" :: rest => (true, "proc" :: rest)
+        | ws => (false, ws)
+      match decl with
+      | "frame" :: name :: fields =>
+        frame := some (← (FrameSyntax.declare (file.getD "") name fields).mapError fun e => s!"{ln.location}: {e}")
       | ["import", name] =>
-        unless program.procs.isEmpty do problem ln "imports must precede procedures"
+        unless program.procs.isEmpty && program.frames.isEmpty do problem ln "imports must precede declarations"
         if name.endsWith ".vive" || name.contains '/' then
           program := { program with dependencies := program.dependencies.push name }
         else
           let lib ← (Library.resolve name).mapError (fun e => s!"{ln.location}: {e}")
           imports := lib :: imports
       | "proc" :: rawName :: sig =>
-        let name ← (identifier rawName).mapError (fun e => s!"{ln.location}: {e}")
+        let name ← (SourceSlots.identifier rawName).mapError (fun e => s!"{ln.location}: {e}")
         let (cold, signature) := match sig with
           | "cold" :: rest => (true, rest)
           | _ => (false, sig)
-        current := some { header := ln, name, signature, imports, cold }
-      | _ => problem ln "expected an import or a procedure declaration"
+        current := some { header := ln, name, signature, imports, cold, isPrivate }
+      | _ => problem ln "expected an import, frame, or procedure declaration"
   if let some p := current then problem p.header s!"procedure '{p.name}' has no 'end'"
+  if let some f := frame then throw s!"frame {f.name} has no end"
   return program
 
 def nameIndex (kind name : String) (names : List String) : Result Nat :=
@@ -150,20 +159,9 @@ private def transfer (p : Procedure) (pc : Nat) (words : List String) : Result T
     return ⟨args, next, next⟩
   | _ => throw "expected '-> success failure' or 'else failure'"
 
-private def kind : String → Result System.Kind
-  | "vacant" => .ok .vacant
-  | "word" => .ok .word
-  | "owner" => .ok .owner
-  | other => .error s!"unknown slot type '{other}'"
-
-private def binding (token : String) : Result (String × System.Kind) := do
-  match token.splitOn ":" with
-  | [name] => return (← identifier name, .vacant)
-  | [name, tag] => return (← identifier name, ← kind tag)
-  | _ => throw s!"expected a name or 'name:type', found '{token}'"
-
 def bindings (tokens : List String) : Result (List (String × System.Kind)) := do
-  let pairs ← tokens.mapM binding
+  let fields ← tokens.mapM SourceSlots.parse
+  let pairs := fields.map fun f => (f.name, f.kind)
   unless (pairs.map Prod.fst).Nodup do throw "a slot is declared twice"
   return pairs
 
@@ -271,8 +269,9 @@ structure Resolver (T Op Cut : Type) where
   primitive : List String → List String → Result Op
   cut : List String → List String → Result Cut
   callCut : T → Cut
+  slotCount : Cut → Nat
 
-private def instruction (d : Resolver T Op Cut) (procs locals : List String)
+private def instruction (d : Resolver T Op Cut) (procs locals visible : List String)
     (signatures : Array (Signature T)) (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
   let callee := fun n => nameIndex "procedure" n procs
   match ln.words with
@@ -292,13 +291,23 @@ private def instruction (d : Resolver T Op Cut) (procs locals : List String)
       return .call (← d.cut locals args) (← callee name) t.yes t.no
     | "fork" :: left :: right :: "with" :: args =>
       return .fork (← d.cut locals args) (← callee left) (← callee right) t.yes t.no
-    | _ => return .prim (← d.primitive locals t.args) t.yes t.no
+    | _ => return .prim (← d.primitive visible t.args) t.yes t.no
 
-private def header (d : Resolver T Op Cut) (p : Procedure) : Result (Signature T) :=
-  ((signatureNames p).bind d.signature).mapError fun e => s!"{p.header.location}: {p.name}: {e}"
+/-- Resolve a library's storage signature once. Primitive resolution gets the
+    visible field names; the ownership checker gets every physical slot. -/
+private def header (d : Resolver T Op Cut) (frames : List FrameSyntax.Frame) (p : Procedure) :
+    Result (Signature T × FrameCalls.Proc) := do
+  let prepare := do
+    let names ← signatureNames p
+    let input ← FrameSyntax.entry frames names.entry
+    let sym : FrameCalls.Proc := ⟨p.name, p.header.file.getD "", p.isPrivate, input.slots⟩
+    let yes ← FrameSyntax.exitTokens frames sym names.success
+    let no ← FrameSyntax.exitTokens frames sym names.failure
+    return (← d.signature ⟨input.tokens, yes, no⟩, sym)
+  prepare.mapError fun e => s!"{p.header.location}: {p.name}: {e}"
 
 private def dispatchTable [DecidableEq T] (d : Resolver T Op Cut) (names : List String)
-    (signatures : Array (Signature T)) (locals : List String) (p : Procedure)
+    (signatures : Array (Signature T)) (locals visible : List String) (p : Procedure)
     (start : Nat) (words : List String) : Result (List (Language.Instr Op Cut)) := do
   let (tag, targets, mode, invalid) ← match words with
     | "taildispatch" :: tag :: "in" :: rest => do
@@ -315,14 +324,14 @@ private def dispatchTable [DecidableEq T] (d : Resolver T Op Cut) (names : List 
       pure (tag, targets, .call (← d.cut locals args) (← destination p yes) (← destination p no),
         ← destination p invalid)
     | _ => throw "expected dispatch '<tag> in <target names>'"
-  discard <| nameIndex "tag slot" tag locals
+  discard <| nameIndex "slot" tag visible
   let ids ← targets.mapM fun name => nameIndex "procedure" name names
   let first :: _ := ids | throw "dispatch needs at least one target"
   let some sig := signatures[first]? | throw "missing dispatch signature"
   unless ids.all (fun id => signatures[id]?.any fun f =>
     decide (f.entry = sig.entry ∧ f.exits = sig.exits)) do
       throw "dispatch targets must have the same input and output slot types"
-  let tests ← (List.range ids.length).mapM fun i => d.primitive locals ["eq", tag, toString i]
+  let tests ← (List.range ids.length).mapM fun i => d.primitive visible ["eq", tag, toString i]
   let firstTest :: _ := tests | throw "dispatch needs a tag comparison"
   return Functions.lower (fun i => tests[i]?.getD firstTest) mode invalid 0 start ids
 
@@ -333,8 +342,12 @@ private structure Located (T Op Cut : Type) where
 /-- Appended dispatch tables leave all user labels at their original positions.
     Every emitted arm retains the source call site for diagnostics. -/
 private def lowerProc [DecidableEq T] (d : Resolver T Op Cut) (names : List String)
-    (signatures : Array (Signature T)) (sig : Signature T) (p : Procedure) :
-    Result (Located T Op Cut) := do
+    (signatures : Array (Signature T)) (sig : Signature T) (p : Procedure)
+    (frames : List FrameSyntax.Frame) (owners : List (String × String))
+    (symbols : Array FrameCalls.Proc) (sym : FrameCalls.Proc) : Result (Located T Op Cut) := do
+  let visible := FrameSyntax.visible frames sym
+  let d := {d with cut := fun locals args => do d.cut locals (← FrameSyntax.cutTokens frames args)}
+  let check := FrameCalls.check owners symbols sym d.slotCount
   let mut code := #[]
   let mut tables := #[]
   let mut extraOrigins := #[]
@@ -342,12 +355,15 @@ private def lowerProc [DecidableEq T] (d : Resolver T Op Cut) (names : List Stri
     let atLine (e : String) := s!"{inProc p ln pc}: {e}"
     if ["dispatch", "taildispatch"].contains ln.words.head! then
       let start := p.body.size + tables.size
-      let table ← (dispatchTable d names signatures sig.locals p start ln.words).mapError atLine
+      let table ← (dispatchTable d names signatures sig.locals visible p start ln.words).mapError atLine
+      for ins in table do (check ins).mapError atLine
       code := code.push (.jump start)
       tables := tables ++ table.toArray
       extraOrigins := extraOrigins ++ Array.replicate table.length pc
     else
-      code := code.push (← (instruction d names sig.locals signatures p pc ln).mapError atLine)
+      let ins ← (instruction d names sig.locals visible signatures p pc ln).mapError atLine
+      (check ins).mapError atLine
+      code := code.push ins
   return ⟨⟨sig.entry, sig.exits, (code ++ tables).toList⟩, (Array.range p.body.size) ++ extraOrigins⟩
 
 private def diagnostic (doc : Document) (sites : Array (Array Nat)) (err : Elaborate.Error) : String := Id.run do
@@ -379,12 +395,22 @@ private def requireEdges (rules : Language.Rules T Op Cut) (doc : Document)
         throw s!"{inProc p ln pc}: two outcomes are possible; write 'else label' or '-> yes no'"
 
 structure Compiled (rules : Language.Rules T Op Cut) where
-  names : List String
+  symbols : Array FrameCalls.Proc
   cold : Array Bool
   image : Language.Image Op Cut
   core : Language.Program T Op Cut
   admitted : Language.check rules core = true
   sameInstructions : Language.erase core = image
+
+def Compiled.names (p : Compiled rules) : List String := p.symbols.toList.map (·.name)
+
+/-- A host can initialize vacant scratch but cannot forge a library receiver
+    or project a private field through the raw argument/result registers. -/
+def Compiled.checkHostEntry (p : Compiled rules) (id rawSlots : Nat) : Result Unit := do
+  let some sym := p.symbols[id]? | throw "missing entry procedure"
+  if sym.isPrivate then throw s!"private procedure '{sym.name}' is not a host entry"
+  if (sym.slots.take rawSlots).any (·.brand.isSome) then
+    throw s!"'{sym.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
 
 /-- The parser resolves names and selects instructions. Inference returns an
     annotated graph only after the authoritative language checker accepts it. -/
@@ -396,16 +422,24 @@ def elaborate [DecidableEq T] (rules : Language.Rules T Op Cut) (resolve : List 
   for p in doc.procs do
     if seen.contains p.name then problem p.header s!"duplicate procedure '{p.name}'"
     seen := seen.insert p.name
+  let frames := doc.frames.toList
+  let mut owners := []
+  for f in frames do
+    if (owners.lookup f.name).isSome then throw s!"duplicate frame '{f.name}'"
+    owners := (f.name, f.origin) :: owners
   let names := doc.procs.toList.map Procedure.name
-  let signatures ← doc.procs.mapM fun p => header (resolve p.imports) p
-  let located ← (doc.procs.zip signatures).mapM fun (p, sig) => lowerProc (resolve p.imports) names signatures sig p
+  let headers ← doc.procs.mapM fun p => header (resolve p.imports) frames p
+  let signatures := headers.map Prod.fst
+  let symbols := headers.map Prod.snd
+  let located ← (doc.procs.zip headers).mapM fun (p, sig, sym) =>
+    lowerProc (resolve p.imports) names signatures sig p frames owners symbols sym
   let sourceProcs := located.toList.map Located.proc
   let sites := located.map Located.origins
   match found : Elaborate.infer rules sourceProcs with
   | .error e => throw (diagnostic doc sites e)
   | .ok core =>
     requireEdges rules doc sites core
-    return ⟨names, doc.procs.map Procedure.cold, sourceProcs.map Elaborate.SourceProc.blocks, core,
+    return ⟨symbols, doc.procs.map Procedure.cold, sourceProcs.map Elaborate.SourceProc.blocks, core,
       Elaborate.infer_checked _ _ found, Elaborate.infer_erases _ _ found⟩
 
 abbrev Checked := Compiled System.rules

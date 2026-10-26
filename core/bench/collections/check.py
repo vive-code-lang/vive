@@ -10,8 +10,7 @@ CORE = Path(__file__).resolve().parents[2]
 BACKEND = CORE / '.lake/build/bin/nativeC'
 RUNTIME = CORE / 'runtime'
 MAX = (1 << 64) - 1
-SEQ = 'data value index length mask head slot cursor'
-MAP = 'data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old'
+BRAND = {'vec': 'Vector', 'seq': 'Deque', 'map': 'Map', 'set': 'Set'}
 
 
 def run(*args):
@@ -23,13 +22,15 @@ def run(*args):
 
 class Trace:
     """Make each operation check its return edge and (when applicable) its value."""
-    def __init__(self, root, library, frame, init, capacity=None):
+    def __init__(self, root, library, init, capacity=None):
+        family = init.split('_')[0]
+        self.drop = family + '_drop'
         self.body = [
             f'import {os.path.relpath(CORE / "std" / (library + ".vive"), root)}',
-            f'proc main in {frame} ok - err -',
+            f'proc main in %{BRAND[family]}.empty ok - err -',
         ]
         if capacity is not None:
-            self.body.append(f'  set {"index" if frame == SEQ else "key"} {capacity}')
+            self.body.append(f'  set {"index" if family in ("seq", "vec") else "key"} {capacity}')
         self.body.append(f'  call {init} else init_failed')
         self.steps = 0
 
@@ -48,12 +49,13 @@ class Trace:
 
     def source(self):
         return '\n'.join(self.body + [
-            '  cleanup', '  return ok', 'bad:', '  cleanup', '  return err', 'init_failed:', '  cleanup', '  return err', 'end', '',
+            f'  call {self.drop} else drop_failed', '  return ok', 'drop_failed:', '  return err',
+            'bad:', '  cleanup', '  return err', 'init_failed:', '  cleanup', '  return err', 'end', '',
         ])
 
 
 def sequence(root, vector=False, refuse=False):
-    t = Trace(root, 'vector' if vector else 'sequence', SEQ, 'vec_init' if vector else 'seq_init')
+    t = Trace(root, 'vector' if vector else 'sequence', 'vec_init' if vector else 'seq_init')
     model = []
     push_back, pop_back = ('vec_push', 'vec_pop') if vector else ('seq_push_back', 'seq_pop_back')
     prefix = 'vec' if vector else 'seq'
@@ -109,7 +111,7 @@ def mix(x):
 
 
 def mapping(root, refuse=False):
-    t = Trace(root, 'hash_map', MAP, 'map_init')
+    t = Trace(root, 'hash_map', 'map_init')
     m = {}
     def put(k, v, ok=True):
         t.call('map_put', key=k, value=v, expect=ok)
@@ -154,7 +156,7 @@ def mapping(root, refuse=False):
 
 
 def membership(root):
-    t = Trace(root, 'hash_set', MAP, 'set_init')
+    t = Trace(root, 'hash_set', 'set_init')
     for k in [0, 1, 1, MAX, 3, 4, 9, 17, 65]:
         t.call('set_insert', key=k)
     t.call('set_len', result=8)
@@ -167,22 +169,23 @@ def membership(root):
 
 
 def capacity(root, lib, name, n):
-    frame = SEQ if name in ('vec', 'seq') else MAP
-    t = Trace(root, lib, frame, name+'_with_capacity', capacity=n)
+    t = Trace(root, lib, name+'_with_capacity', capacity=n)
     t.call(name+'_len', result=0)
     if n != MAX:
         for i in range(n):
-            if frame == SEQ:
+            if name in ('vec', 'seq'):
                 t.call('vec_push' if name == 'vec' else 'seq_push_front', value=i)
+            elif name == 'map':
+                t.call('map_put', key=i, value=i+1)
             else:
-                t.call('map_put' if name == 'map' else 'set_insert', key=i, value=i+1)
+                t.call('set_insert', key=i)
         t.call(name+'_len', result=n)
     return t.source()
 
 
 def group_churn(root):
     # Group seven fills, then displaces entries across the wrap into groups zero and one.
-    t = Trace(root, 'hash_map', MAP, 'map_with_capacity', capacity=40)
+    t = Trace(root, 'hash_map', 'map_with_capacity', capacity=40)
     keys = [k for k in range(1, 500) if mix(k) & 7 == 7][:28]
     model = dict.fromkeys(keys[:22])
     for k in model:
@@ -202,7 +205,7 @@ def group_churn(root):
 
 
 def full_probe_cycle(root):
-    t = Trace(root, 'hash_map', MAP, 'map_with_capacity', capacity=12)
+    t = Trace(root, 'hash_map', 'map_with_capacity', capacity=12)
     even = [k for k in range(1, 100) if mix(k) & 1 == 0][:9]
     odd = [k for k in range(1, 100) if mix(k) & 1 == 1][:9]
     for k in even:
@@ -229,11 +232,11 @@ def bit_counts():
 
 
 def check_rejected(root):
-    src = root/'after-release.vive'
+    src = root/'after-drop.vive'
     imports = '\n'.join('import '+os.path.relpath(CORE/'std'/f'{lib}.vive', root)
                         for lib in ('vector', 'sequence'))
-    src.write_text(imports+'\n'+f'proc main in {SEQ} ok - err -\n'
-                   '  call vec_init else failed_init\n  release data\n'
+    src.write_text(imports+'\nproc main in %Vector.empty ok - err -\n'
+                   '  call vec_init else failed_init\n  call vec_drop else failed_init\n'
                    '  call vec_pop -> done done\ndone:\n  cleanup\n  return ok\n'
                    'failed_init:\n  return err\nend\n')
     result = subprocess.run([BACKEND, src], cwd=CORE, capture_output=True, text=True)
@@ -276,13 +279,13 @@ def main():
         assert check(root, 'bit-counts', bit_counts()) == 0
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:
-            flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '13', '0')
+            flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '17', '0')
             assert check(root, name+'-capacity', capacity(root, lib, name, 25), flags) == 1
             assert check(root, name+'-oversize', capacity(root, lib, name, MAX), status='err') == 0
         print('capacity constructors: 25 inserts without growth and oversize refusal passed', flush=True)
         for name, births in [('copy', 2), ('grow', 1), ('move-word', 0)]:
             assert check(root, name, (CORE/'bench/collections'/f'{name}.vive').read_text()) == births
-        print('set, displaced-group churn, bounded misses, released-owner rejection, word shifts, '
+        print('set, displaced-group churn, bounded misses, collection drops, use-after-drop rejection, word shifts, '
               'growth, overlapping copies and scalar moves passed', flush=True)
 
 

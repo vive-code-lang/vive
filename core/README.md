@@ -8,11 +8,11 @@ The common control language runs recursive graph traversals, stateful indirect c
 
 Surface targets one Core language. It can emit `.vive` source or supply named procedures to `LowLevel.compileSource`. Channels, publication and transaction settlement are separately imported libraries. Each defines its operations and capability transitions. They share one call convention, one fork instruction, one checker and one native backend. [Source format and library operations](examples/README.md) · [Lean entry points](Vive/LowLevel.lean)
 
-Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms are written in Vive. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
+Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms and private storage layouts are declared in Vive; clients use named frames such as `%Map` without naming the underlying buffer or scratch slots. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
 ## Try it
 
-Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies.
+Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.
 
 ```sh
 lake build
@@ -32,6 +32,7 @@ clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runti
 /tmp/vive-service --lost-ack
 python3 bench/native/check.py
 python3 bench/collections/check.py
+python3 bench/collections/frames.py
 ```
 
 The ordinary C backend produces standalone executables and can export a checked word-buffer procedure for a C or Rust caller. [Callable ABI](bench/native/README.md#calling-a-core-procedure-from-c-or-rust) The example enables observations to print receipts. A default build retains only the pending FIFO word and returns its success or failure in the process exit status. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. In the recorded table-walk benchmark, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)

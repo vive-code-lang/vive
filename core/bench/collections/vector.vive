@@ -1,6 +1,6 @@
 import ../../std/vector.vive
 
-proc main in data value index length mask head slot cursor digest i n state limit_n ok digest:word err -
+proc main in %Vector.empty digest i n state limit_n ok digest:word err -
   branch small large
 small:
   set n 32
@@ -43,19 +43,15 @@ pop:
   add i i 1
   lt i n -> pop finish
 finish:
-  release data
-  clear value
-  clear index
-  clear length
-  clear mask
-  clear head
-  clear slot
-  clear cursor
+  call vec_drop else drop_failed
   clear i
   clear n
   clear state
   clear limit_n
   return ok
+drop_failed:
+  cleanup
+  return err
 failed:
   cleanup
   return err

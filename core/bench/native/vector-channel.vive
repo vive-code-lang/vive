@@ -3,7 +3,7 @@ import channel
 import transaction
 
 # Vector calls take the slot prefix. The caller keeps the endpoints and transaction.
-proc main in data value index length mask head slot cursor @tx @rx @txn:fresh ok @txn:settled err @txn:settled
+proc main in %Vector.empty @tx @rx @txn:fresh ok @txn:settled err @txn:settled
   call vec_init else close_on_error
   set value 713
   call vec_push else release_on_error

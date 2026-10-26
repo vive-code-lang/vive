@@ -1,7 +1,7 @@
 import ../std/vector.vive
 
-# Grow a word vector, then pop its last value. cleanup releases its buffer.
-proc main in data value index length mask head slot cursor ok - err -
+# Grow a word vector, then pop its last value. vec_drop releases its buffer.
+proc main in %Vector.empty ok - err -
   call vec_init else failed_init
   set value 41
   call vec_push else failed
@@ -10,7 +10,7 @@ proc main in data value index length mask head slot cursor ok - err -
   call vec_pop else failed
   eq value 73 -> done failed
 done:
-  cleanup
+  call vec_drop else failed_init
   return ok
 failed:
   cleanup
