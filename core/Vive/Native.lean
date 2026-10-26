@@ -1,6 +1,13 @@
 import Vive.LowLevel
 import Vive.BufferExport
 import Vive.NativeViews
+import Vive.Optimize.Bounds
+import Vive.Optimize.Constants
+import Vive.Optimize.Copy
+import Vive.Optimize.Descriptors
+import Vive.Optimize.ForwardLoads
+import Vive.Optimize.ScalarFrame
+import Vive.Optimize.Scratch
 import Vive.Std.Native
 
 /-! Linux LP64 C lowering for the common low-level language. The checker supplies
@@ -16,9 +23,9 @@ open Vive Language System
 
 private abbrev Code := List String
 
-private def word : Arg → String
+private def word (reg : Nat → String) : Arg → String
   | .lit v => s!"UINT64_C({v})"
-  | .reg i => s!"w[{i}]"
+  | .reg i => reg i
 
 private def binExpr (a b : String) : Bin → String
   | .add => s!"{a} + {b}"
@@ -61,23 +68,36 @@ theorem static_cleanup_correct (rows : State) :
       simp [shape, releases, dispose, Row.kill, Row.close?, Val.kind, Val.liveEpochs, h] at ih ⊢ <;>
       simp_all
 
-private def systemOp (ctx : Ctx) (yes no : Nat) : Op → Code
-  | .set dst v => [s!"w[{dst}] = {word v};", jump yes]
-  | .ctz dst a => [s!"w[{dst}] = vive_ctz({word a});", jump yes]
-  | .bin f dst a b => [s!"w[{dst}] = {binExpr (word a) (word b) f};", jump yes]
+private structure Layout where
+  shared : Nat
+  saved : Nat → Bool
+  descriptors : List Nat
+
+private def Layout.register (layout : Layout) (i : Nat) : String :=
+  if i < layout.shared then s!"w[{i}]" else s!"s{i}"
+
+private def systemOp (layout : Layout) (bounded : Bool) (ctx : Ctx) (yes no : Nat) (op : Op) : Code :=
+  let reg := layout.register
+  let word := word reg
+  let cells := Optimize.Descriptors.cells layout.descriptors
+  let length := Optimize.Descriptors.length layout.descriptors
+  let guard := fun slot index =>
+    if bounded then [] else [s!"if ({word index} >= {length slot}) {jump no}"]
+  match op with
+  | .set dst v => [s!"{reg dst} = {word v};", jump yes]
+  | .ctz dst a => [s!"{reg dst} = vive_ctz({word a});", jump yes]
+  | .bin f dst a b => [s!"{reg dst} = {binExpr (word a) (word b) f};", jump yes]
   | .test cmp a b => decideEdge s!"{word a} {cmpOp cmp} {word b}" yes no
   | .grow slot n => decideEdge s!"vive_grow(&r[{slot}], {word n})" yes no
   | .allocate dst length => decideEdge s!"vive_allocate(&r[{dst}], {word length})" yes no
   | .load dst src i =>
-    [s!"if ({word i} >= r[{src}].v.owner.length) {jump no}",
-            s!"w[{dst}] = r[{src}].v.owner.cells[{word i}];", jump yes]
+    guard src i ++ [s!"{reg dst} = {cells src}[{word i}];", jump yes]
   | .store dst i v =>
-    [s!"if ({word i} >= r[{dst}].v.owner.length) {jump no}",
-            s!"r[{dst}].v.owner.cells[{word i}] = {word v};", jump yes]
+    guard dst i ++ [s!"{cells dst}[{word i}] = {word v};", jump yes]
   | .copy dst d src s n =>
-    decideEdge s!"vive_copy(&r[{dst}], {word d}, &r[{src}], {word s}, {word n})" yes no
+    decideEdge s!"vive_copy(&r[{dst}], {word d}, &r[{src}], {word s}, {word n}, {Optimize.Copy.disjoint dst d src s n})" yes no
   | .move src dst =>
-    (if ctx[src]? == some .word then [s!"w[{dst}] = w[{src}];"] else []) ++
+    (if ctx[src]? == some .word then [s!"{reg dst} = {reg src};"] else []) ++
     ["{", s!"    struct vive_row from = r[{src}];", s!"    r[{src}] = r[{dst}];",
       s!"    r[{dst}] = from;", "}", jump yes]
   | .release src => [s!"vive_release(&r[{src}]);", jump yes]
@@ -85,10 +105,21 @@ private def systemOp (ctx : Ctx) (yes no : Nat) : Op → Code
   | .cleanup =>
     (releases ctx).zipIdx.flatMap (fun (release, i) =>
       (if release then [s!"vive_release(&r[{i}]);"] else []) ++
-      [s!"vive_forget_saved(&r[{i}]);"]) ++ [jump yes]
+      (if layout.saved i then [s!"vive_forget_saved(&r[{i}]);"] else [])) ++ [jump yes]
   | .save slot v => [s!"vive_save(&r[{slot}], {word v});", jump yes]
-  | .restore dst slot => decideEdge s!"vive_restore(&r[{slot}], &w[{dst}])" yes no
+  | .restore dst slot => if layout.saved slot then decideEdge s!"vive_restore(&r[{slot}], &{reg dst})" yes no
+    else [jump no]
   | .views slot body => NativeViews.emit slot yes no body
+
+/-- A procedure may keep the suffix it never passes to a callee in C locals.
+Calls borrow a prefix, while a fork or cross-procedure tail shares the full
+frame. A self tail jumps back to block zero with the current values. -/
+private def sharedPrefix (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Nat :=
+  f.blocks.foldl (init := 0) fun shared (_, ins) => match ins with
+    | .call cut .. => max shared cut.1.1
+    | .fork .. => f.entry.1.1.length
+    | .tail callee => if callee == id then shared else f.entry.1.1.length
+    | _ => shared
 
 /-- An immediate return touches neither the child's frame nor shared state.
 The FIFO join keeps the right child's observations, so only an active left
@@ -104,17 +135,18 @@ private def forkCode (libs : Std.Native.Libraries) (entryReturns : Array (Option
   | none, none => decideEdge s!"{libs.fork}(procedure_{left}, procedure_{right}, r, w, {cut})" yes no
 
 private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
-    (proc : Nat) (ctx : Standard.Ctx) :
+    (proc : Nat) (layout : Layout) (bounded : Bool) (ctx : Standard.Ctx) :
     Instr Standard.Op Standard.Cut → Frontend.Result Code
   | .prim op yes no => do
-    match ← Std.Native.lower op with
-    | .system op => return systemOp ctx.1.1 yes no op
+    match ← Std.Native.lower op layout.register with
+    | .system op => return systemOp layout bounded ctx.1.1 yes no op
     | .test expr => return decideEdge expr yes no
     | .step code ok => return code ++ [jump (if ok then yes else no)]
   | .jump target => return [jump target]
   | .branch yes no => return decideEdge "vive_branch" yes no
-  | .ret true => return ["return true;"]
-  | .ret false => return ["return false;"]
+  | .ret ok =>
+    return ((ctx.1.1.zipIdx.drop layout.shared).filterMap fun (kind, i) =>
+      if kind == .word then some s!"w[{i}] = s{i};" else none) ++ [s!"return {ok};"]
   | .call _ callee yes no => return decideEdge (libs.call s!"procedure_{callee}" "r, w") yes no
   | .tail callee =>
     return [if callee == proc then jump 0
@@ -123,11 +155,25 @@ private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Opt
     return forkCode libs entryReturns cut.1.1 left right yes no
 
 private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
-    (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Frontend.Result Code := do
-  let blocks ← f.blocks.zipIdx.mapM fun ((ctx, stmt), pc) => do
-    let code ← instruction libs entryReturns id ctx stmt
-    return s!"b{pc}:;" :: code.map ("    " ++ ·)
+    (scratch : Optimize.Scratch.Plan) (promote : Bool) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut)
+    (code : Array (Option Optimize.Constants.Statement)) : Frontend.Result Code := do
+  let shared := if promote then sharedPrefix id f else f.entry.1.1.length
+  let layout : Layout := ⟨shared, scratch.mayHold id, Optimize.Descriptors.analyze f⟩
+  let bounded := if f.blocks.any (fun b => (Optimize.Bounds.access b.2).isSome) then Optimize.Bounds.analyze f else #[]
+  let forwarded := if f.blocks.any (fun b => match b.2 with
+      | .prim (.inl (.system (.load ..))) .. => true | _ => false) then Optimize.ForwardLoads.analyze f else #[]
+  let locals := (f.entry.1.1.zipIdx.drop shared).map fun (kind, i) =>
+    if kind == .word then s!"    uint64_t s{i} = w[{i}];" else s!"    uint64_t s{i};"
+  let blocks ← f.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
+    let some stmt := code[pc]! | return []
+    let stmt := match stmt, (forwarded[pc]?).join with
+      | .prim (.inl (.system (.load dst ..))) yes no, some value =>
+        .prim (.inl (.system (.set dst value))) yes no
+      | stmt, _ => stmt
+    let body ← instruction libs entryReturns id layout (bounded[pc]?.getD false) ctx stmt
+    return s!"b{pc}:;" :: body.map ("    " ++ ·)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
+    locals ++ ((Optimize.Descriptors.declarations layout.descriptors).map ("    " ++ ·)) ++
     blocks.flatten ++ ["}", ""]
 
 private def wordMask (ctx : Ctx) : String :=
@@ -156,14 +202,17 @@ private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cu
     return p.zipIdx.filter fun (_, id) => seen.contains id
 
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
-    (host : Std.Native.Libraries → Frontend.Result Code) : Frontend.Result String := do
+    (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
   let procedures := reachable p.core id
+  let scratch := Optimize.Scratch.analyze procedures
   let ops := procedures.flatMap fun (proc, _) => proc.blocks.filterMap fun (_, ins) =>
     match ins with
     | .prim op .. => some op
     | _ => none
   let libs := Std.Native.link grants ops
-  let wrapper ← host libs
+  let forget := (List.range grants.slots).filterMap fun i =>
+    if scratch.mayHold id i then some s!"    vive_forget_saved(&rows[{i}]);" else none
+  let wrapper ← host libs forget
   let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
   let declarations := procedures.map fun (_, i) =>
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
@@ -171,13 +220,16 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
   let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
     | some (.ret ok) => some ok
     | _ => none
-  let definitions ← procedures.mapM fun (proc, i) => procedure libs entryReturns i proc
+  let code := procedures.map fun (proc, i) => (i, Optimize.Constants.optimize proc)
+  let promoted := Optimize.ScalarFrame.analyze code scratch entryReturns
+  let definitions ← (procedures.zip code).mapM fun ((proc, i), (_, blocks)) =>
+    procedure libs entryReturns scratch (promoted.contains i) i proc blocks
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
 
 /-- Both the executable boundary and the instructions below come from the
     admitted core program. C source printing and the C toolchain remain trusted. -/
 def emit (p : LowLevel.Checked) (entry : LowLevel.Executable p) : Frontend.Result String :=
-  translationUnit p entry.mainId entry.grants fun libs => do
+  translationUnit p entry.mainId entry.grants fun libs forget => do
     let count := entry.grants.slots
     let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
       [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
@@ -193,7 +245,7 @@ def emit (p : LowLevel.Checked) (entry : LowLevel.Executable p) : Frontend.Resul
        "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
        "    const unsigned char *mask = ok ? yes : no;",
        s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++
-      report ++ ["    return 0;", "#else", s!"    vive_dispose(rows, {count});", "    return ok ? 0 : 1;",
+      report ++ ["    return 0;", "#else"] ++ forget ++ ["    return ok ? 0 : 1;",
         "#endif", "}", ""]
 
 private def checkExportSymbol (symbol : String) : Frontend.Result Unit := do
@@ -210,7 +262,7 @@ private def checkExportSymbol (symbol : String) : Frontend.Result Unit := do
     it even if the procedure replaced or resized the original allocation. -/
 def emitExport (p : LowLevel.Checked) (entry : BufferExport.Entry p) (symbol : String) : Frontend.Result String := do
   checkExportSymbol symbol
-  translationUnit p entry.procId (.ofEntry entry.decl.entry) fun libs => do
+  translationUnit p entry.procId (.ofEntry entry.decl.entry) fun libs forget => do
     unless libs.linked.isEmpty do
       throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
     return [s!"bool {symbol}(const uint64_t *words, size_t word_count, uint64_t *result)" ++ " {",
@@ -221,8 +273,8 @@ def emitExport (p : LowLevel.Checked) (entry : BufferExport.Entry p) (symbol : S
       "    if (!vive_allocate(&rows[0], word_count)) return false;",
       "    if (word_count) memcpy(rows[0].v.owner.cells, words, word_count * sizeof *words);",
       s!"    bool ok = procedure_{entry.procId}(rows, frame);",
-      "    vive_release(&rows[0]);",
-      s!"    vive_dispose(rows, {entry.slots});",
+      "    vive_release(&rows[0]);", "#if VIVE_OBSERVE",
+      s!"    vive_dispose(rows, {entry.slots});", "#else"] ++ forget ++ ["#endif",
       "    if (ok) *result = frame[1];",
       "    return ok;", "}", ""]
 

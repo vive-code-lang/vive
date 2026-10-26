@@ -37,14 +37,20 @@ static inline uint64_t vive_ctz(uint64_t word) {
 }
 
 /* Both offsets may equal the end for an empty copy. Subtract after testing
-   the offset so a wrapping sum cannot pass the check. */
+   the offset so a wrapping sum cannot pass the check. The emitter supplies
+   disjoint as a constant from the checked owners and ranges. */
 static inline bool vive_copy(struct vive_row *dst, uint64_t d,
-                             const struct vive_row *src, uint64_t s, uint64_t n) {
+                             const struct vive_row *src, uint64_t s, uint64_t n,
+                             bool disjoint) {
     if (d > dst->v.owner.length || n > dst->v.owner.length - d ||
         s > src->v.owner.length || n > src->v.owner.length - s)
         return false;
-    if (n)
-        memmove(dst->v.owner.cells + d, src->v.owner.cells + s, n * sizeof(uint64_t));
+    if (n) {
+        uint64_t *to = dst->v.owner.cells + d;
+        const uint64_t *from = src->v.owner.cells + s;
+        if (disjoint) memcpy(to, from, n * sizeof *to);
+        else memmove(to, from, n * sizeof *to);
+    }
     return true;
 }
 

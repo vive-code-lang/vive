@@ -20,11 +20,12 @@ private def channel : Channel.Op → Frontend.Result Primitive
   | .matches (.bit _) => return .step [] false -- Every packet in the native FIFO is a word.
   | .wasClosed => return .test "vive_channel_peer_closed()"
 
-def lower : Standard.Op → Frontend.Result Primitive
+def lower (op : Standard.Op) (reg : Nat → String := fun i => s!"w[{i}]") : Frontend.Result Primitive :=
+  match op with
   | .inl (.system op) => return .system op
   | .inl (.channel op) => channel op
-  | .inl (.sendWord wait i) => return .test s!"vive_channel_send({wait}, w[{i}])"
-  | .inl (.recvWord wait i) => return .test s!"vive_channel_recv({wait}, &w[{i}])"
+  | .inl (.sendWord wait i) => return .test s!"vive_channel_send({wait}, {reg i})"
+  | .inl (.recvWord wait i) => return .test s!"vive_channel_recv({wait}, &{reg i})"
   | .inr (.inl (.publish v)) => return .test s!"vive_publish(\"{v}\")"
   | .inr (.inl .poll) => return .test "vive_acquire_publication()"
   | .inr (.inl .read) => return .step ["vive_read_published();"] true
