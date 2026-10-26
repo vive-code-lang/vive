@@ -1,0 +1,26 @@
+{
+  "parent": "e12e3856bbe841b2afd066dc6dae03f3e2444bdd",
+  "candidate": "6ca5741a530398ca8a9eb0b1668fdb07a8c63f29",
+  "ports": "6ca5741a530398ca8a9eb0b1668fdb07a8c63f29",
+  "cpu": 68,
+  "effective_affinity": [
+    68
+  ],
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "seed": 20261026,
+  "cycles": 2,
+  "calls": 131072,
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.88.0 (6b00bc388 2025-06-23)\n",
+  "native_flags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections"
+  ],
+  "rust_flags": [
+    "-Copt-level=3",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Cpanic=abort"
+  ]
+}
