@@ -71,7 +71,7 @@ end
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
-proc png_unfilter in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
+private proc png_general in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
   locals n:word cap:word previous_n:word limit:word lane:word i:word left:word above:word corner:word value:word
   bytes.len n src
   bytes.len cap dst
@@ -119,7 +119,7 @@ end
 # row initially contains the previous reconstructed row. Consume each upper
 # byte before replacing it; the saved corner is used by the next pixel in
 # that lane. The source residuals never overlap the mutable row.
-proc png_unfilter_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
+private proc png_general_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
   locals n:word cap:word limit:word lane:word i:word left:word above:word corner:word value:word
   bytes.len n src
   bytes.len cap row
@@ -148,6 +148,303 @@ next_lane:
   lt lane bpp -> lane_start done
 done:
   set written n
+  return ok
+invalid:
+  return err
+end
+
+
+
+# Pack input bytes 0,2,1,3 into the low eight bits of four 16-bit lanes.
+private proc png_spread4 in packed:word wide?:word ok = wide err =
+  shl wide packed 24
+  xor wide wide packed
+  and wide wide 0x00ff00ff00ff00ff
+  return ok
+end
+
+# Widened lanes have no cross-lane carry. A biased difference yields one
+# comparison bit per lane; multiply those bits by 255 to select whole bytes.
+private proc png_paeth4 in a:word b:word c:word p?:word ok = p err =
+  locals mask:word diff:word lo:word hi:word base:word higher:word lower:word
+  xor mask a 0x8000800080008000
+  sub mask mask b
+  and mask mask 0x8000800080008000
+  shr mask mask 15
+  mul mask mask 255
+  xor diff a b
+  and diff diff mask
+  xor lo a diff
+  xor hi b diff
+  # base is biased a+b-3c. Take hi if base+lo >= bias, lo if base+hi <= bias.
+  xor base a 0x8000800080008000
+  add base base b
+  mul diff c 3
+  sub base base diff
+  add higher base lo
+  and higher higher 0x8000800080008000
+  shr higher higher 15
+  mul higher higher 255
+  add lower base hi
+  sub lower lower 0x0001000100010001
+  xor lower lower 0x8000800080008000
+  and lower lower 0x8000800080008000
+  shr lower lower 15
+  mul lower lower 255
+  xor hi hi c
+  and hi hi higher
+  xor lo lo c
+  and lo lo lower
+  xor p c hi
+  xor p p lo
+  return ok
+end
+
+# Called for Average/Paeth, bpp 4 or 8 and a positive whole-pixel row length.
+# Read each old upper group before replacing it. Its widened bytes become the
+# upper-left group for the next pixel.
+private proc png_predict_inplace in src:bytes row:mutbytes n:word bpp:word kind:word ok = err =
+  locals group:word i:word left:word corner:word above:word value:word pred:word packed:word
+  set group 0
+group_start:
+  set i group
+  set left 0
+  set corner 0
+pixel:
+  bytes.read packed row i u32le else invalid
+  call png_spread4 packed above else invalid
+  bytes.read packed src i u32le else invalid
+  call png_spread4 packed value else invalid
+  eq kind 3 -> average paeth
+average:
+  add pred above left
+  shr pred pred 1
+  and pred pred 0x00ff00ff00ff00ff
+  jump reconstruct
+paeth:
+  call png_paeth4 left above corner pred else invalid
+reconstruct:
+  add left pred value
+  and left left 0x00ff00ff00ff00ff
+  shr packed left 24
+  xor packed packed left
+  and packed packed 0xffffffff
+  bytes.write row i u32le packed else invalid
+  set corner above
+  drop above
+  drop value
+  drop pred
+  add i i bpp
+  lt i n -> pixel next_group
+next_group:
+  add group group 4
+  lt group bpp -> group_start done
+done:
+  return ok
+invalid:
+  return err
+end
+
+
+# Independent bytes share one modular addition inside every native word.
+private proc png_add8 in a:word b:word sum?:word ok = sum err =
+  locals ax:word bx:word hi:word
+  xor hi a b
+  and hi hi 0x8080808080808080
+  and ax a 0x7f7f7f7f7f7f7f7f
+  and bx b 0x7f7f7f7f7f7f7f7f
+  add sum ax bx
+  xor sum sum hi
+  return ok
+end
+
+private proc png_identity in sample:word ok = err =
+  return ok
+end
+
+private map png_copy u8 u8 png_identity
+
+# Add the first n residual bytes into an initialized plane.
+private proc png_add_plane in src:bytes dst:mutbytes n:word ok = err =
+  locals i:word limit:word tail:word a:word b:word out:word
+  and tail n 7
+  sub limit n tail
+  set i 0
+group:
+  lt i limit -> full tail_test
+full:
+  bytes.read a src i u64le else invalid
+  bytes.read b dst i u64le else invalid
+  call png_add8 a b out else invalid
+  bytes.write dst i u64le out else invalid
+  drop a
+  drop b
+  drop out
+  add i i 8
+  jump group
+tail_test:
+  lt i n -> byte done
+byte:
+  bytes.load a src i else invalid
+  bytes.load b dst i else invalid
+  add out a b
+  and out out 255
+  bytes.store dst i out else invalid
+  drop a
+  drop b
+  drop out
+  add i i 1
+  jump tail_test
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
+# contains the last bpp reconstructed bytes, oldest at its low end.
+private proc png_sub in src:bytes dst:mutbytes n:word bpp:word ok = err =
+  locals i:word limit:word tail:word carry:word shift:word back:word last:word a:word b:word x:word y:word distance:word
+  and tail n 7
+  sub limit n tail
+  shl shift bpp 3
+  sub back 64 shift
+  sub last shift 8
+  set carry 0
+  set i 0
+group:
+  lt i limit -> full tail_test
+full:
+  bytes.read a src i u64le else invalid
+  call png_add8 a carry x else invalid
+  drop a
+  set distance shift
+prefix:
+  lt distance 64 -> step store_group
+step:
+  shl b x distance
+  call png_add8 x b y else invalid
+  set x y
+  drop b
+  drop y
+  add distance distance distance
+  jump prefix
+store_group:
+  bytes.write dst i u64le x else invalid
+  shr carry x back
+  drop x
+  add i i 8
+  jump group
+tail_test:
+  lt i n -> byte done
+byte:
+  bytes.load a src i else invalid
+  and b carry 255
+  add x a b
+  and x x 255
+  bytes.store dst i x else invalid
+  shr carry carry 8
+  shl b x last
+  xor carry carry b
+  drop a
+  drop b
+  drop x
+  add i i 1
+  jump tail_test
+done:
+  return ok
+invalid:
+  return err
+end
+
+proc png_unfilter in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
+  locals n:word cap:word prev:word scratch:word tail:word
+  bytes.len n src
+  bytes.len cap dst
+  call png_row_shape n cap kind bpp else invalid
+  bytes.len prev previous
+  eq prev 0 -> dispatch validate_prior
+validate_prior:
+  le n prev else invalid
+dispatch:
+  eq kind 0 -> copy other
+other:
+  eq kind 1 -> sub other_prior
+other_prior:
+  eq kind 2 -> up test_first_paeth
+test_first_paeth:
+  eq kind 4 -> paeth predict
+paeth:
+  eq prev 0 -> sub predict
+predict:
+  eq prev n -> whole fallback
+whole:
+  eq bpp 4 -> aligned maybe8
+maybe8:
+  eq bpp 8 -> aligned fallback
+aligned:
+  sub tail bpp 1
+  and tail n tail
+  eq tail 0 -> pack fallback
+pack:
+  call png_copy previous dst scratch else invalid
+  call png_predict_inplace src dst n bpp kind else invalid
+  jump done
+up:
+  eq prev 0 -> copy add_prior
+add_prior:
+  call png_copy src dst scratch else invalid
+  call png_add_plane previous dst n else invalid
+  jump done
+copy:
+  call png_copy src dst written else invalid
+  return ok
+sub:
+  call png_sub src dst n bpp else invalid
+done:
+  set written n
+  return ok
+fallback:
+  call png_general src previous dst kind bpp written else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc png_unfilter_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
+  locals n:word cap:word tail:word
+  bytes.len n src
+  bytes.len cap row
+  call png_row_shape n cap kind bpp else invalid
+  eq kind 0 -> copy other
+other:
+  eq kind 1 -> sub more
+more:
+  eq kind 2 -> up predict
+predict:
+  eq bpp 4 -> aligned maybe8
+maybe8:
+  eq bpp 8 -> aligned fallback
+aligned:
+  sub tail bpp 1
+  and tail n tail
+  eq tail 0 -> pack fallback
+pack:
+  call png_predict_inplace src row n bpp kind else invalid
+  jump done
+copy:
+  call png_copy src row written else invalid
+  return ok
+sub:
+  call png_sub src row n bpp else invalid
+  jump done
+up:
+  call png_add_plane src row n else invalid
+done:
+  set written n
+  return ok
+fallback:
+  call png_general_inplace src row kind bpp written else invalid
   return ok
 invalid:
   return err

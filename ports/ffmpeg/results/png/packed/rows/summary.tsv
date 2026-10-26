@@ -1,0 +1,57 @@
+host	content	variant	stage	unit	stock_median	vive_median	median_paired_ratio	ratio_order3	ratio_order10	weighted_delta_us_from_row_medians
+mac	repeating-rgba	frozen	inflate	ns/frame	180208.33					
+mac	repeating-rgba	frozen	up	ns/row	54.49	1422.19	26.192	22.2327	27.4433	105.313
+mac	repeating-rgba	frozen	sub	ns/row	390.69	1311.9	3.3552	3.3389	3.3806	70.933
+mac	repeating-rgba	frozen	none	ns/row	38.53	1004.22	26.227	24.8525	26.7151	74.358
+mac	repeating-rgba	frozen	paeth	ns/row	1666.67	4419.19	2.6595	2.6133	2.7023	209.192
+mac	repeating-rgba	frozen	average	ns/row	418.29	1888.58	4.5136	4.4726	4.5782	113.212
+mac	noisy-reference	frozen	inflate	ns/frame	1566750.0					
+mac	noisy-reference	frozen	up	ns/row	55.84	1429.22	25.7566	25.4099	26.4609	105.75
+mac	noisy-reference	frozen	sub	ns/row	391.13	1333.39	3.4297	3.3817	3.4793	72.554
+mac	noisy-reference	frozen	none	ns/row	38.42	985.61	25.5933	25.0301	26.349	72.934
+mac	noisy-reference	frozen	paeth	ns/row	1662.88	4411.02	2.6309	2.6145	2.6888	208.859
+mac	noisy-reference	frozen	average	ns/row	421.1	1899.78	4.4793	4.4271	4.5534	113.858
+mac	noisy-reference	frozen	weighted_row_sum	ns/frame estimate	197700.0	766925.0	3.9152	3.8659	3.9504	
+mac	repeating-rgba	frozen	weighted_row_sum	ns/frame estimate	196179.17	768300.0	3.8971	3.8609	3.9603	
+mac	repeating-rgba	candidate	inflate	ns/frame	184208.33					
+mac	repeating-rgba	candidate	up	ns/row	55.84	189.29	3.4077	3.2328	3.4468	10.276
+mac	repeating-rgba	candidate	sub	ns/row	388.85	489.02	1.2735	1.228	1.2905	7.713
+mac	repeating-rgba	candidate	none	ns/row	36.8	40.04	1.0818	1.0357	1.1061	0.249
+mac	repeating-rgba	candidate	paeth	ns/row	1652.47	2224.95	1.344	1.3299	1.356	43.508
+mac	repeating-rgba	candidate	average	ns/row	422.08	661.04	1.5767	1.5561	1.5843	18.4
+mac	noisy-reference	candidate	inflate	ns/frame	1578375.0					
+mac	noisy-reference	candidate	up	ns/row	56.44	190.26	3.3934	3.3346	3.4894	10.304
+mac	noisy-reference	candidate	sub	ns/row	394.43	505.9	1.2862	1.2774	1.2937	8.583
+mac	noisy-reference	candidate	none	ns/row	39.18	40.91	1.0413	1.0163	1.119	0.133
+mac	noisy-reference	candidate	paeth	ns/row	1690.9	2302.85	1.3613	1.3474	1.3697	46.508
+mac	noisy-reference	candidate	average	ns/row	422.02	660.01	1.5775	1.5581	1.5933	18.325
+mac	noisy-reference	candidate	weighted_row_sum	ns/frame estimate	199141.67	283000.0	1.4214	1.4132	1.4273	
+mac	repeating-rgba	candidate	weighted_row_sum	ns/frame estimate	194991.67	277987.5	1.4161	1.392	1.4215	
+linux	repeating-rgba	frozen	inflate	ns/frame	526218.46					
+linux	repeating-rgba	frozen	up	ns/row	60.17	2793.32	45.6052	41.78	49.1288	210.453
+linux	repeating-rgba	frozen	sub	ns/row	529.19	2506.25	4.8565	4.5773	5.1714	152.234
+linux	repeating-rgba	frozen	none	ns/row	46.2	2641.75	56.0587	53.3083	60.5282	199.857
+linux	repeating-rgba	frozen	paeth	ns/row	2584.87	7455.75	2.8916	2.6851	3.2255	370.187
+linux	repeating-rgba	frozen	average	ns/row	859.55	3016.73	3.4867	3.3379	3.6533	166.103
+linux	noisy-reference	frozen	inflate	ns/frame	5149239.46					
+linux	noisy-reference	frozen	up	ns/row	67.18	3027.65	45.1983	41.8978	49.1794	227.956
+linux	noisy-reference	frozen	sub	ns/row	528.53	2670.36	4.9815	4.7133	5.4362	164.921
+linux	noisy-reference	frozen	none	ns/row	48.29	2784.84	55.9213	54.4907	58.7192	210.714
+linux	noisy-reference	frozen	paeth	ns/row	2658.64	7851.37	2.9871	2.772	3.0761	394.647
+linux	noisy-reference	frozen	average	ns/row	894.24	3157.11	3.4713	3.2742	3.7357	174.241
+linux	noisy-reference	frozen	weighted_row_sum	ns/frame estimate	320556.9	1490715.45	4.5868	4.4525	4.7729	
+linux	repeating-rgba	frozen	weighted_row_sum	ns/frame estimate	313934.49	1417406.32	4.5909	4.3655	4.7408	
+linux	repeating-rgba	candidate	inflate	ns/frame	535948.42					
+linux	repeating-rgba	candidate	up	ns/row	65.56	364.83	5.691	5.5603	5.7726	23.044
+linux	repeating-rgba	candidate	sub	ns/row	553.81	772.52	1.3783	1.2596	1.4126	16.841
+linux	repeating-rgba	candidate	none	ns/row	51.32	51.35	0.996	0.9844	1.006	0.002
+linux	repeating-rgba	candidate	paeth	ns/row	2754.37	3387.73	1.2423	1.1933	1.3293	48.135
+linux	repeating-rgba	candidate	average	ns/row	916.69	1065.28	1.169	1.1195	1.1833	11.441
+linux	noisy-reference	candidate	inflate	ns/frame	4898925.29					
+linux	noisy-reference	candidate	up	ns/row	59.81	337.33	5.5963	5.4045	5.6763	21.369
+linux	noisy-reference	candidate	sub	ns/row	535.41	720.72	1.3993	1.3514	1.5011	14.269
+linux	noisy-reference	candidate	none	ns/row	46.49	45.93	0.9913	0.9846	1.0015	-0.043
+linux	noisy-reference	candidate	paeth	ns/row	2573.71	3041.14	1.179	1.1422	1.2579	35.525
+linux	noisy-reference	candidate	average	ns/row	875.8	1016.5	1.174	1.1558	1.2573	10.834
+linux	noisy-reference	candidate	weighted_row_sum	ns/frame estimate	313231.9	397116.97	1.2897	1.2508	1.337	
+linux	repeating-rgba	candidate	weighted_row_sum	ns/frame estimate	327947.35	430811.47	1.3061	1.272	1.3662	
