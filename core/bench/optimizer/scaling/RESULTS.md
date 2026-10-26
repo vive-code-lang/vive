@@ -46,3 +46,25 @@ The elaborator used to walk an instruction list from its head for every program-
 | 4,096 | 2,010.7 | 1,420.9 | 2,863.9 | 1,988.8 |
 
 Across 31 runs per binary, medians for the four existing programs agreed to 0.1 ms. The compilers agreed exactly on exit status, standard output and standard error for 92 invocations. The 78 accepted cases emitted identical C. The 14 rejected cases produced identical diagnostics. The rejections include disagreeing types at a join and an unreachable label.
+
+## Late graph pruning
+
+This cohort compares `0d2ad30` with `6360df0`. It includes the intervening type-inference indexing and scalar-frame changes. Six ordinary programs took 1.007–1.038× as long in paired medians. The largest increase was the imported map, from 8.18 to 8.55 ms. Across eight pairs the 1,024-arm join and distinct join took 0.901× and 0.892× as long. A fully reachable 1,024-callee fanout took 1.005×. When the entry could never reach its 1,024 callees, the compiler took 30.78 ms instead of 33.88 ms and emitted one procedure instead of 1,025. [Inputs and runner](late-reach.py) · [Timings, code sizes and dispersion](late-reach.json) · [Raw samples](late-reach.tsv)
+
+A single-procedure stress case exposes the cost of repeated refinement. The first bank is empty. Restoring it can reach the only save to the next bank on success, and the same condition recurs at every bank. The compiler discovers one newly empty bank per round.
+
+| Banks | `0d2ad30` median | `6360df0` median | Paired time ratio [IQR] |
+| ---: | ---: | ---: | ---: |
+| 32 | 4.52 ms | 5.45 ms | 1.214 [1.195, 1.240] |
+| 128 | 9.31 ms | 23.13 ms | 2.518 [2.464, 2.674] |
+| 256 | 19.21 ms | 76.38 ms | 3.902 [3.811, 4.013] |
+
+Callgrind 3.22 counted 73.26 million guest instructions on the old compiler and 245.94 million on the new one for the 128-bank source. The new compiler spent 155.16 million instructions in `Reach.refine`, including 132.09 million in `Reach.prune`. `Scratch.analyze` accounted for 18.35 million. Median peak RSS reported by `wait4` was unchanged across all cases. Small processes share a 17.25 MiB floor from the launcher.
+
+Run from `core/` with the two compiler binaries on the same Linux host. Set `CPU` to an available logical CPU with an idle SMT sibling. The script alternates compiler order within each paired block and includes startup, parsing, checking and emission to `/dev/null`.
+
+```sh
+python3 bench/optimizer/scaling/late-reach.py --cpu "$CPU" \
+  --before "$BEFORE/nativeC" --before-label 0d2ad30 \
+  --after "$AFTER/nativeC" --after-label 6360df0 --out /tmp/vive-compiler-scaling
+```

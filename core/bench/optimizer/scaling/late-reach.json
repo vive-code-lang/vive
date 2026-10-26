@@ -1,0 +1,461 @@
+{
+  "scope": "Fresh nativeC processes parse, infer, optimize and write C to /dev/null after one warm run per binary/case. Child wait4 reports CPU and peak RSS. The launcher's inherited resident set can set a floor on reported peak RSS for small cases.",
+  "before": "0d2ad30f25cfeab86e6c0b53ee1fb58cf7c03f8e",
+  "after": "6360df0ebb48f350af2dd63adc6a6b0876227030",
+  "cpu": 68,
+  "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "ordinary_pairs": 16,
+  "broad_pairs": 8,
+  "samples": "late-reach.tsv",
+  "cases": {
+    "walk": {
+      "emitted_bytes": {
+        "before": 1996,
+        "after": 1996
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 4.122,
+          "cpu_ms": 3.9135,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 4.0985,
+          "cpu_ms": 3.9675000000000002,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9965840100110994,
+        1.0248635618126456,
+        1.0526686798327363
+      ]
+    },
+    "tree": {
+      "emitted_bytes": {
+        "before": 4125,
+        "after": 4050
+      },
+      "defined_procedures": {
+        "before": 2,
+        "after": 2
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 4.4215,
+          "cpu_ms": 4.284,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 4.4085,
+          "cpu_ms": 4.262499999999999,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9791335684227171,
+        1.0168890960320045,
+        1.029744963796688
+      ]
+    },
+    "vector": {
+      "emitted_bytes": {
+        "before": 5945,
+        "after": 5945
+      },
+      "defined_procedures": {
+        "before": 9,
+        "after": 9
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 5.907,
+          "cpu_ms": 5.769,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 5.9565,
+          "cpu_ms": 5.8205,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        1.0054689557511947,
+        1.020654968781718,
+        1.0324777809981436
+      ]
+    },
+    "prefix": {
+      "emitted_bytes": {
+        "before": 1984,
+        "after": 1984
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 3.919,
+          "cpu_ms": 3.7875,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 4.0024999999999995,
+          "cpu_ms": 3.868,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9944131312466403,
+        1.0136192296808715,
+        1.0473554466189299
+      ]
+    },
+    "map": {
+      "emitted_bytes": {
+        "before": 14432,
+        "after": 14432
+      },
+      "defined_procedures": {
+        "before": 12,
+        "after": 12
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 8.177,
+          "cpu_ms": 8.0405,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 8.5525,
+          "cpu_ms": 8.4145,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        1.0164845701371286,
+        1.037681451328809,
+        1.10091650021872
+      ]
+    },
+    "fork": {
+      "emitted_bytes": {
+        "before": 1306,
+        "after": 1306
+      },
+      "defined_procedures": {
+        "before": 3,
+        "after": 3
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 3.864,
+          "cpu_ms": 3.705,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 3.8925,
+          "cpu_ms": 3.763,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9993418403203309,
+        1.0071723220578184,
+        1.0453282301607552
+      ]
+    },
+    "join-1024": {
+      "emitted_bytes": {
+        "before": 213564,
+        "after": 213515
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 132.8785,
+          "cpu_ms": 132.53449999999998,
+          "peak_mib": 18.0
+        },
+        "after": {
+          "wall_ms": 119.458,
+          "cpu_ms": 119.29050000000001,
+          "peak_mib": 18.0
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.8794530071851332,
+        0.9013279812014778,
+        0.9257985252323107
+      ]
+    },
+    "distinct-join-1024": {
+      "emitted_bytes": {
+        "before": 370030,
+        "after": 370030
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 194.49849999999998,
+          "cpu_ms": 194.329,
+          "peak_mib": 21.0
+        },
+        "after": {
+          "wall_ms": 173.023,
+          "cpu_ms": 172.6475,
+          "peak_mib": 21.0
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.8594532128274855,
+        0.892338354668175,
+        0.9010378774942323
+      ]
+    },
+    "call-fanout-1024": {
+      "emitted_bytes": {
+        "before": 344254,
+        "after": 344254
+      },
+      "defined_procedures": {
+        "before": 1025,
+        "after": 1025
+      },
+      "identical_c": true,
+      "median": {
+        "before": {
+          "wall_ms": 91.6135,
+          "cpu_ms": 91.3495,
+          "peak_mib": 18.75
+        },
+        "after": {
+          "wall_ms": 91.7465,
+          "cpu_ms": 91.53399999999999,
+          "peak_mib": 18.75
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9606737427605443,
+        1.0045249762150719,
+        1.0294007825760099
+      ]
+    },
+    "dead-chain-128": {
+      "emitted_bytes": {
+        "before": 33011,
+        "after": 783
+      },
+      "defined_procedures": {
+        "before": 129,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 6.6075,
+          "cpu_ms": 6.468,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 6.510999999999999,
+          "cpu_ms": 6.3605,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9248018418699994,
+        0.9419632459802575,
+        0.9774787410824343
+      ]
+    },
+    "dead-chain-512": {
+      "emitted_bytes": {
+        "before": 130547,
+        "after": 783
+      },
+      "defined_procedures": {
+        "before": 513,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 17.378,
+          "cpu_ms": 17.2215,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 15.934000000000001,
+          "cpu_ms": 15.759,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.8973122624339313,
+        0.9241357154810208,
+        0.964985015423403
+      ]
+    },
+    "dead-chain-1024": {
+      "emitted_bytes": {
+        "before": 260670,
+        "after": 783
+      },
+      "defined_procedures": {
+        "before": 1025,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 33.879000000000005,
+          "cpu_ms": 33.562,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 30.7775,
+          "cpu_ms": 30.5245,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.8835403450876295,
+        0.9082681953458469,
+        0.9308266073910791
+      ]
+    },
+    "mixed-chain-1024": {
+      "emitted_bytes": {
+        "before": 260670,
+        "after": 130906
+      },
+      "defined_procedures": {
+        "before": 1025,
+        "after": 513
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 34.022999999999996,
+          "cpu_ms": 33.849000000000004,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 33.5285,
+          "cpu_ms": 33.3895,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        0.9554923775978269,
+        0.9642002714083925,
+        1.0209011715052605
+      ]
+    },
+    "cascade-32": {
+      "emitted_bytes": {
+        "before": 7012,
+        "after": 1573
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 4.5205,
+          "cpu_ms": 4.389,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 5.4535,
+          "cpu_ms": 5.318,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        1.1947173192577925,
+        1.2142557291991367,
+        1.24004259145233
+      ]
+    },
+    "cascade-128": {
+      "emitted_bytes": {
+        "before": 26999,
+        "after": 4266
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 9.309000000000001,
+          "cpu_ms": 9.146,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 23.130000000000003,
+          "cpu_ms": 22.948,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        2.463935727811468,
+        2.5182351355153223,
+        2.673802657570485
+      ]
+    },
+    "cascade-256": {
+      "emitted_bytes": {
+        "before": 54007,
+        "after": 7850
+      },
+      "defined_procedures": {
+        "before": 1,
+        "after": 1
+      },
+      "identical_c": false,
+      "median": {
+        "before": {
+          "wall_ms": 19.2095,
+          "cpu_ms": 18.994,
+          "peak_mib": 17.25
+        },
+        "after": {
+          "wall_ms": 76.381,
+          "cpu_ms": 76.08500000000001,
+          "peak_mib": 17.25
+        }
+      },
+      "paired_wall_ratio_q1_median_q3": [
+        3.810562591621062,
+        3.9022292857021617,
+        4.013491796110887
+      ]
+    }
+  }
+}
