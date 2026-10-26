@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/error.h>
 #include <libavutil/mem.h>
@@ -31,6 +32,7 @@ static _Thread_local struct Command command;
 
 struct Output {
     AVFormatContext *ctx;
+    int64_t audio_delta;
     int fd;
 };
 
@@ -111,6 +113,7 @@ bool vm_output_new(uint64_t *out)
     struct Output *o = inject("output_new", 0) ? NULL : av_mallocz(sizeof *o);
     if (!o) return failure("allocate output", AVERROR(ENOMEM));
     o->fd = -1;
+    o->audio_delta = AV_NOPTS_VALUE;
     int rc = avformat_alloc_output_context2(&o->ctx, NULL, "matroska", command.output);
     if (rc < 0) { av_free(o); return failure("allocate Matroska context", rc); }
     *out = (uintptr_t)o;
@@ -244,7 +247,50 @@ bool vm_read(uint64_t input, uint64_t packet, uint64_t *index, uint64_t *key, ui
     return true;
 }
 
-bool vm_map(uint64_t input, uint64_t output, uint64_t packet, uint64_t destination)
+/* Expose demux clock inputs in microseconds. The checked driver chooses the
+   increment and holds the estimate for each selected stream, including drops. */
+bool vm_clock_inputs(uint64_t input, uint64_t packet, uint64_t *pts_us, uint64_t *dts_us,
+                     uint64_t *lead_us, uint64_t *duration_us, uint64_t *audio_frame_us, uint64_t *field_us)
+{
+    AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
+    const AVPacket *p = (const AVPacket *)(uintptr_t)packet;
+    const AVStream *s = ctx->streams[p->stream_index];
+    const AVCodecParameters *par = s->codecpar;
+    if (inject("clock", packet)) return failure("inspect packet clock", AVERROR(EIO));
+    *pts_us = p->pts == AV_NOPTS_VALUE ? (uint64_t)AV_NOPTS_VALUE :
+              (uint64_t)av_rescale_q(p->pts, s->time_base, AV_TIME_BASE_Q);
+    *dts_us = p->dts == AV_NOPTS_VALUE ? (uint64_t)AV_NOPTS_VALUE :
+              (uint64_t)av_rescale_q(p->dts, s->time_base, AV_TIME_BASE_Q);
+    *lead_us = s->avg_frame_rate.num ?
+               (uint64_t)av_rescale_q_rnd(par->video_delay, av_inv_q(s->avg_frame_rate),
+                                           AV_TIME_BASE_Q, AV_ROUND_ZERO) : 0;
+    *duration_us = p->duration ? (uint64_t)av_rescale_q(p->duration, s->time_base, AV_TIME_BASE_Q) :
+                                 (uint64_t)AV_NOPTS_VALUE;
+    *audio_frame_us = par->codec_type == AVMEDIA_TYPE_AUDIO && par->sample_rate > 0 ?
+                      (uint64_t)AV_TIME_BASE * par->frame_size / par->sample_rate : (uint64_t)AV_NOPTS_VALUE;
+    *field_us = 0;
+    if (par->codec_type == AVMEDIA_TYPE_VIDEO && par->framerate.num) {
+        const AVCodecDescriptor *desc = avcodec_descriptor_get(par->codec_id);
+        const AVCodecParserContext *parser = av_stream_get_parser(s);
+        int fields = desc && (desc->props & AV_CODEC_PROP_FIELDS) && parser ? 1 + parser->repeat_pict : 2;
+        AVRational tick = av_inv_q(av_mul_q(par->framerate, (AVRational){2, 1}));
+        *field_us = (uint64_t)av_rescale_q(fields, tick, AV_TIME_BASE_Q);
+    }
+    return true;
+}
+
+bool vm_set_dts(uint64_t input, uint64_t packet, uint64_t estimated_us)
+{
+    AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
+    AVPacket *p = (AVPacket *)(uintptr_t)packet;
+    if (inject("set_dts", packet)) return failure("apply packet decode timestamp", AVERROR(EIO));
+    if (p->dts == AV_NOPTS_VALUE)
+        p->dts = av_rescale_q((int64_t)estimated_us, AV_TIME_BASE_Q, ctx->streams[p->stream_index]->time_base);
+    return true;
+}
+
+bool vm_map(uint64_t input, uint64_t output, uint64_t packet, uint64_t destination,
+            uint64_t *pts, uint64_t *dts, uint64_t *nonstrict)
 {
     AVFormatContext *in = (AVFormatContext *)(uintptr_t)input;
     struct Output *o = (struct Output *)(uintptr_t)output;
@@ -253,10 +299,26 @@ bool vm_map(uint64_t input, uint64_t output, uint64_t packet, uint64_t destinati
     if ((unsigned)p->stream_index >= in->nb_streams || destination >= o->ctx->nb_streams)
         return failure("map packet index", AVERROR_STREAM_NOT_FOUND);
     const AVStream *src = in->streams[p->stream_index], *dst = o->ctx->streams[destination];
-    av_packet_rescale_ts(p, src->time_base, dst->time_base);
+    if (dst->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+        if (dst->codecpar->sample_rate <= 0 || p->dts == AV_NOPTS_VALUE)
+            return failure("rescale audio timestamp", AVERROR_INVALIDDATA);
+        /* FFmpeg's stream-copy mux path converts audio relative to its sample
+           clock to avoid cumulative rounding with a coarse input time base. */
+        int samples = av_get_audio_frame_duration2(dst->codecpar, p->size);
+        if (!samples) samples = dst->codecpar->frame_size;
+        AVRational sample_time = {1, dst->codecpar->sample_rate};
+        p->dts = av_rescale_delta(src->time_base, p->dts, sample_time, samples, &o->audio_delta, dst->time_base);
+        p->pts = p->dts;
+        p->duration = av_rescale_q(p->duration, src->time_base, dst->time_base);
+    } else {
+        av_packet_rescale_ts(p, src->time_base, dst->time_base);
+    }
     p->time_base = dst->time_base;
     p->stream_index = dst->index;
     p->pos = -1;
+    *pts = (uint64_t)p->pts;
+    *dts = (uint64_t)p->dts;
+    *nonstrict = !!(o->ctx->oformat->flags & AVFMT_TS_NONSTRICT);
     event("map", "packet", packet, dst->index);
     return true;
 }
@@ -269,10 +331,12 @@ bool vm_drop(uint64_t packet)
     return !inject("drop", packet) || failure("drop packet", AVERROR(EIO));
 }
 
-bool vm_write(uint64_t output, uint64_t packet)
+bool vm_write(uint64_t output, uint64_t packet, uint64_t pts, uint64_t dts)
 {
     struct Output *o = (struct Output *)(uintptr_t)output;
     AVPacket *p = (AVPacket *)(uintptr_t)packet;
+    p->pts = (int64_t)pts;
+    p->dts = (int64_t)dts;
 #ifdef VIVE_REMUX_TESTS
     if (command.trace)
         fprintf(stderr, "VIVE_REMUX_TS %d %" PRId64 " %" PRId64 " %" PRId64 " %d\n",

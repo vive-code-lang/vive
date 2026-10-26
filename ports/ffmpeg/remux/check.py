@@ -408,7 +408,62 @@ def missing_dts(ffmpeg, ffprobe, work, binaries):
         if mode == "diagnostic":
             record["trace"] = check_trace(r, success=True)
             record["native_mux_input"] = native_rows(r.stderr)
-            same("native preserves both missing DTS before mux", record["native_mux_input"], expected)
+            same("native pre-mux clock for missing DTS", record["native_mux_input"], submitted)
+        record["passed"].append(mode)
+    return record
+
+
+def backward_audio(ffmpeg, ffprobe, work, video, rgb, binaries):
+    # Set a relative SimpleBlock timecode in an otherwise stock-generated
+    # Matroska file. Disable CRCs at creation so the edited container remains valid.
+    pcm = b"".join(struct.pack("<h", (i*97 + 257) % 65536 - 32768) for i in range(8192))
+    wav = work / "clock 16k.wav"
+    with wave.open(str(wav), "wb") as f:
+        f.setparams((1, 2, 16000, 0, "NONE", ""))
+        f.writeframes(pcm)
+    src = work / "backward PCM.mkv"
+    good([ffmpeg, "-v", "error", "-y", "-i", video, "-i", wav, "-map", "0:v:0", "-map", "1:a:0",
+          "-c", "copy", "-write_crc32", "0", "-f", "matroska", src])
+    unedited = probe(ffprobe, src)
+    audio = packets(unedited, 1)
+    same("stock PCM block times", [p["pts"] for p in audio], list(range(0, 512, 64)))
+    pos = int(audio[2]["pos"])
+    data = bytearray(src.read_bytes())
+    same("audio block track VINT", data[pos], 0x82)
+    relative = struct.unpack_from(">h", data, pos + 1)[0]
+    struct.pack_into(">h", data, pos + 1, relative - 96)
+    src.write_bytes(data)
+    source = probe(ffprobe, src)
+    audio = packets(source, 1)
+    same("regressed audio DTS", [p["dts"] for p in audio[:4]], [0, 64, 32, 192])
+    same("regressed packet payload bytes", b"".join(p["data"] for p in audio), pcm)
+    oracle = {0: packets(source, 0), 1: audio}
+    record = {"source": timeline(source), "passed": []}
+    for mode, exe in binaries.items():
+        out = work / f"corrected PCM {mode}.mkv"
+        r = run_copy(exe, src, out, "0:a:0", False, False, stock=mode == "stock", env=environment(mode))
+        same(mode + " regressed PCM copy", r.returncode, 0)
+        obs, raw = probe(ffprobe, out), probe(ffprobe, out, nofill=True)
+        for index, source_packets in oracle.items():
+            result_packets = packets(obs, index)
+            for i, (before, after) in enumerate(zip(source_packets, result_packets, strict=True)):
+                same(f"corrected stream {index}, packet {i}", after["data"], before["data"])
+        same("corrected audio DTS", [p["dts"] for p in packets(obs, 1)[:4]], [0, 64, 64, 192])
+        same("regressed PCM decoded bytes", decoded(ffmpeg, out, "a", None), pcm)
+        same("unaffected display-order RGB", decoded(ffmpeg, out, "v", "rgb24"), rgb)
+        if mode == "stock":
+            control, raw_control, submitted = obs, raw, mux_rows(r.stderr)
+            for i, row in enumerate(r for r in submitted if r[0] == 1):
+                t = 64 if i == 2 else audio[i]["pts"]
+                same("stock corrected PCM pre-mux packet", row, [1, t, t, 64, 2048])
+            record.update({"stock_mux_input": submitted, "output_demux": timeline(obs), "output_demux_nofill": timeline(raw)})
+        else:
+            compare_output("backward audio", obs, control)
+            compare_output("backward audio (+nofillin)", raw, raw_control)
+        if mode == "diagnostic":
+            record["trace"] = check_trace(r, success=True)
+            record["native_mux_input"] = native_rows(r.stderr)
+            compare_submitted(r.stderr, submitted, 2)
         record["passed"].append(mode)
     return record
 
@@ -455,8 +510,8 @@ def check_trace(result, *, success, fault=None):
             raise AssertionError(f"{site} retained native reference {handle:x}")
         elif action == "reject":
             rejects.append(f"{site}:{value}")
-            if site == "map":
-                same("ref survives refused map", occupied, handle)
+            if site in ("map", "clock", "set_dts"):
+                same("ref survives refused " + site, occupied, handle)
         elif action == "phase":
             same("phase uses live output", owned["output"], handle)
             phases.append([site, value])
@@ -472,13 +527,28 @@ def check_trace(result, *, success, fault=None):
     return {"counts": counts, "phases": phases, "rejects": rejects}
 
 
-def refusals(ffprobe, work, media, binaries):
+def close_after_output(argv, env):
+    # stderr may fill a pipe while the diagnostic runs. Read the real media
+    # pipe before closing its reader, and spool the independent trace to disk.
+    with tempfile.TemporaryFile() as stderr, subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=stderr, env=env) as p:
+        prefix = p.stdout.read(8192)
+        same("consumer received muxed bytes", len(prefix), 8192)
+        p.stdout.close()
+        status = p.wait(timeout=30)
+        stderr.seek(0)
+        return subprocess.CompletedProcess(argv, status, None, stderr.read())
+
+
+def refusals(ffmpeg, ffprobe, work, media, binaries):
     png, video, _, _, _, _, _, _, _ = media
     sources = probe(ffprobe, png)
     # This retained public Annex B elementary stream has no container clock.
     h264 = probe(ffprobe, ANNEX_B)
     same("untimestamped Annex B access units", len(h264["packets"]), 48)
     assert all("pts" not in p and "dts" not in p for p in h264["packets"])
+    long_input = work / "long PCM.mov"
+    good([ffmpeg, "-v", "error", "-y", "-stream_loop", "31", "-i", png, "-map", "0:v:0", "-map", "0:a:0",
+          "-c", "copy", "-movflags", "+faststart", long_input])
     result = {}
     for mode, exe in binaries.items():
         outcomes = result[mode] = {}
@@ -507,25 +577,40 @@ def refusals(ffprobe, work, media, binaries):
         if mode == "diagnostic":
             outcomes["closed-pipe"]["custody"] = check_trace(refused, success=False)
 
-        absent = run([exe, *opts, *arguments(ANNEX_B, "pipe:1", None)], env=environment(mode))
+        broken = close_after_output([exe, *opts, *arguments(long_input, "pipe:1", "0:a:0")], environment(mode))
+        assert broken.returncode, "reader closed midstream but copy succeeded"
+        # The exact number crossing a real OS pipe depends on its scheduling.
+        outcomes["closed-midstream"] = {"exit": broken.returncode, "consumer_read": 8192}
+        if mode == "diagnostic":
+            trace = check_trace(broken, success=False)
+            assert trace["counts"]["write/ok"] > 0 and trace["counts"]["write/error"] == 1
+            outcomes["closed-midstream"]["custody"] = trace
+
+        absent = run([exe, *(["-hide_banner", "-loglevel", "verbose", "-debug_ts", "-y"] if mode == "stock" else []),
+                      *arguments(ANNEX_B, "pipe:1", None)], env=environment(mode))
         assert absent.returncode and absent.stdout, (mode, absent.stderr)
         outcomes["unknown-packet-timestamps"] = {"exit": absent.returncode, "output_bytes": len(absent.stdout)}
+        if mode == "stock":
+            stock_unknown = mux_rows(absent.stderr)
+            same("stock untimed H.264 submission", stock_unknown, [[0, None, -80, 42, 7731]])
+            outcomes["unknown-packet-timestamps"]["mux_input"] = stock_unknown
         if mode == "diagnostic":
             trace = check_trace(absent, success=False)
             same("native Matroska rejected packet", trace["counts"].get("write/error"), 1)
-            first = h264["packets"][0]
-            expected = [0, None, None, ticks(first["duration"], h264["streams"][0]["time_base"], "1/1000"),
-                        int(first["size"])]
-            same("both absent timestamps reached native muxer", native_rows(absent.stderr), [expected])
+            native_unknown = native_rows(absent.stderr)
+            same("untimed H.264 reached native muxer", native_unknown, stock_unknown)
+            outcomes["unknown-packet-timestamps"]["mux_input"] = native_unknown
             outcomes["unknown-packet-timestamps"]["custody"] = trace
 
         if mode != "diagnostic":
             continue
         for fault in ["input_open:1", "input_streams:1", "stream_kind:2", "output_new:1", "add_stream:2", "header:1",
                       "packet_new:1", "read:4", "read_again:2", "map:3", "drop:1", "write:3", "io_write:1",
-                      "io_write:2", "trailer:1", "packet_free:1", "output_close:1", "input_close:1"]:
+                      "io_write:2", "trailer:1", "packet_free:1", "output_close:1", "input_close:1",
+                      "clock:2", "set_dts:1"]:
             retry = fault.startswith("read_again:")
-            injected = run([exe, *arguments(png, "pipe:1", "0:a:0")], env=environment(mode, fault))
+            src, audio = (work / "clocked H264.mkv", None) if fault.startswith("set_dts:") else (png, "0:a:0")
+            injected = run([exe, *arguments(src, "pipe:1", audio)], env=environment(mode, fault))
             same(fault + " command result", injected.returncode == 0, retry)
             trace = check_trace(injected, success=retry, fault=fault)
             outcomes[fault] = {"exit": injected.returncode, "output_bytes": len(injected.stdout), **trace}
@@ -533,7 +618,7 @@ def refusals(ffprobe, work, media, binaries):
                 same(fault + " header refusal emitted bytes", injected.stdout, b"")
             if fault == "write:3":
                 same(fault + " refused native write", trace["counts"].get("write/error"), 1)
-            if fault in ("read:4", "map:3", "write:3", "drop:1") or retry:
+            if fault in ("read:4", "map:3", "write:3", "drop:1", "clock:2") or retry:
                 # Cleanup writes a readable trailer after these failures. A
                 # written prefix must contain only exact source-order packets.
                 partial = work / (fault.replace(":", "-") + ".mkv")
@@ -560,8 +645,9 @@ def campaign(args, work):
         binaries["diagnostic"] = args.diagnostic
     media = fixtures(ffmpeg, work)
     sources = qualify_source(ffmpeg, ffprobe, media)
-    return {
+    report = {
         "stock_version": versions, "arms": list(binaries),
+        "clock": "stock-cli",
         "columns": {"mux_input": ["stream", "pts", "dts", "duration", "size"],
                     "demux": ["stream", "pts", "dts", "duration", "size", "flags"],
                     "frames": ["display_pts", "picture_type"]},
@@ -571,8 +657,16 @@ def campaign(args, work):
         "cases": successes(ffmpeg, ffprobe, work, media, sources, binaries),
         "leading_nonkey": leading_nonkey(ffmpeg, ffprobe, work, media[4], media[7], binaries),
         "missing_dts": missing_dts(ffmpeg, ffprobe, work, binaries),
-        "refusals": refusals(ffprobe, work, media, binaries),
+        "backward_audio": backward_audio(ffmpeg, ffprobe, work, media[0], media[6], binaries),
+        "refusals": refusals(ffmpeg, ffprobe, work, media, binaries),
     }
+    if args.app:
+        out = work / "production diagnostics control.mkv"
+        prod = good([args.app, *arguments(media[0], out, "0:a:0")], env=environment("diagnostic", "header:1"))
+        assert b"VIVE_REMUX" not in prod.stderr, prod.stderr
+        compare_output("release ignores diagnostic fault", probe(ffprobe, out), probe(ffprobe, work / "audio-first stock.mkv"))
+        report["release_ignores_test_hooks"] = True
+    return report
 
 
 def main():
@@ -593,7 +687,8 @@ def main():
             record = campaign(args, Path(work))
     if args.report:
         args.report.write_text(json.dumps(record, separators=(",", ":")) + "\n")
-    print(f"Passed {len(record['cases'])} copy cases across {', '.join(record['arms'])}; "
+    accepted = len(record["cases"]) + len(record["leading_nonkey"]["outputs"]) + 2
+    print(f"Passed {accepted} copy cases across {', '.join(record['arms'])}; "
           f"refusals/injections per arm: {[(k, len(v)) for k, v in record['refusals'].items()]}")
 
 
