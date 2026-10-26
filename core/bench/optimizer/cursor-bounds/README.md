@@ -17,3 +17,33 @@ python3 bench/optimizer/cursor-bounds/check.py
 python3 bench/optimizer/cursor-bounds/compile.py \
   --compiler "$BASE/nativeC" --compiler "$CAND/nativeC" --cpu "$CPU" --out /tmp/vive-cursor-compile
 ```
+
+## Native performance
+
+Clean builds of `255fe5f` (parent) and `c9b35e7` (cursor analysis) compiled the unchanged first-draft compaction program. On a Xeon Platinum 8573C, the new compiler reduced full-call time on mixed and long runs at both sizes. The generated entry shrank from 295 to 290 bytes. Timings include the private allocation, copy, compaction, digest and release. All four implementations passed the same 64 untimed ABI checks. [Benchmark harness and controls](../holdout/README.md) · [Toolchains, flags and paired quartiles](results/compact-linux.json) · [576 raw timings](results/compact-linux.tsv)
+
+| Payload words | Runs | Vive µs | Vive / parent | Vive / Rust | Vive / C++ |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 4,096 | Unique | 7.58 | 1.005 | 1.228 | 1.026 |
+| 4,096 | Mixed | 4.24 | 0.803 | 1.094 | 0.582 |
+| 4,096 | Long | 3.27 | 0.843 | 1.585 | 1.034 |
+| 131,072 | Unique | 310.63 | 0.983 | 1.112 | 0.980 |
+| 131,072 | Mixed | 447.05 | 0.924 | 0.996 | 1.070 |
+| 131,072 | Long | 197.87 | 0.915 | 1.171 | 1.046 |
+
+Each ratio is the median over 24 paired trials on CPU 68. Values below one favor Vive. On 131,072 mixed words, Vive finished ahead of Rust in 12 of 24 pairs, with an interquartile range of 0.970–1.046 for the ratio. Rust led on the other five medians. The 4,096-word mixed case was the clearest advantage over C++, with a paired interquartile range of 0.542–0.600.
+
+## Compiler cost
+
+The same two release compilers and an intermediate prototype compiled 13 cases on CPU 88. The prototype implemented the same cursor facts but looked up rule operands in each dataflow iteration. The release prepares those operands once per distinct instruction effect. All 12 trials included all three compilers. Each ran in each position four times. Times below are separate wall-time medians. The final column is the median of each trial's published/parent ratio. [468 raw compiler timings](results/compile.tsv) · [Generator and order](compile.py)
+
+| Program | Parent ms | Prototype ms | Published ms | Published / parent |
+| --- | ---: | ---: | ---: | ---: |
+| Compaction | 4.47 | 5.62 | 4.96 | 1.084 |
+| Odd-value filter | 4.82 | 6.21 | 5.15 | 1.095 |
+| 1,024 unrelated operations | 16.31 | 22.40 | 17.66 | 1.065 |
+| 32 scatter sites | 6.40 | 10.59 | 7.20 | 1.122 |
+| 256 scatter sites | 26.28 | 58.20 | 31.73 | 1.246 |
+| 1,024 scatter sites | 147.66 | 272.36 | 168.84 | 1.143 |
+
+The 1,024-site generator loses 1,024 bounds branches. It compiled more slowly than the parent in all 12 paired trials, with an interquartile time ratio of 1.128–1.156. The ordinary walk, tree, vector, prefix and map programs and the three unrelated-operation cases emitted identical C across all three compilers. The DefraDB native limit port also emitted identical C on both releases and passed its action and short-frame cases on both. [DefraDB limit port](../../../../ports/defradb/limit/native.vive)
