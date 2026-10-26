@@ -24,7 +24,7 @@ def run_probe(app, path, via_pipe=False, all_tracks=False):
     result = good([app, *options, "-" if via_pipe else path], data=path.read_bytes() if via_pipe else None)
     rows = [line.split() for line in result.stdout.decode().splitlines()]
     return {name: [list(map(int, row[1:])) for row in rows if row[0] == name]
-            for name in ("header", "selected", "track", "packet")}
+            for name in ("header", "selected", "track", "packet", "delay", "skip")}
 
 
 def compare(app, ffmpeg, path, decode=True):
@@ -41,7 +41,7 @@ def compare(app, ffmpeg, path, decode=True):
     video, audio = out["selected"][0]
     for row, stream in zip(out["track"], ref["streams"]):
         _, _, kind, a, b, raw_at, raw_size, _, _, codec, bits, extra, size = row
-        same("codec", ("mpeg4","pcm_s16le","h264","flac")[codec-1],stream["codec_name"])
+        same("codec", ("mpeg4","pcm_s16le","h264","flac","ffv1","aac")[codec-1],stream["codec_name"])
         same("time base", Fraction(scale, 1000000000), Fraction(stream["time_base"]))
         fields = ("width", "height") if kind == 1 else ("sample_rate", "channels")
         same("track parameters", [a,b], [int(stream[k]) for k in fields])
@@ -56,7 +56,7 @@ def compare(app, ffmpeg, path, decode=True):
     for row, (pkt, physical) in zip(out["packet"], selected):
         _, _, _, track, pts, key, block, at, size, _, dt, _ = row
         same("stream, stored PTS, key and block offset", (track, pts, key, block),
-             (numbers[pkt["stream_index"]], pkt.get("pts", NO_TIME), int("K" in physical["flags"]), int(pkt["pos"])))
+             (numbers[pkt["stream_index"]], pkt.get("pts", NO_TIME) & ABSENT, int("K" in physical["flags"]), int(pkt["pos"])))
         same("packet's demux duration", dt, physical.get("duration",0))
         chunk = src[at:at+size]
         same("borrowed packet payload", chunk, pkt["data"])
@@ -68,7 +68,7 @@ def compare(app, ffmpeg, path, decode=True):
     for row,pkt,physical in zip(complete["packet"],ref["packets"],packet_flags):
         track, pts, key, pos, at, size, _, dt = row[3:11]
         same("unfiltered packet fields",(track,pts,key,pos,dt),
-             (numbers[pkt["stream_index"]],physical.get("pts",NO_TIME),int("K" in physical["flags"]),
+             (numbers[pkt["stream_index"]],physical.get("pts",NO_TIME) & ABSENT,int("K" in physical["flags"]),
               int(physical["pos"]),physical.get("duration",0)))
         same("unfiltered borrowed bytes",src[at:at+size],pkt["data"])
         all_sizes.append(size)

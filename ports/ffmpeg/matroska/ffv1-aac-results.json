@@ -1,0 +1,216 @@
+{
+  "source_base": "11b830fd41457a5948498c91d901708100458698, with FFV1/AAC reader and shared build registration",
+  "nativeC": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "stock_ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS 26.7.1 arm64",
+  "arms": [
+    "ordinary standalone full build",
+    "ASan/UBSan standalone full build"
+  ],
+  "method": "Both arms returned identical results. Stock ffprobe provided track, physical packet, timestamps, duration, key and skip-sample records. The independent libavcodec receiver was initialized only with checked configuration, dimensions, packet bytes and sample skips and returned raw display frames/interleaved float samples. Capture-faking the initial FFV1 key exercised elementary admission; the intentionally leading predicted picture was not sent to that separate decoder.",
+  "totals": {
+    "matroska_files": 10,
+    "packets": 126,
+    "packet_bytes": 63266,
+    "ffv1_decoded_bytes": 195552,
+    "aac_decoded_bytes": 946000,
+    "invalid_configurations": 8
+  },
+  "cases": {
+    "mono16": {
+      "packets": 12,
+      "payload_bytes": 6852,
+      "tracks": {
+        "ffv1": {
+          "packets": 4,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 2947,
+          "decoded_bytes": 36864
+        },
+        "aac": {
+          "packets": 8,
+          "codec_private_bytes": 5,
+          "data_mux_bytes": 3905,
+          "codec_delay_ns": 64000000,
+          "delay_ticks": 64,
+          "initial_skip": 1024,
+          "first_pts": -64,
+          "decoded_bytes": 28672
+        }
+      }
+    },
+    "stereo44": {
+      "packets": 24,
+      "payload_bytes": 9902,
+      "tracks": {
+        "ffv1": {
+          "packets": 4,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 2947,
+          "decoded_bytes": 36864
+        },
+        "aac": {
+          "packets": 20,
+          "codec_private_bytes": 5,
+          "data_mux_bytes": 6955,
+          "codec_delay_ns": 23219955,
+          "delay_ticks": 23,
+          "initial_skip": 1024,
+          "first_pts": -23,
+          "decoded_bytes": 155648
+        }
+      }
+    },
+    "stereo48": {
+      "packets": 25,
+      "payload_bytes": 9889,
+      "tracks": {
+        "ffv1": {
+          "packets": 4,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 2947,
+          "decoded_bytes": 36864
+        },
+        "aac": {
+          "packets": 21,
+          "codec_private_bytes": 5,
+          "data_mux_bytes": 6942,
+          "codec_delay_ns": 21333333,
+          "delay_ticks": 21,
+          "initial_skip": 1024,
+          "first_pts": -21,
+          "decoded_bytes": 163840
+        }
+      }
+    },
+    "six48": {
+      "packets": 25,
+      "payload_bytes": 18060,
+      "tracks": {
+        "ffv1": {
+          "packets": 4,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 2947,
+          "decoded_bytes": 36864
+        },
+        "aac": {
+          "packets": 21,
+          "codec_private_bytes": 5,
+          "data_mux_bytes": 15113,
+          "codec_delay_ns": 21333333,
+          "delay_ticks": 21,
+          "initial_skip": 1024,
+          "first_pts": -21,
+          "decoded_bytes": 491520
+        }
+      }
+    },
+    "ffv1-inline": {
+      "packets": 25,
+      "payload_bytes": 6365,
+      "tracks": {
+        "ffv1": {
+          "packets": 4,
+          "codec_private_bytes": 0,
+          "data_mux_bytes": 2417,
+          "decoded_bytes": 36864
+        },
+        "aac": {
+          "packets": 21,
+          "codec_private_bytes": 5,
+          "data_mux_bytes": 3948,
+          "codec_delay_ns": 21333333,
+          "delay_ticks": 21,
+          "initial_skip": 1024,
+          "first_pts": -21,
+          "decoded_bytes": 81920
+        }
+      }
+    },
+    "ffv1-misflagged": {
+      "packets": 3,
+      "payload_bytes": 2167,
+      "tracks": {
+        "ffv1": {
+          "packets": 3,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 1464
+        }
+      }
+    },
+    "aac-laced-half-tick": {
+      "packets": 3,
+      "payload_bytes": 1084,
+      "tracks": {
+        "aac": {
+          "packets": 3,
+          "codec_private_bytes": 2,
+          "data_mux_bytes": 1084,
+          "codec_delay_ns": 500000,
+          "delay_ticks": 1,
+          "initial_skip": 22,
+          "first_pts": -1,
+          "decoded_bytes": 24400
+        }
+      }
+    },
+    "bgr0-stock": {
+      "packets": 3,
+      "payload_bytes": 4813,
+      "tracks": {
+        "ffv1": {
+          "packets": 3,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 4813,
+          "decoded_bytes": 6912
+        }
+      }
+    },
+    "gray-stock": {
+      "packets": 3,
+      "payload_bytes": 1633,
+      "tracks": {
+        "ffv1": {
+          "packets": 3,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 1633,
+          "decoded_bytes": 1728
+        }
+      }
+    },
+    "yuv420p-stock": {
+      "packets": 3,
+      "payload_bytes": 2501,
+      "tracks": {
+        "ffv1": {
+          "packets": 3,
+          "codec_private_bytes": 42,
+          "data_mux_bytes": 2501,
+          "decoded_bytes": 2592
+        }
+      }
+    }
+  },
+  "refusals": [
+    "ffv1_config_crc",
+    "aac_object_type",
+    "aac_rate_disagrees",
+    "aac_reserved_frequency",
+    "aac_channel_config_disagrees",
+    "aac_short_frame_form",
+    "aac_sbr_present",
+    "aac_reserved_extension"
+  ],
+  "compatibility_per_arm": {
+    "earlier_physical_fixtures": 15,
+    "earlier_refusals": 35,
+    "avc_flac_files": 4,
+    "avc_flac_refusals": 10,
+    "elementary_cli_cases": 9,
+    "stream_files": 30,
+    "stream_packets": 981,
+    "stream_payload_bytes": 24097823,
+    "held_producer_cases": 7
+  },
+  "unimplemented": "Signed BlockGroup DiscardPadding remains a separate profile. A real AAC-LC group at 44.1 kHz with +1 ms gives stock trailing discard_padding=44; -1 ms gives start skip_samples=44. Both are refused by this checkpoint."
+}

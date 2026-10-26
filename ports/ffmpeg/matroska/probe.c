@@ -19,15 +19,25 @@ static bool header(void *ctx, const uint64_t h[7], const uint64_t selected[2])
     row(ctx,"header",h,7); row(ctx,"selected",selected,2); return !ferror(ctx);
 }
 
-static bool track(void *ctx, const uint64_t t[13])
+static bool track(void *ctx, const uint64_t t[16])
 {
-    row(ctx,"track",t,13); return !ferror(ctx);
+    row(ctx,"track",t,13);
+    if (t[9]==VIVE_MKV_AAC) {
+        const uint64_t clock[]={t[1],t[13],t[14],t[15]};
+        row(ctx,"delay",clock,4);
+    }
+    return !ferror(ctx);
 }
 
-static bool frame(void *ctx, const uint64_t b[11], const uint64_t f[4])
+static bool frame(void *ctx, const uint64_t b[11], const uint64_t f[5])
 {
     const uint64_t report[] = {b[0],b[1],b[2],b[3],f[2],b[5],b[6],f[0],f[1],b[9],f[3],b[10]};
-    row(ctx,"packet",report,12); return !ferror(ctx);
+    row(ctx,"packet",report,12);
+    if (f[4]) {
+        const uint64_t skip[]={b[3],f[0],f[4]};
+        row(ctx,"skip",skip,3);
+    }
+    return !ferror(ctx);
 }
 
 static bool stream_header(void *ctx,const uint8_t *src,size_t n,const uint64_t h[7],const uint64_t picked[2])
@@ -35,7 +45,7 @@ static bool stream_header(void *ctx,const uint8_t *src,size_t n,const uint64_t h
     (void)src; (void)n;
     return header(ctx,h,picked);
 }
-static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[11],const uint64_t f[4])
+static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[11],const uint64_t f[5])
 {
     (void)src; (void)n;
     return frame(ctx,b,f);

@@ -78,7 +78,7 @@ static bool select_output(void *ctx, const uint8_t *src, size_t bytes, const uin
     return o->track!=0;
 }
 
-static bool select_codec(void *ctx, const uint64_t t[13])
+static bool select_codec(void *ctx, const uint64_t t[16])
 {
     struct Output *o = ctx;
     if (t[1] != o->track) return true;
@@ -88,7 +88,7 @@ static bool select_codec(void *ctx, const uint64_t t[13])
 }
 
 static bool copy_frame(void *ctx, const uint8_t *payload, size_t size, const uint64_t b[11],
-                       const uint64_t frame[4])
+                       const uint64_t frame[5])
 {
     (void)frame;
     struct Output *o=ctx;

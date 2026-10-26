@@ -9,7 +9,7 @@ import sys
 import time
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from matroska.check import NO_TIME, block, cluster, document, element, tracks, vint
+from matroska.check import ABSENT, NO_TIME, block, cluster, document, element, tracks, vint
 from matroska.command_check import args
 from remux.check import good, probe, same
 
@@ -21,7 +21,7 @@ def rows(app, path, *, stream, all_tracks):
     out=good([app,*flags,"-" if stream else path],data=path.read_bytes() if stream else None).stdout
     lines=[line.split() for line in out.splitlines()]
     return {key:[list(map(int,ln[1:])) for ln in lines if ln[0]==key.encode()]
-            for key in ("header","selected","track","packet")}
+            for key in ("header","selected","track","packet","delay","skip")}
 
 
 def compare(ffmpeg, probe_app, client, path):
@@ -41,7 +41,7 @@ def compare(ffmpeg, probe_app, client, path):
         number=original["track"][physical["stream_index"]][1]
         same("physical track, position, timestamp, duration and key",
              (record[3],record[6],record[4],record[10],record[5]),
-             (number,int(physical["pos"]),physical.get("pts",NO_TIME),physical.get("duration",0),int("K" in physical["flags"])))
+             (number,int(physical["pos"]),physical.get("pts",NO_TIME) & ABSENT,physical.get("duration",0),int("K" in physical["flags"])))
         same("borrowed packet bytes",payload[record[7]:record[7]+record[8]],pkt["data"])
     for slot,sel in enumerate(original["selected"][0]):
         if not sel: continue

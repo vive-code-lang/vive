@@ -191,7 +191,7 @@ end
 # CodecPrivate and the initialization span passed to the decoder.
 proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word codecId?:word bitDepth?:word initAt?:word initLen?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen err =
   locals n:word tag:word a:word b:word open:word id:word zero:word num:word type:word x:word y:word value:word
-  locals width:word height:word private:word length:word ns:word subA:word subB:word allowed:word codec:word bits:word init:word initSize:word
+  locals width:word height:word private:word length:word ns:word subA:word subB:word allowed:word codec:word bits:word init:word initSize:word delay:word
   bytes.len n src
   le cursor limit ?
   le limit n ?
@@ -242,8 +242,9 @@ entry:
   call ebml_find src a b id x y ?
   eq x 0 ?
   set id 0x56aa
-  call ebml_field src a b id zero height ?
-  eq height 0 ?
+  set delay 0
+  call ebml_field src a b id zero delay ?
+  le delay 0x7fffffffffffffff ?
   set id 0x537f
   call ebml_field src a b id zero height ?
   eq height 0 ?
@@ -254,13 +255,22 @@ entry:
   set id 0x86
   call ebml_find src a b id x y ?
   call mkv_codec src x y type codec ?
+  eq codec 6 -> codec_fields unshifted
+unshifted:
+  eq delay 0 ?
+codec_fields:
   set init private
   set initSize length
   eq type 1 -> video audio
 video:
-  eq codec 3 -> avc video_fields
+  eq codec 3 -> avc other_video
 avc:
   call mkv_avc_private src private length ?
+  jump video_fields
+other_video:
+  eq codec 5 -> ffv1 video_fields
+ffv1:
+  call mkv_ffv1_private src private length ?
 video_fields:
   set id 0xe0
   call ebml_find src a b id subA subB ?
@@ -294,7 +304,12 @@ default_rate:
 present_rate:
   call mkv_rate src x y width ?
 audio_private:
-  eq codec 2 -> pcm_channels flac
+  eq codec 2 -> pcm_channels other_audio
+other_audio:
+  eq codec 6 -> aac flac
+aac:
+  call mkv_aac_private src private length width height ?
+  jump finish
 pcm_channels:
   le height 2 ?
   jump finish
