@@ -1,0 +1,116 @@
+import channel
+
+proc both_ok in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  fork ready idle with data -> done peer
+done:
+  return ok
+peer:
+  tail probe
+end
+
+proc both_failed in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  fork failed idle_failed with data -> peer done
+done:
+  return ok
+peer:
+  tail probe
+end
+
+# The left failure fixes the join outcome. The right child must still release its scratch owner.
+proc active_right in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  alloc scratch 1 else denied
+  fork failed use_scratch with data -> peer done
+done:
+  return ok
+peer:
+  tail probe
+denied:
+  return err
+end
+
+proc active_left in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  fork write_data fail_empty with data result -> peer done
+done:
+  return ok
+peer:
+  tail probe
+end
+
+proc unknown in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  fork choose idle with data -> done peer
+done:
+  return ok
+peer:
+  tail probe
+end
+
+# A separate predecessor can reach the probe even when this fork always succeeds.
+proc other_entry in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 11
+  branch workers peer
+workers:
+  fork ready idle with data -> done peer
+done:
+  return ok
+peer:
+  tail probe
+end
+
+proc probe in data:owner result:word scratch ok = err =
+  channel.peer-closed -> observed observed
+observed:
+  set result 99
+  return ok
+end
+
+proc ready in data:owner ok = err =
+  return ok
+end
+
+proc failed in data:owner ok = err =
+  return err
+end
+
+proc idle in result:word scratch ok = err =
+  return ok
+end
+
+proc idle_failed in result:word scratch ok = err =
+  return err
+end
+
+proc fail_empty in scratch ok = err =
+  return err
+end
+
+proc use_scratch in result:word scratch:owner ok result:word err result:word
+  store scratch 0 29 else drop
+  load result scratch 0 else drop
+  release scratch
+  add result result 7
+  return ok
+drop:
+  release scratch
+  return err
+end
+
+proc write_data in data:owner result:word ok = err =
+  store data 0 41 else denied
+  load result data 0 else denied
+  return ok
+denied:
+  return err
+end
+
+proc choose in data:owner ok = err =
+  branch yes no
+yes:
+  return ok
+no:
+  return err
+end

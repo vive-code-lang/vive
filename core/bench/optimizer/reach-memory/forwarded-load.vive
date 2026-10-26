@@ -1,0 +1,27 @@
+import channel
+
+proc probe in data:owner result previous ok data:owner result:word err data:owner result:word
+  set result 0
+  set previous 0
+  load previous data 0 else failed
+  load result data 0 else unreachable
+  clear previous
+  return ok
+unreachable:
+  channel.peer-closed -> failed failed
+failed:
+  clear previous
+  return err
+end
+
+proc main in data result previous ok result:word err -
+  alloc data 1 else failed
+  call probe -> done bad
+done:
+  release data
+  return ok
+bad:
+  cleanup
+failed:
+  return err
+end

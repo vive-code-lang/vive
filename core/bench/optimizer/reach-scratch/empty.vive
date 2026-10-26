@@ -1,0 +1,13 @@
+import probe.vive
+
+proc main in data result ok result:word err -
+  alloc data 1 else failed
+  call probe -> done discard
+done:
+  release data
+  return ok
+discard:
+  cleanup
+failed:
+  return err
+end

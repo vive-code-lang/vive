@@ -12,9 +12,11 @@ The ordinary `nativeC` backend applies these passes after Core checks the entire
 | No reachable `save` can reach a bank through a call, fork or move. | Skip its scratch cleanup and take the failure edge of an empty `restore`. Other rows still release their owned storage. |
 | A `save` goes directly to a `restore` of that same row. | Assign the saved value at the pushing edge, so the pair needs no heap node. Preserve older saved words and handle any other edge entering the restore. |
 | A runtime call can see a word address, but the caller retains part of its frame. | Keep private words in C locals across the call. Copy live word results back on return. |
-| A call or library operation appears only in unreachable blocks. | Traverse the surviving calls, tails and forks. Link only the runtime adapters needed for those blocks and the entry's declared grants. |
+| A call or library operation appears only in unreachable blocks. | Prune after scalar and memory rewrites, then refine the graph for empty restores and known fork outcomes. Select runtime adapters from the final reachable code and the entry's declared grants. |
 
 Lean checks the scalar rewrite against standard-machine dispatch, including its result and shared state. The bounds and forwarding analyses justify each decision over every modeled visit to that instruction. The solver checks the entry and all incoming edges before using a result. An exhausted analysis retains the checked operations. Native pointer representation, the C runtime and the host compiler remain trusted. [Analyses and proofs](../../Vive/Optimize) · [Emitter](../../Vive/Native.lean)
+
+The same final graph determines whether a word-buffer export needs a library. For example, proving a second load cannot fail may disconnect the only FIFO call. An alternate path to that call still makes the export ineligible. A known failing fork child fixes the continuation but the active sibling still runs, writes its result and releases its owner. Removing the last path to a `save` can make a different bank's `restore` provably empty on a later pass. [Final graph and closure proof](../../Vive/Optimize/Plan.lean) · [Export regressions](reach-memory/check.py) · [Fork regressions](reach-fork/check.py)
 
 ## Native measurements
 
@@ -54,7 +56,7 @@ Run from `core/` with its pinned Lean toolchain and system C compiler. The first
 lake build nativeC
 python3 bench/optimizer/check.py
 CC=gcc python3 bench/optimizer/check.py --sanitize
-for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words; do
+for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words reach-memory reach-scratch reach-fork; do
     python3 bench/optimizer/$pass/check.py
 done
 python3 bench/collections/check.py

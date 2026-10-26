@@ -1,4 +1,5 @@
-import Vive.Optimize.Constants
+import Vive.Optimize.Access
+import Vive.Optimize.LiveBlocks
 import Vive.Optimize.SavedWords
 
 namespace Vive.Optimize.Reach
@@ -11,10 +12,12 @@ structure Procedure where
   id : Nat
   source : Proc Standard.Ctx Standard.Op Standard.Cut
   code : Array (Option Constants.Statement)
+  bounded : Array Bool
 
 private def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Procedure :=
   let code := Constants.optimize f
-  ⟨id, f, code.map fun stmt => stmt.map (SavedWords.rewrite code)⟩
+  let (bounded, prepared) := Access.prepare f (code.map fun stmt => stmt.map (SavedWords.rewrite code))
+  ⟨id, f, prune prepared, bounded⟩
 
 def callees : Constants.Statement → List Nat
   | .call _ id .. | .tail id => [id]
@@ -37,24 +40,38 @@ private def enqueue (q : Queue) : List Nat → Queue
   | i :: more =>
     if i ∈ q.known then enqueue q more else enqueue ⟨q.known.insert i, i :: q.todo⟩ more
 
-private def visit (program : Array (Proc Standard.Ctx Standard.Op Standard.Cut)) :
+/-- The lookup key is the program's procedure ID. A lowering step rewrites its
+    body at that ID; references in the body still use original procedure IDs. -/
+private def visit (byId : Nat → Option Procedure) :
     Nat → Queue → List Procedure → Except String (List Procedure)
   | _, ⟨_, []⟩, done => .ok done
   | 0, _, _ => .error "reachable procedures exceed the program size"
   | n + 1, ⟨known, id :: rest⟩, done =>
-    match program[id]? with
+    match byId id with
     | none => .error s!"unknown procedure {id}"
-    | some f =>
-      let p := compileProcedure id f
-      visit program n (enqueue ⟨known, rest⟩ p.targets) (p :: done)
+    | some body =>
+      let p := {body with id := id}
+      visit byId n (enqueue ⟨known, rest⟩ p.targets) (p :: done)
 
 /-- Each ID is enqueued once, including recursive and mutually recursive
     procedures. Sorting restores source order for native layout. -/
-def plan (program : Program Standard.Ctx Standard.Op Standard.Cut) (entry : Nat) :
+private def fromLookup (size entry : Nat) (byId : Nat → Option Procedure) :
     Except String (List Procedure) := do
-  let table := program.toArray
-  let kept ← visit table table.size ⟨{entry}, [entry]⟩ []
+  let kept ← visit byId size ⟨{entry}, [entry]⟩ []
   return kept.mergeSort (fun a b => a.id ≤ b.id)
+
+def plan (program : Program Standard.Ctx Standard.Op Standard.Cut) (entry : Nat) :
+    Except String (List Procedure) :=
+  let table := program.toArray
+  fromLookup table.size entry fun id => table[id]?.map (compileProcedure id)
+
+/-- Re-close an existing plan after lowering with information available only
+    after the first traversal. Only reached bodies are transformed. -/
+def refine (size entry : Nat) (prepared : List Procedure) (transform : Procedure → Procedure) :
+    Except String (List Procedure) :=
+  let table : _root_.Std.HashMap Nat Procedure :=
+    prepared.foldl (fun byId p => byId.insert p.id p) {}
+  fromLookup size entry fun id => (table.get? id).map transform
 
 private def Covered (done : List Procedure) (q : Queue) (i : Nat) :=
   i ∈ done.map Procedure.id ∨ i ∈ q.todo
@@ -91,10 +108,10 @@ private theorem enqueue_spec {done : List Procedure} (known : Accounted done q) 
 private def Closed (kept : List Procedure) :=
   ∀ p ∈ kept, ∀ id ∈ p.targets, id ∈ kept.map Procedure.id
 
-private theorem visit_closed {program q done kept n}
+private theorem visit_closed {byId q done kept n}
     (known : Accounted done q)
     (expanded : ∀ p ∈ done, ∀ id ∈ p.targets, Covered done q id)
-    (finished : visit program n q done = .ok kept) :
+    (finished : visit byId n q done = .ok kept) :
     (∀ id, Covered done q id → id ∈ kept.map Procedure.id) ∧ Closed kept := by
   induction n generalizing q done with
   | zero =>
@@ -116,8 +133,8 @@ private theorem visit_closed {program q done kept n}
       simp only [visit] at finished
       split at finished
       · contradiction
-      · rename_i f lookup
-        let p := compileProcedure id f
+      · rename_i body found
+        let p := {body with id := id}
         let next : Queue := ⟨seen, rest⟩
         have pop : ∀ i, Covered done ⟨seen, id :: rest⟩ i → Covered (p :: done) next i := by
           intro i h
@@ -137,14 +154,11 @@ private theorem visit_closed {program q done kept n}
         obtain ⟨covers, closed⟩ := ih accounted scanned finished
         exact ⟨fun i h => covers i (carry i (pop i h)), closed⟩
 
-/-- Every target named by a retained call, tail or fork has a definition.
-    Which basic blocks can execute is decided by the preceding constant pass. -/
-theorem plan_closed {program entry kept} (accepted : plan program entry = .ok kept) :
-    entry ∈ kept.map Procedure.id ∧
-    ∀ p ∈ kept, ∀ id ∈ p.targets, id ∈ kept.map Procedure.id := by
-  unfold plan at accepted
-  dsimp only at accepted
-  cases done : visit program.toArray program.toArray.size ⟨{entry}, [entry]⟩ [] with
+private theorem fromLookup_closed {size entry byId kept}
+    (accepted : fromLookup size entry byId = .ok kept) :
+    entry ∈ kept.map Procedure.id ∧ Closed kept := by
+  unfold fromLookup at accepted
+  cases done : visit byId size ⟨{entry}, [entry]⟩ [] with
   | error => rw [done] at accepted; contradiction
   | ok result =>
     rw [done] at accepted
@@ -160,5 +174,19 @@ theorem plan_closed {program entry kept} (accepted : plan program entry = .ok ke
         i ∈ result.map Procedure.id := by simp only [List.mem_map, List.mem_mergeSort]
     exact ⟨(sorted _).mpr (root _ (Or.inr (by simp))),
       fun p h i ref => (sorted _).mpr (closed p (List.mem_mergeSort.mp h) i ref)⟩
+
+/-- Every target named by a retained call, tail or fork has a definition.
+    Which basic blocks can execute is decided by the preceding constant pass. -/
+theorem plan_closed {program entry kept} (accepted : plan program entry = .ok kept) :
+    entry ∈ kept.map Procedure.id ∧
+    ∀ p ∈ kept, ∀ id ∈ p.targets, id ∈ kept.map Procedure.id :=
+  fromLookup_closed accepted
+
+/-- Closure is checked against the transformed instructions returned to the renderer. -/
+theorem refine_closed {size entry prepared transform kept}
+    (accepted : refine size entry prepared transform = .ok kept) :
+    entry ∈ kept.map Procedure.id ∧
+    ∀ p ∈ kept, ∀ id ∈ p.targets, id ∈ kept.map Procedure.id :=
+  fromLookup_closed accepted
 
 end Vive.Optimize.Reach
