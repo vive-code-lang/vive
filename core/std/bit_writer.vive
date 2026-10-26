@@ -1,0 +1,87 @@
+import storage
+
+# Check the whole field before touching either its cursor or its bytes.
+private proc bits_output_fits in dst:mutbytes pos:word length:word ok = err =
+  locals n:word last:word at:word
+  bytes.len n dst
+  eq length 0 -> empty field
+empty:
+  shr at pos 3
+  lt at n -> done end_of_view
+end_of_view:
+  eq at n else failed
+  and at pos 7
+  eq at 0 -> done failed
+field:
+  sub last 0xffffffffffffffff length
+  le pos last else failed
+  add last pos length
+  sub last last 1
+  shr at last 3
+  lt at n -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# Write the low width bits, most significant bit first. Preserve adjacent bits.
+proc bits_write in dst:mutbytes pos:word width:word value:word ok = err =
+  locals left:word at:word used:word take:word shift:word mask:word octet:word old:word
+  le width 64 else failed
+  call bits_output_fits dst pos width else failed
+  set left width
+next:
+  eq left 0 -> done segment
+segment:
+  shr at pos 3
+  and used pos 7
+  sub take 8 used
+  select.lt take left take left take
+  sub left left take
+  shr octet value left
+  shl mask 1 take
+  sub mask mask 1
+  and octet octet mask
+  eq take 8 -> store merge
+merge:
+  sub shift 8 used
+  sub shift shift take
+  shl mask mask shift
+  xor mask mask 255
+  bytes.load old dst at else failed
+  and old old mask
+  shl octet octet shift
+  xor octet octet old
+store:
+  bytes.store dst at octet else failed
+  add pos pos take
+  jump next
+done:
+  return ok
+failed:
+  return err
+end
+
+# Emit zeroes followed by one. The preflight covers both the prefix and marker.
+proc bits_write_unary in dst:mutbytes pos:word zeroes:word ok = err =
+  locals width:word n:word value:word
+  lt zeroes 0xffffffffffffffff else failed
+  add n zeroes 1
+  call bits_output_fits dst pos n else failed
+  set value 0
+long:
+  le n 64 -> last block
+block:
+  set width 64
+  call bits_write dst pos width value else failed
+  sub n n 64
+  jump long
+last:
+  set value 1
+  call bits_write dst pos n value -> done failed
+done:
+  return ok
+failed:
+  return err
+end

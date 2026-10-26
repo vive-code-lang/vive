@@ -1,0 +1,279 @@
+import ../../core/std/bit_writer.vive
+
+# Modes select the left/mono sample, right sample or signed 17-bit left-minus-right.
+private proc enc_sample in src:bytes at:word mode:word value?:word ok = value err =
+  locals right:word ix:word
+  eq mode 1 -> from_right left
+from_right:
+  add ix at 2
+  bytes.read value src ix u16le else failed
+  sext value value 16
+  return ok
+left:
+  bytes.read value src at u16le else failed
+  sext value value 16
+  eq mode 0 -> done side
+side:
+  add ix at 2
+  bytes.read right src ix u16le else undo
+  sext right right 16
+  sub value value right
+done:
+  return ok
+undo:
+  drop value
+failed:
+  return err
+end
+
+private proc enc_fold in value:word ok = err =
+  locals sign:word
+  sar sign value 63 64
+  shl value value 1
+  xor value value sign
+  return ok
+end
+
+# Unsigned Rice totals for the five fixed predictors. Differences of order k
+# enter the sum only once k warm-up samples have been observed.
+private proc enc_sums in src:bytes stride:word mode:word n:word s0?:word s1?:word s2?:word s3?:word s4?:word ok = s0 s1 s2 s3 s4 err =
+  locals i:word at:word h0:word h1:word h2:word h3:word x:word a:word b:word c:word d:word
+  locals z0:word z1:word z2:word z3:word z4:word
+  set i 0
+  set at 0
+  set h0 0
+  set h1 0
+  set h2 0
+  set h3 0
+  set z0 0
+  set z1 0
+  set z2 0
+  set z3 0
+  set z4 0
+sample:
+  call enc_sample src at mode x else failed
+  sub a x h0
+  sub b a h1
+  sub c b h2
+  sub d c h3
+  set h0 x
+  set h1 a
+  set h2 b
+  set h3 c
+  call enc_fold x else failed
+  add z0 z0 x
+  drop x
+  lt i 1 -> advance first
+first:
+  call enc_fold a else failed
+  add z1 z1 a
+  lt i 2 -> advance second
+second:
+  call enc_fold b else failed
+  add z2 z2 b
+  lt i 3 -> advance third
+third:
+  call enc_fold c else failed
+  add z3 z3 c
+  lt i 4 -> advance fourth
+fourth:
+  call enc_fold d else failed
+  add z4 z4 d
+advance:
+  add at at stride
+  add i i 1
+  lt i n -> sample done
+done:
+  set s0 z0
+  set s1 z1
+  set s2 z2
+  set s3 z3
+  set s4 z4
+  return ok
+failed:
+  return err
+end
+
+# Sum(folded) >> k bounds Sum(folded >> k) from above. Select an inexpensive
+# order and parameter with this bound, then measure the exact selected partition.
+private proc enc_consider in n:word width:word order:word total:word best:word kind:word rice:word ok = err =
+  locals count:word fixed:word param:word cost:word extra:word
+  lt order n -> begin done
+begin:
+  sub count n order
+  mul fixed order width
+  add fixed fixed 18
+  set param 0
+next:
+  add cost param 1
+  mul cost cost count
+  add cost cost fixed
+  shr extra total param
+  add cost cost extra
+  lt cost best -> choose more
+choose:
+  set best cost
+  add kind order 8
+  set rice param
+more:
+  add param param 1
+  le param 14 -> next done
+done:
+  return ok
+end
+
+# Compute the selected finite difference while advancing all four histories.
+private proc enc_next in x:word order:word h0:word h1:word h2:word h3:word z?:word ok = z err =
+  locals a:word b:word c:word d:word
+  sub a x h0
+  sub b a h1
+  sub c b h2
+  sub d c h3
+  set h0 x
+  set h1 a
+  set h2 b
+  set h3 c
+  select.eq z order 0 x a
+  select.eq z order 2 b z
+  select.eq z order 3 c z
+  select.eq z order 4 d z
+  call enc_fold z -> done impossible
+done:
+  return ok
+impossible:
+  drop z
+  return err
+end
+
+private proc enc_exact in src:bytes stride:word mode:word n:word width:word order:word rice:word bits?:word ok = bits err =
+  locals i:word at:word h0:word h1:word h2:word h3:word x:word z:word cost:word payload:word
+  sub cost n order
+  add payload rice 1
+  mul cost cost payload
+  mul payload order width
+  add cost cost payload
+  add cost cost 18
+  set h0 0
+  set h1 0
+  set h2 0
+  set h3 0
+  set i 0
+  set at 0
+sample:
+  call enc_sample src at mode x else failed
+  call enc_next x order h0 h1 h2 h3 z else failed
+  drop x
+  lt i order -> advance count
+count:
+  shr z z rice
+  add cost cost z
+advance:
+  drop z
+  add at at stride
+  add i i 1
+  lt i n -> sample done
+done:
+  set bits cost
+  return ok
+failed:
+  return err
+end
+
+# kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
+proc flac_encode_plan in src:bytes stride:word mode:word n:word width:word kind?:word rice?:word bits?:word ok = kind rice bits err =
+  locals s0:word s1:word s2:word s3:word s4:word best:word choice:word k:word order:word exact:word
+  call enc_sums src stride mode n s0 s1 s2 s3 s4 else failed
+  eq s1 0 -> constant predictive
+constant:
+  set kind 0
+  set rice 0
+  add bits width 8
+  return ok
+predictive:
+  mul best n width
+  add best best 8
+  set choice 1
+  set k 0
+  set order 0
+  call enc_consider n width order s0 best choice k else failed
+  set order 1
+  call enc_consider n width order s1 best choice k else failed
+  set order 2
+  call enc_consider n width order s2 best choice k else failed
+  set order 3
+  call enc_consider n width order s3 best choice k else failed
+  set order 4
+  call enc_consider n width order s4 best choice k else failed
+  eq choice 1 -> verbatim fixed
+verbatim:
+  set exact best
+  jump done
+fixed:
+  sub order choice 8
+  call enc_exact src stride mode n width order k exact else failed
+done:
+  set kind choice
+  set rice k
+  set bits exact
+  return ok
+failed:
+  return err
+end
+
+proc flac_encode_subframe in src:bytes dst:mutbytes pos:word stride:word mode:word n:word width:word kind:word rice:word ok = err =
+  locals field:word header:word i:word at:word order:word x:word z:word h0:word h1:word h2:word h3:word q:word
+  shl header kind 1
+  set field 8
+  call bits_write dst pos field header else failed
+  set i 0
+  set at 0
+  eq kind 0 -> constant check_verbatim
+constant:
+  call enc_sample src at mode x else failed
+  call bits_write dst pos width x -> done failed
+check_verbatim:
+  eq kind 1 -> literal fixed
+literal:
+  call enc_sample src at mode x else failed
+  call bits_write dst pos width x else failed
+  drop x
+  add i i 1
+  add at at stride
+  lt i n -> literal done
+fixed:
+  sub order kind 8
+  set h0 0
+  set h1 0
+  set h2 0
+  set h3 0
+warmup:
+  lt i order -> warm rice_header
+warm:
+  call enc_sample src at mode x else failed
+  call enc_next x order h0 h1 h2 h3 z else failed
+  call bits_write dst pos width x else failed
+  drop x
+  drop z
+  add i i 1
+  add at at stride
+  jump warmup
+rice_header:
+  # Method 0, partition order 0, four-bit Rice parameter.
+  set field 10
+  call bits_write dst pos field rice else failed
+residual:
+  call enc_sample src at mode x else failed
+  call enc_next x order h0 h1 h2 h3 z else failed
+  drop x
+  shr q z rice
+  call bits_write_unary dst pos q else failed
+  call bits_write dst pos rice z else failed
+  drop z
+  add i i 1
+  add at at stride
+  lt i n -> residual done
+done:
+  return ok
+failed:
+  return err
+end

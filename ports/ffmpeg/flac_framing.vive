@@ -143,7 +143,7 @@ failed:
 end
 
 
-private proc flac_crc8 in src:bytes start:word stop:word out?:word ok = out err =
+proc flac_crc8 in src:bytes start:word stop:word out?:word ok = out err =
   locals p:word acc:word octet:word n:word
   bytes.len n src
   le start stop else failed
