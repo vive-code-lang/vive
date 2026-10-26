@@ -1099,7 +1099,11 @@ advance:
   add lo lo 1
   jump linear
 child:
+  # A reused leaf can retain inactive links. Its first child is the leaf marker.
   add at node 10
+  ref.load node nodes at else missing
+  eq node 0 -> missing branch
+branch:
   add at at lo
   ref.load node nodes at else missing
   eq node 0 -> missing scan
