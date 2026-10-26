@@ -219,10 +219,13 @@ def imports(build):
                   if s.startswith("vive_"))
 
 
-def changed_scalars(build, core, tmp, canonical):
+def changed_scalars(build, core, tmp, canonical, source=HERE / "linear.vive"):
     # Relink the identical AVCodec object; change only the checked sample source.
     src = tmp / "marker.vive"
-    src.write_text((HERE / "linear.vive").read_text().replace(
+    # The alternate file lives in scratch. Keep its relative source imports resolving to the same modules.
+    text = re.sub(r"(?m)^(\s*import\s+)([^\s#]+\.vive)",
+                  lambda m: m[1] + os.path.relpath((source.parent / m[2]).resolve(), tmp.resolve()), source.read_text())
+    src.write_text(text.replace(
         "  xor sample sample bias\n", "  xor sample sample bias\n  xor sample sample 1\n"))
     lib = tmp / "marker"
     builder.library(lib, core / ".lake/build/bin/nativeC", os.environ.get("CC", "cc"), core / "runtime", src)
