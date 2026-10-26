@@ -1,0 +1,124 @@
+--- a/crates/query/src/plan/mutation/upsert.rs
++++ b/crates/query/src/plan/mutation/upsert.rs
+@@ -151,6 +151,7 @@
+     doc_ids: Option<Vec<String>>,
+     /// Input for creating new document (Go's 'create' argument)
+     create_input: Option<UpsertInput>,
++    create_return_filter: Option<crate::mapper::Filter>,
+     /// Input for updating existing document (Go's 'update' argument)
+     update_input: Option<UpsertInput>,
+     /// Single input to apply to all doc_ids (same fields for create and update)
+@@ -187,6 +188,7 @@
+             inputs: Vec::new(),
+             doc_ids: None,
+             create_input: None,
++            create_return_filter: None,
+             update_input: None,
+             single_input: None,
+             prepared_writes: None,
+@@ -222,6 +224,12 @@
+     /// Set the pre-computed request time for UTC_NOW resolution.
+     pub fn with_request_time(mut self, request_time: DateTime<FixedOffset>) -> Self {
+         self.request_time = Some(request_time);
++        self
++    }
++
++    /// The original filter selects output from a newly created document.
++    pub(crate) fn with_create_return_filter(mut self, filter: Option<crate::mapper::Filter>) -> Self {
++        self.create_return_filter = filter;
+         self
+     }
+ 
+@@ -411,7 +419,10 @@
+             .create_as(&self.context, &self.collection_name, doc)
+             .await?;
+ 
+-        let plan_doc = self.result_to_doc(&result.document)?;
++        let mut plan_doc = self.result_to_doc(&result.document)?;
++        if let (Some(filter), Some(collection)) = (&self.create_return_filter, &self.collection) {
++            plan_doc.hidden = !crate::document::matches_document_filter(&result.document, collection, filter)?;
++        }
+         self.upserted_docs.push(plan_doc);
+         self.actions.push(UpsertAction::Created);
+ 
+--- a/crates/query/src/runner/mutation.rs
++++ b/crates/query/src/runner/mutation.rs
+@@ -899,6 +899,7 @@
+                         .with_context(context.clone())
+                         .with_collection(collection.clone())
+                         .with_request_time(request_time)
++                        .with_create_return_filter(mutation.filter.clone())
+                         .with_prepared_writes(prepared.cloned());
+ 
+                 // Set create_input (from Go's 'add' argument)
+@@ -952,6 +953,7 @@
+             e
+         };
+ 
++        let mut hidden_upserts = Vec::new();
+         let plan_execution_start = Instant::now();
+         let outcome = async {
+             plan.init().await.map_err(map_doc_not_found)?;
+@@ -964,6 +966,9 @@
+                 let doc = plan.value();
+                 if let Some(doc_id) = doc.doc_id() {
+                     result_doc_ids.push(doc_id.to_string());
++                }
++                if mutation.mutation_type == MutationType::Upsert && doc.hidden {
++                    hidden_upserts.push(results.len());
+                 }
+                 let json = self.doc_to_json(doc, &mapping)?;
+                 results.push(json);
+@@ -1160,6 +1165,11 @@
+             }
+         }
+ 
++        // Keep written documents available to prepared-ID binding and ACP registration above.
++        for index in hidden_upserts.into_iter().rev() {
++            results.remove(index);
++        }
++
+         // Enrich results with _version data if requested.
+         // _version is a nested select (Requestable::Select) that returns commit history.
+         // This must happen after ACP blocks which also need _docID.
+--- a/crates/db/tests/write/kms_authorization.rs
++++ b/crates/db/tests/write/kms_authorization.rs
+@@ -61,7 +61,7 @@
+             upsert_Protected(filter: {left: {_eq: "match"}}, add: {left: "created"}, update: {right: "updated"}, encryptFields: [right]) { left right }
+         }"#,
+         );
+-        request.identity = Some(alice);
++        request.identity = Some(alice.clone());
+         let prepared = runner.prepare_request(&request).await.unwrap();
+         let result = runner.execute_prepared(request, prepared).await;
+         assert!(!result.has_errors(), "{:?}", result.errors);
+@@ -69,7 +69,12 @@
+         if has_visible_match {
+             assert_eq!(data["upsert_Protected"][0]["right"], "updated");
+         } else {
+-            assert_eq!(data["upsert_Protected"][0]["left"], "created");
++            assert_eq!(data["upsert_Protected"], serde_json::json!([]));
++            let mut read = QueryRequest::new("{ Protected { left } }");
++            read.identity = Some(alice);
++            let visible = runner.execute(read).await;
++            assert!(!visible.has_errors(), "{:?}", visible.errors);
++            assert_eq!(visible.data.unwrap()["Protected"], serde_json::json!([{"left": "created"}]));
+         }
+     }
+ })
+--- a/crates/db/tests/write/kms_request.rs
++++ b/crates/db/tests/write/kms_request.rs
+@@ -251,8 +251,11 @@
+     assert!(!response.has_errors(), "{:?}", response.errors);
+     let data = response.data.unwrap();
+     assert_eq!(data["second"][0]["right"], "two");
+-    assert_eq!(data["fourth"][0]["left"], "replacement");
+-    assert_eq!(fixture.kms.0.load(Ordering::SeqCst), 2);
++    assert_eq!(data["fourth"], serde_json::json!([]));
++    assert_eq!(fixture.kms.0.load(Ordering::SeqCst), 2);
++    let read = runner.execute(QueryRequest::new("{ Secrets { left } }")).await;
++    assert!(!read.has_errors(), "{:?}", read.errors);
++    assert_eq!(read.data.unwrap()["Secrets"], serde_json::json!([{"left": "replacement"}]));
+ })
+     .unwrap()
+ }

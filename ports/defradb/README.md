@@ -71,6 +71,14 @@ python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/s
 
 Add `--go-create-status` to return HTTP 400 when a named-collection REST create encounters a deleted document with the same ID. Pinned Rust returns 500 for this error. Both Go pins return 400 and preserve the tombstone. A duplicate live document returns 409 in all three products.
 
+Add `--go-upsert` to record every supplied update field in the matched document’s history. An empty update records a composite commit. If the filter matches nothing, the upsert creates the document and returns it only when the new values match the filter. An update to an existing match still returns that document if its new values fall outside the filter.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --go-upsert
+(cd /path/to/new/defradb-upsert && cargo build --locked --profile super-dev -p cli --bin defra)
+python3 ports/defradb/tests/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
+```
+
 Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
 
 ```sh
