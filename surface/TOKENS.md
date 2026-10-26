@@ -1,17 +1,27 @@
 # Surface token-efficiency target
 
-Owner requirement: Surface should be **roughly twice as token-efficient as equivalent direct Core authoring**, while preserving guarantees and useful execution performance. Treat about half the tokens as an acceptance target, not an achieved result. A Surface compiler and the authoring study are not implemented yet.
+Owner requirement: Surface must target **at least 2x token efficiency versus equivalent direct Core authoring**, while preserving guarantees and useful execution performance. This is the minimum acceptance gate, not a stopping point: continue reducing total agent work beyond it. No achieved ratio or universal per-task saving is claimed. A Surface compiler and the authoring study are not implemented yet.
 
 ## Two measurements, both required
 
-For the same independently specified task, define efficiency as `Core tokens / Surface tokens`. A ratio near 2 means the Surface treatment uses roughly half the tokens. Publish both of these measurements; success on one does not establish the other:
+For the same independently specified task, define efficiency as `Core tokens / Surface tokens`. A ratio of 2 means the Surface treatment uses half the tokens; larger ratios are better. Publish both of these measurements; success on one does not establish the other:
 
 | Metric | What is counted | Target |
 | --- | --- | --- |
-| Matched source | Canonical agent-authored source and task-specific declarations/adapters needed for the same behavior | Median Surface/Core token ratio at most 0.50 across a preregistered corpus; report every task and family |
-| Complete agent task | Input/context retrieval, teaching/schema material, generated source, tool envelopes/results, diagnostics, repairs and regression iterations | Target median ratio at most 0.50 on tasks reaching the same independent acceptance criteria, with all failed attempts reported |
+| Matched source | Canonical agent-authored source and task-specific declarations/adapters needed for the same behavior | Minimum gate: median Surface/Core token ratio at most 0.50 across a preregistered corpus; report every task and family |
+| Complete agent task | Input/context retrieval, teaching/schema material, generated source, tool envelopes/results, diagnostics, repairs and regression iterations | Minimum gate: median ratio at most 0.50 on tasks reaching the same independent acceptance criteria, plus failure-inclusive accounting below |
 
 This adds a Core comparison. It does not replace the existing requirement to compare successful whole tasks with suitable established-language baselines. REQ-002's provisional 0.80 hurdle against those baselines remains a separate measure. No result against Core establishes a 2x advantage over Rust, C++, Python or Mojo.
+
+## Going beyond the minimum
+
+A 2x result opens the next optimization cycle; it does not complete the product objective. Keep lowering source, retrieved context, tool output and repair cost while preserving success, safety, compilation and execution guardrails. Report the observed frontier rather than inventing a universal 3x, 5x or 10x forecast before measurements. The floor applies to preregistered aggregate acceptance; report family regressions and tails explicitly rather than suggesting every individual task saves half.
+
+Measure the sources of improvement separately: inferred local declarations and custody, checked cleanup/task lowering, compact closed API summaries, precise diagnostics, reusable typed libraries and revision-checked semantic edits. Run ablations before crediting a mechanism. Do not multiply isolated gains as if they were independent.
+
+For whole tasks, also publish `sum(tokens for all attempts) / accepted tasks` for each treatment, counting failures and timeouts at their actual consumed budgets. Zero accepted tasks is a failed treatment, never zero cost. Its Surface/Core ratio must also be at most 0.50 for the minimum gate, alongside the preregistered success/non-inferiority criteria. Retain per-task paired results and raw totals so different success sets cannot conceal regressions.
+
+The existing 0.80 established-language hurdle is an initial research screen, not the definition of worldwide leadership. Claims against Rust, C++, Python or Mojo require their own strong, idiomatic, tool-assisted controls, task-family coverage and repeated measurements. A Core-only win cannot establish those claims.
 
 ## Fair Core baseline
 
