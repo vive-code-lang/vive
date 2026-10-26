@@ -9,7 +9,8 @@ sys.path.insert(0, str(HERE.parent / "upstream"))
 from avclient import client_link
 
 ENTRIES = ("mkv_header", "mkv_tags", "mkv_duration_tag", "mkv_clock", "mkv_duration_hint", "mkv_cluster", "mkv_block_prefix",
-           "mkv_segment_patch", "mkv_duration_patch", "mkv_drain", "mkv_finish")
+           "mkv_segment_patch", "mkv_duration_patch", "mkv_cue_point", "mkv_cues_prefix",
+           "mkv_seekhead", "mkv_drain", "mkv_finish")
 
 
 def main():

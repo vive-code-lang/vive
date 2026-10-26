@@ -16,10 +16,16 @@ extern bool vive_mkv_clock(uint64_t *);
 extern bool vive_mkv_duration_hint(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 extern bool vive_mkv_header(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
-                            uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+                            uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *,
+                            uint64_t *, uint64_t *, uint64_t *);
 extern bool vive_mkv_tags(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
                           const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
 extern bool vive_mkv_duration_tag(uint8_t *, size_t, uint64_t, uint64_t *);
+extern bool vive_mkv_cue_point(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                               uint64_t, uint64_t, uint64_t *);
+extern bool vive_mkv_cues_prefix(uint8_t *, size_t, uint64_t, uint64_t *);
+extern bool vive_mkv_seekhead(uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
+                              uint64_t, uint64_t, uint64_t *);
 extern bool vive_mkv_cluster(uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *);
 extern bool vive_mkv_block_prefix(uint8_t *, size_t, const uint64_t *, size_t,
                                   uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
@@ -38,10 +44,18 @@ struct Queue {
     uint64_t duration_pos, end;
 };
 
+struct CueChunk {
+    struct CueChunk *next;
+    size_t used;
+    uint8_t bytes[4096];
+};
+
 struct Sink {
     AVIOContext *io;
     struct Queue streams[2];
     uint64_t segment, duration, base, cluster_size_pos, cluster_bytes, end;
+    uint64_t seekhead, info, tracks, tags, cues, cluster_start, cue_bytes;
+    struct CueChunk *first_cue, *last_cue;
     bool active, seekable, claimed, finished;
     int error;
 };
@@ -138,6 +152,7 @@ static int write_tags(AVFormatContext *out, struct Sink *s)
     int rc = !encoded ? AVERROR_INVALIDDATA : !write_bytes(s, staging, count) ? s->error : 0;
     av_free(staging);
     if (rc == 0 && s->seekable) {
+        s->tags = (uint64_t)start;
         s->streams[0].duration_pos = (uint64_t)start + video_pos;
         s->streams[1].duration_pos = (uint64_t)start + audio_pos;
     }
@@ -170,7 +185,8 @@ int vive_mkv_sink_open(AVFormatContext *out)
     bool ok = vive_mkv_header(staging, capacity, uid, sizeof(uid), par->extradata,
                               par->extradata_size, par->width, par->height,
                               v->avg_frame_rate.num, v->avg_frame_rate.den, known, ticks,
-                              s->seekable, 0, &written, &s->segment, &s->duration);
+                              s->seekable, 0, &written, &s->segment, &s->duration,
+                              &s->seekhead, &s->info, &s->tracks);
     rc = !ok ? AVERROR_INVALIDDATA : !write_bytes(s, staging, written) ? s->error : 0;
     av_free(staging);
     return rc < 0 ? rc : write_tags(out, s);
@@ -231,21 +247,27 @@ bool vive_mkv_io_cluster(uint64_t job, uint64_t base)
     if (start < 0) { s->error = (int)start; return false; }
     if (!vive_mkv_cluster(prefix, sizeof(prefix), base, &count, &size_at) ||
         !write_bytes(s, prefix, count)) return false;
+    s->cluster_start = (uint64_t)start;
     s->cluster_size_pos = (uint64_t)start + size_at;
     s->base = base; s->cluster_bytes = count; s->active = true;
     return true;
 }
 
 bool vive_mkv_io_block(uint64_t job, uint64_t handle, uint64_t track, uint64_t pts,
-              uint64_t base, uint64_t key, uint64_t size)
+              uint64_t base, uint64_t key, uint64_t size, uint64_t *block_at)
 {
     struct Sink *s = (struct Sink *)(uintptr_t)job;
     struct Queued *n = (struct Queued *)(uintptr_t)handle;
     uint8_t prefix[32];
     uint64_t count;
-    bool ok = vive_mkv_block_prefix(prefix, sizeof(prefix), &size, 1, track, pts, base, key, 0, &count) &&
+    int64_t pos = avio_tell(s->io);
+    if (pos < 0) s->error = (int)pos;
+    bool ok = pos >= 0 && vive_mkv_block_prefix(prefix, sizeof(prefix), &size, 1, track, pts, base, key, 0, &count) &&
               write_bytes(s, prefix, count) && write_bytes(s, n->packet.data, n->packet.size);
-    if (ok) s->cluster_bytes += count + size;
+    if (ok) {
+        s->cluster_bytes += count + size;
+        *block_at = (uint64_t)pos;
+    }
     vive_mkv_io_drop(handle);
     return ok;
 }
@@ -303,6 +325,70 @@ bool vive_mkv_io_track_duration(uint64_t job, uint64_t track)
            vive_mkv_io_position(job, q->duration_pos) && write_bytes(s, bytes, used);
 }
 
+bool vive_mkv_io_append_cue(uint64_t job, uint64_t track, uint64_t pts, uint64_t block_at)
+{
+    struct Sink *s = (struct Sink *)(uintptr_t)job;
+    uint8_t bytes[64];
+    uint64_t count;
+    if (!vive_mkv_cue_point(bytes, sizeof(bytes), track, pts, s->segment, s->cluster_start,
+                            s->cluster_size_pos, block_at, &count)) return false;
+    struct CueChunk *chunk = s->last_cue;
+    if (!chunk || count > sizeof(chunk->bytes) - chunk->used) {
+        struct CueChunk *next = av_malloc(sizeof(*next));
+        if (!next) { s->error = AVERROR(ENOMEM); return false; }
+        next->next = NULL;
+        next->used = 0;
+        if (chunk) chunk->next = next;
+        else s->first_cue = next;
+        s->last_cue = chunk = next;
+    }
+    memcpy(chunk->bytes + chunk->used, bytes, count);
+    chunk->used += count;
+    s->cue_bytes += count;
+    return true;
+}
+
+bool vive_mkv_io_cue_size(uint64_t job, uint64_t *size)
+{
+    struct Sink *s = (struct Sink *)(uintptr_t)job;
+    *size = s->cue_bytes;
+    return true;
+}
+
+bool vive_mkv_io_write_cues(uint64_t job, uint64_t size)
+{
+    struct Sink *s = (struct Sink *)(uintptr_t)job;
+    uint8_t prefix[12];
+    uint64_t count;
+    int64_t pos = avio_tell(s->io);
+    if (pos < 0) { s->error = (int)pos; return false; }
+    if (!vive_mkv_cues_prefix(prefix, sizeof(prefix), size, &count) ||
+        !write_bytes(s, prefix, count)) return false;
+    for (struct CueChunk *chunk = s->first_cue; chunk; chunk = chunk->next)
+        if (!write_bytes(s, chunk->bytes, chunk->used)) return false;
+    s->cues = (uint64_t)pos;
+    return true;
+}
+
+bool vive_mkv_io_tell(uint64_t job, uint64_t *end)
+{
+    struct Sink *s = (struct Sink *)(uintptr_t)job;
+    int64_t pos = avio_tell(s->io);
+    if (pos < 0) { s->error = (int)pos; return false; }
+    *end = (uint64_t)pos;
+    return true;
+}
+
+bool vive_mkv_io_seekhead(uint64_t job)
+{
+    struct Sink *s = (struct Sink *)(uintptr_t)job;
+    uint8_t bytes[128];
+    uint64_t count;
+    return vive_mkv_seekhead(bytes, sizeof(bytes), s->segment, s->info, s->tracks,
+                            s->tags, s->cues, &count) && vive_mkv_io_position(job, s->seekhead) &&
+           write_bytes(s, bytes, count);
+}
+
 int vive_mkv_sink_packet(AVFormatContext *out, AVPacket *packet)
 {
     struct Sink *s = out->opaque;
@@ -339,6 +425,11 @@ void vive_mkv_sink_close(AVFormatContext *out)
             vive_mkv_io_drop((uintptr_t)n);
             n = next;
         }
+    }
+    while (s->first_cue) {
+        struct CueChunk *next = s->first_cue->next;
+        av_free(s->first_cue);
+        s->first_cue = next;
     }
     av_freep(&out->opaque);
 }

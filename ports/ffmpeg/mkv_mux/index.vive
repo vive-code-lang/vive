@@ -1,0 +1,96 @@
+import ebml.vive
+
+# All Segment Positions start just after the Segment size VINT. The writer
+# reserves eight size bytes for both the Segment and seekable Clusters.
+private proc mkv_position in size_at:word target:word pos:word ok = err =
+  le size_at target ?
+  sub pos target size_at
+  le 8 pos ?
+  sub pos pos 8
+  return ok
+end
+
+proc mkv_cue_point in dst:mutbytes track:word ticks:word segment_size:word cluster_start:word cluster_size:word block_start:word written?:word ok = written err =
+  locals cursor:word id:word point:word positions:word width:word cluster:word relative:word
+  lt 0 track ?
+  le ticks 0x7fffffffffffffff ?
+  set cluster 0
+  set relative 0
+  call mkv_position segment_size cluster_start cluster ?
+  le cluster_start cluster_size ?
+  call mkv_position cluster_size block_start relative ?
+  set cursor 0
+  set id 0xbb                # CuePoint
+  set width 1
+  set point 0
+  call ebml_begin dst cursor id width point ?
+  set id 0xb3                # CueTime
+  call ebml_put_uint dst cursor id ticks ?
+  set id 0xb7                # CueTrackPositions
+  set positions 0
+  call ebml_begin dst cursor id width positions ?
+  set id 0xf7                # CueTrack
+  call ebml_put_uint dst cursor id track ?
+  set id 0xf1                # CueClusterPosition
+  call ebml_put_uint dst cursor id cluster ?
+  set id 0xf0                # CueRelativePosition
+  call ebml_put_uint dst cursor id relative ?
+  call ebml_end dst cursor width positions ?
+  call ebml_end dst cursor width point ?
+  set written cursor
+  return ok
+end
+
+proc mkv_cues_prefix in dst:mutbytes size:word written?:word ok = written err =
+  locals id:word cursor:word
+  lt 0 size ?
+  set cursor 0
+  set id 0x1c53bb6b          # Cues
+  call ebml_put_header dst cursor id size ?
+  set written cursor
+  return ok
+end
+
+private proc mkv_seek_entry in dst:mutbytes cursor:word target_id:word segment_size:word target_at:word ok = err =
+  locals id:word mark:word width:word pos:word n:word
+  set pos 0
+  call mkv_position segment_size target_at pos ?
+  set id 0x4dbb              # Seek
+  set width 1
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x53ab              # SeekID contains the four raw ID bytes
+  set n 4
+  call ebml_put_header dst cursor id n ?
+  call ebml_put_id dst cursor target_id ?
+  set id 0x53ac              # SeekPosition
+  call ebml_put_uint dst cursor id pos ?
+  call ebml_end dst cursor width mark ?
+  return ok
+end
+
+proc mkv_seekhead in dst:mutbytes segment_size:word info:word tracks:word tags:word cues:word written?:word ok = written err =
+  locals id:word cursor:word width:word mark:word left:word
+  set cursor 0
+  set id 0x114d9b74          # SeekHead
+  set width 1
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x1549a966
+  call mkv_seek_entry dst cursor id segment_size info ?
+  set id 0x1654ae6b
+  call mkv_seek_entry dst cursor id segment_size tracks ?
+  set id 0x1254c367
+  call mkv_seek_entry dst cursor id segment_size tags ?
+  eq cues 0 -> close index
+index:
+  set id 0x1c53bb6b
+  call mkv_seek_entry dst cursor id segment_size cues ?
+close:
+  call ebml_end dst cursor width mark ?
+  le cursor 126 ?
+  sub left 128 cursor
+  call ebml_put_void dst cursor left ?
+  set written cursor
+  return ok
+end

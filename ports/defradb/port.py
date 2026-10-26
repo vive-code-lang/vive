@@ -197,6 +197,8 @@ def main() -> None:
                         help="clear the target collection's materialized view cache on whole-collection truncate")
     parser.add_argument("--go-create-status", action="store_true",
                         help="return HTTP 400 when a REST create matches a deleted document")
+    parser.add_argument("--go-upsert", action="store_true",
+                        help="record supplied upsert fields and filter the result of a zero-match create")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     parser.add_argument("--guard-ffi-delete", action="store_true",
@@ -232,6 +234,9 @@ def main() -> None:
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
     if args.go_create_status:
         subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
+    if args.go_upsert:
+        subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch"],
+                       cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:

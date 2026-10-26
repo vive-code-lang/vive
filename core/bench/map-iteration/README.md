@@ -24,3 +24,5 @@ python3 bench/map-iteration/measure.py --out /tmp/map-iteration \
   --previous-core /path/to/previous/core --previous-revision <previous-commit> \
   --source-revision <client-commit> --cpu <reserved-cpu>
 ```
+
+[Full-lifecycle timings](RESULTS.md)

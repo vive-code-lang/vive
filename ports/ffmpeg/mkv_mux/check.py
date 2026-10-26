@@ -186,16 +186,17 @@ def scheduling(library):
 
 
 def stock_laces(library, prefix, stock, work):
-    header = entry(library,"mkv_header",[BYTES,SIZE,BYTES,SIZE,BYTES,SIZE,*([WORD]*8),WORDS,WORDS,WORDS])
+    header = entry(library,"mkv_header",[BYTES,SIZE,BYTES,SIZE,BYTES,SIZE,*([WORD]*8),*([WORDS]*6)])
     cluster = entry(library,"mkv_cluster",[BYTES,SIZE,WORD,WORDS,WORDS])
     dst=(C.c_uint8*2048)(); written, segment, duration=WORD(),WORD(),WORD()
-    size_at = WORD()
+    size_at, seek, info, tracks = WORD(), WORD(), WORD(), WORD()
+    outputs = [C.byref(value) for value in (written, segment, duration, seek, info, tracks)]
     for bad_uid in (bytes(15), bytes(16)):
         uid = (C.c_uint8 * len(bad_uid)).from_buffer_copy(bad_uid)
         assert not header(dst,len(dst),uid,len(uid),None,0,16,16,25,1,0,0,0,1,
-                          C.byref(written),C.byref(segment),C.byref(duration))
+                          *outputs)
     assert header(dst,len(dst),None,0,None,0,16,16,25,1,0,0,0,1,
-                  C.byref(written),C.byref(segment),C.byref(duration))
+                  *outputs)
     initial=bytes(dst[:written.value])
     assert cluster(dst,len(dst),0,C.byref(written),C.byref(size_at))
     assert bytes(dst[size_at.value:size_at.value+8]) == b"\x01"+b"\xff"*7

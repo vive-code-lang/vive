@@ -6,7 +6,9 @@ The wire code writes the EBML document, Segment Info, both Tracks, codec-private
 
 `MkvQueuedPacket` holds both the native packet and the exact `MkvWriter` that dequeued it. Emission and discard are the two ways to get that writer back. The C adapter issues a one-use ticket for the synchronous call, keeps it on the calling thread and retires the writer on either exit from finalization. It moves packet references into per-stream queues and copies the original compressed bytes to AVIO. The checker requires an explicit grant to call the module's foreign primitives. Their native pointer and disposal behavior belongs to the trusted adapter. [Checked session](session.vive) · [Native transport](adapter.c) · [Interpreter proof for packing and unpacking a writer and packet](../../../core/design/protocol-obligations/PacketReceipt.lean)
 
-The live command writes each packet as a separate SimpleBlock. The block encoder also supports Xiph, fixed and EBML lacing for 2–256 frames. The current command profile uses one video track and one mono 48 kHz little-endian PCM track. Cue indexes, SeekHead, arbitrary metadata and additional codec tracks are separate parts of the FFmpeg port.
+The live command writes each packet as a separate SimpleBlock. The block encoder also supports Xiph, fixed and EBML lacing for 2–256 frames. The current command profile uses one video track and one mono 48 kHz little-endian PCM track. General metadata, CRCs and additional codec tracks are separate parts of the FFmpeg port.
+
+Seekable output starts the Segment with a SeekHead. Every nonnegative video keyframe contributes a CuePoint with both its Cluster position in the Segment and its Block position in that Cluster. At finalization the writer emits the Cues after the last Cluster, fills the SeekHead and restores the end position. The native adapter holds encoded CuePoints in 4 KiB chunks until finalization. A pipe never allocates a cue chunk. [Index encoding](index.vive) · [Physical byte offsets and stock seeks](check_index.py) · [Index observations](index-results.json)
 
 Track encoder names are preserved in both output modes. Seekable output reserves one per-track Duration tag and fills it from that track's last packet end. A pipe publishes the available encoder tags with no speculative track duration. The global encoder tag defaults to `Vive`. The checked formatter uses integer milliseconds throughout, supports hours beyond 99 and writes nine fractional decimal places. [Tag encoding](tags.vive) · [Paired stock comparison](check_metadata.py)
 
@@ -27,6 +29,8 @@ python3 ports/ffmpeg/matroska/build.py --native-c "$CORE/.lake/build/bin/nativeC
   --runtime "$CORE/runtime" --out "$WORK/demux"
 python3 ports/ffmpeg/mkv_mux/check_readers.py --probe "$WORK/demux/mkv-probe" \
   --stock "$STOCK/ffmpeg" --file output.mkv --pipe stdout-capture.mkv --report "$WORK/readers.json"
+python3 ports/ffmpeg/mkv_mux/check_index.py --ffprobe "$STOCK/ffprobe" \
+  --report "$WORK/seeks.json" output.mkv
 ```
 
 The Linux replay used Core `e293808d`, FFmpeg `239f2c73` and the demuxer from `e2cd381`. The public, diagnostic and ASan/UBSan binaries each passed eight input cases over file and stdout. The three retained workloads matched stock packet order, timestamps, payloads, 177 decoded pictures and 322,008 PCM samples. On the medium file the independent Vive reader and stock FFprobe both consumed all 132 packets in nine Clusters. The same packets occupied 99 Clusters on stdout. The native scope tests also exercise stale, fabricated, cross-thread and exhausted tickets and empty audio/video packet behavior. These are functional runs. [Recorded observations](results.json) · [Stock media and Duration comparison](../results/recode/av/00f9b02/linux/admit.py)
