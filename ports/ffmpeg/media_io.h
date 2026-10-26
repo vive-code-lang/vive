@@ -16,16 +16,18 @@ struct ViveImageInputs {
 struct ViveFileIdentity { dev_t device; ino_t inode; };
 
 struct ViveMediaInput {
+    AVFormatContext *active;
     struct ViveImageInputs images;
     struct ViveFileIdentity *opened;
     unsigned count, capacity;
+    bool input_claimed;
     bool output_open;
     struct ViveFileIdentity output;
 };
 
 int vive_open_media_input(AVFormatContext **ctx, struct ViveMediaInput *input,
                           const char *url, const AVInputFormat *format);
-void vive_close_media_input(AVFormatContext **ctx, struct ViveMediaInput *input);
+void vive_close_media_input(AVFormatContext **ctx);
 bool vive_media_stdout(const char *url);
 int vive_open_media_output(const char *input, const char *output, bool overwrite,
                            struct ViveMediaInput *source);

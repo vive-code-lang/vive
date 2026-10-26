@@ -1,4 +1,5 @@
 import storage
+import ../encode/codec.vive
 
 # Native addresses are private fields. Each public transition returns its outstanding owners.
 resource Input h:word
@@ -220,4 +221,94 @@ proc input_close in input:Input ok - err -
   unpack input h
   call raw_input_close h ?
   return ok
+end
+
+# Only this origin can mint the zero-field permission. No public entry creates
+# one for its caller; the locally scoped gate lends a live decoder/input only.
+resource RecodeAccess
+# The registered input owns a different command's file-identity state. Keep
+# its ordinary decoder input inside this opaque wrapper for discovery/reads.
+resource RecodeInput inner:Input
+private foreign trusted nounwind proc rec_raw_input c vr_input_open in i?:word ok i err -
+private foreign trusted nounwind proc rec_raw_close c vr_input_close in i:word ok - err -
+
+proc rec_input in input?:RecodeInput ok input err -
+  locals handle:word inner:Input
+  call rec_raw_input handle ?
+  pack inner handle
+  pack input inner
+  return ok
+end
+
+proc rec_close_input in input:RecodeInput ok - err -
+  locals handle:word inner:Input
+  unpack input inner
+  unpack inner handle
+  call rec_raw_close handle ?
+  return ok
+end
+
+proc rec_select_decoder in input:RecodeInput stream?:word decoder?:Decoder ok input stream decoder err input
+  locals inner:Input count:word i:word video:word
+  unpack input inner
+  call stream_count inner count else failed
+  set i 0
+next:
+  lt i count else failed
+  call stream_video inner i video else failed
+  eq video 1 -> found skip
+skip:
+  drop video
+  add i i 1
+  jump next
+found:
+  call decoder_open inner i decoder else failed
+  set stream i
+  pack input inner
+  return ok
+failed:
+  pack input inner
+  return err
+end
+
+proc rec_read_packet in input:RecodeInput empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
+  locals inner:Input
+  unpack input inner
+  call packet_read inner empty packet index why else failed
+  pack input inner
+  return ok
+failed:
+  pack input inner
+  return err
+end
+
+proc rec_encoder in input:RecodeInput stream:word encoder?:Mpeg4Encoder ok = encoder err =
+  locals inner:Input handle:word access:RecodeAccess
+  unpack input inner
+  unpack inner handle
+  pack access
+  call rec_gate_open access handle stream encoder else failed
+  unpack access
+  pack inner handle
+  pack input inner
+  return ok
+failed:
+  unpack access
+  pack inner handle
+  pack input inner
+  return err
+end
+
+proc rec_decode_frame in decoder:Decoder shell:FrameShell picture?:RecodePicture why?:word ok decoder picture err decoder shell why
+  locals d:word access:RecodeAccess
+  unpack decoder d
+  pack access
+  call rec_gate_receive access d shell picture why else failed
+  unpack access
+  pack decoder d
+  return ok
+failed:
+  unpack access
+  pack decoder d
+  return err
 end

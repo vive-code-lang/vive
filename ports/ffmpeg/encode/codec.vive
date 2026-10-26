@@ -1,4 +1,5 @@
 import storage
+import ../transcode/media.vive
 
 # Only this module can unpack FFmpeg handles. A retry owns the rejected frame
 # and its encoder until a receive makes progress or the caller abandons both.
@@ -302,4 +303,61 @@ proc enc_close_output in owned:EncodeEnded ok - err -
   unpack owned h
   call raw_output_close h ?
   return ok
+end
+
+# Decoder and encoder work on one AVFrame shell. A picture is prepared once
+# before send so retries preserve its planes, time base and display timestamp.
+resource RecodePicture f:word
+private foreign trusted nounwind proc rec_raw_encoder c vr_encoder_open in input:word stream:word e?:word ok = e err =
+private foreign trusted nounwind proc rec_raw_receive c vr_receive in d:word f:word why?:word ok = err = why
+private foreign trusted nounwind proc rec_raw_prepare c vr_prepare in e:word f:word index:word ok = err =
+private foreign trusted nounwind proc rec_raw_send c vr_send in e:word f:word why?:word ok = err = why
+
+# These two endpoints require the live authority of the decoder's defining
+# module. A caller cannot invent either a decoder or an input pointer.
+proc rec_gate_open in access:RecodeAccess input:word stream:word encoder?:Mpeg4Encoder ok = encoder err =
+  locals e:word
+  call rec_raw_encoder input stream e ?
+  pack encoder e
+  return ok
+end
+
+proc rec_gate_receive in access:RecodeAccess d:word shell:FrameShell picture?:RecodePicture why?:word ok access d picture err access d shell why
+  locals f:word
+  unpack shell f
+  call rec_raw_receive d f why else failed
+  pack picture f
+  return ok
+failed:
+  pack shell f
+  return err
+end
+
+proc rec_prepare_frame in encoder:Mpeg4Encoder decoded:RecodePicture index:word frame?:EncodeFrame shell?:FrameShell ok encoder index frame err encoder index shell
+  locals e:word f:word
+  unpack encoder e
+  unpack decoded f
+  call rec_raw_prepare e f index else incompatible
+  pack encoder e
+  pack frame f
+  return ok
+incompatible:
+  call raw_frame_unref f -> released released
+released:
+  pack encoder e
+  pack shell f
+  return err
+end
+
+proc rec_send_frame in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame retry?:RetryFrame why?:word ok encoder sent err retry why
+  locals e:word f:word
+  unpack encoder e
+  unpack frame f
+  call rec_raw_send e f why else retained
+  pack encoder e
+  pack sent f
+  return ok
+retained:
+  pack retry e f
+  return err
 end

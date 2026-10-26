@@ -1,0 +1,34 @@
+# Re-encode delayed MPEG-4 video in one process
+
+The linked Vive command takes a Matroska file containing MPEG-4 Part 2 video and writes a new MPEG-4 stream to Matroska. Vive controls packet selection, both codecs’ send/receive loops, ownership on refusal, frame limits and when to finish the writer. FFmpeg supplies the demuxer, decoder, encoder and muxer.
+
+```sh
+"$OUT/vive-ffmpeg" -y -threads:v 1 -f matroska -i input.mkv \
+  -map 0:v:0 -an -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
+  -f matroska output.mkv
+```
+
+Use `-` for stdin or stdout, and `-frames:v N` before the output format to stop after the encoder accepts N pictures. The first video stream must contain fixed-size, progressive, limited-range 8-bit YUV420P pictures at constant frame rate. Its display timestamps must begin at zero and round-trip through the encoder clock. The command retains the sample aspect, color metadata and chroma location admitted for the stream. A stream or frame that calls for display rotation, cropping or a change to the admitted geometry or color profile is refused.
+
+## What stays live on retry
+
+The decoder can refuse a compressed packet while the encoder is still holding a decoded picture. The Vive driver keeps the original packet, receives a picture, and submits it to the encoder. If the encoder is full, the driver receives and writes an output packet before trying the same picture again. Only after the encoder accepts the picture can the driver reuse its shell and retry the original decoder packet. The encoder receives the decoder’s original frame and three plane buffers. [Driver](driver.vive) · [Retry and drain operations](stages.vive)
+
+The decoder module owns the compressed input and its close operation. It alone can construct `RecodeAccess`, an empty resource used inside two calls to the encoder module. Those calls can open the configured encoder or receive into an owned frame shell. Both return the permission to the decoder module, which consumes it before returning to its caller. Application code receives only nominal inputs, pictures and frames. Native export of the combined driver requires the two declaring modules’ grants. The separate decode and encode entry points each use their original single grant. [Decoder bindings](../transcode/media.vive) · [Encoder bindings](../encode/codec.vive) · [Rejected clients and grant checks](custody_check.py)
+
+At natural input EOF, the driver drains the decoder and feeds its remaining pictures into the encoder. It then flushes the encoder and writes delayed packets through encoder EOF. At a frame limit, it discards any unaccepted decoder packet and flushes the accepted encoder frames. Every successfully written header gets one trailer attempt, including on failure. At a limit of zero, the pinned stock and checked commands produce an empty Matroska header/trailer that the pinned ffprobe cannot reopen.
+
+The stock reference compares a direct transcode with a separate decode to raw pixels followed by re-encoding. For the 29-picture example, the decoder released its last picture only after its flush. The first encoded packet reached the muxer with DTS −42 ms and reopened with an inferred DTS of −41 ms. The tests compare packet clocks at each stage, independently decoded pixels and the original packet bytes. A ready packet can be received on different sides of the two schedulers’ encoder flush even when all of those observations agree. [Stock corpus and both-host traces](../results/recode/stock/)
+
+## Reproduce
+
+Use paired FFmpeg 8.1.1 stock and Vive-backed library builds and the checked Core `nativeC` compiler. The diagnostic client records acquisition, release and the actual backing buffers passed to each codec. Add `--sanitize` to both build commands for client ASan/UBSan.
+
+```sh
+python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" --out "$OUT/public"
+python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" \
+  --out "$OUT/diagnostic" --recode-test-hooks
+python3 ports/ffmpeg/recode/check.py --stock-build "$STOCK" \
+  --public "$OUT/public/vive-ffmpeg" --diagnostic "$OUT/diagnostic/vive-ffmpeg" \
+  --work "$OUT/corpus" --report "$OUT/recode.json"
+```

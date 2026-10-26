@@ -61,6 +61,13 @@ static void event(const char *action, const char *site, uint64_t handle, int val
         fprintf(stderr, "VIVE_TRANSCODE %s %s %" PRIx64 " %d\n", action, site, handle, value);
 }
 
+void vt_start_test_probes(void)
+{
+    command.trace = getenv("VIVE_TRANSCODE_TRACE") != NULL;
+    command.failure = getenv("VIVE_TRANSCODE_FAIL");
+    command.occurrence = 0;
+}
+
 static bool inject(const char *site, uint64_t handle)
 {
     const char *spec = command.failure;
@@ -89,6 +96,19 @@ static void check_frame(const AVFrame *f)
 #define inject(site, handle) false
 #define check_packet(packet) ((void)0)
 #define check_frame(frame) ((void)0)
+#endif
+
+#ifdef VIVE_RECODE_TESTS
+/* Follow the compressed data as well as the shell, which is reused for each read. */
+static void trace_recode_packet(const char *site, const AVPacket *pkt, int rc)
+{
+    if (getenv("VIVE_RECODE_TRACE"))
+        fprintf(stderr,"VIVE_RECODE_PACKET %s %p %p %p %" PRId64 " %" PRId64 " %d %d\n",
+                site,(const void *)pkt,(const void *)pkt->data,
+                pkt->buf ? (void *)pkt->buf->buffer : NULL,pkt->pts,pkt->dts,pkt->size,rc);
+}
+#else
+#define trace_recode_packet(site, packet, rc) ((void)0)
 #endif
 
 static bool failure(const char *operation, int code)
@@ -158,7 +178,7 @@ bool vt_stream_video(uint64_t input, uint64_t index, uint64_t *is_video)
 bool vt_input_close(uint64_t input)
 {
     AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
-    vive_close_media_input(&ctx, &command.source);
+    vive_close_media_input(&ctx);
     event("release", "input", input, 0);
     return cleanup("input_close", input);
 }
@@ -279,6 +299,7 @@ bool vt_read(uint64_t input, uint64_t packet, uint64_t *stream, uint64_t *why)
         return result("read", packet, rc, why);
     }
     *stream = pkt->stream_index;
+    trace_recode_packet("read", pkt, 0);
     event("read", "ok", packet, pkt->stream_index);
     return true;
 }
@@ -293,7 +314,9 @@ bool vt_send(uint64_t decoder, uint64_t packet, uint64_t *why)
         *why = 2;
         return failure("corrupt input packet", AVERROR_INVALIDDATA);
     }
-    return result("send", packet, avcodec_send_packet((AVCodecContext *)(uintptr_t)decoder, pkt), why);
+    int rc = avcodec_send_packet((AVCodecContext *)(uintptr_t)decoder, pkt);
+    trace_recode_packet("send", pkt, rc);
+    return result("send", packet, rc, why);
 }
 
 bool vt_send_eof(uint64_t decoder, uint64_t *why)
@@ -510,8 +533,7 @@ static int run_command(const char *input, const char *output, bool overwrite, ui
     command = (struct Command){ .input = strcmp(input, "-") == 0 ? "pipe:0" : input,
                                 .output = output, .overwrite = overwrite, .hflip = hflip, .qoi = qoi };
 #ifdef VIVE_TRANSCODE_TESTS
-    command.trace = getenv("VIVE_TRANSCODE_TRACE") != NULL;
-    command.failure = getenv("VIVE_TRANSCODE_FAIL");
+    vt_start_test_probes();
 #endif
     int level = av_log_get_level();
     av_log_set_level(AV_LOG_ERROR);
@@ -520,7 +542,9 @@ static int run_command(const char *input, const char *output, bool overwrite, ui
     sigaction(SIGPIPE, &previous, NULL);
     if (!ok && !command.reported)
         fputs("vive-ffmpeg: native video transcode refused\n", stderr);
-    return ok && !command.reported ? 0 : 1;
+    ok = ok && !command.reported;
+    command = (struct Command){0};
+    return ok ? 0 : 1;
 }
 
 int vt_run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt, uint64_t limit)

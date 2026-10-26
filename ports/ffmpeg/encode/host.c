@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "encode.h"
+#include "native.h"
 #include "../media_io.h"
 
 #include <errno.h>
@@ -92,6 +93,11 @@ static bool failure(const char *site, int rc)
     return false;
 }
 
+bool ve_recode_error(const char *site, int rc)
+{
+    return failure(site, rc);
+}
+
 static bool status(const char *site, uint64_t id, int rc, uint64_t *why)
 {
     if (rc >= 0) { event(site,"ok",id,rc); return true; }
@@ -111,7 +117,7 @@ bool ve_input_open(uint64_t *out)
     if (rc >= 0 && !(in->raw = av_packet_alloc())) rc = AVERROR(ENOMEM);
     if (rc < 0) {
         av_packet_free(&in->raw);
-        vive_close_media_input(&in->ctx, &command.source); av_free(in);
+        vive_close_media_input(&in->ctx); av_free(in);
         return failure("open YUV4MPEG2 input",rc);
     }
     const AVCodecParameters *par=in->ctx->streams[0]->codecpar;
@@ -134,10 +140,9 @@ bool ve_input_info(uint64_t input, uint64_t *width, uint64_t *height, uint64_t *
     return true;
 }
 
-bool ve_encoder_open(uint64_t input, uint64_t *out)
+bool ve_open_encoder_stream(const AVStream *s, AVRational time_base,
+                            enum AVChromaLocation chroma, uint64_t *out)
 {
-    const struct Input *in = (struct Input *)(uintptr_t)input;
-    const AVStream *s = in->ctx->streams[0];
     const AVCodecParameters *par = s->codecpar;
     const AVCodec *codec = avcodec_find_encoder_by_name("mpeg4");
     const AVOutputFormat *format = av_guess_format("matroska",NULL,NULL);
@@ -145,12 +150,12 @@ bool ve_encoder_open(uint64_t input, uint64_t *out)
     AVCodecContext *e = inject("encoder_open",0) ? NULL : avcodec_alloc_context3(codec);
     if (!e) return failure("allocate MPEG-4 encoder",AVERROR(ENOMEM));
     e->width = par->width; e->height = par->height; e->pix_fmt = AV_PIX_FMT_YUV420P;
-    e->time_base = s->time_base; e->framerate = s->avg_frame_rate;
+    e->time_base = time_base; e->framerate = s->avg_frame_rate;
     e->sample_aspect_ratio = s->sample_aspect_ratio;
     e->color_range = AVCOL_RANGE_MPEG;
     e->colorspace = par->color_space;
     e->color_primaries = par->color_primaries; e->color_trc = par->color_trc;
-    e->chroma_sample_location = in->full_range ? AVCHROMA_LOC_UNSPECIFIED : par->chroma_location;
+    e->chroma_sample_location = chroma;
     e->field_order = AV_FIELD_PROGRESSIVE;
     e->max_b_frames = 2; e->gop_size = 12; e->thread_count = command.threads;
     e->flags |= AV_CODEC_FLAG_QSCALE | AV_CODEC_FLAG_FRAME_DURATION;
@@ -160,6 +165,31 @@ bool ve_encoder_open(uint64_t input, uint64_t *out)
     if (rc < 0) { avcodec_free_context(&e); return failure("open MPEG-4 encoder",rc); }
     *out = (uintptr_t)e; event("acquire","encoder",*out,0);
     return true;
+}
+
+bool ve_encoder_open(uint64_t input, uint64_t *out)
+{
+    const struct Input *in = (struct Input *)(uintptr_t)input;
+    const AVStream *s = in->ctx->streams[0];
+    return ve_open_encoder_stream(s, s->time_base,
+                                  in->full_range ? AVCHROMA_LOC_UNSPECIFIED : s->codecpar->chroma_location, out);
+}
+
+bool ve_open_format_input(AVFormatContext **ctx, const AVInputFormat *format)
+{
+    int rc = inject("input_open",0) ? AVERROR(EIO) :
+             vive_open_media_input(ctx, &command.source, command.input, format);
+    if (rc < 0) return failure("open input",rc);
+    event("acquire","input",(uintptr_t)*ctx,0);
+    return true;
+}
+
+bool ve_close_format_input(AVFormatContext *ctx)
+{
+    uint64_t id = (uintptr_t)ctx;
+    vive_close_media_input(&ctx);
+    event("release","input",id,0);
+    return !inject("input_close",id) || failure("close input",AVERROR(EIO));
 }
 
 bool ve_output_new(uint64_t *out)
@@ -375,12 +405,13 @@ bool ve_encoder_close(uint64_t encoder)
 bool ve_input_close(uint64_t input)
 {
     struct Input *in=(struct Input *)(uintptr_t)input;
-    av_packet_free(&in->raw); vive_close_media_input(&in->ctx, &command.source); av_free(in);
+    av_packet_free(&in->raw); vive_close_media_input(&in->ctx); av_free(in);
     event("release","input",input,0);
     return !inject("input_close",input) || failure("close YUV4MPEG2 input",AVERROR(EIO));
 }
 
-int ve_run_command(const char *input, const char *output, bool overwrite, bool xerror, int threads, uint64_t limit)
+int ve_run_job(const char *input, const char *output, bool overwrite, bool xerror, int threads,
+               uint64_t limit, VeJob *job, const char *refusal)
 {
     command=(struct Command){.input=!strcmp(input,"-") ? "pipe:0" : input,.output=output,
                              .overwrite=overwrite,.xerror=xerror,.threads=threads};
@@ -389,8 +420,15 @@ int ve_run_command(const char *input, const char *output, bool overwrite, bool x
 #endif
     signal(SIGPIPE,SIG_IGN); av_log_set_level(AV_LOG_ERROR);
     uint64_t frames,packets;
-    bool ok=vive_encode_mpeg4(limit,&frames,&packets);
+    bool ok=job(limit,&frames,&packets);
     if (ok) { event("done","frames",0,(int64_t)frames); event("done","packets",0,(int64_t)packets); }
-    else if (!command.reported) fputs("vive-ffmpeg: invalid YUV4MPEG2 profile or MPEG-4 encoder state\n",stderr);
+    else if (!command.reported) fprintf(stderr,"vive-ffmpeg: %s\n",refusal);
+    command = (struct Command){0};
     return ok ? 0 : 1;
+}
+
+int ve_run_command(const char *input, const char *output, bool overwrite, bool xerror, int threads, uint64_t limit)
+{
+    return ve_run_job(input, output, overwrite, xerror, threads, limit, vive_encode_mpeg4,
+                      "invalid YUV4MPEG2 profile or MPEG-4 encoder state");
 }
