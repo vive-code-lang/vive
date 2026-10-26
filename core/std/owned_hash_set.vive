@@ -1,95 +1,220 @@
-import owned_hash_map.vive
+import storage
 
-private record SetUnit
+# Metadata holds twice as many bucket heads as dense slots, followed by
+# one next link per dense slot. Links store index + 1; zero ends a chain.
+# A vacant slot uses its next link for the free list. Slots below top are
+# either in one bucket chain or on the free list.
+private record HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word
 
-# Membership uses the map's key storage and probing. A set needs no value
-# fields, so each map entry pairs its key with an empty record.
-private record HashSet<K> table:HashMap<K,SetUnit>
+# Both stores must exist before moving the first resident key.
+private proc set_storage<K> in cells?:slots<K> meta?:owner cap:word mask?:word ok cells meta cap mask err cap
+  locals dirs:word words:word
+  add dirs cap cap
+  add words dirs cap
+  slots.init cells cap else refused
+  owner.new meta words else release_cells
+  sub mask dirs 1
+  return ok
+release_cells:
+  drop cells
+refused:
+  return err
+end
 
-proc set_init<K> in set?:HashSet<K> cap:word ok set cap err cap
-  locals table:HashMap<K,SetUnit>
-  call map_init<K,SetUnit> table cap -> initialized refused
-initialized:
-  pack set table
+proc set_init<K> in set?:HashSet<K> reserve:word ok set reserve err reserve
+  locals cells:slots<K> meta:owner cap:word mask:word top:word free:word
+  set cap 4
+size:
+  le reserve cap -> allocate more
+more:
+  # Doubling must leave room for three metadata words per slot.
+  le cap 3074457345618258602 else refused
+  add cap cap cap
+  jump size
+allocate:
+  call set_storage<K> cells meta cap mask else refused
+  set top 0
+  set free 0
+  pack set cells meta mask top free
   return ok
 refused:
   return err
 end
 
 proc set_len<K> in set:HashSet<K> n?:word ok set n err set
-  locals table:HashMap<K,SetUnit>
-  unpack set table
-  call map_len<K,SetUnit> table n -> found failed
-found:
-  pack set table
+  locals cells:slots<K> meta:owner mask:word top:word free:word
+  unpack set cells meta mask top free
+  slots.len n cells
+  pack set cells meta mask top free
   return ok
-failed:
-  pack set table
-  return err
-end
-
-# An equal incoming item is dropped; the original stays in the set. A
-# storage refusal returns the incoming item to its caller.
-proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
-  locals table:HashMap<K,SetUnit> unit:SetUnit
-  unpack set table
-  pack unit
-  call map_insert<K,SetUnit> table item unit inserted -> accepted refused
-accepted:
-  pack set table
-  return ok
-refused:
-  drop unit
-  pack set table
-  return err
-end
-
-proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
-  locals table:HashMap<K,SetUnit>
-  unpack set table
-  call map_contains<K,SetUnit> table query found -> done failed
-done:
-  pack set table
-  return ok
-failed:
-  pack set table
-  return err
-end
-
-# Preserve the query on both exits. A successful take transfers the original
-# resident item, which may own different allocations from an equal query.
-proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err set query
-  locals table:HashMap<K,SetUnit> unit:SetUnit
-  unpack set table
-  call map_take_entry<K,SetUnit> table query stored unit -> taken missing
-taken:
-  drop unit
-  pack set table
-  return ok
-missing:
-  pack set table
-  return err
-end
-
-proc set_erase<K:key> in set:HashSet<K> query:K ok set query err set query
-  locals table:HashMap<K,SetUnit> unit:SetUnit
-  unpack set table
-  call map_remove<K,SetUnit> table query unit -> removed missing
-removed:
-  drop unit
-  pack set table
-  return ok
-missing:
-  pack set table
-  return err
 end
 
 proc set_drop<K> in set:HashSet<K> ok - err -
-  locals table:HashMap<K,SetUnit>
-  unpack set table
-  call map_drop<K,SetUnit> table -> done failed
-done:
+  drop set
   return ok
-failed:
+end
+
+# On a hit, return the resident and the exact link that led to its slot.
+# On a miss, pred names the zero link where a new entry can be appended.
+private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word old?:K ok cells meta mask item hash pred idx old err cells meta mask item hash pred
+  locals link:word i:word dirs:word
+  add dirs mask 1
+  and pred hash mask
+probe:
+  owner.load link meta pred else broken
+  eq link 0 -> absent compare
+compare:
+  sub i link 1
+  slots.take cells i old else broken
+  value.eq old item -> found skip
+skip:
+  slots.put cells i old else broken_old
+  add pred dirs i
+  jump probe
+found:
+  set idx i
+  return ok
+absent:
+  return err
+broken:
+  fault
+broken_old:
+  fault
+end
+
+# A grow is requested only with 'top == capacity' and an empty free list;
+# every original dense position is live. Keep its index while rebuilding heads.
+private proc set_grow<K:key> in cells:slots<K> meta:owner mask:word cap:word ok cells meta mask cap err cells meta mask cap
+  locals fresh:slots<K> nextmeta:owner next_cap:word dirs:word newmask:word i:word link:word prev:word head:word hash:word at:word key:K
+  # The new directory and links occupy 12 * cap words.
+  le cap 1537228672809129301 else refused
+  mul next_cap cap 4
+  call set_storage<K> fresh nextmeta next_cap newmask else refused
+  add dirs newmask 1
+  set i 0
+scan:
+  lt i cap -> one install
+one:
+  slots.take cells i key else broken
+  value.hash hash key
+  slots.put fresh i key else broken_key
+  and head hash newmask
+  owner.load prev nextmeta head else broken
+  add link i 1
+  owner.store nextmeta head link else broken
+  add at dirs i
+  owner.store nextmeta at prev else broken
+  add i i 1
+  jump scan
+install:
+  drop cells
+  drop meta
+  move fresh cells
+  move nextmeta meta
+  set mask newmask
+  return ok
+refused:
+  return err
+broken:
+  fault
+broken_key:
+  fault
+end
+
+proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K
+  unpack set cells meta mask top free
+  value.hash hash query
+  call set_find<K> cells meta mask query hash pred i old -> present missing
+present:
+  slots.put cells i old else broken
+  set found 1
+  jump done
+missing:
+  set found 0
+done:
+  pack set cells meta mask top free
+  return ok
+broken:
+  fault
+end
+
+proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K dirs:word cap:word link:word at:word follow:word
+  unpack set cells meta mask top free
+  value.hash hash item
+  call set_find<K> cells meta mask item hash pred i old -> duplicate absent
+duplicate:
+  slots.put cells i old else broken_dup
+  drop item
+  set inserted 0
+  jump done
+absent:
+  set follow 0
+  eq free 0 -> end_pos reuse
+reuse:
+  sub i free 1
+  add dirs mask 1
+  add at dirs i
+  owner.load free meta at else broken_item
+  jump put
+end_pos:
+  slots.capacity cap cells
+  lt top cap -> extend grow
+grow:
+  call set_grow<K> cells meta mask cap else refused
+  # Prior pred belongs to the old directory. Prepend to the new head instead.
+  and pred hash mask
+  owner.load follow meta pred else broken_item
+extend:
+  set i top
+  add top top 1
+  add dirs mask 1
+  add at dirs i
+put:
+  owner.store meta at follow else broken_item
+  add link i 1
+  owner.store meta pred link else broken_item
+  slots.put cells i item else broken_item
+  set inserted 1
+done:
+  pack set cells meta mask top free
+  return ok
+refused:
+  pack set cells meta mask top free
+  return err
+broken_dup:
+  fault
+broken_item:
+  fault
+end
+
+# Unlink the hit and thread its dense position into the free list.
+proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err set query
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word follow:word
+  unpack set cells meta mask top free
+  value.hash hash query
+  call set_find<K> cells meta mask query hash pred i stored else absent
+  add at mask 1
+  add at at i
+  owner.load follow meta at else broken
+  owner.store meta pred follow else broken
+  owner.store meta at free else broken
+  add free i 1
+  pack set cells meta mask top free
+  return ok
+absent:
+  pack set cells meta mask top free
+  return err
+broken:
+  fault
+end
+
+proc set_erase<K:key> in set:HashSet<K> query:K ok set query err set query
+  locals stored:K
+  call set_take<K> set query stored else absent
+  drop stored
+  return ok
+absent:
   return err
 end
