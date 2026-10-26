@@ -15,6 +15,23 @@ end
 
 map convert u16be u8 increment
 
+private proc captured_increment in x:word context:word ok = err =
+  eq x 13 -> refuse check_fault
+check_fault:
+  eq x 14 -> abort next
+abort:
+  fault
+next:
+  add x x context
+  set context 0
+  return ok
+refuse:
+  return err
+end
+
+map captured_inplace inplace u24be captured_increment with word
+map captured_separate u24le u24be captured_increment with word
+
 proc read_pair in a:bytes b:bytes out?:word ok = out err =
   locals x:word y:word
   bytes.load x a 0 else failed

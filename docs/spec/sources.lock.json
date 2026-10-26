@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "be7b505fd931064fb41bbf931c401ee5309db69f",
+  "reviewed_commit": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -175,5 +175,5 @@
       "path": "core/std/rearrange.vive"
     }
   ],
-  "review_reason": "Reviewed the 423cbc8 conditional byte-call loan theorem, positional resolver connection and unchanged admission behavior. Added ByteCalls to the source inventory. Type substitution, execution restoration, host provenance and native refinement retain separate evidence; Surface lowering and the paired contract revision remain unchanged."
+  "review_reason": "Reviewed 20ea3c0 named C output ordering and transactional publication, captured/in-place byte maps and exact three-byte layouts. Existing source forms and shared outcome/loan contracts are preserved; Surface syntax and automatic lowering remain unchanged."
 }

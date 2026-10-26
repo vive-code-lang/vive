@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "be7b505fd931064fb41bbf931c401ee5309db69f",
+  "core_reviewed_commit": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
   "surface_implementation": "not-started",
   "automatic_surface_lowering": "not-implemented",
   "contracts": [
@@ -171,7 +171,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "specified-candidate",
-      "core_status": "read-only Rust-host export and separate typed C word/byte-view admission",
+      "core_status": "read-only Rust-host export; typed C words, named results and byte-view admission",
       "connector_status": "pending",
       "profiles": [
         "rust-host",
@@ -212,7 +212,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "specified-candidate",
-      "core_status": "native analyses, literal and pure-word tables, checked byte-map lowering; backend trust boundaries retained",
+      "core_status": "native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -729,6 +729,19 @@
         "VC-005",
         "VC-018"
       ]
+    },
+    {
+      "id": "host-named-results",
+      "path": "core/bench/host-results/results.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-013"
+      ],
+      "note": "Conformance also executes the reference and C host-result suite for ordering, transactional publication and aliases."
     }
   ]
 }

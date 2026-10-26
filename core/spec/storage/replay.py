@@ -33,6 +33,8 @@ run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map])
 with tempfile.TemporaryDirectory(prefix='vive-spec-packet-') as temp:
     build = Path(temp)
     names = [(scalar, 'main', 'scalar'), (byte_map, 'convert', 'convert'),
+             (byte_map, 'captured_inplace', 'captured_inplace'),
+             (byte_map, 'captured_separate', 'captured_separate'),
              (byte_map, 'share', 'share'), (byte_map, 'read_pair', 'read_pair')]
     sources = []
     for fixture, proc, name in names:

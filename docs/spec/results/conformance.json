@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "be7b505fd931064fb41bbf931c401ee5309db69f",
-  "reviewed_core_revision": "be7b505fd931064fb41bbf931c401ee5309db69f",
+  "git_base": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
+  "reviewed_core_revision": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -27,7 +27,8 @@
     "core/spec/examples/map-invalid-mapper.vive",
     "core/spec/examples/storage-table-arithmetic.vive",
     "core/spec/examples/storage-byte-map.vive",
-    "core/spec/examples/storage-borrowed-division.vive"
+    "core/spec/examples/storage-borrowed-division.vive",
+    "core/bench/host-results/results.vive"
   ],
   "fixtures": [
     {
@@ -161,6 +162,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "host-named-results",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -208,10 +215,11 @@
   },
   "storage_boundary_cases": {
     "scalar": 1,
-    "maps": 7,
+    "maps": 15,
     "reborrows": 2,
     "native_host_admission": 4
   },
+  "named_host_results": "reference and native: result order, refusal/fault publication, result/view aliases and empty ranges",
   "limitations": [
     "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",

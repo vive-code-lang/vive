@@ -7,6 +7,8 @@
 
 bool vive_spec_scalar(uint64_t *);
 bool vive_spec_convert(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_spec_captured_inplace(uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_spec_captured_separate(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_spec_read_pair(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
 bool vive_spec_share(uint8_t *, size_t, uint64_t *);
 
@@ -17,6 +19,15 @@ static void convert(const uint8_t *src, size_t n, size_t cap, const uint8_t *exp
     assert(vive_spec_convert(src, n, dst, cap, &out) == ok);
     assert(out == (ok ? count : 999));
     assert(memcmp(dst, expected, sizeof dst) == 0);
+}
+
+static void inplace(const uint8_t *before, size_t n, const uint8_t *expected, bool ok) {
+    uint8_t plane[6];
+    memcpy(plane, before, n);
+    uint64_t out = 999;
+    assert(vive_spec_captured_inplace(plane, n, 2, &out) == ok);
+    assert(out == (ok ? n : 999));
+    assert(memcmp(plane, expected, n) == 0);
 }
 
 int main(void) {
@@ -32,6 +43,25 @@ int main(void) {
     convert(good, 4, 1, untouched, false, 0);
     assert(vive_spec_convert(NULL, 0, NULL, 0, &out) && out == 0);
 
+    const uint8_t packed[] = {0,0,1,0,0,4}, mapped[] = {0,0,3,0,0,6};
+    const uint8_t stopped[] = {0,0,1,0,0,13}, stopped_prefix[] = {0,0,3,0,0,13};
+    const uint8_t aborted[] = {0,0,1,0,0,14}, aborted_prefix[] = {0,0,3,0,0,14};
+    const uint8_t wide24[] = {255,255,255}, incomplete[] = {0,0,1,9};
+    inplace(packed, sizeof packed, mapped, true);
+    inplace(stopped, sizeof stopped, stopped_prefix, false);
+    inplace(aborted, sizeof aborted, aborted_prefix, false);
+    inplace(wide24, sizeof wide24, wide24, false);
+    inplace(incomplete, sizeof incomplete, incomplete, false);
+    assert(vive_spec_captured_inplace(NULL, 0, 2, &out) && out == 0);
+    uint8_t little[] = {1,0,0,4,0,0}, separate[] = {9,9,9,9,9,9,9};
+    const uint8_t separate_expected[] = {0,0,3,0,0,6,9};
+    assert(vive_spec_captured_separate(little, 6, separate, 7, 2, &out) && out == 6);
+    assert(memcmp(separate, separate_expected, 7) == 0);
+    memset(separate, 9, sizeof separate); out = 999;
+    assert(!vive_spec_captured_separate(little, 6, separate, 3, 2, &out) && out == 999);
+    const uint8_t separate_untouched[] = {9,9,9,9,9,9,9};
+    assert(memcmp(separate, separate_untouched, 7) == 0);
+
     uint8_t lent[] = {3,4,1};
     assert(vive_spec_share(lent, 2, &out) && out == 7 && lent[0] == 7 && lent[1] == 4);
     lent[0] = 250; lent[1] = 7; out = 999;
@@ -46,5 +76,5 @@ int main(void) {
     uint64_t storage = 0;
     assert(!vive_spec_convert(good, 4, (uint8_t *)&storage, 2, &storage));
     assert(storage == 0 && memcmp(good, original, 4) == 0);
-    puts("native: scalar, 7 map, 2 reborrow and 4 host admission cases passed");
+    puts("native: scalar, 15 map, 2 reborrow and 4 host admission cases passed");
 }

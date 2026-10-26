@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `be7b505fd931064fb41bbf931c401ee5309db69f`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `20ea3c0f0de6dcbbef9d59783f8d16520565b515`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -319,7 +319,7 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
-The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core also has a separate typed C entry for words and call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Automatic Surface connectors remain unimplemented. Retaining views, arbitrary foreign calls and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
+The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core also has a separate typed C entry for words and call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It publishes one or more named word results in declaration order only after success; refusal or fault preserves all result pointers even when earlier byte writes remain visible. Multiple result words must be disjoint from each other and from nonempty views. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Automatic Surface connectors remain unimplemented. Retaining views, arbitrary foreign calls and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
 
 ## Traversal and parallel work
 
@@ -415,10 +415,10 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
 | [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export and separate typed C word/byte-view admission | pending |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C words, named results and byte-view admission | pending |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal and pure-word tables, checked byte-map lowering; backend trust boundaries retained | pending |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | pending |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
 | [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |
