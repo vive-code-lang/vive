@@ -1,0 +1,31 @@
+# Fold a caller-selected interval. A short input returns the partial digest
+# mixed with the index at which the first read failed.
+proc scan in data:owner result cursor stop value ok data:owner result:word err data:owner result:word
+  set result 17
+  set cursor 0
+  set stop 0
+  set value 0
+  load cursor data 0 else failed
+  load stop data 1 else failed
+loop:
+  eq cursor stop -> done step
+step:
+  add cursor cursor 1
+  load value data cursor else short
+  mul result result 33
+  xor result result value
+  jump loop
+short:
+  xor result result 18446744073709551615
+  xor result result cursor
+done:
+  clear cursor
+  clear stop
+  clear value
+  return ok
+failed:
+  clear cursor
+  clear stop
+  clear value
+  return err
+end

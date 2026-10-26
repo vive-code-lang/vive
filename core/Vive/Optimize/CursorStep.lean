@@ -14,6 +14,7 @@ inductive Change where
   | increment (dst : Nat) (a : Arg)
   | compare (cmp : Cmp) (a b : Arg) (ok : Bool)
   | access (dst owner : Nat) (index : Arg)
+  | store (owner : Nat) (index : Arg)
   deriving DecidableEq, Hashable
 
 def Change.permits : Change → State → State → Prop
@@ -24,6 +25,7 @@ def Change.permits : Change → State → State → Prop
   | .increment d a, x, y => Others d x y ∧ value y (.reg d) = value x a + 1
   | .compare c a b ok, x, y => y = x ∧ c.eval (value x a) (value x b) = ok
   | .access d s i, x, y => Others d x y ∧ (Term.word i).val y < (Term.size s).val y
+  | .store s i, x, y => (∀ t : Term, t.val y = t.val x) ∧ (Term.word i).val y < (Term.size s).val y
 
 private def addition (d : Nat) (a b : Arg) : Change :=
   if b = .lit 1 then .increment d a else if a = .lit 1 then .increment d b else .write d
@@ -35,7 +37,7 @@ def changeOp (ok : Bool) : Op → Change
   | .test c a b => .compare c a b ok
   | .load d s i =>
     if ok && !((Term.word i).uses d || (Term.size s).uses d) then .access d s i else .write d
-  | .store s i _ => if ok then .access s s i else .write s
+  | .store s i _ => if ok then .store s i else .write s
   | _ => .forgetAll
 
 private theorem put_value (hit : x[d]? = some r) (v : Word) : value (putWord x d v) (.reg d) = v := by
@@ -63,6 +65,19 @@ private theorem store_others (step : exec (.store s i a) x env = some (ok,y)) : 
   · split at step <;> cases step
     · exact fun j ne => List.getElem?_set_ne ne.symm
     · exact fun _ _ => rfl
+
+/-- Writing a cell preserves every word and owner length in the order domain. -/
+private theorem store_terms (step : exec (.store s i a) x env = some (true,y)) (t : Term) : t.val y = t.val x := by
+  cases t with
+  | word w => simp [Term.val, value, (Bounds.store_keeps_facts step).2.2 w]
+  | size slot =>
+    by_cases atSlot : slot = s
+    · subst slot
+      obtain ⟨r,e,c,v,found,owner,_,_⟩ := Bounds.store_success_bound step
+      obtain ⟨r',e',c',found',owner',size⟩ := (Bounds.store_keeps_facts step).2.1
+        (slot := s) (n := c.size) ⟨r,e,c,found,owner,rfl⟩
+      simp [Term.val, extent, found, owner, found', owner', size]
+    · exact value_other (store_others step) (t := .size slot) (by simpa [Term.uses] using atSlot)
 
 private theorem copy_others (step : exec (.copy d di s si n) x env = some (ok,y)) : Others d x y := by
   simp only [exec, Option.bind_eq_bind, Option.bind_eq_some] at step
@@ -110,7 +125,7 @@ theorem changeOp_sound {op : Op} (step : exec op x env = some (ok,y)) :
     · exact other
   | store s i a =>
     cases ok with
-    | true => exact ⟨store_others step, value_of_bound (Bounds.store_success_next_bound step)⟩
+    | true => exact ⟨store_terms step, value_of_bound (Bounds.store_success_next_bound step)⟩
     | false => exact store_others step
   | copy => exact copy_others step
   | move | cleanup | save | restore | views => trivial

@@ -74,8 +74,8 @@ private def prepare (plans : Cache d) (g : Bounds.Graph) : Graph :=
 private def transfer (g : Graph) (post : Kernel) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
   (g[pc]?.getD []).map fun (dst,action) => (dst, action.eval post facts)
 
-private def solve (d : Domain) (g : Bounds.Graph) :=
-  forward g.size (#[] : Facts) join (transfer (prepare (cache d g) g) (closure d))
+def solve (d : Domain) (g : Bounds.Graph) (entry : Facts := #[]) :=
+  forward g.size entry join (transfer (prepare (cache d g) g) (closure d))
 
 private theorem transfer_sound {g : Bounds.Graph} (valid : Valid d old x)
     (step : Bounds.Step g pc x dst y) : ∃ out,
@@ -90,17 +90,27 @@ private theorem transfer_sound {g : Bounds.Graph} (valid : Valid d old x)
     simp only [prepare,Array.getElem?_map,hit,Option.map_some,Option.getD_some]
     exact List.mem_map.mpr ⟨(dst,effect),member,rfl⟩
 
-private theorem on_visit (accepted : solve d graph = some table)
+private theorem on_visit (accepted : solve d graph entry = some table) (startOK : Valid d entry start)
     (trace : Visit (Bounds.Step graph) start pc x) :
     ∃ facts, (table[pc]?).join = some facts ∧ Valid d facts x := by
-  have startOK : Valid d #[] start := by intro j a b o _ empty; simp at empty
   exact facts_on_visit accepted startOK
     (fun joined valid => beq_iff_eq.mp joined ▸ join_right valid) transfer_sound trace
 
-private def admitted (d : Domain) (facts : Option Facts) (ins : Instr Standard.Op Standard.Cut) := Id.run do
+def admitted (d : Domain) (facts : Option Facts) (ins : Instr Standard.Op Standard.Cut) := Id.run do
   let some facts := facts | return false
   let some (s,i) := Bounds.access ins | return false
   return d.read facts (.word i) (.size s) == .strict
+
+theorem admitted_sound (solved : solve d graph entry = some table) (initial : Valid d entry start)
+    (trace : Visit (Bounds.Step graph) start pc x) (accessed : Bounds.access ins = some (s,i))
+    (argument : ∃ w, i.eval x = some w) (hit : admitted d (table[pc]?).join ins = true) : Bounds.InBounds x s i := by
+  obtain ⟨facts, found, valid⟩ := on_visit solved initial trace
+  rw [found] at hit
+  have strict : d.read facts (.word i) (.size s) = .strict := by simpa [admitted,accessed,Id.run] using hit
+  have lower := d.read_sound valid (.word i) (.size s)
+  rw [strict] at lower
+  obtain ⟨w,hw⟩ := argument
+  exact bound_of_value lower hw
 
 /-- Reuse the existing bounds pass. A closed cursor solution can establish
     additional guards. Missing witnesses or exhausted flow leave the base
@@ -131,13 +141,6 @@ theorem analyze_sound {f : Procedure} (trace : Visit (Bounds.Step (Bounds.graph 
         Option.some.inj elided
       rcases Bool.or_eq_true_iff.mp both with known | cursor
       · exact base (by simpa using (Option.getD_eq_iff.mp known))
-      · obtain ⟨facts, found, valid⟩ := on_visit solved trace
-        have strict : d.val.read facts (.word i) (.size s) = .strict := by
-          rw [found] at cursor
-          simpa [admitted,accessed,Id.run] using cursor
-        have lower := d.val.read_sound valid (.word i) (.size s)
-        rw [strict] at lower
-        obtain ⟨w,hw⟩ := argument
-        exact bound_of_value lower hw
+      · exact admitted_sound solved (by intro j a b o _ empty; simp at empty) trace accessed argument cursor
 
 end Vive.Optimize.Cursor
