@@ -24,3 +24,5 @@ From `core/`, choose an available physical core for the 24 balanced four-arm blo
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/packed-lookup/measure.py \
   --out /tmp/vive-packed-lookup --source-revision "$(git rev-parse HEAD)" --cpu 30
 ```
+
+[Recorded timing and allocation results](RESULTS.md)
