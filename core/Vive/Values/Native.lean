@@ -189,8 +189,11 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .init i n | .reserve i n =>
-    let f := match op with | .init .. => "vv_buffer_init" | _ => "vv_buffer_reserve"
-    return cond (f ++ "(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
+    let args := "(&" ++ r i ++ ", " ++ a n
+    if (← e.typeAt i) == .owner then return cond ("vv_owner_grow" ++ args ++ ")") yes no
+    let f := match op, ← e.typeAt i with
+      | .init .., _ => "vv_buffer_init" | _, .slots _ => "vv_slots_reserve" | _, _ => "vv_buffer_reserve"
+    return cond (f ++ args ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ r i ++ ".cap;")
   | .put i elem =>

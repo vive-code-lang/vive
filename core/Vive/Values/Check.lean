@@ -304,6 +304,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
   | "call" :: spec :: names => resolveCall p d spec names callTypes
   | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
+  | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
   | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
   | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
@@ -355,6 +356,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
+  | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
   | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
   | ["slots.has", a, b] => return .shas (← indexed a) (← w b)

@@ -2,6 +2,19 @@ import Std
 
 namespace Vive.Values.IndexedBuffer
 
+/-- Grow the logical capacity with empty cells; the initialized prefix of a
+    word owner and occupied sparse slots keep their original contents. -/
+def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=
+  cells ++ Array.replicate (n - cells.size) empty
+
+theorem extend_old (cells : Array α) (empty : α) (h : i < cells.size) :
+    (extend cells n empty)[i]? = cells[i]? := by
+  simp [extend, Array.getElem?_append, h]
+
+theorem extend_new (cells : Array α) (empty : α) (lo : cells.size ≤ i) (hi : i < n) :
+    (extend cells n empty)[i]? = some empty := by
+  simp [extend, Array.getElem?_append, Nat.not_lt_of_le lo, Array.getElem?_replicate, (show i - cells.size < n - cells.size by omega)]
+
 /-- An indexed exchange returns the original element and moves the incoming
     element into that position of the initialized prefix. -/
 def exchange (cells : Array α) (i : Nat) (item : α) : Option (Array α × α) :=

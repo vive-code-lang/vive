@@ -77,6 +77,12 @@ private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option
   let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
   return (n, cells)
 
+private def Value.growth : Value → Option (Nat × (Nat → Value))
+  | .buffer cap live => some (cap, fun n => .buffer n live)
+  | .owner id cells => some (cells.size, fun n => .owner id (IndexedBuffer.extend cells n 0))
+  | .indexed count cells => some (cells.size, fun n => .indexed count (IndexedBuffer.extend cells n none))
+  | _ => none
+
 structure Memory where
   attempts : Nat := 0
   owners : Nat := 0
@@ -219,12 +225,13 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.buffer n #[])), mem⟩
   | .reserve buf capacity => do
-    let (old, live) ← readBuffer slots buf
+    let store ← liveAt slots buf
+    let some (old, grow) := store.growth | throw "reference: expected storage"
     let n := (← readArg slots capacity).toNat
     if n ≤ old then return ⟨true, slots, mem⟩
     let (allowed, mem) := request policy mem (n - old)
     if !allowed then return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! buf (.some (.buffer n live)), mem⟩
+    return ⟨true, slots.set! buf (.some (grow n)), mem⟩
   | .len dst buf => do
     let size ← readLength slots mem buf
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩

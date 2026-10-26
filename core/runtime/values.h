@@ -108,6 +108,20 @@ static inline void vv_owner_drop(vv_owner *owner) {
     owner->len = 0;
 }
 
+/* Grow an initialized word owner in place logically. Failed growth leaves
+   the old allocation live; only the newly exposed words are zeroed. */
+static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
+    if (words <= owner->len) return true;
+    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
+    size_t n = (size_t)words;
+    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
+    if (!data) return false;
+    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
+    owner->data = data;
+    owner->len = n;
+    return true;
+}
+
 /* The checked element operations maintain len; reserve changes only capacity.
    Bytes beyond len are uninitialized and must never be read or dropped. */
 static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
@@ -142,17 +156,24 @@ typedef struct vv_slots {
 
 /* Only the flags need initialization. The element array comes first so it
    keeps the allocator's alignment; the byte flags need no extra padding. */
+static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
+    if (count <= slots->cap) return true;
+    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
+    size_t n = (size_t)count, old = slots->cap;
+    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
+    if (!data) return false;
+    unsigned char *used = data + n * elem_size;
+    memmove(used, data + old * elem_size, old);
+    memset(used + old, 0, n - old);
+    slots->data = data;
+    slots->used = used;
+    slots->cap = n;
+    return true;
+}
+
 static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
     vv_slots slots = {NULL, NULL, 0, 0};
-    if (count) {
-        if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
-        size_t n = (size_t)count;
-        slots.data = vv_allocation_result(VV_REALLOC(NULL, n * (elem_size + 1)));
-        if (!slots.data) return false;
-        slots.used = (unsigned char *)slots.data + n * elem_size;
-        memset(slots.used, 0, n);
-        slots.cap = n;
-    }
+    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
     *out = slots;
     return true;
 }
