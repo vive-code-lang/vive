@@ -84,16 +84,21 @@ def pipeline(stock, hybrid, cli, probe, work):
                       data=image.read_bytes())
         compare_bytes(image.name, decoded, rgba)
 
-    flac = work / "audio.flac"
-    with subprocess.Popen([hybrid / "ffmpeg", *FF, "-i", movies["hybrid"], "-map", "0:a:0",
-                           "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"], stdout=subprocess.PIPE) as reader:
-        try:
-            subprocess.run([cli, "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "-",
-                            "-f", "flac", flac], stdin=reader.stdout, check=True)
-        finally:
-            reader.stdout.close()
-        if reader.wait():
-            raise ValueError("MOV-to-PCM pipe failed")
+    audio_files = {}
+    for fmt, options in (("s16le", ["-ar", str(RATE), "-ac", "2"]), ("wav", [])):
+        flac = work / f"audio-{fmt}.flac"
+        with subprocess.Popen([hybrid / "ffmpeg", *FF, "-i", movies["hybrid"], "-map", "0:a:0",
+                               "-c:a", "pcm_s16le", "-f", fmt, "pipe:1"], stdout=subprocess.PIPE) as reader:
+            try:
+                subprocess.run([cli, "-f", fmt, *options, "-i", "-", "-f", "flac", flac],
+                               stdin=reader.stdout, check=True)
+            finally:
+                reader.stdout.close()
+            if reader.wait():
+                raise ValueError(f"MOV-to-{fmt} pipe failed")
+        audio_files[fmt] = flac
+    flac = audio_files["wav"]
+    compare_bytes("FLAC from raw and unknown-length WAVE pipes", flac.read_bytes(), audio_files["s16le"].read_bytes())
     for name, build in builds.items():
         sound = run(build / "ffmpeg", *FF, "-i", flac, "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1")
         compare_bytes(f"{name} FLAC", sound, pcm)
@@ -103,7 +108,8 @@ def pipeline(stock, hybrid, cli, probe, work):
                       "channels": 2, "samples_per_channel": samples, "rgb_bytes": len(rgb), "pcm_bytes": len(pcm)},
             "movie_bytes": movies["stock"].stat().st_size, "movie_packets": movie_rows, "limited_audio": limited,
             "png_input_bytes": sum(p.stat().st_size for p in images), "standalone_rgba_bytes": len(frames) * WIDTH * HEIGHT * 4,
-            "flac_bytes": flac.stat().st_size, "flac_packets": flac_rows}
+            "flac_bytes": flac.stat().st_size, "flac_packets": flac_rows,
+            "identical_flac_pipe_inputs": list(audio_files)}
 
 
 def main():
