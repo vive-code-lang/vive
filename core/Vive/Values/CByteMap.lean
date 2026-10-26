@@ -16,14 +16,16 @@ private def nativeOrder (layout : ByteLayout) (native portable : List String) : 
 
 private def wordType (layout : ByteLayout) := "uint" ++ toString (layout.bytes * 8) ++ "_t"
 
-/-- Read a complete element at a previously checked byte address. -/
+/-- Read a complete element at a previously checked byte address. Parenthesizing
+    `memcpy` calls the C function directly; the macOS SDK macro adds a second
+    size check that prevents Clang from vectorizing these preflighted loops. -/
 def readElement (layout : ByteLayout) (address : String) : List String :=
   let lanes := (List.range layout.bytes).map fun lane =>
     let b := "(uint64_t)(" ++ address ++ ")[" ++ toString lane ++ "]"
     let shift := layout.shiftAt lane
     if shift == 0 then b else "(" ++ b ++ " << " ++ toString shift ++ ")"
   nativeOrder layout ["    " ++ wordType layout ++ " in_element;",
-    "    memcpy(&in_element, " ++ address ++ ", sizeof in_element);",
+    "    (memcpy)(&in_element, " ++ address ++ ", sizeof in_element);",
     "    uint64_t value = in_element;"]
     ["    uint64_t value = " ++ String.intercalate " | " lanes ++ ";"]
 
@@ -33,7 +35,7 @@ private def writeElement (layout : ByteLayout) (ptr : String) : List String :=
     let byte := if shift == 0 then "value" else "(value >> " ++ toString shift ++ ")"
     "    " ++ cell ptr layout lane ++ " = (uint8_t)" ++ byte ++ ";"
   nativeOrder layout ["    " ++ wordType layout ++ " out_element = (" ++ wordType layout ++ ")value;",
-    "    memcpy(" ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", &out_element, sizeof out_element);"] lanes
+    "    (memcpy)(" ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", &out_element, sizeof out_element);"] lanes
 
 /-- An in-place map uses one writable pointer. A map with a separate
     destination receives two disjoint ranges. Every access is inside a
