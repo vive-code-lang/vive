@@ -1,0 +1,185 @@
+import container.vive
+
+# FFmpeg includes the terminating NUL in an odd-length metadata string's
+# declared size, unlike the physical pad following an odd-length SSND.
+table aiff_text_tag u32
+  0x4e414d45 0x41555448 0x28632920 0x414e4e4f
+end
+
+private proc aiff_copy in dst:mutbytes at:word src:bytes ok = err =
+  locals i:word n:word pos:word b:word
+  bytes.len n src
+  set i 0
+loop:
+  eq i n -> done octet
+octet:
+  bytes.load b src i ?
+  add pos at i
+  bytes.store dst pos b ?
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+proc aiff_metadata in dst:mutbytes which:word src:bytes written?:word ok = written err =
+  locals n:word pad:word stored:word cap:word size:word at:word
+  call aiff_text_tag which ?
+  bytes.len n src
+  le n 0xfffffffe ?
+  and pad n 1
+  add stored n pad
+  add size stored 8
+  bytes.len cap dst
+  le size cap ?
+  bytes.write dst 0 u32be which ?
+  bytes.write dst 4 u32be stored ?
+  set at 8
+  call aiff_copy dst at src ?
+  eq pad 0 -> done zero
+zero:
+  add at at n
+  bytes.store dst at 0 ?
+done:
+  set written size
+  return ok
+end
+
+# Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
+# zero FORM/COMM/SSND placeholders on a nonseekable output.
+proc aiff_header in dst:mutbytes tags:bytes codec:word channels:word rate:word preferred:word source_layout:word payload:word known:word written?:word ok = written err =
+  locals bits:word align:word tag:word frames:word rem:word size:word form:word sound:word chan_chunk:word n:word header:word cap:word pos:word field:word version:word layout:word mask:word exp:word mant:word pad:word
+  call aiff_pcm codec channels bits align tag ?
+  eq preferred 0 -> valid_tag same_tag
+same_tag:
+  eq preferred tag -> valid_tag alternate
+alternate:
+  le codec 4 ?
+  eq preferred 0x74776f73 -> preserve int24
+int24:
+  eq preferred 0x696e3234 -> check24 int32
+check24:
+  eq codec 3 ?
+  jump preserve
+int32:
+  eq preferred 0x696e3332 ?
+  eq codec 4 ?
+preserve:
+  set tag preferred
+valid_tag:
+  le 1 rate ?
+  le rate 0x7fffffff ?
+  le known 1 ?
+  le payload 0xfffffff7 ?
+  divmod frames rem payload align ?
+  eq rem 0 ?
+  bytes.len n tags
+  le n 0xffffffb0 ?
+  and rem n 1
+  eq rem 0 ?
+  add header n 54
+  eq tag 0x4e4f4e45 -> classic compressed
+classic:
+  set version 0x41494646
+  jump channel
+compressed:
+  set version 0x41494643
+  add header header 18
+channel:
+  set chan_chunk 0
+  le channels 2 -> lengths layout_order
+layout_order:
+  # The registered reader reports Apple's MPEG 7.1_C as a custom order.
+  # FFmpeg writes CHAN only when the input has native channel order.
+  eq source_layout 8 -> lengths multichannel
+multichannel:
+  set chan_chunk 1
+  add header header 20
+lengths:
+  bytes.len cap dst
+  le header cap ?
+  and pad payload 1
+  add form header payload
+  add form form pad
+  sub form form 8
+  le form 0xffffffff ?
+  add sound payload 8
+  eq known 1 -> emit placeholders
+placeholders:
+  set form 0
+  set frames 0
+  set sound 0
+emit:
+  bytes.write dst 0 u32be 0x464f524d ?
+  bytes.write dst 4 u32be form ?
+  bytes.write dst 8 u32be version ?
+  set pos 12
+  eq version 0x41494646 -> chan fver
+fver:
+  bytes.write dst 12 u32be 0x46564552 ?
+  bytes.write dst 16 u32be 4 ?
+  bytes.write dst 20 u32be 0xa2805140 ?
+  set pos 24
+chan:
+  eq chan_chunk 0 -> metadata layout_chunk
+layout_chunk:
+  sub layout channels 3
+  set mask layout
+  call aiff_layout_tag layout ?
+  call aiff_layout_mask mask ?
+  bytes.write dst pos u32be 0x4348414e ?
+  add pos pos 4
+  bytes.write dst pos u32be 12 ?
+  add pos pos 4
+  bytes.write dst pos u32be layout ?
+  add pos pos 4
+  bytes.write dst pos u32be mask ?
+  add pos pos 4
+  bytes.write dst pos u32be 0 ?
+  add pos pos 4
+metadata:
+  call aiff_copy dst pos tags ?
+  add pos pos n
+  bytes.write dst pos u32be 0x434f4d4d ?
+  set size 18
+  eq version 0x41494646 -> comm comm_c
+comm_c:
+  set size 24
+comm:
+  add pos pos 4
+  bytes.write dst pos u32be size ?
+  add pos pos 4
+  bytes.write dst pos u16be channels ?
+  add pos pos 2
+  bytes.write dst pos u32be frames ?
+  add pos pos 4
+  bytes.write dst pos u16be bits ?
+  add pos pos 2
+  set exp 16446
+  set mant rate
+normalize:
+  le 0x8000000000000000 mant -> rate_field shift
+shift:
+  shl mant mant 1
+  sub exp exp 1
+  jump normalize
+rate_field:
+  bytes.write dst pos u16be exp ?
+  add pos pos 2
+  bytes.write dst pos u64be mant ?
+  add pos pos 8
+  eq version 0x41494646 -> ssnd ai_codec
+ai_codec:
+  bytes.write dst pos u32be tag ?
+  add pos pos 4
+  bytes.write dst pos u16be 0 ?
+  add pos pos 2
+ssnd:
+  bytes.write dst pos u32be 0x53534e44 ?
+  add pos pos 4
+  bytes.write dst pos u32be sound ?
+  add pos pos 4
+  bytes.write dst pos u64be 0 ?
+  set written header
+  return ok
+end

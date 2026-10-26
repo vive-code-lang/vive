@@ -1,0 +1,635 @@
+{
+  "ffmpeg_pin": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "versions": {
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers"
+  },
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "cases": {
+    "s8-1-8000": {
+      "bytes": 8310,
+      "pcm_bytes": 8193,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          4096,
+          "116",
+          "4096"
+        ],
+        [
+          4096,
+          4096,
+          4096,
+          "4212",
+          "4096"
+        ],
+        [
+          8192,
+          8192,
+          1,
+          "8308",
+          "1"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s8",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "8000",
+        "channels": 1,
+        "bits_per_sample": 8,
+        "time_base": "1/8000",
+        "start_pts": 0,
+        "bit_rate": "64000",
+        "duration_ts": 8193,
+        "nb_frames": "8193"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s16be-2-44100": {
+      "bytes": 8344,
+      "pcm_bytes": 8228,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          1024,
+          "116",
+          "4096"
+        ],
+        [
+          1024,
+          1024,
+          1024,
+          "4212",
+          "4096"
+        ],
+        [
+          2048,
+          2048,
+          9,
+          "8308",
+          "36"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s16be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "44100",
+        "channels": 2,
+        "bits_per_sample": 16,
+        "time_base": "1/44100",
+        "start_pts": 0,
+        "bit_rate": "1411200",
+        "duration_ts": 2057,
+        "nb_frames": "2057"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s24be-3-48000": {
+      "bytes": 8354,
+      "pcm_bytes": 8217,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          455,
+          "136",
+          "4095"
+        ],
+        [
+          455,
+          455,
+          455,
+          "4231",
+          "4095"
+        ],
+        [
+          910,
+          910,
+          3,
+          "8326",
+          "27"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s24be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "48000",
+        "channels": 3,
+        "bits_per_sample": 24,
+        "time_base": "1/48000",
+        "start_pts": 0,
+        "bit_rate": "3456000",
+        "duration_ts": 913,
+        "nb_frames": "913",
+        "channel_layout": "2.1"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s32be-4-96000": {
+      "bytes": 16536,
+      "pcm_bytes": 16400,
+      "packets": 5,
+      "clock": [
+        [
+          0,
+          0,
+          256,
+          "136",
+          "4096"
+        ],
+        [
+          256,
+          256,
+          256,
+          "4232",
+          "4096"
+        ],
+        [
+          512,
+          512,
+          256,
+          "8328",
+          "4096"
+        ],
+        [
+          768,
+          768,
+          256,
+          "12424",
+          "4096"
+        ],
+        [
+          1024,
+          1024,
+          1,
+          "16520",
+          "16"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s32be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "96000",
+        "channels": 4,
+        "bits_per_sample": 32,
+        "time_base": "1/96000",
+        "start_pts": 0,
+        "bit_rate": "12288000",
+        "duration_ts": 1025,
+        "nb_frames": "1025",
+        "channel_layout": "4.0"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s16le-5-32000": {
+      "bytes": 10424,
+      "pcm_bytes": 10270,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          409,
+          "154",
+          "4090"
+        ],
+        [
+          409,
+          409,
+          409,
+          "4244",
+          "4090"
+        ],
+        [
+          818,
+          818,
+          209,
+          "8334",
+          "2090"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s16le",
+        "codec_type": "audio",
+        "codec_tag_string": "sowt",
+        "sample_rate": "32000",
+        "channels": 5,
+        "bits_per_sample": 16,
+        "time_base": "1/32000",
+        "start_pts": 0,
+        "bit_rate": "2560000",
+        "duration_ts": 1027,
+        "nb_frames": "1027",
+        "channel_layout": "5.0(side)"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "u8-1-11025": {
+      "bytes": 8330,
+      "pcm_bytes": 8195,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          4096,
+          "134",
+          "4096"
+        ],
+        [
+          4096,
+          4096,
+          4096,
+          "4230",
+          "4096"
+        ],
+        [
+          8192,
+          8192,
+          3,
+          "8326",
+          "3"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_u8",
+        "codec_type": "audio",
+        "codec_tag_string": "raw ",
+        "sample_rate": "11025",
+        "channels": 1,
+        "bits_per_sample": 8,
+        "time_base": "1/11025",
+        "start_pts": 0,
+        "bit_rate": "88200",
+        "duration_ts": 8195,
+        "nb_frames": "8195"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "f32be-6-48000": {
+      "bytes": 24754,
+      "pcm_bytes": 24600,
+      "packets": 7,
+      "clock": [
+        [
+          0,
+          0,
+          170,
+          "154",
+          "4080"
+        ],
+        [
+          170,
+          170,
+          170,
+          "4234",
+          "4080"
+        ],
+        [
+          340,
+          340,
+          170,
+          "8314",
+          "4080"
+        ],
+        [
+          510,
+          510,
+          170,
+          "12394",
+          "4080"
+        ],
+        [
+          680,
+          680,
+          170,
+          "16474",
+          "4080"
+        ],
+        [
+          850,
+          850,
+          170,
+          "20554",
+          "4080"
+        ],
+        [
+          1020,
+          1020,
+          5,
+          "24634",
+          "120"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_f32be",
+        "codec_type": "audio",
+        "codec_tag_string": "fl32",
+        "sample_rate": "48000",
+        "channels": 6,
+        "bits_per_sample": 32,
+        "time_base": "1/48000",
+        "start_pts": 0,
+        "bit_rate": "9216000",
+        "duration_ts": 1025,
+        "nb_frames": "1025",
+        "channel_layout": "5.1(side)"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "f64be-8-192000": {
+      "bytes": 8474,
+      "pcm_bytes": 8320,
+      "packets": 3,
+      "clock": [
+        [
+          0,
+          0,
+          64,
+          "154",
+          "4096"
+        ],
+        [
+          64,
+          64,
+          64,
+          "4250",
+          "4096"
+        ],
+        [
+          128,
+          128,
+          2,
+          "8346",
+          "128"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_f64be",
+        "codec_type": "audio",
+        "codec_tag_string": "fl64",
+        "sample_rate": "192000",
+        "channels": 8,
+        "bits_per_sample": 64,
+        "time_base": "1/192000",
+        "start_pts": 0,
+        "bit_rate": "98304000",
+        "duration_ts": 130,
+        "nb_frames": "130",
+        "channel_layout": "8 channels (FL+FR+FC+LFE+SL+SR+BL+BR)"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s24be-7-22050": {
+      "bytes": 16454,
+      "pcm_bytes": 16317,
+      "packets": 4,
+      "clock": [
+        [
+          0,
+          0,
+          195,
+          "136",
+          "4095"
+        ],
+        [
+          195,
+          195,
+          195,
+          "4231",
+          "4095"
+        ],
+        [
+          390,
+          390,
+          195,
+          "8326",
+          "4095"
+        ],
+        [
+          585,
+          585,
+          192,
+          "12421",
+          "4032"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s24be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "22050",
+        "channels": 7,
+        "bits_per_sample": 24,
+        "time_base": "1/22050",
+        "start_pts": 0,
+        "bit_rate": "3704400",
+        "duration_ts": 777,
+        "nb_frames": "777",
+        "channel_layout": "6.1"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s16be-1-1": {
+      "bytes": 118,
+      "pcm_bytes": 2,
+      "packets": 1,
+      "clock": [
+        [
+          0,
+          0,
+          1,
+          "116",
+          "2"
+        ]
+      ],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s16be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "1",
+        "channels": 1,
+        "bits_per_sample": 16,
+        "time_base": "1/1",
+        "start_pts": 0,
+        "bit_rate": "16",
+        "duration_ts": 1,
+        "nb_frames": "1"
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    },
+    "s16be-2-44100-empty": {
+      "bytes": 116,
+      "pcm_bytes": 0,
+      "packets": 0,
+      "clock": [],
+      "stream": {
+        "index": 0,
+        "codec_name": "pcm_s16be",
+        "codec_type": "audio",
+        "codec_tag_string": "[0][0][0][0]",
+        "sample_rate": "44100",
+        "channels": 2,
+        "bits_per_sample": 16,
+        "time_base": "1/44100",
+        "start_pts": 0,
+        "bit_rate": "1411200",
+        "duration_ts": 0
+      },
+      "tags": {
+        "title": "Odd",
+        "author": "Vive PCM",
+        "copyright": "2026",
+        "comment": "quoted \"caf\u00e9\""
+      }
+    }
+  },
+  "wire": {
+    "offset-odd-unknown": {
+      "packet_starts": [
+        "69",
+        "4165",
+        "8261"
+      ],
+      "seekable_tags": {}
+    },
+    "ssnd-first": {
+      "packet_starts": [
+        "31",
+        "4127",
+        "8223"
+      ],
+      "seekable_tags": {}
+    },
+    "post-sound-title": {
+      "packet_starts": [
+        "57",
+        "4153",
+        "8249"
+      ],
+      "seekable_tags": {
+        "title": "late"
+      }
+    },
+    "post-sound-layout": {
+      "file": "2.1",
+      "pipe": null
+    },
+    "fractional-rate": {
+      "reported_hz": "44101"
+    },
+    "twos": {
+      "actual_codec_tag": "twos",
+      "packets": 3
+    },
+    "NONE": {
+      "actual_codec_tag": "NONE",
+      "packets": 4
+    },
+    "in24": {
+      "actual_codec_tag": "in24",
+      "packets": 4
+    },
+    "in32": {
+      "actual_codec_tag": "in32",
+      "packets": 5
+    }
+  },
+  "refusal": {
+    "refused": [
+      "short-form",
+      "overflow-chunk",
+      "partial-packet",
+      "missing-odd-pad",
+      "bad-ssnd-offset",
+      "no-comm",
+      "no-sound",
+      "duplicate-comm",
+      "count-mismatch",
+      "bad-rate",
+      "rate-rounding-overflow",
+      "bad-version",
+      "bad-name",
+      "unknown-compression"
+    ],
+    "published_before_short_packet": 8192,
+    "hardlink_input_unchanged": true,
+    "unsupported_implicit_encoder_preserved_destination": true
+  },
+  "streaming": {
+    "first_packet_bytes": 4096,
+    "input_writer_open_when_packet_arrived": true,
+    "mux_header_and_4096_bytes_before_input_close": true,
+    "named_fifo_default_matches_stock": true,
+    "named_fifo_finite_matches_seekable_stock": true
+  }
+}
