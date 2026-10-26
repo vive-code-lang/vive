@@ -30,16 +30,29 @@ from y4m_build import library as y4m_library
 sys.path.insert(0, str(PORT))
 from reference import CACHE, REVISION, configure_args
 from pcm.build import MAPS as PCM_MAPS, PACKED, PLANAR, library as linear_pcm_library
+from pcm.special.build import DECODERS as SPECIAL_DECODERS, ENCODERS as SPECIAL_ENCODERS, ENTRIES as SPECIAL_ENTRIES, library as special_pcm_library
+from pcm.disc.build import EXPORTS as DISC_ENTRIES, library as disc_pcm_library
 from h264_entropy.build import archive as cavlc_archive
+from bsf.build import library as bsf_library
+from swresample.build import library as swr_library
+from transpose.build import library as transpose_library
+from mpaudio.build import library as mpaudio_library
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
            "png": "png", "flac-encode": "flac_encode", "qtrle": "qtrle",
-           "linear-pcm": "../pcm/linear-pcm", "h264-pred": "h264_pred", "h264-cavlc": "../h264_entropy/ffmpeg"}
+           "linear-pcm": "../pcm/linear-pcm", "h264-pred": "h264_pred", "h264-cavlc": "../h264_entropy/ffmpeg",
+           "bsf": "../bsf/ffmpeg", "special-pcm": "../pcm/special/special-pcm",
+           "disc-pcm": "../pcm/disc/disc-pcm", "swr": "../swresample/ffmpeg",
+           "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered"}
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close",)
 # Objects with actual calls, used also to refresh dependencies on the external archives.
-CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be", *PCM_MAPS),
+PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
+DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
+CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be",
+                              *PCM_MAPS, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
+           **{"libavcodec/" + unit: (entry,) for unit, entry in zip(DISC_CALLERS, DISC_ENTRIES)},
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",), "libavcodec/adpcm": ("decode_ima_wav_plane",),
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
@@ -49,6 +62,10 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
                *(("flac_pack24_le",) if sys.byteorder == "little" else ("flac_pack24_be", "flac_pack16_be", "flac_pack32_be"))),
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
+           "libavcodec/bsf/chomp": ("bsf_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_prefix", "bsf_prepend"),
+           "libavcodec/mpegaudiodec_fixed": ("mpa_header", "mp3_side_info", "mp3_reorder", "mp3_antialias_fixed"),
+           "libavcodec/mpegaudiodec_float": ("mpa_header", "mp3_side_info", "mp3_reorder"),
+           "libswresample/resample": ("swr_fir_s16",), "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",)}
@@ -88,9 +105,12 @@ def libraries(out, compiler, cc):
     standalone = out / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
-    for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, nal_library,
-                    idct_library, pred_library, png_library, qtrle_library):
+    for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
+                    nal_library, idct_library, pred_library, png_library, qtrle_library, bsf_library, mpaudio_library):
         library(link, compiler, cc)
+    disc_pcm_library(link, ROOT / "core", cc, native=compiler)
+    swr_library(link, compiler, ROOT / "core/runtime", cc)
+    transpose_library(link, compiler, ROOT / "core/runtime", cc, PORT / "transpose/transpose.vive")
     cavlc_archive(compiler, ROOT / "core/runtime", cc, link)
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
@@ -137,22 +157,26 @@ def build(args):
         target.mkdir(exist_ok=True)
         flags = ["--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay"]
         if args.profile == "checked":
-            pcm_codecs = ",".join("pcm_" + codec for codec in PACKED + PLANAR)
+            pcm_decoders = ",".join("pcm_" + codec for codec in (*PACKED, *PLANAR, *SPECIAL_DECODERS, "dvd", "bluray"))
+            pcm_encoders = ",".join("pcm_" + codec for codec in (*PACKED, *PLANAR, *SPECIAL_ENCODERS, "dvd", "bluray"))
             pcm_wire = ",".join("pcm_" + codec for codec in PACKED)
             flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov,image_png_pipe,apng", "--enable-muxer=mov,apng",
-                     "--enable-decoder=" + pcm_codecs, "--enable-encoder=" + pcm_codecs,
+                     "--enable-decoder=" + pcm_decoders, "--enable-encoder=" + pcm_encoders,
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
-                     "--enable-filter=asetnsamples,asplit,aperms",
-                     "--enable-protocol=md5"]
+                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim",
+                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata",
+                     "--enable-demuxer=data,mp3", "--enable-muxer=data", "--enable-decoder=mp3,mp3float", "--enable-parser=mpegaudio"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         if mode == "vive":
             apply_patches(stock, src, out)
             link = libraries(out, args.native_c.resolve(), args.cc)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
+            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/special", "pcm/disc",
+                        "h264_entropy", "bsf", "swresample", "transpose"))]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
-                      f"--extra-cflags=-I{link / 'include'} -I{HERE} -I{PORT / 'pcm'} -I{PORT / 'h264_entropy'}",
+                      "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),
                       f"--extra-ldflags=-L{link}"]
         run(src / "configure", *flags, cwd=target, env=env)
         run("make", f"-j{args.jobs}", "ffmpeg", "ffprobe", cwd=target, env=env)

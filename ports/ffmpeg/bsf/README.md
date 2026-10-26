@@ -1,0 +1,9 @@
+# Checked FFmpeg packet filters
+
+The `chomp` bitstream filter removes zero bytes from the tail of a packet. `dump_extra` prepends codec extradata to eligible packets, skipping duplicates. The default operates on keyframes, and `freq=all` operates on every packet. The checked procedures decide the output extent, compare the prefix and write its bytes. The registered C callers borrow the physical packet ranges and retain FFmpeg’s allocation, property-copy and reference-transfer APIs. Zero-copy cases preserve the input buffer. [Checked source](packet.vive) · [Registered callbacks](ffmpeg.patch)
+
+The differential test exercises the AVBSF API, including EAGAIN, flush, EOF, nonzero data offsets, empty payloads, timestamps, duration, positions, side data and retained buffer identity. It compares 612 packet shapes in each of three modes on stock, checked and sanitized builds. Three diagnostic links refuse individual checked procedures inside the real filter. A genuine allocator refusal tests the output packet and the caller’s retained input reference. File and pipe commands compare both filters with stock; the MP4 input has distinct key and non-key packets. [Replay](check.py)
+
+From the repository root, build both arms with `ports/ffmpeg/upstream/media_build.py --profile checked`. Run `python3 ports/ffmpeg/bsf/check.py --stock-build STOCK --vive-build VIVE --reference FULL_STOCK_FFMPEG`. The last executable generates the MPEG-4/MP4 fixture.
+
+The Vive implementations follow FFmpeg 8.1.1’s LGPL-2.1-or-later bitstream filters. The original chomp author is Alex Converse and dump_extradata is by Michael Niedermayer. The patch retains upstream notices. [FFmpeg chomp](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/chomp.c) · [FFmpeg dump_extradata](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/dump_extradata.c) · [Upstream licenses](../upstream/licenses/)
