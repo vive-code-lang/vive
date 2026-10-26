@@ -42,7 +42,7 @@ Native lowering compiles these loops through the ordinary instruction emitter. T
 
 For `vive run`, the reference interpreter defaults to 100,000 instructions across all calls and 1,048,576 live owner words plus buffer slots. `--fuel N` changes the instruction limit; exhausting it reports an interpreter error. `--max-elements N` changes the memory budget; exceeding it takes the program’s ordinary allocation-failure edge. `--deny-allocation N` forces that edge at a particular nonempty allocation or growth, counted from zero. For example, `lake exe vive run examples/owned-records.vive --deny-allocation 0` returns `{"status":"err","result":null}`. Native executables use the real allocator and have neither reference limit.
 
-A `compact<T>` cursor can move elements out of a vector one at a time and keep selected items in the original allocation. Finishing joins its kept prefix to the unread suffix. The checker tracks the cursor, local owners and outstanding loans through each exit. [Compaction operations and ownership examples](../bench/vector-compact/README.md)
+A `compact<T>` cursor can move elements out of a vector one at a time and keep selected items in the original allocation. The checked `compact_finish<T>` procedure transfers unread owners into vacancies until `compact.close` can return the backing vector. Closing an already contiguous cursor needs no element moves. The checker tracks the cursor, local owners and outstanding loans through each exit. [Compaction operations and ownership examples](../bench/vector-compact/README.md)
 
 ## Borrowed elements
 

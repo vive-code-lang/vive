@@ -25,6 +25,35 @@ def contents (c : Compaction α) : List α := c.kept.toList ++ c.unread
 
 def finish (c : Compaction α) : Array α := c.contents.toArray
 
+/-- Transfer the backing vector when no vacancy separates two live regions. -/
+def close (c : Compaction α) : Option (Array α) :=
+  if c.holes = 0 ∨ c.unread.isEmpty then some c.finish else none
+
+/-- Model the source loop with enough fuel to move the unread suffix one
+    element at a time. The close refusal leaves the cursor unchanged. -/
+def finishLoop (c : Compaction α) : Nat → Option (Array α)
+  | 0 => c.close
+  | n + 1 => match c.close with
+    | some cells => some cells
+    | none => do
+      let (x, advanced) ← c.next
+      let kept ← advanced.keep x
+      finishLoop kept n
+
+/-- A successful next opens a vacancy for keep, and one move per unread
+    element suffices. The kept prefix and remaining order are preserved. -/
+theorem finishLoop_contents (c : Compaction α) :
+    finishLoop c c.unread.length = some c.finish := by
+  cases c with
+  | mk kept holes unread =>
+    induction unread generalizing kept holes with
+    | nil => simp [finishLoop, close]
+    | cons x xs ih =>
+      cases holes with
+      | zero => simp [finishLoop, close]
+      | succ holes =>
+        simp [finishLoop, close, next, keep, ih, finish, contents, List.append_assoc]
+
 theorem finish_start (xs : Array α) : finish (start xs) = xs := by
   simp [finish, contents, start]
 

@@ -1,4 +1,5 @@
 import owned_vector.vive
+import compaction.vive
 
 # Hold the first owner of the current run. It can be borrowed across advances
 # of the independent cursor, and is kept when a new run begins.
@@ -26,12 +27,14 @@ last:
   drop prior
   compact.keep cur first else held_first
 finish:
-  compact.finish vec cur
+  call compact_finish<T> cur vec -> done done
+done:
   return ok
 held_both:
   drop item
 held_first:
   drop first
-  compact.finish vec cur
+  call compact_finish<T> cur vec -> refused refused
+refused:
   return err
 end

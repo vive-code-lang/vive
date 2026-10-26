@@ -206,9 +206,11 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src =>
     return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
-  | .compactFinish dst src =>
-    let t := e.layout.ctype (← elemType e src)
-    return success (r dst ++ " = vv_compact_finish(&" ++ r src ++ ", sizeof(" ++ t ++ "));")
+  | .compactClose dst src =>
+    let c := r src
+    let contiguous := c ++ ".kept == " ++ c ++ ".read || " ++ c ++ ".read == " ++ c ++ ".storage.len"
+    return guarded contiguous (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len -= " ++
+      c ++ ".read - " ++ c ++ ".kept;")
   | .compactNext i dst =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")

@@ -305,7 +305,7 @@ inductive Op where
   | put (buf elem : Nat) | take (buf elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
-  | compactOpen (dst buf : Nat) | compactFinish (dst cursor : Nat)
+  | compactOpen (dst buf : Nat) | compactClose (dst cursor : Nat)
   | compactNext (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
@@ -323,7 +323,7 @@ def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
+  | .compactClose .. | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false
 
 /-- A reflexive key comparison lowers directly to its success edge. The
