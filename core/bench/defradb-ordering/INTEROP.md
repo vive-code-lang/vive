@@ -86,7 +86,8 @@ host-borrow theorem. It interprets read-only owner inputs as Rust borrows under
 an additional checked operation restriction. The generated Rust and its
 compiler remain trusted. The full 251,199-case compact corpus passes through
 the generated code. A separate check exercises nested loops, empty and
-truncated slices, arithmetic wraparound and rejection of a Core-valid write:
+truncated slices, arithmetic wraparound, divergent-loop compilation and
+rejection of a Core-valid write:
 
 ```sh
 python3 core/bench/defradb-ordering/rust_probe_check.py

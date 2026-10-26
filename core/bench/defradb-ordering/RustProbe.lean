@@ -50,7 +50,7 @@ private partial def region (code : Array String) (loops : Array Nat)
     let stopLoop := loops[pc]!
     let (body, next) := if stopLoop > pc && inside != some pc then
       (s!"'loop{pc}: loop " ++ "{\n" ++ region code loops pc stopLoop (some pc) ++
-        s!"\nbreak 'loop{pc};\n" ++ "}", stopLoop)
+        "\n}", stopLoop)
       else (code[pc]!, pc + 1)
     accumulated := s!"'b{pc}: " ++ "{\n" ++ accumulated ++ "\n}\n" ++ body
     pc := next

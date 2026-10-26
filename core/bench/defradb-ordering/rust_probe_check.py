@@ -51,8 +51,20 @@ def main():
         if result.returncode:
             raise RuntimeError(result.stdout + result.stderr)
         (root / "nested.rs").write_text(result.stdout)
+        source.write_text("""proc nested in result ok result:word err result:word
+  set result 0
+spin:
+  jump spin
+end
+""")
+        divergent = render(source)
+        if divergent.returncode:
+            raise RuntimeError(divergent.stdout + divergent.stderr)
+        (root / "divergent.rs").write_text(divergent.stdout)
         (root / "main.rs").write_text('''include!("nested.rs");
+mod divergent { include!("divergent.rs"); }
 fn main() {
+    let _: fn() -> (bool, u64) = divergent::vive_leaf;
     assert_eq!(vive_leaf(&[], 0), (true, 0, 0));
     assert_eq!(vive_leaf(&[7, 11], 2), (true, 2, 12));
     assert_eq!(vive_leaf(&[u64::MAX, u64::MAX], 2), (true, 2, 0));
@@ -69,7 +81,7 @@ fn main() {
         mutation = render(source)
         assert mutation.returncode != 0
         assert "read-only loads" in mutation.stderr, mutation.stdout + mutation.stderr
-    print("Rust probe: nested loops, empty/truncated slices, wrapping arithmetic and mutation rejection passed")
+    print("Rust probe: nested loops, empty/truncated slices, wrapping arithmetic, divergent compilation and mutation rejection passed")
 
 
 if __name__ == "__main__":

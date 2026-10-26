@@ -4044,5 +4044,6 @@
       "iterations": 2000000,
       "elapsed_ns": 190260625
     }
-  ]
+  ],
+  "source_checkpoint": "7219652e63866af7f6bd056360f16a20d72ed864"
 }

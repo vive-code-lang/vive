@@ -69,7 +69,8 @@ def main():
     timings = [dict(fields=int(n), kind=kind, method=names[int(method)],
                     repeat=int(repeat), iterations=2000000, elapsed_ns=int(ns))
                for n,kind,method,repeat,ns in csv.reader(raw.splitlines())]
-    report = dict(rust_revision=PIN, rust_function=SOURCE + "::can_be_ordered_by_index",
+    report = dict(checkout_revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=CORE, text=True).strip(),
+                  rust_revision=PIN, rust_function=SOURCE + "::can_be_ordered_by_index",
                   rustc=subprocess.check_output(["rustc", "--version"], text=True).strip(),
                   flags=flags, host=platform.platform(), machine=platform.machine(),
                   scope="Prepared token inputs only; no packing or direct host-data integration is timed.",
