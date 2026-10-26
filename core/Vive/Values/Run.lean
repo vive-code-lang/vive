@@ -119,7 +119,7 @@ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
   | _ => throw "reference: expected owned storage"
 
-private def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
+def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
   let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
   return view
 
@@ -153,7 +153,7 @@ private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst si
   let v := Value.owner mem.owners (← initial ())
   return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
 
-private def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLayout) :
+def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLayout) :
     UInt64 := Id.run do
   let data := mem.regions[view.region]!
   let start := view.start + i

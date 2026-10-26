@@ -165,7 +165,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
-      | _ => false
+      | _ => ranges.admits hot pc i idx
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
@@ -174,7 +174,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
-    return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
+    let valueFits := a val ++ " <= UINT8_MAX"
+    let test := if ranges.admits hot pc i idx then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
+    return guarded test
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
   | .byteStore i idx val layout =>
     let dst := r i

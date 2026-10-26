@@ -6,9 +6,9 @@ open Reference
 
 def word (s : Slots) (i : Nat) : Nat := ((readArg s (.reg i)).toOption.getD 0).toNat
 
-/-- With no word storage representation this observation carries no restriction
-    on a word limit. An actual successful word read supplies the precise extent. -/
-def extent (s : Slots) (i : Nat) : Nat := ((readWords s i).toOption.map (·.size)).getD (2^64)
+/-- Every admitted storage reports its accessible extent in elements. A missing
+    descriptor imposes no bound on a machine word. -/
+def extent (s : Slots) (i : Nat) := ((OwnerHeaders.header s i).map Prod.snd).getD (2^64)
 
 def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.index,word s r.limit⟩
 
@@ -16,7 +16,7 @@ private theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t
   simp [word,readArg,liveAt,same]
 
 theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
-  simp [extent,readWords,liveAt,same]
+  simp [extent,OwnerHeaders.header,OwnerHeaders.tag,liveAt,same]
 
 private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
     (r.writes args).permits (project r s) (project r t) := by
@@ -87,25 +87,46 @@ theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
   · simp [word,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,hd,
       bind,Except.bind,pure,Except.pure,Except.toOption]
 
+private theorem header_measured (seen : OwnerHeaders.header s i = some h) :
+    readLength s m i = .ok h.2 := by
+  cases found : liveAt s i with
+  | error => simp [OwnerHeaders.header,OwnerHeaders.tag,found,Except.toOption] at seen
+  | ok value =>
+    cases value <;> simp [OwnerHeaders.header,OwnerHeaders.tag,found,Except.toOption] at seen
+    all_goals try (cases seen; simp [readLength,found,bind,Except.bind,pure,Except.pure])
+    case reference value =>
+      cases value <;> simp at seen
+      cases seen; simp [readLength,found,bind,Except.bind,pure,Except.pure]
+
 theorem measured_le (raw : readLength s m source = .ok n) : n.toUInt64.toNat ≤ extent s source := by
-  cases loaded : readWords s source with
-  | error =>
-    simp only [extent,loaded,Except.toOption,Option.map_none,Option.getD_none]
+  cases seen : OwnerHeaders.header s source with
+  | none =>
+    simp only [extent,seen,Option.map_none,Option.getD_none]
     exact Nat.le_of_lt (UInt64.toNat_lt _)
-  | ok xs =>
-    have same := readLength_of_readWords (m := m) loaded
+  | some h =>
+    have same := header_measured (m := m) seen
     rw [raw] at same
     have len := Except.ok.inj same
-    simp only [extent,loaded,Except.toOption,Option.map_some,Option.getD_some]
-    change n.toUInt64.toNat ≤ xs.size
+    simp only [extent,seen,Option.map_some,Option.getD_some]
+    change n.toUInt64.toNat ≤ h.2
     rw [← len]
     exact Nat.mod_le ..
+
+private theorem extent_words (words : readWords s i = .ok xs) : extent s i = xs.size := by
+  cases found : liveAt s i with
+  | error => simp [readWords,found,bind,Except.bind] at words
+  | ok value =>
+    cases value <;> simp [extent,OwnerHeaders.header,OwnerHeaders.tag,readWords,found,bind,Except.bind,pure,Except.pure,Except.toOption] at words ⊢
+    all_goals try (subst xs; simp [Array.toSubarray,Subarray.size])
+    case reference value =>
+      cases value <;> simp [bind,Except.bind,pure,Except.pure] at words ⊢
+      subst xs; simp [Array.toSubarray,Subarray.size]
 
 private theorem cleared : ({} : Effect).permits s t := by simp [Effect.permits]
 
 private theorem owner_extent {s : Slots} (h : liveAt s i = .ok (.owner ownerId cells)) :
     extent s i = cells.size := by
-  simp [extent,readWords,h,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size]
+  simp [extent,OwnerHeaders.header,OwnerHeaders.tag,h,Except.toOption]
 
 theorem store_length (stored : liveAt s d = .ok (.owner ownerId cells)) (j : Nat) :
     extent (s.set! d (some (.owner ownerId (cells.set! k v)))) j = extent s j := by
@@ -192,6 +213,23 @@ private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     | none => exact cleared
     | some changed => exact writes (reference_writes raw known)
   cases op <;> try exact ordinary
+  case byteLoad dst src idx layout =>
+    obtain ⟨view,_,next⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · exact writes (fun _ _ => rfl)
+    · exact writes (set_other dst _)
+  case byteStore dst idx arg layout =>
+    obtain ⟨view,_,next⟩ := bind_ok raw
+    obtain ⟨v,_,next⟩ := bind_ok next
+    obtain ⟨w,_,done⟩ := bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact writes (fun _ _ => rfl)
+    · obtain ⟨_,_,last⟩ := bind_ok done
+      obtain ⟨_,_,finish⟩ := bind_ok last
+      cases finish; exact writes (fun _ _ => rfl)
   case cmp fn a b =>
     obtain ⟨v,left,next⟩ := bind_ok raw
     obtain ⟨w,right,done⟩ := bind_ok next
@@ -291,7 +329,7 @@ theorem Plan.reference_load {p : Plan proc} (gate : hot = true → p.guardsHold 
     ∃ w, xs[v.toNat]? = some w ∧ runOp policy s m (.load d owner idx) =
       .ok ⟨true,s.set! d (some (.word w)),m⟩ := by
   have bound := p.reference_bound gate trace hit index
-  simp [extent,view,Except.toOption] at bound
+  rw [extent_words view] at bound
   have cell := getElem?_pos xs v.toNat bound
   exact ⟨_,cell,by simp [runOp,view,index,cell,bind,Except.bind,pure,Except.pure]⟩
 
@@ -301,7 +339,40 @@ theorem Plan.reference_store {p : Plan proc} {ownerId : Nat} (gate : hot = true 
     (value : readArg s a = .ok w) :
     runOp policy s m (.store owner idx a) = .ok ⟨true,s.set! owner (some (.owner ownerId (cells.set! v.toNat w))),m⟩ := by
   have bound := p.reference_bound gate trace hit index
-  simp [extent,readWords,view,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size] at bound
+  rw [owner_extent view] at bound
   simp [runOp,view,index,value,bound,bind,Except.bind,pure,Except.pure]
+
+private theorem Plan.byte_fits {p : Plan proc} (gate : hot = true → p.guardsHold start)
+    (trace : Optimize.Visit (RawStep proc policy) start pc s) (hit : p.admits hot pc owner idx = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s idx = .ok v) :
+    ¬ v.toNat + ByteLayout.u8.bytes > bytes.length := by
+  have inside := p.reference_bound gate trace hit index
+  simp [extent,OwnerHeaders.header,OwnerHeaders.tag,view,Except.toOption] at inside
+  simp only [ByteLayout.bytes]
+  omega
+
+theorem Plan.reference_byte_load {p : Plan proc} (gate : hot = true → p.guardsHold start)
+    (trace : Optimize.Visit (RawStep proc policy) start pc s) (hit : p.admits hot pc owner idx = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s idx = .ok v) (dst : Nat) :
+    runOp policy s m (.byteLoad dst owner idx .u8) =
+      .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat .u8))),m⟩ := by
+  have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  simp [runOp,read,index,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+
+/-- Only the index test disappears. An oversized value refuses before any byte
+    is written, including when a previous loop iteration already wrote to memory. -/
+theorem Plan.reference_byte_store {p : Plan proc} (gate : hot = true → p.guardsHold start)
+    (trace : Optimize.Visit (RawStep proc policy) start pc s) (hit : p.admits hot pc owner idx = true)
+    (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s idx = .ok v)
+    (value : readArg s a = .ok w) :
+    runOp policy s m (.byteStore owner idx a .u8) =
+      if w > ByteLayout.u8.maxValue then .ok ⟨false,s,m⟩ else
+        let data := m.regions[bytes.region]!.set! (bytes.start + v.toNat) w.toUInt8
+        .ok ⟨true,s,{m with regions := m.regions.set! bytes.region data}⟩ := by
+  have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  by_cases wide : w > ByteLayout.u8.maxValue
+  · simp [runOp,read,index,value,wide,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+  · simp [runOp,read,index,value,wide,p.byte_fits gate trace hit view index,bind,Except.bind,pure,Except.pure]
+    rfl
 
 end Vive.Values.Range
