@@ -1,0 +1,166 @@
+import storage
+
+private proc sws_down16 in value:word ok = err =
+  add value value 128
+  shr value value 8
+  le value 255 else white
+  return ok
+white: set value 255
+  return ok
+end
+
+# Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
+proc sws_luma14 in pixel:word value?:word ok = value err =
+  locals r:word g:word b:word
+  shr r pixel 24
+  shr g pixel 16
+  and g g 255
+  shr b pixel 8
+  and b b 255
+  mul r r 8414
+  mul g g 16519
+  mul b b 3208
+  add value r g
+  add value value b
+  add value value 524544
+  shr value value 9
+  return ok
+end
+
+# The black endpoint can lie just below zero. Clamp before unsigned subtraction.
+private proc sws_gray8 in value:word ok = err =
+  mul value value 38156
+  le 39084288 value else black
+  sub value value 39084288
+  shr value value 14
+  add value value 64
+  shr value value 7
+  le value 255 else white
+  return ok
+black: set value 0
+  return ok
+white: set value 255
+  return ok
+end
+
+private proc sws_gray16 in value:word round:word ok = err =
+  mul value value 9805728
+  le 10041161728 value else black
+  sub value value 10041161728
+  shr value value 18
+  add value value round
+  shr value value 3
+  le value 65535 else white
+  return ok
+black: set value 0
+  return ok
+white: set value 65535
+  return ok
+end
+
+private proc sws_opaque_gray in v:word ok = err =
+  mul v v 0x01010100
+  add v v 255
+  return ok
+end
+
+private proc sws_gray16_pixel in v:word ok = err =
+  call sws_down16 v ?
+  call sws_opaque_gray v ?
+  return ok
+end
+
+private proc sws_opaque_rgb in v:word ok = err =
+  shl v v 8
+  add v v 255
+  return ok
+end
+
+private proc sws_ya_pixel in v:word ok = err =
+  locals a:word
+  and a v 255
+  shr v v 8
+  mul v v 0x01010100
+  add v v a
+  return ok
+end
+
+private proc sws_ya16_pixel in v:word ok = err =
+  locals a:word
+  and a v 65535
+  shr v v 16
+  call sws_down16 a ?
+  call sws_down16 v ?
+  mul v v 0x01010100
+  add v v a
+  return ok
+end
+
+private proc sws_keep_rgb in v:word ok = err =
+  shr v v 8
+  return ok
+end
+
+private proc sws_keep_rgba in v:word ok = err =
+  return ok
+end
+
+private proc sws_to_gray in v:word ok = err =
+  locals y:word
+  call sws_luma14 v y ?
+  call sws_gray8 y ?
+  set v y
+  return ok
+end
+
+private proc sws_to_gray16 in v:word ok = err =
+  locals y:word round:word
+  call sws_luma14 v y ?
+  set round 4
+  call sws_gray16 y round ?
+  set v y
+  return ok
+end
+
+private proc sws_alpha16 in v:word ok = err =
+  locals low:word
+  and v v 255
+  and low v 252
+  shl v v 8
+  add v v low
+  return ok
+end
+
+private proc sws_to_ya in v:word ok = err =
+  locals y:word
+  call sws_luma14 v y ?
+  call sws_gray8 y ?
+  call sws_alpha16 v ?
+  call sws_down16 v ?
+  shl y y 8
+  add v y v
+  return ok
+end
+
+private proc sws_to_ya16 in v:word ok = err =
+  locals y:word round:word
+  call sws_luma14 v y ?
+  set round 0
+  call sws_gray16 y round ?
+  call sws_alpha16 v ?
+  shl y y 16
+  add v y v
+  return ok
+end
+
+map sws_gray_rgba u8 u32be sws_opaque_gray
+map sws_gray16_rgba u16be u32be sws_gray16_pixel
+map sws_rgb24_rgba u24be u32be sws_opaque_rgb
+map sws_ya_rgba u16be u32be sws_ya_pixel
+map sws_ya16_rgba u32be u32be sws_ya16_pixel
+map sws_rgba_rgb24 u32be u24be sws_keep_rgb
+map sws_rgba_gray u32be u8 sws_to_gray
+map sws_rgba_gray16 u32be u16be sws_to_gray16
+map sws_rgba_ya u32be u16be sws_to_ya
+map sws_rgba_ya16 u32be u32be sws_to_ya16
+map sws_rgba_copy u32be u32be sws_keep_rgba

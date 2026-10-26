@@ -1,0 +1,98 @@
+import storage
+
+private proc sws_clip_channel in value:word shift:word maximum:word ok = err =
+  locals sign:word
+  shr sign value 63
+  eq sign 0 else black
+  shr value value shift
+  le value maximum else white
+  return ok
+white: set value maximum
+  return ok
+black: set value 0
+  return ok
+end
+
+# Stock RGB48BE ↔ RGBA crosses a limited-range BT.601 intermediate even at the
+# original size. Keeping both roundings matters near output code boundaries.
+# wide is 1 for a 16-bit source, 0 for an 8-bit source.
+proc sws_wide_rgb in r:word g:word b:word wide:word pixel?:word ok = pixel err =
+  locals y:word u:word v:word n:word red:word green:word blue:word shift:word max:word bits:word
+  mul y r 8414
+  mul n g 16519
+  add y y n
+  mul n b 3208
+  add y y n
+  mul u b 14392
+  mul n r 4865
+  sub u u n
+  mul n g 9528
+  sub u u n
+  mul v r 14392
+  mul n g 12061
+  sub v v n
+  mul n b 2332
+  sub v v n
+
+  eq wide 0 -> from8 from16
+from8:
+  # 8→16 uses 14-bit samples, then scales them by eight for the RGB matrix.
+  add y y 524544
+  shr y y 9
+  shl y y 3
+  add u u 4194560
+  shr u u 9
+  sub u u 8192
+  shl u u 3
+  add v v 4194560
+  shr v v 9
+  sub v v 8192
+  shl v v 3
+  set shift 14
+  set max 65535
+  set bits 16
+  jump inverse
+from16:
+  # 16→8 drops the low intermediate bit before the inverse matrix.
+  add y y 134234112
+  shr y y 16
+  shl y y 2
+  add u u 1073758208
+  shr u u 16
+  sub u u 16384
+  shl u u 2
+  add v v 1073758208
+  shr v v 16
+  sub v v 16384
+  shl v v 2
+  set shift 22
+  set max 255
+  set bits 8
+inverse:
+  sub y y 8192
+  mul y y 9539
+  sub n shift 1
+  shl n 1 n
+  add y y n
+  mul red v 13075
+  add red red y
+  mul blue u 16525
+  add blue blue y
+  mul n u 3209
+  sub green y n
+  mul n v 6660
+  sub green green n
+  call sws_clip_channel red shift max ?
+  call sws_clip_channel green shift max ?
+  call sws_clip_channel blue shift max ?
+  shl pixel red bits
+  add pixel pixel green
+  shl pixel pixel bits
+  add pixel pixel blue
+  eq wide 0 else alpha
+  return ok
+alpha:
+  shl pixel pixel 8
+  add pixel pixel 255
+  return ok
+end
