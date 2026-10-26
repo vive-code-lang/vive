@@ -5,7 +5,7 @@ from pathlib import Path
 import random
 import re
 
-from check import CC, MASK, build, build_frame, verify_all, verify_frame
+from check import CC, EQUALITY, HERE, MASK, build, build_frame, verify_all, verify_frame, with_header
 from bench import CFLAGS, balanced_orders, host, output, record, summarize
 from containers import RUSTFLAGS
 
@@ -39,16 +39,23 @@ def main():
     cli.add_argument("--records", type=Path)
     cli.add_argument("--cycles", type=int, default=6)
     cli.add_argument("--workload", choices=["transform", "frame"], default="transform")
+    cli.add_argument("--comparison", choices=["lt", "eq"], default="lt")
     opts = cli.parse_args()
     out = opts.out.resolve()
     methods = {"baseline": (opts.baseline, opts.baseline_runtime), "candidate": (opts.candidate, opts.candidate_runtime),
                "rust": (None, opts.candidate_runtime), "cpp": (None, opts.candidate_runtime)}
     checked, shapes = {}, {}
     frame = opts.workload == "frame"
+    source = HERE / ("owned-prefix.vive" if frame else "transform.vive")
+    if opts.comparison == "eq":
+        out.mkdir(parents=True, exist_ok=True)
+        variant = out / source.name
+        variant.write_text(with_header(source.read_text(), EQUALITY))
+        source = variant
     build_method, check_method = (build_frame, verify_frame) if frame else (build, verify_all)
     cases = {k: (d, s, n, max(4, calls // 4) if frame else calls) for k, (d,s,n,calls) in CASES.items()}
     for name, (compiler, runtime) in methods.items():
-        lib = build_method(out / name, name, compiler, runtime)
+        lib = build_method(out / name, name, compiler, runtime, source)
         checked[name] = check_method(lib)
         shapes[name] = shape(out / name)
     os.sched_setaffinity(0, {opts.cpu})
@@ -67,13 +74,14 @@ def main():
     report = host(opts.cpu)
     scope = ("Complete copied-buffer export, including three allocations, copies, transform, digest and release. "
              "Rust and C++ use their transform through the same C allocation and digest adapter." if frame else __doc__)
-    report.update(scope=scope, baseline_revision=opts.baseline_revision, candidate_revision=opts.candidate_revision,
+    report.update(scope=scope, comparison=opts.comparison, baseline_revision=opts.baseline_revision, candidate_revision=opts.candidate_revision,
                   native_cc=output(CC, "--version").splitlines()[0],
                   cflags=[*CFLAGS, "-fPIC", "-std=c11"], cppflags=[*CFLAGS, "-fPIC", "-std=c++20", "-fno-exceptions", "-fno-rtti"],
                   rustflags=[*RUSTFLAGS, "-Crelocation-model=pic"], link_flags=["-Wl,--gc-sections", "-pthread", "-lm", "-ldl"],
                   cases=cases, untimed_cases=checked, codegen=shapes, cycles=opts.cycles,
                   summary=summarize(cases, methods, rows, "candidate"), timings=rows)
-    record(out, opts.records, opts.workload + "-linux", report)
+    stem = opts.workload + ("-eq" if opts.comparison == "eq" else "") + "-linux"
+    record(out, opts.records, stem, report)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from itertools import product
+from operator import le, lt, ne
 import os
 from pathlib import Path
 import re
@@ -71,12 +72,12 @@ def build_frame(root, name, compiler, runtime, source=HERE / "owned-prefix.vive"
     return link(root, objs, "vive_transform_frame", "frame-driver.c", runtime)
 
 
-def expected(dest, src, request):
-    copied = last = 0
-    while copied < request:
-        if copied == len(src): return False, (copied, 1, last), dest
+def expected(dest, src, request, copied=0, continues=lt):
+    last = 0
+    while continues(copied, request):
+        if copied >= len(src): return False, (copied, 1, last), dest
         last = (3 * src[copied] + 7) & MASK
-        if copied == len(dest): return False, (copied, 2, last), dest
+        if copied >= len(dest): return False, (copied, 2, last), dest
         dest[copied] = last
         copied += 1
     return True, (copied, 0, last), dest
@@ -106,6 +107,36 @@ def verify_all(lib):
     for d, s, n in product(sizes, sizes, (*sizes, MASK)):
         verify(fn, d, s, n)
     return len(sizes)**2 * (len(sizes) + 1)
+
+
+EQUALITY = "eq {i} {n} -> {done} {body}"
+
+
+def with_header(source, header):
+    def replace(m):
+        index, stop, body, done = m.groups()
+        return "loop:\n  " + header.format(i=index, n=stop, body=body, done=done)
+    return re.sub(r"^loop:\n  lt (\w+) (\w+) -> (\w+) (\w+)$", replace, source, count=1, flags=re.M)
+
+
+def comparisons(backend, runtime, root):
+    original = (HERE / "transform.vive").read_text()
+    variants = [
+        (EQUALITY, ne), ("eq {n} {i} -> {done} {body}", ne),
+        ("le {i} {n} -> {body} {done}", le), ("lt {n} {i} -> {done} {body}", le),
+        ("le {n} {i} -> {done} {body}", lt),
+    ]
+    cases = list(product(range(4), range(4), (0, 1, 2, 3, MASK)))
+    for k, (header, continues) in enumerate(variants):
+        for start in (0, 1):
+            path = root / f"cmp-{k}-{start}.vive"
+            path.write_text(with_header(original, header).replace("  set copied 0", f"  set copied {start}"))
+            folder = root / path.stem
+            fn = load(build(folder, "vive", backend, runtime, path))
+            assert "__builtin_assume_separate_storage" in (folder / "program.c").read_text()
+            for d, s, n in cases:
+                verify(fn, d, s, n, lambda dst,src,limit: expected(dst, src, limit, start, continues))
+    return len(variants) * 2 * len(cases)
 
 
 def exceptional(backend, runtime, root):
@@ -205,6 +236,19 @@ def frame_raw(source, inputs):
     return [None if x == "err" else int(x) for x in observed.splitlines()]
 
 
+def frame_comparisons(backend, runtime, root):
+    source = (HERE / "owned-prefix.vive").read_text()
+    for name, header, inclusive in [("equal", EQUALITY, False), ("inclusive", "le {i} {n} -> {body} {done}", True)]:
+        variant = root / f"frame-{name}.vive"
+        variant.write_text(with_header(source, header))
+        lib = build_frame(root / f"frame-{name}", "vive", backend, runtime, variant)
+        fn = frame_fn(ctypes.CDLL(str(lib.resolve())))
+        wants = [frame_result((words[0] + 1, *words[1:]) if inclusive and words else words) for words in FRAME_DIRECTED]
+        assert frame_raw(variant, FRAME_DIRECTED) == wants
+        for words, want in zip(FRAME_DIRECTED, wants, strict=True): check_frame_call(fn, words, want)
+    return 2 * len(FRAME_DIRECTED)
+
+
 def owned_prefix(backend, runtime, root):
     source = HERE / "owned-prefix.vive"
     lib = build_frame(root / "owned", "vive", backend, runtime, source)
@@ -273,5 +317,7 @@ if __name__ == "__main__":
         print(f"{verify_all(lib)} native length triples matched the scalar oracle")
         exceptional(args.backend.resolve(), args.runtime.resolve(), root)
         print("Residual failure, changed limit, unguarded entry and interior backedge matched")
+        print(f"{comparisons(args.backend.resolve(), args.runtime.resolve(), root)} comparison and endpoint cases matched")
         cases, raw = owned_prefix(args.backend.resolve(), args.runtime.resolve(), root)
         print(f"{cases} post-allocation ABI inputs matched the oracle; {raw} also matched raw Core")
+        print(f"{frame_comparisons(args.backend.resolve(), args.runtime.resolve(), root)} comparison exports matched raw Core")
