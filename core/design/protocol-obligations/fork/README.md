@@ -34,10 +34,33 @@ The following x86-64-v3 object sizes include the wrapper and its callback. The c
 
 For a future typed-storage fork, preserve the two outcomes when the caller needs them. Use the aggregate form when its single error continuation fits all relevant states and the caller only observes the conjunction. The experiment adds no production instruction or public ABI. It covers ordinary returns. Worker faults, deadlock freedom, cancellation progress and pthread latency are outside these results.
 
+## Checked native join
+
+The prototype takes an already checked heap-only Core program, a fork site, two worker procedures and four continuation procedures. The continuation order is both refused, right succeeded, left succeeded, both succeeded. Core splits the caller's frame and checks the workers' inputs. For each outcome pair, it joins their declared exits and checks an ordinary tail call to the corresponding continuation. That call must accept the joined frame and fit the enclosing caller on **both** of its own exits. The same source-level checks as an ordinary call protect private procedures and nominal frame fields. [Checker and Lean model](JoinPlan.lean) · [Source fixture](owners.vive)
+
+Lean proves a property of the boundary after both children return. Given disjoint territories in the Core model, two represented child exits in the same valid world can be recombined into a concrete state represented at the selected continuation's entry. The proof also establishes that either return of the continuation fits its caller. A separate theorem checks that the generated branch selects the same procedure for every pair of outcome bits. [Join theorem and routing rule](JoinPlan.lean)
+
+The generated C contains just the workers, continuations and reachable callees selected by the plan. Each receives the caller's actual saved words. In the fixture, the right worker pushes 79 on top of 83 supplied by the caller. A continuation reads them back in that order after the join. If only one child's status affects the destination, the emitter tests that bit. If only joint success matters, it uses the ordinary conjunction-returning fork. Two workers that release everything can still choose a different application result when both succeed. [Native emitter](../../../Vive/Native.lean) · [Runtime adapter](status.c)
+
+The fixture admits four of 2,500 possible routing tables for its two worker choices and five destination choices. One rejected continuation has precisely the right input but returns an owner to an empty-handed caller. Three cross-file probes also reject private or incorrectly branded calls. Five admitted plans exercise 20 distinct inputs. All 40 interpreter executions, 120 selected native executions and 20 native executions of the explicit four-case control agree on the result and every row. The native profiles include forced pthread-creation refusal, GCC 13 ASan/UBSan and Clang 18 LTO. Swapping the two mixed cases leaves a real owner live. [Replay](check_plan.py) · [Host observer](driver.c) · [Module-boundary probe](scope-lib.vive)
+
+The table measures the entire generated dispatch unit's text and read-only data in bytes on x86-64-v3 at `-O3`. Each cell gives the selected lowering followed by a switch over all four outcomes with the same procedure bodies. This includes any inlined cleanup, worker and continuation code. The common runtime and separately linked fork adapter are excluded. [All 40 object measurements, including `-Os`](sizes.tsv)
+
+| What the caller distinguishes | Clang 18 selected / four-way | GCC 13 selected / four-way |
+| --- | ---: | ---: |
+| All four outcomes | 512 / 512 | 557 / 557 |
+| Left worker | 374 / 434 | 435 / 474 |
+| Right worker | 381 / 436 | 435 / 477 |
+| Same destination every time | 274 / 274 | 335 / 335 |
+| Both succeeded despite identical terminal ownership | 317 / 373 | 368 / 402 |
+
+This is an internal lowering experiment. Production `fork` still branches on the conjunction, and Surface has no four-continuation syntax. The theorem starts at ordinary returns and assumes a common valid world. It gives no bound on worker progress or deadlock. Fault unwinding, general Values concurrency and a proof of the emitted C remain open. Neither fork latency nor whole-binary size was measured.
+
 Run from `core/` on x86-64 Linux with the pinned Lean toolchain, GCC 13, Clang 18 and binutils.
 
 ```sh
 lake build Vive vive nativeC
 lake env lean --run design/protocol-obligations/ForkOutcomes.lean examples/resource/read-jobs.vive
 python3 design/protocol-obligations/fork/check.py
+python3 design/protocol-obligations/fork/check_plan.py
 ```

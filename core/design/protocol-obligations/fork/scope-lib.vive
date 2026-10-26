@@ -1,0 +1,22 @@
+frame Token handle:owner flag:word
+  state refused flag
+end
+
+private proc hidden in handle:owner flag:word ok handle:owner flag:word err flag:word
+  eq flag 1 -> kept spent
+kept: return ok
+spent: release handle
+  return err
+end
+
+proc branded in %Token ok %Token err %Token.refused
+  eq flag 1 -> kept spent
+kept: return ok
+spent: release handle
+  return err
+end
+
+private proc hidden_left in la:owner lf:word ra rf:word ok - err -
+  cleanup
+  return err
+end
