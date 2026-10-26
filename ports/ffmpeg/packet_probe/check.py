@@ -44,8 +44,9 @@ def fixtures(ffmpeg, root):
 
 
 def trace(stderr):
-    """Replay the real-address ledger; a freed address may be allocated again."""
+    """A shell can only read when empty, and each native payload leaves it once."""
     live = {"packet": set(), "demux": set()}
+    payload = referenced = None
     counts, failures = Counter(), []
     for line in stderr.decode().splitlines():
         if not line.startswith("VIVE_PACKET "):
@@ -66,13 +67,25 @@ def trace(stderr):
             if action == "release":
                 if kind == "demux":
                     assert not live["packet"], line
+                else:
+                    assert payload is None, line
                 live[kind].remove(address)
+            elif action == "read":
+                assert kind == "packet" and payload is None, line
+                payload = address
+            elif action == "buffer_unref":
+                assert payload == address and referenced is None, line
+                referenced = address
+            elif action == "unref":
+                assert payload == referenced == address, line
+                payload = referenced = None
             else:
-                assert action in ("read", "eof") and kind == "packet", line
+                assert action == "eof" and kind == "packet" and payload is None, line
         counts[action + "_" + kind] += 1
     assert not any(live.values()), live
     for kind in live:
         assert counts["acquire_" + kind] == counts["release_" + kind], counts
+    assert counts["read_packet"] == counts["unref_packet"] == counts["buffer_unref_packet"], counts
     return counts, failures
 
 
@@ -114,7 +127,7 @@ def compare_files(stock, exe, hooked, root):
         packets, counts = cross(stock, exe, hooked, root / file, [], valid=valid)
         if valid:
             assert counts["read_packet"] == len(packets) and counts["eof_packet"] == 1
-            assert counts["acquire_packet"] == len(packets) + 1
+            assert counts["acquire_packet"] == 1
         else:
             assert not counts
         cases[name] = dict(records=len(packets), custody=dict(counts), success=valid)
@@ -140,7 +153,7 @@ def compare_files(stock, exe, hooked, root):
         early = limit is not None and len(want) == limit
         reads = (want[-1][0] if want else 0) if early else len(mux)
         assert counts["read_packet"] == reads and counts["eof_packet"] == int(not early)
-        assert counts["acquire_packet"] == reads + int(not early), (opts, counts)
+        assert counts["acquire_packet"] == int(limit != 0), (opts, counts)
         cases[name] = dict(records=len(packets), custody=dict(counts))
     return cases, metadata
 
@@ -148,16 +161,19 @@ def compare_files(stock, exe, hooked, root):
 def refusals(exe, file, packets):
     results = {}
     n = len(packets)
-    for site, occurrence, expected_rows in (("open", 1, 0), ("info", 1, 0), ("alloc", 2, 1), ("read", 2, 1),
-            ("fields", 2, 1), ("free", 2, 1), ("write", 2, 1), ("free", n+1, n), ("close", 1, n)):
+    for site, occurrence, expected_rows in (("open", 1, 0), ("info", 1, 0), ("alloc", 1, 0), ("read", 2, 1),
+            ("fields", 2, 1), ("unref", 2, 1), ("write", 2, 1), ("free", 1, n), ("close", 1, n)):
         schedule = f"{site}:{occurrence}"
         code, obj, stderr = command(exe, file, hooks=True, fail=schedule)
         counts, failed = trace(stderr)
         assert code == 1 and failed == [site] and obj.get("packets", []) == packets[:expected_rows], (schedule, obj, stderr)
         assert counts["acquire_demux"] == int(site != "open")
-        if site == "free":
-            assert counts["release_packet"] == occurrence
+        assert counts["release_packet"] == int(site not in ("open", "info", "alloc")), counts
         results[schedule] = dict(records=expected_rows, custody=dict(counts))
+    code, obj, stderr = command(exe, file, ["-read_intervals", "%+#3"], hooks=True, fail="free:1")
+    counts, failed = trace(stderr)
+    assert code == 1 and failed == ["free"] and obj == {"packets": packets[:3]} and counts["release_packet"] == 1
+    results["early_stop_free"] = dict(records=3, custody=dict(counts))
     rd, wr = os.pipe()
     os.close(rd)
     try:
@@ -182,21 +198,32 @@ end""", "'Demux' has no implicit disposer"),
   return ok
 end""", "'Packet' has no implicit disposer"),
         ("double_readout", """proc bad in p:Packet ok - err -
-  locals row:PacketRow
-  call packet_row p row else refused
+  locals e:EmptyPacket row:PacketRow
+  call packet_row p e row else release
   drop row
-  call packet_row p row else refused
+  call empty_free e else refused
+  call packet_row p e row else release
   drop row
+  call empty_free e else refused
   return ok
+release: call empty_free e -> refused refused
 refused: return err
 end""", "'p' is not definitely live"),
         ("read_empty", """proc bad in p:EmptyPacket ok - err -
-  locals row:PacketRow
-  call packet_row p row else refused
+  locals e:EmptyPacket row:PacketRow
+  call packet_row p e row else refused
   drop row
   return ok
 refused: return err
 end""", "expected Packet, found EmptyPacket"),
+        ("forget_shell", """proc bad in p:Packet ok - err -
+  locals e:EmptyPacket row:PacketRow
+  call packet_row p e row else release
+  drop row
+  return ok
+release: call empty_free e -> refused refused
+refused: return err
+end""", "'e' must be vacant"),
         ("double_close", """proc bad in d:Demux ok - err -
   call demux_close d else refused
   call demux_close d else refused

@@ -1,0 +1,695 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "baseline_revision": "3968d9f9e7053080237a88431ff74f8d5a428422",
+  "stock_build": ".research-cache/ffmpeg/vive-media-builtin/stock",
+  "native_compiler": ".research-cache/ffmpeg/releases/0c153df10e4e28707093a004eb21d661ae372f66/core/.lake/build/bin/nativeC",
+  "vive_host_optimization": "-O2",
+  "stock_cli": "original pinned executable, compact JSON",
+  "fixture": {
+    "audio_packets": 32768,
+    "samples_per_audio_packet": 64,
+    "sample_rate": 16000,
+    "channels": 2,
+    "video_frames": 3277,
+    "frame_rate": 25,
+    "pixel_format": "32x32 yuv420p"
+  },
+  "cases": {
+    "flac": {
+      "input_bytes": 5291179,
+      "rows": 32768,
+      "json_bytes": {
+        "stock": 3569778,
+        "baseline": 2881639,
+        "reuse": 2881639
+      },
+      "caller_packet_calls": {
+        "stock": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 32768,
+          "explicit_unref_calls": 32769,
+          "populated_unref_calls": 32768,
+          "eof": 1
+        },
+        "baseline": {
+          "shell_allocations": 32769,
+          "shell_frees": 32769,
+          "successful_reads": 32768,
+          "explicit_unref_calls": 0,
+          "populated_unref_calls": 0,
+          "eof": 1
+        },
+        "reuse": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 32768,
+          "explicit_unref_calls": 32768,
+          "populated_unref_calls": 32768,
+          "eof": 1
+        }
+      },
+      "median_ms": {
+        "stock": 92.614875,
+        "baseline": 52.6974375,
+        "reuse": 52.8574585
+      },
+      "paired_ratios": {
+        "reuse_over_baseline": {
+          "median": 0.9834838426916048,
+          "q1": 0.9444291985237998,
+          "q3": 1.0437991977564962
+        },
+        "reuse_over_stock": {
+          "median": 0.563760333807392,
+          "q1": 0.5484897261797159,
+          "q3": 0.5788375435733125
+        }
+      }
+    },
+    "mux": {
+      "input_bytes": 9059458,
+      "rows": 36045,
+      "json_bytes": {
+        "stock": 3801185,
+        "baseline": 3044229,
+        "reuse": 3044229
+      },
+      "caller_packet_calls": {
+        "stock": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 36045,
+          "explicit_unref_calls": 36046,
+          "populated_unref_calls": 36045,
+          "eof": 1
+        },
+        "baseline": {
+          "shell_allocations": 36046,
+          "shell_frees": 36046,
+          "successful_reads": 36045,
+          "explicit_unref_calls": 0,
+          "populated_unref_calls": 0,
+          "eof": 1
+        },
+        "reuse": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 36045,
+          "explicit_unref_calls": 36045,
+          "populated_unref_calls": 36045,
+          "eof": 1
+        }
+      },
+      "median_ms": {
+        "stock": 95.943313,
+        "baseline": 50.8152705,
+        "reuse": 50.362334
+      },
+      "paired_ratios": {
+        "reuse_over_baseline": {
+          "median": 0.9880036673328875,
+          "q1": 0.9475421274147604,
+          "q3": 1.006226452215698
+        },
+        "reuse_over_stock": {
+          "median": 0.5260378027136332,
+          "q1": 0.5027216921041636,
+          "q3": 0.5401651315807232
+        }
+      }
+    },
+    "mux_audio": {
+      "input_bytes": 9059458,
+      "rows": 32768,
+      "json_bytes": {
+        "stock": 3450646,
+        "baseline": 2762507,
+        "reuse": 2762507
+      },
+      "caller_packet_calls": {
+        "stock": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 32770,
+          "explicit_unref_calls": 32771,
+          "populated_unref_calls": 32770,
+          "eof": 1
+        },
+        "baseline": {
+          "shell_allocations": 36046,
+          "shell_frees": 36046,
+          "successful_reads": 36045,
+          "explicit_unref_calls": 0,
+          "populated_unref_calls": 0,
+          "eof": 1
+        },
+        "reuse": {
+          "shell_allocations": 1,
+          "shell_frees": 1,
+          "successful_reads": 36045,
+          "explicit_unref_calls": 36045,
+          "populated_unref_calls": 36045,
+          "eof": 1
+        }
+      },
+      "median_ms": {
+        "stock": 88.6601455,
+        "baseline": 51.078771,
+        "reuse": 50.054541
+      },
+      "paired_ratios": {
+        "reuse_over_baseline": {
+          "median": 0.9742492081240471,
+          "q1": 0.9454904171490122,
+          "q3": 0.99148543673844
+        },
+        "reuse_over_stock": {
+          "median": 0.5535591640230428,
+          "q1": 0.531314259677566,
+          "q3": 0.5749670150120656
+        }
+      }
+    }
+  },
+  "machine": "arm64",
+  "cpu": "Apple M5 Max",
+  "system": "macOS-26.7.1-arm64-arm-64bit",
+  "blocks": 12,
+  "warmups_per_case_mode": 1,
+  "field_projection": [
+    "stream_index",
+    "pts",
+    "dts",
+    "duration",
+    "size",
+    "flags"
+  ],
+  "raw": [
+    {
+      "block": 1,
+      "case": "flac",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 96243458,
+        "reuse": 52857708,
+        "baseline": 54931916
+      }
+    },
+    {
+      "block": 1,
+      "case": "mux",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 51066291,
+        "reuse": 51839000,
+        "stock": 95756459
+      }
+    },
+    {
+      "block": 1,
+      "case": "mux_audio",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 50544875,
+        "stock": 90810334,
+        "baseline": 51818167
+      }
+    },
+    {
+      "block": 2,
+      "case": "mux_audio",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 84259875,
+        "reuse": 50072291,
+        "baseline": 50339375
+      }
+    },
+    {
+      "block": 2,
+      "case": "flac",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 53712459,
+        "baseline": 50999708,
+        "stock": 92258042
+      }
+    },
+    {
+      "block": 2,
+      "case": "mux",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 98079667,
+        "baseline": 56911042,
+        "reuse": 50916834
+      }
+    },
+    {
+      "block": 3,
+      "case": "flac",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 53377667,
+        "reuse": 53199250,
+        "stock": 93443333
+      }
+    },
+    {
+      "block": 3,
+      "case": "mux",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 54962250,
+        "stock": 96377334,
+        "reuse": 54890666
+      }
+    },
+    {
+      "block": 3,
+      "case": "mux_audio",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 54892917,
+        "reuse": 50036791,
+        "stock": 90890042
+      }
+    },
+    {
+      "block": 4,
+      "case": "mux",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 50698459,
+        "stock": 94096417,
+        "baseline": 54721042
+      }
+    },
+    {
+      "block": 4,
+      "case": "mux_audio",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 52117250,
+        "stock": 89590459,
+        "reuse": 51518458
+      }
+    },
+    {
+      "block": 4,
+      "case": "flac",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 53455625,
+        "stock": 96186916,
+        "baseline": 51366625
+      }
+    },
+    {
+      "block": 5,
+      "case": "mux_audio",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 52253209,
+        "baseline": 53699292,
+        "stock": 90884417
+      }
+    },
+    {
+      "block": 5,
+      "case": "flac",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 92901500,
+        "baseline": 50449292,
+        "reuse": 53844792
+      }
+    },
+    {
+      "block": 5,
+      "case": "mux",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 97946792,
+        "reuse": 52868334,
+        "baseline": 49262834
+      }
+    },
+    {
+      "block": 6,
+      "case": "flac",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 56782917,
+        "stock": 93349042,
+        "reuse": 50999750
+      }
+    },
+    {
+      "block": 6,
+      "case": "mux_audio",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 92534333,
+        "baseline": 54331625,
+        "reuse": 51615625
+      }
+    },
+    {
+      "block": 6,
+      "case": "mux",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 52210250,
+        "baseline": 49275500,
+        "stock": 93374333
+      }
+    },
+    {
+      "block": 7,
+      "case": "flac",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 55003542,
+        "reuse": 55111166,
+        "stock": 95084125
+      }
+    },
+    {
+      "block": 7,
+      "case": "mux_audio",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 85831708,
+        "reuse": 45835208,
+        "baseline": 44354917
+      }
+    },
+    {
+      "block": 7,
+      "case": "mux",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 48349917,
+        "baseline": 50564250,
+        "stock": 98114917
+      }
+    },
+    {
+      "block": 8,
+      "case": "mux",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 94842042,
+        "reuse": 49696833,
+        "baseline": 49570459
+      }
+    },
+    {
+      "block": 8,
+      "case": "flac",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 90094042,
+        "baseline": 52297166,
+        "reuse": 48279542
+      }
+    },
+    {
+      "block": 8,
+      "case": "mux_audio",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 89450666,
+        "baseline": 47948166,
+        "reuse": 45884709
+      }
+    },
+    {
+      "block": 9,
+      "case": "mux",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 48686250,
+        "reuse": 48844875,
+        "stock": 106976000
+      }
+    },
+    {
+      "block": 9,
+      "case": "flac",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 52857209,
+        "stock": 92328250,
+        "baseline": 55882041
+      }
+    },
+    {
+      "block": 9,
+      "case": "mux_audio",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 50207708,
+        "baseline": 49856834,
+        "stock": 85614791
+      }
+    },
+    {
+      "block": 10,
+      "case": "mux",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 52407625,
+        "stock": 94732292,
+        "reuse": 50026209
+      }
+    },
+    {
+      "block": 10,
+      "case": "mux_audio",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 44846750,
+        "stock": 85642958,
+        "baseline": 52601375
+      }
+    },
+    {
+      "block": 10,
+      "case": "flac",
+      "order": [
+        "reuse",
+        "baseline",
+        "stock"
+      ],
+      "ns": {
+        "reuse": 52823542,
+        "baseline": 49063708,
+        "stock": 91297542
+      }
+    },
+    {
+      "block": 11,
+      "case": "mux",
+      "order": [
+        "stock",
+        "baseline",
+        "reuse"
+      ],
+      "ns": {
+        "stock": 94419209,
+        "baseline": 48888500,
+        "reuse": 47779208
+      }
+    },
+    {
+      "block": 11,
+      "case": "mux_audio",
+      "order": [
+        "baseline",
+        "reuse",
+        "stock"
+      ],
+      "ns": {
+        "baseline": 47060916,
+        "reuse": 46609875,
+        "stock": 87305708
+      }
+    },
+    {
+      "block": 11,
+      "case": "flac",
+      "order": [
+        "stock",
+        "reuse",
+        "baseline"
+      ],
+      "ns": {
+        "stock": 92298959,
+        "reuse": 51521250,
+        "baseline": 53097709
+      }
+    },
+    {
+      "block": 12,
+      "case": "flac",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 48883541,
+        "stock": 90599459,
+        "reuse": 45955584
+      }
+    },
+    {
+      "block": 12,
+      "case": "mux_audio",
+      "order": [
+        "baseline",
+        "stock",
+        "reuse"
+      ],
+      "ns": {
+        "baseline": 48105208,
+        "stock": 87869625,
+        "reuse": 44830666
+      }
+    },
+    {
+      "block": 12,
+      "case": "mux",
+      "order": [
+        "reuse",
+        "stock",
+        "baseline"
+      ],
+      "ns": {
+        "reuse": 47319750,
+        "stock": 96130167,
+        "baseline": 58443834
+      }
+    }
+  ],
+  "timing": "Elapsed wall time from process launch through exit; warm filesystem cache, stdout to /dev/null. Includes startup, stream discovery, demux, JSON formatting, all writes and cleanup. Instrumented executables ran separately for custody counts."
+}

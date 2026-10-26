@@ -24,7 +24,9 @@ This fixed projection excludes packet payloads, tags, side data, packet position
 
 ## Native custody
 
-[probe.vive](probe.vive) owns the iteration and all stop paths. [demux.vive](demux.vive) privately wraps an `AVFormatContext *` in `Demux` and an `AVPacket *` in `EmptyPacket`. A successful read transfers the empty slot into a filled `Packet`. Metadata projection consumes the packet and returns six plain words. EOF and read errors return the empty slot to the caller, which frees it before closing the session. Closing consumes its resource on either result, including a reported failure. A populated packet is released before filtering or writing its scalar row.
+[probe.vive](probe.vive) owns the iteration and all stop paths. [demux.vive](demux.vive) privately wraps an `AVFormatContext *` in `Demux`. Each nonzero-limit scan allocates a single `AVPacket *` as `EmptyPacket`. A successful read transfers that shell into a filled `Packet`. Metadata projection consumes the packet, unreferences its FFmpeg buffers, and transfers the same shell back as `EmptyPacket` on both ordinary outcomes. Six plain words make up the successful row. Filtering and JSON output happen after payload release.
+
+The last selected row, EOF or a read error leaves the caller with an empty shell to free before closing the session. Metadata or output errors take the same cleanup route. A destructor that reports an error has already consumed its resource and cannot be called again. A zero packet limit opens and inspects the input without allocating a shell.
 
 [host.c](host.c) handles argv, libavformat open/discovery, one `av_read_frame` operation, packet fields, the matching FFmpeg destructors, and JSON serialization. The host chooses the input once per CLI invocation. The public Vive entry accepts only a numeric stream index and packet limit. Native pointers are words inside the explicitly trusted module, never public inputs or row fields. The C adapter and FFmpeg remain trusted for pointer lifetimes and synchronous return without foreign unwinding.
 
@@ -37,6 +39,28 @@ python3 ports/ffmpeg/packet_probe/check.py
 python3 ports/ffmpeg/packet_probe/check.py --sanitize
 ```
 
-The checker builds the production and instrumented binaries from the same sources. It compares the six-field decoded JSON projection with pinned stock ffprobe on an interleaved MPEG-4/AAC MP4 with reordered and negative timestamps, FLAC, timestamp-less Annex B H.264, a valid empty WAVE, invalid inputs, stdin, filters and early stops. The stock oracle ignores side data outside this profile. Test-only instrumentation follows actual handle addresses through acquisition, read, EOF and destruction. It injects failures at open, discovery, allocation, read, projection, output and destruction. Closing stdout before the first row exercises a real OS write error. The compiler rejects double consumption, implicit disposal, forged packets and export from an unauthorized module.
+The checker builds the production and instrumented binaries from the same sources. It compares the six-field decoded JSON projection with pinned stock ffprobe on an interleaved MPEG-4/AAC MP4 with reordered and negative timestamps, FLAC, timestamp-less Annex B H.264, a valid empty WAVE, invalid inputs, stdin, filters and early stops. The stock oracle ignores side data outside this profile. Test instrumentation tracks each native handle, holds a temporary reference to the real packet data, and verifies that the reference count falls during payload release. The shell must be physically empty before reading or freeing it. It injects failures at open, discovery, allocation, read, projection, payload release, output and destruction. Closing stdout before the first row exercises a real OS write error. The compiler rejects double consumption, a missing shell release, implicit disposal, forged packets and export from an unauthorized module.
 
-[Results](results.json) retain packet records, acquisition/destruction counts per case and the library build receipt. Sanitizer flags cover generated Vive and the host adapter. The linked FFmpeg archives use their existing build flags. This implementation allocates one native packet object per attempted read; the upstream ffprobe loop reuses an object. No throughput comparison was run.
+[Results](results.json) retain packet records, acquisition/destruction counts per case and the library build receipt. Sanitizer flags cover generated Vive and the host adapter. The linked FFmpeg archives use their existing build flags. The [3968d9f baseline receipt](results-3968d9f.json) recorded 16 shell allocations for the 15-packet MP4. The current scan allocates one shell and releases all 15 packet payloads.
+
+## Packet-shell comparison
+
+[Raw timings and call counts](benchmark.json) compare the published `3968d9f` CLI, the reusable-shell CLI and pinned FFmpeg 8.1.1 stock ffprobe on one Apple M5 Max. The two Vive binaries use the same `0c153df` Core compiler, `-O2` host compilation and stock FFmpeg archives. Stock uses the original executable with compact JSON. Each scan produced identical decoded JSON for the six fields. Stock's writer emitted more bytes.
+
+| Scan | Rows emitted | Shells, baseline → reuse | Stock ms | Baseline ms | Reuse ms | Paired reuse / baseline, median [IQR] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FLAC | 32,768 | 32,769 → 1 | 92.61 | 52.70 | 52.86 | 0.983 [0.944, 1.044] |
+| Matroska, all streams | 36,045 | 36,046 → 1 | 95.94 | 50.82 | 50.36 | 0.988 [0.948, 1.006] |
+| Matroska, audio only | 32,768 | 36,046 → 1 | 88.66 | 51.08 | 50.05 | 0.974 [0.945, 0.991] |
+
+The time columns are individual medians. The last column pairs times within a block before computing the median and quartiles. Reuse removed the per-read shell allocations. The middle half of paired ratios crossed parity on both full scans. On the selected scan, stock marked the video stream for discard in libavformat, so it received 32,770 packets from successful reads. Both Vive versions read all 36,045 packets and selected the same 32,768 audio rows themselves.
+
+Each measurement starts immediately before process launch and ends after exit, with warm filesystem caches and stdout redirected to the null device. It includes discovery, demux, JSON formatting, writes and cleanup. Each program had one warmup per case and twelve measured blocks with balanced execution order. Separate instrumented executables counted only packet calls originating in each CLI. Stock allocated one shell and explicitly called unref on the blank EOF shell after releasing every populated packet. The full stock timing includes its general CLI and different writer. These process timings do not isolate allocator latency.
+
+To repeat the comparison, run the preparation and measurement phases separately. Preparation generates the FLAC and interleaved MPEG-4/FLAC Matroska inputs, rebuilds the baseline sources from Git and validates packet records and native caller allocations. The timed phase uses the uninstrumented executables.
+
+```sh
+python3 ports/ffmpeg/packet_probe/benchmark.py prepare --work /tmp/vive-packet-comparison
+python3 ports/ffmpeg/packet_probe/benchmark.py measure --work /tmp/vive-packet-comparison \
+    --blocks 12 --report /tmp/vive-packet-comparison/results.json
+```

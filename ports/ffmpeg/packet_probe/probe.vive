@@ -20,22 +20,24 @@ proc show_packets in selected:word limit:word count?:word ok = count err =
   call demux_open demux else refused
   call demux_info demux else close_error
   set total 0
-loop:
-  eq total limit -> done read
-read:
+  eq total limit -> done allocate
+allocate:
   call packet_new empty else close_error
+read:
   call demux_read demux empty packet error else ended
-  call packet_row packet row else close_error
-  call select_row selected total row next else close_error
+  call packet_row packet empty row else release_error
+  call select_row selected total row next else release_error
   move next total
-  jump loop
+  eq total limit -> finish read
 ended:
+  eq error 0 -> finish release_error
+finish:
   call empty_free empty else close_error
-  eq error 0 -> done close_error
 done:
   call demux_close demux else refused
   set count total
   return ok
+release_error: call empty_free empty -> close_error close_error
 close_error:
   call demux_close demux -> refused refused
 refused: return err

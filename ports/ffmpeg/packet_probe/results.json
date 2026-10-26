@@ -8,10 +8,12 @@
       "records": 15,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       },
       "success": true
@@ -20,10 +22,12 @@
       "records": 8,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 9,
+        "acquire_packet": 1,
         "read_packet": 8,
-        "release_packet": 9,
+        "buffer_unref_packet": 8,
+        "unref_packet": 8,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       },
       "success": true
@@ -32,10 +36,12 @@
       "records": 4,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 5,
+        "acquire_packet": 1,
         "read_packet": 4,
-        "release_packet": 5,
+        "buffer_unref_packet": 4,
+        "unref_packet": 4,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       },
       "success": true
@@ -65,10 +71,12 @@
       "records": 15,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -76,10 +84,12 @@
       "records": 8,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 9,
+        "acquire_packet": 1,
         "read_packet": 8,
-        "release_packet": 9,
+        "buffer_unref_packet": 8,
+        "unref_packet": 8,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -87,10 +97,12 @@
       "records": 6,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -98,9 +110,11 @@
       "records": 2,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 4,
+        "acquire_packet": 1,
         "read_packet": 4,
-        "release_packet": 4,
+        "buffer_unref_packet": 4,
+        "unref_packet": 4,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -108,9 +122,11 @@
       "records": 3,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 3,
+        "acquire_packet": 1,
         "read_packet": 3,
-        "release_packet": 3,
+        "buffer_unref_packet": 3,
+        "unref_packet": 3,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -125,10 +141,12 @@
       "records": 0,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     }
@@ -364,13 +382,10 @@
         "release_demux": 1
       }
     },
-    "alloc:2": {
-      "records": 1,
+    "alloc:1": {
+      "records": 0,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 1,
-        "read_packet": 1,
-        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -378,9 +393,11 @@
       "records": 1,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 2,
+        "acquire_packet": 1,
         "read_packet": 1,
-        "release_packet": 2,
+        "buffer_unref_packet": 1,
+        "unref_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -388,19 +405,23 @@
       "records": 1,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 2,
+        "acquire_packet": 1,
         "read_packet": 2,
-        "release_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
-    "free:2": {
+    "unref:2": {
       "records": 1,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 2,
+        "acquire_packet": 1,
         "read_packet": 2,
-        "release_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -408,20 +429,24 @@
       "records": 1,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 2,
+        "acquire_packet": 1,
         "read_packet": 2,
-        "release_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
-    "free:16": {
+    "free:1": {
       "records": 15,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -429,10 +454,24 @@
       "records": 15,
       "custody": {
         "acquire_demux": 1,
-        "acquire_packet": 16,
+        "acquire_packet": 1,
         "read_packet": 15,
-        "release_packet": 16,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
         "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "early_stop_free": {
+      "records": 3,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 3,
+        "buffer_unref_packet": 3,
+        "unref_packet": 3,
+        "release_packet": 1,
         "release_demux": 1
       }
     },
@@ -441,6 +480,8 @@
         "acquire_demux": 1,
         "acquire_packet": 1,
         "read_packet": 1,
+        "buffer_unref_packet": 1,
+        "unref_packet": 1,
         "release_packet": 1,
         "release_demux": 1
       }
@@ -451,6 +492,7 @@
     "drop_packet",
     "double_readout",
     "read_empty",
+    "forget_shell",
     "double_close",
     "forge_packet",
     "untrusted_export"

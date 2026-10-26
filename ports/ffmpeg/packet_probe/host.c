@@ -38,9 +38,29 @@ static bool refuse(const char *site)
     event("refuse", site, calls);
     return true;
 }
+
+static void check_empty(const AVPacket *pkt)
+{
+    if (pkt->buf || pkt->data || pkt->size || pkt->side_data || pkt->side_data_elems || pkt->opaque_ref)
+        event("dirty", "packet", (uintptr_t)pkt);
+}
+
+static void unref_packet(AVPacket *pkt)
+{
+    /* Hold the actual primary buffer long enough to observe the packet's reference leave. */
+    AVBufferRef *watch = pkt->buf ? av_buffer_ref(pkt->buf) : NULL;
+    int before = watch ? av_buffer_get_ref_count(watch) : 0;
+    av_packet_unref(pkt);
+    if (watch && av_buffer_get_ref_count(watch) < before)
+        event("buffer_unref", "packet", (uintptr_t)pkt);
+    av_buffer_unref(&watch);
+    check_empty(pkt);
+}
 #else
 #define event(action, kind, id) ((void)(id))
 #define refuse(site) false
+#define check_empty(pkt) ((void)0)
+#define unref_packet av_packet_unref
 #endif
 
 static bool failed(const char *what, int err)
@@ -95,12 +115,15 @@ bool vp_alloc(uint64_t *out)
 
 bool vp_read(uint64_t demux, uint64_t packet, uint64_t *error)
 {
+    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
+    check_empty(pkt);
     int ret = refuse("read") ? AVERROR(EIO) :
-              av_read_frame((AVFormatContext *)(uintptr_t)demux, (AVPacket *)(uintptr_t)packet);
+              av_read_frame((AVFormatContext *)(uintptr_t)demux, pkt);
     if (ret >= 0) {
         event("read", "packet", packet);
         return true;
     }
+    check_empty(pkt);
     *error = ret != AVERROR_EOF;
     if (*error)
         return failed("packet read", ret);
@@ -123,9 +146,17 @@ bool vp_fields(uint64_t handle, uint64_t *stream, uint64_t *pts, uint64_t *dts,
     return true;
 }
 
+bool vp_unref(uint64_t handle)
+{
+    unref_packet((AVPacket *)(uintptr_t)handle);
+    event("unref", "packet", handle);
+    return !refuse("unref");
+}
+
 bool vp_free(uint64_t handle)
 {
     AVPacket *pkt = (AVPacket *)(uintptr_t)handle;
+    check_empty(pkt);
     av_packet_free(&pkt);
     event("release", "packet", handle);
     return !refuse("free");

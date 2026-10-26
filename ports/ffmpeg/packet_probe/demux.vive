@@ -12,6 +12,8 @@ private foreign trusted nounwind proc raw_close c vp_close in handle:word ok - e
 private foreign trusted nounwind proc raw_alloc c vp_alloc in handle?:word ok handle err -
 private foreign trusted nounwind proc raw_read c vp_read in demux:word packet:word error?:word ok = err = error
 private foreign trusted nounwind proc raw_fields c vp_fields in packet:word stream?:word pts?:word dts?:word duration?:word size?:word flags?:word ok = stream pts dts duration size flags err =
+# unref returns an empty shell even if the host reports a failure after release.
+private foreign trusted nounwind proc raw_unref c vp_unref in handle:word ok = err =
 private foreign trusted nounwind proc raw_free c vp_free in handle:word ok - err -
 private foreign trusted nounwind proc raw_write c vp_write in count:word stream:word pts:word dts:word duration:word size:word flags:word ok = err =
 
@@ -73,16 +75,19 @@ proc empty_free in empty:EmptyPacket ok - err -
 refused: return err
 end
 
-# The row contains only scalar metadata. Both outcomes consume the native packet.
-proc packet_row in packet:Packet row?:PacketRow ok row err -
+# Both outcomes release the payload and return the same shell for the next read.
+proc packet_row in packet:Packet empty?:EmptyPacket row?:PacketRow ok empty row err empty
   locals handle:word stream:word pts:word dts:word duration:word size:word flags:word
   unpack packet handle
   call raw_fields handle stream pts dts duration size flags else release
-  call raw_free handle else refused
+  call raw_unref handle else refused
+  pack empty handle
   pack row stream pts dts duration size flags
   return ok
-release: call raw_free handle -> refused refused
-refused: return err
+release: call raw_unref handle -> refused refused
+refused:
+  pack empty handle
+  return err
 end
 
 proc write_row in count:word stream:word pts:word dts:word duration:word size:word flags:word ok = err =

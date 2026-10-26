@@ -12,7 +12,7 @@ DEFAULT_BUILD = ROOT / ".research-cache/ffmpeg/vive-media-builtin/vive"
 NATIVE = CORE / ".lake/build/bin/nativeC"
 
 
-def build(exe, ffmpeg, native=NATIVE, test_hooks=False, sanitize=False):
+def build(exe, ffmpeg, native=NATIVE, test_hooks=False, sanitize=False, source_dir=HERE):
     ffmpeg, exe = ffmpeg.resolve(), exe.resolve()
     version = subprocess.check_output([ffmpeg / "ffprobe", "-version"], text=True).splitlines()[0]
     if not version.startswith("ffprobe version 8.1.1 "):
@@ -27,10 +27,10 @@ def build(exe, ffmpeg, native=NATIVE, test_hooks=False, sanitize=False):
     with TemporaryDirectory(prefix="vive-ffprobe-") as tmp:
         temp = Path(tmp).resolve()
         source = temp / "probe.c"
-        source.write_bytes(subprocess.check_output([native, "export", HERE / "probe.vive", "show_packets", "vive_show_packets",
-                                                   "--trust-foreign-module", HERE / "demux.vive"]))
+        source.write_bytes(subprocess.check_output([native, "export", source_dir / "probe.vive", "show_packets", "vive_show_packets",
+                                                   "--trust-foreign-module", source_dir / "demux.vive"]))
         objects = []
-        for src in (source, HERE / "host.c"):
+        for src in (source, source_dir / "host.c"):
             obj = temp / (src.stem + ".o")
             subprocess.run([link[0], "-std=c11", "-O2", *flags, *(["-DVIVE_PACKET_TESTS"] if test_hooks else []),
                             "-I", CORE / "runtime", "-I", ffmpeg, "-I", (ffmpeg / "src").resolve(),
