@@ -27,3 +27,5 @@ CC=clang CXX=clang++ RUSTC=rustc python3 bench/linked-list/measure.py \
 ```
 
 The ordered and linked-list harnesses share the same clock, compile settings, audit and matched block schedule. Each timing sample contains four complete lifecycles. The Python deque oracle checks every timed digest, and the untimed glibc audit verifies the expected two-word physical allocation count and balanced frees.
+
+The operation oracle checks each current resident through a shared cursor and reads both list ends for all four final snapshots. The resource fixture reads the current node with outstanding settlement obligations, then opens the same visit to verify its original payload. [Edit histories](history.vive) · [Resource client](custody.vive)

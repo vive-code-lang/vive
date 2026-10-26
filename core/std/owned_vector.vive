@@ -41,19 +41,52 @@ refused:
   return err
 end
 
+# Insert without growing. Each exchange carries the next resident in item;
+# the final put moves the last resident into the already reserved end slot.
+proc vector_insert_reserved<T> in vec:Vector<T> index:word item:T ok vec index err =
+  locals len:word cap:word pos:word
+  buffer.len len vec
+  buffer.capacity cap vec
+  le index len else refused
+  lt len cap else refused
+  set pos index
+shift:
+  lt pos len else append
+  buffer.exchange vec pos item else refused
+  add pos pos 1
+  jump shift
+append:
+  buffer.put vec item else refused
+  return ok
+refused:
+  return err
+end
+
 proc vector_insert<T> in vec:Vector<T> index:word item:T ok vec index err =
   locals len:word
   buffer.len len vec
   le index len else refused
   call vector_room<T> vec else refused
-  buffer.insert vec index item else refused
+  call vector_insert_reserved<T> vec index item else refused
   return ok
 refused:
   return err
 end
 
 proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
-  buffer.remove vec index item else absent
+  locals len:word pos:word next:word last:word
+  buffer.len len vec
+  lt index len else absent
+  sub last len 1
+  set pos index
+shift:
+  lt pos last else take
+  add next pos 1
+  buffer.swap vec pos next else absent
+  set pos next
+  jump shift
+take:
+  buffer.take vec item else absent
   return ok
 absent:
   return err

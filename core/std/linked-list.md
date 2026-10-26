@@ -6,6 +6,8 @@ Import `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live no
 |---|---|
 | `list_init`, `list_len`, `list_reserve` | Create an empty list with a requested capacity, read its length, or reserve space for at least a given total length. |
 | `list_push_front/back`, `list_pop_front/back` | Insert or transfer an element at either end. Failed insertion returns the list and incoming element. |
+| `list_front`, `list_back`, `list_len_ref` | Read either end and the length from the same shared list. An empty list has no end element. |
+| `list_cursor_current` | Borrow the resident at a live cursor without moving it. An exhausted cursor has no current element. End the loan before stepping, closing or editing the cursor. |
 | `list_contains` | Compare a structural search key with each resident in forward order. The caller keeps the query. |
 | `list_cursor`, `list_cursor_step`, `list_cursor_close` | Open at the front or back, move one link in either direction, or recover the list. A step past an end returns an exhausted cursor. Further steps stay exhausted. |
 | `list_cursor_insert`, `list_cursor_remove` | Insert before or after the current node without moving the cursor. Removal transfers that node's element and moves to its successor. Before an exhausted cursor, insertion appends. After it, insertion prepends. |

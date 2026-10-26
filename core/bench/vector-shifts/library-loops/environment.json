@@ -1,0 +1,23 @@
+{
+  "source_revision": "6ce35bb5",
+  "previous_revision": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "seed": 20261026,
+  "c_flags": [
+    "-O2"
+  ],
+  "rust_flags": [
+    "-Copt-level=2",
+    "-Cpanic=abort"
+  ],
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "cxx": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)\nbinary: rustc\ncommit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96\ncommit-date: 2026-05-25\nhost: aarch64-apple-darwin\nrelease: 1.96.0\nLLVM version: 22.1.2\n",
+  "blocks": 24,
+  "repeats": 4,
+  "run_start_utc": "2026-10-26T17:28:47.954641+00:00",
+  "run_end_utc": "2026-10-26T17:29:07.575573+00:00",
+  "boundary": "Construction, up to 64 edits, full digest and destruction; no prepared inputs",
+  "affinity": "OS scheduled; no CPU pinning requested"
+}

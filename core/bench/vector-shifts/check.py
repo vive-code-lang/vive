@@ -80,21 +80,22 @@ def cases():
 def illegal(tmp):
     def check(name,args,locals_,lines,reason):
         path=tmp/f'{name}.vive'
-        path.write_text(f'import storage\nproc bad in {args} ok = err =\n  locals {locals_}\n  '+
+        library=os.path.relpath(CORE/'std/owned_vector.vive',tmp.resolve())
+        path.write_text(f'import {library}\nproc bad in {args} ok = err =\n  locals index:word {locals_}\n  set index 0\n  '+
                         '\n  '.join(lines)+'\nend\n')
         p=subprocess.run([BINS/'vive','check',path],capture_output=True,text=True)
         assert p.returncode==1 and reason in p.stderr,(name,p.stderr)
     for op in ('insert','remove'):
         args='vec:buffer<owner> item:owner' if op=='insert' else 'vec:buffer<owner> item?:owner'
         check('borrow_'+op,args,'r:ref<owner>',
-              ['buffer.borrow r vec 0 else fail',f'buffer.{op} vec 0 item else fail','fault','fail:','fault'],
+              ['buffer.borrow r vec 0 else fail',f'call vector_{"insert_reserved" if op=="insert" else "remove"}<owner> vec index item else fail','fault','fail:','fault'],
               'live read span or reference')
     check('held','vec:buffer<owner> item:owner','r:ref<owner>',
-          ['ref.local r item','buffer.insert vec 0 item else fail','fault','fail:','fault'],'live read span or reference')
+          ['ref.local r item','call vector_insert_reserved<owner> vec index item else fail','fault','fail:','fault'],'live read span or reference')
     check('occupied','vec:buffer<owner> item:owner','x:word',
-          ['buffer.remove vec 0 item else fail','fault','fail:','fault'],'must be vacant')
+          ['call vector_remove<owner> vec index item else fail','fault','fail:','fault'],'must be vacant')
     check('type','vec:buffer<owner> item:word','x:word',
-          ['buffer.insert vec 0 item else fail','fault','fail:','fault'],'expected owner')
+          ['call vector_insert_reserved<owner> vec index item else fail','fault','fail:','fault'],'expected owner')
 
 
 def main(sanitize):

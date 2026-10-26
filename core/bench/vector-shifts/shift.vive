@@ -66,7 +66,7 @@ insert:
   call make x item else clear
   eq op 1 -> raw api
 raw:
-  buffer.insert vec index item -> added rejected
+  call vector_insert_reserved<ShiftPending> vec index item -> added rejected
 api:
   call vector_insert<ShiftPending> vec index item -> added retry
 retry:
@@ -97,8 +97,8 @@ refused:
   return err
 end
 
-# A word used as both the index and incoming element is captured before the
-# slot is moved. Follow the result through a stable removal at the same index.
+# Inserting the copied index value preserves both the position and payload.
+# Follow the result through a stable removal at the same index.
 proc index_alias in x:word result?:word ok x result err x
   locals vec:buffer<word> a:word i:word observed:word
   buffer.init vec 3 else refused
@@ -107,8 +107,8 @@ proc index_alias in x:word result?:word ok x result err x
   set a 51
   buffer.put vec a else bad
   set i x
-  buffer.insert vec i i else bad
-  buffer.remove vec x observed else bad
+  call vector_insert_reserved<word> vec x i else bad
+  call vector_remove<word> vec x observed else bad
   buffer.take vec a else bad
   mul result observed 257
   add result result a

@@ -314,6 +314,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     | .buf elem | .ref (.buf elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not a buffer or a reference to one"
   let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
+  let readableSlots := fun n => do
+    let src ← i n
+    match (slotAt d src).ty with
+    | .slots elem | .ref (.slots elem) => pure (src, elem)
+    | _ => throw s!"'{n}' is not indexed storage or a reference to it"
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
@@ -412,12 +417,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .compactLast (← localRef d dst (← compactElem d c)) c
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
-  | ["buffer.insert", a, index, value] =>
-    let j ← buffer a
-    return .insert j (← w index) (← typedSlot d value (← bufferElem d j))
-  | ["buffer.remove", a, index, value] =>
-    let j ← buffer a
-    return .remove j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.exchange", a, index, value] =>
     let j ← buffer a
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
@@ -425,14 +424,12 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
-  | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
-  | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
-  | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
+  | ["slots.reserve_gap", a, b, cut] => return .reserveGap (← indexed a) (← w b) (← w cut)
+  | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
+  | ["slots.capacity", a, b] => return .scap (← dst a) (← readableSlots b).1
+  | ["slots.has", a, b] => return .shas (← readableSlots a).1 (← w b)
   | ["slots.borrow", a, b, index] =>
-    let src ← i b
-    let elem ← match (slotAt d src).ty with
-      | .slots t | .ref (.slots t) => pure t
-      | _ => throw "slots.borrow requires indexed storage or a reference to it"
+    let (src, elem) ← readableSlots b
     return .borrowCell (← localRef d a elem) src (← w index)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
@@ -582,6 +579,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
+  | .reserveGap cells n cut => unchanged do need cells; word n; word cut; pure s
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
@@ -590,8 +588,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
-  | .insert cells idx elem | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
-  | .remove cells idx elem | .stake cells idx elem => unchanged do
+  | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
+  | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
   | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)

@@ -2,6 +2,7 @@ import Vive.Values.KeyLower
 import Vive.Values.Span
 import Vive.Values.Compaction
 import Vive.Values.IndexedBuffer
+import Vive.OwnedSlots
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -93,8 +94,9 @@ def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   | _ => throw "reference: expected an owner or span"
 
 private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
-  let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
-  return (n, cells)
+  match ← liveAt slots i with
+  | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
+  | _ => throw "reference: expected indexed storage"
 
 private def Value.growth : Value → Option (Nat × (Nat → Value))
   | .buffer cap live => some (cap, fun n => .buffer n live)
@@ -299,16 +301,6 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
-  | .insert buf index elem => do
-    let (cap, cells) ← readBuffer slots buf
-    let i := (← readArg slots index).toNat
-    let some updated := IndexedBuffer.insert cells cap i (← liveAt slots elem) | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem none, mem⟩
-  | .remove buf index elem => do
-    let (cap, cells) ← readBuffer slots buf
-    let i := (← readArg slots index).toNat
-    let some (updated, old) := IndexedBuffer.remove cells i | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem (some old), mem⟩
   | .exchange buf index elem => do
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots index).toNat
@@ -326,6 +318,17 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       | _ => throw "reference: expected element storage"
     if count != 0 then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
+  | .reserveGap table capacity cut => do
+    let (count, cells) ← readIndexed slots table
+    let at_ := (← readArg slots cut).toNat
+    if at_ > cells.size then return ⟨false, slots, mem⟩
+    let n := (← readArg slots capacity).toNat
+    if n ≤ cells.size then return ⟨true, slots, mem⟩
+    let width := n - cells.size
+    let (allowed, mem) := request policy mem width
+    if !allowed then return ⟨false, slots, mem⟩
+    let grown := (OwnedSlots.openGap cells.toList at_ width).toArray
+    return ⟨true, slots.set! table (.some (.indexed count grown)), mem⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem cap
