@@ -1,0 +1,569 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Copy exactly one opaque pixel or packed group. Reading and writing with the
+# same layout preserves every bit on either host byte order, including NaNs.
+private proc pixel in src:bytes dst:mutbytes from:word to:word unit:word ok = err =
+  locals value:word tail:word s:word d:word
+  eq unit 1 -> one test2
+one:
+  bytes.load value src from ?
+  bytes.store dst to value ?
+  return ok
+test2:
+  eq unit 2 -> two test3
+two:
+  bytes.read value src from u16le ?
+  bytes.write dst to u16le value ?
+  return ok
+test3:
+  eq unit 3 -> three test4
+three:
+  bytes.read value src from u24le ?
+  bytes.write dst to u24le value ?
+  return ok
+test4:
+  eq unit 4 -> four test6
+four:
+  bytes.read value src from u32le ?
+  bytes.write dst to u32le value ?
+  return ok
+test6:
+  eq unit 6 -> six test8
+six:
+  add s from 4
+  add d to 4
+  bytes.read value src from u32le ?
+  bytes.read tail src s u16le ?
+  bytes.write dst to u32le value ?
+  bytes.write dst d u16le tail ?
+  return ok
+test8:
+  eq unit 8 -> eight wide
+wide:
+  add s from 8
+  add d to 8
+  bytes.read value src from u64le ?
+  eq unit 12 -> twelve sixteen
+twelve:
+  bytes.read tail src s u32le ?
+  bytes.write dst to u64le value ?
+  bytes.write dst d u32le tail ?
+  return ok
+sixteen:
+  bytes.read tail src s u64le ?
+  bytes.write dst to u64le value ?
+  bytes.write dst d u64le tail ?
+  return ok
+eight:
+  bytes.read value src from u64le ?
+  bytes.write dst to u64le value ?
+  return ok
+end
+
+# Copy one strided tile row. The packed layout is constant throughout the row.
+private proc pack_row in src:bytes dst:mutbytes initialSrc:word initialDst:word n:word step:word unit:word ok = err =
+  locals v:word at:word to:word count:word
+  set at initialSrc
+  set to initialDst
+  set count n
+  eq unit 1 -> loop1 test2
+loop1:
+  eq count 0 -> done body1
+body1:
+  bytes.load v src at ?
+  bytes.store dst to v ?
+  sub count count 1
+  add at at step
+  add to to 1
+  jump loop1
+test2:
+  eq unit 2 -> loop2 test3
+loop2:
+  eq count 0 -> done body2
+body2:
+  bytes.read v src at u16le ?
+  bytes.write dst to u16le v ?
+  sub count count 1
+  add at at step
+  add to to 2
+  jump loop2
+test3:
+  eq unit 3 -> loop3 test4
+loop3:
+  eq count 0 -> done body3
+body3:
+  bytes.read v src at u24le ?
+  bytes.write dst to u24le v ?
+  sub count count 1
+  add at at step
+  add to to 3
+  jump loop3
+test4:
+  eq unit 4 -> loop4 test8
+loop4:
+  eq count 0 -> done body4
+body4:
+  bytes.read v src at u32le ?
+  bytes.write dst to u32le v ?
+  sub count count 1
+  add at at step
+  add to to 4
+  jump loop4
+test8:
+  eq unit 8 -> loop8 generic
+loop8:
+  eq count 0 -> done body8
+body8:
+  bytes.read v src at u64le ?
+  bytes.write dst to u64le v ?
+  sub count count 1
+  add at at step
+  add to to 8
+  jump loop8
+generic:
+  eq count 0 -> done copy
+copy:
+  call pixel src dst at to unit ?
+  sub count count 1
+  add at at step
+  add to to unit
+  jump generic
+done:
+  return ok
+end
+
+# Swap groups of lanes across two machine words in the transpose network.
+private proc transpose_pair in lo:word hi:word shift:word mask:word ok = err =
+  locals t:word
+  shr t lo shift
+  xor t t hi
+  and t t mask
+  xor hi hi t
+  shl t t shift
+  xor lo lo t
+  return ok
+end
+
+private proc square8_1 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals g0_0:word g1_0:word g2_0:word g3_0:word g4_0:word g5_0:word g6_0:word g7_0:word s:word d:word step:word t:word u:word v:word a:word b:word transShift:word transMask:word
+  eq colStep 1 -> forward backward
+forward:
+  set s s0
+  set d d0
+  set step dstStep
+  jump unpack
+backward:
+  sub s s0 7
+  mul t dstStep 7
+  add d d0 t
+  sub step 0 dstStep
+unpack:
+  bytes.read g0_0 src s u64le ?
+  add s s srcStep
+  bytes.read g1_0 src s u64le ?
+  add s s srcStep
+  bytes.read g2_0 src s u64le ?
+  add s s srcStep
+  bytes.read g3_0 src s u64le ?
+  add s s srcStep
+  bytes.read g4_0 src s u64le ?
+  add s s srcStep
+  bytes.read g5_0 src s u64le ?
+  add s s srcStep
+  bytes.read g6_0 src s u64le ?
+  add s s srcStep
+  bytes.read g7_0 src s u64le ?
+  set transShift 8
+  set transMask 0xff00ff00ff00ff
+  call transpose_pair g0_0 g1_0 transShift transMask ?
+  call transpose_pair g2_0 g3_0 transShift transMask ?
+  call transpose_pair g4_0 g5_0 transShift transMask ?
+  call transpose_pair g6_0 g7_0 transShift transMask ?
+  set transShift 16
+  set transMask 0xffff0000ffff
+  call transpose_pair g0_0 g2_0 transShift transMask ?
+  call transpose_pair g1_0 g3_0 transShift transMask ?
+  call transpose_pair g4_0 g6_0 transShift transMask ?
+  call transpose_pair g5_0 g7_0 transShift transMask ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g0_0 g4_0 transShift transMask ?
+  call transpose_pair g1_0 g5_0 transShift transMask ?
+  call transpose_pair g2_0 g6_0 transShift transMask ?
+  call transpose_pair g3_0 g7_0 transShift transMask ?
+  bytes.write dst d u64le g0_0 ?
+  add d d step
+  bytes.write dst d u64le g1_0 ?
+  add d d step
+  bytes.write dst d u64le g2_0 ?
+  add d d step
+  bytes.write dst d u64le g3_0 ?
+  add d d step
+  bytes.write dst d u64le g4_0 ?
+  add d d step
+  bytes.write dst d u64le g5_0 ?
+  add d d step
+  bytes.write dst d u64le g6_0 ?
+  add d d step
+  bytes.write dst d u64le g7_0 ?
+  return ok
+end
+
+private proc square4_2 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals g0_0:word g1_0:word g2_0:word g3_0:word s:word d:word step:word t:word u:word v:word a:word b:word transShift:word transMask:word
+  eq colStep 2 -> forward backward
+forward:
+  set s s0
+  set d d0
+  set step dstStep
+  jump unpack
+backward:
+  sub s s0 6
+  mul t dstStep 3
+  add d d0 t
+  sub step 0 dstStep
+unpack:
+  bytes.read g0_0 src s u64le ?
+  add s s srcStep
+  bytes.read g1_0 src s u64le ?
+  add s s srcStep
+  bytes.read g2_0 src s u64le ?
+  add s s srcStep
+  bytes.read g3_0 src s u64le ?
+  set transShift 16
+  set transMask 0xffff0000ffff
+  call transpose_pair g0_0 g1_0 transShift transMask ?
+  call transpose_pair g2_0 g3_0 transShift transMask ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g0_0 g2_0 transShift transMask ?
+  call transpose_pair g1_0 g3_0 transShift transMask ?
+  bytes.write dst d u64le g0_0 ?
+  add d d step
+  bytes.write dst d u64le g1_0 ?
+  add d d step
+  bytes.write dst d u64le g2_0 ?
+  add d d step
+  bytes.write dst d u64le g3_0 ?
+  return ok
+end
+
+private proc square4_3 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals b0_0:word b0_1:word b0_2:word b0_3:word b1_0:word b1_1:word b1_2:word b1_3:word b2_0:word b2_1:word b2_2:word b2_3:word b3_0:word b3_1:word b3_2:word b3_3:word s:word d:word step:word t:word u:word v:word a:word b:word transShift:word transMask:word
+  eq colStep 3 -> forward backward
+forward:
+  set s s0
+  set d d0
+  set step dstStep
+  jump unpack
+backward:
+  sub s s0 9
+  mul t dstStep 3
+  add d d0 t
+  sub step 0 dstStep
+unpack:
+  bytes.read a src s u64le ?
+  add t s 8
+  bytes.read b src t u32le ?
+  and b0_0 a 0xffffff
+  shr b0_1 a 24
+  and b0_1 b0_1 0xffffff
+  shr b0_2 a 48
+  and t b 255
+  shl t t 16
+  xor b0_2 b0_2 t
+  shr b0_3 b 8
+  add s s srcStep
+  bytes.read a src s u64le ?
+  add t s 8
+  bytes.read b src t u32le ?
+  and b1_0 a 0xffffff
+  shr b1_1 a 24
+  and b1_1 b1_1 0xffffff
+  shr b1_2 a 48
+  and t b 255
+  shl t t 16
+  xor b1_2 b1_2 t
+  shr b1_3 b 8
+  add s s srcStep
+  bytes.read a src s u64le ?
+  add t s 8
+  bytes.read b src t u32le ?
+  and b2_0 a 0xffffff
+  shr b2_1 a 24
+  and b2_1 b2_1 0xffffff
+  shr b2_2 a 48
+  and t b 255
+  shl t t 16
+  xor b2_2 b2_2 t
+  shr b2_3 b 8
+  add s s srcStep
+  bytes.read a src s u64le ?
+  add t s 8
+  bytes.read b src t u32le ?
+  and b3_0 a 0xffffff
+  shr b3_1 a 24
+  and b3_1 b3_1 0xffffff
+  shr b3_2 a 48
+  and t b 255
+  shl t t 16
+  xor b3_2 b3_2 t
+  shr b3_3 b 8
+  shl a b1_0 24
+  xor a a b0_0
+  shl t b2_0 48
+  xor a a t
+  shr b b2_0 16
+  shl t b3_0 8
+  xor b b t
+  bytes.write dst d u64le a ?
+  add t d 8
+  bytes.write dst t u32le b ?
+  add d d step
+  shl a b1_1 24
+  xor a a b0_1
+  shl t b2_1 48
+  xor a a t
+  shr b b2_1 16
+  shl t b3_1 8
+  xor b b t
+  bytes.write dst d u64le a ?
+  add t d 8
+  bytes.write dst t u32le b ?
+  add d d step
+  shl a b1_2 24
+  xor a a b0_2
+  shl t b2_2 48
+  xor a a t
+  shr b b2_2 16
+  shl t b3_2 8
+  xor b b t
+  bytes.write dst d u64le a ?
+  add t d 8
+  bytes.write dst t u32le b ?
+  add d d step
+  shl a b1_3 24
+  xor a a b0_3
+  shl t b2_3 48
+  xor a a t
+  shr b b2_3 16
+  shl t b3_3 8
+  xor b b t
+  bytes.write dst d u64le a ?
+  add t d 8
+  bytes.write dst t u32le b ?
+  return ok
+end
+
+private proc square4_4 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals g0_0:word g0_1:word g1_0:word g1_1:word g2_0:word g2_1:word g3_0:word g3_1:word s:word d:word step:word t:word u:word v:word a:word b:word transShift:word transMask:word
+  eq colStep 4 -> forward backward
+forward:
+  set s s0
+  set d d0
+  set step dstStep
+  jump unpack
+backward:
+  sub s s0 12
+  mul t dstStep 3
+  add d d0 t
+  sub step 0 dstStep
+unpack:
+  bytes.read g0_0 src s u64le ?
+  add t s 8
+  bytes.read g0_1 src t u64le ?
+  add s s srcStep
+  bytes.read g1_0 src s u64le ?
+  add t s 8
+  bytes.read g1_1 src t u64le ?
+  add s s srcStep
+  bytes.read g2_0 src s u64le ?
+  add t s 8
+  bytes.read g2_1 src t u64le ?
+  add s s srcStep
+  bytes.read g3_0 src s u64le ?
+  add t s 8
+  bytes.read g3_1 src t u64le ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g0_0 g1_0 transShift transMask ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g0_1 g1_1 transShift transMask ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g2_0 g3_0 transShift transMask ?
+  set transShift 32
+  set transMask 0xffffffff
+  call transpose_pair g2_1 g3_1 transShift transMask ?
+  bytes.write dst d u64le g0_0 ?
+  add t d 8
+  bytes.write dst t u64le g2_0 ?
+  add d d step
+  bytes.write dst d u64le g1_0 ?
+  add t d 8
+  bytes.write dst t u64le g3_0 ?
+  add d d step
+  bytes.write dst d u64le g0_1 ?
+  add t d 8
+  bytes.write dst t u64le g2_1 ?
+  add d d step
+  bytes.write dst d u64le g1_1 ?
+  add t d 8
+  bytes.write dst t u64le g3_1 ?
+  return ok
+end
+
+# The caller passes the input plane and only this job's output rows, each
+# starting at its lowest address. srcNeg/dstNeg describe the original logical
+# line strides. Validate both complete rectangles before the first store.
+proc transpose_slice in src:bytes dst:mutbytes width:word height:word first:word end:word unit:word srcPitch:word dstPitch:word srcNeg:word dstNeg:word dir:word written?:word ok = written err =
+  locals sourceLen:word targetLen:word row:word count:word span:word k:word flip:word srcStep:word dstStep:word colStep:word srcBase:word colBase:word dstBase:word yt:word ye:word xt:word xe:word y:word x:word sourceRow:word targetRow:word advance:word tile:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  le first end ?
+  le end width ?
+  le dir 3 ?
+  le srcNeg 1 ?
+  le dstNeg 1 ?
+  le srcPitch 0x80000000 ?
+  le dstPitch 0x80000000 ?
+  eq unit 6 -> shape test8
+test8:
+  eq unit 8 -> shape test12
+test12:
+  eq unit 12 -> shape test16
+test16:
+  eq unit 16 -> shape small
+small:
+  lt 0 unit ?
+  le unit 4 ?
+shape:
+  mul row width unit
+  le row srcPitch ?
+  sub k height 1
+  mul span k srcPitch
+  add span span row
+  bytes.len sourceLen src
+  le span sourceLen ?
+  mul row height unit
+  le row dstPitch ?
+  sub count end first
+  eq count 0 -> finish target
+target:
+  sub k count 1
+  mul span k dstPitch
+  add span span row
+  bytes.len targetLen dst
+  le span targetLen ?
+  and flip dir 1
+  xor flip flip srcNeg
+  eq flip 0 -> source_forward source_backward
+source_forward:
+  set srcBase 0
+  set srcStep srcPitch
+  jump columns
+source_backward:
+  sub k height 1
+  mul srcBase k srcPitch
+  sub srcStep 0 srcPitch
+columns:
+  and flip dir 2
+  eq flip 0 -> column_forward column_backward
+column_forward:
+  mul colBase first unit
+  set colStep unit
+  jump output
+column_backward:
+  sub k width 1
+  sub k k first
+  mul colBase k unit
+  sub colStep 0 unit
+output:
+  eq dstNeg 0 -> target_forward target_backward
+target_forward:
+  set dstBase 0
+  set dstStep dstPitch
+  jump begin
+target_backward:
+  sub k count 1
+  mul dstBase k dstPitch
+  sub dstStep 0 dstPitch
+begin:
+  eq unit 2 -> small_tile t3
+t3:
+  eq unit 3 -> small_tile t4
+t4:
+  eq unit 4 -> small_tile normal_tile
+normal_tile:
+  set tile 8
+  jump begin_tiles
+small_tile:
+  set tile 4
+begin_tiles:
+  set yt first
+tile_rows:
+  lt yt end else finish
+  add ye yt tile
+  select.lt ye end ye end ye
+  set xt 0
+tile_cols:
+  lt xt height else next_rows
+  add xe xt tile
+  select.lt xe height xe height xe
+  mul k xt srcStep
+  add sourceRow srcBase k
+  add sourceRow sourceRow colBase
+  mul k xt unit
+  add targetRow dstBase k
+  sub y ye yt
+  sub x xe xt
+  eq x tile else rows_start
+  eq y tile else rows_start
+  eq unit 1 -> packed1 try2
+packed1:
+  call square8_1 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try2:
+  eq unit 2 -> packed2 try3
+packed2:
+  call square4_2 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try3:
+  eq unit 3 -> packed3 try4
+packed3:
+  call square4_3 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try4:
+  eq unit 4 -> packed4 rows_start
+packed4:
+  call square4_4 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+rows_start:
+  set y yt
+rows:
+  lt y ye else next_cols
+  sub x xe xt
+  call pack_row src dst sourceRow targetRow x srcStep unit ?
+  add sourceRow sourceRow colStep
+  add targetRow targetRow dstStep
+  add y y 1
+  jump rows
+next_cols:
+  set xt xe
+  jump tile_cols
+next_rows:
+  sub advance ye yt
+  mul k advance colStep
+  add colBase colBase k
+  mul k advance dstStep
+  add dstBase dstBase k
+  set yt ye
+  jump tile_rows
+finish:
+  mul written count row
+  return ok
+end
