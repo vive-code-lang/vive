@@ -59,7 +59,7 @@ def nameArg (source : String) : Result (String × List String) := do
   let .app name args ← expr source
   return (name, args.map TypeExpr.render)
 
-private def reserved (name : String) := ["word", "owner", "buffer", "slots"].contains name
+def reservedTypeName (name : String) := ["word", "owner", "span", "buffer", "slots"].contains name
 
 /-- A procedure can declare `K:key`; records and aliases need only names. -/
 def declaredProc (source : String) : Result (String × List String × List String) := do
@@ -70,7 +70,7 @@ def declaredProc (source : String) : Result (String × List String × List Strin
       | [n, "key"] => pure (n, true)
       | _ => throw s!"expected a type parameter name or 'name:key', got '{arg}'"
     let n ← SourceSlots.identifier param
-    if reserved n then throw s!"reserved type name '{n}'"
+    if reservedTypeName n then throw s!"reserved type name '{n}'"
     return (n, key)
   let params := binds.map Prod.fst
   unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
@@ -84,7 +84,7 @@ def declaredName (source : String) : Result (String × List String) := do
 def parseAlias (location : String) (words : List String) : Result Alias := do
   let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<parameters> = Type'"
   let (name, params) ← declaredName lhs
-  if reserved name then throw s!"{location}: reserved type name '{name}'"
+  if reservedTypeName name then throw s!"{location}: reserved type name '{name}'"
   discard <| expr rhs
   return ⟨name, params, rhs, location⟩
 
@@ -104,9 +104,9 @@ private partial def resolve (aliases : List Alias) (records : Option RecordAriti
     if let some t := bound.lookup n then
       arity n 0 ts.length
       return t
-    if n == "word" || n == "owner" then
+    if n == "word" || n == "owner" || n == "span" then
       arity n 0 ts.length
-      return if n == "word" then .word else .owner
+      return if n == "word" then .word else if n == "owner" then .owner else .span
     if n == "buffer" || n == "slots" then
       let [t] := ts | throw s!"expected {n}<type>"
       return if n == "buffer" then .buf t else .slots t

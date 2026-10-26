@@ -69,7 +69,7 @@ private def elemType (e : Emitter) (i : Nat) : Result Ty := do
     other live owners, in checker-defined unwind order, are its responsibility. -/
 private def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
   let some live := e.proc.unwind[pc]? | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
-  return ← live.filterM fun i => do return !passed.contains i && (← e.typeAt i) != .word
+  return live.filter fun i => !passed.contains i
 
 private def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) := do
   let mut plans := []
@@ -115,6 +115,9 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .load dst i idx =>
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r dst ++ " = " ++ r i ++ ".data[" ++ a idx ++ "];")
+  | .openSpan dst src start count =>
+    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ r src ++ ".data, " ++ r src ++ ".len, " ++
+      a start ++ ", " ++ a count ++ ")") yes no
   | .init i n | .reserve i n =>
     let f := match op with | .init .. => "vv_buffer_init" | _ => "vv_buffer_reserve"
     return cond (f ++ "(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
@@ -154,7 +157,7 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
 
 private def Emitter.prototype (e : Emitter) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
-    e.layout.ctype s.ty ++ " *restrict a" ++ toString i
+    (if s.ty == .span then "const " else "") ++ e.layout.ctype s.ty ++ " *restrict a" ++ toString i
   "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 

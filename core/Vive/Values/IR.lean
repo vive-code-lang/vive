@@ -7,7 +7,7 @@ namespace Vive.Values
 abbrev Result := Except String
 
 inductive Ty where
-  | word | owner | var (name : String) | named (name : String) (args : List Ty)
+  | word | owner | span | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty)
   deriving BEq, Repr, Inhabited
 
@@ -21,11 +21,16 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
   | s => s
 
 partial def Ty.spelling : Ty → String
-  | .word => "word" | .owner => "owner" | .var n => n
+  | .word => "word" | .owner => "owner" | .span => "span" | .var n => n
   | .named n [] => n
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
+
+/-- A span owns no storage. Abstract type parameters may own storage. -/
+def Ty.owns : Ty → Bool
+  | .word | .span => false
+  | _ => true
 
 structure Field where
   name : String
@@ -103,6 +108,7 @@ inductive Op where
   | fromWords (dst : Nat) (values : List Arg)
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
+  | openSpan (dst source : Nat) (start count : Arg)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
@@ -119,7 +125,7 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
-  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .init .. | .reserve ..
+  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .openSpan .. | .init .. | .reserve ..
   | .put .. | .take .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false

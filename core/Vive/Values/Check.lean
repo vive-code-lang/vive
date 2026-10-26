@@ -18,15 +18,14 @@ private def findRecord (p : Program) (name : String) : Result Record :=
 private def findProc (p : Program) (name : String) : Result Proc :=
   (p.procs.find? (·.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
 
-private def builtinTypes := ["word", "owner", "buffer", "slots"]
-
 private def checkParams (params : List String) : Result Unit := do
   unique "type parameter" params
   for name in params do
-    if builtinTypes.contains name then throw s!"reserved type parameter '{name}'"
+    if reservedTypeName name then throw s!"reserved type parameter '{name}'"
 
 private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
   | .word | .owner => pure ()
+  | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← findRecord p n
@@ -35,7 +34,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .buf e | .slots e => validTy p params e
 
 private partial def recordDeps : Ty → List String
-  | .word | .owner | .var _ => []
+  | .word | .owner | .span | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
   | .buf e | .slots e => recordDeps e
 
@@ -45,7 +44,7 @@ private partial def recordDeps : Ty → List String
 private def checkRecords (p : Program) : Result (List Record) := do
   unique "record name" (p.records.map (·.name))
   for r in p.records do
-    if builtinTypes.contains r.name then throw s!"reserved record name '{r.name}'"
+    if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
     checkParams r.params
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
     for f in r.fields do atSource s!"{r.name}.{f.name}" (validTy p r.params f.ty)
@@ -65,7 +64,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
     Definitions have already been checked for cycles and applications for arity. -/
 private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
   | .word | .owner => true
-  | .buf _ | .slots _ => false
+  | .span | .buf _ | .slots _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
@@ -81,7 +80,11 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   for n in d.keyParams do
     unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
-  for s in d.slots do validTy p d.params s.ty
+  for s in d.slots do
+    unless s.ty == .span do validTy p d.params s.ty
+  for a in d.args do
+    if a.ty == .span && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
+      throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
     unique "argument in return signature" names
@@ -183,9 +186,13 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
+    if (slotAt d src).ty == .span then throw "borrowed spans cannot be moved"
     expectTy d target (slotAt d src).ty
     return .move src target
-  | ["drop", name] => return .drop (← i name)
+  | ["drop", name] =>
+    let src ← i name
+    if (slotAt d src).ty == .span && src < d.args.length then throw "a borrowed parameter cannot be dropped"
+    return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
   | "call" :: spec :: names => resolveCall p d spec names callTypes
@@ -194,6 +201,14 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
   | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
+  | ["span.open", a, b, start, count] =>
+    let view ← typedSlot d a .span
+    let src ← i b
+    if view < d.args.length then throw "a borrowed parameter cannot be rebound"
+    unless [.owner, .span].contains (slotAt d src).ty do throw "span.open requires an owner or span"
+    return .openSpan view src (← w start) (← w count)
+  | ["span.len", a, b] => return .len (← dst a) (← typedSlot d b .span)
+  | ["span.load", a, b, c] => return .load (← dst a) (← typedSlot d b .span) (← w c)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
@@ -248,12 +263,19 @@ private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Resu
       return .step op (← next) (← label no)
     | _ => throw "expected '-> success failure' or 'else failure'"
 
-/-- `none` means a word was initialized on some predecessors but not all. Owned
-    values may never reach a join in two different states. -/
-private abbrev Live := Array (Option Bool)
+/-- A local span retains its immediate origin until dropped. Each edge in a
+    chain of reborrows therefore keeps the preceding slot live and immutable. -/
+private inductive SlotState where
+  | vacant | live | maybeWord | borrowed (origin : Nat)
+  deriving BEq, Inhabited
+
+private def SlotState.present : SlotState → Option Bool
+  | .vacant => some false | .maybeWord => none | _ => some true
+
+private abbrev Live := Array SlotState
 
 private def requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result Unit := do
-  unless s[i]! == some want do
+  unless s[i]!.present == some want do
     let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
     throw s!"'{(slotAt d i).name}' {reason}"
 
@@ -264,10 +286,13 @@ private def readWord (d : Proc) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
   | .reg i => requireState d s i true
 
-private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (some live)
+private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
 private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
-  let need := fun i => requireState d s i true
+  let read := fun i => requireState d s i true
+  let available := fun i => do
+    if s.contains (.borrowed i) then throw s!"'{(slotAt d i).name}' has a live read span"
+  let need := fun i => do read i; available i
   let word := readWord d s
   let fresh := newValue d s
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
@@ -287,9 +312,12 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
-  | .load dst owner idx => unchanged do need owner; word idx; pure (mark s dst true)
+  | .load dst src idx => unchanged do read src; word idx; pure (mark s dst true)
+  | .openSpan dst src start count => unchanged do
+    fresh dst; read src; word start; word count
+    pure (s.set! dst (.borrowed src))
   | .reserve buf n => unchanged do need buf; word n; pure s
-  | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do need buf; pure (mark s dst true)
+  | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do read buf; pure (mark s dst true)
   | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
   | .shas cells idx => unchanged do need cells; word idx; pure s
@@ -305,8 +333,10 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     let mut no := s
     for (actual, formal) in args.zip callee.args do
       requireState d s actual formal.live
-      yes := mark yes actual (callee.yes.contains formal.name)
-      no := mark no actual (callee.no.contains formal.name)
+      if formal.ty != .span then
+        available actual
+        yes := mark yes actual (callee.yes.contains formal.name)
+        no := mark no actual (callee.no.contains formal.name)
     return (yes, no)
 
 private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
@@ -320,13 +350,13 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
   for (slot, i) in d.slots.zipIdx do
     if old[i]! != incoming[i]! then
       unless slot.ty == .word do throw s!"different ownership states for '{slot.name}' at join"
-      result := result.set! i none
+      result := result.set! i .maybeWord
   return result
 
 /-- Each new visit either reaches an instruction for the first time or removes at
     least one definite word fact. Affine facts must agree immediately. -/
 private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
-  let entry : Live := d.slots.toArray.map fun slot => some slot.live
+  let entry : Live := d.slots.toArray.map fun slot => if slot.live then .live else .vacant
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
   while !work.isEmpty do
@@ -349,10 +379,10 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
-    if slot.ty == .word then none else some i
+    if slot.ty.owns then some i else none
   return seen.map fun state => match state with
     | none => []
-    | some live => owners.filter (fun i => live[i]! == some true)
+    | some live => owners.filter (fun i => live[i]!.present == some true)
 
 /-- Check source programs before native specialization. The only trusted inputs
     here are the primitive operations' stated move and failure semantics. -/

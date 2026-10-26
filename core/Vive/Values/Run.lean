@@ -1,4 +1,5 @@
 import Vive.Values.KeyLower
+import Vive.Values.Span
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -30,6 +31,7 @@ def RunReport.returned (r : RunReport) : Result (Bool × Option UInt64) := do
 private inductive Value where
   | word (n : UInt64)
   | owner (id : Nat) (cells : Array UInt64)
+  | span (cells : Subarray UInt64)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
   | indexed (count : Nat) (cells : Array (Option Value))
@@ -49,6 +51,12 @@ private def readArg (slots : Slots) : Arg → Result UInt64
 private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   let .buffer cap live ← liveAt slots i | throw "reference: expected buffer"
   return (cap, live)
+
+private def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
+  match ← liveAt slots i with
+  | .owner _ cells => return cells.toSubarray
+  | .span cells => return cells
+  | _ => throw "reference: expected an owner or span"
 
 private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
   let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
@@ -70,7 +78,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     without relying on the C layout or on raw bits left after a move. -/
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ => mem
+  | .word _ | .span _ => mem
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -127,11 +135,17 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let v ← readArg slots val
     if i ≥ cells.size then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! owner (.some (.owner id (cells.set! i v))), mem⟩
-  | .load dst owner index => do
-    let .owner _ cells ← liveAt slots owner | throw "reference: expected owner"
+  | .load dst source index => do
+    let cells ← readWords slots source
     let i := (← readArg slots index).toNat
     let some v := cells[i]? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .openSpan dst source start count => do
+    let cells ← readWords slots source
+    let start := (← readArg slots start).toNat
+    let count := (← readArg slots count).toNat
+    let some view := Span.project cells start count | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.span view)), mem⟩
   | .init dst capacity => do
     let n := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem n
@@ -147,6 +161,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
   | .len dst buf => do
     let size ← match ← liveAt slots buf with
       | .owner _ cells => pure cells.size
+      | .span cells => pure cells.size
       | .buffer _ cells => pure cells.size
       | _ => throw "reference: expected owned storage"
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩

@@ -1,0 +1,50 @@
+import storage
+
+# Indices in a span are relative. The callee has no way to reach the prefix.
+private proc lookup in view:span out?:word ok view out err view
+  locals index:word
+  span.load index view 0 else invalid
+  span.load out view index else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc dispatch in view:span mode:word out?:word ok view mode out err view mode
+  locals child:span n:word
+  span.len n view
+  span.open child view 0 n else invalid
+  eq mode 2 -> crash choose
+crash:
+  fault
+choose:
+  eq mode 1 -> size lookup
+size:
+  span.len out child
+  drop child
+  return ok
+lookup:
+  call lookup child out else held
+  drop child
+  return ok
+held:
+  drop child
+invalid:
+  return err
+end
+
+proc query in prefix:word selector:word start:word count:word mode:word out?:word ok prefix selector start count mode out err prefix selector start count mode
+  locals data:owner view:span
+  owner.from data prefix selector 8 13 else failed
+  span.open view data start count else held
+  call dispatch view mode out else borrowed
+  drop view
+  drop data
+  return ok
+borrowed:
+  drop view
+held:
+  drop data
+failed:
+  return err
+end

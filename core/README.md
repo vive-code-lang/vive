@@ -12,6 +12,8 @@ Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked
 
 The [generic vector](std/owned-vector.md), [deque, hash map and set](std/owned-collections.md) store client-defined records with owned fields. Their algorithms, including [structural hashing and equality](std/structural_keys.vive), are Vive source. Failed growth returns the original inputs; keyed removal returns the stored value rather than a copy. [Runnable example](examples/owned-collections.vive) · [Vector timings](bench/owned-vector/README.md) · [Deque, map and set timings](bench/owned-collections/README.md)
 
+A helper can borrow a read-only word span from an owner. Indices are relative to the offered range, and nested calls keep the caller's allocation live without copying it. [Source and checker rules](design/expressiveness.md#a-query-that-can-see-only-its-slice) · [Runnable example](examples/read-span.vive)
+
 ## Try it
 
 Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.

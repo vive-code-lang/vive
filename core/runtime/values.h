@@ -27,6 +27,19 @@ typedef struct vv_owner {
     size_t len;
 } vv_owner;
 
+typedef struct vv_span {
+    const uint64_t *data;
+    size_t len;
+} vv_span;
+
+static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                uint64_t start, uint64_t count) {
+    if (start > len || count > len - start) return false;
+    out->data = count ? data + start : NULL;
+    out->len = (size_t)count;
+    return true;
+}
+
 typedef struct vv_buffer {
     void *data;
     size_t len, cap;
