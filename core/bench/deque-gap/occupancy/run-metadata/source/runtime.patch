@@ -1,0 +1,150 @@
+--- a/core/Vive/Values/CLayout.lean
++++ b/core/Vive/Values/CLayout.lean
+@@ -55,7 +55,7 @@
+     return String.intercalate " " fields
+   | .owner => return fields [("data", "uint64_t *"), ("len", "size_t")]
+   | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
+-  | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]
++  | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t"), ("first", "size_t")]
+   | .span => return fields [("data", "const uint64_t *"), ("len", "size_t")]
+   | .bytes => return fields [("data", "const uint8_t *"), ("len", "size_t")]
+   | .mutbytes => return fields [("data", "uint8_t *"), ("len", "size_t")]
+@@ -100,7 +100,7 @@
+          "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ ["vv_buffer_free(&p->storage);"]
+     | .slots e =>
+       let d := l.drop e (l.typedCell e "(*p)" "i")
+-      pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " }"]) ++
++      pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (vv_slots_has(p, i)) { " ++ d ++ " }"]) ++
+         ["vv_slots_free(p);"]
+     | _ => throw "unexpected native drop type"
+   return head ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
+--- a/core/runtime/values.h
++++ b/core/runtime/values.h
+@@ -197,48 +197,96 @@
+     void *data;
+     unsigned char *used;
+     size_t len, cap;
++    size_t first; /* SIZE_MAX selects the sparse flags. */
+ } vv_slots;
+ 
+-/* Only the flags need initialization. The element array comes first so it
+-   keeps the allocator's alignment; the byte flags need no extra padding. */
+-static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
+-    if (count <= slots->cap) return true;
++/* With first < cap, exactly len consecutive cells are occupied, wrapping at cap. */
++static inline size_t vv_slots_end(const vv_slots *s) {
++    size_t right = s->cap - s->first;
++    return s->len < right ? s->first + s->len : s->len - right;
++}
++
++static inline bool vv_slots_present(const vv_slots *s, size_t i) {
++    if (s->first == SIZE_MAX) return s->used[i] != 0;
++    size_t offset = i >= s->first ? i - s->first : s->cap - s->first + i;
++    return offset < s->len;
++}
++
++static inline void vv_slots_write_flags(const vv_slots *s, unsigned char *flags, size_t cap) {
++    size_t right = s->cap - s->first;
++    size_t upper = s->len < right ? s->len : right;
++    memset(flags, 0, cap);
++    memset(flags + s->first, 1, upper);
++    memset(flags, 1, s->len - upper);
++}
++
++/* Reserve the same flag space in either representation. An unsuccessful realloc
++   leaves the whole bank intact. A wrapped partial run needs flags when cap changes. */
++static inline bool vv_slots_reserve(vv_slots *s, uint64_t count, size_t elem_size) {
++    if (count <= s->cap) return true;
+     if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
+-    size_t n = (size_t)count, old = slots->cap;
+-    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
++    size_t n = (size_t)count, old = s->cap;
++    unsigned char *data = vv_allocation_result(VV_REALLOC(s->data, n * (elem_size + 1)));
+     if (!data) return false;
+     unsigned char *used = data + n * elem_size;
+-    memmove(used, data + old * elem_size, old);
+-    memset(used + old, 0, n - old);
+-    slots->data = data;
+-    slots->used = used;
+-    slots->cap = n;
++    if (s->len == old) {
++        s->first = 0;
++    } else if (s->first == SIZE_MAX) {
++        memmove(used, data + old * elem_size, old);
++        memset(used + old, 0, n - old);
++    } else if (s->len > old - s->first) {
++        vv_slots_write_flags(s, used, n);
++        s->first = SIZE_MAX;
++    }
++    s->data = data;
++    s->used = used;
++    s->cap = n;
+     return true;
+ }
+ 
+ static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
+-    vv_slots slots = {NULL, NULL, 0, 0};
++    vv_slots slots = {0};
+     if (!vv_slots_reserve(&slots, count, elem_size)) return false;
+     *out = slots;
+     return true;
+ }
+ 
+ static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+-    return i < s->cap && s->used[i];
++    return i < s->cap && vv_slots_present(s, (size_t)i);
+ }
+ 
+ static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+-    return i < s->cap && !s->used[i];
+-}
+-
+-/* Generated typed moves call these after checking the source or destination. */
++    return i < s->cap && !vv_slots_present(s, (size_t)i);
++}
++
++/* Checked put/take/move call these only for a vacant/occupied index respectively. */
+ static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+-    s->used[i] = 1;
++    if (!s->len) s->first = i;
++    else if (s->first == SIZE_MAX) s->used[i] = 1;
++    else if (i != vv_slots_end(s)) {
++        if (i == (s->first ? s->first - 1 : s->cap - 1)) s->first = i;
++        else {
++            vv_slots_write_flags(s, s->used, s->cap);
++            s->used[i] = 1;
++            s->first = SIZE_MAX;
++        }
++    }
+     ++s->len;
+ }
+ 
+ static inline void vv_slots_vacate(vv_slots *s, size_t i) {
+-    s->used[i] = 0;
++    if (s->len == 1) s->first = 0;
++    else if (s->len == s->cap) s->first = i + 1 == s->cap ? 0 : i + 1;
++    else if (s->first == SIZE_MAX) s->used[i] = 0;
++    else if (i == s->first) s->first = i + 1 == s->cap ? 0 : i + 1;
++    else {
++        size_t end = vv_slots_end(s);
++        if (i != (end ? end - 1 : s->cap - 1)) {
++            vv_slots_write_flags(s, s->used, s->cap);
++            s->used[i] = 0;
++            s->first = SIZE_MAX;
++        }
++    }
+     --s->len;
+ }
+ 
+@@ -247,7 +295,7 @@
+     VV_FREE(s->data);
+     s->data = NULL;
+     s->used = NULL;
+-    s->len = s->cap = 0;
+-}
+-
+-#endif
++    s->first = s->len = s->cap = 0;
++}
++
++#endif
