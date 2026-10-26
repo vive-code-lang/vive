@@ -10,3 +10,12 @@ The native suite tests 23,696 histories. It compares all five-bit set pairs with
 CC=clang python3 bench/set-algebra/check.py
 CC=gcc python3 bench/set-algebra/check.py --sanitize
 ```
+
+## Native controls
+
+The release workload constructs two pre-reserved hash sets of independent two-word keys, traverses one lazy operation, reads every result and destroys both inputs. Seven eighths or one eighth of the keys overlap. Insertion order is permuted. Rust uses its borrowing `HashSet` set operations. C++ traverses `std::unordered_set` and probes the other input. Each program hashes the same length and unsigned words into the same deterministic hash. The digest includes count, sum and XOR so the arms can iterate in their native orders. The allocation audits require two separately allocated input keys for every common rank. [Vive](algebra_owners.vive) · [Rust](controls.rs) · [C++](controls.cpp)
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/set-algebra/measure.py \
+  --out /tmp/vive-set-algebra --source-revision "$(git rev-parse HEAD)" --cpu 30
+```

@@ -1,0 +1,97 @@
+import ../../std/owned_hash_set.vive
+
+private proc fill in n:word start:word set?:HashSet<owner> ok = set err =
+  locals i:word mask:word id:word tail:word key:owner added:word
+  call set_init<owner> set n else refused
+  set i 0
+  sub mask n 1
+next:
+  lt i n else done
+  mul id i 2654435761
+  add id id 109
+  and id id mask
+  add id id start
+  xor tail id 90
+  owner.from key id tail else clear
+  call set_insert<owner> set key added else held
+  drop added
+  add i i 1
+  jump next
+done:
+  return ok
+held:
+  drop key
+clear:
+  drop set
+refused:
+  return err
+end
+
+proc algebra_owners_run in n:word mode:word result?:word ok = result err =
+  locals left:HashSet<owner> right:HashSet<owner> iter:HashSetAlgebra<owner> visit:HashSetAlgebraVisit<owner> r:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>> key:ref<owner> start:word offset:word op:word high:word sum:word bits:word count:word first:word second:word score:word
+  set start 0
+  call fill n start left else refused
+  shr offset n 3
+  and high mode 4
+  eq high 0 -> second_set sparse
+sparse:
+  sub offset n offset
+second_set:
+  call fill n offset right else left_only
+  and op mode 3
+  eq op 0 -> union two
+two:
+  eq op 1 -> intersect three
+three:
+  eq op 2 -> diff sym
+union:
+  call set_union<owner> left right iter -> opened both
+intersect:
+  call set_intersection<owner> left right iter -> opened both
+diff:
+  call set_difference<owner> left right iter -> opened both
+sym:
+  call set_symmetric_difference<owner> left right iter -> opened both
+opened:
+  set sum 0
+  set bits 0
+  set count 0
+next:
+  call set_algebra_next<owner> iter visit else done
+  ref.local r visit
+  ref.field leaf r item
+  ref.field key leaf key
+  ref.load first key 0 else invalid
+  ref.load second key 1 else invalid
+  mul score first 257
+  add score score second
+  add sum sum score
+  xor bits bits score
+  add count count 1
+  drop key
+  drop leaf
+  drop r
+  call set_algebra_visit_close<owner> visit iter else bad_visit
+  jump next
+done:
+  call set_algebra_close<owner> iter left right else bad_iter
+  drop left
+  drop right
+  mul result sum 33
+  add result result bits
+  mul result result 33
+  add result result count
+  return ok
+invalid:
+  fault
+bad_visit:
+  fault
+bad_iter:
+  fault
+both:
+  drop right
+left_only:
+  drop left
+refused:
+  return err
+end
