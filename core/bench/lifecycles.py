@@ -14,7 +14,7 @@ from bench.algorithms.measure import SIZES, build, invoke, measure, run
 def verify(out, bins, here, cases, oracle, payload_count, apps=('vive','rust','cpp')):
     with (out/'allocations.tsv').open('w') as f:
         w = csv.writer(f, delimiter='\t', lineterminator='\n')
-        w.writerow(('case','n','mode','app','allocations','frees','resizes','size16','digest'))
+        w.writerow(('case','n','mode','app','allocations','frees','resizes','size16','digest','malloc','calloc','initial_realloc'))
         for kind, mode in cases:
             for n in (0,1,2,4,16,32,*SIZES):
                 if n <= 32:
@@ -31,7 +31,8 @@ def verify(out, bins, here, cases, oracle, payload_count, apps=('vive','rust','c
                     expected = payload_count(kind,n)
                     if expected is not None:
                         assert size16 == expected, (kind,n,mode,app,counts)
-                    w.writerow((kind,n,mode,app,frees,frees,resizes,size16,oracle(kind,n,mode)))
+                    w.writerow((kind,n,mode,app,malloc+calloc+initial,frees,resizes,size16,
+                                oracle(kind,n,mode),malloc,calloc,initial))
 
 
 def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):

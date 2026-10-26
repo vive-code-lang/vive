@@ -30,3 +30,5 @@ Every 65,536-element Vive/previous interquartile range includes parity. The Rust
 The launch ledger records the actual working directory, argument vector, PID, and exit time for 2,287 child processes. All exited successfully. The driver recorded compiler selections and exited successfully.
 
 [Timing rows](results/checked/timings.tsv) · [Allocation audits](results/checked/allocations.tsv) · [Environment](results/checked/environment.json) · [Compressed launch ledger](results/checked/dispatch.jsonl.gz)
+
+The original driver checked the sum of allocation calls against frees, then wrote the free count in both total columns. A separate replay of the 72 retained audit binaries reproduced every total and digest. The replay records malloc, calloc, and first allocations through realloc separately. [Allocator call replay](results/checked/allocator-calls.tsv)

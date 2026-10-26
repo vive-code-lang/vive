@@ -86,7 +86,7 @@ def main():
     compile_order(out,'mixed',args.previous_set)
     with (out/'allocations.tsv').open('w') as f:
         write = csv.writer(f,delimiter='\t',lineterminator='\n').writerow
-        write(('case','n','mode','app','allocations','frees','resizes','size16','digest'))
+        write(('case','n','mode','app','allocations','frees','resizes','size16','digest','malloc','calloc','initial_realloc'))
         for order,reserve in CASES:
             for n in (4,16,32,*SIZES):
                 for app in ARMS:
@@ -95,7 +95,7 @@ def main():
                         _,line = invoke(out,order,n,reserve,app,audit=True,oracle=digest)
                         m,c,initial,frees,resizes,size16 = map(int,line.split())
                         assert m+c+initial == frees and size16 == 3*n+1
-                        write((order,n,reserve,app,frees,frees,resizes,size16,digest(order,n,reserve)))
+                        write((order,n,reserve,app,m+c+initial,frees,resizes,size16,digest(order,n,reserve),m,c,initial))
     print('All four arms matched both sequence oracles and the allocation census.', flush=True)
     if args.cpu is not None:
         env.update(cpu=args.cpu,cpu_model=next(line.split(':',1)[1].strip() for line in
