@@ -1,0 +1,45 @@
+import storage
+
+private record Inner payload:owner
+private record Packet body:Inner tag:word
+record Phantom<T> token:word
+
+proc digest<K:key> in item:K result?:word ok item result err item
+  value.hash result item
+  return ok
+end
+
+proc same<K:key> in left:K right:K result?:word ok left right result err left right
+  value.eq left right -> equal different
+equal:
+  set result 1
+  return ok
+different:
+  set result 0
+  return ok
+end
+
+proc packet_new in item?:Packet word:word tag:word ok item word tag err word tag
+  locals payload:owner body:Inner marker:word
+  owner.from payload 5 word else refused
+  pack body payload
+  set marker tag
+  pack item body marker
+  return ok
+refused:
+  return err
+end
+
+proc packet_read in item:Packet result?:word ok item result err item
+  locals body:Inner payload:owner tag:word
+  unpack item body tag
+  unpack body payload
+  owner.load result payload 1 else refused
+  pack body payload
+  pack item body tag
+  return ok
+refused:
+  pack body payload
+  pack item body tag
+  return err
+end

@@ -1,5 +1,5 @@
-import Vive.Values.CKeys
-import Vive.Values.Instantiation
+import Vive.Values.CLayout
+import Vive.Values.KeyLower
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -7,30 +7,13 @@ calculations and element construction come from the compiled source. -/
 namespace Vive.Values
 namespace Native
 
-private structure Spec where
-  name : String
-  types : List Ty
-  deriving BEq, Inhabited
-
 private def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
   return proc
 
-/-- The source checker has already ruled out growing recursive type arguments.
-    Memoization now suffices for ordinary recursion, including finite swaps. -/
-private partial def discover (p : Checked) (s : Spec) (seen : List Spec) : Result (List Spec) := do
-  if seen.contains s then return seen
-  let proc ← lookupProc p s.name
-  let bindings := proc.decl.params.zip s.types
-  (← proc.reachable).foldlM (fun done_ (ins,_) => do
-    if let .step (.call name types _) _ _ := ins then
-      discover p ⟨name, types.map (·.subst bindings)⟩ done_
-    else pure done_) (seen ++ [s])
-
 /-- Only procedures that can transitively fault need a third native return
     status. Ordinary collection operations retain their boolean call ABI. -/
-private def faultingProcs (p : Checked) (specs : List Spec) : Result (List String) := do
-  let names := (specs.map (·.name)).eraseDups
+private def faultingProcs (p : Checked) (names : List String) : Result (List String) := do
   let mut faulty := []
   let mut calls : List (String × String) := []
   for name in names do
@@ -48,18 +31,15 @@ private def faultingProcs (p : Checked) (specs : List Spec) : Result (List Strin
 
 private structure Emitter where
   layout : Layout
-  specs : List Spec
+  names : List String
   faulty : List String
-  self_ : Spec
   proc : CheckedProc
 
-private def Emitter.bindings (e : Emitter) := e.proc.decl.params.zip e.self_.types
-
-private def procName (specs : List Spec) (s : Spec) := "vv_p_" ++ toString (specs.idxOf s)
+private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
 
 private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   let some s := e.proc.decl.slots[i]? | throw s!"invalid native value slot {i}"
-  return s.ty.subst e.bindings
+  return s.ty
 
 private def Emitter.place (e : Emitter) (i : Nat) : String :=
   if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")" else "s" ++ toString i
@@ -164,33 +144,23 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
     return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
-  | .hash dst key => return success (r dst ++ " = " ++ e.layout.hash (← e.typeAt key) (r key) ++ ";")
-  | .equal x y => return cond (e.layout.equal (← e.typeAt x) (r x) (r y)) yes no
-  | .call name types args =>
-    let target := procName e.specs ⟨name,types.map (·.subst e.bindings)⟩
+  | .hash .. | .equal .. => throw "native: key derivation was not lowered"
+  | .call name _ args =>
+    let target := procName e.names name
     let invocation := target ++ "(" ++ String.intercalate ", " (args.map (fun i => "&" ++ r i)) ++ ")"
     unless e.faulty.contains name do return cond invocation yes no
     return "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
-private def Emitter.keyTypes (e : Emitter) : Result (List Ty) := do
-  let mut keys := []
-  for (ins,_) in ← e.proc.reachable do
-    if let .step op _ _ := ins then
-      match op with
-      | .hash _ key | .equal key _ => keys := (← e.typeAt key) :: keys
-      | _ => pure ()
-  return keys
-
 private def Emitter.prototype (e : Emitter) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
-    e.layout.ctype (s.ty.subst e.bindings) ++ " *restrict a" ++ toString i
-  "static inline " ++ (if e.faulty.contains e.self_.name then "int " else "bool ") ++ procName e.specs e.self_ ++ "(" ++
+    e.layout.ctype s.ty ++ " *restrict a" ++ toString i
+  "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
 private def Emitter.emit (e : Emitter) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
-    "  " ++ e.layout.ctype (s.ty.subst e.bindings) ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+    "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let body ← code.mapM fun (ins,i) => do
@@ -226,22 +196,17 @@ end Native
 
 /-- Emit one scalar FFI entry. A failed invocation never writes the output. -/
 def emitExport (p : Checked) (proc symbol : String) : Result String := do
-  let start : Native.Spec := ⟨proc, []⟩
+  let p ← lowerKeys p proc
   let decl ← Native.lookupProc p proc
-  let specs ← Native.discover p start []
-  let faulty ← Native.faultingProcs p specs
+  let names := p.procs.map (·.decl.name)
+  let faulty ← Native.faultingProcs p names
   let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
-  let slots ← specs.mapM fun s => do
-    let body ← Native.lookupProc p s.name
-    return body.decl.slots.map fun field => field.ty.subst (body.decl.params.zip s.types)
-  let layout ← Native.Layout.make p slots.flatten
-  let emitters ← specs.mapM fun s => do
-    return ({ layout, specs, faulty, self_ := s, proc := ← Native.lookupProc p s.name } : Native.Emitter)
+  let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+  let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
   let types ← layout.emit p
-  let keys ← layout.emitKeys p (← emitters.mapM (·.keyTypes)).flatten
   let definitions ← emitters.mapM (·.emit)
   return String.intercalate "\n\n"
-    (["#include \"values.h\"\n#include <string.h>", types, keys, String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++
+    (["#include \"values.h\"\n#include <string.h>", types, String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++
      definitions ++ [wrapper]) ++ "\n"
 
 end Vive.Values

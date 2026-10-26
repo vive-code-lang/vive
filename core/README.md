@@ -10,7 +10,7 @@ Surface targets one Core language. It can emit `.vive` source or supply named pr
 
 Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms and private storage layouts are declared in Vive; clients use named frames such as `%Map` without naming the underlying buffer or scratch slots. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
-The [generic vector](std/owned-vector.md), [deque, hash map and set](std/owned-collections.md) store client-defined records with owned fields. Their algorithms are Vive source. Failed growth returns the original inputs; keyed removal returns the stored value rather than a copy. [Runnable example](examples/owned-collections.vive) · [Vector timings](bench/owned-vector/README.md) · [Deque, map and set timings](bench/owned-collections/README.md)
+The [generic vector](std/owned-vector.md), [deque, hash map and set](std/owned-collections.md) store client-defined records with owned fields. Their algorithms, including [structural hashing and equality](std/structural_keys.vive), are Vive source. Failed growth returns the original inputs; keyed removal returns the stored value rather than a copy. [Runnable example](examples/owned-collections.vive) · [Vector timings](bench/owned-vector/README.md) · [Deque, map and set timings](bench/owned-collections/README.md)
 
 ## Try it
 

@@ -6,7 +6,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "values_hash.h"
 
 /* Untimed tests can supply allocators with the same signatures as libc. */
 #ifndef VV_MALLOC

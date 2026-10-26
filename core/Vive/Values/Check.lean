@@ -193,6 +193,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
   | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
   | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
+  | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)

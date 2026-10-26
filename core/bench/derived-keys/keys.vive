@@ -1,0 +1,118 @@
+import library.vive
+
+record Empty
+record Triple a:word b:word c:word
+
+proc empty_record in result?:word ok result err -
+  locals left:Empty right:Empty
+  pack left
+  pack right
+  value.eq left right else broken
+  value.hash result left
+  drop right
+  drop left
+  return ok
+broken:
+  fault
+end
+
+proc triple in result?:word ok result err -
+  locals item:Triple a:word b:word c:word
+  set a 0
+  set b 1
+  set c 18446744073709551615
+  pack item a b c
+  value.hash result item
+  drop item
+  return ok
+end
+
+proc word_alias in result?:word input:word ok result input err input
+  locals key_snapshot:word key_snapshot_:word
+  set result input
+  value.hash result result
+  return ok
+end
+
+proc packet_hash in result?:word tag:word ok result tag err tag
+  locals item:Packet word:word
+  set word 8
+  call packet_new item word tag else broken
+  call digest<Packet> item result else broken_item
+  drop item
+  return ok
+broken_item:
+  fault
+broken:
+  fault
+end
+
+proc packet_equal in result?:word word:word tag:word ok result word tag err word tag
+  locals left:Packet right:Packet fixed:word marker:word equal:word a:word b:word
+  set fixed 8
+  set marker 13
+  call packet_new left fixed marker else broken
+  call packet_new right word tag else broken_left
+  call same<Packet> left right equal else broken_both
+  call packet_read left a else broken_both
+  call packet_read right b else broken_both
+  mul result equal 1000
+  mul a a 10
+  add result result a
+  add result result b
+  drop right
+  drop left
+  return ok
+broken_both:
+  fault
+broken_left:
+  fault
+broken:
+  fault
+end
+
+proc self_equal in result?:word input:word ok result input err input
+  locals item:Packet tag:word
+  set tag 13
+  call packet_new item input tag else broken
+  value.eq item item else broken_item
+  call packet_read item result else broken_item
+  drop item
+  return ok
+broken_item:
+  fault
+broken:
+  fault
+end
+
+# The unused type argument is not a key; the actual record field is.
+proc phantom in result?:word ok result err -
+  locals item:Phantom<buffer<owner>> token:word
+  set token 17
+  pack item token
+  call digest<Phantom<buffer<owner>>> item result else broken
+  drop item
+  return ok
+broken:
+  fault
+end
+
+proc empty_owners in result?:word length:word ok result length err length
+  locals left:owner right:owner hash:word equal:word
+  owner.from left else broken
+  owner.new right length else broken_left
+  call same<owner> left right equal else broken_both
+  value.hash result left
+  value.hash hash right
+  add result result hash
+  add result result equal
+  drop right
+  drop left
+  return ok
+broken_both:
+  fault
+broken_left:
+  fault
+broken:
+  fault
+end

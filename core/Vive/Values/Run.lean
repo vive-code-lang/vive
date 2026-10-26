@@ -1,5 +1,4 @@
-import Vive.Values.IR
-import Vive.WordHash
+import Vive.Values.KeyLower
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -78,29 +77,6 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
   | .indexed _ cells =>
     cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
 
-private def hashToken (h v : UInt64) : UInt64 := (h ^^^ v) * 1099511628211
-
-/-- Feed logical fields in declaration order. Neither allocation identities
-    nor the native representation of a record participate in its hash. -/
-private partial def hashFields (h : UInt64) (v : Value) : Result UInt64 := do
-  match v with
-  | .word n => return hashToken h n
-  | .owner _ cells => return cells.foldl hashToken (hashToken h cells.size.toUInt64)
-  | .record fields => fields.foldlM hashFields h
-  | _ => throw "reference: expected a structural key"
-
-private def hashValue (v : Value) : Result UInt64 := do
-  return Collections.mixKey (← hashFields 14695981039346656037 v)
-
-private partial def sameValue (a b : Value) : Result Bool := do
-  match a, b with
-  | .word x, .word y => return x == y
-  | .owner _ xs, .owner _ ys => return xs == ys
-  | .record xs, .record ys =>
-    if xs.length != ys.length then return false
-    (xs.zip ys).allM fun (x,y) => sameValue x y
-  | _, _ => throw "reference: expected structural keys of the same type"
-
 private def runBin (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
   | .xor => a ^^^ b | .shr => a >>> (b % 64) | .band => a &&& b
@@ -169,8 +145,11 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer n live)), mem⟩
   | .len dst buf => do
-    let (_, live) ← readBuffer slots buf
-    return ⟨true, slots.set! dst (.some (.word live.size.toUInt64)), mem⟩
+    let size ← match ← liveAt slots buf with
+      | .owner _ cells => pure cells.size
+      | .buffer _ cells => pure cells.size
+      | _ => throw "reference: expected owned storage"
+    return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
   | .capacity dst buf => do
     let (cap, _) ← readBuffer slots buf
     return ⟨true, slots.set! dst (.some (.word cap.toUInt64)), mem⟩
@@ -224,11 +203,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let oldTable := Value.indexed (srcCount-1) (src.set! i none)
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
-  | .hash dst key => do
-    let n ← hashValue (← liveAt slots key)
-    return ⟨true, slots.set! dst (.some (.word n)), mem⟩
-  | .equal a b => do
-    return ⟨← sameValue (← liveAt slots a) (← liveAt slots b), slots, mem⟩
+  | .hash .. | .equal .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
 private structure Frame where
@@ -291,6 +266,7 @@ private def exec (p : Checked) (policy : RunPolicy) :
     still have a logical identity; they do not count as allocator attempts. -/
 def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result RunReport := do
+  let p ← lowerKeys p name
   let proc ← findProc p name
   let d := proc.decl
   let result ← d.wordEntryResult

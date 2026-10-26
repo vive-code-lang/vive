@@ -84,7 +84,4 @@ int main(void) {
     vv_owner_drop(&popped);
     assert(ndropped == 4 && dropped[3] == 40);
 
-    uint64_t h = vv_hash_step(vv_hash_step(vv_hash_step(VV_HASH_SEED, 0), 1), UINT64_MAX);
-    assert(vv_hash_finish(VV_HASH_SEED) == UINT64_C(0xf52a15e9a9b5e89b));
-    assert(vv_hash_finish(h) == UINT64_C(0x31fc6bc997ebbcce));
 }

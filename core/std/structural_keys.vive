@@ -1,0 +1,80 @@
+import storage
+
+# The compiler derives record traversal and connects these checked procedures.
+# These algorithms also compile as an ordinary, independent Vive library.
+proc fold_word in key:word state:word ok key state err key state
+  xor state state key
+  mul state state 1099511628211
+  return ok
+end
+
+proc fold_owner in key:owner state:word ok key state err key state
+  locals count:word index:word item:word
+  owner.len count key
+  xor state state count
+  mul state state 1099511628211
+  set index 0
+loop:
+  lt index count -> body done
+body:
+  owner.load item key index else broken
+  xor state state item
+  mul state state 1099511628211
+  add index index 1
+  jump loop
+done:
+  return ok
+broken:
+  fault
+end
+
+proc equal_word in left:word right:word ok left right err left right
+  eq left right -> same different
+same:
+  return ok
+different:
+  return err
+end
+
+proc equal_owner in left:owner right:owner ok left right err left right
+  locals leftLen:word rightLen:word index:word leftWord:word rightWord:word
+  owner.len leftLen left
+  owner.len rightLen right
+  eq leftLen rightLen -> start different
+start:
+  set index 0
+loop:
+  lt index leftLen -> body same
+body:
+  owner.load leftWord left index else broken
+  owner.load rightWord right index else broken
+  eq leftWord rightWord -> next different
+next:
+  add index index 1
+  jump loop
+same:
+  return ok
+different:
+  return err
+broken:
+  fault
+end
+
+proc hash_seed in result:word ok result err result
+  set result 14695981039346656037
+  return ok
+end
+
+# Apply the finalizer once after folding the complete key.
+proc hash_finish in result:word ok result err result
+  locals shifted:word
+  shr shifted result 30
+  xor result result shifted
+  mul result result 13787848793156543929
+  shr shifted result 27
+  xor result result shifted
+  mul result result 10723151780598845931
+  shr shifted result 31
+  xor result result shifted
+  return ok
+end

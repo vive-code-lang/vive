@@ -201,11 +201,10 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
 
-/-- Link each canonical file once, then resolve types, including forward declarations. -/
-def readProgram (path : System.FilePath) : IO Program := do
-  let sources ← load path (← IO.mkRef [])
-  IO.ofExcept <| do
-    let files ← sources.mapM fun (path, source) => parseFile path.toString source
+/-- Resolve linked source texts, including forward declarations. The source
+    identity also determines authority to open a private record. -/
+def parseProgram (sources : List (String × String)) : Result Program := do
+    let files ← sources.mapM fun (path, source) => parseFile path source
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
@@ -225,5 +224,10 @@ def readProgram (path : System.FilePath) : IO Program := do
       if procNames.contains p.name then throw s!"{p.location}: duplicate procedure '{p.name}'"
       procNames := p.name :: procNames
     return { records, procs }
+
+/-- Link each canonical file once, then resolve its declarations. -/
+def readProgram (path : System.FilePath) : IO Program := do
+  let sources ← load path (← IO.mkRef [])
+  IO.ofExcept <| parseProgram (sources.map fun (path, source) => (path.toString, source))
 
 end Vive.Values
