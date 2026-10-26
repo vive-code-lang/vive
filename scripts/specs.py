@@ -329,6 +329,9 @@ def conformance(lake=None):
         run([sys.executable, core / 'bench/signed-words/check.py'])
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
+        byte_windows_reference = run([lake or shutil.which('lake') or 'lake', 'env', 'lean', '--run',
+                                      'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive']).strip()
+        byte_windows_native = run([sys.executable, core / 'bench/byte-windows/native.py', '--sanitize']).strip()
         word_inputs = run([sys.executable, core / 'bench/optimizer/value-ranges/check_interleave.py',
                            '--compiler', binaries['nativeC']]).strip()
         foreign_client = core / 'examples/resource/read-cursors.vive'
@@ -363,6 +366,8 @@ def conformance(lake=None):
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'storage_growth': storage_growth,
+              'byte_windows_reference': byte_windows_reference,
+              'byte_windows_native': byte_windows_native,
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'immutable_word_fallback': word_inputs,

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81a08fc8ff42e8685a3df69457408d98a47f12b6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e175bca5e48054faf07884c15918b841f8dfd3d3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -207,6 +207,8 @@ A loan identifies its root, footprint, access mode and lifetime. Compatible read
 A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.
 
 The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; any writable parameter still requires exclusive use of that actual. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
+
+The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Existing parent permissions still apply: disjoint windows do not permit duplicating a mutable actual. These Core forms do not implement Surface slice expressions or a borrowed-view connector; a future lowering must also account for the shared preflight/callee refusal edge. See [Core's byte-view rules](../../core/spec/SPEC.md#vc-005).
 
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
@@ -433,7 +435,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
