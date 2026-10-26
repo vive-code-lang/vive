@@ -122,6 +122,10 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let v := runBin fn (← readArg slots a) (← readArg slots b)
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .cmp fn a b => do return ⟨runCmp fn (← readArg slots a) (← readArg slots b), slots, mem⟩
+  | .lookup index table => do
+    let i := (← readArg slots (.reg index)).toNat
+    let some value := table.words[i]? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! index (.some (.word value)), mem⟩
   | .select fn dst a b yes no => do
     let arg := if runCmp fn (← readArg slots a) (← readArg slots b) then yes else no
     return ⟨true, slots.set! dst (.some (.word (← readArg slots arg))), mem⟩

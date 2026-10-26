@@ -71,19 +71,26 @@ partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
 structure Slot extends Field where
   live : Bool := false
   deriving Repr, Inhabited
+inductive TableWidth where | u8 | u16 | u32 | u64
+  deriving BEq, Repr, Inhabited
+
+def TableWidth.bits : TableWidth → Nat
+  | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
+
+/-- Immutable unsigned words supplied by a literal table declaration. -/
+structure WordTable where
+  width : TableWidth
+  words : Array UInt64
+  deriving Repr, Inhabited
+
 structure Line where
   location : String
   words : List String
   /-- Call arguments resolved in their lexical source scope, before a nominal
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
+  literalTable : Option WordTable := none
   deriving Repr, Inhabited
-
-inductive TableWidth where | u8 | u16 | u32 | u64
-  deriving BEq, Repr, Inhabited
-
-def TableWidth.bits : TableWidth → Nat
-  | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
 
 /-- Native code may cache the ordinary result for inputs `0 .. count - 1`.
     Preserve the author’s name and location through private specialization. -/
@@ -167,6 +174,7 @@ inductive Op where
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
   | cmp (fn : Cmp) (a b : Arg)
   | select (fn : Cmp) (dst : Nat) (a b yes no : Arg)
+  | lookup (index : Nat) (table : WordTable)
   | move (src dst : Nat)
   | drop (i : Nat)
   | pack (dst : Nat) (fields : List Nat)
@@ -197,7 +205,7 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
-  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .cmp .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .init .. | .reserve ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true

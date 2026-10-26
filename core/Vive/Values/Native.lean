@@ -68,6 +68,20 @@ private def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat)
     Result String := do
   return "goto F" ++ toString (plans.idxOf (← e.cleanup pc args)) ++ ";"
 
+/-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
+private def tableDeclaration (words : Array UInt64) (width : TableWidth) : String := Id.run do
+  let mut rows := #[]
+  let mut row := #[]
+  let suffix := if width == .u64 then "ULL" else ""
+  for w in words do
+    row := row.push (toString w ++ suffix)
+    if row.size == 24 then
+      rows := rows.push ("    " ++ String.intercalate "," row.toList)
+      row := #[]
+  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
+  return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
+    String.intercalate ",\n" rows.toList ++ "\n  };"
+
 private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
   let r := e.place
   let a := e.arg
@@ -79,6 +93,10 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
   | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
       ", " ++ a t ++ ", " ++ a v ++ ");")
+  | .lookup index t =>
+    let i := r index
+    return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
+      guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
   | .move src dst => return success (r dst ++ " = " ++ r src ++ ";")
   | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
   | .pack dst fields =>
@@ -165,25 +183,10 @@ private def Emitter.prototype (e : Emitter) : String :=
   "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
-/-- Group small decimal literals into lines. Only 64-bit table entries need
-    an unsigned suffix to represent the entire width in portable C. -/
-private def tableRows (words : Array UInt64) (width : TableWidth) : String := Id.run do
-  let mut rows := #[]
-  let mut row := #[]
-  let suffix := if width == .u64 then "ULL" else ""
-  for w in words do
-    row := row.push (toString w ++ suffix)
-    if row.size == 24 then
-      rows := rows.push ("    " ++ String.intercalate "," row.toList)
-      row := #[]
-  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
-  return String.intercalate ",\n" rows.toList
-
 private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
   let some spec := e.proc.decl.tabulate | return []
   let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
-  return ["  static const uint" ++ toString spec.width.bits ++ "_t table[] = {\n" ++
-      tableRows words spec.width ++ "\n  };",
+  return ["  " ++ tableDeclaration words spec.width,
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do

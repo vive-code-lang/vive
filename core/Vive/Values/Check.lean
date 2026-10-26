@@ -123,14 +123,7 @@ private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
   return i
 
 private def wordArg (d : Proc) (s : String) : Result Arg := do
-  let value ← if s.startsWith "0x" || s.startsWith "0X" then do
-    let decoded := if s.length > 2 && !s.contains '_' then Lean.Syntax.decodeNatLitVal? s else none
-    let some n := decoded | throw s!"malformed hexadecimal word literal '{s}'"
-    pure (some n)
-  else pure s.toNat?
-  if let some n := value then
-    unless n < 2^64 do throw s!"word literal '{s}' is out of range"
-    return .lit n.toUInt64
+  if let some value ← wordLiteral? s then return .lit value
   return .reg (← typedSlot d s .word)
 
 private def bufferElem (d : Proc) (i : Nat) : Result Ty := do
@@ -283,7 +276,12 @@ private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Resu
   | ["jump", target] => return .jump (← label target)
   | ws =>
     let (words, suffix) := ws.span (fun s => s != "->" && s != "else")
-    let op ← resolveOp p d words line.resolvedCall
+    let op ← match line.literalTable with
+      | some table => do
+        let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
+        table.check
+        pure (.lookup (← typedSlot d index .word) table)
+      | none => resolveOp p d words line.resolvedCall
     match suffix with
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"
@@ -334,6 +332,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .set dst a => unchanged do word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do word a; word b; pure (mark s dst true)
   | .cmp _ a b => unchanged do word a; word b; pure s
+  | .lookup index _ => unchanged do read index; pure s
   | .select _ dst a b yes no => unchanged do
     [a, b, yes, no].forM word; pure (mark s dst true)
   | .move src dst => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)

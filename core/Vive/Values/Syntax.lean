@@ -1,5 +1,6 @@
 import Vive.Values.Aliases
 import Vive.Values.ByteMap
+import Vive.Values.LiteralTable
 
 /-! Source declarations for checked values. Imports and nominal names are resolved
     across the linked files before instruction checking. -/
@@ -117,10 +118,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
     let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
-    let width ← match storage with
-      | "u8" => pure TableWidth.u8 | "u16" => pure .u16
-      | "u32" => pure .u32 | "u64" => pure .u64
-      | _ => throw s!"unsupported table width '{storage}'; expected u8, u16, u32 or u64"
+    let width ← TableWidth.parse storage
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: ws =>
@@ -137,7 +135,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
       return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
-    if ["end", "import", "proc", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
+    if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return { p with body := p.body.push (← instruction resolve p.params ln) }
   | [] => return p
 
@@ -148,6 +146,7 @@ private structure RawProc where
   isPrivate : Bool
   body : Array Line := #[]
   byteMap : Option MapSpec := none
+  tableWidth : Option TableWidth := none
   deriving Inhabited
 
 private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
@@ -155,6 +154,10 @@ private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result 
   let spec := { input := ← ByteLayout.parse src, output := ← ByteLayout.parse dst,
                 mapper := ← identifier mapper : MapSpec }
   return { header := ln, name := ← identifier name, sig := [], isPrivate, body := #[], byteMap := some spec }
+
+private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
+  let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
+  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← TableWidth.parse width) }
 
 private structure Source where
   path : String
@@ -173,7 +176,7 @@ private def parseFile (path : String) (source : String) : Result Source := do
     let ln : Line := { location := loc, words }
     if let some p := current then
       if words == ["end"] then
-        if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
+        if p.body.isEmpty && p.tableWidth.isNone then throw s!"{loc}: empty procedure '{p.name}'"
         doc := { doc with procs := doc.procs ++ [p] }
         current := none
       else
@@ -189,10 +192,14 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "map" :: args => doc := { doc with procs := doc.procs ++ [← problemAt loc (rawMap ln false args)] }
       | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [← problemAt loc (rawMap ln true args)] }
-      | "proc" :: name :: sig => current := some ⟨ln, name, sig, false, #[], none⟩
-      | "private" :: "proc" :: name :: sig => current := some ⟨ln, name, sig, true, #[], none⟩
-      | _ => throw s!"{loc}: expected an import, type, record, resource, procedure or map declaration"
-  if let some p := current then throw s!"{p.header.location}: procedure '{p.name}' has no 'end'"
+      | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
+      | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
+      | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
+      | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
+      | _ => throw s!"{loc}: expected an import, type, record, resource, procedure, table or map declaration"
+  if let some p := current then
+    let kind := if p.tableWidth.isSome then "table" else "procedure"
+    throw s!"{p.header.location}: {kind} '{p.name}' has no 'end'"
   return doc
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
@@ -221,6 +228,7 @@ def usesStorageFile (path : System.FilePath) : IO Bool := do
 private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
   if let some spec := raw.byteMap then return spec.elaborate raw.name file loc raw.isPrivate
+  if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
   for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
