@@ -134,6 +134,13 @@ fn verify(case: &Case, expected: u64, candidate: Option<Candidate>) {
     }
 }
 
+#[inline(always)]
+fn sample(iterations: usize, mut run: impl FnMut() -> u64) -> u128 {
+    let start = Instant::now();
+    for _ in 0..iterations { black_box(run()); }
+    start.elapsed().as_nanos()
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let candidate = unsafe { candidate(&args[2]) };
@@ -165,6 +172,7 @@ fn main() {
                    "prepare-order", "prepare-order-and-vive", "prepare-all-and-vive"];
     for n in [1, 2, 4, 16, 64] {
         for kind in ["forward", "reverse", "reject-first", "reject-last", "mixed-direction"] {
+            if n == 1 && kind == "mixed-direction" { continue; }
             let case = workload(n, kind);
             let expected = code(can_be_ordered_by_index(&case.order, &case.index));
             verify(&case, expected, Some(f));
@@ -174,23 +182,20 @@ fn main() {
             for repeat in 0..repeats {
                 for offset in 0..methods.len() {
                     let method = methods[(offset + repeat) % methods.len()];
-                    let start = Instant::now();
-                    for _ in 0..iterations {
-                        black_box(match method {
-                            "rust-direct" => code(can_be_ordered_by_index(black_box(&case.order), black_box(&case.index))),
-                            "rust-compact" => compact(black_box(&order), black_box(&schema.tokens)),
-                            "rust-compact-cabi" => call(cabi, black_box(&order), black_box(&schema.tokens)),
-                            "vive-borrowed" => call(f, black_box(&order), black_box(&schema.tokens)),
-                            "prepare-order" => black_box(schema.order(black_box(&case.order))).len() as u64,
-                            "prepare-order-and-vive" => call(f, &schema.order(black_box(&case.order)), black_box(&schema.tokens)),
-                            "prepare-all-and-vive" => {
+                    let elapsed = match method {
+                            "rust-direct" => sample(iterations, || code(can_be_ordered_by_index(black_box(&case.order), black_box(&case.index)))),
+                            "rust-compact" => sample(iterations, || compact(black_box(&order), black_box(&schema.tokens))),
+                            "rust-compact-cabi" => sample(iterations, || call(cabi, black_box(&order), black_box(&schema.tokens))),
+                            "vive-borrowed" => sample(iterations, || call(f, black_box(&order), black_box(&schema.tokens))),
+                            "prepare-order" => sample(iterations, || black_box(schema.order(black_box(&case.order))).len() as u64),
+                            "prepare-order-and-vive" => sample(iterations, || call(f, &schema.order(black_box(&case.order)), black_box(&schema.tokens))),
+                            "prepare-all-and-vive" => sample(iterations, || {
                                 let prepared = Schema::new(black_box(&case.index));
                                 call(f, &prepared.order(black_box(&case.order)), &prepared.tokens)
-                            }
+                            }),
                             _ => unreachable!(),
-                        });
-                    }
-                    println!("{{\"fields\":{n},\"kind\":\"{kind}\",\"method\":\"{method}\",\"repeat\":{repeat},\"iterations\":{iterations},\"elapsed_ns\":{}}}", start.elapsed().as_nanos());
+                    };
+                    println!("{{\"fields\":{n},\"kind\":\"{kind}\",\"method\":\"{method}\",\"repeat\":{repeat},\"iterations\":{iterations},\"elapsed_ns\":{elapsed}}}");
                 }
             }
         }

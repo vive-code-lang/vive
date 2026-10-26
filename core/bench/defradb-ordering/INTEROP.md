@@ -50,8 +50,8 @@ reuse and full preparation. All methods use the same semantic inputs; the
 Rust controls do not call Core and no adapter computes the ordering result.
 
 The workload set contains forward, reverse, first/last-name rejection and
-mixed-relative-direction cases at 1, 2, 4, 16 and 64 fields. A one-field
-direction change is valid reverse ordering, rather than a mixed rejection.
+mixed-relative-direction cases at 1, 2, 4, 16 and 64 fields. The impossible
+one-field mixed-direction case is omitted, giving 24 workload shapes.
 Method order rotates across repeats. Raw per-call denominators are retained.
 
 The fresh-call and prepared-call results answer different questions. A win
@@ -63,3 +63,10 @@ if measured, must be reported separately from dynamic-library calls.
 The initial compact algorithm passed all 251,199 cases through the existing
 copy-in export on macOS. Borrowed code generation, its independent native
 checks and performance measurements are still in progress.
+
+The larger acceptance target is a seamless incremental Rust port: normal
+agent-written Vive should operate on host data without caller-visible packing
+or cache changes, match or beat Rust, and retain its checked safety properties.
+Prepared token measurements are an intermediate compiler/ABI experiment, not
+completion of that target. Direct typed Rust integration must avoid depending
+on private Rust layouts or introducing per-field callback overhead.
