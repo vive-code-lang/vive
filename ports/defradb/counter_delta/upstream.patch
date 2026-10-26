@@ -1,0 +1,46 @@
+diff --git a/crates/crdt/src/counter.rs b/crates/crdt/src/counter.rs
+index e71ca90..8bc2b1c 100644
+--- a/crates/crdt/src/counter.rs
++++ b/crates/crdt/src/counter.rs
+@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
+ use std::any::Any;
+ use storage::{Reader, ReaderWriter};
+ 
++#[path = "vive_counter_delta_binding.rs"]
++mod vive_counter_delta;
++
+ /// Numeric kind for counter values.
+ ///
+ /// # Convergence warning (Float32/Float64)
+@@ -212,30 +215,7 @@ impl CounterDelta {
+     /// The increment as a value, once it is checked against a counter of
+     /// `kind` that accepts a negative increment only with `allow_decrement`.
+     pub fn checked_value(&self, kind: NumericKind, allow_decrement: bool) -> Result<NormalValue> {
+-        if self.kind != kind {
+-            return Err(Error::MergeError(format!(
+-                "numeric kind mismatch for field '{}': counter is {:?}, delta is {:?}",
+-                self.field_name, kind, self.kind
+-            )));
+-        }
+-        let (negative, value) = match kind {
+-            NumericKind::Int64 => {
+-                let value = self.decode_int64()?;
+-                (value < 0, NormalValue::Int(value))
+-            }
+-            NumericKind::Float32 => {
+-                let value = self.decode_float32()?;
+-                (value < 0.0, NormalValue::Float32(value))
+-            }
+-            NumericKind::Float64 => {
+-                let value = self.decode_float64()?;
+-                (value < 0.0, NormalValue::Float64(value))
+-            }
+-        };
+-        if negative && !allow_decrement {
+-            return Err(Error::MergeError("decrement not allowed".into()));
+-        }
+-        Ok(value)
++        vive_counter_delta::checked_value(self, kind, allow_decrement)
+     }
+ 
+     /// Decode the increment value as i64

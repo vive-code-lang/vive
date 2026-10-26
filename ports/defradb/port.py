@@ -68,6 +68,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
         ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
         ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
+        ("counter_delta/checked.vive", "checked_value", crdt / "vive_counter_delta_generated.rs"),
         ("uvarint/encode.vive", "encode_uvarint", keys / "vive_uvarint_encode.rs"),
         ("uvarint/read.vive", "read_uvarint", keys / "vive_uvarint_read.rs"),
         ("cursor/forward.vive", "cursor_forward", plan / "vive_cursor_forward.rs"),
@@ -85,6 +86,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("like/differential.rs", operations / "vive_like_differential.rs"),
         ("limit/differential.rs", checkout / "crates/query/tests/vive_limit.rs"),
         ("lww/binding.rs", crdt / "vive_lww_binding.rs"),
+        ("counter_delta/binding.rs", crdt / "vive_counter_delta_binding.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
@@ -92,7 +94,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "uvarint", "cursor", "docid"):
+    for name in ("like", "limit", "lww", "counter_delta", "uvarint", "cursor", "docid"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -141,6 +143,7 @@ def main() -> None:
     subprocess.run(["git", "checkout", "--detach", PIN], cwd=checkout, check=True)
     shutil.copyfile(HERE / "tests/vive_query_port.rs", checkout / "crates/db/tests/vive_query_port.rs")
     shutil.copyfile(HERE / "lww/transactions.rs", checkout / "crates/crdt/tests/vive_lww.rs")
+    shutil.copyfile(HERE / "tests/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
     shutil.copyfile(HERE / "tests/uvarint.rs", checkout / "crates/storage/tests/vive_uvarint.rs")
     shutil.copyfile(HERE / "tests/docid.rs", checkout / "crates/defra-core/tests/vive_docid.rs")
     if args.check:

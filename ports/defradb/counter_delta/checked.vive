@@ -1,0 +1,56 @@
+host Byte value:word
+
+# Kinds are Int64 (0), Float32 (1), Float64 (2). Success returns the original
+# bits. Failure returns 0 for a kind mismatch, 1 for a decrement, or the width.
+proc checked_value in expected:word actual:word allow_decrement:bool data:slice.Byte result width sign infinity length i octet byte allow ok result:word err result:word
+  set result 0
+  eq expected actual -> same_kind mismatch
+same_kind:
+  eq expected 1 -> float32 wide
+float32:
+  set width 4
+  # A set sign and an all-ones exponent encode negative infinity.
+  shl sign 1 31
+  shl infinity 511 23
+  jump size
+wide:
+  set width 8
+  shl sign 1 63
+  shl infinity 4095 52
+size:
+  len length data
+  set i 0
+  set octet 0
+  eq length width -> next bad_width
+next:
+  get byte data i else bad_width
+  field octet byte Byte.value
+  clear byte
+  shl result result 8
+  add result result octet
+  add i i 1
+  lt i width -> next policy
+policy:
+  bool-word allow allow_decrement
+  eq allow 1 -> accept positive_only
+positive_only:
+  lt result sign -> accept signed
+signed:
+  eq expected 0 -> decrement floating
+floating:
+  # Negative zero equals zero. Negative NaNs sort above negative infinity
+  # in this unsigned bit ordering, and compare false to zero in IEEE-754.
+  eq result sign -> accept nonzero
+nonzero:
+  le result infinity -> decrement accept
+accept:
+  return ok
+mismatch:
+  return err
+decrement:
+  set result 1
+  return err
+bad_width:
+  set result width
+  return err
+end
