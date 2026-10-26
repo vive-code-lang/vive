@@ -1,0 +1,1861 @@
+{
+  "upstream_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "scalar_source_revision": "56999925f08831f07655bcd2d8e1b23dc22f0f37",
+  "packed_source": "ports/ffmpeg/h264_nal.vive",
+  "compiler_revision": "32b6a250d8c5996a3837d730d3839003458331c3",
+  "system": "Darwin",
+  "release": "25.6.0",
+  "architecture": "arm64",
+  "cpu": "Apple M5 Max",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "flags": "Both Vive archives freshly exported with one nativeC and compiled -std=c11 -O3 -fPIC. The same substituted FFmpeg C probe links each Vive archive. The stock probe compiles its pinned C parser at -O3. Each profile uses identical inputs and padding.",
+  "method": "Nanoseconds per extraction and bit-length call; each packet reuses allocated FFmpeg workspace. All six orders repeat equally. Rows pair equal result sums obtained in the same block. Ratios are medians of per-block ratios, lower is faster. Startup and video decoding are outside the timed interval.",
+  "differential_cases_against_stock": {
+    "scalar": 12160,
+    "packed": 12160
+  },
+  "timings": [
+    {
+      "case": "short",
+      "bytes": 24,
+      "small_padding": 0,
+      "repetitions": 20833,
+      "result_sum": 4979087,
+      "median_ns": {
+        "stock": 7.294124705995296,
+        "scalar": 10.379158066529065,
+        "packed": 8.753156050496807
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.8501812657967921,
+        "packed_over_stock": 1.2022751769055553,
+        "scalar_over_stock": 1.4006756208828937
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 6.874093985503768,
+            "scalar": 9.786156578505256,
+            "packed": 9.044160706571304
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 6.82609321749148,
+            "packed": 9.000144002304037,
+            "scalar": 9.93414294628714
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 9.790140642250275,
+            "stock": 7.140114241827869,
+            "packed": 8.71617145874334
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 10.134162146594345,
+            "packed": 8.564153026448423,
+            "stock": 7.096097537560601
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 8.554120865933855,
+            "stock": 7.086113377814045,
+            "scalar": 9.778188451015216
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 8.790140642250275,
+            "scalar": 10.382182114913839,
+            "stock": 7.580137282196515
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 7.574137186194979,
+            "scalar": 10.388182210915375,
+            "packed": 8.54812076993232
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 7.546104737675803,
+            "packed": 9.184178946863149,
+            "scalar": 10.762156194499113
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 11.126194019104306,
+            "stock": 7.958143330293285,
+            "packed": 9.314165026640426
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 10.69015504248068,
+            "packed": 9.160130562088993,
+            "stock": 7.47011952191235
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 9.12816205059281,
+            "stock": 7.846157538520616,
+            "scalar": 10.604185666970672
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 8.790140642250275,
+            "scalar": 10.378150050400807,
+            "stock": 7.212115393846301
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 7.216099457591321,
+            "scalar": 10.68218691499064,
+            "packed": 9.78015648250372
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 7.296116737867806,
+            "packed": 8.550136802188835,
+            "scalar": 10.382182114913839
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 10.380166082657322,
+            "stock": 7.208083329333269,
+            "packed": 8.550136802188835
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 10.378150050400807,
+            "packed": 8.544136706187299,
+            "stock": 7.436086977391638
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 8.564153026448423,
+            "stock": 7.292132674122786,
+            "scalar": 10.134162146594345
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 8.688139010224164,
+            "scalar": 9.938175010800173,
+            "stock": 7.362117793884702
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 7.214083425334805,
+            "scalar": 10.018144290308644,
+            "packed": 8.67613881822109
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 7.216147458359334,
+            "packed": 8.82210915374646,
+            "scalar": 10.126146018336293
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 10.6261700187203,
+            "stock": 7.552104833677339,
+            "packed": 8.91417462679403
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 10.00816013056209,
+            "packed": 8.66812268996304,
+            "stock": 7.212115393846301
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 8.67613881822109,
+            "stock": 7.690155042480679,
+            "scalar": 10.604185666970672
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 9.22613161810589,
+            "scalar": 11.10214563433015,
+            "stock": 7.494119905918494
+          }
+        }
+      ]
+    },
+    {
+      "case": "short",
+      "bytes": 24,
+      "small_padding": 1,
+      "repetitions": 20833,
+      "result_sum": 4999920,
+      "median_ns": {
+        "stock": 3.9310708971343544,
+        "scalar": 7.220131522104354,
+        "packed": 5.630106081697307
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.7936505743982879,
+        "packed_over_stock": 1.4710094891621597,
+        "scalar_over_stock": 1.8259697115312608
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 4.164066625066001,
+            "scalar": 7.32011712187395,
+            "packed": 5.630106081697307
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 4.244083905342485,
+            "packed": 5.6240579849277585,
+            "scalar": 6.874093985503768
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 7.136130178082849,
+            "stock": 4.168050688811021,
+            "packed": 5.748091969471512
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 7.060096961551385,
+            "packed": 5.868093889502232,
+            "stock": 3.678058848941583
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 5.626074017184275,
+            "stock": 3.672058752940047,
+            "scalar": 7.536120577929247
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 5.85609369749916,
+            "scalar": 7.482119713915423,
+            "stock": 3.7880766092257474
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 3.8340613449815195,
+            "scalar": 6.870109921758748,
+            "packed": 5.854077665242644
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 3.670042720683531,
+            "packed": 5.6240579849277585,
+            "scalar": 7.084097345557529
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 7.556088897422359,
+            "stock": 3.6820429126866028,
+            "packed": 5.622089953439255
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 7.086113377814045,
+            "packed": 5.624105985695771,
+            "stock": 3.672058752940047
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 5.6240579849277585,
+            "stock": 3.674074785196563,
+            "scalar": 7.19613113809821
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 5.622089953439255,
+            "scalar": 7.084097345557529,
+            "stock": 4.162098593577498
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 4.2020832333317335,
+            "scalar": 7.29808476935631,
+            "packed": 5.622089953439255
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 4.164066625066001,
+            "packed": 5.630106081697307,
+            "scalar": 7.086113377814045
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 7.084097345557529,
+            "stock": 4.216099457591321,
+            "packed": 6.32011712187395
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 7.178130850093601,
+            "packed": 5.624105985695771,
+            "stock": 4.168050688811021
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 5.628090049440791,
+            "stock": 4.166082657322518,
+            "scalar": 15.312244995919935
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 7.994143906302501,
+            "scalar": 7.460135362165794,
+            "stock": 4.45207123313973
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 3.92804684874958,
+            "scalar": 7.244131906110498,
+            "packed": 5.668074689195027
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 3.922094753516056,
+            "packed": 5.634090145442327,
+            "scalar": 7.090097441559065
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 8.22613161810589,
+            "stock": 5.020064321029136,
+            "packed": 5.668074689195027
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 7.352085633370134,
+            "packed": 6.116113857821725,
+            "stock": 3.9340949455191283
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 6.116113857821725,
+            "stock": 3.9200787212595403,
+            "scalar": 7.262132194115106
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 5.624105985695771,
+            "scalar": 7.330101281620506,
+            "stock": 3.9160946575145203
+          }
+        }
+      ]
+    },
+    {
+      "case": "clean",
+      "bytes": 8192,
+      "small_padding": 0,
+      "repetitions": 61,
+      "result_sum": 4997059,
+      "median_ns": {
+        "stock": 414.62295081967216,
+        "scalar": 650.9590163934427,
+        "packed": 406.7622950819672
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.6255284078540734,
+        "packed_over_stock": 0.9826829004552178,
+        "scalar_over_stock": 1.5700221413885813
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 412.55737704918033,
+            "scalar": 654.3770491803278,
+            "packed": 407.78688524590166
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 415.9836065573771,
+            "packed": 409.8360655737705,
+            "scalar": 659.8360655737705
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 652.311475409836,
+            "stock": 413.9344262295082,
+            "packed": 408.4590163934426
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 653.0,
+            "packed": 407.78688524590166,
+            "stock": 415.2950819672131
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 409.1475409836066,
+            "stock": 413.9344262295082,
+            "scalar": 648.9016393442623
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 409.1475409836066,
+            "scalar": 650.9672131147541,
+            "stock": 414.62295081967216
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 415.2950819672131,
+            "scalar": 648.2131147540983,
+            "packed": 408.4590163934426
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 414.62295081967216,
+            "packed": 409.8360655737705,
+            "scalar": 655.0655737704918
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 648.2295081967213,
+            "stock": 415.2950819672131,
+            "packed": 405.73770491803276
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 649.5901639344262,
+            "packed": 406.42622950819674,
+            "stock": 413.9344262295082
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 408.4754098360656,
+            "stock": 415.9836065573771,
+            "scalar": 651.639344262295
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 406.40983606557376,
+            "scalar": 691.9344262295082,
+            "stock": 415.9836065573771
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 410.5245901639344,
+            "scalar": 648.9016393442623,
+            "packed": 405.73770491803276
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 453.55737704918033,
+            "packed": 407.11475409836066,
+            "scalar": 650.9508196721312
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 649.5901639344262,
+            "stock": 413.9344262295082,
+            "packed": 406.42622950819674
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 650.2622950819672,
+            "packed": 406.40983606557376,
+            "stock": 411.1967213114754
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 406.42622950819674,
+            "stock": 414.62295081967216,
+            "scalar": 650.9672131147541
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 405.73770491803276,
+            "scalar": 651.639344262295,
+            "stock": 413.9344262295082
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 415.2950819672131,
+            "scalar": 648.2295081967213,
+            "packed": 406.42622950819674
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 411.1967213114754,
+            "packed": 404.37704918032784,
+            "scalar": 649.5901639344262
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 648.2295081967213,
+            "stock": 414.62295081967216,
+            "packed": 408.4754098360656
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 647.5409836065573,
+            "packed": 407.0983606557377,
+            "stock": 413.9344262295082
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 405.73770491803276,
+            "stock": 419.40983606557376,
+            "scalar": 657.7868852459017
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 405.73770491803276,
+            "scalar": 653.688524590164,
+            "stock": 415.2950819672131
+          }
+        }
+      ]
+    },
+    {
+      "case": "clean",
+      "bytes": 8192,
+      "small_padding": 1,
+      "repetitions": 61,
+      "result_sum": 4997120,
+      "median_ns": {
+        "stock": 336.0655737704918,
+        "scalar": 571.0327868852459,
+        "packed": 318.2950819672131
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.5567979560199805,
+        "packed_over_stock": 0.947015983185884,
+        "scalar_over_stock": 1.6988863727947083
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 337.42622950819674,
+            "scalar": 574.4426229508197,
+            "packed": 317.62295081967216
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 336.0655737704918,
+            "packed": 318.3114754098361,
+            "scalar": 568.983606557377
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 572.4098360655738,
+            "stock": 336.75409836065575,
+            "packed": 317.62295081967216
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 571.7213114754098,
+            "packed": 318.9836065573771,
+            "stock": 339.4918032786885
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 318.3114754098361,
+            "stock": 337.42622950819674,
+            "scalar": 572.3934426229508
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 317.62295081967216,
+            "scalar": 573.0819672131148,
+            "stock": 335.39344262295083
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 335.39344262295083,
+            "scalar": 569.672131147541,
+            "packed": 306.7049180327869
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 337.42622950819674,
+            "packed": 307.37704918032784,
+            "scalar": 572.3934426229508
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 570.360655737705,
+            "stock": 336.0655737704918,
+            "packed": 318.3114754098361
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 569.672131147541,
+            "packed": 319.672131147541,
+            "stock": 336.73770491803276
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 316.9344262295082,
+            "stock": 338.11475409836066,
+            "scalar": 571.0327868852459
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 317.62295081967216,
+            "scalar": 607.9180327868852,
+            "stock": 335.37704918032784
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 336.0655737704918,
+            "scalar": 571.0327868852459,
+            "packed": 318.3114754098361
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 335.39344262295083,
+            "packed": 317.62295081967216,
+            "scalar": 571.0491803278688
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 571.0491803278688,
+            "stock": 335.37704918032784,
+            "packed": 318.2950819672131
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 571.0327868852459,
+            "packed": 318.2950819672131,
+            "stock": 336.0655737704918
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 318.3114754098361,
+            "stock": 336.0655737704918,
+            "scalar": 571.0327868852459
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 306.7049180327869,
+            "scalar": 571.0327868852459,
+            "stock": 338.11475409836066
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 335.39344262295083,
+            "scalar": 570.360655737705,
+            "packed": 318.3114754098361
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 336.0655737704918,
+            "packed": 318.9836065573771,
+            "scalar": 570.344262295082
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 573.0819672131148,
+            "stock": 336.73770491803276,
+            "packed": 317.62295081967216
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 571.0327868852459,
+            "packed": 319.0,
+            "stock": 337.42622950819674
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 316.26229508196724,
+            "stock": 335.37704918032784,
+            "scalar": 572.3934426229508
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 318.2950819672131,
+            "scalar": 569.672131147541,
+            "stock": 335.37704918032784
+          }
+        }
+      ]
+    },
+    {
+      "case": "40 escapes",
+      "bytes": 8192,
+      "small_padding": 0,
+      "repetitions": 61,
+      "result_sum": 4977478,
+      "median_ns": {
+        "stock": 1611.672131147541,
+        "scalar": 1509.909836065574,
+        "packed": 1043.032786885246
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.6796640018938986,
+        "packed_over_stock": 0.6330704118091297,
+        "scalar_over_stock": 0.9351636056760457
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1645.4918032786886,
+            "scalar": 1542.344262295082,
+            "packed": 1023.2131147540983
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1608.6065573770493,
+            "packed": 1084.688524590164,
+            "scalar": 1499.311475409836
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1547.1311475409836,
+            "stock": 1707.639344262295,
+            "packed": 1155.7377049180327
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1562.1639344262296,
+            "packed": 1046.4426229508197,
+            "stock": 1651.639344262295
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 1094.2622950819673,
+            "stock": 1641.3934426229507,
+            "scalar": 1533.4590163934427
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 1045.7540983606557,
+            "scalar": 1500.0,
+            "stock": 1663.2459016393443
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1653.688524590164,
+            "scalar": 1499.327868852459,
+            "packed": 1022.5409836065573
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1625.688524590164,
+            "packed": 1014.344262295082,
+            "scalar": 1519.8196721311476
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1508.1967213114754,
+            "stock": 1602.4590163934427,
+            "packed": 1013.655737704918
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1494.5409836065573,
+            "packed": 1012.2950819672132,
+            "stock": 1604.5081967213114
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 1366.8032786885246,
+            "stock": 1704.9180327868853,
+            "scalar": 1543.72131147541
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 1062.1639344262296,
+            "scalar": 1512.983606557377,
+            "stock": 1611.327868852459
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1610.655737704918,
+            "scalar": 1510.2459016393443,
+            "packed": 1054.639344262295
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1619.5409836065573,
+            "packed": 1043.032786885246,
+            "scalar": 1510.2459016393443
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1508.1967213114754,
+            "stock": 1612.016393442623,
+            "packed": 1043.032786885246
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1506.8360655737704,
+            "packed": 1043.72131147541,
+            "stock": 1607.2459016393443
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 1036.2131147540983,
+            "stock": 1608.6065573770493,
+            "scalar": 1509.5737704918033
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 1043.032786885246,
+            "scalar": 1559.4262295081967,
+            "stock": 1607.9180327868853
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1612.704918032787,
+            "scalar": 1545.0819672131147,
+            "packed": 932.3770491803278
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1812.1639344262296,
+            "packed": 1069.672131147541,
+            "scalar": 1711.7540983606557
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1504.7704918032787,
+            "stock": 1608.6065573770493,
+            "packed": 946.0327868852459
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1493.8524590163934,
+            "packed": 946.7213114754098,
+            "stock": 1602.4590163934427
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 943.311475409836,
+            "stock": 1599.7377049180327,
+            "scalar": 1492.4754098360656
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 946.0327868852459,
+            "scalar": 1493.8524590163934,
+            "stock": 1607.2459016393443
+          }
+        }
+      ]
+    },
+    {
+      "case": "40 escapes",
+      "bytes": 8192,
+      "small_padding": 1,
+      "repetitions": 61,
+      "result_sum": 4977478,
+      "median_ns": {
+        "stock": 1608.6065573770493,
+        "scalar": 1493.8524590163934,
+        "packed": 978.4918032786885
+      },
+      "median_paired_ratios": {
+        "packed_over_scalar": 0.6516260860531575,
+        "packed_over_stock": 0.6051730645028142,
+        "scalar_over_stock": 0.9301668476167639
+      },
+      "rounds": [
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1601.7704918032787,
+            "scalar": 1496.5737704918033,
+            "packed": 948.0819672131148
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1603.8196721311476,
+            "packed": 936.4754098360655,
+            "scalar": 1493.8524590163934
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1491.1147540983607,
+            "stock": 1602.4590163934427,
+            "packed": 1003.4098360655738
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1488.377049180328,
+            "packed": 935.7868852459017,
+            "stock": 1605.8852459016393
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 978.8360655737705,
+            "stock": 1641.3934426229507,
+            "scalar": 1529.377049180328
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 987.7049180327868,
+            "scalar": 1495.9016393442623,
+            "stock": 1715.8524590163934
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1616.8032786885246,
+            "scalar": 1491.1311475409836,
+            "packed": 979.5081967213115
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1611.344262295082,
+            "packed": 972.688524590164,
+            "scalar": 1493.8524590163934
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1493.1803278688524,
+            "stock": 1659.1475409836066,
+            "packed": 1006.8196721311475
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1599.7377049180327,
+            "packed": 996.5901639344262,
+            "stock": 1712.4262295081967
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 969.2622950819672,
+            "stock": 1655.0655737704917,
+            "scalar": 1488.3934426229507
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 974.0491803278688,
+            "scalar": 1499.311475409836,
+            "stock": 1663.2459016393443
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1677.5901639344263,
+            "scalar": 1529.360655737705,
+            "packed": 1061.4754098360656
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1775.950819672131,
+            "packed": 1015.7049180327868,
+            "scalar": 1492.4754098360656
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1495.9016393442623,
+            "stock": 1607.2295081967213,
+            "packed": 979.5081967213115
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1538.2459016393443,
+            "packed": 982.9180327868852,
+            "stock": 1609.967213114754
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 1009.5573770491803,
+            "stock": 1607.2459016393443,
+            "scalar": 1493.1803278688524
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 967.8852459016393,
+            "scalar": 1490.4262295081967,
+            "stock": 1601.7704918032787
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "scalar",
+            "packed"
+          ],
+          "ns": {
+            "stock": 1610.655737704918,
+            "scalar": 1491.8032786885246,
+            "packed": 983.6065573770492
+          }
+        },
+        {
+          "order": [
+            "stock",
+            "packed",
+            "scalar"
+          ],
+          "ns": {
+            "stock": 1606.5573770491803,
+            "packed": 974.0491803278688,
+            "scalar": 1493.8524590163934
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "stock",
+            "packed"
+          ],
+          "ns": {
+            "scalar": 1494.5409836065573,
+            "stock": 1601.7704918032787,
+            "packed": 972.688524590164
+          }
+        },
+        {
+          "order": [
+            "scalar",
+            "packed",
+            "stock"
+          ],
+          "ns": {
+            "scalar": 1495.9016393442623,
+            "packed": 976.7704918032787,
+            "stock": 1603.8360655737704
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "stock",
+            "scalar"
+          ],
+          "ns": {
+            "packed": 969.9508196721312,
+            "stock": 1604.5081967213114,
+            "scalar": 1493.8524590163934
+          }
+        },
+        {
+          "order": [
+            "packed",
+            "scalar",
+            "stock"
+          ],
+          "ns": {
+            "packed": 978.1475409836065,
+            "scalar": 1495.9016393442623,
+            "stock": 1601.7868852459017
+          }
+        }
+      ]
+    }
+  ]
+}

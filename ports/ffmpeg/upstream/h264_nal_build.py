@@ -20,13 +20,13 @@ FLAGS = [
 ]
 
 
-def library(link, native, cc):
+def library(link, native, cc, source_file=HERE.parent/"h264_nal.vive"):
     link.mkdir(exist_ok=True)
     objects = []
     for name in NAMES:
         source, obj = link / f"{name}.c", link / f"{name}.o"
         with source.open("w") as f:
-            subprocess.run([native, "export", HERE.parent / "h264_nal.vive", name,
+            subprocess.run([native, "export", source_file, name,
                             "vive_"+name], stdout=f, check=True)
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", REPO/"core/runtime",
                         "-c", source, "-o", obj], check=True)

@@ -25,11 +25,13 @@ PTR, INT = ct.c_void_p, ct.c_int
 
 
 class Probe:
-    def __init__(self, tmp, build, mode):
+    def __init__(self, tmp, build, mode, archive=None):
         so = tmp / (mode+".so")
         args = [os.environ.get("CC","cc"), "-O3", "-std=c11", "-shared", "-fPIC",
                 "-I", build, "-I", build/"src", "-I", UP, UP/"h264_nal_probe.c"]
-        if mode == "vive":
+        if archive is not None:
+            args.append(archive)
+        elif mode == "vive":
             args.append(build.parent/"link/libvive_nal.a")
         subprocess.run([*args, build/"libavutil/libavutil.a", "-lm", "-lpthread", "-o", so], check=True)
         self.lib = ct.CDLL(str(so))
@@ -222,12 +224,16 @@ bool vive_h264_nal_plan(const uint8_t *src, size_t n, uint64_t *out) {
     assert rejected.returncode and not rejected.stdout and b"Vive NAL plan refused" in rejected.stderr
 
 
-def timings(a, b):
+def timing_cases():
     rng = random.Random(264)
     clean = bytes(rng.randrange(5,256) for _ in range(8192))
+    return [("short", b"\x67"+clean[:23]), ("clean", clean),
+            ("40 escapes", (b"\0\0\3\0"*40+clean)[:8192])]
+
+
+def timings(a, b):
     results = []
-    for case, data in [("short", b"\x67"+clean[:23]), ("clean", clean),
-                       ("40 escapes", (b"\0\0\3\0"*40+clean)[:8192])]:
+    for case, data in timing_cases():
         src = ct.create_string_buffer(data,len(data)+64)
         for small in (0,1):
             reps = max(4, 500000//len(data))

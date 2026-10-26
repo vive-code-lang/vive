@@ -15,7 +15,7 @@ The four checked exports take a read-only byte view and return a word on success
 
 For a clean packet under FFmpeg’s small-padding policy, the adapter returns the original pointer. Forced copy and escaped payloads use FFmpeg’s RBSP allocation. The adapter zeros its bit-reader padding, advances workspace by the raw length and grows the optional skipped-position list with FFmpeg’s allocator. It converts positions to native `int` on big-endian builds. The source has the pinned parser’s behavior for damaged input, including `00 00 02` after an earlier escape and an absent stop bit. [Checked implementation](h264_nal.vive) · [Host adapter](upstream/h264_nal_adapter.h)
 
-The parser can skip sixteen candidate start positions when all eight odd-indexed bytes are nonzero. Every adjacent pair starting in the group includes one of those offsets. Escaped payloads copy the uninterrupted ranges between escapes. This uses ordinary checked byte access and no codec-specific compiler operation.
+The parser skips sixteen candidate start positions when all eight odd-indexed bytes are nonzero. Every adjacent pair starting in the group includes one of those offsets. Two checked, unaligned `u64le` reads test the eight bytes, and the remaining short tail uses individual checked bytes. Escaped payloads copy the uninterrupted ranges between escapes. [Packed scan results and reproduction](results/h264/README.md)
 
 ## Reproduce
 
@@ -30,7 +30,7 @@ The direct test compiles probes against both configured FFmpeg trees. It compare
 
 Pass `--encoder /path/to/ffmpeg` with libx264 and libx265 to reproduce four 16-frame inputs. Each encoder writes Annex B and length-prefixed MP4 from the same deterministic 64×64 YUV source. FFmpeg 8.1.1 serves as both stock decoder and substitution host regardless of the fixture encoder version. `--sanitize` rebuilds both parser bodies for 20,000 calls each with AddressSanitizer and UndefinedBehaviorSanitizer. `--timing --report results.json` records paired nanoseconds per call for extraction and bit length on warm buffers with reused storage, equivalent padding and equal result sums. [Fixtures and runner](h264_nal_check.py)
 
-On Apple M5 Max with Clang 21, the three-frame H.264 stream produced all 1,152 expected YUV bytes. All four additional streams matched stock FFmpeg byte for byte, 98,304 decoded YUV bytes apiece. The table shows median paired Vive/stock time for the isolated extraction and bit-length stage. This run did not time video decoding or exercise a big-endian host. [Raw pairs, build details and decoder results](h264_nal_results.json)
+The first release scanned the eight odd-indexed bytes individually. On Apple M5 Max with Clang 21, its three-frame H.264 stream produced all 1,152 expected YUV bytes. All four additional streams matched stock FFmpeg byte for byte, 98,304 decoded YUV bytes apiece. The table shows that release’s median paired Vive/stock time for extraction and bit length. [Original scalar source](https://github.com/vive-code-lang/vive/blob/56999925f08831f07655bcd2d8e1b23dc22f0f37/ports/ffmpeg/h264_nal.vive) · [Original raw pairs and decoder results](h264_nal_results.json)
 
 | Raw NAL | Forced copy | Borrow allowed |
 | --- | ---: | ---: |

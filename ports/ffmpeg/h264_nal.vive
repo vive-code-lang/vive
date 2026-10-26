@@ -1,19 +1,27 @@
 import ../../core/std/byte_io.vive
 
-# Any pair of adjacent zeros beginning inside these 16 bytes includes an
-# odd-positioned zero. The eight byte factors fit in a word even at 255 each.
+# Every adjacent zero pair in a 16-byte group includes an odd-indexed byte.
+# Subtract one in those byte lanes. A zero sets its high bit in the difference
+# and has it clear in the input; mask out all other positions.
+private proc nal_odd_clear in raw:word ok = err =
+  locals delta:word inverted:word high:word
+  sub delta raw 0x0100010001000100
+  xor inverted raw 0xffffffffffffffff
+  and high delta inverted
+  and high high 0x8000800080008000
+  eq high 0 else failed
+  return ok
+failed:
+  return err
+end
+
 private proc nal_group_clear in src:bytes pos:word ok = err =
-  locals at:word byte:word accum:word i:word
-  set accum 1
-  set i 1
-again:
-  add at pos i
-  bytes.load byte src at else failed
-  mul accum accum byte
-  add i i 2
-  lt i 16 -> again end_group
-end_group:
-  lt 0 accum else failed
+  locals raw:word at:word
+  bytes.read raw src pos u64le else failed
+  call nal_odd_clear raw else failed
+  add at pos 8
+  bytes.read raw src at u64le else failed
+  call nal_odd_clear raw else failed
   return ok
 failed:
   return err
