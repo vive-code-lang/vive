@@ -662,7 +662,7 @@ end
 # A cursor owns the tree while it holds node positions. A visit keeps its
 # resident key private while the caller holds the corresponding mutable value.
 private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word
-private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word key:K
+private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 private proc tree_path in nodes:owner root:word path?:owner ok nodes root path err nodes root
   locals node:word words:word at:word count:word

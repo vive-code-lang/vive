@@ -329,7 +329,8 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     let src ← i b
     let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
     let record ← findRecord p name
-    if (record.isPrivate || record.isResource) && record.origin != d.origin then
+    if (record.isPrivate || record.isResource) && record.origin != d.origin &&
+        !record.readableFields.contains field then
       throw s!"record '{name}' is private to its module"
     let fields := record.fieldsAt args
     let some index := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"

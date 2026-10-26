@@ -98,13 +98,23 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
-  let fields ← r.fields.mapM fun token => do
-    let s ← slot resolve r.params r.location token
-    unless s.live do throw s!"record field '{s.name}' cannot be vacant"
-    pure s.toField
-  distinct "record field" (fields.map (·.name))
-  return { name := r.name, params := r.params, fields, origin := r.origin,
-           isPrivate := r.isPrivate, isResource := r.isResource }
+  let mut fields := #[]
+  let mut readable := #[]
+  let mut readNext := false
+  for token in r.fields do
+    if token == "read" then
+      if readNext then throw "'read' must precede a field"
+      readNext := true
+    else
+      let s ← slot resolve r.params r.location token
+      unless s.live do throw s!"record field '{s.name}' cannot be vacant"
+      fields := fields.push s.toField
+      if readNext then readable := readable.push s.name
+      readNext := false
+  if readNext then throw "'read' must precede a field"
+  distinct "record field" (fields.toList.map (·.name))
+  return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
+           isPrivate := r.isPrivate, isResource := r.isResource, readableFields := readable.toList }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then
