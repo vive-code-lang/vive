@@ -28,6 +28,12 @@ private def guardList (cs : List (Certificate proc true)) : List (Nat × Nat) :=
 
 def Plan.guards (p : Plan proc) := guardList p.guarded
 
+/-- A common endpoint often stops at the first short column. Keeping its
+    checked loop in the original function lets the C compiler use caller facts. -/
+def outlinesFallback : List (Nat × Nat) → Bool
+  | [] => false
+  | (_,first) :: rest => rest.any fun (_,stop) => stop != first
+
 theorem Plan.contains_guard (p : Plan proc) (h : c ∈ p.guarded) : (c.rule.storage,c.rule.limit) ∈ p.guards := by
   suffices ∀ (cs : List (Certificate proc true)), c ∈ cs → (c.rule.storage,c.rule.limit) ∈ guardList cs from this _ h
   intro cs

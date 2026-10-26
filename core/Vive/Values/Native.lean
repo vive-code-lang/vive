@@ -249,7 +249,7 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
 
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
-    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) : Result String := do
+    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let body ← code.mapM fun (ins,i) => do
@@ -263,7 +263,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
   return declaration ++ " {\n" ++ String.intercalate "\n"
-    ((← e.tabulation p) ++ locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
+    ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some spec := e.proc.decl.byteMap then
@@ -275,13 +275,17 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let plan := Range.select e.proc
   if plan.guarded.isEmpty then return ← e.emitBody p code plans window plan false e.prototype
   let fast ← e.emitBody p code plans window plan true (e.prototype "_range")
-  let checked ← e.emitBody p code plans window plan false (e.prototype "_checked" true)
-  let gate := String.intercalate " && " <| plan.guards.map fun (owner,n) =>
+  let guards := plan.guards
+  let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
   let args := String.intercalate ", " <| (List.range e.proc.decl.args.length).map fun i => "a" ++ toString i
   let call := fun suffix => procName e.names e.proc.decl.name ++ suffix ++ "(" ++ args ++ ")"
-  let wrapper := e.prototype ++ " {\n  if (" ++ gate ++ ") return " ++ call "_range" ++
-    ";\n  return " ++ call "_checked" ++ ";\n}"
+  let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" ++ ";"
+  if !Range.outlinesFallback guards then
+    let body ← e.emitBody p code plans window plan false e.prototype [dispatch]
+    return String.intercalate "\n\n" [fast,body]
+  let checked ← e.emitBody p code plans window plan false (e.prototype "_checked" true)
+  let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" ++ ";\n}"
   return String.intercalate "\n\n" [fast,checked,wrapper]
 
 private def isSymbol (s : String) : Bool :=
