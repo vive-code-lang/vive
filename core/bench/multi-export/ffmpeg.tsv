@@ -1,0 +1,44 @@
+ports/ffmpeg/g711.vive	decode_mulaw
+ports/ffmpeg/g711.vive	decode_alaw
+ports/ffmpeg/g711.vive	encode_mulaw
+ports/ffmpeg/g711.vive	encode_alaw
+ports/ffmpeg/wav.vive	wav_demux
+ports/ffmpeg/wav.vive	wav_format
+ports/ffmpeg/wav_mux.vive	wav_header
+ports/ffmpeg/wav_stream.vive	wav_stream_start
+ports/ffmpeg/wav_stream.vive	wav_stream_chunk
+ports/ffmpeg/wav_stream.vive	wav_stream_extent
+ports/ffmpeg/wav_stream.vive	wav_stream_frames
+ports/ffmpeg/adpcm_ima.vive	ima_wav_pcm_bytes
+ports/ffmpeg/adpcm_ima.vive	decode_ima_wav_block
+ports/ffmpeg/flac_framing.vive	flac_stream_info
+ports/ffmpeg/flac_framing.vive	flac_total_samples
+ports/ffmpeg/flac.vive	flac_frame
+ports/ffmpeg/flac_encode.vive	flac_encode_frame
+ports/ffmpeg/flac_output.vive	flac_output_header
+core/std/md5.vive	md5_init
+core/std/md5.vive	md5_update
+core/std/md5.vive	md5_final
+ports/ffmpeg/pcm24.vive	decode_s24be
+ports/ffmpeg/pcm24.vive	encode_s24be
+ports/ffmpeg/qoi.vive	qoi_header
+ports/ffmpeg/qoi.vive	qoi_decode
+ports/ffmpeg/qoi.vive	qoi_encode
+ports/ffmpeg/png_file.vive	png_file_header
+ports/ffmpeg/png_file.vive	png_file_plan
+ports/ffmpeg/png_file.vive	png_file_collect
+ports/ffmpeg/png_file.vive	png_file_render
+ports/ffmpeg/y4m.vive	y4m_header
+ports/ffmpeg/y4m.vive	y4m_frame
+ports/ffmpeg/y4m.vive	y4m_size
+ports/ffmpeg/y4m.vive	y4m_write_header
+ports/ffmpeg/y4m.vive	y4m_write_frame
+ports/ffmpeg/transcode/driver.vive	transcode	ports/ffmpeg/transcode/media.vive
+ports/ffmpeg/remux/driver.vive	remux	ports/ffmpeg/remux/mux.vive
+ports/ffmpeg/encode/driver.vive	encode_mpeg4	ports/ffmpeg/encode/codec.vive
+ports/ffmpeg/recode/parallel.vive	parallel_decode	ports/ffmpeg/transcode/media.vive	ports/ffmpeg/encode/codec.vive	ports/ffmpeg/recode/parallel.vive
+ports/ffmpeg/recode/parallel.vive	parallel_encode	ports/ffmpeg/transcode/media.vive	ports/ffmpeg/encode/codec.vive	ports/ffmpeg/recode/parallel.vive
+ports/ffmpeg/encode/range.vive	range_luma
+ports/ffmpeg/encode/range.vive	range_chroma
+ports/ffmpeg/hflip.vive	hflip_row
+ports/ffmpeg/qoi.vive	qoi_encode_frame

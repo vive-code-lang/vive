@@ -77,10 +77,11 @@ private def trustedModulePaths : List String → IO (List String)
     return canonical.toString :: (← trustedModulePaths rest)
   | _ => throw <| IO.userError "expected --trust-foreign-module FILE after the export symbol"
 
-def exportEntry (path proc symbol : String) (flags : List String := []) : IO UInt32 := do
-  try
-    let modules ← trustedModulePaths flags
-    process path fun p => emitExport p proc symbol modules
-  catch e => IO.eprintln (toString e); return (1 : UInt32)
+/-- Share source checking across exports. Specialization and foreign admission
+    still run separately for each requested entry. -/
+def exporter (path : String) (flags : List String) : IO (String → String → Result String) := do
+  let modules ← trustedModulePaths flags
+  let p ← IO.ofExcept <| check (← readProgram path)
+  return fun proc symbol => emitExport p proc symbol modules
 
 end Vive.Values.CLI
