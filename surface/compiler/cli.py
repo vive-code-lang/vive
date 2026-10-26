@@ -45,7 +45,7 @@ def observe(text, result_type):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
-    parser.add_argument('command', choices=['check', 'api', 'emit-core', 'run', 'build'])
+    parser.add_argument('command', choices=['check', 'api', 'emit-core', 'emit-core-export', 'run', 'build'])
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', default='main')
     parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
@@ -64,11 +64,16 @@ def main(argv=None):
         inputs = json.loads(args.inputs)
         if not isinstance(inputs, list):
             raise ValueError('--inputs must be a JSON array')
-        generated, mapping = Emitter(checked).program(args.entry, inputs)
+        if args.command == 'emit-core-export':
+            if inputs:
+                raise ValueError('emit-core-export binds inputs at runtime; omit --inputs')
+            generated, mapping = Emitter(checked).program_export(args.entry)
+        else:
+            generated, mapping = Emitter(checked).program(args.entry, inputs)
         if args.source_map:
             args.source_map.write_text(json.dumps({'source': args.source.name,
                 'mappings': mapping}, indent=2) + '\n')
-        if args.command == 'emit-core':
+        if args.command in ('emit-core', 'emit-core-export'):
             if args.output:
                 args.output.write_text(generated)
             else:

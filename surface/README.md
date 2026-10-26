@@ -20,6 +20,17 @@ Surface targets **at least 2x token efficiency versus equivalent direct Core aut
 
 `run` and `build` require Core's pinned `lake build vive nativeC`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
+For runtime scalar arguments, emit a direct-word Core entry instead:
+
+```sh
+./surface/vive emit-core-export surface/spec/examples/sum.vive --entry sum_to --output /tmp/sum.vive
+core/.lake/build/bin/nativeC export /tmp/sum.vive surface_export vive_sum_to > /tmp/sum.c
+```
+
+The resulting C function takes one `uint64_t` per parameter and a result pointer. True writes the typed result; false means a scalar trap and leaves the result untouched. A successful Bool false is true with result zero. The caller must supply a valid, aligned, writable result pointer. There is no copied input buffer or result sentinel. This emits no Rust wrapper and adds no resource support; see the [callable interface](CORE_INTERFACE.md#direct-runtime-scalar-export).
+
+`python3 surface/tests/exports.py --artifacts /tmp/surface-exports --cc gcc` checks the independent scalar corpus and zero-argument exports through Core reference execution and a Rust caller. Use `--core /path/to/core` to select another built Core toolchain; `--core-revision REV` records a supplied revision without authenticating it. Git provenance is detected only at the actual project root. Missing tools fail the test.
+
 | Document | Purpose |
 | --- | --- |
 | [Language specification](spec/SPEC.md) | Candidate grammar, full rule reference and shared Core compatibility contracts |

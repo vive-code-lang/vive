@@ -4,6 +4,8 @@ Independent behavior and the complete Surface → Core → native-output path ar
 
 The first scalar gate is executable: `python3 -m unittest discover -s surface/tests -p 'test_*.py' -v` checks source/oracle contracts; `python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json` runs real Core/native integration with the pinned Lake on `PATH` (or `--lake /path/to/lake`). The [committed report](../docs/spec/results/surface-scalar.json) records 341 input cases, both native optimization profiles, independent expected results, public CLI checks and edit/mutation controls. The remaining resource/concurrency sections below are planned coverage, not an implemented claim.
 
+The callable gate is `python3 surface/tests/exports.py --artifacts /tmp/vive-surface-exports`. It emits direct-word Core entries, checks independent outcomes through the Values reference and calls the emitted C from Rust with runtime inputs. The [export report](../docs/spec/results/surface-exports.json) covers the scalar corpus plus zero-argument success and trap cases with Clang and GCC. Trap cases must preserve the caller's result sentinel. The hand-authored Rust test caller is not a generated product wrapper.
+
 ## Independent expectations
 
 Write expectations from the language contract before implementing its lowering. Small literal input/output tables cover boundaries; mathematical oracles use arbitrary-precision host integers and explicit domain checks rather than the compiler's expression evaluator, inference, guards or code generator. Reference formulas must use a different algorithm where practical: the triangular-number formula checks a source loop, for example.
@@ -18,7 +20,7 @@ The oracle must not import Surface compiler modules, parse emitted Core to deriv
 | Independent behavior | Reviewed literal cases and separate mathematical/state-machine oracles | Wrong arithmetic, failure timing, result mapping or recovery outcome |
 | Core admission | Feed the actual generated file to the pinned public Core checker and executable admission | Invalid slots/branches, missing exits, inappropriate host entry |
 | Core execution | Run that exact generated program through the reference machine | Incorrect evaluation order, branch/loop/call lowering and runtime guards |
-| Native integration | Emit C from that same checked Core, compile/link the real runtime, launch the executable and inspect final output/status | Renderer, compiler, runtime, ABI and process-boundary errors |
+| Native integration | Emit C from that same checked Core, compile/link its required components, launch the executable or caller and inspect final output/status | Renderer, compiler, runtime, ABI and process-boundary errors |
 | Driver/host integration | When admitted, exercise real local files, sockets, ownership transfers, host projections and failure injection | Cleanup order, leaked owners, stale borrows, adapter assumptions and unknown external outcomes |
 
 Every applicable execution path must independently match the expected outcome. Native and interpreter agreement on a wrong answer fails. Check typed/runtime failure separately from compiler failure, invalid host input, signal/crash, timeout or malformed output. Never turn an infrastructure failure into an expected language rejection.
@@ -33,7 +35,9 @@ The initial profile may admit only nonnegative domains with maximum bounds of `2
 
 ## Full-flow execution contract
 
-For each positive or dynamic-failure fixture, start from its Surface source and input, invoke the real Surface compiler, retain generated Core and source mappings, invoke Core `check-exe`, execute the Core reference, invoke `nativeC`, compile/link C with the actual runtime, and execute the artifact. Compare final values, failure status and required observable effects with the independent expectation. No precompiled artifact, handwritten lowering, mocked Core checker or expected-output shortcut may substitute for a stage.
+For each standalone positive or dynamic-failure fixture, start from its Surface source and input, invoke the real Surface compiler, retain generated Core and source mappings, invoke Core `check-exe`, execute the Core reference, invoke `nativeC`, compile/link C with the actual runtime, and execute the artifact. Compare final values, failure status and required observable effects with the independent expectation. No precompiled artifact, handwritten lowering, mocked Core checker or expected-output shortcut may substitute for a stage.
+
+For callable scalar entries, use `emit-core-export` and Core's public `nativeC export` admission. Pass the same runtime inputs to the Values reference and a native caller, including zero-argument entries. Retain generated Core, maps, C, objects, caller and case data. The pure-word path needs runtime headers but no `runtime.c`; callers must provide valid aligned writable result storage. Test success values and false/unchanged-result traps separately, including successful Bool false.
 
 Use fresh temporary outputs so a failed build cannot run a stale executable. Record the tested Git revision, source paths, commands, toolchain versions, native flags, seeds, elapsed times and artifact sizes. Pass `--artifacts PATH` with a new directory to retain generated Core, source maps, C and native witnesses outside tracked source. Reports distinguish planned, passed, failed, unsupported and unavailable. Missing required tools or a missing Surface compiler makes the required integration gate fail; it never yields a green skipped suite.
 
@@ -49,6 +53,6 @@ For scoped concurrency, cover disjoint/overlapping access, escaped observations,
 
 Check that the corpus detects deliberate faults such as changing `<` to `<=`, dropping a domain guard, reordering a trapping expression, returning a constant, or accepting a stale/invalid source edit. Make these mutations in isolated temporary artifacts; never alter the shared Core checkout. Recompute native output after mutation and require a behavioral mismatch or admission failure. Retain minimized counterexamples for real defects.
 
-Run fast source/oracle checks on every relevant change. The required scalar integration job must build the pinned Core tools and run the real full flow before publishing that profile as supported. Longer seeded, driver and sanitizer checks can be separate explicit jobs as their capabilities exist. Publish per-profile results; a green scalar job cannot stand for resource, concurrency, Wasm, host-export or DefraDB parity.
+Run fast source/oracle checks on every relevant change. The required scalar integration job must build the pinned Core tools and run both standalone and callable gates before publishing those profiles as supported. Longer seeded, driver and sanitizer checks can be separate explicit jobs as their capabilities exist. Publish per-profile results; a green scalar job cannot stand for resource, concurrency, Wasm, richer host-export or DefraDB parity.
 
 Schema/specification checks continue separately. Before changing an expected result, resolve the language contract explicitly and review the affected VC/SF rule; do not bless an implementation regression by refreshing snapshots. Keep the two language references and implementation status in parity.

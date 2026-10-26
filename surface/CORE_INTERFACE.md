@@ -1,6 +1,6 @@
 # Surface-to-Core interface
 
-Interface sources inspected through Core `22ab1d4`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+Interface sources inspected through Core `1aba550`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 
@@ -16,7 +16,15 @@ The recovered joint handoff now uses the public `lake exe nativeRust export FILE
 
 ## Development connector
 
-The scalar-0 Surface development compiler now emits ordinary System Core source and invokes the existing public admission/reference/native-C tools for bounded nonnegative domains and booleans. It binds inputs in a generated standalone `main`, uses explicit range guards and transports scalar traps through a private terminal failure exit. This does not integrate the root numeric prototype, ordinary resource programs, typed storage, Rust-host views or traversal. See the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
+The scalar-0 Surface development compiler emits ordinary System Core source for standalone `run`/`build` and Values Core source for direct runtime scalar exports. Both use the existing public admission/reference/native-C tools for bounded nonnegative domains and booleans. Standalone `main` binds inputs during emission; the direct entry receives word parameters at call time. Both preserve explicit range guards and scalar traps. This does not integrate the root numeric prototype, general resource/typed-storage programs, Rust-host views or traversal. See the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
+
+### Direct runtime scalar export
+
+`surface/vive emit-core-export FILE --entry NAME --output GENERATED.vive` emits a Values `surface_export` procedure with direct word formals and a vacant result. Use `nativeC export GENERATED.vive surface_export vive_NAME` to emit its C function. No input values are supplied during generation, and no automatic build command or Rust wrapper is generated.
+
+The C signature contains one `uint64_t` argument per Surface parameter, followed by `uint64_t *result`. True writes a result satisfying the declared scalar contract. False means a scalar trap and leaves the result untouched; Bool false instead returns true with result zero. The result pointer must be valid, aligned and writable. This is the existing Values single-result ABI: no copied word buffer, length argument or sentinel is involved. Formal words remain live on both exits; initialized scalar scratch is dropped, and a trap also drops the internal result.
+
+The generated pure-word entry needs the runtime headers but no `runtime.c` linkage. This boundary does not admit resources, borrowed memory or foreign operations. `python3 surface/tests/exports.py --core PATH --artifacts OUT --cc COMPILER` exercises independent expected results and zero-argument success/trap cases through the Values reference and a Rust caller with runtime inputs; missing required tools fail rather than skip a stage. It records source/Core paths and Git HEAD only when the detected repository root is the expected project root. Optional `--core-revision REV` is recorded as supplied, not authenticated.
 
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 

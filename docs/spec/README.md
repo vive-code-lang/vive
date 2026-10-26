@@ -33,6 +33,7 @@ From the repository root:
 .venv/bin/python scripts/specs.py --conformance
 python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
 python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json
+python3 surface/tests/exports.py --artifacts /tmp/vive-surface-exports
 ./vive docs --build-only
 .venv/bin/python scripts/check_site.py
 ./vive docs --port 8787
@@ -45,6 +46,8 @@ The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html
 `--conformance` additionally uses the public Core executables for positive/rejection fixtures, bounded numeric oracle cases, storage examples, host export rejection and native Rust host execution. The [storage boundary replay](../../core/spec/storage/README.md) checks literal lookup and division, map refusal/fault prefixes, synchronous reborrows and physical C alias admission. Packed-byte read/write and signed-word suites cover their reference and native paths, including forced portable implementations, read-only writer rejection and invalid widths. Foreign-cursor checks distinguish source acceptance from declaring-module authorization, compile the admitted C object and verify that reference execution rejects the foreign leaf. They do not execute its provider; the real-file fixture in `core/bench/foreign/check.py` is a separate Linux run. It needs Core's pinned Lean toolchain and the relevant native toolchain. It fails clearly if those tools are unavailable; it never turns a skipped run into a pass. The JSON report states which profiles were exercised and which connectors remain pending.
 
 One fixture is an explicit **known-gap observation**: ordinary named-frame states with identical live fields do not enforce a general protocol phase. Its accepted run records the current limitation, not a successful lifecycle guarantee. The built-in transaction and separate custody/instance models keep their stronger, distinct contracts. A future fix must update both references and replace that known-gap expectation with the appropriate accepted/rejected cases.
+
+The Core conformance run also exercises ordinary refusal propagation, owner transfer/disposal and source-located rejection controls. Callable Surface word exports have their own reference/Rust gate and report; that route does not replace standalone executable admission or establish a richer host connector.
 
 The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
 

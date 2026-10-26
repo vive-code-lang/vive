@@ -178,10 +178,11 @@ def check():
     assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-only', 'unreviewed connector claim'
     profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
-        scalar_rules = {'VC-001', 'VC-002', 'VC-012', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
+        scalar_rules = {'VC-001', 'VC-002', 'VC-012', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
         if rule['id'] in scalar_rules:
             assert rule['connector_status'] == 'scalar-0-only' and rule['surface_status'] == 'scalar-0-subset'
-            assert rule['evidence'] == manifest['surface_development_profile']['evidence']
+            evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
+            assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -197,6 +198,12 @@ def check():
     for case in evidence['cases']:
         assert case['status'] == 'passed' and set(case['outcomes']) == {'reference', 'native-O0', 'native-O2'}
         assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface behavior mismatch'
+    exports = read_json(ROOT / manifest['surface_development_profile']['export_evidence'])
+    assert exports['passed'] and exports['status'] == 'passed' and exports['profile'] == 'scalar-0-direct-word'
+    assert len(exports['cases']) == exports['expected_cases'] and exports['cases'], 'incomplete Surface export gate'
+    for case in exports['cases']:
+        assert set(case['outcomes']) == {'reference-clang', 'reference-gcc', 'native-clang', 'native-gcc'}
+        assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface export behavior mismatch'
     assert checkpoint['specifications']['edition'] == manifest['edition']
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
