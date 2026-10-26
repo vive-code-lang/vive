@@ -1,0 +1,225 @@
+import storage
+import ../../../../core/std/byte_layouts.vive
+
+# D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
+private proc reverse16 in sample:word ok = err =
+  locals reversed:word bit:word count:word
+  set reversed 0
+  set count 16
+loop:
+  and bit sample 1
+  shl reversed reversed 1
+  xor reversed reversed bit
+  shr sample sample 1
+  sub count count 1
+  eq count 0 -> done loop
+done:
+  set sample reversed
+  return ok
+end
+
+private proc daud_encode in sample:word ok = err =
+  call reverse16 sample else refused
+  shl sample sample 4
+  return ok
+refused:
+  return err
+end
+
+private proc daud_decode in sample:word ok = err =
+  shr sample sample 4
+  call reverse16 sample else refused
+  return ok
+refused:
+  return err
+end
+
+map daud_encode_{I} I:U16Order u24be daud_encode
+map daud_decode_{O} u24be O:U16Order daud_decode
+
+private proc sga_decode in sample:word ok = err =
+  locals magnitude:word
+  and magnitude sample 0x7f
+  lt sample 128 -> positive negative
+positive:
+  add sample 128 magnitude
+  return ok
+negative:
+  sub sample 128 magnitude
+  return ok
+end
+map sga_decode_u8 u8 u8 sga_decode
+
+# The sign is the low bit; the other seven bits are the segment and fraction.
+private proc vidc_decode in sample:word ok = err =
+  locals segment:word fraction:word sign:word
+  shr segment sample 5
+  and fraction sample 0x1e
+  shl fraction fraction 2
+  add fraction fraction 132
+  shl fraction fraction segment
+  sub fraction fraction 132
+  and sign sample 1
+  eq sign 0 -> positive negative
+negative:
+  sub fraction 0 fraction
+positive:
+  and sample fraction 0xffff
+  return ok
+end
+
+# FFmpeg's shared log-PCM encoder compares adjacent code midpoints in code order.
+# For VIDC the sign alternates at every code. Its first positive midpoint is 128
+# quantization steps (512 PCM units); all later midpoints are <=128 steps.
+private proc vidc_encode in sample:word ok = err =
+  xor sample sample 0x8000
+  shr sample sample 2
+  eq sample 8192 -> zero nonzero
+zero:
+  set sample 255
+  return ok
+nonzero:
+  lt sample 8192 -> negative positive
+negative:
+  lt 8064 sample -> low_neg high_neg
+low_neg:
+  set sample 126
+  return ok
+high_neg:
+  set sample 0
+  return ok
+positive:
+  lt sample 8320 -> low_pos high_pos
+low_pos:
+  set sample 254
+  return ok
+high_pos:
+  set sample 128
+  return ok
+end
+
+map vidc_encode_{I} I:U16Order u8 vidc_encode
+map vidc_decode_{O} u8 O:U16Order vidc_decode
+
+# The two FFmpeg scaled float codecs carry IEEE binary32 words and multiply each
+# by 2^-shift. The bit representation makes underflow and ties-to-even explicit.
+private proc scale_float in sample:word shift:word ok = err =
+  locals sign:word exponent:word fraction:word mask:word half:word tail:word odd:word
+  and sign sample 0x80000000
+  shr exponent sample 23
+  and exponent exponent 255
+  and fraction sample 0x7fffff
+  eq exponent 255 -> special finite
+special:
+  eq fraction 0 -> done nan
+nan:
+  and sample sample 0xffbfffff
+  xor sample sample 0x400000
+  return ok
+finite:
+  eq exponent 0 -> denormal normal
+normal:
+  lt shift exponent -> adjust underflow
+adjust:
+  shl shift shift 23
+  sub sample sample shift
+  return ok
+underflow:
+  xor fraction fraction 0x800000
+  add shift shift 1
+  sub shift shift exponent
+denormal:
+  eq shift 0 -> done round
+round:
+  shl mask 1 shift
+  shr half mask 1
+  sub mask mask 1
+  and tail fraction mask
+  shr fraction fraction shift
+  lt half tail -> up tie
+tie:
+  eq half tail -> even join
+even:
+  and odd fraction 1
+  eq odd 1 -> up join
+up:
+  add fraction fraction 1
+join:
+  xor sample sign fraction
+done:
+  return ok
+end
+
+map scale_float_{O} u32le O:U32Order scale_float with word
+
+# LXF stores two little-endian 20-bit samples in five bytes. FFmpeg expands
+# each word into S32 by copying its most significant 12 bits into the low end.
+private proc expand20 in sample:word ok = err =
+  locals low:word
+  and sample sample 0xfffff
+  shr low sample 8
+  shl sample sample 12
+  xor sample sample low
+  return ok
+end
+
+private proc lxf_plane in src:bytes dst:mutbytes big:word out?:word ok = out err =
+  locals length:word count:word remain:word capacity:word read:word written:word block:word fifth:word first:word second:word
+  bytes.len length src
+  divmod count remain length 5 else refused
+  eq remain 0 else refused
+  bytes.len capacity dst
+  divmod capacity remain capacity 8 else refused
+  le count capacity else refused
+  set read 0
+  set written 0
+loop:
+  lt read length -> pair done
+pair:
+  bytes.read block src read u32le else refused
+  add read read 4
+  bytes.load fifth src read else refused
+  add read read 1
+  shl fifth fifth 32
+  xor block block fifth
+  set first block
+  shr second block 20
+  call expand20 first else refused
+  call expand20 second else refused
+  eq big 0 -> little msb
+little:
+  bytes.write dst written u32le first else refused
+  add written written 4
+  bytes.write dst written u32le second else refused
+  jump advance
+msb:
+  bytes.write dst written u32be first else refused
+  add written written 4
+  bytes.write dst written u32be second else refused
+advance:
+  add written written 4
+  jump loop
+done:
+  set out written
+  return ok
+refused:
+  return err
+end
+
+proc lxf_decode_l in src:bytes dst:mutbytes out?:word ok = out err =
+  locals big:word
+  set big 0
+  call lxf_plane src dst big out else refused
+  return ok
+refused:
+  return err
+end
+
+proc lxf_decode_b in src:bytes dst:mutbytes out?:word ok = out err =
+  locals big:word
+  set big 1
+  call lxf_plane src dst big out else refused
+  return ok
+refused:
+  return err
+end
