@@ -11,7 +11,7 @@ private foreign trusted nounwind proc io_heads c vive_mkv_io_heads in job:word h
 private foreign trusted nounwind proc io_take c vive_mkv_io_take in job:word track:word h?:word pts?:word size?:word key?:word duration?:word ok = h pts size key duration err =
 private foreign trusted nounwind proc io_state c vive_mkv_io_state in job:word track:word active?:word base?:word bytes?:word seekable?:word prior?:word prior_track?:word ok = active base bytes seekable prior prior_track err =
 private foreign trusted nounwind proc io_cluster c vive_mkv_io_cluster in job:word base:word ok = err =
-private foreign trusted nounwind proc io_block c vive_mkv_io_block in job:word h:word track:word pts:word base:word key:word size:word ok = err =
+private foreign trusted nounwind proc io_block c vive_mkv_io_block in job:word h:word track:word pts:word base:word key:word size:word block_at?:word ok = block_at err =
 private foreign trusted nounwind proc io_drop c vive_mkv_io_drop in h:word ok = err =
 private foreign trusted nounwind proc io_duration c vive_mkv_io_duration in job:word track:word track_ticks:word ticks:word ok = err =
 
@@ -20,6 +20,11 @@ private foreign trusted nounwind proc io_patch_size c vive_mkv_io_patch_size in 
 private foreign trusted nounwind proc io_patch_duration c vive_mkv_io_patch_duration in job:word pos:word ticks:word ok = err =
 private foreign trusted nounwind proc io_track_duration c vive_mkv_io_track_duration in job:word track:word ok = err =
 private foreign trusted nounwind proc io_position c vive_mkv_io_position in job:word pos:word ok = err =
+private foreign trusted nounwind proc io_append_cue c vive_mkv_io_append_cue in job:word track:word pts:word block_at:word ok = err =
+private foreign trusted nounwind proc io_cue_size c vive_mkv_io_cue_size in job:word size?:word ok = size err =
+private foreign trusted nounwind proc io_write_cues c vive_mkv_io_write_cues in job:word size:word ok = err =
+private foreign trusted nounwind proc io_seekhead c vive_mkv_io_seekhead in job:word ok = err =
+private foreign trusted nounwind proc io_tell c vive_mkv_io_tell in job:word endpos?:word ok = endpos err =
 
 
 private proc mkv_claim in ticket:word writer?:MkvWriter ok ticket writer err ticket
@@ -77,8 +82,8 @@ done:
   return ok
 end
 
-private proc mkv_emit in packet:MkvQueuedPacket track:word pts:word base:word key:word size:word fresh:word track_ticks:word ticks:word writer?:MkvWriter ok track pts base key size fresh track_ticks ticks writer err track pts base key size fresh track_ticks ticks writer
-  locals job:word h:word
+private proc mkv_emit in packet:MkvQueuedPacket track:word pts:word base:word key:word size:word fresh:word seek:word track_ticks:word ticks:word writer?:MkvWriter ok track pts base key size fresh seek track_ticks ticks writer err track pts base key size fresh seek track_ticks ticks writer
+  locals job:word h:word block_at:word
   unpack packet writer h
   unpack writer job
   eq fresh 0 -> emit cluster
@@ -87,7 +92,17 @@ cluster:
   call io_cluster job base else discard
 emit:
   # The transport consumes the native reference on both exits.
-  call io_block job h track pts base key size else refused
+  call io_block job h track pts base key size block_at else refused
+  eq seek 1 -> maybe_video duration
+maybe_video:
+  eq track 1 -> maybe_key duration
+maybe_key:
+  eq key 1 -> maybe_time duration
+maybe_time:
+  le pts 0x7fffffffffffffff -> cue duration
+cue:
+  call io_append_cue job track pts block_at else refused
+duration:
   call io_duration job track track_ticks ticks else refused
   pack writer job
   return ok
@@ -128,7 +143,7 @@ audio:
   set video_key 0
 choose:
   call mkv_cluster_plan active base bytes pts video_key seekable fresh next_base else discard
-  call mkv_emit packet track pts next_base key size fresh track_ticks ticks writer ?
+  call mkv_emit packet track pts next_base key size fresh seekable track_ticks ticks writer ?
   return ok
 discard:
   call mkv_discard packet writer -> failed failed
@@ -195,22 +210,30 @@ failed:
 end
 
 private proc mkv_patch in writer:MkvWriter ok = err =
-  locals job:word seek:word endpos:word segment:word duration:word ticks:word cluster:word track:word
+  locals job:word seek:word endpos:word segment:word duration:word ticks:word cluster:word track:word cue_bytes:word final:word
   unpack writer job
   call io_extent job seek endpos segment duration ticks cluster else refused
   eq seek 0 -> done patch
 patch:
-  eq cluster 0 -> finish close_cluster
+  eq cluster 0 -> index close_cluster
 close_cluster:
   call mkv_patch_extent job cluster endpos else refused
+  call io_position job endpos else refused
+index:
+  call io_cue_size job cue_bytes else refused
+  eq cue_bytes 0 -> finish cues
+cues:
+  call io_write_cues job cue_bytes else refused
 finish:
-  call mkv_patch_extent job segment endpos else refused
+  call io_tell job final else refused
+  call mkv_patch_extent job segment final else refused
   call io_patch_duration job duration ticks else refused
   set track 1
   call io_track_duration job track else refused
   set track 2
   call io_track_duration job track else refused
-  call io_position job endpos else refused
+  call io_seekhead job else refused
+  call io_position job final else refused
 done:
   pack writer job
   return ok

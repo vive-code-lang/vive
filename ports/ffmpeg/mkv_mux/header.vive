@@ -197,9 +197,9 @@ private proc mkv_pcm_track in dst:mutbytes cursor:word lacing:word ok = err =
 end
 
 # The host publishes the staging span only on success. The returned offsets
-# are the Segment size field and the eleven-byte Duration reservation.
-proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:word fps_num:word fps_den:word known:word ticks:word seekable:word lacing:word written?:word segment_size?:word duration_pos?:word ok = written segment_size duration_pos err =
-  locals cursor:word id:word extent:word segment:word duration:word tracks:word
+# identify the Segment size field, Duration reservation and indexed elements.
+proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:word fps_num:word fps_den:word known:word ticks:word seekable:word lacing:word written?:word segment_size?:word duration_pos?:word seek_pos?:word info_pos?:word tracks_pos?:word ok = written segment_size duration_pos seek_pos info_pos tracks_pos err =
+  locals cursor:word id:word extent:word segment:word duration:word tracks:word seek:word info_at:word tracks_at:word reserve:word
   le 1 width ?
   le width 2147483647 ?
   le 1 height ?
@@ -218,8 +218,17 @@ proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:
   set segment cursor
   set extent 8
   call ebml_put_unknown dst cursor extent ?
+  set seek 0
+  eq seekable 1 -> seekhead info
+seekhead:
+  set seek cursor
+  set reserve 128
+  call ebml_put_void dst cursor reserve ?
+info:
+  set info_at cursor
   set duration 0
   call mkv_info dst cursor uid known ticks seekable duration ?
+  set tracks_at cursor
   set id 0x1654ae6b       # Tracks
   set tracks 0
   call ebml_begin dst cursor id extent tracks ?
@@ -229,5 +238,8 @@ proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:
   set written cursor
   set segment_size segment
   set duration_pos duration
+  set seek_pos seek
+  set info_pos info_at
+  set tracks_pos tracks_at
   return ok
 end

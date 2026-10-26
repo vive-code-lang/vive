@@ -1,0 +1,88 @@
+{
+  "media_base": "b91263eab2ac302400ffba1526d2cf1a4a6f7fdd",
+  "compiler": "e293808d60be2a2c77e47db545dfdb3cb32e5681",
+  "stock": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "profiles": {
+    "public": {
+      "build_commands": 158,
+      "duration_pairs": 16,
+      "scope": [
+        "no cues",
+        "350 keyframes across cue chunks",
+        "first cue allocation refused"
+      ]
+    },
+    "diagnostic": {
+      "build_commands": 158,
+      "duration_pairs": 16
+    },
+    "sanitized": {
+      "build_commands": 158,
+      "duration_pairs": 16,
+      "scope": [
+        "no cues",
+        "350 keyframes across cue chunks",
+        "first cue allocation refused"
+      ]
+    }
+  },
+  "files": {
+    "indexed-short.mkv": {
+      "clusters": 1,
+      "cues": 2,
+      "seekhead_entries": 4
+    },
+    "indexed-medium.mkv": {
+      "clusters": 9,
+      "cues": 9,
+      "seekhead_entries": 4
+    },
+    "indexed-large.mkv": {
+      "clusters": 7,
+      "cues": 7,
+      "seekhead_entries": 4
+    },
+    "audio_first_eof-file-vive.mkv": {
+      "clusters": 2,
+      "cues": 3,
+      "seekhead_entries": 4
+    },
+    "global-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "invalid-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "offset_audio-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "unknown-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "unselected-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "video_first_eof-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    },
+    "zero-file-vive.mkv": {
+      "clusters": 1,
+      "cues": 1,
+      "seekhead_entries": 4
+    }
+  },
+  "seek_packets": 28,
+  "peer_reader_packet_observations": 253
+}
