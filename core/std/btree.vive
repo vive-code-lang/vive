@@ -54,26 +54,52 @@ proc btree_drop<K,V> in tree:BTreeMap<K,V> ok - err -
   return ok
 end
 
-# On a miss, pos is the child to descend into, or a leaf insertion point.
-private proc tree_scan<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
-  locals count:word at:word order:word pair:ref<KeyValue<K,V>> key:ref<K>
-  set pos 0
-  owner.load count nodes node else absent
-again:
-  lt pos count else absent
-  add at node 1
-  add at at pos
-  owner.load hit nodes at else absent
-  slots.borrow pair entries hit else absent
+private proc tree_key_order<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> at:word hit:word order:word ok = err =
+  locals pair:ref<KeyValue<K,V>> key:ref<K>
+  owner.load hit nodes at else invalid
+  slots.borrow pair entries hit else invalid
   ref.field key pair key
   ref.cmp order key needle
   drop key
   drop pair
-  eq order 1 -> found step
-step:
-  eq order 0 else absent
+  return ok
+invalid:
+  return err
+end
+
+# Check the rightmost key first. Ascending insertions and queries beyond a
+# subtree can select its last child after one comparison. On a miss, pos is
+# the child to descend into or the insertion point in a leaf.
+private proc tree_scan<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
+  locals count:word at:word order:word
+  set pos 0
+  owner.load count nodes node else absent
+  eq count 0 -> absent last
+last:
+  add at node count
+  set order 0
+  call tree_key_order<K,V> nodes entries needle at hit order else absent
+  eq order 0 -> tail check_last
+tail:
+  set pos count
+  return err
+check_last:
+  sub count count 1
+  eq order 1 -> found_last again
+found_last:
+  set pos count
+  return ok
+again:
+  lt pos count else absent
+  add at node 1
+  add at at pos
+  call tree_key_order<K,V> nodes entries needle at hit order else absent
+  eq order 0 -> advance stop
+advance:
   add pos pos 1
   jump again
+stop:
+  eq order 1 -> found absent
 found:
   return ok
 absent:
