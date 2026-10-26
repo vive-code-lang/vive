@@ -15,7 +15,7 @@ structure RunPolicy where
 
 /-- External buffers are borrowed, not allocations owned by the program. -/
 inductive HostInput where
-  | word (n : UInt64) | bytes (data : ByteArray) | mutbytes (data : ByteArray)
+  | word (n : UInt64) | span (words : Subarray UInt64) | bytes (data : ByteArray) | mutbytes (data : ByteArray)
 
 structure RunReport where
   ok : Bool
@@ -552,7 +552,7 @@ end Reference.Machine
 open Reference.Machine
 
 /-- Run a public entry on host values and return the external byte regions in input
-    order (omitting words). A region outlives all callee frames, so preceding
+    order (omitting scalar words and word spans). A region outlives all callee frames, so preceding
     writes remain visible even if a later operation refuses or faults. -/
 def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
@@ -573,6 +573,7 @@ def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
       remaining := rest
       match slot.ty, input with
       | .word, .word n => args := args.push (.some (.word n))
+      | .span, .span words => args := args.push (.some (.span words))
       | .bytes, .bytes data | .mutbytes, .mutbytes data =>
         args := args.push (.some (.byteView ⟨regions.size, 0, data.size⟩))
         regions := regions.push data

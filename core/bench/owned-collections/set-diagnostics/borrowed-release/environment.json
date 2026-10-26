@@ -1,0 +1,30 @@
+{
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)\nbinary: rustc\ncommit-hash: 6b00bc3880198600130e1cf62b8f8a93494488cc\ncommit-date: 2025-06-23\nhost: x86_64-unknown-linux-gnu\nrelease: 1.88.0\nLLVM version: 20.1.5",
+  "c_flags": [
+    "-O3",
+    "-march=x86-64-v3"
+  ],
+  "rust_flags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Cpanic=abort",
+    "-Ctarget-cpu=x86-64-v3"
+  ],
+  "libc": [
+    "glibc",
+    "2.39"
+  ],
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "seed": 20261026,
+  "cpu": 30,
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "blocks": 24,
+  "repeats": 8,
+  "source_revision": "8ead9ccae9099220e59bb13036b0169d57227232",
+  "previous_revision": "f54b0c841b2eccd5e04e073c711bcb3adbccce16",
+  "run_start_utc": "2026-10-26T13:53:05.287101+00:00",
+  "run_end_utc": "2026-10-26T13:53:52.628180+00:00"
+}

@@ -8,7 +8,7 @@ unsafe extern "C" {
 
 fn call(export: Export, words: &[u64], scalar: impl FnOnce() -> (bool, u64)) -> (bool, u64) {
     let mut output = 0;
-    // The checked export copies the live input slice and initializes output on success.
+    // The checked export borrows the slice for this call and initializes output on success.
     if unsafe { export(words.as_ptr(), words.len(), &mut output) } {
         (true, output)
     } else {

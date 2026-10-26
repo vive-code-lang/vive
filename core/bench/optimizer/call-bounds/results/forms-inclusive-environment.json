@@ -1,0 +1,24 @@
+{
+  "parent": "6122e0505642e4ab089dfd261339c7944eabab63",
+  "candidate": "00b020f25c5f082119247b8a2cc6aca8ac00fbcc",
+  "cpu": 68,
+  "seed": 20261026,
+  "incoming": null,
+  "source": "inclusive.vive",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)\nbinary: rustc\ncommit-hash: 6b00bc3880198600130e1cf62b8f8a93494488cc\ncommit-date: 2025-06-23\nhost: x86_64-unknown-linux-gnu\nrelease: 1.88.0\nLLVM version: 20.1.5",
+  "c_flags": [
+    "-O3",
+    "-march=x86-64-v3"
+  ],
+  "rust_flags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Cpanic=abort"
+  ],
+  "started": "2026-10-26T13:39:58.970880+00:00",
+  "finished": "2026-10-26T13:40:01.279109+00:00"
+}

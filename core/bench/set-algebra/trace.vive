@@ -1,0 +1,230 @@
+import ../../std/owned_hash_set.vive
+
+private proc add_id in set:HashSet<owner> rank:word ok = err =
+  locals data:owner tail:word added:word
+  xor tail rank 90
+  owner.from data rank tail else refused
+  call set_insert<owner> set data added else held
+  return ok
+held:
+  drop data
+refused:
+  return err
+end
+
+# Remove a sentinel from slot zero. Bit four reinserts into that slot.
+private proc build in mask:word reverse:word set?:HashSet<owner> ok = set err =
+  locals cap:word i:word id:word bit:word q:owner original:owner
+  set cap 8
+  call set_init<owner> set cap else refused
+  set id 8
+  call add_id set id else clear
+  set i 0
+fill:
+  lt i 4 else hole
+  eq reverse 0 -> direct backwards
+direct:
+  set id i
+  jump selected
+backwards:
+  sub id 3 i
+selected:
+  shr bit mask id
+  and bit bit 1
+  eq bit 0 -> next insert
+insert:
+  call add_id set id else clear
+next:
+  add i i 1
+  jump fill
+hole:
+  owner.from q 8 82 else clear
+  call set_take<owner> set q original else held
+  drop original
+  drop q
+  and bit mask 16
+  eq bit 0 else reuse
+  return ok
+reuse:
+  set id 4
+  call add_id set id else clear
+  return ok
+held:
+  drop q
+clear:
+  drop set
+refused:
+  return err
+end
+
+private proc observe in item:ref<HashSetVisit<owner>> h:word ok = err =
+  locals key:ref<owner> rank:word
+  ref.field key item key
+  ref.load rank key 0 else close
+  mul h h 33
+  add h h rank
+  add h h 1
+  drop key
+  return ok
+close:
+  drop key
+  return err
+end
+
+private proc scan in set:HashSet<owner> limit:word h:word ok = err =
+  locals cur:HashSetCursor<owner> item:HashSetVisit<owner> view:ref<HashSetVisit<owner>> i:word
+  call set_cursor<owner> set cur else refused
+  set i 0
+next:
+  lt i limit else done
+  call set_cursor_next<owner> cur item else fused
+  ref.local view item
+  call observe view h else bad_view
+  drop view
+  call set_visit_close<owner> item cur else bad_item
+  add i i 1
+  jump next
+fused:
+  call set_cursor_next<owner> cur item -> bad_item done
+done:
+  call set_cursor_close<owner> cur set else bad_cur
+  mul h h 33
+  add h h i
+  return ok
+bad_view:
+  fault
+bad_item:
+  fault
+bad_cur:
+  fault
+refused:
+  return err
+end
+
+private proc algebra in left:HashSet<owner> right:HashSet<owner> op:word limit:word h:word ok = err =
+  locals iter:HashSetAlgebra<owner> item:HashSetAlgebraVisit<owner> view:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>> i:word
+  eq op 0 -> union second
+second:
+  eq op 1 -> intersection third
+third:
+  eq op 2 -> difference symmetric
+union:
+  call set_union<owner> left right iter -> opened refused
+intersection:
+  call set_intersection<owner> left right iter -> opened refused
+difference:
+  call set_difference<owner> left right iter -> opened refused
+symmetric:
+  call set_symmetric_difference<owner> left right iter -> opened refused
+opened:
+  set i 0
+next:
+  lt i limit else done
+  call set_algebra_next<owner> iter item else fused
+  ref.local view item
+  ref.field leaf view item
+  call observe leaf h else bad_view
+  drop leaf
+  drop view
+  call set_algebra_visit_close<owner> item iter else bad_item
+  add i i 1
+  jump next
+fused:
+  call set_algebra_next<owner> iter item -> bad_item done
+done:
+  call set_algebra_close<owner> iter left right else bad_iter
+  mul h h 33
+  add h h i
+  return ok
+bad_view:
+  fault
+bad_item:
+  fault
+bad_iter:
+  fault
+refused:
+  return err
+end
+
+proc set_trace in a:word b:word op:word limit:word result?:word ok = result err =
+  locals left:HashSet<owner> right:HashSet<owner> direction:word all:word h:word yes:word
+  set direction 0
+  call build a direction left else refused
+  set direction 1
+  call build b direction right else left_only
+  set h 0
+  lt op 4 -> combine others
+others:
+  eq op 4 -> single predicates
+predicates:
+  eq op 5 -> subset other
+other:
+  eq op 6 -> superset disjoint
+subset:
+  call set_is_subset<owner> left right yes else clear
+  jump boolean
+superset:
+  call set_is_superset<owner> left right yes else clear
+  jump boolean
+disjoint:
+  call set_is_disjoint<owner> left right yes else clear
+boolean:
+  set h yes
+  jump observe_sets
+single:
+  call scan left limit h else clear
+  jump observe_sets
+combine:
+  call algebra left right op limit h else clear
+observe_sets:
+  set all 64
+  call scan left all h else clear
+  call scan right all h else clear
+  set result h
+  drop left
+  drop right
+  return ok
+clear:
+  drop right
+left_only:
+  drop left
+refused:
+  return err
+end
+
+# Dropping a live visit exposes the allocation identity of the representative.
+# Both sets contain the same rank, backed by independently allocated owners.
+proc abandon_equal in op:word result?:word ok = result err =
+  locals left:HashSet<owner> right:HashSet<owner> mode:word mask:word iter:HashSetAlgebra<owner> item:HashSetAlgebraVisit<owner> view:ref<HashSetAlgebraVisit<owner>> leaf:ref<HashSetVisit<owner>>
+  set mask 2
+  set mode 0
+  call build mask mode left else refused
+  set mode 1
+  call build mask mode right else left_only
+  eq op 0 -> union intersect
+union:
+  call set_union<owner> left right iter -> opened both
+intersect:
+  call set_intersection<owner> left right iter -> opened both
+opened:
+  call set_algebra_next<owner> iter item else empty
+  ref.local view item
+  ref.field leaf view item
+  set result 0
+  call observe leaf result else invalid
+  drop leaf
+  drop view
+  drop item
+  return ok
+invalid:
+  fault
+empty:
+  drop iter
+  return err
+both:
+  drop right
+left_only:
+  drop left
+refused:
+  return err
+end

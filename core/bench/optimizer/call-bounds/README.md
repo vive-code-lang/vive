@@ -37,3 +37,5 @@ The measured-input fixture passes an existing owner or a span with up to three s
 [Incoming owner and span measurements](MEASURED.md)
 
 [Compilation cost with repeated callers](PLANNING.md)
+
+[Equivalent clamp forms and their costs](FORMS.md)

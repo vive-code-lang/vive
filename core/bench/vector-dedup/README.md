@@ -8,3 +8,12 @@ The native tests cover all ternary inputs through length seven, longer runs, non
 CC=clang python3 bench/vector-dedup/check.py
 CC=gcc python3 bench/vector-dedup/check.py --sanitize
 ```
+
+## Native controls
+
+Each arm constructs a reserved vector, compacts adjacent equal values, folds every survivor in reverse order and destroys the vector. The keys are words or independent two-word owners. Four input patterns cover distinct keys, runs of eight, one equal run, and two alternating keys. Rust uses `Vec::dedup`. C++ uses `std::unique` and `erase`. The untimed audits count all releases and check the number of separately owned payloads. [Vive workloads](dedup_owners.vive) · [Rust](controls.rs) · [C++](controls.cpp)
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/vector-dedup/measure.py \
+  --out /tmp/vive-dedup --source-revision "$(git rev-parse HEAD)" --cpu 30
+```

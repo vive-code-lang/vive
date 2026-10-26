@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <time.h>
 
+#ifdef PREPARE
+extern bool PREPARE(uint64_t n, uint64_t mode);
+#endif
+
 extern bool KERNEL(uint64_t n, uint64_t reserved, uint64_t *result);
 #if OWNED_ALLOC_AUDIT
 void allocation_audit_begin(void);
@@ -23,6 +27,9 @@ int main(int argc, char **argv) {
     uint64_t reserved = strtoull(argv[2], NULL, 10);
     uint64_t repeats = strtoull(argv[3], NULL, 10);
     if (!repeats) return 2;
+#ifdef PREPARE
+    if (!PREPARE(n, reserved)) return 2;
+#endif
     uint64_t digest_sum = 0;
 #if OWNED_ALLOC_AUDIT
     allocation_audit_begin();

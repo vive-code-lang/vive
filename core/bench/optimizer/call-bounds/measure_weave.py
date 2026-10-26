@@ -103,7 +103,7 @@ def main(args):
                         ns, _ = call(name, n, mode, repeats)
                         writer.writerow([4 * cycle + pos, n, mode, j, name, args.cpu, repeats, ns,
                                          digest('weave', n, mode)])
-    env = dict(parent=args.parent_revision, candidate=args.candidate_revision, cpu=args.cpu, seed=SEED, incoming=args.incoming,
+    env = dict(parent=args.parent_revision, candidate=args.candidate_revision, cpu=args.cpu, seed=SEED, incoming=args.incoming, source=source.name,
                cc=run(cc, '--version').stdout.splitlines()[0], cxx=run(cxx, '--version').stdout.splitlines()[0],
                rust=run(rust, '--version', '--verbose').stdout.strip(), c_flags=flags, rust_flags=rflags,
                started=started, finished=datetime.now(timezone.utc).isoformat())

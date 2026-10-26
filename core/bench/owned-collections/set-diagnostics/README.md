@@ -35,3 +35,27 @@ Each case used the 12 even permutations of four executables, shuffled with seed 
 | 65,536 | Reserve | 0.490 | 1.234 [1.212–1.255] | 1.030 |
 
 The improvement on the large ordered trace did not carry over in full. With permuted lookups and takes, the growing set took 11% longer than Rust, and the reserved set took 23% longer. The reserved set also took 3% longer than its map-backed predecessor on this trace. The new set beat C++ in all four cases.
+
+## Borrowed probes
+
+The current set compares each resident through `ref.eq`. A successful take moves the resident once the predecessor link is known. This comparison compiles the prior take/compare/put source and the current set with the same released compiler, runtime and flags. The Rust and C++ controls use the same ordered and permuted operations. Each case uses all 24 method orders and eight complete lifecycles per sample.
+
+```sh
+git show f54b0c8:core/std/owned_hash_set.vive > /tmp/vive-set-previous.vive
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/owned-collections/set-diagnostics/measure.py \
+  --out /tmp/vive-set-probes --previous-set /tmp/vive-set-previous.vive \
+  --previous-revision f54b0c8 --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
+
+At `8ead9cc`, the borrowed probes took 2.5–4.5% less time than the previous source across the eight matched cases. Insertion-order workloads used 0.78–1.05× Rust's time. On 65,536 permuted records Vive took 1.06× Rust when growing from empty and 1.18× with upfront reservation. Every 24-block cell used all 24 arm orders. Each allocation audit recorded the expected original two-word payload count. [Timings](borrowed-release/timings.tsv) · [Allocation audits](borrowed-release/allocations.tsv) · [Environment](borrowed-release/environment.json)
+
+| Order | Entries | Capacity | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---|---:|---|---|---|---|
+| Insertion | 4,096 | Grow | 0.957 [0.952–0.968] | 0.783 [0.777–0.787] | 0.432 [0.429–0.435] |
+| Insertion | 4,096 | Reserve | 0.955 [0.937–0.963] | 1.048 [1.037–1.059] | 0.458 [0.451–0.462] |
+| Insertion | 65,536 | Grow | 0.966 [0.950–0.977] | 0.855 [0.847–0.869] | 0.389 [0.384–0.397] |
+| Insertion | 65,536 | Reserve | 0.975 [0.957–0.985] | 0.997 [0.975–1.018] | 0.421 [0.418–0.431] |
+| Permuted | 4,096 | Grow | 0.964 [0.949–0.969] | 0.840 [0.833–0.856] | 0.467 [0.462–0.472] |
+| Permuted | 4,096 | Reserve | 0.961 [0.944–0.992] | 1.049 [1.025–1.061] | 0.475 [0.470–0.487] |
+| Permuted | 65,536 | Grow | 0.975 [0.965–0.990] | 1.055 [1.039–1.077] | 0.469 [0.464–0.477] |
+| Permuted | 65,536 | Reserve | 0.964 [0.948–0.979] | 1.183 [1.166–1.198] | 0.473 [0.466–0.477] |

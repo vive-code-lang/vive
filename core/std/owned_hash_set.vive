@@ -54,10 +54,11 @@ proc set_drop<K> in set:HashSet<K> ok - err -
   return ok
 end
 
-# On a hit, return the resident and the exact link that led to its slot.
+# On a hit, return its index and the exact link that led to its slot.
 # On a miss, pred names the zero link where a new entry can be appended.
-private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word old?:K ok cells meta mask item hash pred idx old err cells meta mask item hash pred
-  locals link:word i:word dirs:word
+private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok cells meta mask item hash pred idx err cells meta mask item hash pred
+  locals link:word i:word dirs:word query:ref<K> resident:ref<K> matches:word
+  ref.local query item
   add dirs mask 1
   and pred hash mask
 probe:
@@ -65,20 +66,21 @@ probe:
   eq link 0 -> absent compare
 compare:
   sub i link 1
-  slots.take cells i old else broken
-  value.eq old item -> found skip
+  slots.borrow resident cells i else broken
+  ref.eq matches resident query
+  drop resident
+  eq matches 1 -> found skip
 skip:
-  slots.put cells i old else broken_old
   add pred dirs i
   jump probe
 found:
   set idx i
+  drop query
   return ok
 absent:
+  drop query
   return err
 broken:
-  fault
-broken_old:
   fault
 end
 
@@ -122,12 +124,11 @@ broken_key:
 end
 
 proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word
   unpack set cells meta mask top free
   value.hash hash query
-  call set_find<K> cells meta mask query hash pred i old -> present missing
+  call set_find<K> cells meta mask query hash pred i -> present missing
 present:
-  slots.put cells i old else broken
   set found 1
   jump done
 missing:
@@ -135,17 +136,14 @@ missing:
 done:
   pack set cells meta mask top free
   return ok
-broken:
-  fault
 end
 
 proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K dirs:word cap:word link:word at:word follow:word
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word dirs:word cap:word link:word at:word follow:word
   unpack set cells meta mask top free
   value.hash hash item
-  call set_find<K> cells meta mask item hash pred i old -> duplicate absent
+  call set_find<K> cells meta mask item hash pred i -> duplicate absent
 duplicate:
-  slots.put cells i old else broken_dup
   drop item
   set inserted 0
   jump done
@@ -183,8 +181,6 @@ done:
 refused:
   pack set cells meta mask top free
   return err
-broken_dup:
-  fault
 broken_item:
   fault
 end
@@ -194,13 +190,14 @@ proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word follow:word
   unpack set cells meta mask top free
   value.hash hash query
-  call set_find<K> cells meta mask query hash pred i stored else absent
+  call set_find<K> cells meta mask query hash pred i else absent
   add at mask 1
   add at at i
   owner.load follow meta at else broken
   owner.store meta pred follow else broken
   owner.store meta at free else broken
   add free i 1
+  slots.take cells i stored else broken
   pack set cells meta mask top free
   return ok
 absent:
@@ -216,5 +213,252 @@ proc set_erase<K:key> in set:HashSet<K> query:K ok set query err set query
   drop stored
   return ok
 absent:
+  return err
+end
+
+# The cursor owns the collection. A live visit owns the resident temporarily,
+# so no client can mutate the arena before restoring the same slot.
+private record HashSetCursor<K> set:HashSet<K> next:word
+private record HashSetVisit<K> cursor:HashSetCursor<K> slot:word read key:K
+
+proc set_cursor<K> in set:HashSet<K> cursor?:HashSetCursor<K> ok cursor err set
+  locals next:word
+  set next 0
+  pack cursor set next
+  return ok
+end
+
+proc set_cursor_next<K> in cursor:HashSetCursor<K> visit?:HashSetVisit<K> ok visit err cursor
+  locals set:HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word i:word pos:word key:K
+  unpack cursor set i
+  unpack set cells meta mask top free
+scan:
+  lt i top else end_of_set
+  set pos i
+  add i i 1
+  slots.take cells pos key else scan
+  pack set cells meta mask top free
+  pack cursor set i
+  pack visit cursor pos key
+  return ok
+end_of_set:
+  pack set cells meta mask top free
+  pack cursor set i
+  return err
+end
+
+proc set_visit_close<K> in visit:HashSetVisit<K> cursor?:HashSetCursor<K> ok cursor err visit
+  locals set:HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word i:word pos:word key:K
+  unpack visit cursor pos key
+  unpack cursor set i
+  unpack set cells meta mask top free
+  slots.put cells pos key else retained
+  pack set cells meta mask top free
+  pack cursor set i
+  return ok
+retained:
+  pack set cells meta mask top free
+  pack cursor set i
+  pack visit cursor pos key
+  return err
+end
+
+proc set_cursor_close<K> in cursor:HashSetCursor<K> set?:HashSet<K> ok set err cursor
+  locals next:word
+  unpack cursor set next
+  return ok
+end
+
+# Lazy binary operations keep both arenas alive. The first pass visits the
+# left set; union and symmetric difference then visit right-only keys.
+private record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode:word phase:word
+private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode:word phase:word
+
+private proc set_algebra_open<K> in left:HashSet<K> right:HashSet<K> mode:word iter?:HashSetAlgebra<K> ok mode iter err left right mode
+  locals cur:HashSetCursor<K> copy:word phase:word
+  call set_cursor<K> left cur else refused
+  set copy mode
+  set phase 0
+  pack iter cur right copy phase
+  return ok
+refused:
+  return err
+end
+
+private proc set_visit_in<K:key> in item:HashSetVisit<K> other:HashSet<K> found?:word ok = found err =
+  locals cur:HashSetCursor<K> pos:word key:K
+  unpack item cur pos key
+  call set_contains<K> other key found else retained
+  pack item cur pos key
+  return ok
+retained:
+  pack item cur pos key
+  return err
+end
+
+proc set_algebra_next<K:key> in iter:HashSetAlgebra<K> visit?:HashSetAlgebraVisit<K> ok visit err iter
+  locals cur:HashSetCursor<K> other:HashSet<K> first:HashSet<K> mode:word phase:word item:HashSetVisit<K> found:word
+  unpack iter cur other mode phase
+scan:
+  call set_cursor_next<K> cur item else boundary
+  eq mode 0 -> union filter
+union:
+  eq phase 0 -> emit filter
+filter:
+  call set_visit_in<K> item other found else broken_item
+  eq mode 1 -> intersect unique
+intersect:
+  eq found 1 -> emit skip
+unique:
+  eq found 0 -> emit skip
+skip:
+  drop found
+  call set_visit_close<K> item cur else broken_item
+  jump scan
+emit:
+  pack visit item other mode phase
+  return ok
+boundary:
+  eq phase 0 else exhausted
+  eq mode 0 -> switch check_symmetric
+check_symmetric:
+  eq mode 3 else exhausted
+switch:
+  call set_cursor_close<K> cur first else broken_cur
+  call set_cursor<K> other cur else broken_switch
+  move first other
+  set phase 1
+  jump scan
+exhausted:
+  pack iter cur other mode phase
+  return err
+broken_item:
+  fault
+broken_cur:
+  fault
+broken_switch:
+  fault
+end
+
+proc set_algebra_visit_close<K> in visit:HashSetAlgebraVisit<K> iter?:HashSetAlgebra<K> ok iter err visit
+  locals item:HashSetVisit<K> other:HashSet<K> mode:word phase:word cur:HashSetCursor<K>
+  unpack visit item other mode phase
+  call set_visit_close<K> item cur else retained
+  pack iter cur other mode phase
+  return ok
+retained:
+  pack visit item other mode phase
+  return err
+end
+
+proc set_algebra_close<K> in iter:HashSetAlgebra<K> left?:HashSet<K> right?:HashSet<K> ok left right err iter
+  locals cur:HashSetCursor<K> other:HashSet<K> mode:word phase:word
+  unpack iter cur other mode phase
+  eq phase 0 -> first second
+first:
+  call set_cursor_close<K> cur left else retained
+  move other right
+  return ok
+second:
+  call set_cursor_close<K> cur right else retained
+  move other left
+  return ok
+retained:
+  pack iter cur other mode phase
+  return err
+end
+
+proc set_union<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
+  locals mode:word
+  set mode 0
+  call set_algebra_open<K> left right mode iter else retained
+  return ok
+retained:
+  return err
+end
+
+proc set_intersection<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
+  locals mode:word
+  set mode 1
+  call set_algebra_open<K> left right mode iter else retained
+  return ok
+retained:
+  return err
+end
+
+proc set_difference<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
+  locals mode:word
+  set mode 2
+  call set_algebra_open<K> left right mode iter else retained
+  return ok
+retained:
+  return err
+end
+
+proc set_symmetric_difference<K> in left:HashSet<K> right:HashSet<K> iter?:HashSetAlgebra<K> ok iter err left right
+  locals mode:word
+  set mode 3
+  call set_algebra_open<K> left right mode iter else retained
+  return ok
+retained:
+  return err
+end
+
+# Difference is empty for a subset, and intersection is empty for disjoint sets.
+private proc set_empty_relation<K:key> in left:HashSet<K> right:HashSet<K> mode:word result?:word ok = result err =
+  locals iter:HashSetAlgebra<K> item:HashSetAlgebraVisit<K>
+  call set_algebra_open<K> left right mode iter else refused
+  call set_algebra_next<K> iter item else empty
+  set result 0
+  call set_algebra_visit_close<K> item iter else broken_item
+  jump finish
+empty:
+  set result 1
+finish:
+  call set_algebra_close<K> iter left right else broken_cursor
+  return ok
+refused:
+  return err
+broken_item:
+  fault
+broken_cursor:
+  fault
+end
+
+proc set_is_subset<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+  locals a:word b:word mode:word
+  call set_len<K> left a else refused
+  call set_len<K> right b else refused
+  le a b else larger
+  set mode 2
+  call set_empty_relation<K> left right mode result else refused
+  return ok
+larger:
+  set result 0
+  return ok
+refused:
+  return err
+end
+
+proc set_is_superset<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+  call set_is_subset<K> right left result else refused
+  return ok
+refused:
+  return err
+end
+
+proc set_is_disjoint<K:key> in left:HashSet<K> right:HashSet<K> result?:word ok = result err =
+  locals a:word b:word mode:word
+  call set_len<K> left a else refused
+  call set_len<K> right b else refused
+  set mode 1
+  le a b -> first second
+first:
+  call set_empty_relation<K> left right mode result else refused
+  return ok
+second:
+  call set_empty_relation<K> right left mode result else refused
+  return ok
+refused:
   return err
 end

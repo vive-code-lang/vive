@@ -16,9 +16,11 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 
 The RustHost procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
-The same [limit procedure](limit/limit.vive) also compiles through checked Core to native C. Its [native entry](limit/native.vive) reads the bounded flag, limit, offset, row index and returned count from the caller's copied word buffer. A successful call returns action 0 (stop), 1 (skip) or 2 (emit). A short frame fails and leaves the output untouched. The Rust database owns polling and document access.
+With `--native-core`, the query crate calls two [checked word-span entries](native_query/borrowed.vive). Rust passes the same pointer, element count and separate output word for each synchronous call. The native entry borrows the live input directly. Only a successful return publishes the output. A short input leaves the output untouched.
 
-The [backward cursor decision](cursor/backward_next.vive) also runs through [native C](cursor/native.vive). It reads four words (buffer populated, cursor state, index seek enabled, buffered count) and returns an action to fill from an index (0), fill by scanning (1), emit (2), or drain (3). A populated backward cursor in the forward-only skip state is invalid. Both this error and a short frame return false without writing an output. The runtime can also return false when it cannot allocate the input copy. Callers read the output only on success. The Rust node owns the deque, awaits the child and retains its error and cancellation behavior.
+Limit reads five unsigned words and selects stop (0), skip (1) or emit (2). The backward cursor reads four words and selects indexed fill (0), scanned fill (1), emit (2) or drain (3). A populated cursor in the forward-only skip state refuses. The [Rust adapter](native_query/binding.rs) then obtains the original scalar result, including `(false, 4)` for this invalid state. Rust retains the deque, child polling, errors and cancellation.
+
+The older [copied limit](limit/native.vive) and [copied cursor](cursor/native.vive) entries remain runnable controls. Their allocation can refuse before the policy executes. The borrowed entries require no allocation for their input.
 
 ## Run
 
@@ -33,6 +35,7 @@ To use native C for the limit and backward cursor decisions, build `nativeC` and
 
 ```sh
 (cd core && lake build nativeRust nativeC)
+python3 ports/defradb/tests/borrowed_query.py core
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
 ```
@@ -41,6 +44,16 @@ Add `--surface surface` with `--native-core` to link two checked Surface policie
 
 ```sh
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-surface --native-core core --surface surface --check db
+```
+
+Add `--go-view-truncate` to reproduce Go's whole-collection truncate behavior for materialized views. At the Rust pin, truncating the view leaves its persisted rows visible. This option deletes the target view's cache keys in the existing metadata transaction. It uses the root ID from the view definition and the same Vive-backed ascending integer encoder used when the rows are stored. Truncating the source leaves its dependent views populated until they are refreshed.
+
+The public probe checks the affected view, a sibling and the source before and after reopening the same Regolith store. It also checks that a virtual view keeps following the source.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-views --go-view-truncate
+(cd /path/to/new/defradb-views && cargo build --locked --profile super-dev -p cli --bin defra)
+python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
 ```
 
 Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.

@@ -399,7 +399,8 @@ private def isSymbol (s : String) : Bool :=
 
 private def hostParam (s : Slot) (i : Nat) : List String :=
   let n := toString i
-  if !s.live then [] else if s.ty.isByteView then
+  if !s.live then [] else if s.ty == .span then ["const uint64_t *p" ++ n, "size_t n" ++ n]
+  else if s.ty.isByteView then
     [(if s.ty == .bytes then "const " else "") ++ "uint8_t *p" ++ n, "size_t n" ++ n]
   else ["uint64_t x" ++ n]
 
@@ -414,24 +415,29 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let resultRows := ByteRanges.guardRows (fun _ => true) results
   let guards := resultRows.flatMap fun (n, rest) =>
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
+  let spanSizes := views.flatMap fun (s, i) =>
+    if s.ty != .span then [] else
+      let n := toString i
+      ["  size_t b" ++ n ++ ";", reject ("!vv_word_span_size(p" ++ n ++ ", n" ++ n ++ ", &b" ++ n ++ ")")]
   let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
-  let viewRange := fun i => "p" ++ toString i ++ ", n" ++ toString i
-  return guards ++ rows.flatMap fun ((_, i), partners) =>
-    let r := viewRange i
+  let viewRange := fun (s : Slot) i => "p" ++ toString i ++ ", " ++
+    (if s.ty == .span then "b" else "n") ++ toString i
+  return guards ++ spanSizes ++ rows.flatMap fun ((s, i), partners) =>
+    let r := viewRange s i
     let checks := invalid r :: results.map (fun n => overlaps r (wordRange n))
-    reject (String.intercalate " || " checks) :: partners.map (fun (_, j) => reject (overlaps r (viewRange j)))
+    reject (String.intercalate " || " checks) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
 
-private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
+private def exportWrapper (layout : Layout) (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   let outputs ← entry.hostEntryResults
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
   let args := entry.args.zipIdx
   let inputs := args.flatMap fun (s,i) => hostParam s i
-  let views := args.filter fun (s,_) => s.ty.isByteView
+  let views := args.filter fun (s,_) => s.ty.isHostView
   let descriptors := views.map fun (s,i) =>
     let n := toString i
-    "  " ++ (if s.ty == .bytes then "vv_bytes" else "vv_mutbytes") ++
+    "  " ++ layout.ctype s.ty ++
       " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };"
   let passed := args.map fun (_,i) => "&x" ++ toString i
   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
@@ -457,8 +463,8 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let workers := CallBounds.plan p
   Native.checkForeignSymbols p names widths symbol workers
   let faulty ← p.faultingProcs
-  let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
+  let wrapper ← Native.exportWrapper layout decl.decl symbol "vv_p_0" (faulty.contains proc)
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,

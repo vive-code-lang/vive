@@ -33,6 +33,39 @@ theorem valid_iff (v : View) : valid v = true ↔ v.fits := by
     UInt64.toNat_sub_of_le _ _ top, UInt64.size]
   omega
 
+/-- Convert a host word count into the byte extent used by all overlap checks.
+    The C ABI supplies the alignment of uint64_t. An empty view may start anywhere. -/
+def wordView? (base count : UInt64) (alignment : Nat) : Option View :=
+  if count.toNat ≤ (UInt64.size - 1) / 8 ∧ (count = 0 ∨ base.toNat % alignment = 0) then
+    some ⟨base, UInt64.ofNat (count.toNat * 8), .read⟩
+  else none
+
+theorem wordView_some_iff :
+    wordView? base count alignment = some v ↔
+      count.toNat ≤ (UInt64.size - 1) / 8 ∧ (count = 0 ∨ base.toNat % alignment = 0) ∧
+      v = ⟨base, UInt64.ofNat (count.toNat * 8), .read⟩ := by
+  unfold wordView?
+  split <;> simp_all [eq_comm]
+
+theorem wordView_extent (h : wordView? base count alignment = some v) :
+    v.base = base ∧ v.size.toNat = count.toNat * 8 ∧ v.mode = .read := by
+  obtain ⟨cap, _, rfl⟩ := wordView_some_iff.mp h
+  have fits : count.toNat * 8 < UInt64.size := by
+    simp [UInt64.size] at cap ⊢
+    omega
+  exact ⟨rfl, UInt64.toNat_ofNat_of_lt' fits, rfl⟩
+
+/-- Every byte of an in-bounds element lies in the same range as the exported loan. -/
+theorem word_byte_covered (h : wordView? base count alignment = some v)
+    (ok : valid v = true) (index : Nat) (hi : index < count.toNat) (byte : Nat) (hb : byte < 8) :
+    base.toNat + 8 * index + byte < v.base.toNat + v.size.toNat ∧
+      v.base.toNat + v.size.toNat ≤ UInt64.size := by
+  obtain ⟨rfl, size, _⟩ := wordView_extent h
+  rcases (valid_iff v).mp ok with empty | ⟨_, bound⟩
+  · simp [empty] at size
+    omega
+  · omega
+
 /-- Compare the distance between starts without forming either one-past address. -/
 def overlap (a b : View) : Bool :=
   if a.size = 0 ∨ b.size = 0 then false
