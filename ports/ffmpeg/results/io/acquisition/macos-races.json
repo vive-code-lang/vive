@@ -1,0 +1,210 @@
+{
+  "baseline": {
+    "actual_input_retarget": [
+      {
+        "profile": "encode",
+        "output": "held",
+        "status": 0,
+        "held_preserved": false,
+        "original_bytes": 4673,
+        "held_bytes_after": 680,
+        "output_bytes": 680
+      },
+      {
+        "profile": "encode",
+        "output": "neighbor",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 4673,
+        "held_bytes_after": 4673,
+        "output_bytes": 18
+      },
+      {
+        "profile": "decode",
+        "output": "held",
+        "status": 0,
+        "held_preserved": false,
+        "original_bytes": 687,
+        "held_bytes_after": 1152,
+        "output_bytes": 1152
+      },
+      {
+        "profile": "decode",
+        "output": "neighbor",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 18
+      },
+      {
+        "profile": "remux",
+        "output": "held",
+        "status": 0,
+        "held_preserved": false,
+        "original_bytes": 687,
+        "held_bytes_after": 829,
+        "output_bytes": 829
+      },
+      {
+        "profile": "remux",
+        "output": "neighbor",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 18
+      },
+      {
+        "profile": "image2",
+        "output": "held",
+        "status": 0,
+        "held_preserved": false,
+        "original_bytes": 115,
+        "held_bytes_after": 68,
+        "output_bytes": 68
+      },
+      {
+        "profile": "image2",
+        "output": "neighbor",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 115,
+        "held_bytes_after": 115,
+        "output_bytes": 18
+      }
+    ],
+    "output_schedule": [
+      {
+        "mode": "unlink",
+        "status": 1,
+        "hole_absent": true,
+        "replacement_exists": false,
+        "replacement_links": 0,
+        "cleanup_called": true
+      }
+    ],
+    "native_reads": [
+      {
+        "actual_read_errno": "EINTR",
+        "packets": 4,
+        "status": 0
+      },
+      {
+        "actual_read_errno": "EAGAIN",
+        "packets": 4,
+        "status": 0
+      }
+    ]
+  },
+  "selected": {
+    "actual_input_retarget": [
+      {
+        "profile": "encode",
+        "output": "held",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 4673,
+        "held_bytes_after": 4673,
+        "output_bytes": 4673
+      },
+      {
+        "profile": "encode",
+        "output": "neighbor",
+        "status": 0,
+        "held_preserved": true,
+        "original_bytes": 4673,
+        "held_bytes_after": 4673,
+        "output_bytes": 680
+      },
+      {
+        "profile": "decode",
+        "output": "held",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 687
+      },
+      {
+        "profile": "decode",
+        "output": "neighbor",
+        "status": 0,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 1152
+      },
+      {
+        "profile": "remux",
+        "output": "held",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 687
+      },
+      {
+        "profile": "remux",
+        "output": "neighbor",
+        "status": 0,
+        "held_preserved": true,
+        "original_bytes": 687,
+        "held_bytes_after": 687,
+        "output_bytes": 829
+      },
+      {
+        "profile": "image2",
+        "output": "held",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 115,
+        "held_bytes_after": 115,
+        "output_bytes": 115
+      },
+      {
+        "profile": "image2",
+        "output": "neighbor",
+        "status": 1,
+        "held_preserved": true,
+        "original_bytes": 115,
+        "held_bytes_after": 115,
+        "output_bytes": 18
+      }
+    ],
+    "output_schedule": [
+      {
+        "mode": "unlink",
+        "status": 1,
+        "hole_absent": true,
+        "replacement_exists": true,
+        "replacement_links": 1,
+        "cleanup_called": false
+      },
+      {
+        "mode": "parent-source",
+        "status": 1,
+        "hole_absent": true,
+        "distinct_directory_written": false
+      },
+      {
+        "mode": "parent-distinct",
+        "status": 0,
+        "hole_absent": true,
+        "distinct_directory_written": true
+      }
+    ],
+    "native_reads": [
+      {
+        "actual_read_errno": "EINTR",
+        "packets": 4,
+        "status": 0
+      },
+      {
+        "actual_read_errno": "EAGAIN",
+        "packets": 4,
+        "status": 0
+      }
+    ]
+  }
+}

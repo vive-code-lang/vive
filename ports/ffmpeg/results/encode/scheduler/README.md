@@ -17,6 +17,12 @@ The f89 Linux x86-64 replay of `3a706b6` ran the same command with both unmodifi
 
 The `0b7c703` public executable was 17,358,088 bytes. The public executable using libswscale at `54d3812` was 18,518,440 bytes. These are unstripped macOS arm64 link sizes. FFmpeg still supplies the MPEG-4 codec, demuxer framework and Matroska writer. The Core proof audit at compiler `427195f` checked 5,082 public theorem declarations against `propext`, `Quot.sound` and `Classical.choice`. The media comparisons exercise the compiled program and its native adapters. [Application source and build](../../../encode/) · [Checked range conversion](../range/)
 
+## Input acquisition and image cleanup
+
+At `fc09155c`, the commands retain the identity of the object FFmpeg opened. They compare it with the acquired writable descriptor before truncation. All 392 encoder packets still matched stock on both M5 and Xeon. The complete ordinary and sanitizer encoder reports on each host matched that host’s earlier raw report byte for byte. All four runs also produced the same 150 file-case observations, including refusal of new outputs that would give a dangling numbered input a target. [Release and compiler revisions](acquired/release.json) · [File cases](acquired/file-cases.json) · [Concurrent rename tests and limits](../../io/acquisition/) · [Image reader descriptor counts](../../io/image2/)
+
+On M5 the two tested compilers emitted identical C and objects for all 42 application units. The repaired C scheduler and checked scheduler also matched on the packet, picture, clock and failure cases. Only the scheduler object differed in that timing comparison. During the first sanitizer campaign, the uninstrumented stock process timed out on a malformed Y4M marker. Three isolated stock repeats returned the expected error with five packets, and the full unchanged campaign then passed. [First attempt and replays](acquired/stock-timeout.json) · [Matched C comparison](../../../authoring/encode/acquired/) · [Whole-process timings](../bench.md)
+
 ## Reproduce
 
 Use the pinned upstream built-in stock/hybrid library pair and a Core `nativeC` built from `427195f`. The optional client source is `0b7c703` and its encoder oracle is identical to `bf2113a`. Run these from a checkout with the paired libraries and the selected public and diagnostic binaries. Add `--sanitize` when building both binaries for the sanitizer replay. The diagnostic build uses `--encode-test-hooks`; add the transcode and remux test flags for their separate regression suites.

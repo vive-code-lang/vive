@@ -21,10 +21,10 @@ import bench as base
 sys.path.insert(0, str(PORT / "remux"))
 import check as mux
 
-MEDIA = base.CACHE / "vive-media-reverse-builtin"
-LIBRARY = "fc65c01c0218edebe81aa1181edcd720a85448f2"
+MEDIA = base.CACHE / "vive-media-img2dec-close-builtin"
+LIBRARY = "0316e1041591dc4266f245edd2f4c2fdbb62d839"
 FIRST_C = "a01d94d9d766c55cda64d548fb5f11acea07612d"
-COMPILER = "427195f274dcc7b2f121a2bc3d3dd77001e2cf7d"
+COMPILER = LIBRARY
 CASES = {"short": (48, 32, 9, 24, 1), "medium": (320, 192, 96, 24000, 1001),
          "large": (640, 360, 72, 25, 1)}
 SEED = 20261029
@@ -213,6 +213,7 @@ def main():
     p.add_argument("--revision")
     p.add_argument("--library", type=Path, default=MEDIA / "vive")
     p.add_argument("--library-revision", default=LIBRARY)
+    p.add_argument("--library-report", type=Path, help="paired FFmpeg build receipt to retain native patch provenance")
     p.add_argument("--compiler-revision", default=COMPILER)
     p.add_argument("--fixtures", type=Path, default=base.CACHE / "encode-bench-fixtures")
     p.add_argument("--cache", type=Path, default=base.CACHE / "encode-bench-captures")
@@ -249,6 +250,19 @@ def main():
             assert one == {k:v for k,v in stable.items() if k not in variable}
     report = {**describe(programs, args.revision, args.library.resolve(), args.library_revision), "qualification": grade}
     report["core_compiler_revision"] = args.compiler_revision
+    if args.library_report:
+        library = json.loads(args.library_report.read_text())
+        assert library["ffmpeg_revision"] == base.REVISION and library["vive_revision"] == args.library_revision
+        assert library["builds"]["stock"]["ffmpeg_bytes"] == programs["stock"].stat().st_size
+        assert library["builds"]["vive"]["ffmpeg_bytes"] == (args.library / "ffmpeg").stat().st_size
+        report["ffmpeg_build_report"] = str(args.library_report.resolve().relative_to(base.ROOT))
+        report["native_ffmpeg_patches"] = {arm: library["builds"][arm]["upstream_fixes"] for arm in ("stock", "vive")}
+        shared = {}
+        for name in ("mpeg4videoenc.o", "mpegvideo_enc.o", "motion_est.o"):
+            stock_object = (programs["stock"].parent / "libavcodec" / name).read_bytes()
+            hybrid_object = (args.library / "libavcodec" / name).read_bytes()
+            shared[name] = {"bytes": len(stock_object), "stock_equals_hybrid": stock_object == hybrid_object}
+        report["native_encoder_objects"] = shared
     if args.c:
         path = args.c_source.resolve().relative_to(base.ROOT)
         admission_path = args.c_grade or programs["c"].parents[2] / "repair-grade/grade.json"

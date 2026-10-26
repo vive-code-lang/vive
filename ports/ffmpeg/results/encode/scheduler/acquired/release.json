@@ -1,0 +1,117 @@
+{
+  "app_revision": "fc09155c15ee972453a04eae1f4735a66183d631",
+  "integration_revision": "dacf037b36e7b2606337b9513889e13c026836a2",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "hybrid_image2_fix": "ebfb94e4ede324d0a9fa570ef467f38efadcd393",
+  "oracle": {
+    "admitted": 14,
+    "encoded_packets": 392,
+    "input_or_limit_cases": 20,
+    "capped_tails": 4,
+    "injections": 23,
+    "file_cases": 150,
+    "file_successes": 40,
+    "file_refusals": 110
+  },
+  "macos_arm64": {
+    "native_compiler": "0316e1041591dc4266f245edd2f4c2fdbb62d839",
+    "client_sources_and_runtime": "fc09155c15ee972453a04eae1f4735a66183d631",
+    "hybrid_callbacks_source_and_compiler": "0316e1041591dc4266f245edd2f4c2fdbb62d839",
+    "compiler_audit": 5092,
+    "second_core_compiler": "96ea31c750120416e6613cf03032dc5e7f2fca1e",
+    "second_compiler_audit": 5134,
+    "both_cores_public_output": {
+      "*.c": {
+        "count": 42,
+        "different": []
+      },
+      "*.o": {
+        "count": 42,
+        "different": []
+      },
+      "*.a": {
+        "count": 1,
+        "different": []
+      },
+      "sizes": {
+        "public": 17358456,
+        "current-compiler-public": 17358456
+      }
+    },
+    "client_bytes": {
+      "public": 17358456,
+      "diagnostic": 17375112,
+      "public-sanitized": 17754824,
+      "diagnostic-sanitized": 17820120
+    },
+    "oracle_identical_in_ordinary_and_sanitized": "../macos-arm64.json",
+    "live_observations_identical": "../live.json",
+    "ownership_diagnostics_identical_except_replay_path": "../custody.json",
+    "raw_video": {
+      "successes": 15,
+      "rejections": 15,
+      "injected_refusals": 21
+    },
+    "hflip": {
+      "comparisons": 20,
+      "real_rejections": 9,
+      "injected_filter_refusals": 3
+    },
+    "qoi": {
+      "comparisons": 14,
+      "transfer": 2,
+      "mixed_transfers": 4,
+      "geometry_change": 2,
+      "rejections": 10,
+      "sink_failures": 2
+    },
+    "remux_refusals": {
+      "stock": 7,
+      "release": 7,
+      "diagnostic": 27
+    },
+    "first_sanitized_attempt": "stock-timeout.json"
+  },
+  "linux_x86_64": {
+    "native_compiler": "400976bea5bd0b35a9ce53f661dd409472e7f077",
+    "application_resource_and_build_base": "f540b5bd7b4df9ceffb885849669e736cdabfb46",
+    "published_app_matching_paths": 180,
+    "library_build": "Previously built twelve-callback hybrid, with img2dec.o rebuilt and relinked for the two-error repair.",
+    "oracle_identical_in_ordinary_and_sanitized": "../linux/oracle.json",
+    "per_arm": {
+      "normal": {
+        "process_observations": 521,
+        "sanitizer_markers": 0,
+        "io_failure_programs": 3,
+        "io_failures_per_program": 4,
+        "nonblocking": {
+          "cases": 4,
+          "all_four_packets": true,
+          "EAGAIN_counts": [
+            0,
+            265,
+            264,
+            265
+          ]
+        }
+      },
+      "sanitized": {
+        "process_observations": 521,
+        "sanitizer_markers": 0,
+        "io_failure_programs": 3,
+        "io_failures_per_program": 4,
+        "nonblocking": {
+          "cases": 4,
+          "all_four_packets": true,
+          "EAGAIN_counts": [
+            0,
+            273,
+            272,
+            272
+          ]
+        }
+      }
+    }
+  },
+  "instrumentation": "ASan and UBSan on generated application C and host adapters. FFmpeg libraries are ordinary optimized builds. Linux enabled leak detection for full oracle and file tests; disabled it only for the strace nonblocking probe."
+}

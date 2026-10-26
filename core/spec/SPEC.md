@@ -210,6 +210,8 @@ These are named model/API guarantees. Ordinary `word` is not automatically a che
 
 An exact `import storage` in a root file or linked dependency selects the typed-storage route. Its grammar/checker is separate. It supports public/private nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>` and the scoped views/references in VC-005. Mutable or escaping references, custom destructors and mixing this route with the common concurrent-resource program remain unsupported.
 
+Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. [Cross-module checks](../bench/foreign/private_names.py)
+
 ```vive
 import storage
 

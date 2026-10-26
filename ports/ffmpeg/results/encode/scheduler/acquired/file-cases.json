@@ -1,0 +1,1052 @@
+[
+  {
+    "profile": "encode",
+    "input": "-",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "-",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "-",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "-",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:00",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:00",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:00",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:00",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:+0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:+0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:+0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "pipe:+0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "inherited-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "inherited-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "inherited-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "inherited-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "file-url",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "file-url",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "file-url",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "file-url",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/stdin",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/stdin",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/stdin",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/stdin",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "/dev/fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "symlink-to-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "symlink-to-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "symlink-to-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "encode",
+    "input": "symlink-to-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 4673
+  },
+  {
+    "profile": "decode",
+    "input": "-",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "-",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "-",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "-",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:00",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:00",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:00",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:00",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:+0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:+0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:+0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "pipe:+0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "inherited-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "inherited-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "inherited-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "inherited-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "file-url",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "file-url",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "file-url",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "file-url",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/stdin",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/stdin",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/stdin",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/stdin",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "/dev/fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "symlink-to-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "symlink-to-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "symlink-to-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "decode",
+    "input": "symlink-to-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "-",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "-",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "-",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "-",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:00",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:00",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:00",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:00",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:+0",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:+0",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:+0",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "pipe:+0",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "inherited-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "inherited-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "inherited-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "inherited-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "file-url",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "file-url",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "file-url",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "file-url",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/stdin",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/stdin",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/stdin",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/stdin",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "/dev/fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "symlink-to-fd",
+    "output": "distinct",
+    "status": 0,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "symlink-to-fd",
+    "output": "same-file",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "symlink-to-fd",
+    "output": "hard-link",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "remux",
+    "input": "symlink-to-fd",
+    "output": "stdout-alias",
+    "status": 1,
+    "original_bytes_preserved": 687
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "pipe",
+    "status": 0,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "distinct-existing",
+    "status": 0,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "later-member",
+    "status": 1,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "hard-link",
+    "status": 1,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "symlink",
+    "status": 1,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence",
+    "output": "redirected-stdout",
+    "status": 1,
+    "preserved_files": 3
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "pipe",
+    "status": 0,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "distinct-existing",
+    "status": 0,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "later-member",
+    "status": 1,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "hard-link",
+    "status": 1,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "symlink",
+    "status": 1,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sequence-and-literal",
+    "output": "redirected-stdout",
+    "status": 1,
+    "preserved_files": 4
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "pipe",
+    "status": 0,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "distinct-existing",
+    "status": 0,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "later-member",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "hard-link",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "symlink",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "redirected-stdout",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "missing-member",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "after-last-member",
+    "status": 0,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "dangling-link-to-hole",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "one-hop-input",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "two-hop-input",
+    "status": 1,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "sparse",
+    "output": "unrelated-to-hole",
+    "status": 0,
+    "preserved_files": 5
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "pipe",
+    "status": 0,
+    "preserved_files": 1
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "distinct-existing",
+    "status": 0,
+    "preserved_files": 1
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "later-member",
+    "status": 1,
+    "preserved_files": 1
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "hard-link",
+    "status": 1,
+    "preserved_files": 1
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "symlink",
+    "status": 1,
+    "preserved_files": 1
+  },
+  {
+    "profile": "qoi-image-sequence",
+    "input": "literal",
+    "output": "redirected-stdout",
+    "status": 1,
+    "preserved_files": 1
+  }
+]

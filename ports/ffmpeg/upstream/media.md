@@ -17,6 +17,8 @@ python3 ports/ffmpeg/upstream/media_check.py \
 
 The build applies each component’s original patch to the pinned FFmpeg sources. The feature registrations in `configure` share nearby lines, so the builder uses Git to merge their independent changes against the common upstream file. It checks the actual imported symbols of thirteen codec, format and filter objects and compares the registered components reported by the two executables. `--report PATH` writes a machine-readable build or acceptance receipt. All original license terms and upstream notices apply. [Upstream notices](licenses/) · [Vive license](../../../LICENSE)
 
+The Vive-backed build also carries a local FFmpeg 8.1.1 fix for two numbered-image read failures. On an unsuccessful format probe or an excessive packet size, the image2 demuxer returns the original error through its existing cleanup path and closes the image files it opened. The stock control uses the original pinned source. [FFmpeg source patch](img2dec-local-close.patch) · [Reproducer and per-query descriptor counts](../results/io/image2/)
+
 ## Nine-library release at `c44f848`
 
 | Pipeline | What is compared |
