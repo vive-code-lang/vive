@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 
 @contextmanager
-def node(binary, root=None):
+def node(binary, root=None, *, document_acp="none"):
     if root is None:
         directory = tempfile.TemporaryDirectory(prefix="vive-defra-node-")
         options = ["--store", "memory", "--p2paddr", "/ip4/127.0.0.1/tcp/0"]
@@ -28,7 +28,7 @@ def node(binary, root=None):
         with (Path(root) / "node.log").open("w+") as log:
             process = subprocess.Popen([
                 binary, "start", "--rootdir", root, "--url", address, *options, "--no-keyring", "--workers", "2",
-                "--document-acp-type", "none", "--no-telemetry", "--log-level", "error",
+                "--document-acp-type", document_acp, "--no-telemetry", "--log-level", "error",
             ], stdout=log, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic() + 30

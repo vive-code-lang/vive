@@ -6,6 +6,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | --- | --- | --- |
 | [LIKE](like/like.vive) | Match an entire UTF-8 byte sequence. Only `%` is a wildcard. Both document and index filters call the generated matcher. | Rust checks value types, applies Unicode lowercase for insensitive operators, and negates the result when requested. |
 | [Pagination](limit/limit.vive) | Decide whether a limit is satisfied before polling and whether the next row would be skipped or emitted. | The Rust node awaits the child, retains a deep copy of the last emitted document, maintains counters and statistics, and owns the child lifecycle. |
+| [Cursor pagination](cursor/) | Select forward pulls, boundary skips, page completion and lookahead, and choose how to fill, trim and emit indexed or scanned backward windows. | Rust polls the child, owns documents and deques, captures token fields, and encodes the public cursor. |
 | [Last-write-wins register](lww/merge.vive) | Decide which reads a merge needs, compare unsigned priorities and raw bytes, and choose rejection, deletion or replacement. | Rust validates deltas, encodes keys and priorities, and executes the requested reads and writes in the caller's transaction. |
 | [Ascending unsigned storage keys](uvarint/) | Select the canonical prefix and payload for each `u64`, and read the width and value from a borrowed byte slice. | Rust appends to the caller's `Vec<u8>`, returns the original suffix, and supplies the public error messages and signed wrappers. |
 
@@ -22,7 +23,7 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --ch
 
 The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
 
-`query` runs the upstream query library suite, compares the new matcher to the original DP matcher, and compares pagination traces against the original node. The traces include repeated EOF, errors, cancellation, reinitialization, source polls, retained documents and iteration counts. `crdt` exercises the public merge API on in-memory Regolith transactions and checks storage errors and operation order. `storage` runs the upstream storage package and covers every prefix, truncation, noncanonical forms, exact output and signed ordering. `db` loads real documents, queries them through GraphQL, and runs the upstream limit-pushdown and merge-reseeding cases.
+`query` runs the upstream query library suite, compares the new matcher to the original DP matcher, and compares limit and cursor traces against the original nodes. The cursor oracle shares the production page-info type to satisfy Rust's `PlanNode` trait. All of its pinned node methods are retained. The traces include EOF, errors, cancellation, reinitialization, child calls, tokens, retained documents and iteration counts. `crdt` exercises the public merge API on in-memory Regolith transactions and checks storage errors and operation order. `storage` runs the upstream storage package and covers every prefix, truncation, noncanonical forms, exact output and signed ordering. `db` loads real documents, queries them through GraphQL, and runs the upstream limit-pushdown and merge-reseeding cases.
 
 To exercise HTTP and replication, build the CLI in the original and ported trees. Give the two binaries distinct paths, especially if you share a Cargo target directory.
 
@@ -30,11 +31,14 @@ To exercise HTTP and replication, build the CLI in the original and ported trees
 cargo build --locked --profile super-dev -p cli --bin defra
 python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
 ```
 
 The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.
 
 The storage probe opens the same Regolith store in both directions across clean process restarts. It creates collection 240 to exercise a two-byte collection ID, checks an indexed read, then updates its indexed value and inserts another document. The offline store dump must show that the original `before` posting disappeared and only the `after` and `other` postings remain. The probe uses the CLI's rendered key text. The codec fixture compares raw bytes directly.
+
+The cursor probe creates five documents under a local access-control policy. The owner can read all five and the anonymous reader can read two. It compares forward and backward pages, both endpoint tokens, zero-size probes and continuation flags for an unindexed `_docID` order and an indexed rank order.
 
 ## Observable semantics
 

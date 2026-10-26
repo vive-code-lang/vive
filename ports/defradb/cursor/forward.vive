@@ -1,0 +1,50 @@
+# A pull reports Row or End. Seeking reads only the row ID; collecting reads
+# the document only for Emit. A full page still pulls once for has_next.
+proc cursor_forward in state:word indexed:word after:word bounded:word limit:word emitted:word event:word has_id:word row:str boundary:str action next prev ok action:word next:word prev:word err action:word next:word prev:word
+  set next 0
+  set prev 0
+  eq state 2 -> drained active
+active:
+  eq state 3 -> initial established
+initial:
+  eq indexed 0 -> check_after collecting
+check_after:
+  eq after 0 -> collecting seeking
+established:
+  eq state 1 -> seeking collecting
+seeking:
+  eq event 0 -> seek seek_result
+seek_result:
+  eq event 2 -> finish has_row_id
+has_row_id:
+  eq has_id 0 -> seek match_boundary
+match_boundary:
+  str-eq row boundary -> pull seek
+collecting:
+  eq event 0 -> pull result
+result:
+  eq event 2 -> end_of_rows check_limit
+check_limit:
+  eq bounded 0 -> emit bounded_page
+bounded_page:
+  lt emitted limit -> emit overfetch
+overfetch:
+  set next 1
+end_of_rows:
+  set prev after
+finish:
+  set action 3
+  return ok
+pull:
+  set action 0
+  return ok
+seek:
+  set action 1
+  return ok
+emit:
+  set action 2
+  return ok
+drained:
+  set action 4
+  return ok
+end

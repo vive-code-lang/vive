@@ -20,6 +20,15 @@ def install(checkout: Path, compiler: Path) -> None:
     original = checkout / "crates/query/tests/vive_limit/original.rs"
     original.parent.mkdir()
     shutil.copyfile(plan / "limit.rs", original)
+    # Both nodes implement the same PlanNode trait, whose return type names
+    # the production CursorPageInfo. Reuse that type in the test-only copy.
+    cursor_reference = (plan / "cursor.rs").read_text()
+    dto = cursor_reference.index("pub struct CursorPageInfo {")
+    end = cursor_reference.index("\n}", dto) + 2
+    original = checkout / "crates/query/tests/vive_cursor/original.rs"
+    original.parent.mkdir()
+    original.write_text(cursor_reference[:dto] + "pub use query::plan::CursorPageInfo;" +
+                        cursor_reference[end:])
 
     for source, procedure, target in [
         ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
@@ -27,6 +36,10 @@ def install(checkout: Path, compiler: Path) -> None:
         ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
         ("uvarint/encode.vive", "encode_uvarint", keys / "vive_uvarint_encode.rs"),
         ("uvarint/read.vive", "read_uvarint", keys / "vive_uvarint_read.rs"),
+        ("cursor/forward.vive", "cursor_forward", plan / "vive_cursor_forward.rs"),
+        ("cursor/backward.vive", "backward_next", plan / "vive_cursor_backward_next.rs"),
+        ("cursor/backward.vive", "backward_row", plan / "vive_cursor_backward_row.rs"),
+        ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
     ]:
         code = subprocess.check_output([compiler, "export", HERE / source, procedure])
         target.write_bytes(code)
@@ -37,9 +50,12 @@ def install(checkout: Path, compiler: Path) -> None:
         ("limit/differential.rs", checkout / "crates/query/tests/vive_limit.rs"),
         ("lww/binding.rs", crdt / "vive_lww_binding.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
+        ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
+        ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
+        ("tests/cursor_node.rs", checkout / "crates/query/tests/vive_cursor.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "uvarint"):
+    for name in ("like", "limit", "lww", "uvarint", "cursor"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -54,7 +70,7 @@ def test(checkout: Path, suites: list[str], ported: bool) -> None:
     if "query" in suites:
         cargo("-p", "query", "--lib")
         if ported:
-            cargo("-p", "query", "--test", "vive_limit")
+            cargo("-p", "query", "--test", "vive_limit", "--test", "vive_cursor")
     if "crdt" in suites:
         cargo("-p", "crdt")
     if "storage" in suites:
