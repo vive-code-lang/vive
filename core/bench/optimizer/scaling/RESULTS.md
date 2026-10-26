@@ -34,3 +34,15 @@ python3 bench/optimizer/scaling/run.py --cpu 0 > scaling.csv
 ```
 
 Select a logical CPU allowed by the host or omit `--cpu`. Repeat `--compiler` to compare binary snapshots on the same generated inputs. Each CSV row includes exit status, elapsed time, CPU time and peak resident memory. The driver uses Linux `wait4` resource accounting, GNU `timeout` and optional `taskset`. The generated Vive files live in a temporary directory.
+
+## Instruction lookup during type inference
+
+The elaborator used to walk an instruction list from its head for every program-counter lookup. It now builds one array per procedure and indexes that array while propagating types. We rebuilt `7cc9b0e` with just this change and compared it with the frozen compiler above. The baseline rebuild was byte-identical to the frozen binary. Each cell shows the median elapsed milliseconds over seven runs.
+
+| Arms | Join, list | Join, array | Distinct join, list | Distinct join, array |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 139.0 | 127.1 | 207.4 | 180.9 |
+| 2,048 | 516.6 | 404.9 | 784.4 | 576.3 |
+| 4,096 | 2,010.7 | 1,420.9 | 2,863.9 | 1,988.8 |
+
+Across 31 runs per binary, medians for the four existing programs agreed to 0.1 ms. The compilers agreed exactly on exit status, standard output and standard error for 92 invocations. The 78 accepted cases emitted identical C. The 14 rejected cases produced identical diagnostics. The rejections include disagreeing types at a join and an unreachable label.
