@@ -7,7 +7,7 @@
     "ordinary",
     "ASan+UBSan"
   ],
-  "scope": "Each mode rerendered the same checked source and compared the complete output C with the archive input. Sanitizers instrumented regenerated Core, the direct frame-adapter client and the interposition controls. FFmpeg library objects remained the ordinary release objects.",
+  "scope": "Each mode freshly exported the checked implementation and compared its generated C with the release archive input. ASan and UBSan instrumented the generated code, the frame-adapter client and the scheduled fault and source-perturbation controls. FFmpeg libraries remained ordinary release objects.",
   "direct": {
     "exact_cases": 18816,
     "atomic_refusals": 15
@@ -72,5 +72,20 @@
       "output_bytes": 0,
       "stderr": ""
     }
+  },
+  "checked_filter": {
+    "selected_arm": "maintained-write",
+    "function": "vive_transpose_slice",
+    "ffmpeg_and_ffprobe_banner": "8.1.1",
+    "archive_input_c_matches_independent_safety_and_timing": true,
+    "full_object_matches_independent_safety_and_timing": true,
+    "arm64_registered_instruction_bytes": 4308,
+    "arm64_symbols_including_private_helpers": 7,
+    "complete_relocated_ranges_equal": [
+      "official ffmpeg_g",
+      "timed registered graph",
+      "independent qualification ffmpeg",
+      "independent qualification graph"
+    ]
   }
 }

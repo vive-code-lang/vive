@@ -1,6 +1,7 @@
 """Compare pinned stock and Vive registered CPU transpose graphs and FFmpeg commands."""
 import argparse
 import json
+import os
 from pathlib import Path
 import platform
 import shlex
@@ -147,7 +148,8 @@ def configuration(build):
 
 
 def fate(build):
-    subprocess.run(["make", "-j4", *FATE, "KEEP_FILES=1"], cwd=build, check=True)
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str((build/"src").resolve().parent))
+    subprocess.run(["make", "-j4", *FATE, "KEEP_FILES=1"], cwd=build, env=env, check=True)
     results = {}
     for target in FATE:
         name = target.removeprefix("fate-")

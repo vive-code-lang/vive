@@ -18,8 +18,8 @@ def execute(cmd, **kwargs):
     return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs).stdout
 
 
-def export(native, source, dest, symbol):
-    dest.write_bytes(execute([native,'export',source,'transpose_slice',symbol]))
+def export(native, source, dest, symbol, proc='transpose_slice'):
+    dest.write_bytes(execute([native,'export',source,proc,symbol]))
 
 
 def relink(build, exe, objs, flags):
@@ -79,14 +79,10 @@ def main():
             raise AssertionError((mode,r.returncode,len(r.stdout),r.stderr))
         if b'Sanitizer' in r.stderr or b'runtime error:' in r.stderr: raise AssertionError(r.stderr)
         refusals[mode]={'returncode':r.returncode,'output_bytes':len(r.stdout),'selected_job':[4,8]}
-    # Change only the checked 8-bit pixel. The release filter object is unchanged.
-    old='  bytes.load value src from ?\n  bytes.store dst to value ?'
-    new='  bytes.load value src from ?\n  xor value value 1\n  bytes.store dst to value ?'
-    text=source.read_text()
-    if text.count(old)!=1: raise ValueError('expected one 8-bit pixel copy')
-    changed=work/'changed.vive'; changed.write_text(text.replace(old,new))
+    # Link the same registered filter against a source-only change to its returned pixels.
     mutant=work/'ffmpeg-changed'; mc=work/'changed.c'; mo=work/'changed.o'
-    export(native,changed,mc,'vive_transpose_slice');execute([*cc,'-c',mc,'-o',mo]);relink(candidate,mutant,[mo],flags)
+    export(native,HERE/'perturb.vive',mc,'vive_transpose_slice','transpose_perturbed')
+    execute([*cc,'-c',mc,'-o',mo]); relink(candidate,mutant,[mo],flags)
     r=raw(mutant,'gray',w,h,picture)
     if r.returncode or r.stdout!=bytes(x^1 for x in expected): raise AssertionError(('source perturbation',r.stderr))
     stock_faults={}

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import transpose.vive
+
+# Test-only link target. The registered filter must publish the changed bytes
+# when its checked implementation flips one bit in each visible gray sample.
+proc transpose_perturbed in src:bytes dst:mutbytes w:word h:word first:word last:word unit:word sp:word dp:word sn:word dn:word dir:word out?:word ok = out err =
+  locals written:word rows:word y:word x:word pos:word sample:word
+  call transpose_slice src dst w h first last unit sp dp sn dn dir written ?
+  eq unit 1 -> start done
+start:
+  sub rows last first
+  set y 0
+row:
+  lt y rows else done
+  mul pos y dp
+  set x 0
+column:
+  lt x h else next
+  bytes.load sample dst pos ?
+  xor sample sample 1
+  bytes.store dst pos sample ?
+  add pos pos 1
+  add x x 1
+  jump column
+next:
+  add y y 1
+  jump row
+done:
+  set out written
+  return ok
+end
