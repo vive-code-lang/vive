@@ -1,0 +1,11 @@
+compiler	case	event	function	inclusive_instructions
+0d2ad30	cascade-128	Ir	PROGRAM TOTALS	73258246
+0d2ad30	cascade-128	Ir	Reach.plan	10557531
+0d2ad30	cascade-128	Ir	Scratch.analyze	271296
+6360df0	cascade-128	Ir	PROGRAM TOTALS	245935438
+6360df0	cascade-128	Ir	nativePlan	187201350
+6360df0	cascade-128	Ir	Reach.refine	155155717
+6360df0	cascade-128	Ir	Reach.prune	132087505
+6360df0	cascade-128	Ir	Flow.solve for Reach.prune	77925820
+6360df0	cascade-128	Ir	Flow.closed for Reach.prune	47445654
+6360df0	cascade-128	Ir	Scratch.analyze	18353302
