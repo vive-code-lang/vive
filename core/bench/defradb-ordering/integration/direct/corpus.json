@@ -1,0 +1,12 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "function": "query::planner::index_selection::can_be_ordered_by_index",
+  "implementation": "vive",
+  "cases": 251199,
+  "outcomes": {
+    "rejected": 250727,
+    "forward": 240,
+    "reverse": 232
+  },
+  "scope": "actual linked query crate and original string inputs; independent expected results; Vive-generated Rust host module replaces the public helper with no Rust fallback; no performance measurement"
+}

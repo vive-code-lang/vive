@@ -1,0 +1,802 @@
+diff --git a/crates/query/src/planner/builder/mod.rs b/crates/query/src/planner/builder/mod.rs
+index bb9d62c..d996cb3 100644
+--- a/crates/query/src/planner/builder/mod.rs
++++ b/crates/query/src/planner/builder/mod.rs
+@@ -14,6 +14,9 @@ pub(in crate::planner) use cursor::expand_cursor_plan;
+ #[cfg(test)]
+ mod tests;
+ 
++#[cfg(test)]
++mod ordering_pilot_tests;
++
+ use rapidhash::{HashMapExt, RapidHashMap};
+ use std::sync::Arc;
+ 
+diff --git a/crates/query/src/planner/index_selection/conditions.rs b/crates/query/src/planner/index_selection/conditions.rs
+index 6257b89..6212323 100644
+--- a/crates/query/src/planner/index_selection/conditions.rs
++++ b/crates/query/src/planner/index_selection/conditions.rs
+@@ -225,46 +225,7 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
+ ///
+ /// This matches Go DefraDB's `CanBeOrderedByIndex` behavior.
+ pub fn can_be_ordered_by_index(order_by: &OrderBy, index: &IndexDescription) -> (bool, bool) {
+-    if order_by.is_empty() || order_by.conditions.len() > index.fields.len() {
+-        return (false, false);
+-    }
+-
+-    let mut mismatch_count = 0;
+-
+-    for (i, condition) in order_by.conditions.iter().enumerate() {
+-        // Only consider simple field ordering (not nested relation paths)
+-        if condition.fields.len() != 1 {
+-            return (false, false);
+-        }
+-
+-        let order_field = &condition.fields[0];
+-        let index_field = &index.fields[i];
+-
+-        // Field names must match in order
+-        if order_field != &index_field.name {
+-            return (false, false);
+-        }
+-
+-        // Check direction match
+-        let order_is_desc = condition.direction == OrderDirection::Desc;
+-        if index_field.descending != order_is_desc {
+-            mismatch_count += 1;
+-        }
+-    }
+-
+-    // Can use index if:
+-    // - All directions match (mismatch_count == 0) → no reversal needed
+-    // - All directions are opposite (mismatch_count == len) → reverse needed
+-    let all_match = mismatch_count == 0;
+-    let all_mismatch = mismatch_count == order_by.conditions.len();
+-
+-    if all_match {
+-        (true, false)
+-    } else if all_mismatch {
+-        (true, true)
+-    } else {
+-        (false, false)
+-    }
++    super::ordering_pilot::evaluate(order_by, index)
+ }
+ 
+ /// Equality-fixed scalar fields do not affect order within an index prefix.
+diff --git a/crates/query/src/planner/index_selection/mod.rs b/crates/query/src/planner/index_selection/mod.rs
+index 8b25e1b..ff68d5c 100644
+--- a/crates/query/src/planner/index_selection/mod.rs
++++ b/crates/query/src/planner/index_selection/mod.rs
+@@ -4,6 +4,7 @@
+ //! and translating filter conditions to index scan parameters.
+ 
+ mod conditions;
++pub(crate) mod ordering_pilot;
+ mod estimate;
+ mod filter_to_scan;
+ mod types;
+diff --git a/crates/query/src/planner/index_selection/ordering_pilot.rs b/crates/query/src/planner/index_selection/ordering_pilot.rs
+new file mode 100644
+index 0000000..27b7d90
+--- /dev/null
++++ b/crates/query/src/planner/index_selection/ordering_pilot.rs
+@@ -0,0 +1,31 @@
++//! Direct borrowed-host integration for the isolated Vive ordering experiment.
++use crate::mapper::OrderBy;
++use schema::IndexDescription;
++
++#[path = "ordering_host_generated.rs"]
++mod generated;
++#[path = "ordering_host_binding.rs"]
++mod binding;
++
++#[cfg(test)]
++thread_local! {
++    static CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
++}
++
++#[cfg(test)]
++pub(crate) fn calls() -> usize {
++    CALLS.with(|calls| calls.get())
++}
++
++pub(super) fn evaluate(order: &OrderBy, index: &IndexDescription) -> (bool, bool) {
++    let (succeeded, result) = generated::evaluate::<binding::DefraHost>(order, index);
++    assert!(succeeded, "Vive ordering export failed for valid host data");
++    #[cfg(test)]
++    CALLS.with(|calls| calls.set(calls.get() + 1));
++    match result {
++        0 => (false, false),
++        1 => (true, false),
++        2 => (true, true),
++        _ => panic!("invalid Vive ordering result {result}"),
++    }
++}
+diff --git a/crates/query/src/planner/index_selection/ordering_host_binding.rs b/crates/query/src/planner/index_selection/ordering_host_binding.rs
+new file mode 100644
+index 0000000..ef139b4
+--- /dev/null
++++ b/crates/query/src/planner/index_selection/ordering_host_binding.rs
+@@ -0,0 +1,44 @@
++//! Actual DefraDB bindings for the generated borrowed-host module.
++//! Included beside `generated`, whose Host trait is emitted by Vive.
++
++use crate::mapper::{OrderBy, OrderCondition, OrderDirection};
++use schema::{IndexDescription, IndexedFieldDescription};
++
++pub(super) struct DefraHost;
++
++impl super::generated::Host for DefraHost {
++    type Order = OrderBy;
++    type Condition = OrderCondition;
++    type Index = IndexDescription;
++    type IndexField = IndexedFieldDescription;
++
++    #[inline]
++    fn order_conditions(order: &OrderBy) -> &[OrderCondition] {
++        &order.conditions
++    }
++
++    #[inline]
++    fn condition_fields(condition: &OrderCondition) -> &[String] {
++        &condition.fields
++    }
++
++    #[inline]
++    fn condition_desc(condition: &OrderCondition) -> bool {
++        condition.direction == OrderDirection::Desc
++    }
++
++    #[inline]
++    fn index_fields(index: &IndexDescription) -> &[IndexedFieldDescription] {
++        &index.fields
++    }
++
++    #[inline]
++    fn indexfield_name(field: &IndexedFieldDescription) -> &str {
++        field.name.as_str()
++    }
++
++    #[inline]
++    fn indexfield_desc(field: &IndexedFieldDescription) -> bool {
++        field.descending
++    }
++}
+diff --git a/crates/query/src/planner/builder/ordering_pilot_tests.rs b/crates/query/src/planner/builder/ordering_pilot_tests.rs
+new file mode 100644
+index 0000000..89454b6
+--- /dev/null
++++ b/crates/query/src/planner/builder/ordering_pilot_tests.rs
+@@ -0,0 +1,420 @@
++use super::*;
++use async_trait::async_trait;
++use document::{DocID, Document};
++use schema::{FieldDescription, FieldKind, IndexDescription, IndexedFieldDescription};
++use serde_json::json;
++use std::sync::Mutex;
++
++use crate::doc_stream::{DocStream, VecStream};
++use crate::fetcher::FetchByIdsResult;
++use crate::mapper::{Field, OrderBy, OrderCondition, OrderDirection};
++use crate::planner::index_selection::IndexScanType;
++use crate::test_utils::MockFetcher;
++
++fn index(name: &str, fields: &[(&str, bool)]) -> IndexDescription {
++    IndexDescription {
++        id: 1,
++        name: name.to_string(),
++        unique: false,
++        kind: None,
++        auto_generated: false,
++        fields: fields
++            .iter()
++            .map(|&(name, descending)| IndexedFieldDescription {
++                name: name.to_string(),
++                descending,
++            })
++            .collect(),
++    }
++}
++
++fn collection(indexes: Vec<IndexDescription>) -> CollectionVersion {
++    let mut collection = CollectionVersion::new(
++        "Items",
++        "items-v1",
++        "items",
++        vec![
++            FieldDescription::new("1", "_docID", FieldKind::doc_id()),
++            FieldDescription::new("2", "a", FieldKind::int()),
++            FieldDescription::new("3", "b", FieldKind::int()),
++        ],
++    );
++    collection.indexes = indexes;
++    collection
++}
++
++fn order(fields: &[(&str, OrderDirection)]) -> OrderBy {
++    OrderBy {
++        conditions: fields
++            .iter()
++            .map(|&(name, direction)| OrderCondition::new(name, direction))
++            .collect(),
++    }
++}
++
++fn select(order: OrderBy) -> Select {
++    Select::new("Items")
++        .with_field(Field::new("a"))
++        .with_field(Field::new("b"))
++        .with_order(order)
++}
++
++fn order_cases() -> Vec<(OrderBy, Option<bool>)> {
++    use OrderDirection::{Asc, Desc};
++    vec![
++        (order(&[("a", Asc), ("b", Desc)]), Some(false)),
++        (order(&[("a", Desc), ("b", Asc)]), Some(true)),
++        (order(&[("a", Asc), ("b", Asc)]), None),
++        (order(&[("b", Asc)]), None),
++    ]
++}
++
++fn assert_prefix(params: &IndexScanParams, name: &str, expected_reverse: bool) {
++    assert_eq!(params.index_name, name);
++    match &params.scan_type {
++        IndexScanType::PrefixScan {
++            prefix_values,
++            reverse,
++        } => {
++            assert!(prefix_values.is_empty());
++            assert_eq!(*reverse, expected_reverse);
++        }
++        other => panic!("expected an order-only prefix scan, got {other:?}"),
++    }
++    assert!(params.value_filter.is_none());
++    assert!(params.cursor_seek.is_none());
++}
++
++#[test]
++fn ordering_pilot_root_scan_and_sort_decisions() {
++    let planner = Planner::new(vec![collection(vec![index(
++        "ab_idx",
++        &[("a", false), ("b", true)],
++    )])]);
++
++    for (order, expected_reverse) in order_cases() {
++        let result = planner.plan_with_index_info(&select(order)).unwrap();
++        match expected_reverse {
++            Some(reverse) => {
++                assert_prefix(result.index_scan.as_ref().unwrap(), "ab_idx", reverse);
++                assert_eq!(result.plan.kind(), "selectNode");
++            }
++            None => {
++                assert!(result.index_scan.is_none());
++                assert_eq!(result.plan.kind(), "orderNode");
++            }
++        }
++    }
++}
++
++#[test]
++fn ordering_pilot_child_scan_decisions() {
++    let planner = Planner::new(vec![collection(vec![index(
++        "ab_idx",
++        &[("a", false), ("b", true)],
++    )])]);
++    let collection = planner.collection("Items").unwrap();
++
++    for (order, expected_reverse) in order_cases() {
++        let result = planner.try_select_child_index(None, Some(&order), collection, Some(2), 1);
++        match expected_reverse {
++            Some(reverse) => {
++                let (params, per_parent_scan) = result.unwrap();
++                assert_prefix(&params, "ab_idx", reverse);
++                assert!(per_parent_scan);
++                assert_eq!(params.limit, Some(2));
++                assert_eq!(params.offset, 1);
++            }
++            None => assert!(result.is_none()),
++        }
++    }
++}
++
++#[test]
++fn ordering_pilot_prefix_keeps_limits_and_uses_later_matching_index() {
++    let planner = Planner::new(vec![collection(vec![
++        index("wrong_first", &[("b", false)]),
++        index("ab_idx", &[("a", false), ("b", true)]),
++    ])]);
++    let order = order(&[("a", OrderDirection::Desc)]);
++    let result = planner
++        .plan_with_index_info(&select(order.clone()).with_limit_offset(2, 1))
++        .unwrap();
++    let params = result.index_scan.as_ref().unwrap();
++    assert_prefix(params, "ab_idx", true);
++    assert_eq!(params.limit, Some(2));
++    assert_eq!(params.offset, 1);
++    assert_eq!(result.plan.kind(), "limitNode");
++    assert_eq!(result.plan.source().unwrap().kind(), "selectNode");
++
++    let (params, per_parent_scan) = planner
++        .try_select_child_index(
++            None,
++            Some(&order),
++            planner.collection("Items").unwrap(),
++            Some(2),
++            1,
++        )
++        .unwrap();
++    assert_prefix(&params, "ab_idx", true);
++    assert!(per_parent_scan);
++    assert_eq!(params.limit, Some(2));
++    assert_eq!(params.offset, 1);
++}
++
++struct RecordingFetcher {
++    base: MockFetcher,
++    scans: Mutex<Vec<(String, IndexScanParams)>>,
++    index_order: fn(&Document, &Document) -> std::cmp::Ordering,
++}
++
++#[async_trait]
++impl DocFetcher for RecordingFetcher {
++    async fn get_all(&self, collection: &str) -> Result<Vec<Document>> {
++        self.base.get_all(collection).await
++    }
++
++    async fn get_by_ids(&self, collection: &str, ids: &[String]) -> Result<FetchByIdsResult> {
++        self.base.get_by_ids(collection, ids).await
++    }
++
++    async fn get_by_field_value(
++        &self,
++        collection: &str,
++        field: &str,
++        value: &str,
++    ) -> Result<Vec<Document>> {
++        self.base.get_by_field_value(collection, field, value).await
++    }
++
++    async fn stream_all_with_deleted(
++        &self,
++        collection: &str,
++        show_deleted: bool,
++    ) -> Result<Box<dyn DocStream>> {
++        self.base.stream_all_with_deleted(collection, show_deleted).await
++    }
++
++    async fn stream_by_doc_short_ids(
++        &self,
++        collection: &str,
++        ids: &[u64],
++        show_deleted: bool,
++    ) -> Result<Box<dyn DocStream>> {
++        self.base.stream_by_doc_short_ids(collection, ids, show_deleted).await
++    }
++
++    fn supports_index_queries(&self) -> bool {
++        true
++    }
++
++    async fn stream_index_scan(
++        &self,
++        collection: &str,
++        params: &IndexScanParams,
++        _show_deleted: bool,
++    ) -> Result<Option<Box<dyn DocStream>>> {
++        let IndexScanType::PrefixScan {
++            prefix_values,
++            reverse,
++        } = &params.scan_type else {
++            panic!("expected an ordering-only scan");
++        };
++        assert!(prefix_values.is_empty());
++        self.scans.lock().unwrap().push((collection.to_string(), params.clone()));
++        let mut docs = self.base.get_all(collection).await?;
++        docs.sort_by(self.index_order);
++        if *reverse {
++            docs.reverse();
++        }
++        Ok(Some(Box::new(VecStream::new(
++            docs.into_iter().map(|doc| (doc, false)).collect(),
++        ))))
++    }
++}
++
++#[test]
++fn ordering_pilot_root_executes_index_order_without_sorting() {
++    workers::block_on(async {
++        use OrderDirection::{Asc, Desc};
++        for (requested_order, expected_reverse, expected_rows) in [
++            (
++                order(&[("a", Asc), ("b", Desc)]),
++                false,
++                json!([
++                    {"a": 1, "b": 9}, {"a": 1, "b": 3},
++                    {"a": 2, "b": 8}, {"a": 2, "b": 5},
++                ]),
++            ),
++            (
++                order(&[("a", Desc), ("b", Asc)]),
++                true,
++                json!([
++                    {"a": 2, "b": 5}, {"a": 2, "b": 8},
++                    {"a": 1, "b": 3}, {"a": 1, "b": 9},
++                ]),
++            ),
++        ] {
++            let base = MockFetcher::new();
++            for (ordinal, (a, b)) in [(2, 5), (1, 3), (1, 9), (2, 8)].into_iter().enumerate() {
++                let doc = json!({
++                    "_docID": DocID::new_v0_from_seed(&format!("ordering-pilot-item-{ordinal}")).to_string(),
++                    "a": a,
++                    "b": b,
++                });
++                base.add_doc("Items", Document::from_json_str(&doc.to_string()).unwrap());
++            }
++            let fetcher = Arc::new(RecordingFetcher {
++                base,
++                scans: Mutex::new(Vec::new()),
++                // The physical index is always a ASC, b DESC. Only the scan's
++                // reverse flag changes its traversal direction.
++                index_order: |left, right| {
++                    left.get("a").unwrap().as_int().unwrap()
++                        .cmp(&right.get("a").unwrap().as_int().unwrap())
++                        .then_with(|| {
++                            right.get("b").unwrap().as_int().unwrap()
++                                .cmp(&left.get("b").unwrap().as_int().unwrap())
++                        })
++                },
++            });
++            let planner = Planner::new(vec![collection(vec![index(
++                "ab_idx", &[("a", false), ("b", true)],
++            )])]).with_fetcher(fetcher.clone());
++            let result = planner.plan_with_index_info(&select(requested_order)).unwrap();
++            assert_prefix(result.index_scan.as_ref().unwrap(), "ab_idx", expected_reverse);
++            let mut node = result.plan.as_ref();
++            loop {
++                assert_ne!(node.kind(), "orderNode");
++                match node.source() {
++                    Some(source) => node = source,
++                    None => break,
++                }
++            }
++
++            let mut plan = result.plan;
++            plan.init().await.unwrap();
++            plan.start().await.unwrap();
++            let mut rows = Vec::new();
++            while plan.next().await.unwrap() {
++                rows.push(plan.document_map().render_doc_to_json(plan.value()));
++            }
++            plan.close().await.unwrap();
++            assert_eq!(serde_json::Value::Array(rows), expected_rows);
++            let scans = fetcher.scans.lock().unwrap();
++            assert_eq!(scans.len(), 1);
++            assert_eq!(scans[0].0, "Items");
++            assert_prefix(&scans[0].1, "ab_idx", expected_reverse);
++        }
++    }).unwrap();
++}
++
++fn relation_collections() -> Vec<CollectionVersion> {
++    let users = CollectionVersion::new(
++        "users",
++        "users-v1",
++        "users",
++        vec![
++            FieldDescription::new("1", "_docID", FieldKind::doc_id()),
++            FieldDescription::new("2", "name", FieldKind::string()),
++            FieldDescription::new("3", "posts", FieldKind::relation("posts", true))
++                .with_relation_name("author_posts"),
++        ],
++    );
++    let posts = CollectionVersion::new(
++        "posts",
++        "posts-v1",
++        "posts",
++        vec![
++            FieldDescription::new("1", "_docID", FieldKind::doc_id()),
++            FieldDescription::new("2", "title", FieldKind::string()),
++            FieldDescription::new("3", "author", FieldKind::relation("users", false))
++                .with_relation_name("author_posts")
++                .as_primary(),
++            FieldDescription::new("4", "_authorID", FieldKind::doc_id())
++                .with_relation_name("author_posts")
++                .as_primary(),
++        ],
++    ).with_index(index("title_idx", &[("title", false)]));
++    vec![users, posts]
++}
++
++#[test]
++fn ordering_pilot_public_child_plan_passes_direction_to_fetcher() {
++    workers::block_on(async {
++        for (direction, expected_reverse, titles) in [
++            (OrderDirection::Asc, false, ["a", "z"]),
++            (OrderDirection::Desc, true, ["z", "a"]),
++        ] {
++            let base = MockFetcher::new();
++            let parent_id = DocID::new_v0_from_seed("ordering-pilot-parent").to_string();
++            let other_id = DocID::new_v0_from_seed("ordering-pilot-other").to_string();
++            base.add_doc("users", Document::from_json_str(&json!({
++                "_docID": parent_id,
++                "name": "parent",
++            }).to_string()).unwrap());
++            for (seed, title, author_id) in [
++                ("post-z", "z", &parent_id),
++                ("post-other", "m", &other_id),
++                ("post-a", "a", &parent_id),
++            ] {
++                let doc = json!({
++                    "_docID": DocID::new_v0_from_seed(seed).to_string(),
++                    "title": title,
++                    "_authorID": author_id,
++                });
++                base.add_doc("posts", Document::from_json_str(&doc.to_string()).unwrap());
++            }
++            let fetcher = Arc::new(RecordingFetcher {
++                base,
++                scans: Mutex::new(Vec::new()),
++                index_order: |a, b| {
++                    a.get("title").unwrap().as_str().unwrap()
++                        .cmp(b.get("title").unwrap().as_str().unwrap())
++                },
++            });
++            let planner = Planner::new(relation_collections()).with_fetcher(fetcher.clone());
++            let child = Select::new("posts")
++                .with_field_name("posts")
++                .with_field(Field::new("title"))
++                .with_order(order(&[("title", direction)]));
++            let select = Select::new("users")
++                .with_field(Field::new("name"))
++                .with_select(child);
++            let result = planner.plan_with_index_info(&select).unwrap();
++            assert!(result.index_scan.is_none());
++            let mut plan = result.plan;
++            plan.init().await.unwrap();
++            plan.start().await.unwrap();
++            assert!(plan.next().await.unwrap());
++            let row = plan.document_map().render_doc_to_json(plan.value());
++            assert_eq!(row, json!({
++                "name": "parent",
++                "posts": [{"title": titles[0]}, {"title": titles[1]}],
++            }));
++            assert!(!plan.next().await.unwrap());
++            plan.close().await.unwrap();
++
++            // Inspect the actual fetch request, not explain output: explain
++            // can independently call the ordering helper and synthesize sort nodes.
++            let scans = fetcher.scans.lock().unwrap();
++            assert_eq!(scans.len(), 1);
++            assert_eq!(scans[0].0, "posts");
++            assert_prefix(&scans[0].1, "title_idx", expected_reverse);
++        }
++    }).unwrap();
++}
++
++#[test]
++fn ordering_pilot_calls_native_from_root_and_child() {
++    let planner = Planner::new(vec![collection(vec![index("a_idx", &[("a", false)])])]);
++    let order = order(&[("a", OrderDirection::Asc)]);
++    let before = crate::planner::index_selection::ordering_pilot::calls();
++    planner.plan_with_index_info(&select(order.clone())).unwrap();
++    let after_root = crate::planner::index_selection::ordering_pilot::calls();
++    assert!(after_root > before);
++    planner.try_select_child_index(
++        None, Some(&order), planner.collection("Items").unwrap(), None, 0,
++    ).unwrap();
++    assert!(crate::planner::index_selection::ordering_pilot::calls() > after_root);
++}
+diff --git a/crates/query/examples/ordering_pilot.rs b/crates/query/examples/ordering_pilot.rs
+new file mode 100644
+index 0000000..fc10caa
+--- /dev/null
++++ b/crates/query/examples/ordering_pilot.rs
+@@ -0,0 +1,41 @@
++//! JSONL bridge to the real query-crate helper; used by the differential corpus.
++//! This is validation I/O, not the native pilot ABI or a benchmark.
++
++use query::mapper::{OrderBy, OrderCondition, OrderDirection};
++use query::planner::index_selection::can_be_ordered_by_index;
++use schema::{IndexDescription, IndexedFieldDescription};
++use serde::Deserialize;
++use std::io::{self, BufRead};
++
++#[derive(Deserialize)]
++struct Case {
++    id: u64,
++    order: Vec<(Vec<String>, bool)>,
++    index: Vec<(String, bool)>,
++}
++
++fn main() -> Result<(), Box<dyn std::error::Error>> {
++    for line in io::stdin().lock().lines() {
++        let case: Case = serde_json::from_str(&line?)?;
++        let order = OrderBy {
++            conditions: case.order.into_iter().map(|(fields, descending)| OrderCondition {
++                fields,
++                direction: if descending { OrderDirection::Desc } else { OrderDirection::Asc },
++            }).collect(),
++        };
++        let index = IndexDescription {
++            id: 1,
++            name: "pilot".to_string(),
++            unique: false,
++            kind: None,
++            auto_generated: false,
++            fields: case.index.into_iter().map(|(name, descending)| IndexedFieldDescription {
++                name,
++                descending,
++            }).collect(),
++        };
++        let actual = can_be_ordered_by_index(&order, &index);
++        println!("{}", serde_json::json!({"id": case.id, "actual": actual}));
++    }
++    Ok(())
++}
+diff --git a/crates/query/examples/ordering_host_allocation.rs b/crates/query/examples/ordering_host_allocation.rs
+new file mode 100644
+index 0000000..e353d86
+--- /dev/null
++++ b/crates/query/examples/ordering_host_allocation.rs
+@@ -0,0 +1,158 @@
++//! Allocation checks for the real public ordering helper. This is not a timing benchmark.
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::hint::black_box;
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
++
++use query::mapper::{OrderBy, OrderCondition, OrderDirection};
++use query::planner::index_selection::can_be_ordered_by_index;
++use schema::IndexDescription;
++use serde::Serialize;
++
++struct CountingAllocator;
++
++#[global_allocator]
++static ALLOCATOR: CountingAllocator = CountingAllocator;
++static ENABLED: AtomicBool = AtomicBool::new(false);
++static ALLOC: AtomicUsize = AtomicUsize::new(0);
++static ALLOC_ZEROED: AtomicUsize = AtomicUsize::new(0);
++static REALLOC: AtomicUsize = AtomicUsize::new(0);
++static DEALLOC: AtomicUsize = AtomicUsize::new(0);
++
++fn count(counter: &AtomicUsize) {
++    if ENABLED.load(Ordering::Relaxed) {
++        counter.fetch_add(1, Ordering::Relaxed);
++    }
++}
++
++unsafe impl GlobalAlloc for CountingAllocator {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        count(&ALLOC);
++        unsafe { System.alloc(layout) }
++    }
++
++    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
++        count(&ALLOC_ZEROED);
++        unsafe { System.alloc_zeroed(layout) }
++    }
++
++    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++        count(&REALLOC);
++        unsafe { System.realloc(ptr, layout, new_size) }
++    }
++
++    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++        count(&DEALLOC);
++        unsafe { System.dealloc(ptr, layout) }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
++struct Counts {
++    alloc: usize,
++    alloc_zeroed: usize,
++    realloc: usize,
++    dealloc: usize,
++}
++
++fn measure<T>(body: impl FnOnce() -> T) -> (T, Counts) {
++    for counter in [&ALLOC, &ALLOC_ZEROED, &REALLOC, &DEALLOC] {
++        counter.store(0, Ordering::Relaxed);
++    }
++    ENABLED.store(true, Ordering::SeqCst);
++    let result = body();
++    ENABLED.store(false, Ordering::SeqCst);
++    let counts = Counts {
++        alloc: ALLOC.load(Ordering::Relaxed),
++        alloc_zeroed: ALLOC_ZEROED.load(Ordering::Relaxed),
++        realloc: REALLOC.load(Ordering::Relaxed),
++        dealloc: DEALLOC.load(Ordering::Relaxed),
++    };
++    (result, counts)
++}
++
++struct Case {
++    name: &'static str,
++    order: OrderBy,
++    index: IndexDescription,
++    expected: (bool, bool),
++}
++
++#[derive(Serialize)]
++struct FirstCall {
++    case: &'static str,
++    actual: (bool, bool),
++    attempts: Counts,
++}
++
++fn case(name: &'static str, fields: &[(&str, OrderDirection)], expected: (bool, bool)) -> Case {
++    Case {
++        name,
++        order: OrderBy {
++            conditions: fields
++                .iter()
++                .map(|(name, direction)| OrderCondition::new(*name, *direction))
++                .collect(),
++        },
++        index: IndexDescription::new("a_b")
++            .with_field("a", false)
++            .with_field("b", true),
++        expected,
++    }
++}
++
++fn evaluate(case: &Case) -> (bool, bool) {
++    black_box(can_be_ordered_by_index(
++        black_box(&case.order),
++        black_box(&case.index),
++    ))
++}
++
++fn main() {
++    use OrderDirection::{Asc, Desc};
++
++    // Complete all input allocation before the very first public helper call.
++    let cases = [
++        case("forward", &[("a", Asc), ("b", Desc)], (true, false)),
++        case("reverse", &[("a", Desc), ("b", Asc)], (true, true)),
++        case("field_mismatch", &[("a", Asc), ("c", Desc)], (false, false)),
++        case("relative_direction_mismatch", &[("a", Asc), ("b", Asc)], (false, false)),
++    ];
++
++    let first_calls: [FirstCall; 4] = std::array::from_fn(|i| {
++        let case = &cases[i];
++        let (actual, attempts) = measure(|| evaluate(case));
++        assert_eq!(actual, case.expected, "{} first result", case.name);
++        assert_eq!(attempts, Counts::default(), "{} first allocation", case.name);
++        FirstCall { case: case.name, actual, attempts }
++    });
++
++    let iterations = 10_000;
++    let ((correct, checksum), attempts) = measure(|| {
++        let mut correct = true;
++        let mut checksum = 0_u64;
++        for _ in 0..iterations {
++            for case in &cases {
++                let actual = evaluate(case);
++                correct &= actual == case.expected;
++                checksum = checksum.wrapping_add((u64::from(actual.0) << 1) | u64::from(actual.1));
++            }
++        }
++        (correct, black_box(checksum))
++    });
++    assert!(correct, "repeated helper results");
++    assert_eq!(attempts, Counts::default(), "repeated helper allocation");
++
++    // Reporting and destruction happen with counting disabled.
++    println!("{}", serde_json::json!({
++        "status": "pass",
++        "counter_scope": "Rust GlobalAlloc method attempts",
++        "first_calls": first_calls,
++        "repeated_window": {
++            "calls": iterations * cases.len(),
++            "correct": correct,
++            "checksum": checksum,
++            "attempts": attempts,
++        },
++    }));
++}

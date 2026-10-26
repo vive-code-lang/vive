@@ -1,0 +1,14 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "generated_module": "MsgBoard310",
+  "substitution": "public helper calls generated::evaluate<DefraHost>; no Rust fallback",
+  "caller_changes": "none; original planner and runner flow restored",
+  "original_string_cases": 251199,
+  "string_edge_cases": 18,
+  "query_tests_passed": 652,
+  "query_tests_failed": 0,
+  "rustc": "1.99.1",
+  "profile": "super-dev correctness build",
+  "allocation": "zero Rust GlobalAlloc attempts on first calls and40000 repeated public calls; receipt in board303 allocation artifacts",
+  "performance": "production release real-planner benchmark pending"
+}
