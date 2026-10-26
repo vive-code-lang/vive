@@ -38,6 +38,8 @@ A separate SQLite study checks a dependency between two native resources. Finish
 
 The two-stream media client holds its writer and packet in one pending value. Lean checks the underlying rule against the Values reference interpreter. Packing two live fields into a separate vacant slot clears both sources and preserves the other slots. Unpacking restores the entire frame and memory. The application binds the actual native writer during receipt. [Record proof](PacketReceipt.lean) · [Two-stream client](../../../ports/ffmpeg/recode/av/README.md)
 
+Ordered vector removal transfers the tail into a local value and exchanges it backward through the suffix. Lean proves that this sequence of reference array operations returns exactly the selected element and preserves the order of every survivor. An invalid index refuses before the tail moves. The theorem holds for any element type, including a record that owns a handle. Its scope is the algorithm over natural indices. Machine control flow, word representation and native field layout have separate checks. [Removal proof](VectorRemove.lean) · [Vector implementation](../../std/owned_vector.vive)
+
 ## Reproduce
 
 Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.
@@ -46,6 +48,7 @@ Run from `core/` with the pinned Lean toolchain. The final command diagnoses the
 lake build Vive vive nativeC
 lake env lean design/protocol-obligations/Custody.lean
 lake env lean design/protocol-obligations/Instances.lean
+lake env lean design/protocol-obligations/VectorRemove.lean
 .lake/build/bin/vive check design/protocol-obligations/client.vive
 ```
 
