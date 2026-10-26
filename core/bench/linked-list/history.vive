@@ -1,0 +1,203 @@
+import ../../std/linked_list.vive
+
+private proc emit in out:mutbytes pos:word value:word ok = err =
+  bytes.write out pos u16le value else invalid
+  add pos pos 2
+  return ok
+invalid:
+  return err
+end
+
+# Return the current item without changing its position.
+private proc current in cur:ListCursor<word> value:word ok = err =
+  locals visit:ListVisit<word> item:word
+  call list_cursor_open<word> cur visit item else ghost
+  set value item
+  call list_visit_close<word> visit item cur else invalid
+  return ok
+ghost:
+  set value 256
+  return ok
+invalid:
+  fault
+end
+
+private proc cursor_op in cur:ListCursor<word> op:word arg:word value:word status:word old:word ok = err =
+  locals visit:ListVisit<word> item:word mode:word
+  lt op 2 -> step next_kind
+next_kind:
+  lt op 4 -> insert test_remove
+test_remove:
+  eq op 4 -> remove edit
+step:
+  call list_cursor_step<word> cur op -> success miss
+insert:
+  sub mode op 2
+  set item value
+  call list_cursor_insert<word> cur item mode -> success refused
+refused:
+  set old item
+  jump miss
+remove:
+  call list_cursor_remove<word> cur item else miss
+  set old item
+  jump success
+edit:
+  call list_cursor_open<word> cur visit item else miss
+  set old item
+  xor item item arg
+  call list_visit_close<word> visit item cur else invalid
+success:
+  set status 1
+  return ok
+miss:
+  set status 0
+  return ok
+invalid:
+  fault
+end
+
+private proc structure_op in list:LinkedList<word> donor:LinkedList<word> op:word arg:word value:word status:word old:word ok = err =
+  locals suffix:LinkedList<word> item:word n:word
+  lt op 8 -> success push
+push:
+  eq op 8 -> push_front choose_back
+choose_back:
+  eq op 9 -> push_back choose_pop
+choose_pop:
+  eq op 10 -> pop_front choose_pop_back
+choose_pop_back:
+  eq op 11 -> pop_back choose_donor
+choose_donor:
+  eq op 12 -> donor_front choose_donor_back
+choose_donor_back:
+  eq op 13 -> donor_back choose_append
+choose_append:
+  eq op 14 -> append choose_split
+choose_split:
+  eq op 15 -> split choose_member
+choose_member:
+  eq op 16 -> member reserve
+push_front:
+  set item value
+  call list_push_front<word> list item -> success held
+push_back:
+  set item value
+  call list_push_back<word> list item -> success held
+pop_front:
+  call list_pop_front<word> list item -> popped miss
+pop_back:
+  call list_pop_back<word> list item -> popped miss
+popped:
+  set old item
+  jump success
+donor_front:
+  set item value
+  call list_push_front<word> donor item -> success held
+donor_back:
+  set item value
+  call list_push_back<word> donor item -> success held
+append:
+  call list_append<word> list donor -> success miss
+split:
+  call list_split_off<word> list arg suffix else miss
+  call list_append<word> donor suffix else invalid_suffix
+  call list_release_empty<word> suffix -> success invalid_suffix
+member:
+  call list_contains<word> list value n else miss
+  set old n
+  jump success
+reserve:
+  call list_reserve<word> list arg -> success miss
+held:
+  set old item
+miss:
+  set status 0
+  return ok
+success:
+  set status 1
+  return ok
+invalid_suffix:
+  fault
+end
+
+private proc snapshot in list:LinkedList<word> out:mutbytes pos:word reverse:word ok = err =
+  locals cur:ListCursor<word> visit:ListVisit<word> n:word item:word
+  call list_len<word> list n else refused
+  call emit out pos n else refused
+  call list_cursor<word> list reverse cur else refused
+next:
+  call list_cursor_open<word> cur visit item else close
+  call emit out pos item else invalid_visit
+  call list_visit_close<word> visit item cur else invalid_visit
+  call list_cursor_step<word> cur reverse -> next close
+close:
+  call list_cursor_close<word> cur list else invalid_cursor
+  return ok
+invalid_visit:
+  fault
+invalid_cursor:
+  fault
+refused:
+  return err
+end
+
+proc list_trace in ops:bytes out:mutbytes result?:word ok = result err =
+  locals list:LinkedList<word> donor:LinkedList<word> cur:ListCursor<word> cap:word i:word size:word pos:word op:word arg:word value:word old:word status:word now:word direction:word
+  set cap 0
+  call list_init<word> list cap else refused
+  call list_init<word> donor cap else clear_list
+  set direction 0
+  call list_cursor<word> list direction cur else clear
+  bytes.len size ops
+  set i 0
+  set pos 0
+again:
+  lt i size else finish
+  bytes.load op ops i else bad
+  add i i 1
+  bytes.load arg ops i else bad
+  add i i 1
+  bytes.load value ops i else bad
+  add i i 1
+  set old 256
+  set status 0
+  lt op 6 -> cursor structural
+cursor:
+  call cursor_op cur op arg value status old else bad
+  jump report
+structural:
+  call list_cursor_close<word> cur list else bad
+  call structure_op list donor op arg value status old else clear
+  select.eq direction op 7 1 0
+  call list_cursor<word> list direction cur else clear
+report:
+  set now 0
+  call current cur now else bad
+  call emit out pos status else bad
+  call emit out pos old else bad
+  call emit out pos now else bad
+  jump again
+finish:
+  call list_cursor_close<word> cur list else bad
+  set direction 0
+  call snapshot list out pos direction else clear
+  call snapshot donor out pos direction else clear
+  set direction 1
+  call snapshot list out pos direction else clear
+  call snapshot donor out pos direction else clear
+  set result pos
+  drop donor
+  drop list
+  return ok
+bad:
+  drop cur
+  drop donor
+  return err
+clear:
+  drop donor
+clear_list:
+  drop list
+refused:
+  return err
+end

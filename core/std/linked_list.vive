@@ -1,0 +1,473 @@
+import storage
+
+# Handles are one plus the element slot. Zero denotes either end. Each
+# allocated slot has two link words, previous then next. A vacant slot uses
+# its next word to chain the free list; live handles never leave the module.
+private record LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word
+
+proc list_init<T> in list?:LinkedList<T> capacity:word ok list capacity err capacity
+  locals entries:slots<T> links:owner words:word first:word last:word top:word free:word
+  le capacity 9223372036854775807 else refused
+  add words capacity capacity
+  owner.new links words else refused
+  slots.init entries capacity else clear
+  set first 0
+  set last 0
+  set top 0
+  set free 0
+  pack list entries links first last top free
+  return ok
+clear:
+  drop links
+refused:
+  return err
+end
+
+proc list_len<T> in list:LinkedList<T> count?:word ok list count err list
+  locals entries:slots<T> links:owner first:word last:word top:word free:word
+  unpack list entries links first last top free
+  slots.len count entries
+  pack list entries links first last top free
+  return ok
+end
+
+proc list_drop<T> in list:LinkedList<T> ok - err -
+  drop list
+  return ok
+end
+
+proc list_release_empty<T> in list:LinkedList<T> ok - err list
+  locals entries:slots<T> links:owner first:word last:word top:word free:word
+  unpack list entries links first last top free
+  slots.release_empty entries else occupied
+  drop links
+  return ok
+occupied:
+  pack list entries links first last top free
+  return err
+end
+
+private proc list_storage<T> in entries:slots<T> links:owner capacity:word ok = err =
+  locals cap:word words:word next:word
+  slots.capacity cap entries
+  le capacity cap -> done grow
+grow:
+  le capacity 9223372036854775807 else refused
+  le cap 4611686018427387903 -> geometric exact
+geometric:
+  add next cap cap
+  select.lt next next 4 4 next
+  select.lt next next capacity capacity next
+  jump allocate
+exact:
+  set next capacity
+allocate:
+  add words next next
+  owner.grow links words else refused
+  slots.reserve entries next else refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc list_reserve<T> in list:LinkedList<T> capacity:word ok = err =
+  locals entries:slots<T> links:owner first:word last:word top:word free:word
+  unpack list entries links first last top free
+  call list_storage<T> entries links capacity else refused
+  pack list entries links first last top free
+  return ok
+refused:
+  pack list entries links first last top free
+  return err
+end
+
+# Join adjacent handles, updating the head or tail when a neighbor is absent.
+private proc list_connect in links:owner first:word last:word left:word right:word ok = err =
+  locals at:word
+  eq left 0 -> head successor
+head:
+  set first right
+  jump other
+successor:
+  sub at left 1
+  shl at at 1
+  add at at 1
+  owner.store links at right else invalid
+other:
+  eq right 0 -> tail predecessor
+tail:
+  set last left
+  return ok
+predecessor:
+  sub at right 1
+  shl at at 1
+  owner.store links at left else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc list_neighbor in links:owner node:word direction:word other:word ok = err =
+  locals at:word
+  sub at node 1
+  shl at at 1
+  add at at direction
+  owner.load other links at else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc list_insert_between<T> in entries:slots<T> links:owner first:word last:word top:word free:word left:word right:word item:T ok entries links first last top free left right err =
+  locals node:word index:word next_free:word direction:word cap:word next:word
+  set next_free 0
+  eq free 0 -> fresh reuse
+fresh:
+  slots.capacity cap entries
+  lt top cap -> create grow
+grow:
+  add next top 1
+  call list_storage<T> entries links next else refused
+create:
+  add node top 1
+  jump attach
+reuse:
+  set node free
+  set direction 1
+  call list_neighbor links node direction next_free else refused
+attach:
+  call list_connect links first last left node else refused
+  call list_connect links first last node right else refused
+  sub index node 1
+  slots.put entries index item else refused
+  select.eq top free 0 node top
+  set free next_free
+  return ok
+refused:
+  return err
+end
+
+private proc list_push_end<T> in list:LinkedList<T> item:T front:word ok list front err =
+  locals entries:slots<T> links:owner first:word last:word top:word free:word left:word right:word
+  unpack list entries links first last top free
+  select.eq left front 0 last 0
+  select.eq right front 0 0 first
+  call list_insert_between<T> entries links first last top free left right item else refused
+  pack list entries links first last top free
+  return ok
+refused:
+  pack list entries links first last top free
+  return err
+end
+
+proc list_push_front<T> in list:LinkedList<T> item:T ok list err =
+  locals front:word
+  set front 1
+  call list_push_end<T> list item front else refused
+  return ok
+refused:
+  return err
+end
+
+proc list_push_back<T> in list:LinkedList<T> item:T ok list err =
+  locals front:word
+  set front 0
+  call list_push_end<T> list item front else refused
+  return ok
+refused:
+  return err
+end
+
+# Extraction transfers the original item. The successor is also returned for
+# a cursor positioned at a removed node.
+private proc list_extract<T> in entries:slots<T> links:owner first:word last:word free:word node:word right:word item?:T ok = item err =
+  locals index:word at:word left:word
+  eq node 0 -> absent choose
+choose:
+  sub index node 1
+  shl at index 1
+  owner.load left links at else absent
+  add at at 1
+  owner.load right links at else absent
+  call list_connect links first last left right else absent
+  owner.store links at free else absent
+  slots.take entries index item else absent
+  set free node
+  return ok
+absent:
+  return err
+end
+
+private proc list_pop_end<T> in list:LinkedList<T> front:word item?:T ok = item err =
+  locals entries:slots<T> links:owner first:word last:word top:word free:word node:word right:word
+  unpack list entries links first last top free
+  select.eq node front 0 last first
+  set right 0
+  call list_extract<T> entries links first last free node right item else absent
+  pack list entries links first last top free
+  return ok
+absent:
+  pack list entries links first last top free
+  return err
+end
+
+proc list_pop_front<T> in list:LinkedList<T> item?:T ok list item err list
+  locals front:word
+  set front 1
+  call list_pop_end<T> list front item else absent
+  return ok
+absent:
+  return err
+end
+
+proc list_pop_back<T> in list:LinkedList<T> item?:T ok list item err list
+  locals front:word
+  set front 0
+  call list_pop_end<T> list front item else absent
+  return ok
+absent:
+  return err
+end
+
+private record ListCursor<T> list:LinkedList<T> node:word
+private record ListVisit<T> list:LinkedList<T> node:word
+
+proc list_cursor<T> in list:LinkedList<T> reverse:word cur?:ListCursor<T> ok reverse cur err list reverse
+  locals entries:slots<T> links:owner first:word last:word top:word free:word node:word
+  unpack list entries links first last top free
+  select.eq node reverse 0 first last
+  pack list entries links first last top free
+  pack cur list node
+  return ok
+end
+
+proc list_cursor_close<T> in cur:ListCursor<T> list?:LinkedList<T> ok list err cur
+  locals node:word
+  unpack cur list node
+  return ok
+end
+
+# Zero marks an exhausted cursor. Stepping again leaves it exhausted.
+proc list_cursor_step<T> in cur:ListCursor<T> reverse:word ok = err =
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word direction:word next:word
+  unpack cur list node
+  unpack list entries links first last top free
+  eq node 0 -> outside step
+step:
+  select.eq direction reverse 0 1 0
+  set next 0
+  call list_neighbor links node direction next else outside
+  set node next
+  eq node 0 -> outside positioned
+positioned:
+  pack list entries links first last top free
+  pack cur list node
+  return ok
+outside:
+  pack list entries links first last top free
+  pack cur list node
+  return err
+end
+
+# At an exhausted cursor, inserting before appends and inserting after
+# prepends. At a live node the cursor stays on its original element.
+proc list_cursor_insert<T> in cur:ListCursor<T> item:T before:word ok cur before err =
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word left:word right:word direction:word
+  unpack cur list node
+  unpack list entries links first last top free
+  eq node 0 -> endpoint adjacent
+endpoint:
+  select.eq left before 0 0 last
+  select.eq right before 0 first 0
+  jump attach
+adjacent:
+  eq before 0 -> after prior
+after:
+  set left node
+  set right 0
+  set direction 1
+  call list_neighbor links node direction right else refused
+  jump attach
+prior:
+  set right node
+  set left 0
+  set direction 0
+  call list_neighbor links node direction left else refused
+attach:
+  call list_insert_between<T> entries links first last top free left right item else refused
+  pack list entries links first last top free
+  pack cur list node
+  return ok
+refused:
+  pack list entries links first last top free
+  pack cur list node
+  return err
+end
+
+proc list_cursor_remove<T> in cur:ListCursor<T> item?:T ok cur item err cur
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word right:word
+  unpack cur list node
+  unpack list entries links first last top free
+  set right 0
+  call list_extract<T> entries links first last free node right item else absent
+  pack list entries links first last top free
+  pack cur list right
+  return ok
+absent:
+  pack list entries links first last top free
+  pack cur list node
+  return err
+end
+
+# A visit owns the list while the element is in the caller's hands.
+proc list_cursor_open<T> in cur:ListCursor<T> visit?:ListVisit<T> item?:T ok visit item err cur
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word index:word
+  unpack cur list node
+  unpack list entries links first last top free
+  eq node 0 -> absent take
+take:
+  sub index node 1
+  slots.take entries index item else absent
+  pack list entries links first last top free
+  pack visit list node
+  return ok
+absent:
+  pack list entries links first last top free
+  pack cur list node
+  return err
+end
+
+proc list_visit_close<T> in visit:ListVisit<T> item:T cur?:ListCursor<T> ok cur err visit item
+  locals list:LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word node:word index:word
+  unpack visit list node
+  unpack list entries links first last top free
+  sub index node 1
+  slots.put entries index item else retained
+  pack list entries links first last top free
+  pack cur list node
+  return ok
+retained:
+  pack list entries links first last top free
+  pack visit list node
+  return err
+end
+
+private proc list_swap<T> in a:LinkedList<T> b:LinkedList<T> ok = err =
+  locals tmp:LinkedList<T>
+  move a tmp
+  move b a
+  move tmp b
+  return ok
+end
+
+# The destination has already reserved all required slots. If insertion
+# refuses, the just-vacated source slot can always accept its item back.
+private proc list_transfer_one<T> in src:LinkedList<T> dst:LinkedList<T> reverse:word ok = err =
+  locals item:T
+  eq reverse 0 -> front back
+front:
+  call list_pop_front<T> src item else absent
+  call list_push_back<T> dst item -> done restore_front
+restore_front:
+  call list_push_front<T> src item -> absent restore_front
+back:
+  call list_pop_back<T> src item else absent
+  call list_push_front<T> dst item -> done restore_back
+restore_back:
+  call list_push_back<T> src item -> absent restore_back
+done:
+  return ok
+absent:
+  return err
+end
+
+# Transfer the complete donor in order. An empty receiver exchanges arena
+# owners directly. Otherwise reserve before moving the first element.
+proc list_append<T> in list:LinkedList<T> donor:LinkedList<T> ok = err =
+  locals n:word m:word cap:word forward:word
+  call list_len<T> donor m else refused
+  eq m 0 -> done receiver
+receiver:
+  call list_len<T> list n else refused
+  eq n 0 -> swap reserve
+swap:
+  call list_swap<T> list donor else refused
+  return ok
+reserve:
+  add cap m n
+  le m cap else refused
+  call list_reserve<T> list cap else refused
+  set forward 0
+again:
+  eq m 0 -> done one
+one:
+  call list_transfer_one<T> donor list forward else refused
+  sub m m 1
+  jump again
+done:
+  return ok
+refused:
+  return err
+end
+
+proc list_split_off<T> in list:LinkedList<T> at:word suffix?:LinkedList<T> ok = suffix err =
+  locals n:word count:word cap:word reverse:word
+  call list_len<T> list n else refused
+  le at n else refused
+  sub count n at
+  select.eq cap at 0 0 count
+  call list_init<T> suffix cap else refused
+  eq at 0 -> swap start
+swap:
+  call list_swap<T> list suffix -> done restore
+start:
+  set reverse 1
+again:
+  eq count 0 -> done one
+one:
+  call list_transfer_one<T> list suffix reverse else restore
+  sub count count 1
+  jump again
+done:
+  return ok
+restore:
+  call list_append<T> list suffix else restore
+  call list_release_empty<T> suffix else restore
+refused:
+  return err
+end
+
+proc list_contains<K:key> in list:LinkedList<K> query:K found?:word ok = found err =
+  locals entries:slots<K> links:owner first:word last:word top:word free:word needle:ref<K> candidate:ref<K> node:word index:word order:word direction:word next:word
+  unpack list entries links first last top free
+  ref.local needle query
+  set node first
+  set direction 1
+  set next 0
+again:
+  eq node 0 -> missing compare
+compare:
+  sub index node 1
+  slots.borrow candidate entries index else invalid
+  ref.cmp order candidate needle
+  drop candidate
+  eq order 1 -> match step
+step:
+  call list_neighbor links node direction next else invalid
+  set node next
+  jump again
+match:
+  set found 1
+  jump done
+missing:
+  set found 0
+done:
+  drop needle
+  pack list entries links first last top free
+  return ok
+invalid:
+  drop needle
+  pack list entries links first last top free
+  return err
+end
