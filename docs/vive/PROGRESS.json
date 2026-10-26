@@ -32,6 +32,13 @@
   "production_compiler": "Research frontend 0.2 implements monomorphic domain inference and checked native/Wasm lowering; no production compiler",
   "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
   "prototypes": {
+    "rust_module_probe": {
+      "implementation": "core/bench/defradb-ordering/RustProbe.lean",
+      "scope": "Experimental structured Rust rendering of checked scalar/read-only Core leaves; not a proved host-borrow correspondence or production backend.",
+      "checks": "251199 compact ordering cases; nested loops, empty/truncated slices, wrapping arithmetic, and rejection of owner writes passed.",
+      "measurements": "core/bench/defradb-ordering/results/rust-module-macos.json: 504 unpinned prepared-input samples. Generated code remains slower than compact Rust on forward cases.",
+      "remaining": "Direct typed access to original Rust host data, first-call overhead removal, pinned Linux comparison and Rust parity remain in progress."
+    },
     "word_collections": "Checked Core libraries: word vector, ring deque, hash map and set. Their storage, public word fields, construction states and private helpers are declared in Vive. Named frames erase to checked slots. Source conformance, model traces and native timings are in core/bench/collections/.",
     "source_frames": {
       "scope": "Core source-file visibility and nominal slot routing; no runtime tags or new collection primitives. Raw machine IR remains outside the source privacy boundary.",
