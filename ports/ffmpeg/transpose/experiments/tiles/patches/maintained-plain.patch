@@ -1,0 +1,38 @@
+--- maintained-write.vive
++++ maintained-plain.vive
+@@ -182,7 +182,7 @@
+ end
+ 
+ private proc write_rgb4 in dst:mutbytes at:word step:word a:word b:word c:word d:word ok = err =
+-  locals lo:word hi:word bits:word
++  locals lo:word hi:word tail:word bits:word
+   shl lo b 24
+   xor lo lo a
+   shl bits c 48
+@@ -190,8 +190,9 @@
+   shr hi c 16
+   shl bits d 8
+   xor hi hi bits
+-  bytes.write dst 0 u64le lo ?
+-  bytes.write dst 8 u32le hi ?
++  bytes.write dst at u64le lo ?
++  add tail at 8
++  bytes.write dst tail u32le hi ?
+   add at at step
+   return ok
+ end
+@@ -255,10 +256,10 @@
+   call read_rgb4 src s srcStep p10 p11 p12 p13 ?
+   call read_rgb4 src s srcStep p20 p21 p22 p23 ?
+   call read_rgb4 src s srcStep p30 p31 p32 p33 ?
+-  call write_rgb4 dst[d,12] d step p00 p10 p20 p30 ?
+-  call write_rgb4 dst[d,12] d step p01 p11 p21 p31 ?
+-  call write_rgb4 dst[d,12] d step p02 p12 p22 p32 ?
+-  call write_rgb4 dst[d,12] d step p03 p13 p23 p33 ?
++  call write_rgb4 dst d step p00 p10 p20 p30 ?
++  call write_rgb4 dst d step p01 p11 p21 p31 ?
++  call write_rgb4 dst d step p02 p12 p22 p32 ?
++  call write_rgb4 dst d step p03 p13 p23 p33 ?
+   return ok
+ end
+ 

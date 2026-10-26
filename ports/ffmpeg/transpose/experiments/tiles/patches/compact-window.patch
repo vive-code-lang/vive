@@ -1,0 +1,25 @@
+--- compact-strip.vive
++++ compact-window.vive
+@@ -369,20 +369,8 @@
+   call transpose_pair r2 r3 shift mask ?
+   call transpose_pair r4 r5 shift mask ?
+   call transpose_pair r6 r7 shift mask ?
+-  bytes.write dst d u64le r0 ?
+-  add p d 8
+-  bytes.write dst p u64le r2 ?
+-  add p d 16
+-  bytes.write dst p u64le r4 ?
+-  add p d 24
+-  bytes.write dst p u64le r6 ?
+-  bytes.write dst next u64le r1 ?
+-  add p next 8
+-  bytes.write dst p u64le r3 ?
+-  add p next 16
+-  bytes.write dst p u64le r5 ?
+-  add p next 24
+-  bytes.write dst p u64le r7 ?
++  call store_rgba4 dst[d,32] r0 r2 r4 r6 ?
++  call store_rgba4 dst[next,32] r1 r3 r5 r7 ?
+   return ok
+ end
+ 

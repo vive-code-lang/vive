@@ -1,0 +1,31 @@
+--- maintained-plain.vive
++++ maintained-read.vive
+@@ -165,10 +165,9 @@
+ # Four RGB24 pixels occupy twelve bytes. Pixel c crosses the boundary between
+ # the eight-byte and four-byte loads. The inverse split writes one complete row.
+ private proc read_rgb4 in src:bytes at:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
+-  locals lo:word hi:word tail:word bits:word
+-  bytes.read lo src at u64le ?
+-  add tail at 8
+-  bytes.read hi src tail u32le ?
++  locals lo:word hi:word bits:word
++  bytes.read lo src 0 u64le ?
++  bytes.read hi src 8 u32le ?
+   and a lo 0xffffff
+   shr b lo 24
+   and b b 0xffffff
+@@ -252,10 +251,10 @@
+   locals s:word d:word step:word last:word
+   set last 3
+   call tile_origin s0 d0 colStep dstStep last s d step ?
+-  call read_rgb4 src s srcStep p00 p01 p02 p03 ?
+-  call read_rgb4 src s srcStep p10 p11 p12 p13 ?
+-  call read_rgb4 src s srcStep p20 p21 p22 p23 ?
+-  call read_rgb4 src s srcStep p30 p31 p32 p33 ?
++  call read_rgb4 src[s,12] s srcStep p00 p01 p02 p03 ?
++  call read_rgb4 src[s,12] s srcStep p10 p11 p12 p13 ?
++  call read_rgb4 src[s,12] s srcStep p20 p21 p22 p23 ?
++  call read_rgb4 src[s,12] s srcStep p30 p31 p32 p33 ?
+   call write_rgb4 dst d step p00 p10 p20 p30 ?
+   call write_rgb4 dst d step p01 p11 p21 p31 ?
+   call write_rgb4 dst d step p02 p12 p22 p32 ?

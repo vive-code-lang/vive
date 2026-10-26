@@ -1,0 +1,541 @@
+{
+  "ffmpeg_pin": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "original_packed_cohort": "1479d442/base 536fbd29",
+  "compiler": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "versions": {
+    "stock": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=cc"
+    ],
+    "vive": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=cc --enable-libvive-transpose --extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose --extra-ldflags=-L$CHECKED_LINK"
+    ]
+  },
+  "added_candidate_options": [
+    "--enable-libvive-transpose",
+    "--extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose",
+    "--extra-ldflags=-L$CHECKED_LINK"
+  ],
+  "native": {
+    "packed": {
+      "export": [
+        "$NATIVE_C",
+        "export",
+        "$RESIDUAL_PREPARED/packed.vive",
+        "transpose_slice",
+        "vive_transpose_slice"
+      ],
+      "cc": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-I",
+        "$RUNTIME",
+        "-c",
+        "$RESIDUAL_PREPARED/packed.c",
+        "-o",
+        "$RESIDUAL_PREPARED/packed.o"
+      ]
+    },
+    "compact": {
+      "export": [
+        "$NATIVE_C",
+        "export",
+        "$RESIDUAL_PREPARED/compact.vive",
+        "transpose_slice",
+        "vive_transpose_slice"
+      ],
+      "cc": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-I",
+        "$RUNTIME",
+        "-c",
+        "$RESIDUAL_PREPARED/compact.c",
+        "-o",
+        "$RESIDUAL_PREPARED/compact.o"
+      ]
+    },
+    "compact-macro": {
+      "export": [
+        "$NATIVE_C",
+        "export",
+        "$RESIDUAL_PREPARED/compact-macro.vive",
+        "transpose_slice",
+        "vive_transpose_slice"
+      ],
+      "cc": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-I",
+        "$RUNTIME",
+        "-c",
+        "$RESIDUAL_PREPARED/compact-macro.c",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-macro.o"
+      ]
+    },
+    "compact-strip": {
+      "export": [
+        "$NATIVE_C",
+        "export",
+        "$RESIDUAL_PREPARED/compact-strip.vive",
+        "transpose_slice",
+        "vive_transpose_slice"
+      ],
+      "cc": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-I",
+        "$RUNTIME",
+        "-c",
+        "$RESIDUAL_PREPARED/compact-strip.c",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-strip.o"
+      ]
+    },
+    "compact-window": {
+      "export": [
+        "$NATIVE_C",
+        "export",
+        "$RESIDUAL_PREPARED/compact-window.vive",
+        "transpose_slice",
+        "vive_transpose_slice"
+      ],
+      "cc": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-fPIC",
+        "-I",
+        "$RUNTIME",
+        "-c",
+        "$RESIDUAL_PREPARED/compact-window.c",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-window.o"
+      ]
+    }
+  },
+  "links": {
+    "stock": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/stock-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/stock.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$STOCK_BUILD",
+        "-I",
+        "$STOCK_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$STOCK_BUILD",
+      "registered_object": "$STOCK_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [],
+      "provider": null,
+      "link_map_excerpt": [
+        "[ 25] libavfilter/libavfilter.a(vf_transpose.o)"
+      ]
+    },
+    "packed": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-L$CHECKED_LINK",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/packed-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/packed.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$CANDIDATE_BUILD",
+        "-I",
+        "$CANDIDATE_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "$RESIDUAL_PREPARED/packed.o",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lvive_transpose",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$CANDIDATE_BUILD",
+      "registered_object": "$CANDIDATE_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [
+        "_vive_transpose_slice"
+      ],
+      "provider": "$RESIDUAL_PREPARED/packed.o",
+      "link_map_excerpt": [
+        "[  2] $RESIDUAL_PREPARED/packed.o",
+        "[ 26] libavfilter/libavfilter.a(vf_transpose.o)",
+        "0x100001380\t0x0000013C\t[  2] _vive_transpose_slice"
+      ]
+    },
+    "compact": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-L$CHECKED_LINK",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/compact.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$CANDIDATE_BUILD",
+        "-I",
+        "$CANDIDATE_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "$RESIDUAL_PREPARED/compact.o",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lvive_transpose",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$CANDIDATE_BUILD",
+      "registered_object": "$CANDIDATE_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [
+        "_vive_transpose_slice"
+      ],
+      "provider": "$RESIDUAL_PREPARED/compact.o",
+      "link_map_excerpt": [
+        "[  2] $RESIDUAL_PREPARED/compact.o",
+        "[ 26] libavfilter/libavfilter.a(vf_transpose.o)",
+        "0x100001380\t0x0000013C\t[  2] _vive_transpose_slice"
+      ]
+    },
+    "compact-macro": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-L$CHECKED_LINK",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-macro-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/compact-macro.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$CANDIDATE_BUILD",
+        "-I",
+        "$CANDIDATE_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "$RESIDUAL_PREPARED/compact-macro.o",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lvive_transpose",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$CANDIDATE_BUILD",
+      "registered_object": "$CANDIDATE_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [
+        "_vive_transpose_slice"
+      ],
+      "provider": "$RESIDUAL_PREPARED/compact-macro.o",
+      "link_map_excerpt": [
+        "[  2] $RESIDUAL_PREPARED/compact-macro.o",
+        "[ 26] libavfilter/libavfilter.a(vf_transpose.o)",
+        "0x100001380\t0x0000013C\t[  2] _vive_transpose_slice"
+      ]
+    },
+    "compact-strip": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-L$CHECKED_LINK",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-strip-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/compact-strip.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$CANDIDATE_BUILD",
+        "-I",
+        "$CANDIDATE_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "$RESIDUAL_PREPARED/compact-strip.o",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lvive_transpose",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$CANDIDATE_BUILD",
+      "registered_object": "$CANDIDATE_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [
+        "_vive_transpose_slice"
+      ],
+      "provider": "$RESIDUAL_PREPARED/compact-strip.o",
+      "link_map_excerpt": [
+        "[  2] $RESIDUAL_PREPARED/compact-strip.o",
+        "[ 26] libavfilter/libavfilter.a(vf_transpose.o)",
+        "0x100001380\t0x0000013C\t[  2] _vive_transpose_slice"
+      ]
+    },
+    "compact-window": {
+      "argv": [
+        "cc",
+        "-Llibavcodec",
+        "-Llibavdevice",
+        "-Llibavfilter",
+        "-Llibavformat",
+        "-Llibavutil",
+        "-Llibswscale",
+        "-Llibswresample",
+        "-L$CHECKED_LINK",
+        "-Wl,-dynamic,-search_paths_first",
+        "-Wl,-no_warn_duplicate_libraries",
+        "-Qunused-arguments",
+        "-o",
+        "$RESIDUAL_PREPARED/compact-window-graph",
+        "-Wl,-map,$RESIDUAL_PREPARED/compact-window.link-map",
+        "-std=c11",
+        "-O3",
+        "-I",
+        "$CANDIDATE_BUILD",
+        "-I",
+        "$CANDIDATE_SRC",
+        "$RESIDUAL_PREPARED/bench.c",
+        "$RESIDUAL_PREPARED/compact-window.o",
+        "-lavdevice",
+        "-lavfilter",
+        "-lavformat",
+        "-lavcodec",
+        "-lswresample",
+        "-lswscale",
+        "-lavutil",
+        "-lm",
+        "-pthread",
+        "-lvive_transpose",
+        "-lm",
+        "-lm",
+        "-pthread",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-lm",
+        "-framework",
+        "CoreFoundation",
+        "-framework",
+        "CoreVideo",
+        "-framework",
+        "CoreMedia",
+        "-pthread"
+      ],
+      "working_directory": "$CANDIDATE_BUILD",
+      "registered_object": "$CANDIDATE_BUILD/libavfilter/vf_transpose.o",
+      "registered_imports": [
+        "_vive_transpose_slice"
+      ],
+      "provider": "$RESIDUAL_PREPARED/compact-window.o",
+      "link_map_excerpt": [
+        "[  2] $RESIDUAL_PREPARED/compact-window.o",
+        "[ 26] libavfilter/libavfilter.a(vf_transpose.o)",
+        "0x100001380\t0x0000013C\t[  2] _vive_transpose_slice"
+      ]
+    }
+  },
+  "capture_provenance": "Original native export, compile, client linker arguments and provider map lines. Only absolute path roots were normalized.",
+  "invocations": [
+    {
+      "cwd": "$VIVE_ROOT",
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/transpose/source-trials/residual.py"
+      ],
+      "env": {
+        "OAIPKG_DISABLE_META_MISSING": "1"
+      }
+    },
+    {
+      "cwd": "$VIVE_ROOT",
+      "env": {
+        "OAIPKG_DISABLE_META_MISSING": "1"
+      },
+      "argv": [
+        "python3",
+        ".research-cache/ffmpeg/transpose/source-trials/residual.py",
+        "--measure"
+      ]
+    }
+  ],
+  "timed_clients": "The measured invocation repeated admission and then ran the same already qualified executable files.",
+  "post_run_source_lineage_correction": {
+    "captured_original_packed_cohort_label": "1479d442/base 536fbd29",
+    "clarification": "1479d442 is the published original two-arm stock/baseline timing record. The exact packed source and four-arm dispatch cohort were subsequently published at 7caa2bb5. The residual packed client used the byte-identical packed source, emitted C and object from the four-arm trial. The original captured field is retained in provenance.json.",
+    "published_two_arm_timing": "1479d4427b77683cd5806a15a91fbd9d197292d5",
+    "registered_filter_and_baseline": "536fbd2974fa9a665ce9719927873809a018ca87",
+    "source_of_frozen_packed_unit_and_four_arm_timing": "7caa2bb5b22d988091ae6a1234f7f43556baf35a"
+  },
+  "path_roots": {
+    "$RESIDUAL_PREPARED": "original output that contained the residual executables reused by the exact repeat",
+    "$MAINTAINED_PREPARED": "original maintained-cohort output containing its native objects and executables",
+    "$STOCK_BUILD": "pinned unmodified FFmpeg build",
+    "$CANDIDATE_BUILD": "matched FFmpeg with the registered Vive adapter",
+    "$STOCK_SRC": "complete pinned upstream FFmpeg source",
+    "$CANDIDATE_SRC": "same FFmpeg with the frozen adapter patch",
+    "$CHECKED_LINK": "published baseline archive emitted by the builder",
+    "$NATIVE_C": "pinned nativeC executable",
+    "$RUNTIME": "pinned core/runtime headers",
+    "$TRIALS": "original ignored experiment work directory",
+    "$VIVE_ROOT": "Vive repository root"
+  }
+}
