@@ -1,0 +1,279 @@
+{
+  "platform": "macOS arm64",
+  "c_compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+  "core_nativeC": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "reference": {
+    "FFmpeg": "n8.1.1",
+    "git": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  },
+  "source": "Candidate ports/ffmpeg/opus and ports/ffmpeg/matroska over signed-padding commit 652ff164fa1b8dcf6c7fbb22f6f72c20d13448a8. Root build.py exported mkv_track_timing and opus_packet. The final ordinary and sanitizer CLI used the shared opus_prefix and strict opus_packet.",
+  "builds": [
+    "ports/ffmpeg/build.py genuine standalone ordinary CLI and matroska/build.py standalone packet probe",
+    "same two builds with --sanitize, ASan + UBSan with recovery disabled"
+  ],
+  "counts": {
+    "files": 10,
+    "packets": 374,
+    "packet_payload_bytes": 42824,
+    "decoded_f32le_bytes": 1334464,
+    "real_matroska_ogg_pairs": 4,
+    "malformed_files": 11,
+    "legacy_signed_padding_cases": 14,
+    "legacy_padding_refusals": 3
+  },
+  "oracle": "Real FFmpeg libavformat supplied packet fields/skip/preroll. Separate packet-only libavcodec client was passed checked initialization + individual units and trims, compared byte-for-byte with full stock media decode. Actual Ogg pages provided granules, counted independently of Matroska ticks. No FFmpeg library linked into the qualified standalone client.",
+  "calls": {
+    "ordinary_held_producer": {
+      "input_prefix_bytes": 806,
+      "output_read_before_eof": 241,
+      "output_bytes": 12291,
+      "first_read_latency_us": 63
+    },
+    "sanitized_held_producer": {
+      "input_prefix_bytes": 806,
+      "output_read_before_eof": 241,
+      "output_bytes": 12291,
+      "first_read_latency_us": 312
+    },
+    "late_malformed_lace_prefix_bytes": 241
+  },
+  "cases": {
+    "mono-short": {
+      "packets": 2,
+      "payload_bytes": 242,
+      "decoded_bytes": 4004,
+      "channels": 1,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        3840
+      ],
+      "first_pts": -3,
+      "last_pts": 18,
+      "coded_duration_samples": 1920,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 799,
+      "ogg_pages": 3,
+      "ogg_end_granule": 1121,
+      "decoded_samples_per_channel": 1001
+    },
+    "stereo-standard": {
+      "packets": 51,
+      "payload_bytes": 12291,
+      "decoded_bytes": 384136,
+      "channels": 2,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        3840
+      ],
+      "first_pts": -3,
+      "last_pts": 998,
+      "coded_duration_samples": 48960,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 823,
+      "ogg_pages": 4,
+      "ogg_end_granule": 48137,
+      "decoded_samples_per_channel": 48017
+    },
+    "mono-short-packets": {
+      "packets": 102,
+      "payload_bytes": 1632,
+      "decoded_bytes": 48068,
+      "channels": 1,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        3840
+      ],
+      "first_pts": -3,
+      "last_pts": 250,
+      "coded_duration_samples": 12240,
+      "packet_sample_sizes": [
+        120
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 103,
+      "ogg_pages": 3,
+      "ogg_end_granule": 12137,
+      "decoded_samples_per_channel": 12017
+    },
+    "stereo-ten-ms": {
+      "packets": 201,
+      "payload_bytes": 24321,
+      "decoded_bytes": 768104,
+      "channels": 2,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        3840
+      ],
+      "first_pts": -3,
+      "last_pts": 1998,
+      "coded_duration_samples": 96480,
+      "packet_sample_sizes": [
+        480
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 347,
+      "ogg_pages": 5,
+      "ogg_end_granule": 96133,
+      "decoded_samples_per_channel": 96013
+    },
+    "xiph-tail": {
+      "packets": 4,
+      "payload_bytes": 964,
+      "decoded_bytes": 28608,
+      "channels": 2,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        500000,
+        24
+      ],
+      "first_pts": -3,
+      "last_pts": 57,
+      "coded_duration_samples": 3840,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 144
+    },
+    "fixed-head": {
+      "packets": 4,
+      "payload_bytes": 964,
+      "decoded_bytes": 28608,
+      "channels": 2,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        500000,
+        24
+      ],
+      "first_pts": -3,
+      "last_pts": 57,
+      "coded_duration_samples": 3840,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 264,
+      "trailing_trim": 0
+    },
+    "ebml-half-sample": {
+      "packets": 4,
+      "payload_bytes": 964,
+      "decoded_bytes": 29736,
+      "channels": 2,
+      "head_input_rate": 48000,
+      "gain_q8": 0,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        500000,
+        24
+      ],
+      "first_pts": -3,
+      "last_pts": 57,
+      "coded_duration_samples": 3840,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 3
+    },
+    "input-rate-gain": {
+      "packets": 2,
+      "payload_bytes": 482,
+      "decoded_bytes": 14400,
+      "channels": 2,
+      "head_input_rate": 24000,
+      "gain_q8": -512,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        1920
+      ],
+      "first_pts": -3,
+      "last_pts": 17,
+      "coded_duration_samples": 1920,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 0
+    },
+    "output-rate": {
+      "packets": 2,
+      "payload_bytes": 482,
+      "decoded_bytes": 14400,
+      "channels": 2,
+      "head_input_rate": 24000,
+      "gain_q8": -512,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        80000000,
+        3840
+      ],
+      "first_pts": -3,
+      "last_pts": 17,
+      "coded_duration_samples": 1920,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 0
+    },
+    "no-seek-preroll": {
+      "packets": 2,
+      "payload_bytes": 482,
+      "decoded_bytes": 14400,
+      "channels": 2,
+      "head_input_rate": 24000,
+      "gain_q8": -512,
+      "codec_delay_ns": 2500000,
+      "seek_preroll_ns_samples": [
+        0,
+        0
+      ],
+      "first_pts": -3,
+      "last_pts": 17,
+      "coded_duration_samples": 1920,
+      "packet_sample_sizes": [
+        960
+      ],
+      "leading_trim": 120,
+      "trailing_trim": 0
+    }
+  },
+  "refusals": [
+    "version",
+    "channel-count",
+    "layout",
+    "mapping-family",
+    "signature",
+    "head-rate",
+    "missing-delay",
+    "mismatched-delay",
+    "nonzero-track-offset",
+    "preroll-sample-overflow",
+    "late-invalid-packet"
+  ],
+  "shared_grammar": "../opus/results.json",
+  "limits": "Version 1 channel mapping family zero. This reader supplies compressed packets and their timing. It does not decode Opus waveforms, seek, or write Ogg. Each raw data mux output omits OpusHead and all packet delimiters. SeekPreRoll is reported metadata. Other channel families and the legacy experimental Matroska CodecID are outside this profile."
+}

@@ -9,7 +9,7 @@ CORE = HERE.parents[2] / "core"
 EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy", "mkv_data_copy",
            "mkv_head_need", "mkv_open_prefix", "mkv_block", "mkv_pick", "mkv_stream_plan",
            "mkv_stream_time", "mkv_stream_end", "mkv_m4v_views", "mkv_data_views",
-           "mkv_track_delay", "mkv_laced_frames", "mkv_packet_detail", "mkv_block_detail", "mkv_lace_trim")
+           "mkv_track_delay", "mkv_track_timing", "opus_packet", "mkv_laced_frames", "mkv_packet_detail", "mkv_block_detail", "mkv_lace_trim")
 
 
 def build(out, native_c, runtime, sanitize=False):

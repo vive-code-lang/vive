@@ -25,7 +25,7 @@ def run_probe(app, path, via_pipe=False, all_tracks=False):
     result = good([app, *options, "-" if via_pipe else path], data=path.read_bytes() if via_pipe else None)
     rows = [line.split() for line in result.stdout.decode().splitlines()]
     return {name: [list(map(int, row[1:])) for row in rows if row[0] == name]
-            for name in ("header", "selected", "track", "packet", "delay", "skip", "trim")}
+            for name in ("header", "selected", "track", "packet", "delay", "skip", "trim", "preroll", "coded")}
 
 
 def compare(app, ffmpeg, path, decode=True):
@@ -42,7 +42,7 @@ def compare(app, ffmpeg, path, decode=True):
     video, audio = out["selected"][0]
     for row, stream in zip(out["track"], ref["streams"]):
         _, _, kind, a, b, raw_at, raw_size, _, _, codec, bits, extra, size = row
-        same("codec", ("mpeg4","pcm_s16le","h264","flac","ffv1","aac")[codec-1],stream["codec_name"])
+        same("codec", ("mpeg4","pcm_s16le","h264","flac","ffv1","aac","opus")[codec-1],stream["codec_name"])
         same("time base", Fraction(scale, 1000000000), Fraction(stream["time_base"]))
         fields = ("width", "height") if kind == 1 else ("sample_rate", "channels")
         same("track parameters", [a,b], [int(stream[k]) for k in fields])

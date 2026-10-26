@@ -1,4 +1,5 @@
 import aac_ffv1.vive
+import ../opus/packet.vive
 
 # The Matroska CodecID names the compressed data; TrackType alone cannot say
 # whether audio is PCM or whether video is an MPEG-4 Part 2 access unit.
@@ -42,7 +43,7 @@ aac:
   set codec 6
   return ok
 other_audio:
-  eq len 6 -> flac pcm
+  eq len 6 -> six pcm
 pcm:
   eq len 13 ?
   bytes.read first src start u64be ?
@@ -52,13 +53,38 @@ pcm:
   eq last 0x2f494e542f4c4954 ?
   set codec 2
   return ok
-flac:
+six:
   bytes.read first src start u32be ?
-  eq first 0x415f464c ?
   add at start 4
   bytes.read last src at u16be ?
+  eq first 0x415f464c -> flac opus
+opus:
+  eq first 0x415f4f50 ?
+  eq last 0x5553 ?
+  set codec 7
+  return ok
+flac:
   eq last 0x4143 ?
   set codec 4
+  return ok
+end
+
+# The A_OPUS track identifies the same channels and input rate as OpusHead.
+# Its required CodecDelay represents pre-skip at 48 kHz to the nearest ns.
+proc mkv_opus_private in src:bytes at:word size:word rate:word channels:word track:word end:word delay:word ok = err =
+  locals ch:word skip:word inputRate:word gain:word id:word a:word b:word ticks:word remainder:word
+  call opus_head src at size ch skip inputRate gain ?
+  eq ch channels ?
+  eq inputRate rate ?
+  set id 0x56aa
+  set a 0
+  set b 0
+  call ebml_find src track end id a b ?
+  lt 0 a ?
+  mul ticks skip 1000000000
+  add ticks ticks 24000
+  divmod ticks remainder ticks 48000 ?
+  eq ticks delay ?
   return ok
 end
 

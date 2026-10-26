@@ -35,13 +35,13 @@ def make(stock, work, media):
     return cases
 
 
-def build_oracle(stock, work):
-    exe = (work/"decode-only-packets").resolve()
+def build_oracle(stock, work, *, source=HERE/"codec_oracle.c", name="decode-only-packets"):
+    exe = (work/name).resolve()
     link = client_link(stock.resolve())
     link[0] = os.environ.get("CC","cc")
     i = link.index("ffprobe_g")
     link[i:i+1] = [str(exe),"-std=c11","-O2","-I",str(stock.resolve()),
-                   "-I",str((stock/"src").resolve()),str(HERE/"codec_oracle.c")]
+                   "-I",str((stock/"src").resolve()),str(source)]
     subprocess.run(link,cwd=stock,check=True)
     return exe
 

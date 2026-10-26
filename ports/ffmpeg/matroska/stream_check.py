@@ -22,7 +22,7 @@ def rows(app, path, *, stream, all_tracks):
     out=good([app,*flags,"-" if stream else path],data=path.read_bytes() if stream else None).stdout
     lines=[line.split() for line in out.splitlines()]
     return {key:[list(map(int,ln[1:])) for ln in lines if ln[0]==key.encode()]
-            for key in ("header","selected","track","packet","delay","skip","trim")}
+            for key in ("header","selected","track","packet","delay","skip","trim","preroll","coded")}
 
 
 def compare(ffmpeg, probe_app, client, path):
