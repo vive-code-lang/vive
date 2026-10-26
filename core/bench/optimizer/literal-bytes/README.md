@@ -1,5 +1,7 @@
 # Fixed-offset byte fields
 
+[Measured WAV, PNG and MD5 results](RESULTS.md)
+
 Ordinary `bytes.read` and `bytes.write` compute the required byte length at compile time when the source offset is a literal. The calculation uses natural numbers. A representable endpoint becomes one comparison against the view length. An endpoint above the largest host length takes the instruction’s existing failure edge. A store still checks that its value fits the chosen layout before writing any bytes. Variable offsets retain the checked subtraction.
 
 When a procedure begins by reading fixed fields from the same byte formal, the compiler can test the largest required length once at entry. It follows up to 24 consecutive instructions. Each read must write a local word. An intervening comparison may test the last word read against a literal in either argument order. Every failure must go directly to the same ordinary refusal. The compiler keeps the original instructions at their labels, so branches into the body still execute their original checks.

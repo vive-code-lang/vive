@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.6 / contract 5.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fc13a806f2e139e56b1dc24483f4a70fee47eedb`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.6 / contract 5.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fc5d5d5307b5efda65744ae73528238c06740a34`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -458,6 +458,10 @@ For accepted common programs, represented entry states, a valid initial world an
 
 The native C path can simplify constants, promote scalar frames and use admitted reachability, bounds, owner-access, descriptor, forwarding and saved-word analyses. Native lowering/export admission must agree on the final reachable graph. Any removed check or native assumption must concern the exact justified subject and be invalidated by interfering changes.
 
+An individual checked exchange or swap can lower recursively into scalar field transfers. Record and storage-descriptor fields retain their original values and pairings; the original bounds checks precede all transfers. This changes the representation of one instruction, without replacing a library loop or changing its outcomes. The C renderer and compiler remain trusted.
+
+Fixed-offset byte reads and writes can use a compile-time extent instead of runtime offset arithmetic. A bounded initial chain of fixed-field reads and literal comparisons can share one entry length guard only when a short view must reach the same ordinary refusal without observable partial effects. `BytePrefix.Chain.short` relates that refusal to actual reference execution, and `Entry.called_refuses` preserves restored parent views and formal slots. Original body labels retain their checks for other incoming branches. Variable offsets, unsupported prefixes and stores retain their ordinary checks. The [fixed-field fixture](../bench/optimizer/literal-bytes/README.md) records the precise selection and native trust boundaries.
+
 Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. Optional optimizations do not change those outcomes.
 
 The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
@@ -610,6 +614,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
 | [core/Vive/Values/ByteMap.lean](../Vive/Values/ByteMap.lean) |
 | [core/Vive/Values/CByteIO.lean](../Vive/Values/CByteIO.lean) |
+| [core/Vive/Values/BytePrefix.lean](../Vive/Values/BytePrefix.lean) |
 | [core/Vive/Values/LiteralTable.lean](../Vive/Values/LiteralTable.lean) |
 | [core/Vive/Values/WindowFacts.lean](../Vive/Values/WindowFacts.lean) |
 | [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
