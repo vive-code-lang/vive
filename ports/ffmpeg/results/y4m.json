@@ -1,0 +1,136 @@
+{
+  "reference_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "streams": [
+    {
+      "width": 2,
+      "height": 2,
+      "frames": 1,
+      "fps": [
+        25,
+        1
+      ],
+      "chroma": 0,
+      "frame_bytes": 6,
+      "raw_bytes": 6
+    },
+    {
+      "width": 5,
+      "height": 3,
+      "frames": 3,
+      "fps": [
+        30000,
+        1001
+      ],
+      "chroma": 1,
+      "frame_bytes": 27,
+      "raw_bytes": 81
+    },
+    {
+      "width": 4,
+      "height": 5,
+      "frames": 3,
+      "fps": [
+        24,
+        1
+      ],
+      "chroma": 0,
+      "frame_bytes": 32,
+      "raw_bytes": 96
+    },
+    {
+      "width": 5,
+      "height": 4,
+      "frames": 3,
+      "fps": [
+        24,
+        1
+      ],
+      "chroma": 1,
+      "frame_bytes": 32,
+      "raw_bytes": 96
+    },
+    {
+      "width": 321,
+      "height": 241,
+      "frames": 67,
+      "fps": [
+        24000,
+        1001
+      ],
+      "chroma": 1,
+      "frame_bytes": 116323,
+      "raw_bytes": 7793641
+    },
+    {
+      "width": 17,
+      "height": 11,
+      "frames": 3,
+      "fps": [
+        60000,
+        2002
+      ],
+      "time_base": [
+        1001,
+        30000
+      ],
+      "sar": [
+        4,
+        3
+      ],
+      "chroma": 0,
+      "frame_bytes": 295,
+      "frame_tags": true
+    },
+    {
+      "width": 1,
+      "height": 1,
+      "frames": 3,
+      "fps": [
+        30000,
+        1001
+      ],
+      "time_base": [
+        1001,
+        30000
+      ],
+      "chroma": 0,
+      "frame_bytes": 3,
+      "ffmpeg_packet_pts": [
+        0,
+        3,
+        4
+      ],
+      "frame_tags": true
+    }
+  ],
+  "strict_rejections": [
+    "wrong magic",
+    "no magic delimiter",
+    "missing LF",
+    "129-byte line",
+    "interlaced",
+    "PAL-DV siting",
+    "unsupported subsampling",
+    "missing C",
+    "missing F",
+    "zero FPS",
+    "zero FPS denominator",
+    "zero SAR denominator",
+    "duplicate aspect",
+    "zero width",
+    "size overflow",
+    "decimal outside int32",
+    "trailing numeric junk",
+    "control byte",
+    "joined frame tag",
+    "wrong frame marker",
+    "81-byte frame header",
+    "truncated payload",
+    "marker EOF",
+    "zero frame bytes",
+    "offset overflow",
+    "stated payload overflow"
+  ],
+  "standalone_checked": true
+}

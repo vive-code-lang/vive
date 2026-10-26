@@ -1,0 +1,18 @@
+{
+  "tiktoken": "0.13.0",
+  "scope": "Exact ima_step declarations, with line-ending newline and original inline comments; excludes the surrounding source/context comment.",
+  "rows": {
+    "before": {
+      "bytes": 2310,
+      "lines": 82,
+      "o200k_base": 1048,
+      "cl100k_base": 1047
+    },
+    "after": {
+      "bytes": 424,
+      "lines": 11,
+      "o200k_base": 242,
+      "cl100k_base": 242
+    }
+  }
+}

@@ -1,0 +1,254 @@
+import ../../core/std/byte_io.vive
+
+# The 89 step sizes from IMA Digital Audio Working Group, Recommended Practices
+# for Enhancing Digital Audio Compatibility in Multimedia Systems, rev. 3.00,
+# section 6.1 (1992): https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
+private table ima_step u16
+  7 8 9 10 11 12 13 14 16 17
+  19 21 23 25 28 31 34 37 41 45
+  50 55 60 66 73 80 88 97 107 118
+  130 143 157 173 190 209 230 253 279 307
+  337 371 408 449 494 544 598 658 724 796
+  876 963 1060 1166 1282 1411 1552 1707 1878 2066
+  2272 2499 2749 3024 3327 3660 4026 4428 4871 5358
+  5894 6484 7132 7845 8630 9493 10442 11487 12635 13899
+  15289 16818 18500 20350 22385 24623 27086 29794 32767
+end
+
+# Count the PCM from an entire WAVE data chunk without touching its packets.
+# Both the declared block and the data length must be whole channel groups.
+# A nonempty final remainder is then large enough to hold its own predictors.
+proc ima_wav_pcm_bytes in size:word block:word channels:word out?:word ok = out err =
+  locals header:word frame:word mask:word invalid:word half:word scaled:word weight:word rest:word blocks:word
+  locals covered:word first:word packed:word room:word
+  le 1 channels else refused
+  le channels 2 else refused
+  shl header channels 2
+  shl frame channels 1
+  le header block else refused
+  sub mask header 1
+  and invalid block mask
+  eq invalid 0 else refused
+  and invalid size mask
+  eq invalid 0 else refused
+  # Count full blocks by binary subtraction, then count the final short one.
+  # Only double a scale that still fits in size.
+  set scaled block
+  set weight 1
+  shr half size 1
+scale:
+  le scaled half -> double divide
+double:
+  shl scaled scaled 1
+  shl weight weight 1
+  jump scale
+divide:
+  set rest size
+  set blocks 0
+bit:
+  le scaled rest -> take next
+take:
+  sub rest rest scaled
+  add blocks blocks weight
+next:
+  eq weight 1 -> remainder smaller
+smaller:
+  shr scaled scaled 1
+  shr weight weight 1
+  jump bit
+remainder:
+  eq rest 0 -> measure partial
+partial:
+  add blocks blocks 1
+measure:
+  mul covered blocks header
+  sub packed size covered
+  mul first blocks frame
+  sub room 0xffffffffffffffff first
+  shr room room 2
+  le packed room else refused
+  shl packed packed 2
+  add out packed first
+  return ok
+refused:
+  return err
+end
+
+# Bias the signed predictor by 32768 so clipping to [-32768,32767] becomes
+# unsigned clipping to [0,65535]. The three shifts round independently.
+private proc ima_nibble in predictor:word index:word code:word ok = err =
+  locals step:word delta:word part:word flag:word magnitude:word sign:word
+  set step index
+  call ima_step step else refused
+  shr delta step 3
+  and flag code 1
+  shr part step 2
+  mul part part flag
+  add delta delta part
+  shr flag code 1
+  and flag flag 1
+  shr part step 1
+  mul part part flag
+  add delta delta part
+  shr flag code 2
+  and flag flag 1
+  mul part step flag
+  add delta delta part
+  and sign code 8
+  eq sign 0 -> up down
+up:
+  add predictor predictor delta
+  le predictor 65535 -> adjust high
+high:
+  set predictor 65535
+  jump adjust
+down:
+  le delta predictor -> subtract low
+subtract:
+  sub predictor predictor delta
+  jump adjust
+low:
+  set predictor 0
+adjust:
+  and magnitude code 7
+  le magnitude 3 -> smaller larger
+smaller:
+  eq index 0 -> done decrement
+decrement:
+  sub index index 1
+  jump done
+larger:
+  sub part magnitude 3
+  shl part part 1
+  add index index part
+  le index 88 -> done max_step
+max_step:
+  set index 88
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc ima_channel in src:bytes dst:mutbytes channel:word channels:word n:word offset:word stride:word ok = err =
+  locals header:word index_at:word predictor:word index:word pcm:word period:word
+  locals pos:word group_end:word skip:word write_at:word octet:word code:word
+  shl header channel 2
+  call read_le16 src header predictor else refused
+  add index_at header 2
+  bytes.load index src index_at else refused
+  set write_at offset
+  call write_le16 dst write_at predictor else refused
+  xor predictor predictor 0x8000
+  shl period channels 2
+  sub skip period 4
+  add pos period header
+  add write_at write_at stride
+group:
+  lt pos n -> begin done
+begin:
+  add group_end pos 4
+byte:
+  bytes.load octet src pos else refused
+  and code octet 15
+  call ima_nibble predictor index code else refused
+  xor pcm predictor 0x8000
+  call write_le16 dst write_at pcm else refused
+  add write_at write_at stride
+  shr code octet 4
+  call ima_nibble predictor index code else refused
+  xor pcm predictor 0x8000
+  call write_le16 dst write_at pcm else refused
+  add write_at write_at stride
+  add pos pos 1
+  lt pos group_end -> byte next_group
+next_group:
+  add pos pos skip
+  jump group
+done:
+  return ok
+refused:
+  return err
+end
+
+# Input starts with one predictor/index/reserved header per channel, followed
+# by four-byte groups for each channel. Check every index, including the other
+# plane's, before publishing a PCM sample.
+private proc ima_block_layout in src:bytes channels:word size?:word data?:word ok = size data err =
+  locals n:word header:word packed:word mask:word unused:word at:word index:word
+  le 1 channels else refused
+  le channels 2 else refused
+  shl header channels 2
+  bytes.len n src
+  le header n else refused
+  sub packed n header
+  sub mask header 1
+  and unused packed mask
+  eq unused 0 else refused
+  set at 2
+headers:
+  bytes.load index src at else refused
+  le index 88 else refused
+  add at at 4
+  lt at header -> headers done
+done:
+  set size n
+  set data packed
+  return ok
+refused:
+  return err
+end
+
+# Each predictor takes two PCM bytes; each packed byte produces another four.
+private proc ima_required in cap:word first:word packed:word required?:word ok = required err =
+  locals room:word
+  le first cap else refused
+  sub room cap first
+  shr room room 2
+  le packed room else refused
+  shl required packed 2
+  add required required first
+  return ok
+refused:
+  return err
+end
+
+# Decode one complete four-bit IMA WAVE block into interleaved little-endian
+# PCM. A header-only packet contains one PCM frame.
+proc decode_ima_wav_block in src:bytes dst:mutbytes channels:word out?:word ok = out err =
+  locals n:word packed:word capacity:word frame:word required:word c:word at:word
+  call ima_block_layout src channels n packed else refused
+  bytes.len capacity dst
+  shl frame channels 1
+  call ima_required capacity frame packed required else refused
+  set c 0
+channel:
+  shl at c 1
+  call ima_channel src dst c channels n at frame else refused
+  add c c 1
+  lt c channels -> channel done
+done:
+  set out required
+  return ok
+refused:
+  return err
+end
+
+# FFmpeg allocates independent S16P planes. Decode exactly the requested
+# plane, without writing a temporary interleaved block or touching its peer.
+proc decode_ima_wav_plane in src:bytes dst:mutbytes channels:word channel:word out?:word ok = out err =
+  locals n:word packed:word capacity:word shift:word own:word first:word required:word at:word
+  lt channel channels else refused
+  call ima_block_layout src channels n packed else refused
+  sub shift channels 1
+  shr own packed shift
+  bytes.len capacity dst
+  set first 2
+  call ima_required capacity first own required else refused
+  set at 0
+  call ima_channel src dst channel channels n at first else refused
+  set out required
+  return ok
+refused:
+  return err
+end

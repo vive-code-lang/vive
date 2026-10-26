@@ -38,10 +38,12 @@ def main():
     library = out / "libvive_g711.a"
     subprocess.run(["ar", "rcs", library, *codecs], check=True)
     formats = export("wav", ["wav_demux"]) + export("wav_mux", ["wav_header"])
+    formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     host = [PORT / "main.c"]
     if not args.audio_only:
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
-        host += [PORT / "image.c", "-DVIVE_WITH_QOI"]
+        formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
+        host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]
     subprocess.run([args.cc, *flags, *host, *formats, library, "-o", out / "vive-ffmpeg"], check=True)
     print(out / "vive-ffmpeg")
 

@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, BLOCK = 32768 };
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, BLOCK = 32768 };
 
 struct Audio {
     unsigned tag, channels, rate;
@@ -62,7 +62,7 @@ static unsigned format(const char *s) {
 
 static unsigned width(unsigned tag) { return tag == PCM ? 2 : 1; }
 
-static uint32_t field(const uint8_t *b) {
+uint32_t info_u32(const uint8_t *b) {
     return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
@@ -81,35 +81,74 @@ static bool block(FILE *output, unsigned from, unsigned to, const uint8_t *src, 
     return write_bytes(output, encoded, (size_t)wrote);
 }
 
+// RIFF supplies packet boundaries. The Vive codec owns predictor state and sample counts.
+static bool ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
+                        uint32_t align, unsigned channels) {
+    if (!len) return true;
+    uint64_t capacity;
+    if (!vive_ima_wav_pcm_bytes(align, align, channels, &capacity)) return false;
+    uint8_t *pcm = malloc((size_t)capacity);
+    if (!pcm) return false;
+    bool ok = true;
+    for (size_t pos = 0; ok && pos < len;) {
+        size_t packet = len - pos < align ? len - pos : align;
+        uint64_t used;
+        ok = vive_decode_ima_wav_block(src + pos, packet, pcm, (size_t)capacity, channels, &used);
+        if (ok) {
+            for (size_t i = 0; ok && i < used;) {
+                size_t n = used - i < BLOCK ? (size_t)used - i : BLOCK;
+                ok = block(output, PCM, to, pcm + i, n);
+                i += n;
+            }
+        }
+        pos += packet;
+    }
+    free(pcm);
+    return ok;
+}
+
 static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
     size_t len = 0, start = 0;
     bool mapped = spec.tag == WAV || outfmt == WAV;
     if (mapped) {
         if (!map_input(in)) return false;
         len = in->size;
+        unsigned align = 0;
         if (spec.tag == WAV) {
             uint8_t info[24];
             uint64_t wrote;
             if (!vive_wav_demux(in->base, len, info, sizeof info, &wrote) || wrote != sizeof info) return false;
-            spec.tag = field(info); spec.channels = field(info + 4); spec.rate = field(info + 8);
-            start = field(info + 16); len = field(info + 20);
+            spec.tag = info_u32(info); spec.channels = info_u32(info + 4); spec.rate = info_u32(info + 8);
+            align = info_u32(info + 12);
+            start = info_u32(info + 16); len = info_u32(info + 20);
         }
-        if (len % (width(spec.tag) * spec.channels)) return false;
+        uint64_t samples;
+        if (spec.tag == IMA_WAV) {
+            uint64_t pcm_bytes;
+            if (!vive_ima_wav_pcm_bytes(len, align, spec.channels, &pcm_bytes)) return false;
+            samples = pcm_bytes / 2;
+        } else {
+            if (len % (width(spec.tag) * spec.channels)) return false;
+            samples = len / width(spec.tag);
+        }
         if (outfmt == WAV) {
             uint64_t header_size;
-            size_t samples = len / width(spec.tag);
             if (samples > UINT32_MAX / width(to)) return false;
             uint8_t header[80];
             if (!vive_wav_header(header, sizeof header, to, spec.channels, spec.rate,
                                  samples * width(to), &header_size)) return false;
             if (!write_bytes(output, header, (size_t)header_size)) return false;
         }
-        for (size_t pos = 0; pos < len;) {
-            size_t n = len - pos < BLOCK ? len - pos : BLOCK;
-            if (!block(output, spec.tag, to, in->base + start + pos, n)) return false;
-            pos += n;
+        if (spec.tag == IMA_WAV) {
+            if (!ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
+        } else {
+            for (size_t pos = 0; pos < len;) {
+                size_t n = len - pos < BLOCK ? len - pos : BLOCK;
+                if (!block(output, spec.tag, to, in->base + start + pos, n)) return false;
+                pos += n;
+            }
         }
-        if (outfmt == WAV && ((len / width(spec.tag) * width(to)) & 1)) return fputc(0, output) != EOF;
+        if (outfmt == WAV && ((samples * width(to)) & 1)) return fputc(0, output) != EOF;
         return true;
     }
     uint8_t src[BLOCK];
@@ -134,7 +173,9 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
-#ifdef VIVE_WITH_QOI
+#ifdef VIVE_WITH_VIDEO
+    for (int i = 1; i + 1 < argc; ++i)
+        if (!strcmp(argv[i], "-f") && !strcmp(argv[i+1], "yuv4mpegpipe")) return video_stream_command(argc, argv);
     for (int i = 1; i + 1 < argc; ++i)
         if (!strcmp(argv[i], "-f") && (!strcmp(argv[i+1], "rawvideo") ||
             !strcmp(argv[i+1], "image2pipe") || !strcmp(argv[i+1], "image2"))) return image_command(argc, argv);

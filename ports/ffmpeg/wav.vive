@@ -50,6 +50,30 @@ invalid:
   return err
 end
 
+# A 4-bit Microsoft IMA block starts with one predictor per channel.
+# Each remaining four-byte channel group contributes eight more samples.
+private proc wav_ima_block in src:bytes base:word extra:word channels:word bits:word block:word ok = err =
+  locals group:word mask:word tail:word samples:word at:word shift:word
+  eq bits 4 else invalid
+  le 2 extra else invalid
+  mul group channels 4
+  le group block else invalid
+  sub mask group 1
+  and tail block mask
+  eq tail 0 else invalid
+  add at base 18
+  call read_le16 src at samples else invalid
+  sub tail block group
+  add tail tail tail
+  sub shift channels 1
+  shr tail tail shift
+  add tail tail 1
+  eq samples tail else invalid
+  return ok
+invalid:
+  return err
+end
+
 private proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok src base size tag channels rate align err src base size
   locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word
   le 14 size else invalid
@@ -83,6 +107,12 @@ extension:
   call read_le16 src at extra else invalid
   add needed 18 extra
   le needed size else invalid
+  eq code 17 -> ima other_extension
+ima:
+  call wav_ima_block src base extra ch bits block else invalid
+  # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
+  jump publish
+other_extension:
   eq code 65534 -> extensible codec
 extensible:
   call wav_subformat src base extra ch bits subtype else invalid
@@ -105,6 +135,7 @@ framing:
   eq block needed else invalid
   mul needed hz block
   eq average needed else invalid
+publish:
   set tag code
   set channels ch
   set rate hz
@@ -170,7 +201,8 @@ audio:
 is_fact:
   eq kind 1952670054 -> fact advance
 fact:
-  # Fixed-width audio does not need the optional fact sample count for sizing.
+  # fact records stream duration. FFmpeg also decodes the whole last IMA
+  # block when its padded samples extend past this count.
   le 4 size else invalid
 advance:
   drop kind
@@ -181,8 +213,16 @@ complete:
   lt 0 fmt_pos else invalid
   lt 0 data_pos else invalid
   call wav_format src fmt_pos fmt_size tag channels rate align else invalid
-  # The supported frame widths are one, two or four bytes.
-  sub tail align 1
+  eq tag 17 -> ima_groups linear_frames
+ima_groups:
+  # Full blocks are group-aligned. A shorter final block must still contain
+  # its predictors and whole groups; a single predictor group is valid.
+  mul tail channels 4
+  jump data_alignment
+linear_frames:
+  set tail align
+data_alignment:
+  sub tail tail 1
   and tail data_size tail
   eq tail 0 else invalid
   set at 0
