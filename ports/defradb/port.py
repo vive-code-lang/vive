@@ -129,7 +129,7 @@ def install(checkout: Path, compiler: Path) -> None:
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
-def test(checkout: Path, suites: list[str], ported: bool, surface: bool) -> None:
+def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view_truncate: bool = False) -> None:
     def cargo(*targets: str) -> None:
         subprocess.run(
             ["cargo", "test", "--locked", "--profile", "super-dev", *targets],
@@ -154,6 +154,8 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool) -> None
         if surface:
             cargo("-p", "db", "--test", "vive_doc_stream")
             cargo("-p", "db", "--test", "read", "autocommit_suite::")
+        if go_view_truncate:
+            cargo("-p", "db", "--test", "vive_view_truncate")
         cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::")
         cargo("-p", "db", "--test", "read", "limit_pushdown")
         cargo("-p", "db", "--test", "merge", "composite_lww_reseeds")
@@ -169,6 +171,8 @@ def main() -> None:
                         help="Core directory with built nativeC; statically link the host limit and backward cursor decisions")
     parser.add_argument("--surface", type=Path,
                         help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
+    parser.add_argument("--go-view-truncate", action="store_true",
+                        help="clear the target collection's materialized view cache on whole-collection truncate")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     args = parser.parse_args()
@@ -196,8 +200,11 @@ def main() -> None:
         install_native_query(checkout, args.native_core.resolve())
     if args.surface:
         install_surface(checkout, args.native_core.resolve(), args.surface.resolve())
+    if args.go_view_truncate:
+        subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
+        shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
     if args.check:
-        test(checkout, args.check, ported=True, surface=bool(args.surface))
+        test(checkout, args.check, ported=True, surface=bool(args.surface), go_view_truncate=args.go_view_truncate)
     print(f"Ported DefraDB checkout: {checkout}")
 
 

@@ -43,6 +43,16 @@ Add `--surface surface` with `--native-core` to link two checked Surface policie
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-surface --native-core core --surface surface --check db
 ```
 
+Add `--go-view-truncate` to reproduce Go's whole-collection truncate behavior for materialized views. At the Rust pin, truncating the view leaves its persisted rows visible. This option deletes the target view's cache keys in the existing metadata transaction. It uses the root ID from the view definition and the same Vive-backed ascending integer encoder used when the rows are stored. Truncating the source leaves its dependent views populated until they are refreshed.
+
+The public probe checks the affected view, a sibling and the source before and after reopening the same Regolith store. It also checks that a virtual view keeps following the source.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-views --go-view-truncate
+(cd /path/to/new/defradb-views && cargo build --locked --profile super-dev -p cli --bin defra)
+python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
+```
+
 Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
 
 ```sh
