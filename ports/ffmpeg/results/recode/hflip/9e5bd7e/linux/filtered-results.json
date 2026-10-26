@@ -1,0 +1,330 @@
+{
+  "cases": {
+    "natural-1": {
+      "public": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216
+      },
+      "diagnostic": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216,
+        "detached_frames": 1,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216
+      },
+      "diagnostic-sanitized": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216,
+        "detached_frames": 1,
+        "send_retries": 0
+      }
+    },
+    "natural-2": {
+      "public": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432
+      },
+      "diagnostic": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432,
+        "detached_frames": 2,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432
+      },
+      "diagnostic-sanitized": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432,
+        "detached_frames": 2,
+        "send_retries": 0
+      }
+    },
+    "natural-3": {
+      "public": {
+        "frames": 3,
+        "compressed_packet_bytes": 373,
+        "displayed_yuv_bytes": 27648
+      },
+      "diagnostic": {
+        "frames": 3,
+        "compressed_packet_bytes": 373,
+        "displayed_yuv_bytes": 27648,
+        "detached_frames": 3,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 3,
+        "compressed_packet_bytes": 373,
+        "displayed_yuv_bytes": 27648
+      },
+      "diagnostic-sanitized": {
+        "frames": 3,
+        "compressed_packet_bytes": 373,
+        "displayed_yuv_bytes": 27648,
+        "detached_frames": 3,
+        "send_retries": 0
+      }
+    },
+    "natural-4": {
+      "public": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864
+      },
+      "diagnostic": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864,
+        "detached_frames": 4,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864
+      },
+      "diagnostic-sanitized": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864,
+        "detached_frames": 4,
+        "send_retries": 0
+      }
+    },
+    "natural-29": {
+      "public": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264
+      },
+      "diagnostic": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264,
+        "detached_frames": 29,
+        "send_retries": 26
+      },
+      "public-sanitized": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264
+      },
+      "diagnostic-sanitized": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264,
+        "detached_frames": 29,
+        "send_retries": 26
+      }
+    },
+    "cap-0": {
+      "public": {
+        "frames": 0,
+        "empty_container_bytes": 610,
+        "ffprobe_exit": 1
+      },
+      "diagnostic": {
+        "frames": 0,
+        "empty_container_bytes": 610,
+        "ffprobe_exit": 1,
+        "detached_frames": 0,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 0,
+        "empty_container_bytes": 610,
+        "ffprobe_exit": 1
+      },
+      "diagnostic-sanitized": {
+        "frames": 0,
+        "empty_container_bytes": 610,
+        "ffprobe_exit": 1,
+        "detached_frames": 0,
+        "send_retries": 0
+      }
+    },
+    "cap-1": {
+      "public": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216
+      },
+      "diagnostic": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216,
+        "detached_frames": 1,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216
+      },
+      "diagnostic-sanitized": {
+        "frames": 1,
+        "compressed_packet_bytes": 208,
+        "displayed_yuv_bytes": 9216,
+        "detached_frames": 1,
+        "send_retries": 0
+      }
+    },
+    "cap-2": {
+      "public": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432
+      },
+      "diagnostic": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432,
+        "detached_frames": 2,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432
+      },
+      "diagnostic-sanitized": {
+        "frames": 2,
+        "compressed_packet_bytes": 301,
+        "displayed_yuv_bytes": 18432,
+        "detached_frames": 2,
+        "send_retries": 0
+      }
+    },
+    "cap-3": {
+      "public": {
+        "frames": 3,
+        "compressed_packet_bytes": 364,
+        "displayed_yuv_bytes": 27648
+      },
+      "diagnostic": {
+        "frames": 3,
+        "compressed_packet_bytes": 364,
+        "displayed_yuv_bytes": 27648,
+        "detached_frames": 3,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 3,
+        "compressed_packet_bytes": 364,
+        "displayed_yuv_bytes": 27648
+      },
+      "diagnostic-sanitized": {
+        "frames": 3,
+        "compressed_packet_bytes": 364,
+        "displayed_yuv_bytes": 27648,
+        "detached_frames": 3,
+        "send_retries": 0
+      }
+    },
+    "cap-4": {
+      "public": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864
+      },
+      "diagnostic": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864,
+        "detached_frames": 4,
+        "send_retries": 0
+      },
+      "public-sanitized": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864
+      },
+      "diagnostic-sanitized": {
+        "frames": 4,
+        "compressed_packet_bytes": 490,
+        "displayed_yuv_bytes": 36864,
+        "detached_frames": 4,
+        "send_retries": 0
+      }
+    },
+    "cap-12": {
+      "public": {
+        "frames": 12,
+        "compressed_packet_bytes": 1212,
+        "displayed_yuv_bytes": 110592
+      },
+      "diagnostic": {
+        "frames": 12,
+        "compressed_packet_bytes": 1212,
+        "displayed_yuv_bytes": 110592,
+        "detached_frames": 12,
+        "send_retries": 8
+      },
+      "public-sanitized": {
+        "frames": 12,
+        "compressed_packet_bytes": 1212,
+        "displayed_yuv_bytes": 110592
+      },
+      "diagnostic-sanitized": {
+        "frames": 12,
+        "compressed_packet_bytes": 1212,
+        "displayed_yuv_bytes": 110592,
+        "detached_frames": 12,
+        "send_retries": 8
+      }
+    },
+    "cap-32": {
+      "public": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264
+      },
+      "diagnostic": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264,
+        "detached_frames": 29,
+        "send_retries": 26
+      },
+      "public-sanitized": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264
+      },
+      "diagnostic-sanitized": {
+        "frames": 29,
+        "compressed_packet_bytes": 3104,
+        "displayed_yuv_bytes": 267264,
+        "detached_frames": 29,
+        "send_retries": 26
+      }
+    }
+  },
+  "retained_frames": {
+    "diagnostic": {
+      "pictures": 29,
+      "after_refusal": 25,
+      "delayed": 1,
+      "negative_stride": true
+    },
+    "diagnostic-sanitized": {
+      "pictures": 29,
+      "after_refusal": 25,
+      "delayed": 1,
+      "negative_stride": true
+    }
+  }
+}

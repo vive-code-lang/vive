@@ -1,0 +1,86 @@
+import ../../std/owned_hash_map.vive
+import ../borrowed_lookup/inputs.vive
+
+private proc probe_map in view:ref<HashMap<owner,owner>> key:owner pair_mode:word h:word ok view pair_mode h err view pair_mode h
+  locals needle:ref<owner> data:ref<owner> resident:ref<owner>
+  ref.local needle key
+  eq pair_mode 0 -> pair value
+pair:
+  call map_get_key_value<owner,owner> view needle resident data else miss
+  drop needle
+  drop key
+  mul h h 33
+  add h h 1
+  call borrow_fold resident h else bad_pair
+  drop resident
+  call borrow_fold data h else bad_binding
+  drop data
+  return ok
+value:
+  call map_get<owner,owner> view needle data else miss
+  drop needle
+  drop key
+  mul h h 33
+  add h h 1
+  call borrow_fold data h else bad_value
+  drop data
+  return ok
+miss:
+  drop needle
+  drop key
+  mul h h 33
+  return ok
+bad_pair:
+  fault
+bad_binding:
+  fault
+bad_value:
+  fault
+end
+
+proc borrowed_map_run in n:word mode:word result?:word ok n mode result err n mode
+  locals tree:HashMap<owner,owner> view:ref<HashMap<owner,owner>> key:owner value:owner cap:word i:word rank:word query:word pair_mode:word inserted:word
+  set cap 0
+  call map_init<owner,owner> tree cap else refused
+  set i 0
+  set rank 0
+  set query 0
+fill:
+  lt i n else probes
+  call borrow_rank n mode i query rank else bad
+  call borrow_pair rank key else bad
+  call borrow_pair i value else bad_key
+  call map_insert<owner,owner> tree key value inserted else bad_value
+  drop inserted
+  add i i 1
+  jump fill
+probes:
+  ref.local view tree
+  set result 0
+  set i 0
+  set query 1
+next:
+  lt i n else finish
+  call borrow_rank n mode i query rank else bad_view
+  call borrow_pair rank key else bad_view
+  and pair_mode i 1
+  call probe_map view key pair_mode result else bad_view
+  add i i 1
+  jump next
+finish:
+  drop view
+  drop tree
+  return ok
+bad_view:
+  drop view
+  drop result
+bad:
+  drop tree
+refused:
+  return err
+bad_value:
+  drop value
+bad_key:
+  drop key
+  jump bad
+end

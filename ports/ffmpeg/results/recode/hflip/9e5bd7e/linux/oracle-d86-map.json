@@ -1,0 +1,52 @@
+{
+  "executed": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "oracle_revision": "d86dbabb76af15b3ac3ac39e78e2954161f6dca8",
+  "unchanged_application_and_context": [
+    {
+      "path": "ports/ffmpeg/encode/command.c",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/host.c",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/host.h",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/parallel.c",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/parallel.h",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/parallel.vive",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/encode/codec.vive",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/parallel_trace.py",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/parallel_check.py",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/recode/hflip_frame_check.c",
+      "equal_9e5": true
+    },
+    {
+      "path": "ports/ffmpeg/build.py",
+      "equal_9e5": true
+    }
+  ],
+  "changed_oracle": "ports/ffmpeg/recode/hflip_check.py",
+  "new_app_run": false
+}

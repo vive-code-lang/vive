@@ -10,7 +10,7 @@ import shutil
 from bench.algorithms.measure import SIZES, build, invoke, measure, run
 
 
-def verify(out, bins, here, cases, oracle, payload_count):
+def verify(out, bins, here, cases, oracle, payload_count, apps=('vive','rust','cpp')):
     with (out/'allocations.tsv').open('w') as f:
         w = csv.writer(f, delimiter='\t', lineterminator='\n')
         w.writerow(('case','n','mode','app','allocations','frees','resizes','size16','digest'))
@@ -20,7 +20,7 @@ def verify(out, bins, here, cases, oracle, payload_count):
                     result = json.loads(run(bins/'nativeC','reference',here/f'{kind}.vive',f'{kind}_run',
                                             str(n),str(mode),'--fuel','5000000').stdout)
                     assert result == {'status':'ok','result':oracle(kind,n,mode)}, (kind,n,mode,result)
-                for app in ('vive','rust','cpp'):
+                for app in apps:
                     invoke(out,kind,n,mode,app,oracle=oracle)
                     if n not in SIZES:
                         continue

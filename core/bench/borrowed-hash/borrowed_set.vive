@@ -1,0 +1,65 @@
+import ../../std/owned_hash_set.vive
+import ../borrowed_lookup/inputs.vive
+
+private proc probe_set in view:ref<HashSet<owner>> key:owner h:word ok view h err view h
+  locals needle:ref<owner> resident:ref<owner>
+  ref.local needle key
+  call set_get<owner> view needle resident else miss
+  drop needle
+  drop key
+  mul h h 33
+  add h h 1
+  call borrow_fold resident h else bad
+  drop resident
+  return ok
+miss:
+  drop needle
+  drop key
+  mul h h 33
+  return ok
+bad:
+  fault
+end
+
+proc borrowed_set_run in n:word mode:word result?:word ok n mode result err n mode
+  locals set:HashSet<owner> view:ref<HashSet<owner>> key:owner cap:word i:word rank:word query:word inserted:word
+  set cap 0
+  call set_init<owner> set cap else refused
+  set i 0
+  set rank 0
+  set query 0
+fill:
+  lt i n else probes
+  call borrow_rank n mode i query rank else bad
+  call borrow_pair rank key else bad
+  call set_insert<owner> set key inserted else bad_key
+  drop inserted
+  add i i 1
+  jump fill
+probes:
+  ref.local view set
+  set result 0
+  set i 0
+  set query 1
+next:
+  lt i n else finish
+  call borrow_rank n mode i query rank else bad_view
+  call borrow_pair rank key else bad_view
+  call probe_set view key result else bad_view
+  add i i 1
+  jump next
+finish:
+  drop view
+  drop set
+  return ok
+bad_view:
+  drop view
+  drop result
+bad:
+  drop set
+refused:
+  return err
+bad_key:
+  drop key
+  jump bad
+end

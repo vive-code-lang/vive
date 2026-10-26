@@ -1,0 +1,51 @@
+import ../../../../hflip.vive
+
+# Both descriptors start at their lowest-address visible row.
+# The source can start bottom-up; the fresh destination starts top-down.
+# Check (rows - 1) * stride + width without overflowing that expression.
+proc flip_plane in src:bytes dst:mutbytes width:word rows:word src_step:word dst_step:word bottom_up:word out?:word ok = out err =
+  locals n:word last:word bound:word q:word r:word s:word d:word left:word unit:word wrote:word
+  eq rows 0 -> done nonempty
+nonempty:
+  eq width 0 -> done geometry
+geometry:
+  le width src_step ?
+  le width dst_step ?
+  sub last rows 1
+  bytes.len n src
+  le width n ?
+  sub bound n width
+  divmod q r bound src_step ?
+  le last q ?
+  bytes.len n dst
+  le width n ?
+  sub bound n width
+  divmod q r bound dst_step ?
+  le last q ?
+  set unit 1
+  set d 0
+  set left rows
+  eq bottom_up 0 -> forward reverse
+forward:
+  set s 0
+  jump row
+reverse:
+  mul s last src_step
+row:
+  call hflip_row src[s,width] dst[d,width] width unit wrote ?
+  drop wrote
+  sub left left 1
+  eq left 0 -> done next
+next:
+  add d d dst_step
+  eq bottom_up 0 -> ahead back
+ahead:
+  add s s src_step
+  jump row
+back:
+  sub s s src_step
+  jump row
+done:
+  set out rows
+  return ok
+end

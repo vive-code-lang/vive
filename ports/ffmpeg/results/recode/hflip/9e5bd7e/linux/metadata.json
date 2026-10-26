@@ -1,0 +1,47 @@
+{
+  "application_revision": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "compiler_revision": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "stock_ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "library_provenance": "Original Linux source 3a706b67 and callback compiler 4f008859, plus the image2 cleanup. The implementation correspondence to 0316e104/ebfb94e4 is in the linked earlier Linux library audit.",
+  "cwd": "$WORKING_DIRECTORY",
+  "cpu": [
+    72,
+    74
+  ],
+  "siblings_reserved": [
+    73,
+    75
+  ],
+  "host": "Linux 6.2.0-1019-azure, Intel Xeon Platinum 8573C, glibc 2.39",
+  "python": "3.12.13",
+  "compiler": "Ubuntu clang 18.1.3",
+  "codec_threads": 1,
+  "blocks_per_case": 24,
+  "seed": 20261031,
+  "warmup": "one per arm and workload",
+  "clock": "perf_counter_ns around taskset child",
+  "cpu_accounting": "RUSAGE_CHILDREN user and system deltas",
+  "sink": "nonseekable Matroska stdout redirected to /dev/null",
+  "interval": "interval.json records UTC timing interval after warmups",
+  "admission": "All three timeline and media cases passed on these fixtures before timing, and the 12-case application qualification preceded the benchmark.",
+  "environment": "Shared host, coordinated two physical cores with siblings reserved; other OS processes can still run on them.",
+  "cpu_topology": [
+    {
+      "logical_cpu": 72,
+      "core": 36,
+      "numa": 1,
+      "socket": 0,
+      "sibling": 73
+    },
+    {
+      "logical_cpu": 74,
+      "core": 37,
+      "numa": 1,
+      "socket": 0,
+      "sibling": 75
+    }
+  ],
+  "interval_type": "Inclusive IQR across paired block ratios; no estimated confidence interval in this Linux cohort.",
+  "path_normalization": "Only original executable names, fixture/capture roots and the working directory are replaced by placeholders. Original warm-up, launch order, child statuses, clocks and source IDs are preserved where captured.",
+  "measurement_status": "run.py raises on a failing child before writing the row. No individual timed return-code field was recorded."
+}

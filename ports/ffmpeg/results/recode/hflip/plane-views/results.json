@@ -1,0 +1,70 @@
+{
+  "checked": "checked 9 typed procedures",
+  "rejected": {
+    "stored-view": "rejected/stored-view.vive:2: a borrowed byte view cannot be stored or used as a type argument",
+    "foreign-view": "rejected/foreign-view.vive:2: borrowed parameter 'view' must remain live on both exits",
+    "foreign-input": "rejected/foreign-input.vive:2: foreign leaves must be private, non-generic, word-only declarations without a body",
+    "opaque-row": "rejected/opaque-row.vive:6: 'picture': expected bytes, found RecodePicture",
+    "reuse-picture": "rejected/reuse-picture.vive:4: 'decoded' is not definitely live (possibly moved, dropped, or uninitialized)"
+  },
+  "native": {
+    "host": "Darwin arm64",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "cases": [
+      "refused short source",
+      "refused short destination",
+      "refused short src stride",
+      "refused short dst stride",
+      "refused huge row count",
+      "refused huge src stride",
+      "refused overlap",
+      "passed top-down, bottom-up, and empty planes"
+    ]
+  },
+  "tokens": {
+    "encoding": "o200k_base",
+    "tiktoken": "0.13.0",
+    "files": {
+      "rows.vive": {
+        "bytes": 1226,
+        "tokens": 371
+      },
+      "hflip.vive": {
+        "bytes": 537,
+        "tokens": 159
+      },
+      "foreign-input.vive": {
+        "bytes": 151,
+        "tokens": 40
+      },
+      "foreign-view.vive": {
+        "bytes": 157,
+        "tokens": 41
+      },
+      "opaque-row.vive": {
+        "bytes": 252,
+        "tokens": 69
+      },
+      "reuse-picture.vive": {
+        "bytes": 354,
+        "tokens": 81
+      },
+      "stored-view.vive": {
+        "bytes": 89,
+        "tokens": 25
+      },
+      "rows_check.c": {
+        "bytes": 2480,
+        "tokens": 799
+      },
+      "check.py": {
+        "bytes": 3161,
+        "tokens": 769
+      }
+    }
+  }
+}
