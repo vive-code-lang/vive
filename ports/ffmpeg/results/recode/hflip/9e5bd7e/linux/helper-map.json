@@ -1,0 +1,69 @@
+{
+  "helper_inputs": {
+    "revision": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+    "inputs": [
+      {
+        "path": "ports/ffmpeg/results/recode/bench.py",
+        "local_bytes": 15318,
+        "git_bytes": 15477,
+        "equal_to_9e5": false
+      },
+      {
+        "path": "ports/ffmpeg/results/encode/bench.py",
+        "local_bytes": 19090,
+        "git_bytes": 19090,
+        "equal_to_9e5": true
+      },
+      {
+        "path": "ports/ffmpeg/remux/check.py",
+        "local_bytes": 37358,
+        "git_bytes": 37358,
+        "equal_to_9e5": true
+      },
+      {
+        "path": "ports/ffmpeg/authoring/transcode/bench.py",
+        "local_bytes": 13095,
+        "git_bytes": 13095,
+        "equal_to_9e5": true
+      }
+    ]
+  },
+  "admission_matches_timed": {
+    "short": [
+      {
+        "arm": "stock",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      },
+      {
+        "arm": "vive",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      }
+    ],
+    "medium": [
+      {
+        "arm": "stock",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      },
+      {
+        "arm": "vive",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      }
+    ],
+    "large": [
+      {
+        "arm": "stock",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      },
+      {
+        "arm": "vive",
+        "admitted_command_matches_timed_after_affinity": true,
+        "status": 0
+      }
+    ]
+  }
+}

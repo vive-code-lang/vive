@@ -1,0 +1,8 @@
+import ../../../../../encode/codec.vive
+proc probe in encoder:Mpeg4Encoder decoded:RecodePicture i:word frame?:EncodeFrame empty?:FrameShell ok encoder i frame err encoder i empty
+  call rec_prepare_frame encoder decoded i frame empty else refused
+  call rec_prepare_frame encoder decoded i frame empty else refused
+  return ok
+refused:
+  return err
+end

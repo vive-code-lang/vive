@@ -1,0 +1,398 @@
+{
+  "before_git": "58450412c838a3e33d4b22b0227e13429923bbc1",
+  "after_git": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "tiktoken": "0.13.0",
+  "changed_repo_paths": [
+    "ports/ffmpeg/PORTING.md",
+    "ports/ffmpeg/encode/command.c",
+    "ports/ffmpeg/recode/README.md",
+    "ports/ffmpeg/recode/hflip_check.py",
+    "ports/ffmpeg/recode/hflip_frame_check.c",
+    "ports/ffmpeg/recode/host.c",
+    "ports/ffmpeg/recode/host.h",
+    "ports/ffmpeg/recode/parallel.c",
+    "ports/ffmpeg/recode/parallel.h",
+    "ports/ffmpeg/recode/parallel_check.py",
+    "ports/ffmpeg/recode/parallel_trace.py"
+  ],
+  "changed_vive_sources": [],
+  "changed_outside_ports_ffmpeg": [],
+  "groups": {
+    "production_c": {
+      "totals": {
+        "added_chunks": {
+          "bytes": 3039,
+          "o200k_base": 884,
+          "cl100k_base": 874
+        },
+        "removed_chunks": {
+          "bytes": 568,
+          "o200k_base": 143,
+          "cl100k_base": 141
+        },
+        "net": {
+          "bytes": 2471,
+          "o200k_base": 740,
+          "cl100k_base": 732
+        }
+      },
+      "files": {
+        "ports/ffmpeg/encode/command.c": {
+          "before": {
+            "bytes": 3799,
+            "o200k_base": 1190,
+            "cl100k_base": 1183
+          },
+          "after": {
+            "bytes": 4058,
+            "o200k_base": 1274,
+            "cl100k_base": 1265
+          },
+          "net": {
+            "bytes": 259,
+            "o200k_base": 84,
+            "cl100k_base": 82
+          },
+          "added_chunks": {
+            "bytes": 354,
+            "o200k_base": 108,
+            "cl100k_base": 105
+          },
+          "removed_chunks": {
+            "bytes": 95,
+            "o200k_base": 24,
+            "cl100k_base": 23
+          }
+        },
+        "ports/ffmpeg/recode/host.c": {
+          "before": {
+            "bytes": 5490,
+            "o200k_base": 1543,
+            "cl100k_base": 1523
+          },
+          "after": {
+            "bytes": 7100,
+            "o200k_base": 2033,
+            "cl100k_base": 2008
+          },
+          "net": {
+            "bytes": 1610,
+            "o200k_base": 490,
+            "cl100k_base": 485
+          },
+          "added_chunks": {
+            "bytes": 1826,
+            "o200k_base": 545,
+            "cl100k_base": 540
+          },
+          "removed_chunks": {
+            "bytes": 216,
+            "o200k_base": 55,
+            "cl100k_base": 55
+          }
+        },
+        "ports/ffmpeg/recode/host.h": {
+          "before": {
+            "bytes": 316,
+            "o200k_base": 79,
+            "cl100k_base": 79
+          },
+          "after": {
+            "bytes": 426,
+            "o200k_base": 109,
+            "cl100k_base": 108
+          },
+          "net": {
+            "bytes": 110,
+            "o200k_base": 30,
+            "cl100k_base": 29
+          },
+          "added_chunks": {
+            "bytes": 159,
+            "o200k_base": 39,
+            "cl100k_base": 38
+          },
+          "removed_chunks": {
+            "bytes": 49,
+            "o200k_base": 9,
+            "cl100k_base": 9
+          }
+        },
+        "ports/ffmpeg/recode/parallel.c": {
+          "before": {
+            "bytes": 11269,
+            "o200k_base": 3070,
+            "cl100k_base": 3019
+          },
+          "after": {
+            "bytes": 11658,
+            "o200k_base": 3177,
+            "cl100k_base": 3126
+          },
+          "net": {
+            "bytes": 389,
+            "o200k_base": 107,
+            "cl100k_base": 107
+          },
+          "added_chunks": {
+            "bytes": 597,
+            "o200k_base": 163,
+            "cl100k_base": 162
+          },
+          "removed_chunks": {
+            "bytes": 208,
+            "o200k_base": 55,
+            "cl100k_base": 54
+          }
+        },
+        "ports/ffmpeg/recode/parallel.h": {
+          "before": {
+            "bytes": 797,
+            "o200k_base": 203,
+            "cl100k_base": 197
+          },
+          "after": {
+            "bytes": 900,
+            "o200k_base": 232,
+            "cl100k_base": 226
+          },
+          "net": {
+            "bytes": 103,
+            "o200k_base": 29,
+            "cl100k_base": 29
+          },
+          "added_chunks": {
+            "bytes": 103,
+            "o200k_base": 29,
+            "cl100k_base": 29
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        }
+      }
+    },
+    "tests_and_test_traces": {
+      "totals": {
+        "added_chunks": {
+          "bytes": 11985,
+          "o200k_base": 3215,
+          "cl100k_base": 3191
+        },
+        "removed_chunks": {
+          "bytes": 657,
+          "o200k_base": 166,
+          "cl100k_base": 166
+        },
+        "net": {
+          "bytes": 11328,
+          "o200k_base": 3049,
+          "cl100k_base": 3025
+        }
+      },
+      "files": {
+        "ports/ffmpeg/recode/hflip_check.py": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 5503,
+            "o200k_base": 1390,
+            "cl100k_base": 1378
+          },
+          "net": {
+            "bytes": 5503,
+            "o200k_base": 1390,
+            "cl100k_base": 1378
+          },
+          "added_chunks": {
+            "bytes": 5503,
+            "o200k_base": 1390,
+            "cl100k_base": 1378
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "ports/ffmpeg/recode/hflip_frame_check.c": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 4873,
+            "o200k_base": 1442,
+            "cl100k_base": 1430
+          },
+          "net": {
+            "bytes": 4873,
+            "o200k_base": 1442,
+            "cl100k_base": 1430
+          },
+          "added_chunks": {
+            "bytes": 4873,
+            "o200k_base": 1442,
+            "cl100k_base": 1430
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "ports/ffmpeg/recode/parallel_check.py": {
+          "before": {
+            "bytes": 19763,
+            "o200k_base": 4949,
+            "cl100k_base": 4876
+          },
+          "after": {
+            "bytes": 19968,
+            "o200k_base": 5005,
+            "cl100k_base": 4932
+          },
+          "net": {
+            "bytes": 205,
+            "o200k_base": 56,
+            "cl100k_base": 56
+          },
+          "added_chunks": {
+            "bytes": 608,
+            "o200k_base": 164,
+            "cl100k_base": 164
+          },
+          "removed_chunks": {
+            "bytes": 403,
+            "o200k_base": 108,
+            "cl100k_base": 108
+          }
+        },
+        "ports/ffmpeg/recode/parallel_trace.py": {
+          "before": {
+            "bytes": 7467,
+            "o200k_base": 1738,
+            "cl100k_base": 1721
+          },
+          "after": {
+            "bytes": 8214,
+            "o200k_base": 1899,
+            "cl100k_base": 1882
+          },
+          "net": {
+            "bytes": 747,
+            "o200k_base": 161,
+            "cl100k_base": 161
+          },
+          "added_chunks": {
+            "bytes": 1001,
+            "o200k_base": 219,
+            "cl100k_base": 219
+          },
+          "removed_chunks": {
+            "bytes": 254,
+            "o200k_base": 58,
+            "cl100k_base": 58
+          }
+        }
+      }
+    },
+    "documentation": {
+      "totals": {
+        "added_chunks": {
+          "bytes": 2137,
+          "o200k_base": 417,
+          "cl100k_base": 415
+        },
+        "removed_chunks": {
+          "bytes": 552,
+          "o200k_base": 105,
+          "cl100k_base": 105
+        },
+        "net": {
+          "bytes": 1585,
+          "o200k_base": 312,
+          "cl100k_base": 310
+        }
+      },
+      "files": {
+        "ports/ffmpeg/PORTING.md": {
+          "before": {
+            "bytes": 4686,
+            "o200k_base": 936,
+            "cl100k_base": 937
+          },
+          "after": {
+            "bytes": 5161,
+            "o200k_base": 1020,
+            "cl100k_base": 1021
+          },
+          "net": {
+            "bytes": 475,
+            "o200k_base": 84,
+            "cl100k_base": 84
+          },
+          "added_chunks": {
+            "bytes": 1027,
+            "o200k_base": 189,
+            "cl100k_base": 189
+          },
+          "removed_chunks": {
+            "bytes": 552,
+            "o200k_base": 105,
+            "cl100k_base": 105
+          }
+        },
+        "ports/ffmpeg/recode/README.md": {
+          "before": {
+            "bytes": 6469,
+            "o200k_base": 1434,
+            "cl100k_base": 1424
+          },
+          "after": {
+            "bytes": 7579,
+            "o200k_base": 1662,
+            "cl100k_base": 1650
+          },
+          "net": {
+            "bytes": 1110,
+            "o200k_base": 228,
+            "cl100k_base": 226
+          },
+          "added_chunks": {
+            "bytes": 1110,
+            "o200k_base": 228,
+            "cl100k_base": 226
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        }
+      }
+    }
+  },
+  "diagnostic_call_included_in_production": {
+    "path": "ports/ffmpeg/recode/host.c",
+    "source_line": "        trace_frame(\"hflip\", f, 0);",
+    "bytes": 36,
+    "o200k_base": 12,
+    "cl100k_base": 12
+  },
+  "unchanged_row_module": {
+    "path": "ports/ffmpeg/hflip.vive",
+    "whole_file_at_after": {
+      "bytes": 537,
+      "o200k_base": 159,
+      "cl100k_base": 160
+    },
+    "included_in_incremental_cost": false
+  }
+}
