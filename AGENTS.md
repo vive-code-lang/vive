@@ -59,6 +59,8 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 
 ## Source map and measured state
 
+- `./surface/vive`, `surface/compiler/`, `surface/TESTING.md`, `surface/STATE.md`: scalar-0 development frontend, independent tests and crash recovery. It emits checked Core for bounded nonnegative domains, Bool, local inference, control flow and acyclic calls. `surface/tests/integration.py` requires real Core/reference/native execution; `docs/spec/results/surface-scalar.json` records finite evidence. Broader S0/resources/concurrency/host/traversal and agent-token gates remain open. Root `./vive` remains the separate numeric control. Read the profile limits before running candidate examples.
+
 - `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
 - `surface/TOKENS.md`, `surface/SYNTAX.md`, `surface/FEATURES.md`, `surface/features.json`, `surface/RESOURCES.md`: owner-directed minimum 2x token-efficiency gate against Core, with continued improvement beyond it, recovered design mechanisms/guarantees and general resource coverage. Preserve SSH alongside the other profiles; keep measured results separate from targets and distinguish typed concurrency from parallel compiler checking.
 - `prompt/1_Intro.txt`: project brief, with canonical naming.

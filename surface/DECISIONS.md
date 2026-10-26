@@ -51,6 +51,12 @@ These guide implementation and have acceptance tests. They are not claims that t
 | SO-010 | Lawful value and storage semantics | Database epsilon predicates, exact language/key equality, absent/null variants, canonical bytes, identifiers and precision contracts must stay distinct. |
 | SO-011 | Compact boundary modes, compositional outcomes and scoped observations | SX-01 through SX-10 are leading [recovered syntax experiments](SYNTAX.md); compare spelling/inference/structured edits under the minimum 2x efficiency gate and continued improvement objective before freezing grammar. |
 
+## Development choices with bounded evidence
+
+The **scalar-0** checkpoint uses a Python standard-library parser/checker and emits ordinary Core System source. This reuses the reviewed public Core admission, interpreter and native C path without adding a runtime dependency to compiled programs. It is a development implementation of SO-007/SO-008, not a production language/backend freeze. The root numeric frontend remains separate.
+
+The first profile limits nominal numeric domains to nonnegative bounds at most `2^32 - 1`, allowing checked addition/multiplication to use Core's unsigned transport without an unobserved intermediate wrap. Guards preserve domain failures; subtraction checks underflow before the wrapping operation. Calls inline under explicit budgets, and input values bind during emission. Broader numeric types, dynamic native inputs, resource/host/traversal lowering and code-size policy require their own checks and evidence. See the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
+
 ## How earlier documents are interpreted
 
 - The [revision 0.1 specification](../docs/vive/06-language-specification.md) is a proposed design snapshot, not the final Surface grammar.

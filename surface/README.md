@@ -4,11 +4,21 @@
 
 Surface work covers source syntax, parsing, names, elaboration/inference, diagnostics and lowering through an agreed Core interface. `parser` and `frontend` may describe compiler components; they are not alternative names for this top-level layer.
 
-This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the consolidated development plan and decision record. S0 has a concrete candidate grammar and a syntax-only probe; no production Surface compiler or automatic Core lowering is implemented. The root `./vive` numeric research frontend and the independent Core frontend remain available at their existing entrypoints.
+This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
 
 Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured minimum gate; improvement must continue beyond it. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
 ## Start here
+
+```sh
+./surface/vive check surface/spec/examples/sum.vive
+./surface/vive api surface/spec/examples/sum.vive
+./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
+./surface/vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output /tmp/vive-sum
+/tmp/vive-sum
+```
+
+`run` and `build` require Core's pinned `lake build vive nativeC`; native builds also need a system C compiler. The example returns 210. Inputs are bound during emission; the native executable prints Core observation JSON. Read the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
 | Document | Purpose |
 | --- | --- |
@@ -24,8 +34,10 @@ Surface targets **at least 2x token efficiency versus equivalent direct Core aut
 | [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
 | [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
+| [Testing](TESTING.md) | Independent oracles and required Surface-to-Core-to-native integration |
+| [Resume development](STATE.md) | Crash recovery and durable checkpoint procedure |
 
-The [next executable checkpoint](PLAN.md#first-executable-checkpoint) completes the initial scalar semantic cases and one automatic Surface-to-Core path, while the broader resource/concurrency corpus develops. The recovered ordering host entry and scoped traversal follow as concrete joint targets. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+The [first executable checkpoint](PLAN.md#first-executable-checkpoint) now has scalar behavior and real Core/native integration evidence. Broader resource/concurrency cases, richer values, the recovered ordering host entry and scoped traversal remain joint follow-ups. Production syntax and numeric defaults remain subject to the agent authoring experiments.
 
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 

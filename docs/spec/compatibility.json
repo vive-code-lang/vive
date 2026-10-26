@@ -1,40 +1,42 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.1",
+  "edition": "0.1-draft.2",
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 1,
   "core_reviewed_commit": "53a13955a1a7b807971545ec61e10f88496dbc81",
-  "surface_implementation": "not-started",
-  "automatic_surface_lowering": "not-implemented",
+  "surface_implementation": "scalar-0-development",
+  "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
     {
       "id": "VC-001",
       "title": "Meaning and representation",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "wrapping System/storage/host words; Surface range guards needed",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
         "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-001",
-      "core": "core/spec/SPEC.md#vc-001"
+      "core": "core/spec/SPEC.md#vc-001",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-002",
       "title": "Evaluation and control",
-      "surface_status": "specified-candidate",
-      "core_status": "checked graphs, calls, loops, dispatch; structured source pending",
-      "connector_status": "pending",
+      "surface_status": "scalar-0-subset",
+      "core_status": "checked graphs, calls, loops and dispatch",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
         "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-002",
-      "core": "core/spec/SPEC.md#vc-002"
+      "core": "core/spec/SPEC.md#vc-002",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-003",
@@ -156,15 +158,16 @@
     {
       "id": "VC-012",
       "title": "Public contracts are closed",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "source private frames/names; raw IR has no source visibility",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage"
       ],
       "surface": "surface/spec/SPEC.md#vc-012",
-      "core": "core/spec/SPEC.md#vc-012"
+      "core": "core/spec/SPEC.md#vc-012",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-013",
@@ -195,9 +198,9 @@
     {
       "id": "VC-015",
       "title": "Surface must justify its translation",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "common graph admission and model theorems; profile trust limits",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
@@ -205,21 +208,23 @@
         "traversal"
       ],
       "surface": "surface/spec/SPEC.md#vc-015",
-      "core": "core/spec/SPEC.md#vc-015"
+      "core": "core/spec/SPEC.md#vc-015",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-016",
       "title": "Profiles preserve semantics",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "ordinary native analyses implemented; backend boundaries retained",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
         "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-016",
-      "core": "core/spec/SPEC.md#vc-016"
+      "core": "core/spec/SPEC.md#vc-016",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-017",
@@ -238,41 +243,44 @@
     {
       "id": "VC-018",
       "title": "Errors retain the source cause",
-      "surface_status": "specified-candidate",
-      "core_status": "source-aware Core diagnostics; Surface mapping pending",
-      "connector_status": "pending",
+      "surface_status": "scalar-0-subset",
+      "core_status": "source-aware Core diagnostics; richer cross-layer mappings pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage",
         "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-018",
-      "core": "core/spec/SPEC.md#vc-018"
+      "core": "core/spec/SPEC.md#vc-018",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "current inference/generic checks; production parallel checking pending",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "system",
         "storage"
       ],
       "surface": "surface/spec/SPEC.md#vc-019",
-      "core": "core/spec/SPEC.md#vc-019"
+      "core": "core/spec/SPEC.md#vc-019",
+      "evidence": "docs/spec/results/surface-scalar.json"
     },
     {
       "id": "VC-020",
       "title": "Both layers evolve under one contract",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "paired specs, source lock and versioned conformance records",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "all"
       ],
       "surface": "surface/spec/SPEC.md#vc-020",
-      "core": "core/spec/SPEC.md#vc-020"
+      "core": "core/spec/SPEC.md#vc-020",
+      "evidence": "docs/spec/results/surface-scalar.json"
     }
   ],
   "feature_rules": {
@@ -628,5 +636,13 @@
       ]
     }
   ],
-  "ssh_example_sha256": "f4d52478f935915b4ff8cafff47659a6b5abf532af8e449e3aa4691b5814a97a"
+  "ssh_example_sha256": "f4d52478f935915b4ff8cafff47659a6b5abf532af8e449e3aa4691b5814a97a",
+  "surface_development_profile": {
+    "id": "scalar-0",
+    "entry": "surface/vive",
+    "implementation": "surface/compiler/frontend.py",
+    "evidence": "docs/spec/results/surface-scalar.json",
+    "scope": "Bounded nonnegative domains, Bool, local inference, branches/loops, acyclic inlined calls; standalone System source only",
+    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal, Wasm and dynamic native inputs"
+  }
 }

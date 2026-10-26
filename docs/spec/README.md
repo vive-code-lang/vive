@@ -2,7 +2,7 @@
 
 Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, reviewed interface hashes and executable fixtures keep the references aligned.
 
-The pair is a living draft. Surface S0 specifies a concrete source candidate; Core C0 describes implemented profiles and explicitly separate models/APIs. There is no automatic Surface compiler yet. Matching editions or passing document checks must never be reported as end-to-end compiler compatibility.
+The pair is a living draft. Surface S0 specifies a concrete source candidate and its bounded scalar-0 development implementation; Core C0 describes implemented profiles and explicitly separate models/APIs. Scalar source now lowers automatically through ordinary Core admission and native C. Matching editions or passing document checks must never be reported as general compiler compatibility.
 
 ## Files and authority
 
@@ -31,6 +31,8 @@ From the repository root:
 .venv/bin/python scripts/specs.py --write
 .venv/bin/python scripts/specs.py --check
 .venv/bin/python scripts/specs.py --conformance
+python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
+python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json
 ./vive docs --build-only
 .venv/bin/python scripts/check_site.py
 ./vive docs --port 8787
@@ -80,7 +82,7 @@ The manifest's edition identifies the paired reference. `contract_revision` incr
 | Surface connector conformance | Real Surface source translated into retained Core; independent behavior and rejection checks | Automatic inheritance of every Core theorem |
 | Formal/native correspondence | A named theorem or independent native validation covering the exact translation/adapter | Unrelated profiles or full database parity |
 
-The current pair has editorial parity and selected Core fixture evidence when the harness passes. Automatic Surface connector conformance remains pending. Every report must retain that distinction.
+The current pair has editorial parity, selected Core fixture evidence and separately recorded scalar-0 Surface integration. The Surface harness builds the pinned Core tools and compares actual generated Core/reference/native output with independent expectations at `-O0` and `-O2`, including edit/mutation controls. Broader Surface connectors remain pending. A historical Core fixture report is not a fresh Surface integration result; every report retains its source hashes and exact scope.
 
 ## Editorial and visual rules
 

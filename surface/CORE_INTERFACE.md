@@ -16,6 +16,8 @@ The recovered joint handoff now uses the public `lake exe nativeRust export FILE
 
 ## Development connector
 
+The scalar-0 Surface development compiler now emits ordinary System Core source and invokes the existing public admission/reference/native-C tools for bounded nonnegative domains and booleans. It binds inputs in a generated standalone `main`, uses explicit range guards and transports scalar traps through a private terminal failure exit. This does not integrate the root numeric prototype, ordinary resource programs, typed storage, Rust-host views or traversal. See the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
+
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 
 ```sh

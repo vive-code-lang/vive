@@ -2,9 +2,17 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "ready-for-first-scalar-implementation-checkpoint",
-  "implementation_status": "not-started",
-  "implemented_surface_features": [],
+  "phase": "scalar-0-implemented",
+  "implementation_status": "scalar-0-development-subset",
+  "implemented_surface_features": [
+    "bounded nonnegative nominal domains and Bool",
+    "domain-directed local inference and explicit scalar signatures",
+    "lexical bindings, assignment, branches, loops, break/continue",
+    "checked +,-,* and conversion; comparisons and short-circuit booleans",
+    "bounded acyclic call inlining",
+    "generated System Core with public admission/reference/native C",
+    "source diagnostics/maps and public contract fingerprints"
+  ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
   "decisions": "surface/DECISIONS.md",
@@ -26,15 +34,16 @@
         "G0"
       ],
       "deliverable": "Independent value/resource/concurrency contract corpus; representative resource profiles including SSH",
-      "initial_evidence": "Paired rules, source grammar recognition, hand-authored numeric lowering/oracle and selected Core positive/rejection fixtures; independent Surface semantic corpus incomplete"
+      "initial_evidence": "Independent scalar oracle/rejection corpus and automatic Core/native integration; broader resource/concurrency corpus incomplete"
     },
     {
       "id": "S2",
-      "status": "not-started",
+      "status": "in-progress",
       "gates": [
         "G1"
       ],
-      "deliverable": "First admitted scalar/host/traversal Surface paths with custody, access and outcome rejection cases"
+      "deliverable": "First admitted scalar/host/traversal Surface paths with custody, access and outcome rejection cases",
+      "initial_evidence": "scalar-0 standalone source-to-Core-to-native path; host/traversal and richer values pending"
     },
     {
       "id": "S3",
@@ -172,19 +181,20 @@
     "resource_profiles": 24,
     "syntax_candidates": 10,
     "ssh_worked_example": "retained unchanged from its lifecycle heading onward",
-    "new_proof_native_or_agent_measurements": false
+    "new_proof_native_or_agent_measurements": true,
+    "new_evidence_scope": "Finite scalar reference/native conformance only; no new theorem, agent-token or deployment-win claim"
   },
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.1",
+    "edition": "0.1-draft.2",
     "contract_revision": 1,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "draft; five candidate grammar examples and selected Core conformance; automatic Surface lowering pending",
+    "status": "scalar-0 implemented; full S0/resource/host/traversal connectors pending",
     "reviewed_core_revision": "53a13955a1a7b807971545ec61e10f88496dbc81",
     "known_core_source_gap": "Generic protocol phase/instance duties are not preserved by same-shape named frame states; separate models exist, source/native integration pending."
   },
@@ -201,8 +211,8 @@
     "master_advantages": 47,
     "master_limitations": 44,
     "delivery_areas": 9,
-    "status": "engineering assessment; no new Surface implementation or measured gains",
-    "next": "Complete initial S1 scalar contracts and one automatic S2 source-to-Core path; develop broader S1 cases alongside it. Run only executable-capability pilots before the held-out S3 study.",
+    "status": "engineering assessment; scalar-0 now implemented, token/deployment gains unmeasured",
+    "next": "Expand independent value/resource cases, then the admitted Rust-host ordering/traversal connector; run agent pilot only on implemented capabilities.",
     "experiments": "surface/EXPERIMENTS.md",
     "research_review_date": "2026-10-26",
     "novelty_status": "Prior art reviewed; unprecedented syntax is not established",
@@ -214,7 +224,7 @@
       "S1",
       "S2"
     ],
-    "status": "planned-not-implemented",
+    "status": "scalar-path-verified-broader-milestones-open",
     "initial_source": "surface/spec/examples/sum.vive",
     "required_evidence": [
       "Independent scalar oracle and rejection cases",
@@ -249,6 +259,88 @@
         "mandatory-vm",
         "unrestricted-synthesis"
       ]
+    },
+    "evidence": "docs/spec/results/surface-scalar.json"
+  },
+  "testing_plan": "surface/TESTING.md",
+  "recovery_guide": "surface/STATE.md",
+  "active_work": {
+    "status": "verified-checkpoint",
+    "base_commit": "22eb134",
+    "owner": "Shahzad/Codex",
+    "scope": [
+      "surface/",
+      "scripts/specs.py",
+      "docs/spec/",
+      ".github/workflows/",
+      "core/spec/",
+      "scripts/build_site.py",
+      "AGENTS.md"
+    ],
+    "step": "Scalar-0 implementation, independent full-flow gate, CI and paired documentation verified; resume with next_work",
+    "implementation_choice": "Python standard library development frontend; generated programs execute through Core/native C",
+    "resume_commands": [
+      "git status --short",
+      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v",
+      "python3 surface/tests/integration.py --lake /path/to/pinned/lake --report /path/to/ignored/report.json",
+      ".venv/bin/python scripts/specs.py --check"
+    ],
+    "verified_this_checkpoint": [
+      "Seven source/oracle test groups, including deep-inference and nesting limits",
+      "341 independent input cases: public Core admission/reference and native -O0/-O2",
+      "Source edit/cosmetic edit, comparison/guard mutation and public CLI run/build/trap/rejection controls",
+      "Paired specs: 20 contracts, 42 retained features, 24 resource profiles, 39 reviewed sources and 5 grammar examples",
+      "Core regression: 14 fixtures (one explicit known gap), 23 oracle inputs, two native storage programs and four Rust-host inputs",
+      "Local atlas: 181 HTML pages and 30,719 local links checked",
+      "Chromium CDP: 16 theme/viewport cases plus keyboard, reader, motion and offline flows"
+    ],
+    "remaining": [
+      "Broader S1 resource/concurrency/value coverage",
+      "Richer-value, Rust-host and traversal Surface connectors",
+      "Six-task development pilot; held-out minimum 2x token gate still unrun"
+    ],
+    "publication_tracking": "Use git status/log and origin/main for commit/push state; unavailable board notifications remain private in .local/"
+  },
+  "surface_conformance_report": "docs/spec/results/surface-scalar.json",
+  "next_work": [
+    {
+      "priority": 1,
+      "task": "Extend independent S1 value, outcome, resource and concurrency contracts before implementing each admitted slice",
+      "guardrail": "Preserve all 24 RP profiles including SSH; do not claim generic phase/instance guarantees beyond Core admission."
+    },
+    {
+      "priority": 2,
+      "task": "Prepare the six-task development pilot using the implemented scalar compiler and idiomatic direct Core controls",
+      "guardrail": "Count context, edits, diagnostics, failures and tool calls; at least 2x remains unmeasured and the pilot is not an S3 pass."
+    },
+    {
+      "priority": 3,
+      "task": "Coordinate the reviewed Rust-host ordering/traversal entry and richer-value Surface lowering with Core owners",
+      "guardrail": "Keep profiles separate; require independent full-flow native integration for each new capability."
     }
+  ],
+  "verification": {
+    "source_oracle_groups": 7,
+    "independent_inputs": 341,
+    "execution_profiles": [
+      "Core reference",
+      "native C -O0",
+      "native C -O2"
+    ],
+    "mutation_controls": 2,
+    "source_edit_controls": true,
+    "public_cli_controls": true,
+    "surface_report": "docs/spec/results/surface-scalar.json",
+    "core_report": "docs/spec/results/conformance.json",
+    "browser_report": "docs/spec/results/browser.json",
+    "remote_ci": "workflow updated; hosted execution not yet observed",
+    "not_established": [
+      "General Surface compiler correctness proof",
+      "Resource/concurrency lowering",
+      "Rust-host/traversal Surface integration",
+      "Token-efficiency target",
+      "Deployment-size or performance superiority",
+      "Full application parity"
+    ]
   }
 }

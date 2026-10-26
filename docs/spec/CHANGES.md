@@ -1,5 +1,15 @@
 # Specification changes
 
+## 0.1-draft.2 - contract revision 1
+
+Clarify that non-chaining applies within each comparison precedence level; grouping makes nested comparisons explicit. The executable scalar parser enforces this grouping requirement.
+
+Implemented the scalar-0 development profile: a Python Surface parser/domain checker, bounded acyclic lowering into generated System Core source, independent source/oracle checks and full-flow Core/reference/native tests. Source semantics are unchanged; the new edition records implemented subset coverage, limits, development commands and evidence. Broader S0 remains a candidate.
+
+Both references now identify the scalar connector and its private terminal trap transport, bound-input standalone entry and observed native output. Core implementation files and the reviewed source lock are unchanged. Model/native proof boundaries and the general protocol phase/instance gap remain intact. Independent mathematical/literal oracles, source edits and isolated lowering mutations guard against self-confirming tests. No token-efficiency or production binary-size gain is claimed.
+
+The shared checker requires current scalar integration evidence for the exact compiler/oracle inputs; CI runs source rejections and actual Surface → Core admission/reference → native `-O0`/`-O2`. Missing tools or stages cannot pass. Runtime semantics and the 20 shared VC contracts retain revision 1; this is a new documented implementation profile, not a breaking language change.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.

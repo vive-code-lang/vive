@@ -3,10 +3,12 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.1 / contract 1.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `53a13955a1a7b807971545ec61e10f88496dbc81`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 1.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `53a13955a1a7b807971545ec61e10f88496dbc81`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
-This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
+This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
+
+The scalar-0 connector uses existing public `check-exe`, reference execution and `nativeC` entrypoints without changing Core implementation or semantics. It binds inputs in a generated standalone entry, emits checked domain guards and transports a Surface scalar trap through a private terminal failure path. Its native correctness tests use Core observation JSON; they do not establish a dynamic library ABI, resource admission, an end-to-end proof or compact production deployment. Read the [implemented profile](../../surface/spec/SPEC.md#implemented-scalar-development-profile) and [independent integration evidence](../../docs/spec/results/surface-scalar.json).
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
 
@@ -387,8 +389,8 @@ A version match checks editorial alignment, not compiler refinement. Source-lock
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; Surface range guards needed | pending |
-| [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; Surface range guards needed | scalar-0-only |
+| [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions and scoped views; wider loans are named APIs | pending |
@@ -398,15 +400,15 @@ A version match checks editorial alignment, not compiler refinement. Source-lock
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
-| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | source private frames/names; raw IR has no source visibility | pending |
+| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | source private frames/names; raw IR has no source visibility | scalar-0-only |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | public read-only Rust-host export; separate C export admission | pending |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
-| [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | ordinary native analyses implemented; backend boundaries retained | pending |
+| [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
+| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | ordinary native analyses implemented; backend boundaries retained | scalar-0-only |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
-| [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
-| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | current inference/generic checks; production parallel checking pending | pending |
-| [VC-020](../../surface/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, source lock and versioned conformance records | pending |
+| [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics; richer cross-layer mappings pending | scalar-0-only |
+| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | current inference/generic checks; production parallel checking pending | scalar-0-only |
+| [VC-020](../../surface/spec/SPEC.md#vc-020) - Both layers evolve under one contract | scalar-0-subset | paired specs, source lock and versioned conformance records | scalar-0-only |
 <!-- compatibility:end -->
 
 ## Running the reference tools

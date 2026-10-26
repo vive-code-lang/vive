@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.1",
+  "edition": "0.1-draft.2",
   "contract_revision": 1,
   "passed": true,
-  "git_base": "53a13955a1a7b807971545ec61e10f88496dbc81",
+  "git_base": "22eb13428aaba8cefeda9edc83ebdf4c629cbf91",
   "spec_hashes": {
-    "surface": "71740d08326b4d42d40793d8d8b20ee2e12fb792c25c18dc7f7c1079aac85ac9",
-    "core": "79a8207b834e758d836d17bdf070fba57adaa9274e1909959f5637c78d634acc"
+    "surface": "1e0b84bef456883b922cf8be14cd6bf5a5d8be06ada078b56d823ae01b5dda4c",
+    "core": "f8ce3bacee6cf08492daad2fea698a64fdcc9b7ff01e456b3fd3119d48460f55"
   },
-  "compatibility_sha256": "2cfdf1cb2604d7669e076c4062fe1a2b6a508d26b170d44c4d812d89b67a6e9e",
+  "compatibility_sha256": "6be021272bf205dbabf99f401d975ec9feb7a198dfb85a5f1ffd869043c766c5",
   "source_lock_sha256": "2af668360ab31d29bd23fb892e695aea3d1f1769d015a8d7590f5f23e44d6b9b",
   "harness_sha256": {
-    "specs.py": "4f0c5f3b0d4288fa0ad4225cbde11d696f27c255aa15b7e9bd6c011f7bea765d",
+    "specs.py": "e22b88d189d4d348f8380560ddcf574857c06c90d9ffd36751be7143e43938db",
     "spec_grammar.py": "9f980152f7c8c6c52afcd3259b282e880232d062ecdba66bcdc73034a8e46dd9"
   },
   "fixture_sha256": {
@@ -156,11 +156,11 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "clang version 18.1.8",
+    "c": "cc (GCC) 14.2.1 20240910",
     "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
   },
   "limitations": [
-    "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",
+    "Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",
     "Traversal Plan API and all resource adapters are not exercised by this harness."
   ]

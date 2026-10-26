@@ -4,7 +4,9 @@ Read the root `AGENTS.md` and `.local/LOCAL_AGENTS.md` when present. Follow `doc
 
 Start with `surface/README.md` and `surface/PROGRESS.json`. Read `surface/DECISIONS.md` before treating a previous proposal as settled, `surface/PLAN.md` for the active milestone, and `surface/CORE_INTERFACE.md` before lowering or interop work. Consult `surface/RESEARCH.md` for evidence instead of duplicating the full research corpus.
 
-The current candidate reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. S0 syntax is concrete enough for examples and a grammar probe, but no production Surface compiler or automatic lowering is claimed. Preserve the alternative authoring experiments before a syntax freeze.
+Follow `surface/TESTING.md` for independent expectations and full-flow integration. Update `surface/PROGRESS.json` at logical checkpoints; use `surface/STATE.md` after interruption. Never derive oracle expectations from the compiler under test or count a skipped native stage as a passing integration result.
+
+The current reference is `surface/spec/SPEC.md`; its companion is `core/spec/SPEC.md`. Follow `docs/spec/README.md` for paired rule/manifest/source-lock updates and generated HTML. The scalar-0 development profile now checks and automatically lowers a bounded scalar subset through Core. Broader S0 remains a candidate. Preserve the alternative authoring experiments before a syntax freeze and keep unsupported resource/host/traversal capabilities explicit.
 
 - This is **Surface**, the higher-level source language/frontend layer owned by Shahzad's team.
 - The lower-level implementation is **Core**, under `core/`, owned by Jeff's team. Do not modify its active work without coordination.

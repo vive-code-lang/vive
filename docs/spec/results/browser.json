@@ -313,8 +313,8 @@
   ],
   "harness_sha256": "12f3367bf002c0a3fce641e0a9dcb8bf82d14ffd82604e9620cc911c9403a6dd",
   "canonical_sha256": {
-    "surface": "39028e57f6c3b4687471d9b36a66df7ddbaa4dc0ddc7943cefbf21881d27102b",
-    "core": "3cbee202b9b4d4fb9dbe1217a136fc2038157752ad4cf8807a5d60553b756355"
+    "surface": "bca05ad00309500b03ddef1430d2bc4d2515c81ea045c0807ac221aec5836a55",
+    "core": "bcd9294bb7968c03efc1e82af285303c37b67b5d30ffb894e72a79947ed9ded4"
   },
   "reader_asset_sha256": {
     "spec.css": "ae6499bfb6c553f3bf973ea8a48a6055e9ff92e6a5e4aab03d97539d6be7552a",
