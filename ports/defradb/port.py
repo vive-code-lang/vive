@@ -238,8 +238,8 @@ def main() -> None:
     if args.go_create_status:
         subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
     if args.go_upsert:
-        subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch"],
-                       cwd=checkout, check=True)
+        subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch",
+                        HERE / "upsert/go_variables.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:

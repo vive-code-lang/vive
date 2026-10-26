@@ -19,6 +19,14 @@ def probe(writer, reader):
             doc_id = row["_docID"]
             commits = f'{{ _commits(docID:"{doc_id}") {{ cid fieldName height }} }}'
             previous = query(endpoint, commits)["_commits"]
+            operations = """mutation Selected { update_Notes(filter:{label:{_eq:"kept"}},
+                input:{score:99}) { score } }
+                mutation Invalid($u:NotesMutationInputArg) { ...BadUpdate }
+                fragment BadUpdate on Mutation { upsert_Notes(filter:{label:{_eq:"kept"}},
+                add:{label:"unused"},update:$u) { score } }"""
+            refused = request(endpoint, "graphql", {"query": operations, "operationName": "Selected"})
+            assert refused.get("errors") and not refused.get("data"), refused
+            assert query(endpoint, commits)["_commits"] == previous
             for update, expected in [("{}", ["_C"]), ("{score:7}", ["_C", "score"])]:
                 mutation = ('mutation { upsert_Notes(filter:{label:{_eq:"kept"}}, add:{label:"unused"}, '
                             'update:' + update + ") { " + fields + " } }")
