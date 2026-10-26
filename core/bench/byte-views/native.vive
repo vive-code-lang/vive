@@ -1,0 +1,44 @@
+import storage
+
+private proc read_pair in left:bytes right:bytes index:word out?:word ok left right index out err left right index
+  locals a:word b:word
+  bytes.load a left index else fail
+  bytes.load b right index else fail
+  add out a b
+  return ok
+fail:
+  return err
+end
+
+private proc write_byte in dst:mutbytes index:word value:word mode:word ok = err =
+  bytes.store dst index value else fail
+  eq mode 2 -> crash done
+crash:
+  fault
+done:
+  return ok
+fail:
+  return err
+end
+
+proc exercise in left:bytes index:word out?:word dst:mutbytes right:bytes second:mutbytes value:word mode:word ok left index out dst right second value mode err left index dst right second value mode
+  locals a:word b:word v:word
+  eq mode 0 -> lengths copy
+lengths:
+  bytes.len a left
+  bytes.len b dst
+  add out a b
+  return ok
+copy:
+  call read_pair left left index a else fail
+  call read_pair left right index b else fail
+  call write_byte dst index value mode else fail
+  bytes.load v dst index else fail
+  bytes.store second index v else fail
+  shl a a 65
+  add a a b
+  add out a v
+  return ok
+fail:
+  return err
+end

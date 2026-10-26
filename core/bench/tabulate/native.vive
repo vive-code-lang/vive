@@ -1,0 +1,67 @@
+import storage
+
+private proc narrow in x:word ok = err =
+  tabulate u8 4
+  lt x 4 -> small outside
+small:
+  add x x 249
+  return ok
+outside:
+  eq x 4 -> refused maybe_fault
+refused:
+  set x 91
+  return err
+maybe_fault:
+  eq x 5 -> faulted wide
+faulted:
+  fault
+wide:
+  add x x 1000
+  return ok
+end
+
+private proc medium in x:word ok = err =
+  tabulate u16 7
+  add x x 500
+  return ok
+end
+
+private proc wide in x:word ok = err =
+  tabulate u32 7
+  add x x 4294901760
+  return ok
+end
+
+private proc full in x:word ok = err =
+  tabulate u64 7
+  sub x 18446744073709551615 x
+  return ok
+end
+
+# Exporting query must not evaluate this unrelated initializer.
+private proc unused in x:word ok = err =
+  tabulate u8 4
+  fault
+end
+
+proc query in x:word mode:word out?:word ok x mode out err x mode
+  eq mode 0 -> byte choose16
+choose16:
+  eq mode 1 -> half choose32
+choose32:
+  eq mode 2 -> word long
+byte:
+  call narrow x -> done refused
+half:
+  call medium x -> done refused
+word:
+  call wide x -> done refused
+long:
+  call full x -> done refused
+done:
+  set out x
+  return ok
+refused:
+  add out x 1000
+  return ok
+end

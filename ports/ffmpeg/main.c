@@ -1,0 +1,176 @@
+#define _POSIX_C_SOURCE 200809L
+#include "media.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, BLOCK = 32768 };
+
+struct Audio {
+    unsigned tag, channels, rate;
+};
+
+bool write_bytes(FILE *file, const void *data, size_t size) {
+    return !size || fwrite(data, 1, size, file) == size;
+}
+
+FILE *open_output(FILE *input, const char *path, bool overwrite) {
+    if (!strcmp(path, "-")) return stdout;
+    struct stat a, b;
+    if (!fstat(fileno(input), &a) && !stat(path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
+        errno = EINVAL;
+        return NULL;
+    }
+    return fopen(path, overwrite ? "wb" : "wbx");
+}
+
+bool map_input(struct Input *in) {
+    struct stat st;
+    if (fstat(fileno(in->file), &st)) return false;
+    if (!S_ISREG(st.st_mode)) {
+        FILE *spool = tmpfile();
+        if (!spool) return false;
+        uint8_t block[BLOCK];
+        size_t n;
+        while ((n = fread(block, 1, sizeof block, in->file)) != 0) {
+            if (!write_bytes(spool, block, n)) break;
+        }
+        bool copied = n == 0 && !ferror(in->file) && !fflush(spool);
+        if (in->file != stdin) fclose(in->file);
+        in->file = spool;
+        if (!copied || fstat(fileno(spool), &st)) return false;
+    }
+    if (st.st_size < 0 || (uintmax_t)st.st_size > SIZE_MAX) return false;
+    in->size = (size_t)st.st_size;
+    if (!in->size) return true;
+    void *mapped = mmap(NULL, in->size, PROT_READ, MAP_PRIVATE, fileno(in->file), 0);
+    if (mapped == MAP_FAILED) return false;
+    in->base = mapped;
+    return true;
+}
+
+static unsigned format(const char *s) {
+    if (!strcmp(s, "s16le") || !strcmp(s, "pcm_s16le")) return PCM;
+    if (!strcmp(s, "alaw") || !strcmp(s, "pcm_alaw")) return ALAW;
+    if (!strcmp(s, "mulaw") || !strcmp(s, "pcm_mulaw")) return MULAW;
+    return !strcmp(s, "wav") ? WAV : 0;
+}
+
+static unsigned width(unsigned tag) { return tag == PCM ? 2 : 1; }
+
+static uint32_t field(const uint8_t *b) {
+    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+}
+
+static bool block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n) {
+    uint8_t pcm[2 * BLOCK], encoded[BLOCK];
+    uint64_t wrote;
+    if (from != PCM) {
+        Transform *decode = from == MULAW ? vive_decode_mulaw : vive_decode_alaw;
+        if (!decode(src, n, pcm, sizeof pcm, &wrote) || wrote != 2 * n) return false;
+        src = pcm;
+        n = (size_t)wrote;
+    }
+    if (to == PCM) return write_bytes(output, src, n);
+    Transform *encode = to == MULAW ? vive_encode_mulaw : vive_encode_alaw;
+    if (!encode(src, n, encoded, sizeof encoded, &wrote) || wrote != n / 2) return false;
+    return write_bytes(output, encoded, (size_t)wrote);
+}
+
+static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+    size_t len = 0, start = 0;
+    bool mapped = spec.tag == WAV || outfmt == WAV;
+    if (mapped) {
+        if (!map_input(in)) return false;
+        len = in->size;
+        if (spec.tag == WAV) {
+            uint8_t info[24];
+            uint64_t wrote;
+            if (!vive_wav_demux(in->base, len, info, sizeof info, &wrote) || wrote != sizeof info) return false;
+            spec.tag = field(info); spec.channels = field(info + 4); spec.rate = field(info + 8);
+            start = field(info + 16); len = field(info + 20);
+        }
+        if (len % (width(spec.tag) * spec.channels)) return false;
+        if (outfmt == WAV) {
+            uint64_t header_size;
+            size_t samples = len / width(spec.tag);
+            if (samples > UINT32_MAX / width(to)) return false;
+            uint8_t header[80];
+            if (!vive_wav_header(header, sizeof header, to, spec.channels, spec.rate,
+                                 samples * width(to), &header_size)) return false;
+            if (!write_bytes(output, header, (size_t)header_size)) return false;
+        }
+        for (size_t pos = 0; pos < len;) {
+            size_t n = len - pos < BLOCK ? len - pos : BLOCK;
+            if (!block(output, spec.tag, to, in->base + start + pos, n)) return false;
+            pos += n;
+        }
+        if (outfmt == WAV && ((len / width(spec.tag) * width(to)) & 1)) return fputc(0, output) != EOF;
+        return true;
+    }
+    uint8_t src[BLOCK];
+    size_t n;
+    while ((n = fread(src, 1, sizeof src, in->file)) != 0) {
+        if (n % (width(spec.tag) * spec.channels) || !block(output, spec.tag, to, src, n)) return false;
+    }
+    return !ferror(in->file);
+}
+
+static unsigned number(const char *s) {
+    char *end;
+    errno = 0;
+    unsigned long x = strtoul(s, &end, 10);
+    return !*s || *end || errno || x > UINT32_MAX ? 0 : (unsigned)x;
+}
+
+static int usage(void) {
+    fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|s16le|alaw|mulaw [-ar RATE] [-ac 1|2] -i INPUT "
+                    "-f wav|s16le|alaw|mulaw [-c:a pcm_s16le|pcm_alaw|pcm_mulaw] OUTPUT\n");
+    return 2;
+}
+
+int main(int argc, char **argv) {
+#ifdef VIVE_WITH_QOI
+    for (int i = 1; i + 1 < argc; ++i)
+        if (!strcmp(argv[i], "-f") && (!strcmp(argv[i+1], "rawvideo") ||
+            !strcmp(argv[i+1], "image2pipe") || !strcmp(argv[i+1], "image2"))) return image_command(argc, argv);
+#endif
+    struct Audio in = {WAV, 1, 44100};
+    const char *source = NULL, *dest = NULL;
+    unsigned outfmt = 0, codec = 0;
+    bool overwrite = false;
+    for (int i = 1; i < argc; ++i) {
+        const char *s = argv[i];
+        if (!strcmp(s, "-y")) { overwrite = true; continue; }
+        if (!strcmp(s, "-f") && i + 1 < argc) {
+            unsigned f = format(argv[++i]);
+            if (!f) return usage();
+            if (source) outfmt = f; else in.tag = f;
+        } else if (!strcmp(s, "-i") && i + 1 < argc && !source) source = argv[++i];
+        else if (!strcmp(s, "-ar") && !source && i + 1 < argc) in.rate = number(argv[++i]);
+        else if (!strcmp(s, "-ac") && !source && i + 1 < argc) in.channels = number(argv[++i]);
+        else if (!strcmp(s, "-c:a") && source && i + 1 < argc) {
+            codec = format(argv[++i]);
+            if (!codec || codec == WAV) return usage();
+        } else if ((!strcmp(s, "-v") || !strcmp(s, "-loglevel")) && i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
+        else if (source && !dest && (s[0] != '-' || !strcmp(s, "-"))) dest = s;
+        else return usage();
+    }
+    if (!source || !dest || !outfmt || !in.rate || (in.channels != 1 && in.channels != 2)) return usage();
+    unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
+    if (outfmt != WAV && to != outfmt) return usage();
+    struct Input input = { .file = !strcmp(source, "-") ? stdin : fopen(source, "rb") };
+    if (!input.file) { perror(source); return 1; }
+    FILE *output = open_output(input.file, dest, overwrite);
+    if (!output) { perror(dest); return 1; }
+    bool ok = audio(&input, output, in, outfmt, to);
+    if (input.base) munmap((void *)input.base, input.size);
+    if (input.file != stdin) fclose(input.file);
+    if (fclose(output)) ok = false;
+    if (!ok) fputs("invalid or unsupported input, or media I/O failed\n", stderr);
+    return ok ? 0 : 1;
+}

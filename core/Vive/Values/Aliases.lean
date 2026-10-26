@@ -59,7 +59,11 @@ def nameArg (source : String) : Result (String × List String) := do
   let .app name args ← expr source
   return (name, args.map TypeExpr.render)
 
-def reservedTypeName (name : String) := ["word", "owner", "span", "buffer", "slots"].contains name
+private def builtinAtom : String → Option Ty
+  | "word" => some .word | "owner" => some .owner | "span" => some .span
+  | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
+
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots"].contains name
 
 /-- A procedure can declare `K:key`; records and aliases need only names. -/
 def declaredProc (source : String) : Result (String × List String × List String) := do
@@ -104,9 +108,9 @@ private partial def resolve (aliases : List Alias) (records : Option RecordAriti
     if let some t := bound.lookup n then
       arity n 0 ts.length
       return t
-    if n == "word" || n == "owner" || n == "span" then
+    if let some t := builtinAtom n then
       arity n 0 ts.length
-      return if n == "word" then .word else if n == "owner" then .owner else .span
+      return t
     if n == "buffer" || n == "slots" then
       let [t] := ts | throw s!"expected {n}<type>"
       return if n == "buffer" then .buf t else .slots t

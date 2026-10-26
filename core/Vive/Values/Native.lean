@@ -1,5 +1,5 @@
 import Vive.Values.CLayout
-import Vive.Values.KeyLower
+import Vive.Values.Run
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -37,7 +37,8 @@ private def cond (test : String) (yes no : Nat) :=
 
 private def binExpr (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
-  | .xor => x ++ " ^ " ++ y | .shr => x ++ " >> (" ++ y ++ " & 63)" | .band => x ++ " & " ++ y
+  | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
+  | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
 
 private def cmpExpr (op : Cmp) := match op with
@@ -93,9 +94,12 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .store i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
-  | .load dst i idx =>
+  | .load dst i idx | .byteLoad dst i idx =>
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r dst ++ " = " ++ r i ++ ".data[" ++ a idx ++ "];")
+  | .byteStore i idx val =>
+    return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
+      (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
   | .openSpan dst src start count =>
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ r src ++ ".data, " ++ r src ++ ".len, " ++
       a start ++ ", " ++ a count ++ ")") yes no
@@ -155,11 +159,33 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
 
 private def Emitter.prototype (e : Emitter) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
-    (if s.ty == .span then "const " else "") ++ e.layout.ctype s.ty ++ " *restrict a" ++ toString i
+    (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++
+      (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
-private def Emitter.emit (e : Emitter) : Result String := do
+/-- Group small decimal literals into lines. Only 64-bit table entries need
+    an unsigned suffix to represent the entire width in portable C. -/
+private def tableRows (words : Array UInt64) (width : TableWidth) : String := Id.run do
+  let mut rows := #[]
+  let mut row := #[]
+  let suffix := if width == .u64 then "ULL" else ""
+  for w in words do
+    row := row.push (toString w ++ suffix)
+    if row.size == 24 then
+      rows := rows.push ("    " ++ String.intercalate "," row.toList)
+      row := #[]
+  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
+  return String.intercalate ",\n" rows.toList
+
+private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+  let some spec := e.proc.decl.tabulate | return []
+  let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
+  return ["  static const uint" ++ toString spec.width.bits ++ "_t table[] = {\n" ++
+      tableRows words spec.width ++ "\n  };",
+    "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+
+private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let code ← e.proc.reachable
@@ -174,28 +200,56 @@ private def Emitter.emit (e : Emitter) : Result String := do
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
-  return e.prototype ++ " {\n" ++ String.intercalate "\n" (locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
+  return e.prototype ++ " {\n" ++ String.intercalate "\n"
+    ((← e.tabulation p) ++ locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
     ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '_'
 
+private def hostParam (s : Slot) (i : Nat) : List String :=
+  let n := toString i
+  if !s.live then [] else if s.ty.isByteView then
+    [(if s.ty == .bytes then "const " else "") ++ "uint8_t *p" ++ n, "size_t n" ++ n]
+  else ["uint64_t x" ++ n]
+
+/-- The caller owns its buffers. Only overlapping pairs containing a writer
+    are rejected; the scalar result is itself a writable range. -/
+private def guardViews (views : List (Slot × Nat)) : List String := Id.run do
+  if views.isEmpty then return []
+  let mut guards := ["  if (!vv_byte_range_valid(result, sizeof *result)) return false;"]
+  for (s,i) in views do
+    let range := "p" ++ toString i ++ ", n" ++ toString i
+    guards := guards ++ ["  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
+      range ++ ", result, sizeof *result)) return false;"]
+    for (t,j) in views do
+      if i < j && (s.ty == .mutbytes || t.ty == .mutbytes) then
+        guards := guards ++ ["  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
+          ", n" ++ toString j ++ ")) return false;"]
+  return guards
+
 private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
-  let out ← entry.wordEntryResult
+  let out ← entry.hostEntryResult
   let args := entry.args.zipIdx
-  let inputs := args.filterMap fun (s,i) => if s.live then some ("uint64_t x" ++ toString i) else none
+  let inputs := args.flatMap fun (s,i) => hostParam s i
+  let views := args.filter fun (s,_) => s.ty.isByteView
+  let descriptors := views.map fun (s,i) =>
+    let n := toString i
+    "  " ++ (if s.ty == .bytes then "vv_bytes" else "vv_mutbytes") ++
+      " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };"
   let passed := args.map fun (_,i) => "&x" ++ toString i
   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
   return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ ["uint64_t *result"]) ++ ") {\n" ++
-    "  uint64_t x" ++ toString out ++ ";\n" ++
+    String.intercalate "\n" (guardViews views ++ descriptors ++ ["  uint64_t x" ++ toString out ++ ";"]) ++ "\n" ++
     "  if (" ++ failed ++ ") return false;\n" ++
     "  *result = x" ++ toString out ++ ";\n  return true;\n}"
 
 end Native
 
-/-- Emit one scalar FFI entry. A failed invocation never writes the output. -/
+/-- Emit a checked FFI entry. The scalar result is written only on success;
+    stores to borrowed buffers take effect as the source executes them. -/
 def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let p ← lowerKeys p proc
   let decl ← Native.lookupProc p proc
@@ -205,7 +259,7 @@ def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
   let types ← layout.emit p
-  let definitions ← emitters.mapM (·.emit)
+  let definitions ← emitters.mapM (·.emit p)
   return String.intercalate "\n\n"
     (["#include \"values.h\"\n#include <string.h>", types, String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++
      definitions ++ [wrapper]) ++ "\n"

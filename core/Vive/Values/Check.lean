@@ -1,5 +1,6 @@
 import Vive.Values.Syntax
 import Vive.Values.Disposal
+import Vive.Values.TableCheck
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -26,6 +27,7 @@ private def checkParams (params : List String) : Result Unit := do
 private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
   | .word | .owner => pure ()
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
+  | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← findRecord p n
@@ -34,7 +36,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .buf e | .slots e => validTy p params e
 
 private partial def recordDeps : Ty → List String
-  | .word | .owner | .span | .var _ => []
+  | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
   | .buf e | .slots e => recordDeps e
 
@@ -65,7 +67,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
     Definitions have already been checked for cycles and applications for arity. -/
 private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
   | .word | .owner => true
-  | .span | .buf _ | .slots _ => false
+  | .span | .bytes | .mutbytes | .buf _ | .slots _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
@@ -82,9 +84,11 @@ private def checkDecl (d : Proc) : Result Unit := do
     unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
   for a in d.args do
-    if a.ty == .span && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
+    if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
-  for s in d.locals do if s.live then throw s!"local '{s.name}' must start vacant"
+  for s in d.locals do
+    if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
+    if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
     unique "argument in return signature" names
     for name in names do
@@ -119,7 +123,12 @@ private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
   return i
 
 private def wordArg (d : Proc) (s : String) : Result Arg := do
-  if let some n := s.toNat? then
+  let value ← if s.startsWith "0x" || s.startsWith "0X" then do
+    let decoded := if s.length > 2 && !s.contains '_' then Lean.Syntax.decodeNatLitVal? s else none
+    let some n := decoded | throw s!"malformed hexadecimal word literal '{s}'"
+    pure (some n)
+  else pure s.toNat?
+  if let some n := value then
     unless n < 2^64 do throw s!"word literal '{s}' is out of range"
     return .lit n.toUInt64
   return .reg (← typedSlot d s .word)
@@ -162,13 +171,15 @@ private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List S
     if callee.keyParams.contains param then requireKey p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let indices ← names.mapM (slotIndex d)
-  unique "slot in call" indices
+  -- Read-only byte arguments may share a view. Writable views, owners and
+  -- word slots keep their single-argument rule.
+  unique "slot in call" (indices.filter (fun i => (slotAt d i).ty != .bytes))
   for (i, formal) in indices.zip callee.args do expectTy d i (formal.ty.subst bindings)
   return .call name types indices
 
 private def wordBin : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
-  | "xor" => some .xor | "shr" => some .shr | "and" => some .band | _ => none
+  | "xor" => some .xor | "shl" => some .shl | "shr" => some .shr | "and" => some .band | _ => none
 
 private def wordCmp : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
@@ -177,6 +188,10 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
+  let byteView := fun n => do
+    let j ← i n
+    unless (slotAt d j).ty.isByteView do throw s!"'{n}' is not a byte view"
+    pure j
   let buffer := fun n => do let j ← i n; let _ ← bufferElem d j; pure j
   let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
@@ -186,11 +201,12 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
     if (slotAt d src).ty == .span then throw "borrowed spans cannot be moved"
+    if (slotAt d src).ty.isByteView then throw "borrowed byte views cannot be moved"
     expectTy d target (slotAt d src).ty
     return .move src target
   | ["drop", name] =>
     let src ← i name
-    if (slotAt d src).ty == .span && src < d.args.length then throw "a borrowed parameter cannot be dropped"
+    if (slotAt d src).ty.isBorrowed && src < d.args.length then throw "a borrowed parameter cannot be dropped"
     return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
@@ -208,6 +224,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     return .openSpan view src (← w start) (← w count)
   | ["span.len", a, b] => return .len (← dst a) (← typedSlot d b .span)
   | ["span.load", a, b, c] => return .load (← dst a) (← typedSlot d b .span) (← w c)
+  | ["bytes.len", a, b] => return .len (← dst a) (← byteView b)
+  | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c)
+  | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
@@ -329,6 +348,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
   | .load dst src idx => unchanged do read src; word idx; pure (mark s dst true)
+  | .byteLoad dst view idx => unchanged do read view; word idx; pure (mark s dst true)
+  | .byteStore view idx val => unchanged do need view; word idx; word val; pure s
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
@@ -353,7 +374,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     let mut no := s
     for (actual, formal) in args.zip callee.args do
       requireState d s actual formal.live
-      if formal.ty != .span then
+      if !formal.ty.isBorrowed then
         available actual
         yes := mark yes actual (callee.yes.contains formal.name)
         no := mark no actual (callee.no.contains formal.name)
@@ -412,7 +433,7 @@ def check (p : Program) : Result Checked := do
   for d in p.procs do
     atSource d.location (checkDecl d)
     for s in d.slots do
-      unless s.ty == .span do atSource (s.location.getD d.location) (validTy p d.params s.ty)
+      unless s.ty.isBorrowed do atSource (s.location.getD d.location) (validTy p d.params s.ty)
   let procs ← p.procs.mapM fun d => do
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
@@ -422,6 +443,7 @@ def check (p : Program) : Result Checked := do
   let checked : Checked := { records, procs }
   finiteNativeInstantiations checked
   checkDisposal checked
+  checkTables checked
   return checked
 
 end Vive.Values

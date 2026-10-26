@@ -1,0 +1,143 @@
+import ../../core/std/byte_io.vive
+
+# Advance the byte cursor only after the complete field is written.
+private proc wav_append16 in dst:mutbytes cursor:word value:word ok = err =
+  call write_le16 dst cursor value else failed
+  add cursor cursor 2
+  return ok
+failed:
+  return err
+end
+
+private proc wav_append32 in dst:mutbytes cursor:word value:word ok = err =
+  call write_le32 dst cursor value else failed
+  add cursor cursor 4
+  return ok
+failed:
+  return err
+end
+
+# Write the 22-byte WAVEFORMATEXTENSIBLE extension used above 48 kHz.
+# The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
+private proc wav_extensible in dst:mutbytes cursor:word format:word channels:word bits:word ok = err =
+  locals field:word
+  set field 22
+  call wav_append16 dst cursor field else failed
+  call wav_append16 dst cursor bits else failed
+  eq channels 1 -> mono stereo
+mono:
+  set field 4  # front center
+  jump mask
+stereo:
+  set field 3  # front left and front right
+mask:
+  call wav_append32 dst cursor field else failed
+  call wav_append32 dst cursor format else failed
+  set field 1048576     # 00 00 10 00
+  call wav_append32 dst cursor field else failed
+  set field 2852126848  # 80 00 00 aa
+  call wav_append32 dst cursor field else failed
+  set field 1905997824  # 00 38 9b 71
+  call wav_append32 dst cursor field else failed
+  return ok
+failed:
+  return err
+end
+
+# Emit a RIFF/WAVE header, with a known payload size in bytes.
+# A data chunk's size excludes its pad byte; RIFF's size includes it.
+proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok dst format channels rate size out err dst format channels rate size
+  locals block:word shift:word bits:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word scratch:word space:word cursor:word field:word
+  le 1 channels else refused
+  le channels 2 else refused
+  le 1 rate else refused
+  # FFmpeg exposes its sample rate as a positive signed 32-bit integer.
+  le rate 2147483647 else refused
+  sub shift channels 1
+  eq format 1 -> pcm maybe_alaw
+maybe_alaw:
+  eq format 6 -> g711 maybe_mulaw
+maybe_mulaw:
+  eq format 7 -> g711 refused
+pcm:
+  set bits 16
+  mul block channels 2
+  add shift shift 1
+  set fmt_size 16
+  set header 28  # RIFF, fmt chunk header and data chunk header
+  jump layout
+g711:
+  set bits 8
+  set block channels
+  set fmt_size 18
+  set header 40  # also a 12-byte fact chunk
+layout:
+  set tag format
+  le rate 48000 -> validate extend
+extend:
+  set tag 65534
+  set fmt_size 40
+validate:
+  add header header fmt_size
+  # A frame spans 1, 2 or 4 bytes for the supported mono/stereo formats.
+  sub scratch block 1
+  and scratch scratch size
+  eq scratch 0 else refused
+  shr frames size shift
+  mul rate_bytes block rate
+  le rate_bytes 4294967295 else refused
+  and pad size 1
+  sub riff_size header 8
+  sub limit 4294967295 riff_size
+  sub limit limit pad
+  le size limit else refused
+  add riff_size riff_size size
+  add riff_size riff_size pad
+  bytes.len space dst
+  le header space else refused
+
+  set cursor 0
+  set field 1179011410  # RIFF
+  call wav_append32 dst cursor field else refused
+  call wav_append32 dst cursor riff_size else refused
+  set field 1163280727  # WAVE
+  call wav_append32 dst cursor field else refused
+  set field 544501094  # fmt
+  call wav_append32 dst cursor field else refused
+  call wav_append32 dst cursor fmt_size else refused
+  call wav_append16 dst cursor tag else refused
+  call wav_append16 dst cursor channels else refused
+  call wav_append32 dst cursor rate else refused
+  call wav_append32 dst cursor rate_bytes else refused
+  call wav_append16 dst cursor block else refused
+  call wav_append16 dst cursor bits else refused
+  eq fmt_size 40 -> extended classic
+extended:
+  call wav_extensible dst cursor format channels bits else refused
+  eq format 1 -> data fact
+classic:
+  eq format 1 -> data cb_size
+cb_size:
+  set field 0
+  call wav_append16 dst cursor field else refused
+fact:
+  set field 1952670054  # fact
+  call wav_append32 dst cursor field else refused
+  set field 4
+  call wav_append32 dst cursor field else refused
+  # FFmpeg 8.1.1 reports one fact sample for a seekable, empty G.711 file;
+  # the data chunk still has size zero and contains no audio.
+  eq frames 0 -> empty_fact fact_count
+empty_fact:
+  set frames 1
+fact_count:
+  call wav_append32 dst cursor frames else refused
+data:
+  set field 1635017060  # data
+  call wav_append32 dst cursor field else refused
+  call wav_append32 dst cursor size else refused
+  set out cursor
+  return ok
+refused:
+  return err
+end
