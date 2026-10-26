@@ -37,7 +37,7 @@ python3 ports/ffmpeg/results/compiler/private-procs/bench.py \
 
 ## First scoped resolver
 
-Against `96ea31c750120416e6613cf03032dc5e7f2fca1e`, the first resolver added **0.049–0.105 ms of paired median child CPU time** to checking the three real applications. The paired child-CPU ratios for their native exports were 0.972–0.987. On the balanced 1,024-procedure case it took **6.30 ms more CPU** and **5.97 ms more elapsed time**. All 20 corresponding CPU measurements were higher than baseline at both 512 and 1,024 procedures.
+Against `96ea31c750120416e6613cf03032dc5e7f2fca1e`, the first resolver added **0.049–0.105 ms of paired median child CPU time** to checking the three real applications. The paired child-CPU ratios for their native exports were 0.972–0.987. On the balanced 1,024-procedure case it took **6.30 ms more CPU** and **5.97 ms more elapsed time**. The first resolver used more CPU than baseline in 20 of 20 matched rounds at 512 procedures and 19 of 20 at 1,024. In the remaining 1,024-procedure round, baseline used 45.496 ms and the first resolver used 42.654 ms.
 
 | Accepted command | Procedures | Baseline ms | First scoped ms | Paired wall ratio [P25, P75] | Paired CPU ratio [P25, P75] | Paired CPU Δ ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
