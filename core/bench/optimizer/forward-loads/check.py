@@ -9,8 +9,8 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-sys.path.insert(0, str(CORE))
-from bench.native.check import Case, run, verify
+sys.path.insert(0, str(CORE / "bench"))
+from native.check import Case, run, verify
 
 MASK = 2**64 - 1
 

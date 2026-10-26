@@ -59,7 +59,7 @@ A single-procedure stress case exposes the cost of repeated refinement. The firs
 | 128 | 9.31 ms | 23.13 ms | 2.518 [2.464, 2.674] |
 | 256 | 19.21 ms | 76.38 ms | 3.902 [3.811, 4.013] |
 
-Callgrind 3.22 counted 73.26 million guest instructions on the old compiler and 245.94 million on the new one for the 128-bank source. The new compiler spent 155.16 million instructions in `Reach.refine`, including 132.09 million in `Reach.prune`. `Scratch.analyze` accounted for 18.35 million. Median peak RSS reported by `wait4` was unchanged across all cases. Small processes share a 17.25 MiB floor from the launcher.
+Callgrind 3.22 counted 73.26 million guest instructions on the old compiler and 245.94 million on the new one for the 128-bank source. The new compiler spent 155.16 million instructions in `Reach.refine`, including 132.09 million in `Reach.prune`. `Scratch.analyze` accounted for 18.35 million. Median peak RSS reported by `wait4` was unchanged across all cases. Small processes share a 17.25 MiB floor from the launcher. [Inclusive instruction counts](late-reach-profile.tsv)
 
 Run from `core/` with the two compiler binaries on the same Linux host. Set `CPU` to an available logical CPU with an idle SMT sibling. The script alternates compiler order within each paired block and includes startup, parsing, checking and emission to `/dev/null`.
 
