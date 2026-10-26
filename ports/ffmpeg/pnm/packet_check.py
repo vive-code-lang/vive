@@ -404,6 +404,7 @@ def check_cli(cli,work,stock):
     r=run(cli_argv(cli,a.family,'rgba'),mixed_wire)
     ref=stock.decode('mixed-rgba',a.family,'rgba',mixed_wire,'pipe',2)
     require('mixed pixel families to same-size RGBA',(r.returncode,r.stdout),(0,ref.stdout))
+    mixed_rgba_bytes = len(r.stdout)
     small=b'P5\n1 1\n255\n\x7f'
     rr=run(cli_argv(cli,'pgm','gray'),a.wire+small)
     ref=stock.decode('dimension-change','pgm','gray',a.wire+small,'pipe',2)
@@ -438,7 +439,7 @@ def check_cli(cli,work,stock):
     many=8192;raw=run(cli_argv(cli,'pgm','gray'),first*many)
     require('many short packets',(raw.returncode,raw.stdout),(0,b'P#'*many))
     return dict(six_families=result,four_stock_specific_frames=True,error_policy=thresholds,
-                rgba_bytes=converted,mixed_gray_rgb_to_rgba_bytes=len(r.stdout),shape_change=dict(
+                rgba_bytes=converted,mixed_gray_rgb_to_rgba_bytes=mixed_rgba_bytes,shape_change=dict(
                     checked_status=rr.returncode,checked_output_bytes=len(rr.stdout),stock_output_bytes=len(ref.stdout)),
                 auto_image_decoders=fallback,many_short_frames=dict(frames=many,input_bytes=len(first)*many,output_bytes=len(raw.stdout)),
                 named_file_demux_output_bytes=dict(image2=2,image2pipe=4),zero_cap_output_bytes=0,
