@@ -8,6 +8,8 @@ The wire code writes the EBML document, Segment Info, both Tracks, codec-private
 
 The live command writes each packet as a separate SimpleBlock. The block encoder also supports Xiph, fixed and EBML lacing for 2–256 frames. The current command profile uses one video track and one mono 48 kHz little-endian PCM track. Cue indexes, SeekHead, arbitrary metadata and additional codec tracks are separate parts of the FFmpeg port.
 
+Track encoder names are preserved in both output modes. Seekable output reserves one per-track Duration tag and fills it from that track's last packet end. A pipe publishes the available encoder tags with no speculative track duration. The global encoder tag defaults to `Vive`. The checked formatter uses integer milliseconds throughout, supports hours beyond 99 and writes nine fractional decimal places. [Tag encoding](tags.vive) · [Paired stock comparison](check_metadata.py)
+
 ## Run
 
 ```sh

@@ -9,15 +9,16 @@ private foreign trusted nounwind proc io_claim c vive_mkv_io_claim in ticket:wor
 private foreign trusted nounwind proc io_release c vive_mkv_io_release in h:word terminal:word ok = err =
 private foreign trusted nounwind proc io_heads c vive_mkv_io_heads in job:word hv?:word ha?:word vd?:word ad?:word vlast?:word alast?:word ok = hv ha vd ad vlast alast err =
 private foreign trusted nounwind proc io_take c vive_mkv_io_take in job:word track:word h?:word pts?:word size?:word key?:word duration?:word ok = h pts size key duration err =
-private foreign trusted nounwind proc io_state c vive_mkv_io_state in job:word active?:word base?:word bytes?:word seekable?:word prior?:word ok = active base bytes seekable prior err =
+private foreign trusted nounwind proc io_state c vive_mkv_io_state in job:word track:word active?:word base?:word bytes?:word seekable?:word prior?:word prior_track?:word ok = active base bytes seekable prior prior_track err =
 private foreign trusted nounwind proc io_cluster c vive_mkv_io_cluster in job:word base:word ok = err =
 private foreign trusted nounwind proc io_block c vive_mkv_io_block in job:word h:word track:word pts:word base:word key:word size:word ok = err =
 private foreign trusted nounwind proc io_drop c vive_mkv_io_drop in h:word ok = err =
-private foreign trusted nounwind proc io_duration c vive_mkv_io_duration in job:word ticks:word ok = err =
+private foreign trusted nounwind proc io_duration c vive_mkv_io_duration in job:word track:word track_ticks:word ticks:word ok = err =
 
 private foreign trusted nounwind proc io_extent c vive_mkv_io_extent in job:word seek?:word endpos?:word segment?:word duration?:word ticks?:word cluster?:word ok = seek endpos segment duration ticks cluster err =
 private foreign trusted nounwind proc io_patch_size c vive_mkv_io_patch_size in job:word pos:word size:word ok = err =
 private foreign trusted nounwind proc io_patch_duration c vive_mkv_io_patch_duration in job:word pos:word ticks:word ok = err =
+private foreign trusted nounwind proc io_track_duration c vive_mkv_io_track_duration in job:word track:word ok = err =
 private foreign trusted nounwind proc io_position c vive_mkv_io_position in job:word pos:word ok = err =
 
 
@@ -76,7 +77,7 @@ done:
   return ok
 end
 
-private proc mkv_emit in packet:MkvQueuedPacket track:word pts:word base:word key:word size:word fresh:word ticks:word writer?:MkvWriter ok track pts base key size fresh ticks writer err track pts base key size fresh ticks writer
+private proc mkv_emit in packet:MkvQueuedPacket track:word pts:word base:word key:word size:word fresh:word track_ticks:word ticks:word writer?:MkvWriter ok track pts base key size fresh track_ticks ticks writer err track pts base key size fresh track_ticks ticks writer
   locals job:word h:word
   unpack packet writer h
   unpack writer job
@@ -87,7 +88,7 @@ cluster:
 emit:
   # The transport consumes the native reference on both exits.
   call io_block job h track pts base key size else refused
-  call io_duration job ticks else refused
+  call io_duration job track track_ticks ticks else refused
   pack writer job
   return ok
 discard:
@@ -98,9 +99,9 @@ refused:
 end
 
 private proc mkv_one in writer:MkvWriter track:word ok = err =
-  locals job:word h:word packet:MkvQueuedPacket pts:word size:word key:word duration:word active:word base:word bytes:word seekable:word prior:word ticks:word video_key:word fresh:word next_base:word
+  locals job:word h:word packet:MkvQueuedPacket pts:word size:word key:word duration:word active:word base:word bytes:word seekable:word prior:word prior_track:word ticks:word track_ticks:word video_key:word fresh:word next_base:word
   unpack writer job
-  call io_state job active base bytes seekable prior else restore
+  call io_state job track active base bytes seekable prior prior_track else restore
   call io_take job track h pts size key duration else restore
   pack writer job
   pack packet writer h
@@ -111,7 +112,14 @@ empty_audio:
   call mkv_discard packet writer ?
   return ok
 timestamp:
-  call mkv_end_tick prior pts duration ticks else discard
+  call mkv_end_tick prior_track pts duration track_ticks else discard
+  lt prior track_ticks -> extend unchanged
+extend:
+  set ticks track_ticks
+  jump kind
+unchanged:
+  set ticks prior
+kind:
   eq track 1 -> video audio
 video:
   set video_key key
@@ -120,7 +128,7 @@ audio:
   set video_key 0
 choose:
   call mkv_cluster_plan active base bytes pts video_key seekable fresh next_base else discard
-  call mkv_emit packet track pts next_base key size fresh ticks writer ?
+  call mkv_emit packet track pts next_base key size fresh track_ticks ticks writer ?
   return ok
 discard:
   call mkv_discard packet writer -> failed failed
@@ -187,7 +195,7 @@ failed:
 end
 
 private proc mkv_patch in writer:MkvWriter ok = err =
-  locals job:word seek:word endpos:word segment:word duration:word ticks:word cluster:word
+  locals job:word seek:word endpos:word segment:word duration:word ticks:word cluster:word track:word
   unpack writer job
   call io_extent job seek endpos segment duration ticks cluster else refused
   eq seek 0 -> done patch
@@ -198,6 +206,10 @@ close_cluster:
 finish:
   call mkv_patch_extent job segment endpos else refused
   call io_patch_duration job duration ticks else refused
+  set track 1
+  call io_track_duration job track else refused
+  set track 2
+  call io_track_duration job track else refused
   call io_position job endpos else refused
 done:
   pack writer job

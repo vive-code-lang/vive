@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "upstream"))
 from avclient import client_link
 
-ENTRIES = ("mkv_header", "mkv_clock", "mkv_duration_hint", "mkv_cluster", "mkv_block_prefix",
+ENTRIES = ("mkv_header", "mkv_tags", "mkv_duration_tag", "mkv_clock", "mkv_duration_hint", "mkv_cluster", "mkv_block_prefix",
            "mkv_segment_patch", "mkv_duration_patch", "mkv_drain", "mkv_finish")
 
 

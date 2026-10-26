@@ -95,6 +95,7 @@ def main():
             formats += export("parallel", ["parallel_decode", "parallel_encode"], recode, *grants, recode / "parallel.vive")
             mkv = PORT / "mkv_mux"
             formats += export("header", ["mkv_header"], mkv)
+            formats += export("tags", ["mkv_tags", "mkv_duration_tag"], mkv)
             formats += export("policy", ["mkv_clock", "mkv_duration_hint", "mkv_cluster", "mkv_block_prefix",
                                          "mkv_segment_patch", "mkv_duration_patch"], mkv)
             formats += export("session", ["mkv_drain", "mkv_finish"], mkv, mkv / "session.vive")

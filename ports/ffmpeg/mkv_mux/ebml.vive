@@ -110,6 +110,40 @@ proc ebml_put_header in dst:mutbytes cursor:word id:word size:word ok = err =
   return ok
 end
 
+# Fill an exact number of bytes with one Void. The size field itself can
+# grow by a byte at a VINT boundary, including when it is not minimal.
+proc ebml_put_void in dst:mutbytes cursor:word total:word ok = err =
+  locals width:word rest:word size:word cap:word bits:word id:word zero:word
+  le 2 total ?
+  sub rest total 1
+  set width 1
+choose:
+  le width rest ?
+  sub size rest width
+  mul bits width 7
+  shl cap 1 bits
+  sub cap cap 1
+  lt size cap -> field wider
+wider:
+  lt width 8 ?
+  add width width 1
+  jump choose
+field:
+  set id 0xec
+  call ebml_put_id dst cursor id ?
+  call ebml_put_vint dst cursor width size ?
+  set zero 0
+fill:
+  eq size 0 -> done octet
+octet:
+  bytes.store dst cursor zero ?
+  add cursor cursor 1
+  sub size size 1
+  jump fill
+done:
+  return ok
+end
+
 proc ebml_uint_width in value:word width?:word ok = width err =
   locals bits:word
   set width 1

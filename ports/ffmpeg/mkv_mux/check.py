@@ -18,6 +18,7 @@ def build(native, runtime, cc, work):
     units = []
     for source, name in (("tests/wire", "mkv_wire_probe"), ("header", "mkv_header"),
                          ("block", "mkv_block_prefix"), ("block", "mkv_cluster"),
+                         ("tags", "mkv_duration_tag"), ("tags", "mkv_tags"),
                          ("policy", "mkv_cluster_plan"), ("policy", "mkv_next"),
                          ("policy", "mkv_end_tick"), ("policy", "mkv_duration_patch")):
         unit = work / (name + ".c")
@@ -79,6 +80,30 @@ def wire(library):
         assert duration(data, len(data), ticks, C.byref(used)) and used.value == 11
         assert bytes(data) == bytes.fromhex("448988") + struct.pack(">d", float(ticks))
     return count
+
+
+def tags(library):
+    duration = entry(library, "mkv_duration_tag", [BYTES, SIZE, WORD, WORDS])
+    for ticks in (0, 1, 59_999, 60_000, 3_600_000, 360_000_001, (1 << 63) - 1):
+        millis = ticks % 1000
+        seconds, minutes, hours = ticks // 1000 % 60, ticks // 60_000 % 60, ticks // 3_600_000
+        value = f"{hours:02}:{minutes:02}:{seconds:02}.{millis:03}000000".encode()
+        dst = (C.c_uint8 * 49)()
+        used = WORD(91)
+        assert not duration(dst, 48, ticks, C.byref(used)) and used.value == 91
+        assert duration(dst, 49, ticks, C.byref(used)) and used.value == 49
+        assert bytes(dst) == bytes.fromhex("67c8ae45a388") + b"DURATION" + bytes.fromhex("4487a0") + value.ljust(32, b"\0")
+    write = entry(library, "mkv_tags", [BYTES,SIZE,BYTES,SIZE,BYTES,SIZE,BYTES,SIZE,WORD,WORDS,WORDS,WORDS])
+    for seek in (0, 1):
+        dst = (C.c_uint8 * 512)()
+        used, video, audio = WORD(), WORD(), WORD()
+        assert write(dst,len(dst),None,0,None,0,None,0,seek,C.byref(used),C.byref(video),C.byref(audio))
+        assert bytes(dst[:used.value]).count(b"Vive") == 1
+        if seek:
+            for pos in (video.value, audio.value):
+                assert bytes(dst[pos:pos+49]) == bytes.fromhex("ecaf") + bytes(47)
+        else:
+            assert video.value == audio.value == 0
 
 
 def lace_sizes(data, pos, count, mode, total):
@@ -196,6 +221,6 @@ if __name__ == "__main__":
     args=parser.parse_args()
     args.work.mkdir(parents=True,exist_ok=True)
     lib=build(args.native.resolve(),args.runtime.resolve(),args.cc,args.work.resolve())
-    count=wire(lib); prefix=blocks(lib); scheduling(lib)
+    count=wire(lib); prefix=blocks(lib); scheduling(lib); tags(lib)
     stock_laces(lib,prefix,args.stock_build.resolve(),args.work.resolve())
     print(f"{count} VINT/ID cases, signed timestamps, interleaving, three pinned FFmpeg lace readbacks")
