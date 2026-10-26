@@ -1,0 +1,28 @@
+host Byte value:word
+
+# Legacy head values retain the partial priority at EOF. An eleventh byte clears it.
+proc head_priority in input:slice.Byte value i shift octet chunk byte ok value:word err value:word
+  set value 0
+  set i 0
+  set shift 0
+  set octet 0
+  set chunk 0
+next:
+  get byte input i else done
+  field octet byte Byte.value
+  clear byte
+  lt i 10 -> accumulate overflow
+accumulate:
+  and chunk octet 127
+  shl chunk chunk shift
+  add value value chunk
+  lt octet 128 -> done continuation
+continuation:
+  add i i 1
+  add shift shift 7
+  jump next
+overflow:
+  set value 0
+done:
+  return ok
+end
