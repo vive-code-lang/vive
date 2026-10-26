@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6b277ab05bb84193172d09226f59c34032da5198`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.6 / contract 5.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9cb3d395b4194e9e315d4c346cbbea9584df09b9`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -215,6 +215,8 @@ A child can hold a scoped exclusive or disjoint mutable loan only while the pare
 The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; any writable parameter still requires exclusive use of that actual. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
 
 The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Existing parent permissions still apply: disjoint windows do not permit duplicating a mutable actual. These Core forms do not implement Surface slice expressions or a borrowed-view connector; a future lowering must also account for the shared preflight/callee refusal edge. See [Core's byte-view rules](../../core/spec/SPEC.md#vc-005).
+
+Core's ordinary libraries provide borrowed `PackedBytes` lookups whose results remain tied to the collection, and checked sparse-storage gap growth. They add no Surface syntax; Surface lowering for these slices and collections remains pending. See [Core's storage library rules](../../core/spec/SPEC.md#vc-007).
 
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
@@ -451,9 +453,9 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows; named private-field read grants | pending |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs | pending |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth and checked sparse-gap library, explicit resources, derived ordering and stable key sorting; borrowed PackedBytes lookup; separate from concurrent System programs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |

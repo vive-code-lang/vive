@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.6 - contract revision 5
+
+Core removes the `slots.reserve_gap` opcode. Import `std/sparse_gap.vive` and replace `slots.reserve_gap cells count cut` with `call reserve_gap<T> cells count cut`. The ordinary checked procedure validates the cut, reserves before moving any resident, and moves the suffix in descending order. Its existing complete-instruction optimization now emits bulk relocation directly; the dedicated C gap helper is removed. Allocation, storage layout and the C compiler remain trusted native boundaries.
+
+The pair also corrects documentation of existing borrowed reference/slice results with `@parent`, immutable `ref.hash`/`ref.eq`, and the `PackedBytes` query procedures. These library results borrow their collection and cannot escape through the typed C export. Surface scalar syntax and lowering do not use the removed opcode and remain compatible; richer Surface storage and borrowed-result connectors remain pending. VC/SF/RP identifiers and the SSH example are unchanged. Historical conformance and timing records retain their original source revisions.
+
 ## 0.1-draft.5 - contract revision 4
 
 Core removes the `buffer.insert` and `buffer.remove` primitives and their C runtime helpers. Ordered insertion and removal now compose the ordinary checked transfers in `std/owned_vector.vive`. Import that module and replace `buffer.insert vec i item` with `call vector_insert_reserved<T> vec i item`, or use `vector_insert<T>` when growth is desired. Replace `buffer.remove vec i item` with `call vector_remove<T> vec i item`. Call actuals must be distinct slots; copy an index word when it also supplies the inserted value. The public vector procedures preserve order, resource custody and refusal behavior.
@@ -124,3 +130,5 @@ Interface review at `6ce35bb5c2fc510c49438710ac50897a11f8e7c4`: Reviewed 6ce35bb
 Interface review at `3461392f658eb9c13a073c65d6c3a49db9bb3f07`: Reviewed the combined vector-library migration, retained slots.reserve_gap admission and resident-order semantics, and Surface private inference. The source merge preserves both histories; vector opcode removal advances the pair to draft.5 / contract 4. Focused and full conformance results are recorded separately.
 
 Interface review at `6b277ab05bb84193172d09226f59c34032da5198`: Reviewed shared `slots.len`, `slots.capacity` and `slots.has` admission and deque/list resident reads from `a46290d`, composed with the vector/reserve-gap changes. Observations retain the existing read-loan and mutation rules. Surface scalar syntax, lowering and the shared contracts are unchanged, so draft.5 / contract 4 is retained. The source record advances to the final merge; existing conformance and timing reports retain their original measured revisions.
+
+Interface review at `9cb3d395b4194e9e315d4c346cbbea9584df09b9`: Reviewed ordinary sparse-gap library and exact complete-procedure recognition after removal of its dedicated C runtime helper; generated bulk movement preserves the checked reserve/refusal and resident-custody behavior. Reviewed collection-rooted reference/slice result admission, immutable key reads and PackedBytes byte-query libraries with unchanged Surface scalar lowering. Native correspondence and performance evidence remain separately scoped.

@@ -1,0 +1,55 @@
+{
+  "baseline": "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+  "candidate": "9cb3d395b4194e9e315d4c346cbbea9584df09b9",
+  "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+  "target": "arm64-apple-darwin",
+  "scope": "Generated application __TEXT,__text equality; not a timing run or full-binary comparison",
+  "flags": [
+    "-std=c11",
+    "-DVIVE_OBSERVE=0"
+  ],
+  "cases": [
+    {
+      "case": "wrap_words",
+      "opt": "-O2",
+      "identical_text": true,
+      "before_lines": 61,
+      "after_lines": 61
+    },
+    {
+      "case": "wrap_words",
+      "opt": "-O3",
+      "identical_text": true,
+      "before_lines": 135,
+      "after_lines": 135
+    },
+    {
+      "case": "wrap_owners",
+      "opt": "-O2",
+      "identical_text": true,
+      "before_lines": 81,
+      "after_lines": 81
+    },
+    {
+      "case": "wrap_owners",
+      "opt": "-O3",
+      "identical_text": true,
+      "before_lines": 155,
+      "after_lines": 155
+    },
+    {
+      "case": "deque",
+      "opt": "-O2",
+      "identical_text": true,
+      "before_lines": 97,
+      "after_lines": 97
+    },
+    {
+      "case": "deque",
+      "opt": "-O3",
+      "identical_text": true,
+      "before_lines": 96,
+      "after_lines": 96
+    }
+  ]
+}

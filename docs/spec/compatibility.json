@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.5",
+  "edition": "0.1-draft.6",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 4,
-  "core_reviewed_commit": "6b277ab05bb84193172d09226f59c34032da5198",
+  "contract_revision": 5,
+  "core_reviewed_commit": "9cb3d395b4194e9e315d4c346cbbea9584df09b9",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -69,7 +69,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows; named private-field read grants",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -95,7 +95,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage, owner/sparse growth, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs",
+      "core_status": "generic typed storage, owner/sparse growth and checked sparse-gap library, explicit resources, derived ordering and stable key sorting; borrowed PackedBytes lookup; separate from concurrent System programs",
       "connector_status": "pending",
       "profiles": [
         "storage"

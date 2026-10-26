@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6b277ab05bb84193172d09226f59c34032da5198",
+  "reviewed_commit": "9cb3d395b4194e9e315d4c346cbbea9584df09b9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -248,7 +248,19 @@
     },
     {
       "path": "core/std/linked_list.vive"
+    },
+    {
+      "path": "core/std/sparse_gap.vive"
+    },
+    {
+      "path": "core/std/packed_bytes.vive"
+    },
+    {
+      "path": "core/std/owned_hash_map.vive"
+    },
+    {
+      "path": "core/std/owned_hash_set.vive"
     }
   ],
-  "review_reason": "Reviewed the combined vector-library migration and retained slots.reserve_gap semantics, plus shared slots.len/capacity/has admission and resident deque/list reads from a46290d. The final Check, Native and Run files preserve the reviewed changes from both parents. Shared observations retain existing loan and mutation rules; Surface scalar syntax and lowering are unchanged. Runtime conformance and timing receipts retain their separately recorded revisions."
+  "review_reason": "Reviewed ordinary sparse-gap library and exact complete-procedure recognition after removal of its dedicated C runtime helper; generated bulk movement preserves the checked reserve/refusal and resident-custody behavior. Reviewed collection-rooted reference/slice result admission, immutable key reads and PackedBytes byte-query libraries with unchanged Surface scalar lowering. Native correspondence and performance evidence remain separately scoped."
 }

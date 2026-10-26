@@ -32,3 +32,13 @@ The launch ledger records the actual working directory, argument vector, PID, an
 [Timing rows](results/checked/timings.tsv) · [Allocation audits](results/checked/allocations.tsv) · [Environment](results/checked/environment.json) · [Compressed launch ledger](results/checked/dispatch.jsonl.gz)
 
 The original driver checked the sum of allocation calls against frees, then wrote the free count in both total columns. A separate replay of the 72 retained audit binaries reproduced every total and digest. The replay records malloc, calloc, and first allocations through realloc separately. [Allocator call replay](results/checked/allocator-calls.tsv)
+
+## Removing the C gap helper
+
+`9cb3d395` removes `vv_slots_reserve_gap` from the runtime header. The existing checked-procedure matcher emits the same reserve, payload movement and occupancy updates directly. The Vive library, matcher and source operations are unchanged. Allocation and the C backend remain trusted.
+
+Compared with `00f9b021`, Apple Clang 21 generated identical application `__TEXT,__text` sections for wrapped words, wrapped two-word owners and repeated-growth records at both `-O2` and `-O3`. This is a comparison of six object sections, not a new timing run or equality of complete binaries. [Object results](results/helper-removal/objects.json)
+
+An independent Linux comparison found identical `.text` and instruction/relocation records for Clang 18 at both levels and GCC 13 at `-O2`. GCC `-O3` changed register/instruction layout in two clients; this evidence does not establish equal performance there. [Linux object results](results/helper-removal/linux-objects.json)
+
+The candidate passed 40,356 sparse, 4,080 wrapped-resource and 48 early-stop histories under ASan/UBSan, plus 150 reference cases and two loan/disposal rejections. The early-stop source deliberately differs from the recognized procedure and retains its original partial effects. The paired conformance and borrowed-key checks were also rerun. These finite checks do not prove general native refinement or Rust performance parity.
