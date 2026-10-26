@@ -31,6 +31,8 @@ python3 ports/ffmpeg/surface/runtime.py all \
   --report .research-cache/ffmpeg/surface-paeth-published/runtime.json
 ```
 
+Every future `check` creates and prints a unique `check-evidence-*` directory under `--out`. It retains the invocation, working directory, nativeC path and supplied revision metadata; checked leaf-mapping output; generated trace/refusal sources plus the Core row file and diagnostic helpers; and raw per-image trace/refusal stderr with command/status records before checking assertions. A failed check retains its traceback there. The check's diagnostic executables, object files and generated image fixtures remain temporary. The historical JSON receipts below are unchanged; their earlier runs did not retain this new evidence packet.
+
 The earlier candidate run used only the two reviewed compiler Python changes on the `8ee5dd1` Surface archive and Core `14940d7`. Its results are retained separately. [Candidate receipt](runtime-candidate.json)
 
 The scalar native test compares every byte triple with `ff_png_filter_row` in the unmodified stock libavcodec. A two-pixel row reconstructs the first neighborhood value and exposes the predicted byte in the second pixel. A standalone direct Core control accepts the same words and domain and obeys the same output convention. The token comparison uses the complete scalar files, including comments, imports, domains and helper functions. The checked row loops, generated code and native test harness are outside that source-count comparison.
