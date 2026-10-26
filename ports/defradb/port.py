@@ -117,6 +117,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
         ("head_priority/decode.vive", "head_priority", heads / "vive_head_priority_generated.rs"),
         ("head_set/operand.vive", "head_set_operand", head_sets / "vive_head_set_operand_generated.rs"),
+        ("head_set/compose.vive", "head_set_compose", head_sets / "vive_head_set_compose_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
