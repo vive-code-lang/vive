@@ -1,0 +1,90 @@
+--- a/configure
++++ b/configure
+@@ -226,4 +226,5 @@
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
++  --enable-libvive-flac    decode verified PCM16 mono/stereo FLAC frames with Vive [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
+   --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
+@@ -2017,4 +2018,5 @@
+     mbedtls
+     rkmpp
++    libvive_flac
+ "
+ 
+@@ -7249,4 +7251,6 @@
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
++enabled libvive_flac      && { require libvive_flac flac_vive.h vive_flac_frame -lvive_flac;
++                               avcodec_extralibs="$avcodec_extralibs libvive_flac_extralibs"; }
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
+ enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
+--- a/libavcodec/flacdec.c
++++ b/libavcodec/flacdec.c
+@@ -33,4 +33,5 @@
+ 
+ #include <limits.h>
++#include "config.h"
+ 
+ #include "libavutil/avassert.h"
+@@ -69,6 +70,13 @@
+     int buggy_lpc;                          ///< use workaround for old lavc encoded files
+ 
++#if CONFIG_LIBVIVE_FLAC
++    int vive_max_block;                    ///< checked STREAMINFO bound, zero without metadata
++#endif
+     FLACDSPContext dsp;
+ } FLACContext;
++
++#if CONFIG_LIBVIVE_FLAC
++#include "flac_frame.h"
++#endif
+ 
+ static int allocate_buffers(FLACContext *s);
+@@ -115,4 +123,7 @@
+     if (ret < 0)
+         return ret;
++#if CONFIG_LIBVIVE_FLAC
++    s->vive_max_block = vive_flac_bound(streaminfo);
++#endif
+     ret = allocate_buffers(s);
+     if (ret < 0)
+@@ -201,4 +212,7 @@
+     if (ret < 0)
+         return ret;
++#if CONFIG_LIBVIVE_FLAC
++    s->vive_max_block = vive_flac_bound(buf + 8);
++#endif
+     ret = allocate_buffers(s);
+     if (ret < 0)
+@@ -607,5 +621,6 @@
+ }
+ 
+-static int decode_frame(FLACContext *s)
++/* A positive result means the checked decoder produced the frame and consumed that many bytes. */
++static int decode_frame(FLACContext *s, AVFrame *frame, const AVPacket *packet)
+ {
+     int i, ret;
+@@ -677,4 +692,10 @@
+ 
+ //    dump_headers(s->avctx, &s->stream_info);
++
++#if CONFIG_LIBVIVE_FLAC
++    if (s->vive_max_block && !s->buggy_lpc && s->stream_info.bps == 16 &&
++        s->stream_info.channels <= 2)
++        return vive_flac_decode(s, frame, packet);
++#endif
+ 
+     /* subframes */
+@@ -751,6 +772,10 @@
+     if ((ret = init_get_bits8(&s->gb, buf, buf_size)) < 0)
+         return ret;
+-    if ((ret = decode_frame(s)) < 0) {
++    if ((ret = decode_frame(s, frame, avpkt)) < 0) {
+         av_log(s->avctx, AV_LOG_ERROR, "decode_frame() failed\n");
++        return ret;
++    }
++    if (ret > 0) {
++        *got_frame_ptr = 1;
+         return ret;
+     }

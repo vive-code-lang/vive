@@ -1,0 +1,26 @@
+--- a/ports/ffmpeg/flac_subframe.vive
++++ b/ports/ffmpeg/flac_subframe.vive
+@@ -22,8 +22,9 @@
+ private proc flac_rice_value in src:bytes pos:word param:word value?:word ok = value err =
+   locals q:word r:word limit:word folded:word sign:word
+   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
++  call bits_unary src pos q else invalid
+   shr limit 0xfffffffe param
+-  call bits_unary_bounded src pos limit q else invalid
++  le q limit else invalid
+   call bits_read src pos param r else invalid
+   shl folded q param
+   add folded folded r
+@@ -250,9 +251,9 @@
+   set wasted 0
+   eq flag 0 -> precision read_wasted
+ read_wasted:
+-  le 2 bps else invalid
+-  sub bits bps 2
+-  call bits_unary_bounded src p bits zeroes else invalid
++  call bits_unary src p zeroes else invalid
++  sub bits bps 1
++  lt zeroes bits else invalid
+   add wasted zeroes 1
+ precision:
+   sub bits bps wasted
