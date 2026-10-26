@@ -37,43 +37,50 @@
 +                          int16_t *exponents, int end_pos2, int use_vive)
  {
      int s_index;
-@@ -794,5 +798,17 @@
+@@ -794,4 +798,18 @@
                      break;
              }
 +#if CONFIG_LIBVIVE_MPAUDIO
 +            if (use_vive) {
-+                int ret = vive_mp3_symbol(s, pos, end_pos2, k, &y);
++                uint32_t values;
++                int ret = vive_mp3_signed(s, pos, end_pos2, k, &values);
 +                if (ret < 0)
 +                    return ret;
-+                if (ret)
-+                    goto pair_symbol;
++                if (ret) {
++                    vive_mp3_pair_value(g->sb_hybrid + s_index, (int16_t)values, exponents[s_index]);
++                    vive_mp3_pair_value(g->sb_hybrid + s_index + 1, (int16_t)(values >> 16), exponents[s_index]);
++                    s_index += 2;
++                    continue;
++                }
 +            }
 +#endif
              y = get_vlc2(&s->gb, vlctab, 7, 3);
-+#if CONFIG_LIBVIVE_MPAUDIO
-+pair_symbol:
-+#endif
  
-             if (!y) {
-@@ -870,5 +886,17 @@
+@@ -870,4 +888,23 @@
          last_pos = pos;
  
 +#if CONFIG_LIBVIVE_MPAUDIO
 +        if (use_vive) {
-+            int ret = vive_mp3_symbol(s, pos, end_pos2, 32 + g->count1table_select, &code);
++            uint32_t values;
++            int ret = vive_mp3_signed(s, pos, end_pos2, 32 + g->count1table_select, &values);
 +            if (ret < 0)
 +                return ret;
-+            if (ret)
-+                goto quad_symbol;
++            if (ret) {
++                for (int j = 0; j < 4; ++j) {
++                    int v = (int8_t)(values >> (8 * j));
++                    if (v)
++                        vive_mp3_small(g->sb_hybrid + s_index + j, RENAME(exp_table) + exponents[s_index + j], v < 0);
++                    else
++                        g->sb_hybrid[s_index + j] = 0;
++                }
++                s_index += 4;
++                continue;
++            }
 +        }
 +#endif
          code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
-+#if CONFIG_LIBVIVE_MPAUDIO
-+quad_symbol:
-+#endif
          ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
-         g->sb_hybrid[s_index + 0] =
-@@ -1218,4 +1246,16 @@
+@@ -1218,4 +1255,16 @@
      int ret;
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -90,7 +97,7 @@
 +#endif
      /* read side info */
      if (s->lsf) {
-@@ -1300,4 +1340,7 @@
+@@ -1300,4 +1349,7 @@
      }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -98,7 +105,7 @@
 +#endif
      if (!s->adu_mode) {
          int skip;
-@@ -1340,4 +1383,13 @@
+@@ -1340,4 +1392,13 @@
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -112,13 +119,19 @@
 +#endif
  
              if (!s->lsf) {
-@@ -1447,8 +1499,13 @@
+@@ -1447,8 +1508,18 @@
              }
  
+-            exponents_from_scale_factors(s, g, exponents);
 +#if CONFIG_LIBVIVE_MPAUDIO
 +scales_ready:
++            if (use_vive) {
++                ret = vive_mp3_exponents_for(s, g, exponents);
++                if (ret < 0)
++                    return ret;
++            } else
 +#endif
-             exponents_from_scale_factors(s, g, exponents);
++                exponents_from_scale_factors(s, g, exponents);
  
              /* read Huffman coded residue */
 -            huffman_decode(s, g, exponents, bits_pos + g->part2_3_length);
@@ -127,7 +140,7 @@
 +                return ret;
          } /* ch */
  
-@@ -1459,6 +1516,18 @@
+@@ -1459,6 +1530,18 @@
              g = &s->granules[ch][gr];
  
 -            reorder_block(s, g);
@@ -148,7 +161,7 @@
 +            }
              compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
          }
-@@ -1579,5 +1648,10 @@
+@@ -1579,5 +1662,10 @@
          return buf_size + skipped;
      }
 -    ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);

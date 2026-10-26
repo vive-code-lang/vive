@@ -10,11 +10,13 @@
 #define vive_mp3_antialias_fixed real_vive_mp3_antialias_fixed
 #define vive_mp3_scalefactor_bits real_vive_mp3_scalefactor_bits
 #define vive_mp3_scalefactors real_vive_mp3_scalefactors
-#define vive_mp3_huff_code real_vive_mp3_huff_code
+#define vive_mp3_huff_try real_vive_mp3_huff_try
+#define vive_mp3_exponents real_vive_mp3_exponents
 #include "adapter_vive.h"
 #undef vive_mp3_scalefactor_bits
 #undef vive_mp3_scalefactors
-#undef vive_mp3_huff_code
+#undef vive_mp3_huff_try
+#undef vive_mp3_exponents
 #undef vive_mpa_header
 #undef vive_mp3_side_info
 #undef vive_mp3_reorder
@@ -102,12 +104,25 @@ bool vive_mp3_scalefactors(const uint8_t *src,size_t n,const uint8_t *prev,size_
     if (ok && fault("scale-preflag")) *pre = 2;
     return ok;
 }
-bool vive_mp3_huff_code(const uint8_t *src,size_t n,uint64_t pos,uint64_t limit,uint64_t book,
-                        uint64_t *next,uint64_t *symbol) {
+bool vive_mp3_huff_try(const uint8_t *src,size_t n,uint64_t pos,uint64_t limit,uint64_t book,
+                       uint64_t *complete,uint64_t *next,uint64_t *values) {
     if (active) ++books[book];
     if ((book < 32 && fault("huff-pair")) || (book >= 32 && fault("huff-quad"))) return false;
-    bool ok = real_vive_mp3_huff_code(src,n,pos,limit,book,next,symbol);
+    bool ok = real_vive_mp3_huff_try(src,n,pos,limit,book,complete,next,values);
+    if (ok && fault("huff-complete")) *complete = 2;
     if (ok && fault("huff-next")) *next = UINT64_MAX;
-    if (ok && fault("huff-symbol")) *symbol = UINT64_MAX;
+    if (ok && fault("huff-symbol")) *values = UINT64_MAX;
+    if (ok && fault("huff-lane")) *values = book < 32 ? 8207 : 2;
+    if (ok && book < 32 && fault("huff-pair-lane")) *values = (uint16_t)-8207;
+    if (ok && fault("huff-incomplete-count")) { *complete=0; *next=UINT64_MAX; }
+    return ok;
+}
+bool vive_mp3_exponents(const uint8_t *sf,size_t sf_n,uint8_t *dst,size_t n,uint64_t rate,
+                        uint64_t block,uint64_t mixed,uint64_t gain,uint64_t scale,uint64_t pre,
+                        uint64_t g0,uint64_t g1,uint64_t g2,uint64_t big,uint64_t *written) {
+    if (active) fprintf(stderr,"CALL E\n");
+    if (fault("exponents")) return false;
+    bool ok=real_vive_mp3_exponents(sf,sf_n,dst,n,rate,block,mixed,gain,scale,pre,g0,g1,g2,big,written);
+    if (ok && fault("exponents-count")) *written = UINT64_MAX;
     return ok;
 }

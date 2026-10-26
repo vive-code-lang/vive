@@ -1,8 +1,18 @@
 # Registered MPEG Layer III decoding
 
-## Registered scalefactors and Huffman codes
+## Signed Huffman values and exponents
 
-The current adapter also reads Layer III scalefactors and resolves the Huffman prefix in each nonzero pair or count1 codebook. The checked result gives the two magnitude nibbles or the four-value presence mask. FFmpeg still consumes the sign and linbits extensions, applies dequantization, switches reservoir views, processes stereo, runs IMDCT and synthesizes PCM.
+The current registered `mp3` and `mp3float` decoders use ordinary checked source to obtain both signed coefficients in each big-values pair, or all four signed coefficients for a count1 symbol. The operation consumes the entire codeword, including its linbits and signs, and returns the new cursor. Checked scalefactor expansion also produces all 576 signed 16-bit exponents before requantization. FFmpeg retains its numeric requantization tables and operations, reservoir transitions, stereo, IMDCT and synthesis in this checkpoint.
+
+The original 15 files exercise 330,098 pairs and 113,819 quads per decoder and layout. Every one of these complete symbols reaches the checked signed reader, including all three physically near-end symbols from the prefix checkpoint. All 3,681 decoded granules receive checked exponents. Both release FFmpeg CLIs, all four public packed/planar AVCodec layouts, and both instrumented registered decoder translation units continue to produce stock’s exact PCM, frame and packet metadata. The eight official FATE targets pass in both release builds. [Signed registration receipt](registered-signed-results.json)
+
+A separate cohort uses three published minimp3 conformance inputs at revision `ea99364f61c14656440e8d77e9c233ccf3124633`. Two MPEG-2 streams exercise 768 and 212 right-channel intensity scalefactor granules. The MPEG-1 `l3-he_mode.bit` stream switches between mono and stereo, so the public AVCodec delivers each frame’s native channel count while the CLI normalizes its output to the initial mono layout. The stock/hybrid API outputs match each other, as do the stock/hybrid CLI outputs. The source recipe downloads the encoded vectors into the ignored cache. [Upstream vector directory](https://github.com/lieff/minimp3/tree/ea99364f61c14656440e8d77e9c233ccf3124633/vectors)
+
+A classified read distinguishes a physically incomplete symbol from a decoder error. A true incomplete result preserves the start cursor and contains zero lanes, selecting the original padded reader for that one symbol. A checked false or impossible result terminates the frame. Shortening an actual 417-byte protected LAME packet to 50 bytes exercised one incomplete quad and reproduced stock’s 47 output samples. The 68-byte control also reproduced stock and kept every attempted symbol checked. The separate pure stock observer records the signed values, including those that stock removes after a count1 rewind. [Stock coefficient observer](registered_quantized.md)
+
+## Registered scalefactors and Huffman prefixes
+
+At `524b384bf10f9ea8c08067dbd946a468c1e9ab7f` the adapter also reads Layer III scalefactors and resolves the Huffman prefix in each nonzero pair or count1 codebook. The checked result gives the two magnitude nibbles or the four-value presence mask. FFmpeg still consumes the sign and linbits extensions, applies dequantization, switches reservoir views, processes stereo, runs IMDCT and synthesizes PCM.
 
 Both builds pass the eight official MP3 FATE tests. The 15 real files reproduce the first checkpoint’s exact 60 packed/planar AVCodec and PCM comparisons, including both sanitized registered translation units and all seven generated procedures. Per decoder and layout, 3,681 checked scalefactor reads consume 94,580 bits. The same original packets give 330,096 checked pair prefixes and 113,818 count1 prefixes, covering all 29 nonzero pair codebooks and both count1 codebooks. The official terminal 23-byte packet in `compl.bit` still publishes its final frame. [Registered scalefactor and Huffman receipt](registered-layer3-results.json)
 
@@ -32,15 +42,15 @@ Fifteen forced refusal configurations cover the first and later short-block reor
 
 ## Reproduce
 
-Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root at the current six-stage checkpoint, run
+Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root at the current signed-component checkpoint, run
 
 ```sh
-python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate \
+python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate --fetch-minimp3 \
   --lame /path/to/libmp3lame --out .research-cache/ffmpeg/mpaudio-registered/samples
 python3 ports/ffmpeg/mpaudio/build.py --mode both \
   --archive .research-cache/ffmpeg/n8.1.1.tar.gz --native-c /path/to/nativeC
 python3 ports/ffmpeg/mpaudio/check.py --sanitize \
-  --report ports/ffmpeg/mpaudio/registered-layer3-results.json
+  --report ports/ffmpeg/mpaudio/registered-signed-results.json
 ```
 
-The six-stage run uses `.research-cache/ffmpeg/mpaudio-registered/layer3/`. To reproduce the independent four-stage receipt, use its own `78bab5fb` checkout and its documented report path. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)
+The current build uses `.research-cache/ffmpeg/mpaudio-registered/signed/`. The archived prefix run uses `layer3/` at `524b384b`. Reproduce it or the first four-stage receipt at `78bab5fb` from its own Git revision and report path. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)

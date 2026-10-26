@@ -89,6 +89,7 @@ def run(a, tmp, sanitized):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--native-c",type=Path,default=ROOT/"core/.lake/build/bin/nativeC")
+    p.add_argument("--compiler-revision",help="Git revision of the supplied nativeC build, when known.")
     p.add_argument("--upstream",type=Path,default=CACHE/("FFmpeg-"+REVISION))
     p.add_argument("--runtime",type=Path,help="Override the C runtime beside the nativeC build.")
     p.add_argument("--registered-build",type=Path,help="Pinned stock FFmpeg with fixed and floating MP3 decoders.")
@@ -103,8 +104,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-mpa-spectral-") as d:
         report = {"ffmpeg_revision": REVISION, "rate_indices": list(range(9)),
                   "block_types": [0,1,2,3], "switch_point": [0,1],
+                  "comparison": "Raw 576-word hybrid before and after each pinned scalar operation; fixed AA uses the pinned signed MULH.",
                   "word_inputs": ["full-width random", "signed and floating extrema", "boundary extrema"],
                   "release": run(a,Path(d),False)}
+        if a.compiler_revision:
+            report["compiler_revision"]=a.compiler_revision
         if a.sanitize:
             report["asan_ubsan"] = run(a,Path(d),True)
             assert report["asan_ubsan"] == report["release"]
