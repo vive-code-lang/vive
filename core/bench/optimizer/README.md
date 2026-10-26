@@ -36,6 +36,8 @@ The prefix program computes wrapping sums in place and digests them in reverse. 
 
 At `7cc9b0e` the prefix and collection programs emitted identical C to `03cc107`. The table walk lost its fill-loop bounds check, kept the check on the dependent read, and used 374 application instruction bytes compared with the original 497. Its long-run time was 1.000× the original, 1.003× Rust and 1.001× C++. [Final measurement and reuse by program](results/README.md)
 
+At `0d2ad30`, a reserved-map lifecycle took 3.137 ms in Vive, 2.298 ms in Rust with the same table layout and operations, and 1.805 ms with Rust's standard `HashMap`. The matched implementations agreed on every word of the released table and all 178 collision and churn operations. A repeated lookup accounted for most of Vive's simulated instructions. Reusing its result in one measured case reduced time by 16%, but a changed key or modified table invalidates that result. [Map controls, profiles and experiments](map/README.md)
+
 A separate synthetic loop isolates forwarding. With all other emitted statements held fixed, the optimized loop executes one indexed read per iteration in place of three. Whole-call time fell by 51% at 4,096 words and 22% at 131,072 words. [Isolated comparison, source and raw samples](forward-loads/README.md)
 
 The compiler remembers up to 32 owner facts per control-flow edge. On a 1,024-arm join, the unbounded prototype took 12.08 s to compile, the bounded pass took 144 ms and the original compiler took 142 ms. A single known allocation still proved all 1,025 accesses in that program. With a different unknown-range write on each arm, the bounded pass took 206 ms and kept the check on the final reread. [Scaling inputs and results](scaling/RESULTS.md)

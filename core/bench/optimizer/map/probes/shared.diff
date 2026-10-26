@@ -1,0 +1,40 @@
+--- batch2/map_reserved.c
++++ shared/map_reserved.c
+@@ -285,7 +285,11 @@
+     return true;
+ }
+ 
+-static bool procedure_5(struct vive_row *r, uint64_t *restrict w) {
++static __attribute__((noinline)) bool shared_lookup(
++        struct vive_row *r, uint64_t key, uint64_t mask, uint64_t *restrict result) {
++    uint64_t w[12] = {[1] = key, [3] = mask};
++    memcpy(w + 4, result, 8 * sizeof *w);
++    bool ok;
+ b0:;
+     if (procedure_3(r, w)) goto b1;
+     goto b33;
+@@ -379,14 +383,21 @@
+     w[9] = UINT64_C(1);
+     goto b30;
+ b30:;
+-    return true;
++    ok = true; goto writeback;
+ b31:;
+     w[9] = UINT64_C(0);
+     goto b32;
+ b32:;
+-    return true;
++    ok = true; goto writeback;
+ b33:;
+-    return false;
++    ok = false; goto writeback;
++writeback:;
++    memcpy(result, w + 4, 8 * sizeof *w);
++    return ok;
++}
++
++static inline __attribute__((always_inline)) bool procedure_5(struct vive_row *r, uint64_t *restrict w) {
++    return shared_lookup(r, w[1], w[3], w + 4);
+ }
+ 
+ static bool procedure_6(struct vive_row *r, uint64_t *restrict w) {

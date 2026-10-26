@@ -22,7 +22,7 @@ RUSTFLAGS = ["--edition=2021", "--crate-type=staticlib", "-Copt-level=3",
              "-Cpanic=abort", "-Ctarget-cpu=x86-64-v3", "-Ccodegen-units=1"]
 
 
-def build(name, compiler, runtime, out):
+def build(name, compiler, runtime, out, cases=CASES):
     root = out / name
     root.mkdir(exist_ok=True)
 
@@ -37,7 +37,7 @@ def build(name, compiler, runtime, out):
         run("clang++", *CFLAGS, "-std=c++20", "-c", SUITE / "containers.cpp", "-o", root / "containers.o")
 
     sizes, core_sizes = {}, {}
-    for case in CASES:
+    for case in cases:
         case_dir = root / case
         case_dir.mkdir(exist_ok=True)
         adapter = case_dir / "adapter.o"

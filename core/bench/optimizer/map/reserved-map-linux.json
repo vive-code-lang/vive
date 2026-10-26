@@ -1,0 +1,66 @@
+{
+  "cpu": 68,
+  "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections"
+  ],
+  "rustflags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Cpanic=abort",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Ccodegen-units=1"
+  ],
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "observed": false,
+  "compiler_revision": "0d2ad30f25cfeab86e6c0b53ee1fb58cf7c03f8e",
+  "n": 65536,
+  "cycles": 4,
+  "scope": "Compare the reserved Vive map with Rust using either the same table or std HashMap.",
+  "case": "reserve up front; all normal allocations, accesses and destruction timed",
+  "standard_control": "bench/collections/containers.rs::run_map_reserved",
+  "matched_control": "map.rs with adapter.c; growth is unreachable in the reserved workload",
+  "c_standard": "c11",
+  "link_flags": [
+    "-Wl,--gc-sections",
+    "-pthread",
+    "-ldl",
+    "-lm"
+  ],
+  "summary": {
+    "map_reserved": {
+      "median_ns": {
+        "vive": 3137237.125,
+        "rust": 1804878.375,
+        "rust-matched": 2298290.75
+      },
+      "ratio_numerator": "vive",
+      "paired_time_ratio": {
+        "vive": 1.0,
+        "rust": 1.7471065721787522,
+        "rust-matched": 1.3832583159096385
+      },
+      "paired_ratio_iqr": {
+        "vive": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.7226599386881598,
+          1.7670610463058387
+        ],
+        "rust-matched": [
+          1.3537281371580892,
+          1.3909763064424847
+        ]
+      }
+    }
+  },
+  "raw_samples": "reserved-map-linux.tsv"
+}
