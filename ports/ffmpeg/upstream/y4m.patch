@@ -1,0 +1,180 @@
+--- a/configure
++++ b/configure
+@@ -292,4 +292,5 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
++  --enable-libvive-y4m     use checked Vive for progressive 8-bit I420 in YUV4MPEG2 [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+@@ -2014,4 +2015,5 @@
+     libopencore_amrnb
+     libopencore_amrwb
++    libvive_y4m
+     libvo_amrwbenc
+     mbedtls
+@@ -7386,4 +7388,6 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
++enabled libvive_y4m       && { require libvive_y4m y4m_vive.h "vive_y4m_select vive_y4m_size vive_y4m_packet vive_y4m_seek vive_y4m_write_header vive_y4m_write_frame vive_y4m_plane vive_y4m_range" -lvive_y4m;
++                               avformat_extralibs="$avformat_extralibs libvive_y4m_extralibs"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+--- a/libavformat/yuv4mpegdec.c
++++ b/libavformat/yuv4mpegdec.c
+@@ -20,5 +20,11 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/avstring.h"
++#if CONFIG_LIBVIVE_Y4M
++#include "libavutil/intreadwrite.h"
++#include "y4m_vive.h"
++typedef struct ViveY4MInput { int selected; } ViveY4MInput;
++#endif
+ #include "libavutil/imgutils.h"
+ 
+@@ -66,4 +72,32 @@
+     }
+ 
++#if CONFIG_LIBVIVE_Y4M
++    {
++        uint8_t info[32];
++        uint64_t consumed, payload;
++        if (!vive_y4m_select((const uint8_t *)header, i + 1, info, sizeof(info), &consumed))
++            return AVERROR_INVALIDDATA;
++        if (consumed) {
++            if (consumed != i + 1)
++                return AVERROR_INVALIDDATA;
++            width   = AV_RL32(info);
++            height  = AV_RL32(info + 4);
++            raten   = AV_RL32(info + 8);
++            rated   = AV_RL32(info + 12);
++            aspectn = AV_RL32(info + 16);
++            aspectd = AV_RL32(info + 20);
++            if (!vive_y4m_size(width, height, &payload) || payload > INT_MAX - Y4M_FRAME_MAGIC_LEN)
++                return AVERROR_INVALIDDATA;
++            pix_fmt = AV_PIX_FMT_YUV420P;
++            chroma_sample_location = AV_RL32(info + 24) ? AVCHROMA_LOC_LEFT : AVCHROMA_LOC_CENTER;
++            color_range = AV_RL32(info + 28) == 2 ? AVCOL_RANGE_JPEG :
++                          AV_RL32(info + 28) == 1 ? AVCOL_RANGE_MPEG : AVCOL_RANGE_UNSPECIFIED;
++            field_order = AV_FIELD_PROGRESSIVE;
++            s->packet_size = payload + Y4M_FRAME_MAGIC_LEN;
++            ((ViveY4MInput *)s->priv_data)->selected = 1;
++            goto stream_info;
++        }
++    }
++#endif
+     header_end = &header[i + 1]; // Include space
+     for (tokstart = &header[strlen(Y4M_MAGIC) + 1];
+@@ -216,4 +250,7 @@
+     }
+ 
++#if CONFIG_LIBVIVE_Y4M
++stream_info:
++#endif
+     if (width == -1 || height == -1) {
+         av_log(s, AV_LOG_ERROR, "YUV4MPEG has invalid header.\n");
+@@ -254,5 +291,8 @@
+     st->codecpar->color_range         = color_range;
+     st->codecpar->field_order         = field_order;
+-    s->packet_size = av_image_get_buffer_size(st->codecpar->format, width, height, 1) + Y4M_FRAME_MAGIC_LEN;
++#if CONFIG_LIBVIVE_Y4M
++    if (!((ViveY4MInput *)s->priv_data)->selected)
++#endif
++        s->packet_size = av_image_get_buffer_size(st->codecpar->format, width, height, 1) + Y4M_FRAME_MAGIC_LEN;
+     if ((int) s->packet_size < 0)
+         return s->packet_size;
+@@ -269,5 +309,5 @@
+     char header[MAX_FRAME_HEADER+1];
+     int ret;
+-    int64_t off = avio_tell(s->pb);
++    int64_t off = avio_tell(s->pb), pts;
+ 
+     for (i = 0; i < MAX_FRAME_HEADER; i++) {
+@@ -285,6 +325,19 @@
+         return AVERROR_INVALIDDATA;
+ 
+-    if (strncmp(header, Y4M_FRAME_MAGIC, strlen(Y4M_FRAME_MAGIC)))
+-        return AVERROR_INVALIDDATA;
++#if CONFIG_LIBVIVE_Y4M
++    if (((ViveY4MInput *)s->priv_data)->selected) {
++        uint64_t checked;
++        if (!vive_y4m_packet((const uint8_t *)header, i + 1,
++                             ffformatcontext(s)->data_offset, off,
++                             s->packet_size - Y4M_FRAME_MAGIC_LEN, &checked))
++            return AVERROR_INVALIDDATA;
++        pts = checked;
++    } else
++#endif
++    {
++        if (strncmp(header, Y4M_FRAME_MAGIC, strlen(Y4M_FRAME_MAGIC)))
++            return AVERROR_INVALIDDATA;
++        pts = (off - ffformatcontext(s)->data_offset) / s->packet_size;
++    }
+ 
+     ret = av_get_packet(s->pb, pkt, s->packet_size - Y4M_FRAME_MAGIC_LEN);
+@@ -295,5 +348,5 @@
+     }
+     pkt->stream_index = 0;
+-    pkt->pts = (off - ffformatcontext(s)->data_offset) / s->packet_size;
++    pkt->pts = pts;
+     pkt->duration = 1;
+     return 0;
+@@ -305,4 +358,15 @@
+     int64_t pos;
+ 
++#if CONFIG_LIBVIVE_Y4M
++    if (((ViveY4MInput *)s->priv_data)->selected) {
++        uint64_t position;
++        if (pts < 0 && !(flags & AVSEEK_FLAG_BACKWARD))
++            return -1;
++        if (!vive_y4m_seek(ffformatcontext(s)->data_offset, s->packet_size - Y4M_FRAME_MAGIC_LEN,
++                           FFMAX(0, pts), !!(flags & AVSEEK_FLAG_BACKWARD), &position))
++            return -1;
++        return avio_seek(s->pb, position, SEEK_SET) < 0 ? -1 : 0;
++    }
++#endif
+     if (flags & AVSEEK_FLAG_BACKWARD)
+         pts = FFMAX(0, pts - 1);
+@@ -329,4 +393,7 @@
+     .p.long_name    = NULL_IF_CONFIG_SMALL("YUV4MPEG pipe"),
+     .p.extensions   = "y4m",
++#if CONFIG_LIBVIVE_Y4M
++    .priv_data_size = sizeof(ViveY4MInput),
++#endif
+     .read_probe     = yuv4_probe,
+     .read_header    = yuv4_read_header,
+--- a/libavformat/yuv4mpegenc.c
++++ b/libavformat/yuv4mpegenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/frame.h"
+ #include "libavutil/pixdesc.h"
+@@ -26,4 +27,7 @@
+ #include "mux.h"
+ #include "yuv4mpeg.h"
++#if CONFIG_LIBVIVE_Y4M
++#include "y4m_mux.h"
++#endif
+ 
+ static int yuv4_write_header(AVFormatContext *s)
+@@ -39,4 +43,8 @@
+ 
+     st     = s->streams[0];
++#if CONFIG_LIBVIVE_Y4M
++    if (vive_y4m_output_profile(st->codecpar))
++        return vive_y4m_mux_header(s, st);
++#endif
+     width  = st->codecpar->width;
+     height = st->codecpar->height;
+@@ -187,4 +195,8 @@
+     const AVPixFmtDescriptor *desc;
+ 
++#if CONFIG_LIBVIVE_Y4M
++    if (vive_y4m_output_profile(st->codecpar))
++        return vive_y4m_mux_packet(s, st, pkt);
++#endif
+     /* construct frame header */
+ 

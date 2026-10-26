@@ -1,0 +1,635 @@
+{
+  "ffmpeg_source_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock": {
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "registered_object_references": {
+      "yuv4mpegdec": [],
+      "yuv4mpegenc": []
+    },
+    "fate": {
+      "fate-lavf-y4m": "lavf-y4m:0::",
+      "fate-seek-lavf-y4m": "seek-lavf-y4m:0::"
+    }
+  },
+  "vive": {
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "registered_object_references": {
+      "yuv4mpegdec": [
+        "vive_y4m_packet",
+        "vive_y4m_seek",
+        "vive_y4m_select",
+        "vive_y4m_size"
+      ],
+      "yuv4mpegenc": [
+        "vive_y4m_plane",
+        "vive_y4m_range",
+        "vive_y4m_size",
+        "vive_y4m_write_frame",
+        "vive_y4m_write_header"
+      ]
+    },
+    "fate": {
+      "fate-lavf-y4m": "lavf-y4m:0::",
+      "fate-seek-lavf-y4m": "seek-lavf-y4m:0::"
+    }
+  },
+  "fate_file": {
+    "bytes": 3801828,
+    "header": "YUV4MPEG2 W352 H288 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG XCOLORRANGE=LIMITED"
+  },
+  "streams": {
+    "ordinary": {
+      "file": {
+        "width": 16,
+        "height": 8,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 8
+      },
+      "pipe": {
+        "width": 16,
+        "height": 8,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 0
+      },
+      "seek": {
+        "interval": "0.16%+#1",
+        "pts": 3,
+        "pos": 640
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 192,
+          "pos": 46
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 192,
+          "pos": 244
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 192,
+          "pos": 442
+        },
+        {
+          "pts": 3,
+          "dts": 3,
+          "duration": 1,
+          "size": 192,
+          "pos": 640
+        },
+        {
+          "pts": 4,
+          "dts": 4,
+          "duration": 1,
+          "size": 192,
+          "pos": 838
+        },
+        {
+          "pts": 5,
+          "dts": 5,
+          "duration": 1,
+          "size": 192,
+          "pos": 1036
+        },
+        {
+          "pts": 6,
+          "dts": 6,
+          "duration": 1,
+          "size": 192,
+          "pos": 1234
+        },
+        {
+          "pts": 7,
+          "dts": 7,
+          "duration": 1,
+          "size": 192,
+          "pos": 1432
+        }
+      ]
+    },
+    "odd-mpeg2": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "sample_aspect_ratio": "4:3",
+        "pix_fmt": "yuv420p",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": 4
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "sample_aspect_ratio": "4:3",
+        "pix_fmt": "yuv420p",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": -3
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 52
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 27,
+          "pos": 85
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 27,
+          "pos": 118
+        },
+        {
+          "pts": 3,
+          "dts": 3,
+          "duration": 1,
+          "size": 27,
+          "pos": 151
+        }
+      ]
+    },
+    "long-tags": {
+      "file": {
+        "width": 1,
+        "height": 1,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": 6
+      },
+      "pipe": {
+        "width": 1,
+        "height": 1,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": -13
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 3,
+          "pos": 73
+        },
+        {
+          "pts": 3,
+          "dts": 3,
+          "duration": 1,
+          "size": 3,
+          "pos": 82
+        },
+        {
+          "pts": 4,
+          "dts": 4,
+          "duration": 1,
+          "size": 3,
+          "pos": 98
+        }
+      ]
+    },
+    "line-limits": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "sample_aspect_ratio": "4:3",
+        "pix_fmt": "yuv420p",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": 5
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "sample_aspect_ratio": "4:3",
+        "pix_fmt": "yuv420p",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "30000/1001",
+        "avg_frame_rate": "30000/1001",
+        "time_base": "1001/30000",
+        "duration_ts": -6
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 208
+        },
+        {
+          "pts": 3,
+          "dts": 3,
+          "duration": 1,
+          "size": 27,
+          "pos": 241
+        },
+        {
+          "pts": 4,
+          "dts": 4,
+          "duration": 1,
+          "size": 27,
+          "pos": 274
+        }
+      ]
+    },
+    "paldv": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "topleft",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 3
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "topleft",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": -3
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 46
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 27,
+          "pos": 79
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 27,
+          "pos": 112
+        }
+      ]
+    },
+    "422": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv422p",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 3
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv422p",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": -2
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 33,
+          "pos": 41
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 33,
+          "pos": 80
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 33,
+          "pos": 119
+        }
+      ]
+    },
+    "full-range": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "color_range": "pc",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 3
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "color_range": "pc",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": -4
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 62
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 27,
+          "pos": 95
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 27,
+          "pos": 128
+        }
+      ]
+    },
+    "limited-range": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 3
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "chroma_location": "left",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": -4
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 66
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 27,
+          "pos": 99
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 27,
+          "pos": 132
+        }
+      ]
+    },
+    "unsupported-range": {
+      "file": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": 3
+      },
+      "pipe": {
+        "width": 5,
+        "height": 3,
+        "pix_fmt": "yuv420p",
+        "chroma_location": "center",
+        "field_order": "progressive",
+        "r_frame_rate": "25/1",
+        "avg_frame_rate": "25/1",
+        "time_base": "1/25",
+        "duration_ts": -4
+      },
+      "packets": [
+        {
+          "pts": 0,
+          "dts": 0,
+          "duration": 1,
+          "size": 27,
+          "pos": 64
+        },
+        {
+          "pts": 1,
+          "dts": 1,
+          "duration": 1,
+          "size": 27,
+          "pos": 97
+        },
+        {
+          "pts": 2,
+          "dts": 2,
+          "duration": 1,
+          "size": 27,
+          "pos": 130
+        }
+      ]
+    }
+  },
+  "muxes": {
+    "ordinary": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W16 H8 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 1639
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W16 H8 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 1639
+      }
+    },
+    "odd-mpeg2": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F30000:1001 Ip A0:0 C420mpeg2 XYSCSS=420MPEG2",
+        "bytes": 194
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F30000:1001 Ip A4:3 C420mpeg2 XYSCSS=420MPEG2",
+        "bytes": 194
+      }
+    },
+    "long-tags": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W1 H1 F30000:1001 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 87
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W1 H1 F30000:1001 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 87
+      }
+    },
+    "line-limits": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F30000:1001 Ip A0:0 C420mpeg2 XYSCSS=420MPEG2",
+        "bytes": 161
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F30000:1001 Ip A4:3 C420mpeg2 XYSCSS=420MPEG2",
+        "bytes": 161
+      }
+    },
+    "paldv": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420paldv XYSCSS=420PALDV",
+        "bytes": 155
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420paldv XYSCSS=420PALDV",
+        "bytes": 155
+      }
+    },
+    "422": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C422 XYSCSS=422",
+        "bytes": 163
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C422 XYSCSS=422",
+        "bytes": 163
+      }
+    },
+    "full-range": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG XCOLORRANGE=FULL",
+        "bytes": 170
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG XCOLORRANGE=FULL",
+        "bytes": 170
+      }
+    },
+    "limited-range": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420mpeg2 XYSCSS=420MPEG2 XCOLORRANGE=LIMITED",
+        "bytes": 175
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420mpeg2 XYSCSS=420MPEG2 XCOLORRANGE=LIMITED",
+        "bytes": 175
+      }
+    },
+    "unsupported-range": {
+      "wrapped_avframe": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 153
+      },
+      "rawvideo-copy": {
+        "header": "YUV4MPEG2 W5 H3 F25:1 Ip A0:0 C420jpeg XYSCSS=420JPEG",
+        "bytes": 153
+      }
+    }
+  },
+  "patched_default": {
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "registered_object_references": {
+      "yuv4mpegdec": [],
+      "yuv4mpegenc": []
+    },
+    "fate": {
+      "fate-lavf-y4m": "lavf-y4m:0::",
+      "fate-seek-lavf-y4m": "seek-lavf-y4m:0::"
+    }
+  },
+  "strided_avframes": {
+    "width": 5,
+    "height": 3,
+    "frames": 3,
+    "stride_cases": [
+      "positive",
+      "negative",
+      "mixed"
+    ],
+    "file_bytes": 155
+  }
+}
