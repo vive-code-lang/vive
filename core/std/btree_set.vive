@@ -86,3 +86,74 @@ proc btree_set_drop<K> in set:BTreeSet<K> ok - err -
   drop set
   return ok
 end
+
+# The cursor keeps the collection private. A visit exposes the map's resident
+# key through read-only projection; only its private unit value is synthesized.
+private record BTreeSetCursor<K> inner:BTreeCursor<K,word>
+private record BTreeSetVisit<K> read entry:BTreeVisit<K,word>
+
+proc btree_set_cursor<K> in set:BTreeSet<K> reverse:word cur?:BTreeSetCursor<K> ok reverse cur err set reverse
+  locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
+  unpack set tree
+  eq reverse 0 -> first last
+first:
+  call btree_cursor_start<K,word> tree inner -> opened refused
+last:
+  call btree_cursor_last<K,word> tree inner -> opened refused
+opened:
+  pack cur inner
+  return ok
+refused:
+  pack set tree
+  return err
+end
+
+proc btree_set_cursor_bound<K:key> in set:BTreeSet<K> query:K exclusive:word reverse:word cur?:BTreeSetCursor<K> ok query exclusive reverse cur err set query exclusive reverse
+  locals tree:BTreeMap<K,word> inner:BTreeCursor<K,word>
+  unpack set tree
+  eq reverse 0 -> lower upper
+lower:
+  call btree_cursor_seek<K,word> tree query exclusive inner -> opened refused
+upper:
+  call btree_cursor_seek_back<K,word> tree query exclusive inner -> opened refused
+opened:
+  pack cur inner
+  return ok
+refused:
+  pack set tree
+  return err
+end
+
+proc btree_set_cursor_next<K> in cur:BTreeSetCursor<K> visit?:BTreeSetVisit<K> ok visit err cur
+  locals inner:BTreeCursor<K,word> entry:BTreeVisit<K,word> unit:word
+  unpack cur inner
+  call btree_cursor_next<K,word> inner entry unit else exhausted
+  pack visit entry
+  return ok
+exhausted:
+  pack cur inner
+  return err
+end
+
+proc btree_set_visit_close<K> in visit:BTreeSetVisit<K> cur?:BTreeSetCursor<K> ok cur err visit
+  locals inner:BTreeCursor<K,word> entry:BTreeVisit<K,word> unit:word
+  unpack visit entry
+  set unit 0
+  call btree_visit_close<K,word> entry unit inner else retained
+  pack cur inner
+  return ok
+retained:
+  pack visit entry
+  return err
+end
+
+proc btree_set_cursor_close<K> in cur:BTreeSetCursor<K> set?:BTreeSet<K> ok set err cur
+  locals inner:BTreeCursor<K,word> tree:BTreeMap<K,word>
+  unpack cur inner
+  call btree_cursor_close<K,word> inner tree else retained
+  pack set tree
+  return ok
+retained:
+  pack cur inner
+  return err
+end
