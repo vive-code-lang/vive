@@ -248,9 +248,6 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .slots _ => pure "vv_slots_free"
       | _ => throw "expected native element storage"
     return guarded (r i ++ ".len == 0") (free ++ "(&" ++ r i ++ ");")
-  | .reserveGap i n cut =>
-    let stride := "sizeof(" ++ e.layout.ctype (← elemType e i) ++ ")"
-    return cond ("vv_slots_reserve_gap(&" ++ r i ++ ", " ++ a n ++ ", " ++ a cut ++ ", " ++ stride ++ ")") yes no
   | .sinit i n =>
     return cond ("vv_slots_init(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .shas i idx =>
@@ -444,6 +441,10 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some spec := e.proc.decl.byteMap then
     let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
     return e.prototype ++ " {\n" ++ body ++ "\n}"
+  if let some gap := ElementLoop.reserveGap? e.proc then
+    let t ← elemType e gap.storage
+    return e.prototype ++ " { return vv_slots_reserve_gap(&" ++ e.place gap.storage ++
+      ", " ++ e.place gap.count ++ ", " ++ e.place gap.cut ++ ", sizeof(" ++ e.layout.ctype t ++ ")); }"
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc

@@ -1,8 +1,8 @@
 import Vive.Values.IR
 
-/-! Recognize two adjacent-element permutations. The source stays an ordinary
-    checked loop; a native range guard selects bulk movement or the original
-    instructions, including their partial effects on refusal. -/
+/-! Recognize checked dense permutations and sparse suffix relocation.
+    Dense range guards preserve the scalar loop’s partial effects on refusal.
+    The sparse procedure reserves its own vacant destinations before moving. -/
 namespace Vive.Values.ElementLoop
 
 inductive Kind where
@@ -45,5 +45,33 @@ def select (p : CheckedProc) (pc : Nat) : Option Loop := do
     guard (head == pc && [storage, cursor, limit, next].eraseDups.length == 4)
     return ⟨.swap next, storage, cursor, limit, finish⟩
   | _ => none
+
+/-- A checked reserve followed by a descending sparse relocation. All scratch
+    registers are local; neither scalar input changes on either return. -/
+structure Gap where
+  storage : Nat
+  count : Nat
+  cut : Nat
+
+def reserveGap? (p : CheckedProc) : Option Gap := do
+  let [
+    .step (.scap cap cells) 1 _,
+    .step (.cmp .le (.reg cut) (.reg cap₁)) 2 11,
+    .step (.cmp .le (.reg count) (.reg cap₂)) 10 3,
+    .step (.reserve cells₁ (.reg count₁)) 4 11,
+    .step (.bin .sub width (.reg count₂) (.reg cap₃)) 5 _,
+    .step (.set pos (.reg cap₄)) 6 _,
+    .step (.cmp .lt (.reg cut₁) (.reg pos₁)) 7 10,
+    .step (.bin .sub pos₂ (.reg pos₃) (.lit 1)) 8 _,
+    .step (.bin .add target (.reg pos₄) (.reg width₁)) 9 _,
+    .step (.smove cells₂ (.reg pos₅) cells₃ (.reg target₁)) 6 6,
+    .ret true, .ret false] := p.code.toList | none
+  guard (p.decl.args.length == 3 && p.decl.args.all (·.live))
+  guard ([cells, count, cut].all (· < 3) && [cap, width, pos, target].all (· ≥ 3))
+  guard ([cells, count, cut, cap, width, pos, target].eraseDups.length == 7)
+  guard ([cells₁, cells₂, cells₃].all (· == cells) && [cap₁, cap₂, cap₃, cap₄].all (· == cap))
+  guard (count == count₁ && count == count₂ && cut == cut₁ && width == width₁)
+  guard ([pos₁, pos₂, pos₃, pos₄, pos₅].all (· == pos) && target == target₁)
+  return ⟨cells, count, cut⟩
 
 end Vive.Values.ElementLoop
