@@ -32,6 +32,12 @@ def histories():
         mixed = [(rng.randrange(3),rng.randrange(350),rng.randrange(256)) for _ in range(1900)]
         for length in (25, 200, 555, 1024, 1900):
             yield inserts + mixed[:length]
+    # The retired internal node becomes a leaf whose inactive child links still
+    # point into the arena. Following one would cycle on this missing key.
+    insert = [(0, 2*i, i) for i in range(55)]
+    remove = [(1, 2*((12*i+27) % 55), 0) for i in range(55)]
+    refill = [(0, 400+2*i, i) for i in range(55)]
+    yield insert + remove + refill + [(2, 491, 0)]
     # Full snapshots at every prefix cover each transition in a small tree.
     rng = random.Random(100)
     keys = list(range(45)); rng.shuffle(keys)
@@ -42,7 +48,7 @@ def histories():
 
 def verify(exe, ops):
     raw = b''.join(bytes((op,k&255,k>>8,v)) for op,k,v in ops)
-    p = subprocess.run([exe,str(len(raw))],input=raw,capture_output=True)
+    p = subprocess.run([exe,str(len(raw))],input=raw,capture_output=True,timeout=15)
     assert p.returncode == 0, (len(ops), p.stderr.decode())
     words = [x[0] for x in struct.iter_unpack('<I',p.stdout)]
     table = {}
