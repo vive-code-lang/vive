@@ -1,0 +1,3490 @@
+{
+  "status": "passed",
+  "passed": true,
+  "default_changed": false,
+  "decision": "Keep inline default; shared opt-in reduces emitted source and raises composition capacity, without a complete executable size win.",
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "counts": [
+        {
+          "repeated_calls": 1,
+          "strategies": {
+            "inline": {
+              "core_bytes": 1434,
+              "c_bytes": 3013,
+              "surface_emission_seconds": 0.065026,
+              "core_c_emission_seconds": 0.008235,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 35,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.039932
+                },
+                "Os": {
+                  "object_bytes": 1056,
+                  "text_bytes": 44,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.039295
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 1548,
+              "c_bytes": 3252,
+              "surface_emission_seconds": 0.054482,
+              "core_c_emission_seconds": 0.006723,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 35,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.03546
+                },
+                "Os": {
+                  "object_bytes": 1056,
+                  "text_bytes": 44,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.038828
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 40
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 40
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 121
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 121
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 202
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 202
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 607
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 607
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 8140
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 8140
+                }
+              }
+            },
+            "12344": {
+              "expected": {
+                "status": "ok",
+                "value": 999904
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999904
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "ok",
+                "value": 999985
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999985
+                }
+              }
+            },
+            "12346": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 2,
+          "strategies": {
+            "inline": {
+              "core_bytes": 2534,
+              "c_bytes": 5338,
+              "surface_emission_seconds": 0.060641,
+              "core_c_emission_seconds": 0.0084,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.044943
+                },
+                "Os": {
+                  "object_bytes": 1112,
+                  "text_bytes": 101,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.039224
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 1881,
+              "c_bytes": 3905,
+              "surface_emission_seconds": 0.054994,
+              "core_c_emission_seconds": 0.00891,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.035333
+                },
+                "Os": {
+                  "object_bytes": 1104,
+                  "text_bytes": 96,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.041069
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 161
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 161
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 323
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 323
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 485
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 485
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 1295
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 1295
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 16361
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 16361
+                }
+              }
+            },
+            "6170": {
+              "expected": {
+                "status": "ok",
+                "value": 999701
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999701
+                }
+              }
+            },
+            "6171": {
+              "expected": {
+                "status": "ok",
+                "value": 999863
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999863
+                }
+              }
+            },
+            "6172": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 4,
+          "strategies": {
+            "inline": {
+              "core_bytes": 4734,
+              "c_bytes": 10029,
+              "surface_emission_seconds": 0.051538,
+              "core_c_emission_seconds": 0.010684,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.043509
+                },
+                "Os": {
+                  "object_bytes": 1232,
+                  "text_bytes": 219,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.049886
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 2575,
+              "c_bytes": 5231,
+              "surface_emission_seconds": 0.066227,
+              "core_c_emission_seconds": 0.008354,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.046847
+                },
+                "Os": {
+                  "object_bytes": 1216,
+                  "text_bytes": 208,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.051394
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 646
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 646
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 970
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 970
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 1294
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 1294
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 2914
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 2914
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 33046
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 33046
+                }
+              }
+            },
+            "3083": {
+              "expected": {
+                "status": "ok",
+                "value": 999538
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999538
+                }
+              }
+            },
+            "3084": {
+              "expected": {
+                "status": "ok",
+                "value": 999862
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999862
+                }
+              }
+            },
+            "3085": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 8,
+          "strategies": {
+            "inline": {
+              "core_bytes": 9134,
+              "c_bytes": 19412,
+              "surface_emission_seconds": 0.064349,
+              "core_c_emission_seconds": 0.027851,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.054823
+                },
+                "Os": {
+                  "object_bytes": 1488,
+                  "text_bytes": 479,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.056489
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 3965,
+              "c_bytes": 8071,
+              "surface_emission_seconds": 0.066739,
+              "core_c_emission_seconds": 0.011566,
+              "native": {
+                "O2": {
+                  "object_bytes": 1048,
+                  "text_bytes": 36,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.048011
+                },
+                "Os": {
+                  "object_bytes": 1480,
+                  "text_bytes": 468,
+                  "driver_executable_bytes": 14376,
+                  "compile_seconds": 0.06525
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 2588
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 2588
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 3236
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 3236
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 3884
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 3884
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 7124
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 7124
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 67388
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 67388
+                }
+              }
+            },
+            "1538": {
+              "expected": {
+                "status": "ok",
+                "value": 999212
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999212
+                }
+              }
+            },
+            "1539": {
+              "expected": {
+                "status": "ok",
+                "value": 999860
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999860
+                }
+              }
+            },
+            "1540": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "call_counts": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "git_base": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "compiler": "clang version 18.1.8",
+      "size_tool": "GNU size (GNU Binutils) 2.43.0",
+      "sources": [
+        "surface/compiler/frontend.py",
+        "surface/compiler/shared.py",
+        "surface/compiler/cli.py",
+        "surface/tests/call_sharing.py"
+      ],
+      "compile_flags": [
+        "-std=c11",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "link_flags": [
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-s"
+      ],
+      "capacity_control": {
+        "repeated_calls": 32,
+        "selected_after_initial_probe": true,
+        "inline_result": "S_LIMIT: generated slot budget exceeded",
+        "shared_result": "passed",
+        "cases": [
+          {
+            "input": 0,
+            "expected": {
+              "status": "ok",
+              "value": 41456
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 41456
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 41456
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 41456
+              }
+            }
+          },
+          {
+            "input": 1,
+            "expected": {
+              "status": "ok",
+              "value": 44048
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 44048
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 44048
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 44048
+              }
+            }
+          },
+          {
+            "input": 369,
+            "expected": {
+              "status": "ok",
+              "value": 997904
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 997904
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 997904
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 997904
+              }
+            }
+          },
+          {
+            "input": 370,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 1000000,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 1000001,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 18446744073709551615,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          }
+        ],
+        "scope": "Higher accepted call composition under bounded per-procedure slots; no size comparison to a missing inline binary"
+      },
+      "limitations": [
+        "Fixed scalar call-sharing experiment, not resource/host/application evidence.",
+        "Driver executables use the platform C library/loader; this is not a complete deployment comparison.",
+        "Object text/bytes and emitted source sizes are distinct from complete executable size.",
+        "Single process timings include launch overhead and are not a performance or compiler-latency benchmark.",
+        "Git base does not attest uncommitted source; publish with the owning implementation checkpoint."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "counts": [
+        {
+          "repeated_calls": 1,
+          "strategies": {
+            "inline": {
+              "core_bytes": 1434,
+              "c_bytes": 3013,
+              "surface_emission_seconds": 0.063765,
+              "core_c_emission_seconds": 0.011486,
+              "native": {
+                "O2": {
+                  "object_bytes": 1360,
+                  "text_bytes": 67,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.032644
+                },
+                "Os": {
+                  "object_bytes": 1344,
+                  "text_bytes": 50,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.023771
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 1548,
+              "c_bytes": 3252,
+              "surface_emission_seconds": 0.047165,
+              "core_c_emission_seconds": 0.006095,
+              "native": {
+                "O2": {
+                  "object_bytes": 1360,
+                  "text_bytes": 67,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.026756
+                },
+                "Os": {
+                  "object_bytes": 1344,
+                  "text_bytes": 50,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.024425
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 40
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 40
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 40
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 121
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 121
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 121
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 202
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 202
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 202
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 607
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 607
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 607
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 8140
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 8140
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 8140
+                }
+              }
+            },
+            "12344": {
+              "expected": {
+                "status": "ok",
+                "value": 999904
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999904
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999904
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "ok",
+                "value": 999985
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999985
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999985
+                }
+              }
+            },
+            "12346": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 2,
+          "strategies": {
+            "inline": {
+              "core_bytes": 2534,
+              "c_bytes": 5338,
+              "surface_emission_seconds": 0.054574,
+              "core_c_emission_seconds": 0.009704,
+              "native": {
+                "O2": {
+                  "object_bytes": 1408,
+                  "text_bytes": 115,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.030725
+                },
+                "Os": {
+                  "object_bytes": 1400,
+                  "text_bytes": 105,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.038421
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 1881,
+              "c_bytes": 3905,
+              "surface_emission_seconds": 0.054527,
+              "core_c_emission_seconds": 0.007014,
+              "native": {
+                "O2": {
+                  "object_bytes": 1408,
+                  "text_bytes": 115,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.0295
+                },
+                "Os": {
+                  "object_bytes": 1400,
+                  "text_bytes": 105,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.029977
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 161
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 161
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 161
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 323
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 323
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 323
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 485
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 485
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 485
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 1295
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 1295
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 1295
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 16361
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 16361
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 16361
+                }
+              }
+            },
+            "6170": {
+              "expected": {
+                "status": "ok",
+                "value": 999701
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999701
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999701
+                }
+              }
+            },
+            "6171": {
+              "expected": {
+                "status": "ok",
+                "value": 999863
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999863
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999863
+                }
+              }
+            },
+            "6172": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 4,
+          "strategies": {
+            "inline": {
+              "core_bytes": 4734,
+              "c_bytes": 10029,
+              "surface_emission_seconds": 0.057704,
+              "core_c_emission_seconds": 0.010368,
+              "native": {
+                "O2": {
+                  "object_bytes": 1552,
+                  "text_bytes": 259,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.037242
+                },
+                "Os": {
+                  "object_bytes": 1544,
+                  "text_bytes": 245,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.033578
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 2575,
+              "c_bytes": 5231,
+              "surface_emission_seconds": 0.060707,
+              "core_c_emission_seconds": 0.008259,
+              "native": {
+                "O2": {
+                  "object_bytes": 1592,
+                  "text_bytes": 293,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.043693
+                },
+                "Os": {
+                  "object_bytes": 2032,
+                  "text_bytes": 286,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.035539
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 646
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 646
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 646
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 970
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 970
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 970
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 1294
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 1294
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 1294
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 2914
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 2914
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 2914
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 33046
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 33046
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 33046
+                }
+              }
+            },
+            "3083": {
+              "expected": {
+                "status": "ok",
+                "value": 999538
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999538
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999538
+                }
+              }
+            },
+            "3084": {
+              "expected": {
+                "status": "ok",
+                "value": 999862
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999862
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999862
+                }
+              }
+            },
+            "3085": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        },
+        {
+          "repeated_calls": 8,
+          "strategies": {
+            "inline": {
+              "core_bytes": 9134,
+              "c_bytes": 19412,
+              "surface_emission_seconds": 0.076249,
+              "core_c_emission_seconds": 0.022051,
+              "native": {
+                "O2": {
+                  "object_bytes": 1880,
+                  "text_bytes": 581,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.065925
+                },
+                "Os": {
+                  "object_bytes": 1832,
+                  "text_bytes": 533,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.062832
+                }
+              }
+            },
+            "shared": {
+              "core_bytes": 3965,
+              "c_bytes": 8071,
+              "surface_emission_seconds": 0.06607,
+              "core_c_emission_seconds": 0.010558,
+              "native": {
+                "O2": {
+                  "object_bytes": 2368,
+                  "text_bytes": 604,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.047703
+                },
+                "Os": {
+                  "object_bytes": 2368,
+                  "text_bytes": 525,
+                  "driver_executable_bytes": 14360,
+                  "compile_seconds": 0.050594
+                }
+              }
+            }
+          },
+          "cases": {
+            "0": {
+              "expected": {
+                "status": "ok",
+                "value": 2588
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 2588
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 2588
+                }
+              }
+            },
+            "1": {
+              "expected": {
+                "status": "ok",
+                "value": 3236
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 3236
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 3236
+                }
+              }
+            },
+            "2": {
+              "expected": {
+                "status": "ok",
+                "value": 3884
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 3884
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 3884
+                }
+              }
+            },
+            "7": {
+              "expected": {
+                "status": "ok",
+                "value": 7124
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 7124
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 7124
+                }
+              }
+            },
+            "100": {
+              "expected": {
+                "status": "ok",
+                "value": 67388
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 67388
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 67388
+                }
+              }
+            },
+            "1538": {
+              "expected": {
+                "status": "ok",
+                "value": 999212
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999212
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999212
+                }
+              }
+            },
+            "1539": {
+              "expected": {
+                "status": "ok",
+                "value": 999860
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "inline-O2": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "inline-Os": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-reference": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-O2": {
+                  "status": "ok",
+                  "value": 999860
+                },
+                "shared-Os": {
+                  "status": "ok",
+                  "value": 999860
+                }
+              }
+            },
+            "1540": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "12345": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000000": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "1000001": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            },
+            "18446744073709551615": {
+              "expected": {
+                "status": "trap"
+              },
+              "outcomes": {
+                "inline-reference": {
+                  "status": "trap"
+                },
+                "inline-O2": {
+                  "status": "trap"
+                },
+                "inline-Os": {
+                  "status": "trap"
+                },
+                "shared-reference": {
+                  "status": "trap"
+                },
+                "shared-O2": {
+                  "status": "trap"
+                },
+                "shared-Os": {
+                  "status": "trap"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "call_counts": [
+        1,
+        2,
+        4,
+        8
+      ],
+      "git_base": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "size_tool": "GNU size (GNU Binutils) 2.43.0",
+      "sources": [
+        "surface/compiler/frontend.py",
+        "surface/compiler/shared.py",
+        "surface/compiler/cli.py",
+        "surface/tests/call_sharing.py"
+      ],
+      "compile_flags": [
+        "-std=c11",
+        "-ffunction-sections",
+        "-fdata-sections"
+      ],
+      "link_flags": [
+        "-Wl,--gc-sections",
+        "-Wl,--build-id=none",
+        "-s"
+      ],
+      "capacity_control": {
+        "repeated_calls": 32,
+        "selected_after_initial_probe": true,
+        "inline_result": "S_LIMIT: generated slot budget exceeded",
+        "shared_result": "passed",
+        "cases": [
+          {
+            "input": 0,
+            "expected": {
+              "status": "ok",
+              "value": 41456
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 41456
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 41456
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 41456
+              }
+            }
+          },
+          {
+            "input": 1,
+            "expected": {
+              "status": "ok",
+              "value": 44048
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 44048
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 44048
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 44048
+              }
+            }
+          },
+          {
+            "input": 369,
+            "expected": {
+              "status": "ok",
+              "value": 997904
+            },
+            "outcomes": {
+              "reference": {
+                "status": "ok",
+                "result": 997904
+              },
+              "native-O2": {
+                "status": "ok",
+                "value": 997904
+              },
+              "native-Os": {
+                "status": "ok",
+                "value": 997904
+              }
+            }
+          },
+          {
+            "input": 370,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 1000000,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 1000001,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          },
+          {
+            "input": 18446744073709551615,
+            "expected": {
+              "status": "trap"
+            },
+            "outcomes": {
+              "reference": {
+                "status": "err",
+                "result": null
+              },
+              "native-O2": {
+                "status": "trap"
+              },
+              "native-Os": {
+                "status": "trap"
+              }
+            }
+          }
+        ],
+        "scope": "Higher accepted call composition under bounded per-procedure slots; no size comparison to a missing inline binary"
+      },
+      "limitations": [
+        "Fixed scalar call-sharing experiment, not resource/host/application evidence.",
+        "Driver executables use the platform C library/loader; this is not a complete deployment comparison.",
+        "Object text/bytes and emitted source sizes are distinct from complete executable size.",
+        "Single process timings include launch overhead and are not a performance or compiler-latency benchmark.",
+        "Git base does not attest uncommitted source; publish with the owning implementation checkpoint."
+      ]
+    }
+  }
+}

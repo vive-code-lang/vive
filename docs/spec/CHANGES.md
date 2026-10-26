@@ -47,6 +47,8 @@ This narrows accepted Core source and therefore advances the paired edition and 
 
 The integrated reference also records sparse `slots.reserve_gap` growth used by the wrapped deque. It retains resident order and resource custody while adding vacant storage; its allocator and native boundaries remain separate from the reference-model proof. The already-published Surface private-inference changes remain in draft.4 below.
 
+Optional Surface `emit-core-export --calls shared` now uses existing typed Core procedures. Inline remains the default after mixed native size results and unchanged complete test executables. Both paired references document argument copying, error propagation and budgets. Source semantics, ABI, edition and contract revision are unchanged. Independent callable evidence covers 393 cases with both modes; the separate sharing probe records source sizes, native text and executable sizes without claiming a deployment win.
+
 ## 0.1-draft.4 - contract revision 3
 
 Surface adds optional private scalar parameter annotations under bounded monomorphic inference. Public parameters and all scalar results remain explicit; conflicting callers, unresolved parameters and ambiguous conversion contexts reject. Conversion constraints resolve after call/body constraints so declaration order does not choose a type. Existing explicitly typed source retains its meaning. The grammar change is additive; Core admission, callable ABI and the 20 shared runtime contracts remain unchanged, so contract revision 3 is retained.

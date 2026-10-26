@@ -6,7 +6,7 @@ Surface work covers source syntax, parsing, names, elaboration/inference, diagno
 
 This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the development compiler and decision record. The **scalar-0** profile checks and lowers a bounded scalar subset into Core and its native C path. Broader S0, resource/concurrency integration and production syntax remain open. Root `./vive` is still the separate numeric research frontend.
 
-Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured minimum gate; improvement must continue beyond it. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
+Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. The first six-task source probe misses this floor; whole-agent cost is unmeasured. Improvement must continue beyond the minimum. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
 ## Start here
 
@@ -45,6 +45,7 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 | [Resource protocols](RESOURCES.md) | Shared checking model and 24 resource profiles, including SSH |
 | [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
 | [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
+| [Shared scalar calls](CALL_SHARING.md) | Optional procedure sharing, native evidence and unchanged default |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
 | [Testing](TESTING.md) | Independent oracles and required Surface-to-Core-to-native integration |
 | [Resume development](STATE.md) | Crash recovery and durable checkpoint procedure |

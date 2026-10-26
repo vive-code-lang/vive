@@ -39,14 +39,19 @@ def main():
     parser.add_argument('--core-revision', help='caller-supplied Core revision; not authenticated')
     parser.add_argument('--artifacts', type=Path, required=True)
     parser.add_argument('--cc', default=os.environ.get('CC', 'cc'))
+    parser.add_argument('--calls', choices=['inline', 'shared'], default='inline')
+    parser.add_argument('--opt', choices=['0', '2', 's'], default='2')
     args = parser.parse_args()
     out = args.artifacts.resolve()
     out.mkdir(parents=True, exist_ok=True)
     logs = out / 'logs'; logs.mkdir(exist_ok=True)
-    report = {'status': 'running', 'commands': [], 'runtime_object_linked': False}
+    report = {'status': 'running', 'commands': [], 'runtime_object_linked': False,
+              'call_strategy': args.calls, 'native_optimization': '-O'+args.opt}
 
     def save():
-        (out / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
+        temporary = out / 'results.json.tmp'
+        temporary.write_text(json.dumps(report, indent=2) + '\n')
+        temporary.replace(out / 'results.json')
 
     def run(label, argv):
         argv = [str(value) for value in argv]
@@ -103,12 +108,13 @@ def main():
             generated = out / (entry + '.vive')
             run('emit-' + entry, [sys.executable, ROOT / 'surface/vive', 'emit-core-export',
                                   source, '--entry', entry, '--output', generated,
+                                  '--calls', args.calls,
                                   '--map', out / (entry + '.map.json')])
             c = out / (entry + '.c')
             c.write_bytes(run('export-' + entry, [native, 'export', generated,
                                                  'surface_export', 'vive_scalar_' + entry]))
             obj = out / (entry + '.o'); objects.append(obj)
-            run('compile-' + entry, [cc, '-std=c11', '-O2', '-I', headers, '-c', c, '-o', obj])
+            run('compile-' + entry, [cc, '-std=c11', '-O'+args.opt, '-I', headers, '-c', c, '-o', obj])
 
         references = []
         for case in cases:

@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from .frontend import Checked, Diagnostic, Emitter, PROFILE
+from .shared import emit_shared
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / 'core'
@@ -52,8 +53,12 @@ def main(argv=None):
     parser.add_argument('--output', type=Path)
     parser.add_argument('--map', dest='source_map', type=Path)
     parser.add_argument('--opt', choices=['0', '2'], default='2')
+    parser.add_argument('--calls', choices=['inline', 'shared'], default='inline',
+                        help='experimental callable export strategy; default inline')
     args = parser.parse_args(argv)
     try:
+        if args.calls == 'shared' and args.command != 'emit-core-export':
+            raise ValueError('--calls shared is supported only by emit-core-export')
         source = args.source.read_text(encoding='utf-8')
         checked = Checked(source)
         if args.command == 'api':
@@ -68,7 +73,8 @@ def main(argv=None):
         if args.command == 'emit-core-export':
             if inputs:
                 raise ValueError('emit-core-export binds inputs at runtime; omit --inputs')
-            generated, mapping = Emitter(checked).program_export(args.entry)
+            generated, mapping = (emit_shared(checked, args.entry) if args.calls == 'shared'
+                                  else Emitter(checked).program_export(args.entry))
         else:
             generated, mapping = Emitter(checked).program(args.entry, inputs)
         if args.source_map:
