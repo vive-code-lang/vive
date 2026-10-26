@@ -1,6 +1,8 @@
 {
   "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "vive_revision": "pending-staged-source",
+  "post_run_verified_vive_revision": "536fbd2974fa9a665ce9719927873809a018ca87",
+  "post_run_source_evidence": "The 13 frozen filter, benchmark and fixture source files matched this Git revision byte for byte. Regeneration produced the C that supplied the timed archive, and the registered filter object's dependency file names the frozen adapter headers. The original vive_revision is the argument supplied before that commit existed.",
   "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
   "versions": {
     "stock": [
