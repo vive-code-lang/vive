@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "893b6bce08020fab51b496c7eb940a475c671154",
+  "reviewed_commit": "8b17054568884c59327fb4783a243229bf1a2937",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -190,5 +190,5 @@
       "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed 893b6bc host-authorized foreign leaves and origin-only export theorem, 90e packed reads and explicit signed widths, and 90b common-limit fallback placement. Existing System and shared outcome/loan contracts remain unchanged; Surface syntax and automatic lowering remain pending."
+  "review_reason": "Reviewed 8b17054 packed-write full-field/value preflight, unchanged map prefix and host publication rules, and the public byte-I/O substitutions. Added the frozen PNG authoring pilot as development evidence. Existing contracts and Surface grammar/lowering status remain unchanged."
 }

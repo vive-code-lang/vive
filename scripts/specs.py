@@ -306,6 +306,7 @@ def conformance(lake=None):
         run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         run([sys.executable, core / 'bench/host-results/check.py'])
         run([sys.executable, core / 'bench/byte-views/packed.py'])
+        run([sys.executable, core / 'bench/byte-views/packed-write.py'])
         run([sys.executable, core / 'bench/signed-words/check.py'])
         foreign_client = core / 'examples/resource/read-cursors.vive'
         foreign_provider = core / 'examples/resource/cursor.vive'
@@ -328,6 +329,7 @@ def conformance(lake=None):
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
               'packed_byte_reads': '162 inputs through reference, native and forced portable byte order',
+              'packed_byte_writes': '328 inputs through reference, native and forced portable byte order; read-only writer rejected',
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
