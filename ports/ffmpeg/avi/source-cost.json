@@ -1,0 +1,113 @@
+{
+  "method": "Each entire local source file is encoded independently as UTF-8, including comments and blank lines. Totals sum file counts. Imported WAVEFORMAT, FFV1 and libavutil routines are existing dependencies and are excluded from the new-source count.",
+  "tiktoken": "0.13.0",
+  "independent_authoring_trial": false,
+  "groups": {
+    "checked_avi_source": {
+      "files": {
+        "riff.vive": {
+          "bytes": 5330,
+          "lines": 235,
+          "o200k_base": 1791,
+          "cl100k_base": 1786
+        },
+        "index.vive": {
+          "bytes": 6318,
+          "lines": 248,
+          "o200k_base": 1995,
+          "cl100k_base": 1982
+        }
+      },
+      "total": {
+        "bytes": 11648,
+        "lines": 483,
+        "o200k_base": 3786,
+        "cl100k_base": 3768
+      }
+    },
+    "native_container_and_command": {
+      "files": {
+        "avi.h": {
+          "bytes": 2016,
+          "lines": 45,
+          "o200k_base": 497,
+          "cl100k_base": 532
+        },
+        "checked.h": {
+          "bytes": 1958,
+          "lines": 28,
+          "o200k_base": 599,
+          "cl100k_base": 598
+        },
+        "reader.c": {
+          "bytes": 14354,
+          "lines": 341,
+          "o200k_base": 4368,
+          "cl100k_base": 4412
+        },
+        "writer.c": {
+          "bytes": 11851,
+          "lines": 307,
+          "o200k_base": 3881,
+          "cl100k_base": 3930
+        },
+        "command.c": {
+          "bytes": 5139,
+          "lines": 118,
+          "o200k_base": 1517,
+          "cl100k_base": 1523
+        }
+      },
+      "total": {
+        "bytes": 35318,
+        "lines": 839,
+        "o200k_base": 10862,
+        "cl100k_base": 10995
+      }
+    },
+    "probe_and_oracle": {
+      "files": {
+        "probe.c": {
+          "bytes": 3579,
+          "lines": 78,
+          "o200k_base": 1104,
+          "cl100k_base": 1103
+        },
+        "stock_oracle.c": {
+          "bytes": 4689,
+          "lines": 121,
+          "o200k_base": 1443,
+          "cl100k_base": 1431
+        }
+      },
+      "total": {
+        "bytes": 8268,
+        "lines": 199,
+        "o200k_base": 2547,
+        "cl100k_base": 2534
+      }
+    },
+    "build_and_qualification": {
+      "files": {
+        "build.py": {
+          "bytes": 2013,
+          "lines": 42,
+          "o200k_base": 528,
+          "cl100k_base": 523
+        },
+        "check.py": {
+          "bytes": 20914,
+          "lines": 398,
+          "o200k_base": 6012,
+          "cl100k_base": 5924
+        }
+      },
+      "total": {
+        "bytes": 22927,
+        "lines": 440,
+        "o200k_base": 6540,
+        "cl100k_base": 6447
+      }
+    }
+  }
+}

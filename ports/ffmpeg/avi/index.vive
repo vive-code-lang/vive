@@ -1,0 +1,248 @@
+import riff.vive
+
+proc avi_idx1 in src:bytes tag?:word offset?:word size?:word key?:word ok = tag offset size key err =
+  locals id:word flags:word pos:word n:word mask:word st:word kind:word
+  bytes.read id src 0 u32be ?
+  call avi_stream_tag id st kind ?
+  bytes.read flags src 4 u32le ?
+  bytes.read pos src 8 u32le ?
+  bytes.read n src 12 u32le ?
+  and mask flags 16
+  shr key mask 4
+  set tag id
+  set offset pos
+  set size n
+  return ok
+end
+
+proc avi_odml in src:bytes extent:word type?:word count?:word tag?:word base?:word ok = type count tag base err =
+  locals width:word subtype:word kind:word n:word id:word off:word size:word st:word k:word
+  bytes.read width src 0 u16le ?
+  bytes.load subtype src 2 ?
+  bytes.load kind src 3 ?
+  bytes.read n src 4 u32le ?
+  bytes.read id src 8 u32be ?
+  call avi_stream_tag id st k ?
+  bytes.read off src 12 u64le ?
+  eq subtype 0 ?
+  eq kind 1 -> leaf master
+leaf:
+  eq width 2 ?
+  set size 8
+  jump fits
+master:
+  eq kind 0 ?
+  eq width 4 ?
+  eq off 0 ?
+  set size 16
+fits:
+  mul size n size
+  add size size 24
+  le size extent ?
+  set type kind
+  set count n
+  set tag id
+  set base off
+  return ok
+end
+
+proc avi_leaf in src:bytes base:word header?:word size?:word key?:word ok = header size key err =
+  locals offset:word len:word pos:word flag:word
+  bytes.read offset src 0 u32le ?
+  bytes.read len src 4 u32le ?
+  add pos base offset
+  le base pos ?
+  le 8 pos ?
+  sub header pos 8
+  and size len 0x7fffffff
+  shr flag len 31
+  xor key flag 1
+  return ok
+end
+
+proc avi_super in src:bytes pos?:word span?:word duration?:word ok = pos span duration err =
+  locals at:word len:word n:word
+  bytes.read at src 0 u64le ?
+  bytes.read len src 8 u32le ?
+  bytes.read n src 12 u32le ?
+  le 32 len ?
+  le at 0x7fffffffffffffff ?
+  set pos at
+  set span len
+  set duration n
+  return ok
+end
+
+proc avi_write_chunk in dst:mutbytes tag:word size:word written?:word ok = written err =
+  locals n:word
+  bytes.len n dst
+  le 8 n ?
+  le size 0xffffffff ?
+  bytes.write dst 0 u32be tag ?
+  bytes.write dst 4 u32le size ?
+  set written 8
+  return ok
+end
+
+proc avi_write_idx1 in dst:mutbytes tag:word key:word pos:word size:word written?:word ok = written err =
+  locals n:word flag:word track:word kind:word
+  call avi_stream_tag tag track kind ?
+  le key 1 ?
+  le pos 0xffffffff ?
+  le size 0xffffffff ?
+  bytes.len n dst
+  le 16 n ?
+  shl flag key 4
+  bytes.write dst 0 u32be tag ?
+  bytes.write dst 4 u32le flag ?
+  bytes.write dst 8 u32le pos ?
+  bytes.write dst 12 u32le size ?
+  set written 16
+  return ok
+end
+
+proc avi_write_leaf in dst:mutbytes offset:word size:word key:word written?:word ok = written err =
+  locals n:word flags:word
+  bytes.len n dst
+  le 8 n ?
+  le offset 0xffffffff ?
+  le size 0x7fffffff ?
+  le key 1 ?
+  xor flags key 1
+  shl flags flags 31
+  add flags flags size
+  bytes.write dst 0 u32le offset ?
+  bytes.write dst 4 u32le flags ?
+  set written 8
+  return ok
+end
+
+proc avi_write_super in dst:mutbytes offset:word span:word ticks:word written?:word ok = written err =
+  locals n:word
+  bytes.len n dst
+  le 16 n ?
+  le offset 0x7fffffffffffffff ?
+  le 32 span ?
+  le span 0xffffffff ?
+  le ticks 0xffffffff ?
+  bytes.write dst 0 u64le offset ?
+  bytes.write dst 8 u32le span ?
+  bytes.write dst 12 u32le ticks ?
+  set written 16
+  return ok
+end
+
+proc avi_write_odml in dst:mutbytes type:word count:word tag:word base:word written?:word ok = written err =
+  locals n:word st:word kind:word width:word
+  bytes.len n dst
+  le 24 n ?
+  call avi_stream_tag tag st kind ?
+  le count 0xffffffff ?
+  eq type 1 -> leaf master
+leaf:
+  set width 2
+  jump emit
+master:
+  eq type 0 ?
+  eq base 0 ?
+  set width 4
+emit:
+  bytes.write dst 0 u16le width ?
+  bytes.store dst 2 0 ?
+  bytes.store dst 3 type ?
+  bytes.write dst 4 u32le count ?
+  bytes.write dst 8 u32be tag ?
+  bytes.write dst 12 u64le base ?
+  bytes.write dst 20 u32le 0 ?
+  set written 24
+  return ok
+end
+
+# Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
+proc avi_main_values in dst:mutbytes bytes_per_second:word seekable:word frames:word written?:word ok = written err =
+  locals n:word flags:word
+  bytes.len n dst
+  le 56 n ?
+  le bytes_per_second 0x7fffffff ?
+  le frames 0xffffffff ?
+  le seekable 1 ?
+  shl flags seekable 4
+  add flags flags 0x900
+  bytes.write dst 4 u32le bytes_per_second ?
+  bytes.write dst 12 u32le flags ?
+  bytes.write dst 16 u32le frames ?
+  set written 56
+  return ok
+end
+
+proc avi_stream_values in dst:mutbytes kind:word seekable:word count:word largest:word written?:word ok = written err =
+  locals n:word frames:word suggested:word
+  bytes.len n dst
+  le 56 n ?
+  le count 0xffffffff ?
+  le largest 0x7fffffff ?
+  eq seekable 1 -> finite pipe
+finite:
+  set frames count
+  set suggested largest
+  jump emit
+pipe:
+  eq seekable 0 ?
+  set frames 0x40000000
+  eq kind 1 -> video audio
+video:
+  set suggested 0x100000
+  jump emit
+audio:
+  eq kind 2 ?
+  set suggested 0x3000
+emit:
+  bytes.write dst 32 u32le frames ?
+  bytes.write dst 36 u32le suggested ?
+  set written 56
+  return ok
+end
+
+# avidec estimates a missing codec bitrate only when the index covers the file
+# and indexed packet lengths explain its occupied extent.
+proc avi_index_coverage in file:word last:word total:word covered?:word ok = covered err =
+  locals rounded:word lower:word upper:word nine:word ten:word near:word
+  le file 0x7fffffffffffffff ?
+  le last file ?
+  le total file ?
+  set nine 9
+  set ten 10
+  set near 5
+  call av_rescale_rnd file nine ten near rounded ?
+  le rounded last -> density no
+density:
+  set near 0
+  call av_rescale_rnd total nine ten near upper ?
+  call av_rescale_rnd last nine ten near lower ?
+  le upper last -> lower_bound no
+lower_bound:
+  le lower total -> yes no
+yes:
+  set covered 1
+  return ok
+no:
+  set covered 0
+  return ok
+end
+
+proc avi_index_bitrate in bytes:word first:word last:word scale:word rate:word bitrate?:word ok = bitrate err =
+  locals ticks:word den:word num:word near:word value:word cap:word rem:word
+  lt first last ?
+  lt 0 scale ?
+  le rate 0x7fffffff ?
+  sub ticks last first
+  divmod cap rem 0x7fffffffffffffff scale ?
+  le ticks cap ?
+  mul den ticks scale
+  mul num rate 8
+  set near 5
+  call av_rescale_rnd bytes num den near value ?
+  le value 0x7fffffffffffffff ?
+  set bitrate value
+  return ok
+end
