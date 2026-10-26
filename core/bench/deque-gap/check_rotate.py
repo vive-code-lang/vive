@@ -4,8 +4,10 @@ from itertools import product
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import BINS, CORE, HERE, MASK, check
 
 
@@ -64,6 +66,7 @@ if __name__ == "__main__":
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        reject_live_borrow(Path(d))
-        total, refs = check(HERE / "pending.vive", "ring_rotate", cases(), expected, args.sanitize, Path(d))
+        tmp = Path(d).resolve()
+        reject_live_borrow(tmp)
+        total, refs = check(HERE / "pending.vive", "ring_rotate", cases(), expected, args.sanitize, tmp)
         print(f"{total} rotation custody histories and {refs} reference cases passed")
