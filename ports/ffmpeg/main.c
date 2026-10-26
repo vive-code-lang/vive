@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "flac_output.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -19,13 +20,15 @@ bool write_bytes(FILE *file, const void *data, size_t size) {
 }
 
 FILE *open_output(FILE *input, const char *path, bool overwrite) {
-    if (!strcmp(path, "-")) return stdout;
+    bool standard = !strcmp(path, "-");
     struct stat a, b;
-    if (!fstat(fileno(input), &a) && !stat(path, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
+    if (!fstat(fileno(input), &a) && (!standard || S_ISREG(a.st_mode)) &&
+        !(standard ? fstat(fileno(stdout), &b) : stat(path, &b)) &&
+        a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
         errno = EINVAL;
         return NULL;
     }
-    return fopen(path, overwrite ? "wb" : "wbx");
+    return standard ? stdout : fopen(path, overwrite ? "wb" : "wbx");
 }
 
 bool map_input(struct Input *in) {
@@ -170,6 +173,8 @@ static bool pcm24_audio(FILE *input, FILE *output, struct Audio spec) {
 }
 
 static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+    if (outfmt == FLAC && spec.tag == PCM)
+        return flac_output(in->file, output, spec.channels, spec.rate, NULL);
     if (spec.tag == S24BE || spec.tag == S32LE) return pcm24_audio(in->file, output, spec);
     if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to);
     size_t len = 0, start = 0;
@@ -185,6 +190,11 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             spec.tag = info_u32(info); spec.channels = info_u32(info + 4); spec.rate = info_u32(info + 8);
             align = info_u32(info + 12);
             start = info_u32(info + 16); len = info_u32(info + 20);
+            if (outfmt == FLAC) {
+                uint64_t bytes = len;
+                return spec.tag == PCM && !fseeko(in->file, (off_t)start, SEEK_SET) &&
+                       flac_output(in->file, output, spec.channels, spec.rate, &bytes);
+            }
         }
         uint64_t samples;
         if (spec.tag == IMA_WAV) {
@@ -228,7 +238,7 @@ static unsigned number(const char *s) {
 
 static int usage(void) {
     fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|s16le|alaw|mulaw|s24be|s32le [-ar RATE] [-ac 1|2] -i INPUT "
-                    "-f wav|s16le|alaw|mulaw|s24be|s32le [-c:a CODEC] OUTPUT\n");
+                    "-f wav|flac|s16le|alaw|mulaw|s24be|s32le [-c:a CODEC] OUTPUT\n");
     return 2;
 }
 
@@ -249,14 +259,14 @@ int main(int argc, char **argv) {
         if (!strcmp(s, "-y")) { overwrite = true; continue; }
         if (!strcmp(s, "-f") && i + 1 < argc) {
             unsigned f = format(argv[++i]);
-            if (!f || (source && f == FLAC)) return usage();
+            if (!f) return usage();
             if (source) outfmt = f; else in.tag = f;
         } else if (!strcmp(s, "-i") && i + 1 < argc && !source) source = argv[++i];
         else if (!strcmp(s, "-ar") && !source && i + 1 < argc) in.rate = number(argv[++i]);
         else if (!strcmp(s, "-ac") && !source && i + 1 < argc) in.channels = number(argv[++i]);
         else if (!strcmp(s, "-c:a") && source && i + 1 < argc) {
             codec = format(argv[++i]);
-            if (!codec || codec == WAV || codec == FLAC) return usage();
+            if (!codec || codec == WAV) return usage();
         } else if ((!strcmp(s, "-v") || !strcmp(s, "-loglevel")) && i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
         else if (source && !dest && (s[0] != '-' || !strcmp(s, "-"))) dest = s;
         else return usage();
@@ -264,6 +274,7 @@ int main(int argc, char **argv) {
     if (!source || !dest || !outfmt || !in.rate || (in.channels != 1 && in.channels != 2)) return usage();
     unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
     if (outfmt != WAV && to != outfmt) return usage();
+    if ((outfmt == FLAC && in.tag != PCM && in.tag != WAV) || (to == FLAC && outfmt != FLAC)) return usage();
     if ((in.tag == S24BE || in.tag == S32LE || to == S24BE || to == S32LE) &&
         !((in.tag == S24BE && outfmt == S32LE) || (in.tag == S32LE && outfmt == S24BE))) return usage();
     struct Input input = { .file = !strcmp(source, "-") ? stdin : fopen(source, "rb") };

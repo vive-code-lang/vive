@@ -23,12 +23,12 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     flags = ["-std=c11", "-O3", "-fPIC", "-I", str(CORE / "runtime")]
 
-    def export(module, entries):
+    def export(module, entries, directory=PORT):
         objects = []
         for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
             with source.open("w") as stream:
-                subprocess.run([args.native_c.resolve(), "export", PORT / (module + ".vive"),
+                subprocess.run([args.native_c.resolve(), "export", directory / (module + ".vive"),
                                 name, "vive_" + name], cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
@@ -40,8 +40,10 @@ def main():
     formats = export("wav", ["wav_demux"]) + export("wav_mux", ["wav_header"])
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples"]) + export("flac", ["flac_frame"])
+    formats += export("flac_encode", ["flac_encode_frame"]) + export("flac_output", ["flac_output_header"])
+    formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c"]
     if not args.audio_only:
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
