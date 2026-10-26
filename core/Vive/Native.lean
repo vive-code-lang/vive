@@ -197,8 +197,7 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
   let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
     | some (.ret ok) => some ok
     | _ => none
-  let code := procedures.map fun proc => (proc.id, proc.code)
-  let promoted := Optimize.ScalarFrame.analyze code scratch entryReturns
+  let promoted := Optimize.ScalarFrame.analyze procedures scratch entryReturns
   let definitions ← procedures.mapM fun proc =>
     procedure libs entryReturns scratch (promoted.contains proc.id) proc.id proc.source proc.code
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)

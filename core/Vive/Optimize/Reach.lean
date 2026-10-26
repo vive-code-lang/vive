@@ -16,7 +16,7 @@ private def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Stand
   let code := Constants.optimize f
   ⟨id, f, code.map fun stmt => stmt.map (SavedWords.rewrite code)⟩
 
-private def callees : Constants.Statement → List Nat
+def callees : Constants.Statement → List Nat
   | .call _ id .. | .tail id => [id]
   | .fork _ left right .. => [left, right]
   | _ => []
