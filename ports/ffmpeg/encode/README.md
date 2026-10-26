@@ -17,3 +17,5 @@ MPEG-4 emits limited-range YUV. For explicitly full-range Y4M input, two checked
 A bad next frame marker ends input with a diagnostic. Passing `-xerror` makes that demux error fail the command. In either case, the scheduler first flushes frames the encoder already accepted. A short final plane is an ordinary demux EOF in FFmpeg 8.1.1. The input must be progressive native 4:2:0. [Host operations](host.c) · [Accepted flags](command.c)
 
 `-frames:v N` stops before reading frame N+1. With `-xerror`, stock FFmpeg’s input worker can report a malformed marker beyond that limit; the same nine-frame source gave different stock exit statuses from a file and from stdin. Vive leaves the unread tail alone. The accepted packets match in both cases.
+
+The independent command runs retain the submitted and stored clocks, decoded pictures, resource transitions, file cases and native controls. The matched C arm differs from the Vive arm only in its scheduler. [Correctness and replay](../results/encode/scheduler/) · [Source-authoring comparison](../authoring/encode/) · [Complete process timings](../results/encode/bench.md)
