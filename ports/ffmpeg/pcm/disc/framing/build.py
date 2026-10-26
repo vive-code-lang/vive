@@ -13,12 +13,13 @@ spec.loader.exec_module(payload)
 EXPORTS = ("dvd_header", "dvd_config", "dvd_send", "dvd_receive", "dvd_preserve", "bd_header", "bd_config", "bd_send")
 
 
-def library(link, core, cc):
+def library(link, core, cc, native=None):
+    native = Path(native) if native is not None else core / ".lake/build/bin/nativeC"
     objects = []
     for name in EXPORTS:
         c, obj = link / (name + ".c"), link / (name + ".o")
         with c.open("w") as out:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "framing.vive", name, "vive_" + name],
+            subprocess.run([native, "export", HERE / "framing.vive", name, "vive_" + name],
                            cwd=core, check=True, stdout=out)
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", core / "runtime", "-c", c, "-o", obj], check=True)
         objects.append(obj)
