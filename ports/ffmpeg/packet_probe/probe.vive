@@ -1,0 +1,42 @@
+import demux.vive
+
+private proc select_row in selected:word count:word row:PacketRow next?:word ok selected count next err selected count
+  locals stream:word pts:word dts:word duration:word size:word flags:word
+  unpack row stream pts dts duration size flags
+  eq selected 0xffffffffffffffff -> write named
+named: eq selected stream else skipped
+write:
+  call write_row count stream pts dts duration size flags else refused
+  add next count 1
+  return ok
+skipped:
+  set next count
+  return ok
+refused: return err
+end
+
+proc show_packets in selected:word limit:word count?:word ok = count err =
+  locals demux:Demux empty:EmptyPacket packet:Packet row:PacketRow error:word total:word next:word
+  call demux_open demux else refused
+  call demux_info demux else close_error
+  set total 0
+loop:
+  eq total limit -> done read
+read:
+  call packet_new empty else close_error
+  call demux_read demux empty packet error else ended
+  call packet_row packet row else close_error
+  call select_row selected total row next else close_error
+  move next total
+  jump loop
+ended:
+  call empty_free empty else close_error
+  eq error 0 -> done close_error
+done:
+  call demux_close demux else refused
+  set count total
+  return ok
+close_error:
+  call demux_close demux -> refused refused
+refused: return err
+end
