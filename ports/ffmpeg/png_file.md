@@ -1,11 +1,16 @@
 # Static PNG decoding in the standalone Vive media CLI
 
-The standalone decoder accepts gray8, gray-alpha8, RGB8 and RGBA8 PNG files, with
-ordinary rows or Adam7 interlacing. It returns dense RGBA8 in top-to-bottom,
-left-to-right order. Grayscale samples fill all three color channels. Gray and
-RGB pixels are opaque unless they match a `tRNS` key. Images with alpha
-retain their encoded alpha. Stored sample values are
-returned without color management or metadata orientation.
+The standalone decoder accepts all 15 static PNG color type and bit depth
+combinations. It returns a dense, top-to-bottom RGBA8 frame from either
+ordinary scanlines or Adam7 passes.
+
+| Color type | Accepted sample depths |
+| --- | --- |
+| Grayscale | 1, 2, 4, 8, 16 |
+| RGB | 8, 16 |
+| Indexed | 1, 2, 4, 8 |
+| Grayscale with alpha | 8, 16 |
+| RGBA | 8, 16 |
 
 ```sh
 python3 ports/ffmpeg/build.py --out .research-cache/ffmpeg/standalone-png
@@ -26,8 +31,10 @@ libavcodec. [CLI usage and cross-codec checks](results/png/standalone/image-cli.
 * `png_file_plan` walks the entire immutable file, verifies each chunk's range
   and CRC32 over its type and data, and computes the exact compressed and
   inflated workspace sizes. It enforces a single first IHDR, consecutive IDAT
-  chunks and a final, empty IEND. It validates an optional truecolor PLTE and
-  gray or RGB tRNS before IDAT. Unknown critical chunks and APNG control/data chunks
+  chunks and a final, empty IEND. Indexed images require a PLTE whose entry
+  count fits the declared depth. An indexed tRNS follows PLTE and may supply
+  alpha for a prefix of its entries. RGB accepts an optional suggested PLTE.
+  Gray and RGB accept a transparency key. Unknown critical chunks and APNG control/data chunks
   are refused. Other ancillary information is skipped after checking its
   range, four ASCII type letters and CRC. The decoder accepts one complete
   datastream per file and at most 536,870,912 total IDAT payload bytes.
@@ -41,19 +48,38 @@ libavcodec. [CLI usage and cross-codec checks](results/png/standalone/image-cli.
   skips empty passes, resets the prior row at each pass and consumes exactly
   the expected scanlines. It calls the [selected checked row transform](png.vive)
   for all five filters. It scatters each pass's real pixels into dense RGBA.
-  An 8-bit RGB tRNS compares the low byte of each big-endian 16-bit sample.
+  Each packed pass row rounds up to a whole byte independently. Filter distance
+  rounds up to one byte for packed samples. The scatter ignores row padding
+  and compares transparency keys before converting samples to display depth.
   [Checked parser](png_file.vive) · [Checked raster](png_file_raster.vive) ·
   [W3C PNG Third Edition, tRNS](https://www.w3.org/TR/png-3/#11tRNS).
 
-The renderer calls the existing row filter with `filtered[pos,n]` and
-`row[0,n]`. Core checks both bounds before the call. The filter receives
-exactly the bytes in this pass row and writes the reconstructed data into
-the previous-row buffer. At 512 × 384 RGBA8 the 720 Adam7 rows now process
-786,432 pixel bytes. The earlier full-width renderer processed 1,474,560
-bytes and copied every residual byte into a second row buffer. Two
-interlaced whole-file workloads took 0.897× and 0.856× their earlier times
-on the Xeon. The ordinary-file interquartile ranges included parity.
-[Checked windows, numeric-offset control and raw observations](results/png/windows/)
+The renderer passes exactly the current row to the checked filter with
+`filtered[pos,n]` and `row[0,n]`. Earlier measurements compared these windows
+to full-width processing for RGB8/RGBA8. [Historical row-window measurements](results/png/windows/)
+
+## Sample conversion
+
+Grayscale expands to three equal color channels. Packed samples use the high
+bits of each byte first. Gray16 and 16-bit alpha round to 8 bits and saturate.
+RGB48 and RGBA64 use the fixed-point RGB to 15-bit luma/chroma and back
+conversion used by pinned FFmpeg's default RGBA output at the original image
+size. This accounts for one-code differences from simple high-byte rounding.
+The port implements that calculation in Vive. [Checked sample conversion](png_file_samples.vive)
+· [Pinned FFmpeg RGB input conversion](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libswscale/input.c)
+· [Pinned FFmpeg full-chroma output](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libswscale/output.c).
+
+Gray and RGB keys compare at the original bit depth, including low bits of
+16-bit samples that disappear in RGBA8. A palette entry without an alpha
+value is opaque. An out-of-range palette index displays as opaque black for
+error recovery, as required by PNG Third Edition. [Transparency](https://www.w3.org/TR/png-3/#11tRNS)
+· [PNG Third Edition, section 13.1](https://www.w3.org/TR/png-3/).
+
+Stock FFmpeg 8.1.1 ignores grayscale transparency at depth 1. At depths 2
+and 4 it compares expanded pixels with the unexpanded key. A nonzero key
+can therefore leave an opaque pixel where PNG specifies transparency. The
+fixture suite records stock and PNG-expected results separately for these
+cases. [Pinned decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pngdec.c).
 
 ## Public C ABI
 
@@ -75,9 +101,10 @@ filtered bytes, a temporary contiguous IDAT buffer and a row/image arena
 containing one previous row and the unpublished image.
 The compressed buffer is freed before the arena is allocated. [ABI declarations](png_file.h).
 
-The supported profile excludes indexed, sub-byte, 16-bit and
-animated PNG. The earlier [registered decoder port](upstream/png.md) runs in
-real FFmpeg and covers its broader PNG/APNG format set.
+The file API emits only RGBA8. Animated PNG, color management, ancillary
+metadata reporting, orientation, and native 16-bit output are outside this
+profile. The earlier registered decoder work runs inside FFmpeg. [Registered
+PNG/APNG decoder](upstream/png.md).
 
 ## Reproduce pixel and refusal checks
 
@@ -89,8 +116,10 @@ python3 ports/ffmpeg/png_file_check.py \
   --report .research-cache/ffmpeg/png-standalone-check.json
 ```
 
-The driver compares independently drawn PNGs against pinned FFmpeg, tries
-malformed and out-of-profile streams, injects each host workspace refusal,
-and checks exact destination bytes and scalar sentinels. It exercises the
-upstream-generated FATE images that fall inside this standalone profile.
-[Fixture and oracle driver](png_file_check.py).
+The driver sends independently drawn PNGs through pinned FFmpeg and the
+standalone CLI. For 16-bit input it also feeds the original sample values
+through the stock rawvideo path to obtain an RGBA8 oracle independent of the
+stock PNG parser. It checks named files, pipes, malformed inputs, workspace
+refusal, preserved output sentinels and RGB24, gray16be and RGB48be
+upstream-generated FATE images.
+[Fixture and oracle driver](png_file_check.py) · [macOS qualification](results/png/standalone/samples-macos.json).

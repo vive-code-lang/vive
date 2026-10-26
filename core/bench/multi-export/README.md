@@ -1,0 +1,32 @@
+# Export several native functions from one source
+
+`nativeC export-many` checks a source program once and emits one C translation unit per requested symbol. For example, run this from the repository root after building `nativeC`.
+
+```sh
+core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
+  decode_mulaw vive_decode_mulaw encode_mulaw vive_encode_mulaw
+```
+
+This writes `vive_decode_mulaw.c` and `vive_encode_mulaw.c`. Each has the same bytes as the corresponding `nativeC export` output and can be compiled independently. System entries retain their word-buffer ABI checks. Each typed-storage entry specializes from the original checked program and authorizes its reachable foreign leaves against the supplied `--trust-foreign-module FILE` options. Entries that need different grants can use separate invocations.
+
+The command checks all requested entries before creating the output directory or writing any units. Symbol filenames must be distinct ignoring case so a case-insensitive filesystem can represent the entire batch. An I/O failure during the subsequent writes can leave earlier units on disk.
+
+## FFmpeg export time
+
+The [workload](ffmpeg.tsv) preserves the 44 entry points, C symbols (each uses the `vive_` prefix), declaring-module grants and call order from the two-stream FFmpeg build. There are 20 distinct full source paths. The inputs use the application from `00f9b021` and the Core standard library from `fc13a806`.
+
+On an Apple M5 Max with Lean 4.19.0, the same compiler took a median **747 ms** for 44 single-export processes and **472 ms** for 20 grouped processes. Across eight alternating pairs, the median grouped/single elapsed ratio was **0.614**, with a range of **0.582–0.672**. The timer covers process startup, source reads, checking, C emission and writing the files on a warm filesystem. It ends before C compilation and linking. [Individual timings](m5-times.tsv)
+
+Every grouped C file matched both the candidate’s single export and a separately built `9791ff06` control. In a separate run, a two-stream application linked against the pinned FFmpeg 8.1.1 libraries matched stock on all three authored video/PCM cases. Eight duration inputs matched on both stdout and named-file output. These are functional comparisons of the linked application.
+
+To repeat the export measurement, set `CORPUS` to an empty directory and `OUT` to a fresh output directory. The two archives supply the workload's source inputs.
+
+```sh
+git archive 00f9b021 ports/ffmpeg | tar -x -C "$CORPUS"
+git archive fc13a806 core/std core/runtime | tar -x -C "$CORPUS"
+python3 core/bench/multi-export/check.py --compiler "$NATIVEC"
+python3 core/bench/multi-export/bench.py --compiler "$NATIVEC" \
+  --reference "$CONTROL" --source-root "$CORPUS" --out "$OUT"
+```
+
+The [focused checks](check.py) execute an admitted System entry and its refusal, compare all four G.711 exports, and reject a mixed batch when only one of its two foreign modules is authorized. They also exercise case-folded filename collisions. The CLI adds a way to schedule existing exports. The Surface lowering, source language, native ABI and foreign authority rules are unchanged.

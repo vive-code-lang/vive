@@ -32,13 +32,14 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
         vv_byte_ranges_overlap(rgba, cap, written, sizeof *written))
         return false;
 
-    uint64_t width, height, channels, interlace, key, compressed, filtered_size, last_idat;
-    if (!vive_png_file_plan(src, len, &width, &height, &channels, &interlace, &key,
-                            &compressed, &filtered_size, &last_idat))
+    uint64_t width, height, layout, interlace, palette, transparency;
+    uint64_t compressed, filtered_size, row_bytes, last_idat;
+    if (!vive_png_file_plan(src, len, &width, &height, &layout, &interlace, &palette, &transparency,
+                            &compressed, &filtered_size, &row_bytes, &last_idat))
         return false;
 
     /* The checked plan bounds the pixel count and row size. */
-    uint64_t pixel_bytes = width * height * 4, row_bytes = width * channels;
+    uint64_t pixel_bytes = width * height * 4;
     if (pixel_bytes > cap || row_bytes > SIZE_MAX - pixel_bytes ||
         compressed > SIZE_MAX || compressed > ULONG_MAX ||
         filtered_size > SIZE_MAX || filtered_size > ULONG_MAX)
@@ -57,10 +58,9 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
     bool ok = false;
     if (scratch) {
         uint64_t rendered;
-        memset(scratch, 0, stride);
-        ok = vive_png_file_render(filtered, (size_t)filtered_size, scratch, stride,
+        ok = vive_png_file_render(src, len, filtered, (size_t)filtered_size, scratch, stride,
                                   scratch + stride, pixels,
-                                  width, height, channels, interlace, key, &rendered) &&
+                                  width, height, layout, interlace, palette, transparency, &rendered) &&
              rendered == pixels;
         if (ok) {
             memcpy(rgba, scratch + stride, pixels);
