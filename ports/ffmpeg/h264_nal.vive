@@ -1,0 +1,228 @@
+import ../../core/std/byte_io.vive
+
+# Any pair of adjacent zeros beginning inside these 16 bytes includes an
+# odd-positioned zero. The eight byte factors fit in a word even at 255 each.
+private proc nal_group_clear in src:bytes pos:word ok = err =
+  locals at:word byte:word accum:word i:word
+  set accum 1
+  set i 1
+again:
+  add at pos i
+  bytes.load byte src at else failed
+  mul accum accum byte
+  add i i 2
+  lt i 16 -> again end_group
+end_group:
+  lt 0 accum else failed
+  return ok
+failed:
+  return err
+end
+
+# pos is the first byte of a candidate 00 00 xx. Mode 0 finds 01/03;
+# once unescaping starts, mode 1 also treats 02 as a boundary. Mode 2
+# finds only Annex B start codes. No read extends beyond the logical view.
+private proc nal_event in src:bytes pos:word mode:word kind?:word ok = kind err =
+  locals n:word limit:word at:word byte:word a:word b:word room:word
+  bytes.len n src
+  le 3 n else end_of_input
+  sub limit n 3
+next:
+  le pos limit else end_of_input
+  bytes.load a src pos else failed
+  eq a 0 -> single wide_candidate
+wide_candidate:
+  sub room n pos
+  le 16 room -> group single
+group:
+  call nal_group_clear src pos -> advance single
+advance:
+  add pos pos 16
+  jump next
+single:
+  add at pos 2
+  bytes.load byte src at else failed
+  eq byte 0 -> zero nonzero
+zero:
+  add pos pos 1
+  jump next
+nonzero:
+  # A nonzero byte cannot start either of the next two candidates.
+  eq byte 1 -> prefix other
+other:
+  eq mode 2 -> skip escape
+escape:
+  eq byte 3 -> prefix maybe_two
+maybe_two:
+  eq mode 1 -> check_two skip
+check_two:
+  eq byte 2 -> prefix skip
+prefix:
+  eq a 0 else skip
+  add at pos 1
+  bytes.load b src at else failed
+  eq b 0 else skip
+  set kind byte
+  return ok
+skip:
+  add pos pos 3
+  jump next
+end_of_input:
+  set pos n
+  set kind 0
+  return ok
+failed:
+  return err
+end
+
+# Return the position after the first 00 00 01, or the view length if none.
+proc h264_nal_next in src:bytes out?:word ok = out err =
+  locals pos:word mode:word kind:word
+  set pos 0
+  set mode 2
+  call nal_event src pos mode kind else failed
+  eq kind 0 -> done found
+found:
+  add pos pos 3
+done:
+  set out pos
+  return ok
+failed:
+  return err
+end
+
+# Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
+# the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
+proc h264_nal_plan in src:bytes out?:word ok = out err =
+  locals n:word pos:word mode:word kind:word removed:word decoded:word
+  bytes.len n src
+  le n 0x7fffffff else failed
+  set pos 0
+  set mode 0
+  set removed 0
+next:
+  call nal_event src pos mode kind else failed
+  eq kind 3 -> escape done
+escape:
+  add removed removed 1
+  add pos pos 3
+  set mode 1
+  drop kind
+  jump next
+done:
+  sub decoded pos removed
+  shl decoded decoded 32
+  add out decoded pos
+  return ok
+failed:
+  return err
+end
+
+private proc nal_copy_run in src:bytes from:word stop:word dst:mutbytes di:word ok = err =
+  locals n:word count:word room:word i:word s:word d:word octet:word
+  bytes.len n src
+  le from stop else failed
+  le stop n else failed
+  sub count stop from
+  bytes.len n dst
+  le di n else failed
+  sub room n di
+  le count room else failed
+  set i 0
+next:
+  lt i count else done
+  add s from i
+  add d di i
+  bytes.load octet src s else failed
+  bytes.store dst d octet else failed
+  add i i 1
+  jump next
+done:
+  add di di count
+  return ok
+failed:
+  return err
+end
+
+# Compact a complete raw NAL (the prefix selected by h264_nal_plan) into
+# caller-owned workspace. Optional positions are LE32 offsets of the byte
+# immediately before each removed 03 in the decoded span. Unescape resets
+# the zero run, so 00 00 03 03 retains the second 03.
+proc h264_nal_unpack in src:bytes dst:mutbytes positions:mutbytes track:word out?:word ok = out err =
+  locals n:word pos:word from:word di:word next:word mode:word kind:word offset:word at:word
+  bytes.len n src
+  le n 0x7fffffff else failed
+  set pos 0
+  set from 0
+  set di 0
+  set at 0
+  set mode 0
+search:
+  call nal_event src pos mode kind else failed
+  eq kind 3 -> escape tail
+escape:
+  add next pos 2
+  call nal_copy_run src from next dst di else failed
+  add pos pos 3
+  set from pos
+  drop kind
+  eq track 0 -> search record
+record:
+  sub offset di 1
+  call write_le32 positions at offset else failed
+  add at at 4
+  jump search
+tail:
+  call nal_copy_run src from n dst di else failed
+  set out di
+  return ok
+failed:
+  return err
+end
+
+# FFmpeg omits the stop bit and its trailing zero bits unless all remaining
+# data belongs to the codec header. An all-zero/truncated payload can carry
+# no stop bit; keep that observable behavior, including skip=0 for MPEG-PS.
+proc h264_nal_bits in src:bytes minimum:word skip:word out?:word ok = out err =
+  locals n:word size:word at:word byte:word tail:word bit:word
+  bytes.len n src
+  set size n
+  eq skip 0 -> extent trim
+trim:
+  eq size 0 -> empty last
+last:
+  sub at size 1
+  bytes.load byte src at else failed
+  eq byte 0 -> smaller extent
+smaller:
+  set size at
+  jump trim
+extent:
+  eq size 0 -> empty nonempty
+nonempty:
+  set tail 0
+  le size minimum -> header stop_bit
+header:
+  le minimum n else failed
+  set size minimum
+  jump encode
+stop_bit:
+  sub at size 1
+  bytes.load byte src at else failed
+  eq byte 0 -> encode count
+count:
+  add tail tail 1
+  and bit byte 1
+  shr byte byte 1
+  eq bit 0 -> count encode
+encode:
+  le size 0x0fffffff else failed
+  shl size size 3
+  sub out size tail
+  return ok
+empty:
+  set out 0
+  return ok
+failed:
+  return err
+end

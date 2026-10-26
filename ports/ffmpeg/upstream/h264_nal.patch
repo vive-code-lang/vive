@@ -1,0 +1,80 @@
+--- a/configure
++++ b/configure
+@@ -242,4 +242,5 @@
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
++  --enable-libvive-nal     extract H.264/HEVC raw NAL payloads with checked Vive [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
+@@ -2011,4 +2012,5 @@
+     gmp
+     libaribb24
++    libvive_nal
+     liblensfun
+     libopencore_amrnb
+@@ -7281,4 +7283,9 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_nal       && { require libvive_nal h264_nal.h vive_h264_nal_plan -lvive_nal &&
++                               require libvive_nal h264_nal.h vive_h264_nal_unpack -lvive_nal &&
++                               require libvive_nal h264_nal.h vive_h264_nal_next -lvive_nal &&
++                               require libvive_nal h264_nal.h vive_h264_nal_bits -lvive_nal
++                               avcodec_extralibs="$avcodec_extralibs libvive_nal_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavcodec/h2645_parse.c
++++ b/libavcodec/h2645_parse.c
+@@ -34,8 +34,14 @@
+ 
+ #include "hevc/hevc.h"
++#if CONFIG_LIBVIVE_NAL
++#include "h264_nal_adapter.h"
++#endif
+ 
+ int ff_h2645_extract_rbsp(const uint8_t *src, int length,
+                           H2645RBSP *rbsp, H2645NAL *nal, int small_padding)
+ {
++#if CONFIG_LIBVIVE_NAL
++    return vive_extract_rbsp(src, length, rbsp, nal, small_padding);
++#else
+     int i, si, di;
+     uint8_t *dst;
+@@ -148,4 +154,5 @@
+ 
+     return si;
++#endif
+ }
+ 
+@@ -348,4 +355,10 @@
+ static int get_bit_length(H2645NAL *nal, int min_size, int skip_trailing_zeros)
+ {
++#if CONFIG_LIBVIVE_NAL
++    uint64_t bits;
++    if (!vive_h264_nal_bits(nal->data, nal->size, min_size, skip_trailing_zeros, &bits))
++        return nal->size > INT_MAX / 8 ? AVERROR(ERANGE) : AVERROR_INVALIDDATA;
++    return (int)bits;
++#else
+     int size = nal->size;
+     int trailing_padding = 0;
+@@ -374,4 +387,5 @@
+ 
+     return size - trailing_padding;
++#endif
+ }
+ 
+@@ -465,4 +479,9 @@
+ static int find_next_start_code(const uint8_t *buf, const uint8_t *next_avc)
+ {
++#if CONFIG_LIBVIVE_NAL
++    uint64_t offset;
++    size_t size = next_avc - buf;
++    return vive_h264_nal_next(buf, size, &offset) ? (int)offset : (int)size;
++#else
+     int i = 0;
+ 
+@@ -476,4 +495,5 @@
+     }
+     return i + 3;
++#endif
+ }
+ 
