@@ -26,31 +26,12 @@ done:
   return ok
 end
 
-# The view contains precisely the used samples of one packed or planar plane.
+# One FFmpeg plane, with an invariant Q8 gain across all signed samples.
+private map volume_plane inplace u16le volume_sample with word
+
 proc volume_s16le in plane:mutbytes gain:word out?:word ok = out err =
-  locals length:word odd:word at:word next:word lo:word hi:word sample:word
   le gain 0x7fffffff else refused
-  bytes.len length plane
-  and odd length 1
-  eq odd 0 else refused
-  set at 0
-loop:
-  lt at length -> element done
-element:
-  add next at 1
-  bytes.load lo plane at else refused
-  bytes.load hi plane next else refused
-  shl hi hi 8
-  xor sample lo hi
-  call volume_sample sample gain else refused
-  and lo sample 0xff
-  shr hi sample 8
-  bytes.store plane at lo else refused
-  bytes.store plane next hi else refused
-  add at next 1
-  jump loop
-done:
-  set out at
+  call volume_plane plane gain out else refused
   return ok
 refused:
   return err
