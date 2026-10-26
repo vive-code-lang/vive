@@ -1,5 +1,4 @@
 import Vive.LowLevel
-import Lean.Data.Json.FromToJson
 
 /-! One reference interpreter and observation format for the low-level CLI and
 the native differential runner. The source checker does not depend on these
@@ -8,7 +7,6 @@ namespace Vive.LowLevel
 
 open Language
 open Standard (Cut Local Event Shared)
-open Lean (Json toJson)
 
 structure RunOptions where
   allocation : Bool := true
@@ -60,34 +58,44 @@ private def turn (p : StandardFrontend.Checked) (cfg : RunOptions)
   return ⟨path, cfg.branch, (cfg.allocation && !denied.getD false, cfg.channelIO), 1,
     ⟨some ⟨cfg.deliver, cfg.ack⟩, cfg.cancel⟩⟩
 
-private def rowJson (row : System.Row) : Json :=
-  let value := match row.val with | .word w => toJson w.toNat | _ => Json.null
-  Json.mkObj [("bank", toJson row.bank), ("next", toJson row.next), ("word", value),
-    ("receipts", toJson row.receipts), ("saved", toJson (row.saved.map UInt64.toNat))]
+/-- Only fixed ASCII field names and status/action tags enter JSON strings.
+All program-supplied values are unsigned integers. -/
+private def token (name : String) := "\"" ++ name ++ "\""
 
-private def receiptJson (r : Resource.Receipt) : Json :=
+private def jsonArray {α : Type} (render : α → String) (xs : List α) :=
+  "[" ++ String.intercalate "," (xs.map render) ++ "]"
+
+private def jsonObject (fields : List (String × String)) :=
+  "{" ++ String.intercalate "," (fields.map fun (key, value) => token key ++ ":" ++ value) ++ "}"
+
+private def rowJson (row : System.Row) : String :=
+  let value := match row.val with | .word w => toString w.toNat | _ => "null"
+  jsonObject [("word", value), ("saved", jsonArray (toString ∘ UInt64.toNat) row.saved),
+    ("receipts", jsonArray toString row.receipts), ("next", toString row.next), ("bank", toString row.bank)]
+
+private def receiptJson (r : Resource.Receipt) : String :=
   let action := match r.action with | .abort => "abort" | .finish => "finish" | .dispose => "dispose"
-  Json.mkObj [("id", toJson r.id), ("action", toJson action)]
+  jsonObject [("id", toString r.id), ("action", token action)]
 
-private def observe (a : Grants) (ok : Bool) (x : Local) (g : Shared 3) : Json := Id.run do
-  let mut fields := [("status", toJson (if ok then "ok" else "err")),
-    ("rows", toJson (x.1.1.map rowJson))]
+private def observe (a : Grants) (ok : Bool) (x : Local) (g : Shared 3) : String := Id.run do
+  let mut fields := []
   if a.ends.tx || a.ends.rx then
-    let values := fun (xs : List Protocol.Value) => toJson (xs.map (UInt64.toNat ∘ Protocol.Value.bits))
+    let values := jsonArray (toString ∘ UInt64.toNat ∘ Protocol.Value.bits)
     let fifo := g.1.2
-    fields := ("channel", Json.mkObj [("sent", values fifo.sent), ("received", values fifo.received),
-      ("discarded", values fifo.discarded)]) :: fields
+    fields := [("channel", jsonObject [("sent", values fifo.sent), ("received", values fifo.received),
+      ("discarded", values fifo.discarded)])]
   if a.publication then
-    fields := ("publication", toJson (x.2.1.map AtomicLibrary.Local.value)) :: fields
+    fields := ("publication", x.2.1.elim "null" (toString ∘ AtomicLibrary.Local.value)) :: fields
+  fields := ("status", token (if ok then "ok" else "err")) :: ("rows", jsonArray rowJson x.1.1) :: fields
   if a.transaction then
     let txn := g.2.2
-    fields := ("transaction", Json.mkObj [("applied", toJson txn.applied),
-      ("receipts", toJson (txn.receipts.map receiptJson))]) :: fields
-  return Json.mkObj fields
+    fields := ("transaction", jsonObject [("receipts", jsonArray receiptJson txn.receipts),
+      ("applied", toString txn.applied)]) :: fields
+  return jsonObject fields
 
 private def execute (p : StandardFrontend.Checked) (e : Executable p) (cfg : RunOptions) :
     Nat → Nat → Machine Local Cut → Shared 3 → Frontend.Result String
-  | _, _, .returned ok x, g => return (observe e.grants ok x g).compress
+  | _, _, .returned ok x, g => return observe e.grants ok x g
   | 0, tick, _, _ => throw s!"execution has not returned after {tick} steps"
   | fuel+1, tick, m, g => do
     let some (next,h) := step (Standard.runtime 1 Standard.ticket) p.image (turn p cfg tick m) m g
