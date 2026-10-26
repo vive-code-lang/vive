@@ -7,7 +7,7 @@ namespace Vive.Values
 abbrev Result := Except String
 
 inductive Ty where
-  | word | owner | span | var (name : String) | named (name : String) (args : List Ty)
+  | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty)
   deriving BEq, Repr, Inhabited
 
@@ -21,15 +21,23 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
   | s => s
 
 partial def Ty.spelling : Ty → String
-  | .word => "word" | .owner => "owner" | .span => "span" | .var n => n
+  | .word => "word" | .owner => "owner" | .span => "span"
+  | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
 
-/-- A span owns no storage. Abstract type parameters may own storage. -/
+/-- Byte views borrow external storage for the duration of their call. -/
+def Ty.isByteView : Ty → Bool
+  | .bytes | .mutbytes => true
+  | _ => false
+
+def Ty.isBorrowed (t : Ty) := t == .span || t.isByteView
+
+/-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .word | .span => false
+  | .word | .span | .bytes | .mutbytes => false
   | _ => true
 
 structure Field where
@@ -52,7 +60,7 @@ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
 partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
-  | .word | .owner | .span => some []
+  | .word | .owner | .span | .bytes | .mutbytes => some []
   | .var n => some [n]
   | .buf elem | .slots elem => elem.dropParams rs
   | .named name args => do
@@ -87,16 +95,22 @@ structure Proc where
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
-/-- Both the interpreter and a native scalar export accept host words in
-    argument order and return the single output word only on success. -/
-def Proc.wordEntryResult (d : Proc) : Result Nat := do
+/-- Host views are input capabilities, even when their bytes are writable.
+    A successful call returns exactly one word. -/
+def Proc.hostEntryResult (d : Proc) : Result Nat := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
-  unless d.params.isEmpty && d.args.all (·.ty == .word) do
-    throw "value entry needs a non-generic procedure with only word arguments"
+  unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isByteView && a.live)) do
+    throw "value entry needs a non-generic procedure with word or borrowed byte arguments"
   let [(output,i)] := d.args.zipIdx.filter (fun (s,_) => !s.live) |
     throw "value entry needs exactly one vacant word result"
   unless d.yes.contains output.name do throw "value entry result must be live on success"
   return i
+
+def Proc.wordEntryResult (d : Proc) : Result Nat := do
+  if d.isPrivate then throw "a private value procedure cannot be a host entry"
+  unless d.params.isEmpty && d.args.all (·.ty == .word) do
+    throw "value entry needs a non-generic procedure with only word arguments"
+  d.hostEntryResult
 
 structure Program where
   records : List Record := []
@@ -105,7 +119,7 @@ structure Program where
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
   deriving Repr, Inhabited
-inductive Bin where | add | sub | mul | xor | shr | band
+inductive Bin where | add | sub | mul | xor | shl | shr | band
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
   deriving Repr, Inhabited
@@ -121,6 +135,8 @@ inductive Op where
   | fromWords (dst : Nat) (values : List Arg)
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
+  | byteLoad (dst view : Nat) (index : Arg)
+  | byteStore (view : Nat) (index value : Arg)
   | openSpan (dst source : Nat) (start count : Arg)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
@@ -139,7 +155,8 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
-  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .openSpan .. | .init .. | .reserve ..
+  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .openSpan .. | .init .. | .reserve ..
   | .put .. | .take .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false

@@ -32,6 +32,29 @@ typedef struct vv_span {
     size_t len;
 } vv_span;
 
+typedef struct vv_bytes {
+    const uint8_t *data;
+    size_t len;
+} vv_bytes;
+
+typedef struct vv_mutbytes {
+    uint8_t *data;
+    size_t len;
+} vv_mutbytes;
+
+/* The host supplies live objects of the declared extent. Check the flat
+   address ranges before entering Vive, without forming past-the-end pointers. */
+static inline bool vv_byte_range_valid(const void *data, size_t len) {
+    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+}
+
+static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+                                          const void *b, size_t m) {
+    if (!n || !m) return false;
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    return x <= y ? y - x < n : x - y < m;
+}
+
 static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
                                 uint64_t start, uint64_t count) {
     if (start > len || count > len - start) return false;

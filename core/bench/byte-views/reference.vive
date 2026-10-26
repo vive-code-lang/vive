@@ -1,0 +1,62 @@
+import storage
+
+# Reading the same borrowed view twice in a call is legal.
+private proc pair in left:bytes right:bytes pos:word sum?:word ok left right pos sum err left right pos
+  locals a:word b:word
+  bytes.load a left pos else miss
+  bytes.load b right pos else miss
+  add sum a b
+  return ok
+miss:
+  return err
+end
+
+proc copy_pair in src:bytes dst:mutbytes pos:word out?:word ok src dst pos out err src dst pos
+  locals sum:word value:word n:word
+  call pair src src pos sum else refused
+  bytes.store dst pos sum else refused
+  bytes.load value dst pos else refused
+  bytes.len n src
+  bytes.len out dst
+  add out out n
+  add out out value
+  return ok
+refused:
+  return err
+end
+
+private proc partial_write in dst:mutbytes ok dst err dst
+  bytes.store dst 0 255 else refused
+  bytes.store dst 1 256 else refused
+  return ok
+refused:
+  return err
+end
+
+proc rejected in dst:mutbytes out?:word ok dst out err dst
+  call partial_write dst else refused
+  set out 1
+  return ok
+refused:
+  return err
+end
+
+private proc fail_after_store in dst:mutbytes ok dst err dst
+  bytes.store dst 0 42 else refused
+  fault
+refused:
+  return err
+end
+
+proc faulting in dst:mutbytes out?:word ok dst out err dst
+  call fail_after_store dst else refused
+  set out 1
+  return ok
+refused:
+  return err
+end
+
+proc left_shift in a:word n:word out?:word ok a n out err a n
+  shl out a n
+  return ok
+end

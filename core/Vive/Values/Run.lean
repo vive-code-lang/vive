@@ -12,6 +12,10 @@ structure RunPolicy where
   maxElements : Nat := 1048576
   denyAttempt : Option Nat := none
 
+/-- External buffers are borrowed, not allocations owned by the program. -/
+inductive HostInput where
+  | word (n : UInt64) | bytes (data : ByteArray) | mutbytes (data : ByteArray)
+
 structure RunReport where
   ok : Bool
   word : Option UInt64
@@ -32,6 +36,7 @@ private inductive Value where
   | word (n : UInt64)
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
+  | byteView (region : Nat)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
   | indexed (count : Nat) (cells : Array (Option Value))
@@ -67,6 +72,11 @@ private structure Memory where
   owners : Nat := 0
   released : Array Nat := #[]
   held : Nat := 0
+  regions : Array ByteArray := #[]
+
+private def readByteView (slots : Slots) (mem : Memory) (i : Nat) : Result (Nat × ByteArray) := do
+  let .byteView region ← liveAt slots i | throw "reference: expected a byte view"
+  return (region, mem.regions[region]!)
 
 private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
   if n == 0 then (true, mem)
@@ -78,7 +88,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     without relying on the C layout or on raw bits left after a move. -/
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .span _ => mem
+  | .word _ | .span _ | .byteView _ => mem
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -87,7 +97,7 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
 
 private def runBin (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
-  | .xor => a ^^^ b | .shr => a >>> (b % 64) | .band => a &&& b
+  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
 
 private def runCmp (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b
@@ -140,6 +150,18 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let i := (← readArg slots index).toNat
     let some v := cells[i]? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .byteLoad dst source index => do
+    let (_, data) ← readByteView slots mem source
+    let i := (← readArg slots index).toNat
+    let some v := data[i]? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.word v.toUInt64)), mem⟩
+  | .byteStore target index value => do
+    let (region, data) ← readByteView slots mem target
+    let i := (← readArg slots index).toNat
+    let v ← readArg slots value
+    if i >= data.size || v > 255 then return ⟨false, slots, mem⟩
+    let regions := mem.regions.set! region (data.set! i v.toUInt8)
+    return ⟨true, slots, { mem with regions }⟩
   | .openSpan dst source start count => do
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat
@@ -162,6 +184,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let size ← match ← liveAt slots buf with
       | .owner _ cells => pure cells.size
       | .span cells => pure cells.size
+      | .byteView region => pure mem.regions[region]!.size
       | .buffer _ cells => pure cells.size
       | _ => throw "reference: expected owned storage"
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
@@ -283,30 +306,46 @@ private def exec (p : Checked) (policy : RunPolicy) :
       let e ← runOp policy f.slots mem op
       exec p policy fuel { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
 
-/-- Run the scalar export convention: initialized words are passed by value and
-    the one initially vacant word is returned only on success. Zero-sized owners
-    still have a logical identity; they do not count as allocator attempts. -/
-def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)
-    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result RunReport := do
+/-- Run a public entry on host values and return the external byte regions in input
+    order (omitting words). A region outlives all callee frames, so preceding
+    writes remain visible even if a later operation refuses or faults. -/
+def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
   let p ← lowerKeys p name
   let proc ← findProc p name
   let d := proc.decl
-  let result ← d.wordEntryResult
+  let result ← d.hostEntryResult
   let inputsDecl := d.args.filter (·.live)
-  unless inputsDecl.length == inputs.length do throw s!"value entry expects {inputsDecl.length} word input(s)"
+  unless inputsDecl.length == inputs.length do throw s!"value entry expects {inputsDecl.length} input(s)"
   let mut args := #[]
+  let mut regions := #[]
   let mut remaining := inputs
   for slot in d.args do
     if slot.live then
-      args := args.push (.some (.word remaining.head!))
-      remaining := remaining.tail!
+      let input :: rest := remaining | throw "missing host input"
+      remaining := rest
+      match slot.ty, input with
+      | .word, .word n => args := args.push (.some (.word n))
+      | .bytes, .bytes data | .mutbytes, .mutbytes data =>
+        args := args.push (.some (.byteView regions.size))
+        regions := regions.push data
+      | _, _ => throw s!"'{slot.name}': expected {slot.ty.spelling} host input"
     else args := args.push none
-  let (stop, mem) ← exec p policy fuel (frame proc args) [] {}
+  let (stop, mem) ← exec p policy fuel (frame proc args) [] { regions }
   let (ok, word, fault) ← match stop with
     | .returned true slots => pure (true, some (← readArg slots (.reg result)), none)
     | .returned false _ => pure (false, none, none)
     | .fault message => pure (false, none, some message)
-  return ⟨ok, word, mem.attempts, mem.owners, mem.released, mem.held, fault⟩
+  return (⟨ok, word, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, mem.regions)
+
+/-- Scalar entries retain the original word-only interface. -/
+def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)
+    (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result RunReport := do
+  let d := (← findProc p name).decl
+  discard <| d.wordEntryResult
+  let count := (d.args.filter (·.live)).length
+  unless count == inputs.length do throw s!"value entry expects {count} word input(s)"
+  return (← runHostObserved p name (inputs.map HostInput.word) fuel policy).1
 
 def runWords (p : Checked) (name : String) (inputs : List UInt64) (fuel : Nat := 100000) :
     Result (Bool × Option UInt64) := do
