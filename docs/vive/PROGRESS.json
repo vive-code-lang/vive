@@ -204,9 +204,10 @@
       "native": "C11 on Linux LP64 with Clang and pthreads. Default executables omit FIFO histories and release receipt ledgers. VIVE_OBSERVE=1 enables differential observations.",
       "conformance": "47 observed native executions matched reference observations and independent oracles. 9 invalid sources were rejected, 2 pthread admission faults and 3 default-mode runs passed. Collection traces and the DefraDB cursor and settlement fixtures passed.",
       "limits": "One capacity-one word FIFO, one publication ticket reader and one in-process transaction adapter per executable. The C backend has differential tests rather than a compiler correctness theorem.",
-      "proof_audit": "3529 public theorem declarations checked with propext, Quot.sound, and Classical.choice.",
+      "proof_audit": "3541 public theorem declarations checked with propext, Quot.sound, and Classical.choice.",
       "defradb": "The cursor library proves borrowed-row and settlement rules against a snapshot model. The native transaction adapter executes the settlement fixtures, including cancellation after an unacknowledged submission.",
-      "size_sample": "Clang 18.1.3, Linux x86-64, -Os -pthread -s, dynamically linked: default service ELF 14712 bytes, .text 2912 bytes. Observed service ELF 18840 bytes, .text 3883 bytes."
+      "size_sample": "Clang 18.1.3, Linux x86-64, -Os -pthread -s, dynamically linked: default service ELF 14712 bytes, .text 2912 bytes. Observed service ELF 18840 bytes, .text 3883 bytes.",
+      "callable_abi": "nativeC export emits a synchronous C word-buffer entry with checked private ownership on both returns. Four FFI calls and three rejected export shapes passed. The exported DefraDB ordering helper matched all 251199 cases of the pinned Rust oracle with unchanged caller inputs."
     }
   },
   "defradb_design_study": {

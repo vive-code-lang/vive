@@ -1,5 +1,6 @@
 """Compare ordinary .vive programs compiled to C with the raw machine and independent oracles."""
 
+import ctypes
 import json
 import os
 import shutil
@@ -239,8 +240,49 @@ def check_default_runtime(backend, compiler, work):
     assert (result.returncode, result.stdout) == (1, ""), (result.returncode, result.stdout, result.stderr)
 
 
+def check_buffer_export(backend, compiler, work):
+    source = HERE / "export-buffer.vive"
+    run([backend.with_name("vive"), "check", source])
+    symbol = "vive_bump_first"
+    generated = work / "export-buffer.c"
+    generated.write_text(run([backend, "export", source, "bump_first", symbol]))
+    word = ctypes.c_uint64
+
+    def load(name, *link_args):
+        library = work / (name + ".so")
+        run([compiler, "-O2", "-std=c11", "-fPIC", "-shared", "-pthread", f"-I{RUNTIME}",
+             generated, RUNTIME / "runtime.c", *link_args, "-o", library])
+        fn = getattr(ctypes.CDLL(library), symbol)
+        fn.argtypes = [ctypes.POINTER(word), ctypes.c_size_t, ctypes.POINTER(word)]
+        fn.restype = ctypes.c_bool
+        return fn
+
+    initial = (2**63 + 7, 91)
+    words = (word * len(initial))(*initial)
+
+    def call(fn, data, length, expected):
+        result = word(913)
+        assert fn(data, length, ctypes.byref(result)) == (expected is not None)
+        assert result.value == (913 if expected is None else expected)
+        assert tuple(words) == initial
+
+    bump = load("bump")
+    call(bump, words, len(words), initial[0] + 1)
+    call(bump, None, 0, None)
+    call(bump, words, len(words), initial[0] + 1)
+    denied = load("grow-denied", HERE / "trace-allocation-failure.c", "-Wl,--wrap=realloc")
+    call(denied, words, len(words), None)
+
+    for proc, diagnostic in [("extra_owner", "both exits"), ("missing_error_word", "both exits"),
+                             ("calls_peer", "cannot call library operations")]:
+        rejected = subprocess.run([backend, "export", source, proc, symbol],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=10)
+        assert rejected.returncode == 1 and not rejected.stdout and diagnostic in rejected.stderr, (
+            proc, rejected.returncode, rejected.stderr)
+
+
 def main():
-    run(["lake", "build", "nativeC"])
+    run(["lake", "build", "nativeC", "vive"])
     backend = ROOT / ".lake/build/bin/nativeC"
     compiler = os.environ.get("CC") or shutil.which("clang", path=os.defpath) or "clang"
     corpus = cases() + library_cases()
@@ -258,10 +300,12 @@ def main():
             verify(case, native, reference)
         check_thread_creation_failure(backend, compiler, work)
         check_default_runtime(backend, compiler, work)
+        check_buffer_export(backend, compiler, work)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
           f"{rejected} invalid sources were rejected.")
     print("2 host fault tests passed with pthread_create forced to return EAGAIN.")
     print("Default builds sent twice with realloc denied and returned service status 0/1 on success/cancel with malloc denied.")
+    print("4 calls through the exported C ABI passed and 3 checked procedures were refused export.")
 
 
 if __name__ == "__main__":
