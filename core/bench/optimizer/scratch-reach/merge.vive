@@ -1,0 +1,26 @@
+# A saved word survives either a failed allocation or a successful release.
+proc main in bank result other guard ok result:word guard:word err result:word guard:word
+  set result 19
+  set guard 3
+  save other 91
+  branch seed allocate
+seed:
+  save bank 73
+allocate:
+  alloc bank 1 else restore
+  release bank
+restore:
+  restore result bank -> hit miss
+hit:
+  restore guard other -> increment invalid
+increment:
+  add result result 1
+  return ok
+miss:
+  restore guard other -> absent invalid
+absent:
+  return err
+invalid:
+  set guard 0
+  return err
+end

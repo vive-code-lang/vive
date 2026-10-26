@@ -1,0 +1,17 @@
+import channel
+
+proc main in owner result ok result:word err -
+  alloc owner 1 else failed
+  save owner 57
+  cleanup
+  set result 19
+  restore result owner -> peer done
+peer:
+  channel.peer-closed -> closed done
+closed:
+  set result 37
+done:
+  return ok
+failed:
+  return err
+end

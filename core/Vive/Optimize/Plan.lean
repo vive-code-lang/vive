@@ -1,5 +1,5 @@
 import Vive.Optimize.ForkEdges
-import Vive.Optimize.Scratch
+import Vive.Optimize.ScratchReach
 
 namespace Vive.Optimize
 
@@ -37,6 +37,7 @@ private def sweep (size entry : Nat) (entryReturns : Array (Option Bool)) :
 def nativePlan (program : Program Standard.Ctx Standard.Op Standard.Cut) (entry : Nat)
     (entryReturns : Array (Option Bool)) : Except String (List Reach.Procedure × Scratch.Plan) := do
   let kept ← Reach.plan program entry
+  let kept := (ScratchReach.entry? entry kept).elim kept fun proc => [proc]
   let fuel := kept.foldl (fun n proc => n + proc.code.size) 0
   sweep program.length entry entryReturns fuel kept
 
@@ -69,6 +70,19 @@ theorem nativePlan_closed {program entry entryReturns kept saved}
   | error => rw [first] at finished; contradiction
   | ok before =>
     rw [first] at finished
-    exact sweep_closed (Reach.plan_closed first) finished
+    change sweep program.length entry entryReturns _
+      ((ScratchReach.entry? entry before).elim before fun p => [p]) = .ok (kept, saved) at finished
+    cases fast : ScratchReach.entry? entry before with
+    | none =>
+      rw [fast] at finished
+      exact sweep_closed (Reach.plan_closed first) finished
+    | some p =>
+      rw [fast] at finished
+      apply sweep_closed (before := [p]) ?_ finished
+      obtain ⟨root, leaf⟩ := ScratchReach.entry?_shape fast
+      refine ⟨by simp [root], ?_⟩
+      intro proc member id target
+      obtain rfl := List.mem_singleton.mp member
+      simp [leaf] at target
 
 end Vive.Optimize
