@@ -1,0 +1,12 @@
+import storage
+
+# Segment and Cluster sizes occupy eight bytes. Positions for seeking and
+# final extents both start immediately after that field.
+proc ebml_payload_offset in size_at:word target:word pos?:word ok = pos err =
+  locals delta:word
+  le size_at target ?
+  sub delta target size_at
+  le 8 delta ?
+  sub pos delta 8
+  return ok
+end

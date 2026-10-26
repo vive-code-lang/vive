@@ -19,6 +19,7 @@ def build(native, runtime, cc, work):
     for source, name in (("tests/wire", "mkv_wire_probe"), ("header", "mkv_header"),
                          ("block", "mkv_block_prefix"), ("block", "mkv_cluster"),
                          ("tags", "mkv_duration_tag"), ("tags", "mkv_tags"),
+                         ("position", "ebml_payload_offset"),
                          ("policy", "mkv_cluster_plan"), ("policy", "mkv_next"),
                          ("policy", "mkv_end_tick"), ("policy", "mkv_duration_patch")):
         unit = work / (name + ".c")
@@ -104,6 +105,16 @@ def tags(library):
                 assert bytes(dst[pos:pos+49]) == bytes.fromhex("ecaf") + bytes(47)
         else:
             assert video.value == audio.value == 0
+
+
+def positions(library):
+    offset = entry(library, "ebml_payload_offset", [WORD, WORD, WORDS])
+    for field in (0, 1, 127, 1 << 53, MASK-9, MASK-8, MASK-7, MASK):
+        for target in {0, field, min(field+7, MASK), min(field+8, MASK), MASK}:
+            out = WORD(0xf00d)
+            admitted = target >= field+8
+            assert offset(field, target, C.byref(out)) == admitted
+            assert out.value == (target-field-8 if admitted else 0xf00d)
 
 
 def lace_sizes(data, pos, count, mode, total):
@@ -222,6 +233,6 @@ if __name__ == "__main__":
     args=parser.parse_args()
     args.work.mkdir(parents=True,exist_ok=True)
     lib=build(args.native.resolve(),args.runtime.resolve(),args.cc,args.work.resolve())
-    count=wire(lib); prefix=blocks(lib); scheduling(lib); tags(lib)
+    count=wire(lib); prefix=blocks(lib); scheduling(lib); tags(lib); positions(lib)
     stock_laces(lib,prefix,args.stock_build.resolve(),args.work.resolve())
     print(f"{count} VINT/ID cases, signed timestamps, interleaving, three pinned FFmpeg lace readbacks")

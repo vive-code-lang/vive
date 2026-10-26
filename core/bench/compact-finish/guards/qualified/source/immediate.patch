@@ -1,0 +1,175 @@
+From 0acaa69691ad0d87b7243ec772cbeba564694f53 Mon Sep 17 00:00:00 2001
+From: jeffniu-openai <jeffniu@openai.com>
+Date: Mon, 26 Oct 2026 21:17:39 +0000
+Subject: [PATCH] Isolate the proved immediate cursor keep on the carry release
+
+---
+ core/Vive/Values/CursorKeep.lean | 132 +++++++++++++++++++++++++++++++
+ core/Vive/Values/Native.lean     |   5 +-
+ 2 files changed, 136 insertions(+), 1 deletion(-)
+ create mode 100644 core/Vive/Values/CursorKeep.lean
+
+diff --git a/core/Vive/Values/CursorKeep.lean b/core/Vive/Values/CursorKeep.lean
+new file mode 100644
+index 0000000..9bedcb0
+--- /dev/null
++++ b/core/Vive/Values/CursorKeep.lean
+@@ -0,0 +1,132 @@
++import Vive.Values.ReferenceHistory
++
++namespace Vive.Values.CursorKeep
++open Reference
++
++/-- A successful read creates a hole. If the output does not overwrite the
++    cursor, a keep on the resulting slots cannot return ordinary refusal.
++    This preserves existing malformed-input errors: it assumes keep produced
++    an Effect rather than asserting that every arbitrary source slot is live. -/
++theorem after_next (different : cursor ≠ dst)
++    (raw : runOp policy s m (.compactNext cursor dst) = .ok next)
++    (success : next.ok = true)
++    (kept : runOp policy next.slots afterMem (.compactKeep cursor src) = .ok out) :
++    out.ok = true := by
++  obtain ⟨⟨cap, c⟩, read, tail⟩ := bind_ok raw
++  change (do
++    let .compact cap state ← liveAt s cursor | throw "reference: expected compaction cursor"
++    pure (cap, state)) = .ok (cap, c) at read
++  obtain ⟨value, live, shape⟩ := bind_ok read
++  cases value <;> simp [pure, Except.pure, throw, Except.error] at shape
++  case compact cap' c' =>
++    obtain ⟨rfl, rfl⟩ := shape
++    have inside : cursor < s.size := by
++      by_cases h : cursor < s.size
++      · exact h
++      · simp [liveAt, Array.getElem?_eq_none (Nat.le_of_not_gt h)] at live
++    cases c' with
++    | mk cells holes unread =>
++      cases unread with
++      | nil =>
++        simp [Compaction.next, pure, Except.pure] at tail
++        cases tail
++        contradiction
++      | cons v rest =>
++        simp [Compaction.next, pure, Except.pure] at tail
++        cases tail
++        have seen : liveAt ((s.set! cursor (some (.compact cap' ⟨cells, holes+1, rest⟩))).set! dst (some v)) cursor =
++            .ok (.compact cap' ⟨cells, holes+1, rest⟩) := by
++          simp [liveAt, Array.set!_eq_setIfInBounds, Ne.symm different,
++            Array.getElem?_setIfInBounds_self_of_lt inside]
++        obtain ⟨⟨cap', c'⟩, read', tail'⟩ := bind_ok kept
++        change (do
++          let .compact cap state ← liveAt _ cursor | throw "reference: expected compaction cursor"
++          pure (cap, state)) = .ok (cap', c') at read'
++        simp only [Array.set!_eq_setIfInBounds] at seen
++        dsimp only at read'
++        rw [seen] at read'
++        simp [bind, Except.bind, pure, Except.pure] at read'
++        obtain ⟨rfl, rfl⟩ := read'
++        obtain ⟨element, item, done⟩ := bind_ok tail'
++        simp [Compaction.keep, pure, Except.pure] at done
++        cases done
++        rfl
++
++
++/-- Admit successful same-cursor next edges and a refused self keep edge.
++    The latter is discharged by history induction, never assumed unreachable. -/
++def incoming (target cursor pred : Nat) : Instr → Bool
++  | .step (.compactNext c dst) yes no =>
++    if yes = target ∨ no = target then
++      decide (c = cursor ∧ dst ≠ cursor ∧ yes = target ∧ no ≠ target)
++    else true
++  | .step (.compactKeep c _) yes no =>
++      decide (yes ≠ target ∧ (no ≠ target ∨ (pred = target ∧ c = cursor)))
++  | .step _ yes no => decide (yes ≠ target ∧ no ≠ target)
++  | .jump dst => decide (dst ≠ target)
++  | _ => true
++
++structure Certificate (proc : CheckedProc) (pc cursor : Nat) : Type where
++  nonentry : pc ≠ 0
++  edges : proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true
++
++def certify (proc : CheckedProc) (pc cursor : Nat) : Option (Certificate proc pc cursor) :=
++  if safe : pc ≠ 0 ∧ proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true then
++    some ⟨safe.1,safe.2⟩
++  else none
++
++theorem Certificate.edge (cert : Certificate proc pc cursor) {pred : Nat} {instr : Instr}
++    (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true := by
++  apply List.all_eq_true.mp cert.edges (instr,pred)
++  apply List.mem_zipIdx_iff_getElem?.mpr
++  simpa using atPC
++
++private theorem step_kind (hit : incoming pc cursor pred (.step op yes no) = true)
++    (arrived : (if ok then yes else no) = pc) :
++    (∃ dst, op = .compactNext cursor dst ∧ dst ≠ cursor ∧ ok = true) ∨
++    (∃ src, pred = pc ∧ op = .compactKeep cursor src ∧ ok = false) := by
++  cases op <;> try (simp only [incoming,decide_eq_true_eq] at hit; cases ok <;> simp_all)
++
++private theorem history_keep (history : History p policy proc start pc slots) :
++    ∀ {cursor}, Certificate proc pc cursor → ∀ {mem src out},
++      runOp policy slots mem (.compactKeep cursor src) = .ok out → out.ok = true := by
++  induction history with
++  | entry =>
++    intro cursor cert mem src out kept
++    exact False.elim (cert.nonentry rfl)
++  | jump prior atPC ih =>
++    intro cursor cert mem src out kept
++    have bad := cert.edge atPC
++    simp only [incoming,decide_eq_true_eq] at bad
++    exact False.elim (bad rfl)
++  | op prior atPC raw ih =>
++    intro cursor cert mem src out kept
++    rcases step_kind (cert.edge atPC) rfl with next | stutter
++    · obtain ⟨dst,rfl,different,success⟩ := next
++      exact after_next (Ne.symm different) raw success kept
++    · obtain ⟨item,same,rfl,refused⟩ := stutter
++      have succeeded := ih (same ▸ cert) raw
++      exact False.elim (by simp_all)
++  | windowRefused prior atPC refused ih =>
++    intro cursor cert mem src out kept
++    rcases step_kind (ok := false) (cert.edge atPC) rfl with next | stutter <;> simp_all
++  | call prior atPC prepared found body exitAt ih bodyIH =>
++    intro cursor cert mem src out kept
++    rcases step_kind (cert.edge atPC) rfl with next | stutter <;> simp_all
++
++/-- The proof follows actual histories. A rejected self edge contradicts the
++    induction hypothesis at the same keep; other entries must follow next. -/
++theorem Certificate.on_history (cert : Certificate proc pc cursor)
++    (history : History p policy proc start pc slots)
++    (kept : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true :=
++  history_keep history cert kept
++
++theorem Certificate.on_prefix (cert : Certificate proc pc cursor)
++    (reach : Reachable p policy root args initial proc pc slots)
++    (kept : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
++  obtain ⟨start,history⟩ := reach.history
++  exact cert.on_history history kept
++
++def admits (proc : CheckedProc) (pc cursor : Nat) : Bool := (certify proc pc cursor).isSome
++
++end Vive.Values.CursorKeep
+diff --git a/core/Vive/Values/Native.lean b/core/Vive/Values/Native.lean
+index 8bb9a25..976fb61 100644
+--- a/core/Vive/Values/Native.lean
++++ b/core/Vive/Values/Native.lean
+@@ -8,6 +8,7 @@ import Vive.Values.RangeBounds
+ import Vive.Values.WordInputs
+ import Vive.Values.LoadRuns
+ import Vive.Values.CallBounds
++import Vive.Values.CursorKeep
+ 
+ /-! Emit a reachable specialization of checked Core values. There is no
+ container policy here: buffers provide checked storage, while calls, growth
+@@ -218,7 +219,9 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
+   | .compactKeep i src =>
+     let c := r i
+     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
+-    return guarded (c ++ ".kept < " ++ c ++ ".read") (cell ++ " = " ++ r src ++ ";")
++    let transfer := cell ++ " = " ++ r src ++ ";"
++    if CursorKeep.admits e.proc pc i then return success transfer
++    return guarded (c ++ ".kept < " ++ c ++ ".read") transfer
+   | .compactLast dst i =>
+     let c := r i
+     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
+-- 
+2.55.0.openai.911.g06873a30d2f3
+

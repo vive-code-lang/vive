@@ -15,6 +15,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Block-head priorities](head_priority/decode.vive) | Decode the height stored in a legacy block-head value. | Rust promotes the result into document and collection head sets on open and owns the iterator and migration transaction. |
 | [Head-set operands](head_set/operand.vive) and [composition](head_set/compose.vive) | Select how adding or superseding a head affects a missing, superseded or live head. Select the image when composing two operations on the same name or applying an operand to the current head state. | Rust retains the selected image’s full 64-bit priority, canonicalizes the function, encodes the operand and commits it to Regolith. |
 | [Unique-index conflicts](unique_index/compare.vive) (native Core build) | Compare the two public document IDs byte by byte to decide which one keeps a conflicting unique index entry. | Rust resolves the stored holder to its public ID, maintains the index, keeps both live documents and publishes the conflict event. |
+| [Stale unique-index holders](stale_unique/action.vive) | After a unique violation, choose whether to read the holder, its document body or its deletion marker. Reuse the entry for the same holder or a missing or deleted document, and refuse a competing live holder. | Rust performs each selected read or write in the current transaction and reports storage errors. The native two-replica path still resolves a live conflict by comparing public document IDs. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 | [Document-create admission](create_admission/admission.vive) | Order the public-ID and deleted-marker reads after the short-ID lookup, then admit creation or reject a live or tombstoned collision. | Rust reads the transaction’s mappings, formats the errors, and registers the admitted document and its owner. |
 | [Upsert action](upsert/action.vive) | Select create, update, or multiple-match rejection from the number of permitted matches and the input arguments present. | Rust resolves the filter, reads the chosen document, applies prepared writes, and keeps the legacy input iteration. |
@@ -110,6 +111,7 @@ python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/por
 python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/create_admission.py /path/to/ported/defra --reader /path/to/original/defra
 python3 ports/defradb/tests/upsert.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/stale_unique.py /path/to/ported/defra --reader /path/to/original/defra
 python3 ports/defradb/tests/indexed_like.py /path/to/original/defra /path/to/ported/defra
 ```
 

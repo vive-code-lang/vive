@@ -1,0 +1,112 @@
+import ../../std/binary_heap.vive
+
+private record HeapTask rank:word data:owner
+
+private proc fill in heap:BinaryHeap<HeapTask> n:word side:word ok = err =
+  locals i:word id:word check:word rank:word data:owner task:HeapTask
+  set i 0
+again:
+  lt i n else done
+  add id i i
+  add id id side
+  xor check id 90
+  owner.from data id check else refused
+  and rank id 3
+  pack task rank data
+  call heap_push<HeapTask> heap task else broken_0
+  add i i 1
+  jump again
+done:
+  return ok
+refused:
+  return err
+broken_0:
+  fault
+end
+
+private proc settle in heap:BinaryHeap<HeapTask> hash:word ok hash err =
+  locals task:HeapTask data:owner rank:word id:word check:word cells:buffer<HeapTask>
+again:
+  call heap_pop<HeapTask> heap task else empty
+  unpack task rank data
+  owner.load id data 0 else broken_0
+  owner.load check data 1 else broken_1
+  drop data
+  mul hash hash 33
+  add hash hash rank
+  mul hash hash 33
+  add hash hash id
+  mul hash hash 33
+  add hash hash check
+  jump again
+empty:
+  call heap_into_vector<HeapTask> heap cells else broken_2
+  buffer.release_empty cells else broken_3
+  return ok
+broken_0:
+  fault
+broken_1:
+  fault
+broken_2:
+  fault
+broken_3:
+  fault
+end
+
+proc heap_append_trace in n:word m:word reserve:word retry:word result?:word ok = result err =
+  locals a:BinaryHeap<HeapTask> b:BinaryHeap<HeapTask> ca:word cb:word total:word flag:word side:word na:word nb:word
+  set ca n
+  set cb m
+  add total n m
+  and flag reserve 1
+  select.eq ca flag 1 total ca
+  and flag reserve 2
+  select.eq cb flag 2 total cb
+  call heap_init<HeapTask> a ca else refused
+  call heap_init<HeapTask> b cb else release_a
+  set side 0
+  call fill a n side else partial
+  set side 1
+  call fill b m side else partial
+  call heap_append<HeapTask> a b -> appended unchanged
+appended:
+  set result 7
+  jump finish
+unchanged:
+  eq retry 0 -> keep again
+again:
+  set result 11
+  call heap_append<HeapTask> a b -> finish broken_0
+keep:
+  set result 13
+  jump finish
+partial:
+  set result 37
+finish:
+  call heap_len<HeapTask> a na else broken_1
+  call heap_len<HeapTask> b nb else broken_2
+  mul result result 33
+  add result result na
+  mul result result 33
+  add result result nb
+  call settle a result else broken_3
+  call settle b result else broken_4
+  return ok
+release_a:
+  set total 0
+  call settle a total else broken_5
+refused:
+  return err
+broken_0:
+  fault
+broken_1:
+  fault
+broken_2:
+  fault
+broken_3:
+  fault
+broken_4:
+  fault
+broken_5:
+  fault
+end

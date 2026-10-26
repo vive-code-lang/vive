@@ -1,0 +1,9 @@
+✔ [317/328] Built Vive.Values.CLayout
+✔ [318/328] Built Vive.Values.CLayout:c.o
+✔ [319/328] Built Vive.Values.Native
+✔ [321/328] Built Vive.Values.CLI
+✔ [323/328] Built FrontendMain
+✔ [325/328] Built NativeMain
+✔ [327/328] Built vive
+✔ [328/328] Built nativeC
+Build completed successfully.

@@ -10,9 +10,13 @@ The live command writes each packet as a separate SimpleBlock. The block encoder
 
 Seekable output starts the Segment with a SeekHead. Every nonnegative video keyframe contributes a CuePoint with both its Cluster position in the Segment and its Block position in that Cluster. At finalization the writer emits the Cues after the last Cluster, fills the SeekHead and restores the end position. The native adapter holds encoded CuePoints in 4 KiB chunks until finalization. A pipe never allocates a cue chunk. [Index encoding](index.vive) · [Physical byte offsets and stock seeks](check_index.py) · [Index observations](index-results.json)
 
+The same checked procedure computes seek offsets and final Segment and Cluster sizes. Its Lean certificate reads the actual procedure, runs its instruction sequence in the Values reference machine and proves that the public result stays vacant on refusal. On success, adding the offset to the payload start recovers the exact target, even at the largest word value. The native boundary tests exercise that success/refusal split with an untouched output sentinel. [Vive procedure](position.vive) · [Lean proof](Position.lean)
+
 Track encoder names are preserved in both output modes. Seekable output reserves one per-track Duration tag and fills it from that track's last packet end. A pipe publishes the available encoder tags with no speculative track duration. The global encoder tag defaults to `Vive`. The checked formatter uses integer milliseconds throughout, supports hours beyond 99 and writes nine fractional decimal places. [Tag encoding](tags.vive) · [Paired stock comparison](check_metadata.py)
 
 ## Run
+
+The Linux cohort compares the complete command with stock FFmpeg and the same Vive application relinked to use FFmpeg's muxer. [Wall time and linked size](bench/)
 
 ```sh
 python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$FFMPEG_BUILD" \
