@@ -1,0 +1,78 @@
+import order.vive
+import ../../std/btree_set.vive
+
+proc ordered_set_run in n:word mode:word result?:word ok n mode result err n mode
+  locals set:BTreeSet<word> cap:word i:word key:word found:word stored:word half:word parity:word size:word expected:word
+  set cap 0
+  call btree_set_init<word> set cap else refused
+  set result 0
+  set i 0
+fill:
+  lt i n else duplicates
+  set key 0
+  call ordered_index n mode i key else bad
+  call btree_set_try_insert<word> set key else bad
+  add i i 1
+  jump fill
+duplicates:
+  shr half n 1
+  set i 0
+dups:
+  lt i half else membership
+  set key 0
+  call ordered_index n mode i key else bad
+  call btree_set_try_insert<word> set key -> bad duplicate
+duplicate:
+  mul result result 33
+  add result result key
+  add i i 1
+  jump dups
+membership:
+  set i 0
+probes:
+  lt i n else takes
+  set key 0
+  call ordered_index n mode i key else bad
+  and parity i 1
+  eq parity 0 -> probe miss
+miss:
+  add key key n
+probe:
+  call btree_set_contains<word> set key found else bad
+  mul result result 33
+  add result result found
+  drop found
+  add i i 1
+  jump probes
+takes:
+  set i 0
+remove:
+  lt i half else size_check
+  set key 0
+  call ordered_index half mode i key else bad
+  add key key key
+  call btree_set_take<word> set key stored else bad
+  mul result result 33
+  add result result stored
+  drop stored
+  add i i 1
+  jump remove
+size_check:
+  call btree_set_len<word> set size else bad
+  sub expected n half
+  eq size expected else bad
+drain:
+  call btree_set_pop_first<word> set stored else done
+  mul result result 33
+  add result result stored
+  drop stored
+  jump drain
+done:
+  drop set
+  return ok
+bad:
+  drop result
+  drop set
+refused:
+  return err
+end

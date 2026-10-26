@@ -1,0 +1,80 @@
+diff --git a/crates/db/src/read/autocommit/mod.rs b/crates/db/src/read/autocommit/mod.rs
+index 42d91e5..18be3b1 100644
+--- a/crates/db/src/read/autocommit/mod.rs
++++ b/crates/db/src/read/autocommit/mod.rs
+@@ -19,6 +19,10 @@ use crate::database::DB;
+ use crate::read::versioned::VersionedFetcher;
+ use crate::txn::DbTxn;
+ 
++#[path = "vive_doc_stream.rs"]
++mod doc_stream;
++use doc_stream::{Action, Event};
++
+ /// Document fetcher that auto-commits transactions for each operation.
+ ///
+ /// This is useful for queries that don't need explicit transaction control.
+@@ -494,18 +498,17 @@ impl<S: Store + 'static> AutoCommitDocStream<S> {
+         }
+     }
+ 
+-    /// Close the inner stream, then release the transaction whether or not the
+-    /// close succeeded. Go propagates iterator-close errors from its
+-    /// exhaustion path (`fetcher/prefix.go`, `fetcher/multi.go`); the release
+-    /// is unconditional because a leaked read transaction is worse than a
+-    /// swallowed cleanup error.
+-    async fn close_inner_then_release(&mut self) -> query::error::Result<()> {
+-        let closed = match self.inner.take() {
+-            Some(mut inner) => {
++    /// A pending close owns the taken inner. Canceling it drops that inner
++    /// while the wrapper retains any read transaction for its next cleanup.
++    async fn handle_event(&mut self, event: Event) -> query::error::Result<()> {
++        let closed = match doc_stream::action(event, self.inner.is_some()) {
++            Action::Keep => return Ok(()),
++            Action::CloseThenRelease => {
++                let mut inner = self.inner.take().unwrap();
+                 self.index_fetches = inner.index_fetches();
+                 inner.close().await
+             }
+-            None => Ok(()),
++            Action::ReleaseNow => Ok(()),
+         };
+         self.release_read_txn();
+         closed
+@@ -514,7 +517,9 @@ impl<S: Store + 'static> AutoCommitDocStream<S> {
+ 
+ impl<S: Store + 'static> Drop for AutoCommitDocStream<S> {
+     fn drop(&mut self) {
+-        self.release_read_txn();
++        if let Action::ReleaseNow = doc_stream::action(Event::Drop, self.inner.is_some()) {
++            self.release_read_txn();
++        }
+     }
+ }
+ 
+@@ -530,16 +535,19 @@ impl<S: Store + 'static> DocStream for AutoCommitDocStream<S> {
+ 
+     async fn next(&mut self) -> query::error::Result<Option<(Document, bool)>> {
+         let pulled = match self.inner.as_mut() {
+-            Some(inner) => inner.next().await?,
+-            None => None,
++            Some(inner) => inner.next().await,
++            None => Ok(None),
+         };
+-        if pulled.is_none() {
+-            self.close_inner_then_release().await?;
+-        }
+-        Ok(pulled)
++        let event = match &pulled {
++            Ok(Some(_)) => Event::Row,
++            Ok(None) => Event::End,
++            Err(_) => Event::PullError,
++        };
++        self.handle_event(event).await?;
++        pulled
+     }
+ 
+     async fn close(&mut self) -> query::error::Result<()> {
+-        self.close_inner_then_release().await
++        self.handle_event(Event::Close).await
+     }
+ }

@@ -55,17 +55,17 @@ def digest(kind, n, mode):
     return d
 
 
-def build(out, bins):
+def build(out, bins, here=HERE, kinds=KINDS):
     cc, cxx, rust = (os.environ.get(key, default) for key, default in
                      (("CC", "clang"), ("CXX", "clang++"), ("RUSTC", "rustc")))
     cflags = ["-O3", "-march=x86-64-v3"]
     rustflags = ["--edition=2021", "--crate-type=staticlib", "-Copt-level=3", "-Cpanic=abort",
                  "-Ctarget-cpu=x86-64-v3"]
-    run(cxx, *cflags, "-std=c++20", "-c", HERE/"controls.cpp", "-o", out/"cpp.o")
-    run(rust, *rustflags, HERE/"controls.rs", "-o", out/"rust.a")
+    run(cxx, *cflags, "-std=c++20", "-c", here/"controls.cpp", "-o", out/"cpp.o")
+    run(rust, *rustflags, here/"controls.rs", "-o", out/"rust.a")
     run(cc, *cflags, "-std=c11", "-c", CLOCK/"alloc_audit.c", "-o", out/"audit.o")
-    for kind in KINDS:
-        source = HERE/f"{kind}.vive"
+    for kind in kinds:
+        source = here/f"{kind}.vive"
         unit = out/f"{kind}.c"
         unit.write_text(run(bins/"nativeC", "export", source, f"{kind}_run", f"vive_{kind}").stdout)
         run(cc, *cflags, "-std=c11", "-I", CORE/"runtime", "-DVIVE_OBSERVE=0", "-c", unit, "-o", out/f"{kind}.o")
@@ -82,10 +82,10 @@ def build(out, bins):
                 libc=platform.libc_ver(), platform=platform.platform(), seed=SEED)
 
 
-def invoke(out, kind, n, mode, app, repeats=1, audit=False):
+def invoke(out, kind, n, mode, app, repeats=1, audit=False, oracle=digest):
     p = run(out/(f"{kind}-{app}" + ("-audit" if audit else "")), str(n), str(mode), str(repeats))
     observed, ns = map(int, p.stdout.split())
-    assert observed == (repeats * digest(kind, n, mode) & MASK), (kind, n, mode, app, observed)
+    assert observed == (repeats * oracle(kind, n, mode) & MASK), (kind, n, mode, app, observed)
     return ns, p.stderr
 
 
@@ -111,15 +111,15 @@ def verify(out, bins):
                     w.writerow((kind, n, mode, app, m + c + i, frees, size16, digest(kind, n, mode)))
 
 
-def measure(out, cpu):
+def measure(out, cpu, modes=CASES, oracle=digest, repeats=8):
     os.sched_setaffinity(0, {cpu})
     rng = random.Random(SEED)
     apps = ("vive", "rust", "cpp")
-    cases = [(kind, n, mode) for kind, mode in CASES for n in SIZES]
+    cases = [(kind, n, mode) for kind, mode in modes for n in SIZES]
     orders, samples = {}, {}
     for case in cases:
         for app in apps:
-            invoke(out, *case, app, 8)
+            invoke(out, *case, app, repeats, oracle=oracle)
         orders[case] = []
         samples[case] = {app: [] for app in apps}
         for _ in range(4):
@@ -133,9 +133,9 @@ def measure(out, cpu):
             rng.shuffle(cases)
             for case in cases:
                 for pos, app in enumerate(orders[case][b]):
-                    ns, _ = invoke(out, *case, app, 8)
+                    ns, _ = invoke(out, *case, app, repeats, oracle=oracle)
                     samples[case][app].append(ns)
-                    w.writerow((b, *case, pos, app, cpu, 8, ns, digest(*case)))
+                    w.writerow((b, *case, pos, app, cpu, repeats, ns, oracle(*case)))
     for case, sample in sorted(samples.items()):
         for app in ("rust", "cpp"):
             ratios = [v / c for v, c in zip(sample["vive"], sample[app])]
