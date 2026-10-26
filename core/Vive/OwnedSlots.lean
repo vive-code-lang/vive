@@ -267,6 +267,67 @@ theorem shiftRight_openGap (s : Slots α) (cut width : Nat) (valid : cut ≤ s.l
 theorem shiftRight_target_lt (i old count : Nat) (inside : i < old) (growing : old < count) :
     i + (count - old) < count := by omega
 
+/-- Move a disjoint segment in forward order. Each relocation transfers an
+    occupied cell or leaves a vacant source unchanged. -/
+def moveForward (s : Slots α) (start width : Nat) : Nat → Slots α
+  | 0 => s
+  | count + 1 =>
+    moveForward (relocate s start (start + width)).2 (start + 1) width count
+
+theorem moveForward_disjoint (pre block between tail : Slots α) :
+    moveForward (pre ++ block ++ between ++ List.replicate block.length none ++ tail)
+        pre.length (block.length + between.length) block.length =
+      pre ++ List.replicate block.length none ++ between ++ block ++ tail := by
+  induction block generalizing pre between with
+  | nil => simp [moveForward]
+  | cons x xs ih =>
+    simp only [List.length_cons, moveForward]
+    have step := cross_holes pre (xs ++ between) (List.replicate xs.length none ++ tail) x
+    have input : pre ++ (x :: xs) ++ between ++ List.replicate (xs.length + 1) none ++ tail =
+        pre ++ x :: ((xs ++ between) ++ none :: (List.replicate xs.length none ++ tail)) := by
+      simp [List.replicate_succ, List.append_assoc]
+    have dest : pre.length + (xs.length + 1 + between.length) =
+        pre.length + 1 + (xs ++ between).length := by simp; omega
+    rw [input, dest, step]
+    have widths : xs.length + 1 + between.length = xs.length + (between ++ [x]).length := by simp; omega
+    rw [widths]
+    have rest := ih (List.append pre ([none] : Slots α)) (List.append between [x])
+    simpa [Slots, List.append_assoc, List.replicate_succ] using rest
+
+/-- Moving a full ring's prefix to the fresh half leaves suffix and prefix
+    adjacent in logical order from the original head. -/
+theorem growRingPrefix (front back : Slots α) :
+    let cap := front.length + back.length
+    let grown := moveForward ((front ++ back) ++ List.replicate cap none) 0 cap front.length
+    (grown.drop front.length).take cap = back ++ front := by
+  dsimp only
+  have moved : moveForward ((front ++ back) ++ List.replicate (front.length + back.length) none)
+      0 (front.length + back.length) front.length =
+      List.replicate front.length none ++ back ++ front ++ List.replicate back.length none := by
+    simpa only [List.length_nil, List.nil_append, List.append_assoc, List.replicate_append_replicate] using
+      moveForward_disjoint ([] : Slots α) front back (List.replicate back.length none)
+  rw [moved]
+  have span : (back ++ front).length = front.length + back.length := by simp [Nat.add_comm]
+  rw [← span]
+  simp [List.append_assoc]
+  rw [← List.append_assoc, ← List.length_append, List.take_left]
+
+/-- Moving the suffix to the end of the fresh half restores the old order
+    across the new wrap point. -/
+theorem growRingSuffix (front back : Slots α) :
+    let cap := front.length + back.length
+    let grown := moveForward ((front ++ back) ++ List.replicate cap none) front.length cap back.length
+    grown.drop (cap + front.length) ++ grown.take front.length = back ++ front := by
+  dsimp only
+  have moved : moveForward ((front ++ back) ++ List.replicate (front.length + back.length) none)
+      front.length (front.length + back.length) back.length =
+      front ++ List.replicate (front.length + back.length) none ++ back := by
+    simpa only [List.append_nil, List.append_assoc, List.length_replicate, List.replicate_append_replicate,
+      Nat.add_comm back.length front.length] using
+      moveForward_disjoint front back (List.replicate front.length none) ([] : Slots α)
+  rw [moved]
+  simp [List.append_assoc, Nat.add_comm (front.length + back.length) front.length]
+
 theorem relocate_same (s : Slots α) (i : Nat) : relocate s i i = (false, s) := by
   cases hs : movable s[i]? s[i]? with
   | none => simp [relocate, hs]

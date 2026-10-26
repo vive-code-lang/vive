@@ -22,7 +22,7 @@ def sparse_cases():
 
 
 def ring_cases():
-    for cap in range(9):
+    for cap in (*range(9),16):
         for steps, front, retry, deny in product(range(2 * cap + 2), range(2), range(2), range(-1, cap + 5)):
             yield cap, steps, front, retry, deny
 
@@ -99,7 +99,8 @@ def ring(n, steps, front, retry, deny):
 
 
 def rejects(tmp):
-    prefix = f'import storage\nimport {os.path.relpath(CORE / "std/owned_deque.vive", tmp)}\n'
+    prefix = ''.join(f'import {os.path.relpath(CORE / "std" / name, tmp)}\n'
+                     for name in ("owned_deque.vive", "sparse_gap.vive"))
     cases = (
         ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word> next:word cut:word\n"
          "  slots.borrow ref slots 0 else miss\n  set next 8\n  set cut 1\n  call reserve_gap<word> slots next cut else bad\n"
