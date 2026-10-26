@@ -1,6 +1,7 @@
 import Vive.Values.CLayout
 import Vive.Values.Foreign
 import Vive.Values.CByteIO
+import Vive.Values.BytePrefix
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
@@ -51,9 +52,11 @@ private def go (pc : Nat) := "goto " ++ label pc ++ ";"
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
-private def shortByteRange (view : String) (layout : ByteLayout) :=
-  let width := toString layout.bytes
-  view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width
+private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
+  | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
+  | .reg _ =>
+    let width := toString layout.bytes
+    some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
 private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
 
@@ -166,7 +169,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
-    let guard := "if (" ++ shortByteRange src layout ++ ") " ++ go no
+    let some short := shortByteRange src layout idx | return go no
+    let guard := "if (" ++ short ++ ") " ++ go no
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
@@ -174,7 +178,8 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
   | .byteStore i idx val layout =>
     let dst := r i
-    let tests := shortByteRange dst layout :: (oversizedElement layout).toList
+    let some short := shortByteRange dst layout idx | return go no
+    let tests := short :: (oversizedElement layout).toList
     let guard := "  if (" ++ String.intercalate " || " tests ++ ") " ++ go no
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
       "  const uint64_t value = " ++ a val ++ ";", guard] ++
@@ -387,6 +392,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+  let entry := match BytePrefix.entry? e.proc with
+    | none => entry
+    | some fields =>
+      let test := match byteExtent? fields.fields.need with
+        | some extent => "if (" ++ e.place fields.source ++ ".len < UINT64_C(" ++ toString extent ++ ")) "
+        | none => ""
+      entry ++ ["  " ++ test ++ go fields.failure]
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
