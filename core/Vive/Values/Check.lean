@@ -652,15 +652,13 @@ def check (p : Program) : Result Checked := do
   let p : Program := { p with procs := p.procs.map fun d => match d.byteMap with
     | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
     | none => d }
-  checkProcedureNames p.procs
-  let scope := ProcedureScope.bind p.procs
-  let procs : List Proc ← scope.mapM fun (_, d) => do
+  let scope ← ProcedureScope.bind p.procs
+  let procs : List Proc ← scope.procs.mapM fun d => do
     let some spec := d.byteMap | return d
     let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
     return { d with byteMap := some { spec with mapper := mapper.name } }
   let p : Program := { p with procs }
   let records ← checkRecords p
-  unique "procedure name" (p.procs.map (·.name))
   for d in p.procs do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
     atSource d.location (checkDecl d)
