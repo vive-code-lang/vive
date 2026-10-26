@@ -1,0 +1,457 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "release": {
+    "dct_cases": 960,
+    "stateful_slots": 11200,
+    "saturated_pcm_words": 139813,
+    "refusals": 10
+  },
+  "asan_ubsan": true,
+  "instrumented": "checked exports, probes, public client and recompiled registered fixed decoder; FFmpeg dependencies use release objects",
+  "registered_harness": "fixed MP3 decoder calls the ordinary synthesis export in place of ff_mpa_synth_filter_fixed; production builds unchanged",
+  "rate_channel_matrix_generated": true,
+  "registered_inputs": [
+    {
+      "input": "mpeg1-joint-crc.mp3",
+      "file": {
+        "synthesis_calls": 2880,
+        "packets": 40,
+        "frames": 40,
+        "samples_per_channel": 44317,
+        "pcm_bytes": 177268
+      },
+      "pipe": {
+        "synthesis_calls": 2880,
+        "packets": 40,
+        "frames": 40,
+        "samples_per_channel": 44975,
+        "pcm_bytes": 179900
+      }
+    },
+    {
+      "input": "mpeg1-stereo-vbr.mp3",
+      "file": {
+        "synthesis_calls": 3096,
+        "packets": 43,
+        "frames": 43,
+        "samples_per_channel": 48217,
+        "pcm_bytes": 192868
+      },
+      "pipe": {
+        "synthesis_calls": 3096,
+        "packets": 43,
+        "frames": 43,
+        "samples_per_channel": 48431,
+        "pcm_bytes": 193724
+      }
+    },
+    {
+      "input": "mpeg1-mono.mp3",
+      "file": {
+        "synthesis_calls": 1044,
+        "packets": 29,
+        "frames": 29,
+        "samples_per_channel": 32217,
+        "pcm_bytes": 64434
+      },
+      "pipe": {
+        "synthesis_calls": 1044,
+        "packets": 29,
+        "frames": 29,
+        "samples_per_channel": 32303,
+        "pcm_bytes": 64606
+      }
+    },
+    {
+      "input": "mpeg2-joint.mp3",
+      "file": {
+        "synthesis_calls": 1476,
+        "packets": 41,
+        "frames": 40,
+        "samples_per_channel": 22267,
+        "pcm_bytes": 89068
+      },
+      "pipe": {
+        "synthesis_calls": 1476,
+        "packets": 41,
+        "frames": 40,
+        "samples_per_channel": 22511,
+        "pcm_bytes": 90044
+      }
+    },
+    {
+      "input": "mpeg2-mono-crc.mp3",
+      "file": {
+        "synthesis_calls": 810,
+        "packets": 45,
+        "frames": 45,
+        "samples_per_channel": 25920,
+        "pcm_bytes": 51840
+      },
+      "pipe": {
+        "synthesis_calls": 810,
+        "packets": 45,
+        "frames": 45,
+        "samples_per_channel": 25920,
+        "pcm_bytes": 51840
+      }
+    },
+    {
+      "input": "mpeg25-joint-crc.mp3",
+      "file": {
+        "synthesis_calls": 792,
+        "packets": 22,
+        "frames": 21,
+        "samples_per_channel": 11242,
+        "pcm_bytes": 44968
+      },
+      "pipe": {
+        "synthesis_calls": 792,
+        "packets": 22,
+        "frames": 21,
+        "samples_per_channel": 11567,
+        "pcm_bytes": 46268
+      }
+    },
+    {
+      "input": "mpeg25-mono.mp3",
+      "file": {
+        "synthesis_calls": 306,
+        "packets": 17,
+        "frames": 16,
+        "samples_per_channel": 8217,
+        "pcm_bytes": 16434
+      },
+      "pipe": {
+        "synthesis_calls": 306,
+        "packets": 17,
+        "frames": 16,
+        "samples_per_channel": 8687,
+        "pcm_bytes": 17374
+      }
+    },
+    {
+      "input": "compl.bit",
+      "file": {
+        "synthesis_calls": 7812,
+        "packets": 217,
+        "frames": 217,
+        "samples_per_channel": 249984,
+        "pcm_bytes": 499968
+      },
+      "pipe": {
+        "synthesis_calls": 7812,
+        "packets": 217,
+        "frames": 217,
+        "samples_per_channel": 249984,
+        "pcm_bytes": 499968
+      }
+    },
+    {
+      "input": "he_32khz.bit",
+      "file": {
+        "synthesis_calls": 5400,
+        "packets": 150,
+        "frames": 150,
+        "samples_per_channel": 172800,
+        "pcm_bytes": 345600
+      },
+      "pipe": {
+        "synthesis_calls": 5400,
+        "packets": 150,
+        "frames": 150,
+        "samples_per_channel": 172800,
+        "pcm_bytes": 345600
+      }
+    },
+    {
+      "input": "he_44khz.bit",
+      "file": {
+        "synthesis_calls": 14760,
+        "packets": 410,
+        "frames": 410,
+        "samples_per_channel": 472320,
+        "pcm_bytes": 944640
+      },
+      "pipe": {
+        "synthesis_calls": 14760,
+        "packets": 410,
+        "frames": 410,
+        "samples_per_channel": 472320,
+        "pcm_bytes": 944640
+      }
+    },
+    {
+      "input": "he_48khz.bit",
+      "file": {
+        "synthesis_calls": 5400,
+        "packets": 150,
+        "frames": 150,
+        "samples_per_channel": 172800,
+        "pcm_bytes": 345600
+      },
+      "pipe": {
+        "synthesis_calls": 5400,
+        "packets": 150,
+        "frames": 150,
+        "samples_per_channel": 172800,
+        "pcm_bytes": 345600
+      }
+    },
+    {
+      "input": "hecommon.bit",
+      "file": {
+        "synthesis_calls": 2160,
+        "packets": 30,
+        "frames": 30,
+        "samples_per_channel": 34560,
+        "pcm_bytes": 138240
+      },
+      "pipe": {
+        "synthesis_calls": 2160,
+        "packets": 30,
+        "frames": 30,
+        "samples_per_channel": 34560,
+        "pcm_bytes": 138240
+      }
+    },
+    {
+      "input": "si.bit",
+      "file": {
+        "synthesis_calls": 4248,
+        "packets": 118,
+        "frames": 118,
+        "samples_per_channel": 135936,
+        "pcm_bytes": 271872
+      },
+      "pipe": {
+        "synthesis_calls": 4248,
+        "packets": 118,
+        "frames": 118,
+        "samples_per_channel": 135936,
+        "pcm_bytes": 271872
+      }
+    },
+    {
+      "input": "si_block.bit",
+      "file": {
+        "synthesis_calls": 2304,
+        "packets": 64,
+        "frames": 64,
+        "samples_per_channel": 73728,
+        "pcm_bytes": 147456
+      },
+      "pipe": {
+        "synthesis_calls": 2304,
+        "packets": 64,
+        "frames": 64,
+        "samples_per_channel": 73728,
+        "pcm_bytes": 147456
+      }
+    },
+    {
+      "input": "extra_overread.mp3",
+      "file": {
+        "synthesis_calls": 13788,
+        "packets": 383,
+        "frames": 383,
+        "samples_per_channel": 441216,
+        "pcm_bytes": 882432
+      },
+      "pipe": {
+        "synthesis_calls": 13788,
+        "packets": 383,
+        "frames": 383,
+        "samples_per_channel": 441216,
+        "pcm_bytes": 882432
+      }
+    },
+    {
+      "input": "rate-8000-2ch.mp3",
+      "file": {
+        "synthesis_calls": 612,
+        "packets": 17,
+        "frames": 16,
+        "samples_per_channel": 8217,
+        "pcm_bytes": 32868
+      },
+      "pipe": {
+        "synthesis_calls": 612,
+        "packets": 17,
+        "frames": 16,
+        "samples_per_channel": 8687,
+        "pcm_bytes": 34748
+      }
+    },
+    {
+      "input": "rate-11025-1ch.mp3",
+      "file": {
+        "synthesis_calls": 396,
+        "packets": 22,
+        "frames": 21,
+        "samples_per_channel": 11242,
+        "pcm_bytes": 22484
+      },
+      "pipe": {
+        "synthesis_calls": 396,
+        "packets": 22,
+        "frames": 21,
+        "samples_per_channel": 11567,
+        "pcm_bytes": 23134
+      }
+    },
+    {
+      "input": "rate-12000-1ch.mp3",
+      "file": {
+        "synthesis_calls": 432,
+        "packets": 24,
+        "frames": 23,
+        "samples_per_channel": 12217,
+        "pcm_bytes": 24434
+      },
+      "pipe": {
+        "synthesis_calls": 432,
+        "packets": 24,
+        "frames": 23,
+        "samples_per_channel": 12719,
+        "pcm_bytes": 25438
+      }
+    },
+    {
+      "input": "rate-12000-2ch.mp3",
+      "file": {
+        "synthesis_calls": 864,
+        "packets": 24,
+        "frames": 23,
+        "samples_per_channel": 12217,
+        "pcm_bytes": 48868
+      },
+      "pipe": {
+        "synthesis_calls": 864,
+        "packets": 24,
+        "frames": 23,
+        "samples_per_channel": 12719,
+        "pcm_bytes": 50876
+      }
+    },
+    {
+      "input": "rate-16000-1ch.mp3",
+      "file": {
+        "synthesis_calls": 558,
+        "packets": 31,
+        "frames": 30,
+        "samples_per_channel": 16217,
+        "pcm_bytes": 32434
+      },
+      "pipe": {
+        "synthesis_calls": 558,
+        "packets": 31,
+        "frames": 30,
+        "samples_per_channel": 16751,
+        "pcm_bytes": 33502
+      }
+    },
+    {
+      "input": "rate-16000-2ch.mp3",
+      "file": {
+        "synthesis_calls": 1116,
+        "packets": 31,
+        "frames": 30,
+        "samples_per_channel": 16217,
+        "pcm_bytes": 64868
+      },
+      "pipe": {
+        "synthesis_calls": 1116,
+        "packets": 31,
+        "frames": 30,
+        "samples_per_channel": 16751,
+        "pcm_bytes": 67004
+      }
+    },
+    {
+      "input": "rate-22050-1ch.mp3",
+      "file": {
+        "synthesis_calls": 738,
+        "packets": 41,
+        "frames": 40,
+        "samples_per_channel": 22267,
+        "pcm_bytes": 44534
+      },
+      "pipe": {
+        "synthesis_calls": 738,
+        "packets": 41,
+        "frames": 40,
+        "samples_per_channel": 22511,
+        "pcm_bytes": 45022
+      }
+    },
+    {
+      "input": "rate-24000-2ch.mp3",
+      "file": {
+        "synthesis_calls": 1620,
+        "packets": 45,
+        "frames": 43,
+        "samples_per_channel": 24217,
+        "pcm_bytes": 96868
+      },
+      "pipe": {
+        "synthesis_calls": 1620,
+        "packets": 45,
+        "frames": 44,
+        "samples_per_channel": 24815,
+        "pcm_bytes": 99260
+      }
+    },
+    {
+      "input": "rate-32000-2ch.mp3",
+      "file": {
+        "synthesis_calls": 2088,
+        "packets": 29,
+        "frames": 29,
+        "samples_per_channel": 32217,
+        "pcm_bytes": 128868
+      },
+      "pipe": {
+        "synthesis_calls": 2088,
+        "packets": 29,
+        "frames": 29,
+        "samples_per_channel": 32303,
+        "pcm_bytes": 129212
+      }
+    },
+    {
+      "input": "rate-44100-1ch.mp3",
+      "file": {
+        "synthesis_calls": 1440,
+        "packets": 40,
+        "frames": 40,
+        "samples_per_channel": 44317,
+        "pcm_bytes": 88634
+      },
+      "pipe": {
+        "synthesis_calls": 1440,
+        "packets": 40,
+        "frames": 40,
+        "samples_per_channel": 44975,
+        "pcm_bytes": 89950
+      }
+    },
+    {
+      "input": "rate-48000-1ch.mp3",
+      "file": {
+        "synthesis_calls": 1548,
+        "packets": 43,
+        "frames": 43,
+        "samples_per_channel": 48217,
+        "pcm_bytes": 96434
+      },
+      "pipe": {
+        "synthesis_calls": 1548,
+        "packets": 43,
+        "frames": 43,
+        "samples_per_channel": 48431,
+        "pcm_bytes": 96862
+      }
+    }
+  ]
+}

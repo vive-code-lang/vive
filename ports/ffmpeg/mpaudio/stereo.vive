@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer III fixed joint stereo adapted from FFmpeg's mpegaudiodec_fixed.c,
+# mpegaudiodec_template.c and their intensity-stereo tables.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# GNU LGPL 2.1 or (at your option) any later version, without warranty.
+# See ../upstream/licenses/COPYING.LGPLv2.1.
+import bands.vive
+
+# MPEG-1's right factors are the left factors in reverse order. For
+# LSF, one channel has unit gain and the other has 2^(-n/4), Q23
+# rounded exactly as FIXR in decode_init_static for integer n in 0..16.
+private table stereo_mpeg1_gain u32
+  0x000000 0x1b0cb1 0x2ed9ec 0x400000 0x512614 0x64f34f 0x800000
+end
+private table stereo_lsf_attenuation u32
+  0x800000 0x6ba27e 0x5a827a 0x4c1bf8 0x400000 0x35d13f 0x2d413d 0x260dfc
+  0x200000 0x1ae8a0 0x16a09e 0x1306fe 0x100000 0x0d7450 0x0b504f 0x09837f 0x080000
+end
+
+private proc stereo_get in src:bytes at:word big:word ok = err =
+  eq big 0 -> little native_big
+little:
+  bytes.read at src at u32le ?
+  return ok
+native_big:
+  bytes.read at src at u32be ?
+  return ok
+end
+
+private proc stereo_put in dst:mutbytes at:word big:word x:word ok = err =
+  locals bits:word
+  and bits x 0xffffffff
+  eq big 0 -> little native_big
+little:
+  bytes.write dst at u32le bits ?
+  return ok
+native_big:
+  bytes.write dst at u32be bits ?
+  return ok
+end
+
+# FFmpeg MULLx first casts its input to signed 32 bits. The fixed
+# intensity and normalization coefficients are nonnegative Q23 words.
+private proc stereo_q23 in x:word coeff:word ok = err =
+  sar x x 0 32
+  mul x x coeff
+  shr x x 23
+  and x x 0xffffffff
+  return ok
+end
+
+private proc stereo_ms in left:mutbytes right:mutbytes normalized:word big:word ok = err =
+  locals end:word at:word x:word y:word sum:word diff:word coeff:word
+  bytes.len end left
+  set at 0
+  set coeff 0x5a827a
+next:
+  set x at
+  set y at
+  call stereo_get left x big ?
+  call stereo_get right y big ?
+  add sum x y
+  sub diff x y
+  eq normalized 0 -> store scale
+scale:
+  call stereo_q23 sum coeff ?
+  call stereo_q23 diff coeff ?
+store:
+  call stereo_put left at big sum ?
+  call stereo_put right at big diff ?
+  add at at 4
+  lt at end -> next done
+done:
+  return ok
+end
+
+# A nonzero right-channel line permanently closes this short window's
+# intensity region. An out-of-range scale factor skips only its own band.
+private proc stereo_band in left:mutbytes right:mutbytes sf:word lsf:word compress:word mode:word big:word bit:word stops:word intensity:word ok = err =
+  locals end:word at:word x:word y:word k:word leftGain:word rightGain:word
+  locals flag:word limit:word normalized:word lines:word
+  bytes.len end right
+  and flag stops bit
+  eq flag 0 -> scan_start fallback
+scan_start:
+  set at 0
+scan:
+  bytes.read x right at u32le ?
+  eq x 0 -> next_line barrier
+barrier:
+  add stops stops bit
+  jump fallback
+next_line:
+  add at at 4
+  lt at end -> scan position
+position:
+  select.eq limit lsf 0 7 16
+  lt sf limit -> gains fallback
+gains:
+  eq lsf 0 -> mpeg1 lsf_gains
+mpeg1:
+  set leftGain sf
+  call stereo_mpeg1_gain leftGain ?
+  sub rightGain 6 sf
+  call stereo_mpeg1_gain rightGain ?
+  jump apply
+lsf_gains:
+  add k sf 1
+  shr k k 1
+  and flag compress 1
+  add flag flag 1
+  mul k k flag
+  call stereo_lsf_attenuation k ?
+  and flag sf 1
+  select.eq leftGain flag 0 0x800000 k
+  select.eq rightGain flag 0 k 0x800000
+apply:
+  shr lines end 2
+  add intensity intensity lines
+  set at 0
+intensity_line:
+  set x at
+  call stereo_get left x big ?
+  set y x
+  call stereo_q23 x leftGain ?
+  call stereo_q23 y rightGain ?
+  call stereo_put left at big x ?
+  call stereo_put right at big y ?
+  add at at 4
+  lt at end -> intensity_line done
+fallback:
+  and flag mode 2
+  eq flag 0 -> done ms
+ms:
+  set normalized 1
+  call stereo_ms left right normalized big ?
+done:
+  return ok
+end
+
+# The right granule supplies the two channels' band geometry and intensity
+# scale factors. Both 576-word native S32 spectra are mutable and distinct.
+# The result counts the lines whose right-hand value was intensity-derived.
+proc mp3_stereo_fixed in left:mutbytes right:mutbytes factors:bytes rate:word block:word mixed:word lsf:word compress:word mode:word big:word intensityLines?:word ok = intensityLines err =
+  locals n:word max:word count:word stops:word pos:word longEnd:word shortStart:word
+  locals band:word window:word idx:word shortRow:word longRow:word width:word sfBase:word
+  locals begin:word sf:word bit:word flag:word normalized:word
+  le rate 8 ?
+  le block 3 ?
+  le mixed 1 ?
+  le lsf 1 ?
+  select.eq max lsf 0 15 511
+  le compress max ?
+  le mode 3 ?
+  le big 1 ?
+  bytes.len n left
+  le 2304 n ?
+  bytes.len n right
+  le 2304 n ?
+  bytes.len n factors
+  le 40 n ?
+  set count 0
+  and flag mode 1
+  eq flag 0 -> plain intensity
+plain:
+  eq mode 0 -> done plain_ms
+plain_ms:
+  set normalized 0
+  call stereo_ms left[0,2304] right[0,2304] normalized big ?
+  jump done
+intensity:
+  set stops 0
+  set pos 2304
+  set longEnd 22
+  set shortStart 13
+  eq block 2 -> short_kind long_row
+short_kind:
+  set longEnd 0
+  set shortStart 0
+  eq mixed 0 -> short_row mixed_prefix
+mixed_prefix:
+  select.le longEnd rate 2 8 6
+  set shortStart 3
+short_row:
+  mul shortRow rate 13
+  set band 13
+short_band:
+  eq band shortStart -> long_row short_width
+short_width:
+  sub band band 1
+  add width shortRow band
+  call mp3_short_band width ?
+  shl width width 2
+  select.eq sfBase band 12 11 band
+  sub sfBase sfBase shortStart
+  mul sfBase sfBase 3
+  add sfBase sfBase longEnd
+  set window 3
+short_window:
+  sub window window 1
+  sub pos pos width
+  shl bit 1 window
+  add idx sfBase window
+  bytes.load sf factors idx ?
+  call stereo_band left[pos,width] right[pos,width] sf lsf compress mode big bit stops count ?
+  eq window 0 -> short_band short_window
+long_row:
+  eq longEnd 0 -> done prepare_long
+prepare_long:
+  # A barred short window closes the entire remaining long prefix.
+  select.eq stops stops 0 0 1
+  set bit 1
+  mul longRow rate 23
+  set band longEnd
+long_band:
+  sub band band 1
+  add begin longRow band
+  call mp3_long_bands begin ?
+  shl begin begin 3
+  sub width pos begin
+  select.eq idx band 21 20 band
+  bytes.load sf factors idx ?
+  call stereo_band left[begin,width] right[begin,width] sf lsf compress mode big bit stops count ?
+  set pos begin
+  eq band 0 -> done long_band
+done:
+  set intensityLines count
+  return ok
+end

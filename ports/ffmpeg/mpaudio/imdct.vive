@@ -1,0 +1,552 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fixed Layer III IMDCT factorizations and overlap adapted from FFmpeg's
+# libavcodec/mpegaudiodsp_template.c and mpegaudiodec_template.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# GNU LGPL 2.1 or (at your option) any later version, without warranty.
+# See ../upstream/licenses/COPYING.LGPLv2.1.
+
+import storage
+
+# All DSP words and native window coefficients use the caller's byte order.
+# A long subband uses 18 temporary words, always local to this call. Its
+# byte order is internal. All products operate on the low signed 32 bits
+# of both operands, including any earlier modulo-32 doubling.
+private proc imdct_get in src:bytes at:word big:word ok = err =
+  eq big 0 -> little large
+little:
+  bytes.read at src at u32le ?
+  return ok
+large:
+  bytes.read at src at u32be ?
+  return ok
+end
+
+private proc imdct_put in dst:mutbytes at:word big:word value:word ok = err =
+  locals bits:word
+  and bits value 0xffffffff
+  eq big 0 -> little large
+little:
+  bytes.write dst at u32le bits ?
+  return ok
+large:
+  bytes.write dst at u32be bits ?
+  return ok
+end
+
+private proc imdct_save in dst:mutbytes value:word ok = err =
+  locals bits:word
+  and bits value 0xffffffff
+  bytes.write dst 0 u32le bits ?
+  return ok
+end
+
+private proc imdct_product in x:word coeff:word shift:word ok = err =
+  locals c:word
+  sar x x 0 32
+  sar c coeff 0 32
+  mul x x c
+  shr x x shift
+  and x x 0xffffffff
+  return ok
+end
+
+# The first nine-point transform reads words 0,2,...,16, and the second
+# reads 1,3,...,17 through a shifted view. Both produce interleaved rows.
+private proc imdct_nine in src:bytes tmp:mutbytes big:word ok = err =
+  locals a:word b:word c:word d:word e:word f:word g:word h:word k:word
+  locals t0:word t1:word t2:word t3:word v:word coeff:word hi:word
+  set hi 32
+  set a 0
+  set b 8
+  set c 16
+  set d 24
+  set e 32
+  set f 40
+  set g 48
+  set h 56
+  set k 64
+  call imdct_get src a big ?
+  call imdct_get src b big ?
+  call imdct_get src c big ?
+  call imdct_get src d big ?
+  call imdct_get src e big ?
+  call imdct_get src f big ?
+  call imdct_get src g big ?
+  call imdct_get src h big ?
+  call imdct_get src k big ?
+  add t2 e k
+  sub t2 t2 c
+  sar t3 g 1 32
+  add t3 a t3
+  sub t1 a g
+  sar v t2 1 32
+  sub v t1 v
+  call imdct_save tmp[24,4] v ?
+  add v t1 t2
+  call imdct_save tmp[64,4] v ?
+
+  add t0 c e
+  shl t0 t0 1
+  set coeff 0x7847d909
+  call imdct_product t0 coeff hi ?
+  sub t1 e k
+  set coeff 0xd38bcb04
+  call imdct_product t1 coeff hi ?
+  add t2 c k
+  shl t2 t2 1
+  set coeff 0x9df24175
+  call imdct_product t2 coeff hi ?
+  sub v t3 t0
+  sub v v t2
+  call imdct_save tmp[40,4] v ?
+  add v t3 t0
+  add v v t1
+  call imdct_save tmp[8,4] v ?
+  add v t3 t2
+  sub v v t1
+  call imdct_save tmp[56,4] v ?
+
+  add v f h
+  sub v v b
+  shl v v 1
+  set coeff 0x9126145f
+  call imdct_product v coeff hi ?
+  call imdct_save tmp[16,4] v ?
+  add t2 b f
+  shl t2 t2 1
+  set coeff 0x7e0e2e32
+  call imdct_product t2 coeff hi ?
+  sub t3 f h
+  set coeff 0xa8715e2e
+  call imdct_product t3 coeff hi ?
+  shl t0 d 1
+  set coeff 0x6ed9eba1
+  call imdct_product t0 coeff hi ?
+  add t1 b h
+  shl t1 t1 1
+  set coeff 0xadb922b7
+  call imdct_product t1 coeff hi ?
+  add v t2 t3
+  add v v t0
+  call imdct_save tmp[0,4] v ?
+  add v t2 t1
+  sub v v t0
+  call imdct_save tmp[48,4] v ?
+  sub v t3 t1
+  sub v v t0
+  call imdct_save tmp[32,4] v ?
+  return ok
+end
+
+# Both scans descend so each addition uses the original left neighbor.
+private proc imdct_prefix in src:mutbytes big:word distance:word stop:word ok = err =
+  locals at:word x:word y:word
+  set at 68
+next:
+  set x at
+  call imdct_get src x big ?
+  sub y at distance
+  call imdct_get src y big ?
+  add x x y
+  call imdct_put src at big x ?
+  eq at stop -> done step
+step:
+  sub at at distance
+  jump next
+done:
+  return ok
+end
+
+# The 18 windows address output samples 32 words apart. Previous and
+# next overlap share the same four-word-stride column.
+private proc imdct_overlap in buf:mutbytes out:mutbytes win:bytes sample:word current:word next:word big:word ok = err =
+  locals at:word coeff:word y:word prior:word hi:word
+  set hi 32
+  shl coeff sample 2
+  call imdct_get win coeff big ?
+  set y current
+  call imdct_product y coeff hi ?
+  shl at sample 4
+  set prior at
+  call imdct_get buf prior big ?
+  add y y prior
+  shl at sample 7
+  call imdct_put out at big y ?
+  shl coeff sample 2
+  add coeff coeff 80
+  call imdct_get win coeff big ?
+  set y next
+  call imdct_product y coeff hi ?
+  shl at sample 4
+  call imdct_put buf at big y ?
+  return ok
+end
+
+# icos36h[j] and icos36[8-j], in the order used by the fixed window pass.
+private table imdct_cos_high u32
+  0x403e958f 0x4241f706 0x469dbe6b 0x4e212bbe 0x5a82799a
+end
+private table imdct_cos_frac u32
+  0x2de5151 0xf746ea 0x976fd9 0x6f94a2
+end
+
+private proc imdct36_band in hybrid:mutbytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word ok = err =
+  locals distance:word stop:word j:word at:word a:word b:word c:word d:word
+  locals s0:word s1:word s2:word s3:word coeff:word hi:word frac:word
+  locals current:word next:word sample:word
+  set distance 4
+  set stop 4
+  call imdct_prefix hybrid big distance stop ?
+  set distance 8
+  set stop 12
+  call imdct_prefix hybrid big distance stop ?
+  call imdct_nine hybrid[0,68] tmp[0,68] big ?
+  call imdct_nine hybrid[4,68] tmp[4,68] big ?
+  set j 0
+  set hi 32
+  set frac 23
+  set s2 0
+  set s3 0
+butterfly:
+  shl at j 4
+  bytes.read a tmp at u32le ?
+  add at at 4
+  bytes.read b tmp at u32le ?
+  set coeff j
+  call imdct_cos_high coeff ?
+  eq j 4 -> center pair
+center:
+  set s0 a
+  shl s1 b 1
+  jump upper
+pair:
+  add at at 4
+  bytes.read c tmp at u32le ?
+  add at at 4
+  bytes.read d tmp at u32le ?
+  add s0 c a
+  sub s2 c a
+  add s1 d b
+  shl s1 s1 1
+  sub s3 d b
+upper:
+  call imdct_product s1 coeff hi ?
+  add next s0 s1
+  sub current s0 s1
+  add sample 9 j
+  call imdct_overlap buf out win sample current next big ?
+  sub sample 8 j
+  call imdct_overlap buf out win sample current next big ?
+  eq j 4 -> done lower
+lower:
+  set coeff j
+  call imdct_cos_frac coeff ?
+  call imdct_product s3 coeff frac ?
+  add next s2 s3
+  sub current s2 s3
+  sub sample 17 j
+  call imdct_overlap buf out win sample current next big ?
+  set sample j
+  call imdct_overlap buf out win sample current next big ?
+  add j j 1
+  jump butterfly
+done:
+  return ok
+end
+
+# One native S32 column at the real decoder's strides, with its chosen
+# padded 40-word window row. All caller-visible writes follow admission.
+proc mp3_imdct36_fixed in hybrid:mutbytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word written?:word ok = written err =
+  locals n:word
+  le big 1 ?
+  bytes.len n hybrid
+  le 72 n ?
+  bytes.len n buf
+  le 276 n ?
+  bytes.len n out
+  le 2180 n ?
+  bytes.len n win
+  le 160 n ?
+  bytes.len n tmp
+  le 72 n ?
+  call imdct36_band hybrid buf out win tmp big ?
+  set written 18
+  return ok
+end
+
+private proc imdct_pair in dst:mutbytes left:word right:word big:word value:word ok = err =
+  call imdct_put dst left big value ?
+  call imdct_put dst right big value ?
+  return ok
+end
+
+# One of three short windows. Its six input lines are three words apart.
+private proc imdct12_band in src:bytes dst:mutbytes big:word ok = err =
+  locals a:word b:word c:word d:word e:word f:word t1:word t2:word
+  locals left:word right:word value:word coeff:word hi:word
+  set hi 32
+  set a 0
+  set b 12
+  set c 24
+  set d 36
+  set e 48
+  set f 60
+  call imdct_get src a big ?
+  call imdct_get src b big ?
+  call imdct_get src c big ?
+  call imdct_get src d big ?
+  call imdct_get src e big ?
+  call imdct_get src f big ?
+  add f f e
+  add e e d
+  add d d c
+  add c c b
+  add b b a
+  add f f d
+  add d d b
+  set coeff 0x6ed9eba1
+  shl c c 1
+  call imdct_product c coeff hi ?
+  shl d d 2
+  call imdct_product d coeff hi ?
+  sub t1 a e
+  sub t2 b f
+  shl t2 t2 1
+  set coeff 0x5a82799a
+  call imdct_product t2 coeff hi ?
+  add value t1 t2
+  set left 28
+  set right 40
+  call imdct_pair dst left right big value ?
+  sub value t1 t2
+  set left 4
+  set right 16
+  call imdct_pair dst left right big value ?
+
+  sar value e 1 32
+  add a a value
+  add e a c
+  shl value b 1
+  add f f value
+  add b f d
+  set coeff 0x4241f706
+  call imdct_product b coeff hi ?
+  add value e b
+  set left 32
+  set right 36
+  call imdct_pair dst left right big value ?
+  sub value e b
+  set left 8
+  set right 12
+  call imdct_pair dst left right big value ?
+
+  sub a a c
+  sub f f d
+  shl f f 1
+  set coeff 0x7ba3751d
+  call imdct_product f coeff hi ?
+  sub value a f
+  set left 0
+  set right 20
+  call imdct_pair dst left right big value ?
+  add value a f
+  set left 24
+  set right 44
+  call imdct_pair dst left right big value ?
+  return ok
+end
+
+proc mp3_imdct12_fixed in hybrid:bytes out:mutbytes big:word written?:word ok = written err =
+  locals n:word
+  le big 1 ?
+  bytes.len n hybrid
+  le 64 n ?
+  bytes.len n out
+  le 48 n ?
+  call imdct12_band hybrid out big ?
+  set written 12
+  return ok
+end
+
+# Pass the old overlap straight through to output. Short blocks first
+# publish six samples this way. Inactive bands drain all 18 and clear them.
+private proc imdct_drain in buf:mutbytes out:mutbytes big:word count:word clear:word ok = err =
+  locals i:word source:word dest:word value:word zero:word
+  set i 0
+  set zero 0
+next:
+  shl source i 4
+  set value source
+  call imdct_get buf value big ?
+  shl dest i 7
+  call imdct_put out dest big value ?
+  eq clear 0 -> advance erase
+erase:
+  call imdct_put buf source big zero ?
+advance:
+  add i i 1
+  lt i count -> next done
+done:
+  return ok
+end
+
+# Each short transform advances six samples. The first two hops publish
+# their first half and save their second half in overlap. The third adds
+# its first half to the retained overlap and clears the last six slots.
+private proc imdct_short_hop in buf:mutbytes out:mutbytes win:bytes tmp:bytes big:word hop:word ok = err =
+  locals i:word at:word coeff:word value:word prior:word hi:word zero:word
+  locals readBase:word writeBase:word outBase:word offset:word
+  set hi 32
+  set i 0
+  set zero 0
+  select.eq readBase hop 0 96 192
+  select.eq writeBase hop 0 192 0
+  select.eq outBase hop 0 768 1536
+  eq hop 2 -> tail next
+tail:
+  set readBase 0
+  set writeBase 96
+next:
+  shl at i 2
+  set value at
+  set coeff at
+  call imdct_get tmp value big ?
+  call imdct_get win coeff big ?
+  call imdct_product value coeff hi ?
+  shl offset i 4
+  add at offset readBase
+  set prior at
+  call imdct_get buf prior big ?
+  add value value prior
+  eq hop 2 -> retain publish
+retain:
+  call imdct_put buf at big value ?
+  add at offset 192
+  call imdct_put buf at big zero ?
+  jump second_half
+publish:
+  shl at i 7
+  add at at outBase
+  call imdct_put out at big value ?
+second_half:
+  shl at i 2
+  add at at 24
+  set value at
+  set coeff at
+  call imdct_get tmp value big ?
+  call imdct_get win coeff big ?
+  call imdct_product value coeff hi ?
+  add at offset writeBase
+  call imdct_put buf at big value ?
+  add i i 1
+  lt i 6 -> next done
+done:
+  return ok
+end
+
+private proc imdct_short_band in hybrid:bytes buf:mutbytes out:mutbytes win:bytes tmp:mutbytes big:word ok = err =
+  locals hop:word at:word count:word clear:word
+  set count 6
+  set clear 0
+  call imdct_drain buf out big count clear ?
+  set hop 0
+next:
+  shl at hop 2
+  call imdct12_band hybrid[at,64] tmp big ?
+  call imdct_short_hop buf out win tmp big hop ?
+  add hop hop 1
+  lt hop 3 -> next done
+done:
+  return ok
+end
+
+# The scalar decoder processes at least two bands. Above that floor the
+# last nonzero 32-bit spectral line determines the number of active bands.
+private proc imdct_limit in hybrid:bytes count?:word ok = count err =
+  locals at:word base:word x:word bands:word
+  set bands 32
+  set at 2304
+  set base 2232
+scan:
+  sub at at 4
+  bytes.read x hybrid at u32le ?
+  eq x 0 -> empty done
+empty:
+  eq at base -> lower scan
+lower:
+  sub bands bands 1
+  eq bands 2 -> done next_band
+next_band:
+  sub base base 72
+  jump scan
+done:
+  set count bands
+  return ok
+end
+
+# A full fixed granule. The 576-word overlap buffer holds groups of four
+# interleaved subbands. The 18x32 output is time-major. The original
+# fixed window table has eight 40-word rows with frequency inversion
+# already folded into rows 4..7.
+proc mp3_imdct_fixed in hybrid:mutbytes buf:mutbytes out:mutbytes wins:bytes tmp:mutbytes block:word mixed:word big:word active?:word ok = active err =
+  locals n:word limit:word band:word h:word b:word o:word row:word w:word
+  locals longEnd:word at:word count:word clear:word
+  le block 3 ?
+  le mixed 1 ?
+  le big 1 ?
+  bytes.len n hybrid
+  le 2304 n ?
+  bytes.len n buf
+  le 2304 n ?
+  bytes.len n out
+  le 2304 n ?
+  bytes.len n wins
+  le 1280 n ?
+  bytes.len n tmp
+  le 72 n ?
+  call imdct_limit hybrid limit ?
+  set longEnd limit
+  eq block 2 -> short_kind start
+short_kind:
+  shl longEnd mixed 1
+start:
+  set band 0
+next:
+  mul h band 72
+  shr b band 2
+  mul b b 288
+  and at band 3
+  shl at at 2
+  add b b at
+  shl o band 2
+  lt band limit -> transform drain
+transform:
+  and row band 1
+  shl row row 2
+  lt band longEnd -> long short
+long:
+  set at block
+  eq mixed 0 -> window use_switch
+use_switch:
+  select.le at band 1 0 block
+window:
+  add row row at
+  mul w row 160
+  call imdct36_band hybrid[h,72] buf[b,276] out[o,2180] wins[w,160] tmp big ?
+  jump advance
+short:
+  add row row 2
+  mul w row 160
+  call imdct_short_band hybrid[h,72] buf[b,276] out[o,2180] wins[w,160] tmp big ?
+  jump advance
+drain:
+  set count 18
+  set clear 1
+  call imdct_drain buf[b,276] out[o,2180] big count clear ?
+advance:
+  add band band 1
+  lt band 32 -> next done
+done:
+  set active limit
+  return ok
+end
