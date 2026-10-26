@@ -6,6 +6,7 @@
 
 bool vive_pair(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
 bool vive_recover(uint64_t, uint64_t, uint64_t *);
+bool vive_deeper(uint64_t, uint64_t *, uint64_t *, uint64_t *);
 bool vsql_open(uint64_t, uint64_t *);
 bool vsql_prepare(uint64_t, uint64_t, uint64_t *);
 bool vsql_close(uint64_t);
@@ -34,6 +35,10 @@ int main(void) {
         printf("case recover 99 %u\n", mode);
         assert(vive_recover(99, mode, &value) && value == 99);
     }
+    puts("case deeper");
+    uint64_t older, newer, first;
+    assert(vive_deeper(59, &older, &newer, &first));
+    assert(older == 59 && newer == 60 && first == 59);
     uint64_t db, stmt, value;
     puts("case native-busy");
     assert(vsql_open(37, &db) && vsql_prepare(db, 0, &stmt));

@@ -31,11 +31,6 @@ bool vsql_prepare(uint64_t db, uint64_t mode, uint64_t *out) {
     return true;
 }
 
-bool vsql_parent(uint64_t s, uint64_t *db) {
-    *db = (uintptr_t)sqlite3_db_handle((sqlite3_stmt *)(uintptr_t)s);
-    return true;
-}
-
 bool vsql_row(uint64_t stmt, uint64_t *out) {
     sqlite3_stmt *s = (sqlite3_stmt *)(uintptr_t)stmt;
     int rc = sqlite3_step(s);
@@ -45,17 +40,12 @@ bool vsql_row(uint64_t stmt, uint64_t *out) {
     return true;
 }
 
-bool vsql_finish(uint64_t stmt, uint64_t *db) {
+bool vsql_finalize(uint64_t stmt) {
     sqlite3_stmt *s = (sqlite3_stmt *)(uintptr_t)stmt;
-    *db = (uintptr_t)sqlite3_db_handle(s);
+    uint64_t observed_db = (uintptr_t)sqlite3_db_handle(s);
     int rc = sqlite3_finalize(s);
-    observed("finalize", *db, stmt, rc);
+    observed("finalize", observed_db, stmt, rc);
     return rc == SQLITE_OK;
-}
-
-bool vsql_finalize(uint64_t s) {
-    uint64_t parent;
-    return vsql_finish(s, &parent);
 }
 
 bool vsql_close(uint64_t db) {

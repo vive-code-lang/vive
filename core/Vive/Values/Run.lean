@@ -260,7 +260,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let value ← match ← liveAt slots store with
       | .buffer _ cells | .reference (.buffer _ cells) => pure cells[i]?
       | .slice cells lo hi => pure (cells.toSubarray lo hi)[i]?
-      | .indexed _ cells => pure (cells[i]?.join)
+      | .indexed _ cells | .reference (.indexed _ cells) => pure (cells[i]?.join)
       | _ => throw "reference: expected element storage"
     let some v := value | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.reference v)), mem⟩

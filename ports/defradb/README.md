@@ -26,7 +26,7 @@ The older [copied limit](limit/native.vive) and [copied cursor](cursor/native.vi
 
 ## Run
 
-Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root.
+Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root. Use an empty Cargo target directory for each checkout when comparing builds. A shared target can retain Rust artifacts from another checkout even when Cargo picks up the new native archive.
 
 ```sh
 (cd core && lake build nativeRust)
@@ -42,6 +42,12 @@ When concurrent live documents claim the same unique value, pinned Rust assigns 
 python3 ports/defradb/tests/borrowed_query.py core
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query db
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
+```
+
+The pinned two-peer test creates two documents with the same unique value before replication starts. It checks both full scans and the indexed owner on each peer. Run it from the generated checkout with its CLI selected.
+
+```sh
+DEFRA_CONFORMANCE_BINARY="$PWD/target/super-dev/defra" cargo test --locked --profile super-dev -p conformance --test tla_conformance parity::parity_unique_twins_rust_rust -- --exact --ignored
 ```
 
 Add `--surface surface` with `--native-core` to link two checked Surface policies into the DB crate. The [array policy](surface/array_compatible.vive) decides scalar-array compatibility. The [read-stream policy](surface/doc_stream_action.vive) keeps an autocommit stream open after a row or pull error, closes it at EOF or explicit close, and chooses synchronous release on Drop. Rust owns the inner stream and read transaction, snapshots index-fetch counts, and destroys the inner stream before discarding the transaction.

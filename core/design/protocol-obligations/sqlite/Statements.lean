@@ -1,14 +1,14 @@
 import Std
 
-/-! The public SQLite operations as transitions. The only provider law used to
-identify the owner is that preparing a statement on a database makes that
-database its parent. Neither a runtime brand nor a retained close counter
-appears in the library's representation. -/
+/-! Model the library that retains the acquired connection in its checked
+aggregate. A provider's issuance relation is an explicit parameter. Recovering
+the original connection and counting outstanding statements do not depend on
+that relation being truthful. -/
 namespace Statements
 
 inductive State (Db Stmt : Type) where
   | database (db : Db)
-  | queries (top : Stmt) (outer : List Stmt)
+  | queries (db : Db) (top : Stmt) (outer : List Stmt)
   | closed
 
 inductive Event (Stmt : Type) where
@@ -17,82 +17,89 @@ inductive Event (Stmt : Type) where
   | other
   | close
 
-variable {Db Stmt : Type} (parent : Stmt → Db)
+variable {Db Stmt : Type} (issue : Db → Stmt → Prop)
 
 inductive Step : State Db Stmt → Event Stmt → State Db Stmt → Prop where
-  | first (issued : parent s = db) : Step (.database db) (.prepare s) (.queries s [])
-  | push (issued : parent s = parent top) (fresh : s ∉ top :: tail) :
-      Step (.queries top tail) (.prepare s) (.queries s (top :: tail))
+  | first (issued : issue db s) : Step (.database db) (.prepare s) (.queries db s [])
+  | push (issued : issue db s) (fresh : s ∉ top :: tail) :
+      Step (.queries db top tail) (.prepare s) (.queries db s (top :: tail))
   | keep : Step state .other state
-  | swap : Step (.queries s (t :: tail)) .other (.queries t (s :: tail))
-  | pop : Step (.queries s (t :: tail)) (.finalize s ok) (.queries t tail)
-  | finish : Step (.queries s []) (.finalize s ok) (.database (parent s))
+  | swap : Step (.queries db s (t :: tail)) .other (.queries db t (s :: tail))
+  | pop : Step (.queries db s (t :: tail)) (.finalize s ok) (.queries db t tail)
+  | finish : Step (.queries db s []) (.finalize s ok) (.database db)
   | close : Step (.database db) .close .closed
 
+inductive Trace : State Db Stmt → List (Event Stmt) → State Db Stmt → Prop where
+  | nil : Trace state [] state
+  | cons (head : Step issue a e b) (tail : Trace b rest c) : Trace a (e :: rest) c
+
 def live : State Db Stmt → List Stmt
-  | .queries top tail => top :: tail
+  | .queries _ top tail => top :: tail
   | _ => []
 
-def Owns (db : Db) : State Db Stmt → Prop
-  | .database held => held = db
-  | .queries top tail => ∀ s ∈ top :: tail, parent s = db
+def Retains (db : Db) : State Db Stmt → Prop
+  | .database held | .queries held .. => held = db
   | .closed => True
 
-theorem owns_step (h : Step parent before event after) (owns : Owns parent db before) :
-    Owns parent db after := by
-  cases h with
-  | first issued => simpa [Owns] using issued.trans owns
-  | push issued _ =>
-    intro item member
-    rcases List.mem_cons.mp member with same | older
-    · subst item
-      exact issued.trans (owns _ (List.mem_cons_self ..))
-    · exact owns _ older
-  | keep => exact owns
-  | swap =>
-    intro item member
-    exact owns _ (by simpa only [List.mem_cons, or_left_comm] using member)
-  | pop => exact fun item member => owns item (List.mem_cons_of_mem _ member)
-  | finish => exact owns _ (List.mem_cons_self ..)
-  | close => trivial
+theorem retained_step (h : Step issue before event after) (held : Retains db before) :
+    Retains db after := by
+  cases h <;> first | exact held | trivial
 
-variable [DecidableEq Stmt]
-
-def change (s : Stmt) : Event Stmt → Int
+def change [DecidableEq Stmt] (s : Stmt) : Event Stmt → Int
   | .prepare t => if t = s then 1 else 0
   | .finalize t _ => if t = s then -1 else 0
   | _ => 0
 
-theorem count_step (h : Step parent before event after) (s : Stmt) :
+theorem count_step [DecidableEq Stmt] (h : Step issue before event after) (s : Stmt) :
     ((live after).count s : Int) = ((live before).count s : Int) + change s event := by
   cases h <;> simp only [live, change, List.count_cons, List.count_nil, beq_iff_eq] <;>
     (repeat' split) <;> simp_all <;> omega
 
-inductive Trace : State Db Stmt → List (Event Stmt) → State Db Stmt → Prop where
-  | nil : Trace state [] state
-  | cons (head : Step parent a e b) (tail : Trace b rest c) : Trace a (e :: rest) c
-
-/-- Every finite client trace preserves the originating connection. Across any
-prefix the number of live occurrences of each statement is exactly the number
-prepared minus the number finalized, including finalize errors. -/
-theorem trace_custody (trace : Trace parent before events after) (owns : Owns parent db before) :
-    Owns parent db after ∧ ∀ s, ((live after).count s : Int) =
+/-- With any provider, the recovered connection is the acquired one. Each
+live occurrence represents a prepare that has not yet been finalized. -/
+theorem trace_custody [DecidableEq Stmt] (trace : Trace issue before events after)
+    (held : Retains db before) : Retains db after ∧ ∀ s, ((live after).count s : Int) =
       ((live before).count s : Int) + (events.map (change s)).sum := by
   induction trace with
-  | nil => exact ⟨owns, by simp⟩
+  | nil => exact ⟨held, by simp⟩
   | cons head _ ih =>
-    obtain ⟨last, counts⟩ := ih (owns_step parent head owns)
+    obtain ⟨last, counts⟩ := ih (retained_step issue head held)
     refine ⟨last, fun s => ?_⟩
-    rw [counts, count_step parent head]
+    rw [counts, count_step issue head]
     simp [Int.add_assoc]
 
-/-- A successful strict close at the end of a trace has discharged every
-issued statement, for that actual connection. -/
-theorem close_settled (trace : Trace parent (.database db) events before)
-    (closing : Step parent before .close after) :
+theorem close_settled [DecidableEq Stmt] (trace : Trace issue (.database db) events before)
+    (closing : Step issue before .close after) :
     before = .database db ∧ ∀ s, (events.map (change s)).sum = 0 := by
   cases closing
-  obtain ⟨owner, counts⟩ := trace_custody parent trace (db := db) rfl
-  exact ⟨by rw [show _ = db from owner], fun s => by simpa [live] using (counts s).symm⟩
+  obtain ⟨held, counts⟩ := trace_custody issue trace (db := db) rfl
+  exact ⟨by rw [show _ = db from held], fun s => by simpa [live] using (counts s).symm⟩
+
+variable (parent : Stmt → Db)
+
+/-- Correct attribution of each statement additionally needs prepare to use
+its supplied database. The client never asks a statement to restore its parent. -/
+theorem trace_origins (sound : ∀ {d s}, issue d s → parent s = d)
+    (trace : Trace issue before events after) (held : Retains db before)
+    (owned : ∀ s ∈ live before, parent s = db) : ∀ s ∈ live after, parent s = db := by
+  induction trace with
+  | nil => exact owned
+  | cons head _ ih =>
+    apply ih (retained_step issue head held)
+    cases head with
+    | first issued => simpa [live] using (sound issued).trans held
+    | push issued _ =>
+      intro item member
+      rcases List.mem_cons.mp member with same | older
+      · subst item
+        exact (sound issued).trans held
+      · exact owned _ older
+    | keep => exact owned
+    | swap =>
+      intro item member
+      exact owned _ (by simpa only [live, List.mem_cons, or_left_comm] using member)
+    | pop => exact fun item member => owned item (List.mem_cons_of_mem _ member)
+    | finish => simp [live]
+    | close => simp [live]
 
 end Statements

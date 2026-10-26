@@ -157,10 +157,11 @@ open:
   call btree_entry<owner,OrderedPending> tree key occupied old vacant -> replace missing
 replace:
   ref.local occ occupied
-  ref.field resident occ key
+  call btree_occupied_key<owner,OrderedPending> occ resident else no_occupied_key
   ref.load observed resident 0 -> occupied_close occupied_close
 occupied_close:
   drop resident
+no_occupied_key:
   drop occ
   add h observed 1
 restore:
@@ -169,10 +170,11 @@ restore:
   jump finish
 missing:
   ref.local vac vacant
-  ref.field resident vac key
+  call btree_vacant_key<owner,OrderedPending> vac resident else no_vacant_key
   ref.load observed resident 0 -> vac_read vac_read
 vac_read:
   drop resident
+no_vacant_key:
   drop vac
   add h observed 1
   eq mode 1 -> cancel insert
@@ -194,6 +196,77 @@ held_pair:
   pack pair key value
   call settle_pair pair h else clear
 clear:
+  call empty_tree tree h else refused
+refused:
+  return err
+end
+
+private proc observe_pending in pending:ref<OrderedPending> h:word ok = err =
+  locals words:ref<owner> id:word check:word
+  ref.field words pending data
+  ref.load id words 0 else close
+  ref.load check words 1 else close
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+close:
+  drop words
+  return ok
+end
+
+# Release the equal incoming query before reading either returned field.
+# Query the map again with the borrowed resident key while its pair is live.
+proc lookup_custody in n:word target:word result?:word ok n target result err n target
+  locals tree:BTreeMap<owner,OrderedPending> key:owner value:OrderedPending pair:KeyValue<owner,OrderedPending> query:owner view:ref<BTreeMap<owner,OrderedPending>> needle:ref<owner> binding:ref<KeyValue<owner,OrderedPending>> stored:ref<owner> payload:ref<OrderedPending> again:ref<OrderedPending> i:word rank:word id:word h:word
+  call btree_init<owner,OrderedPending> tree n else refused
+  set h 7
+  set i 0
+fill:
+  lt i n else lookup
+  add rank i i
+  add id i 10
+  call make_pending rank id key value else bad_tree
+  call btree_try_insert<owner,OrderedPending> tree key value else bad_pair
+  add i i 1
+  jump fill
+lookup:
+  owner.from query target else bad_tree
+  ref.local view tree
+  ref.local needle query
+  call btree_get_key_value<owner,OrderedPending> view needle binding else missing
+  drop needle
+  drop query
+  ref.field stored binding key
+  ref.field payload binding value
+  ref.load rank stored 0 else close_binding
+  mul h h 33
+  add h h rank
+  call observe_pending payload h -> repeat repeat
+repeat:
+  call btree_get<owner,OrderedPending> view stored again else close_binding
+  call observe_pending again h -> close_again close_again
+close_again:
+  drop again
+close_binding:
+  drop payload
+  drop stored
+  drop binding
+  jump close
+missing:
+  drop needle
+  drop query
+  mul h h 33
+  add h h 31
+close:
+  drop view
+  call empty_tree tree h else refused
+  set result h
+  return ok
+bad_pair:
+  pack pair key value
+  call settle_pair pair h else bad_tree
+bad_tree:
   call empty_tree tree h else refused
 refused:
   return err

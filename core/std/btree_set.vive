@@ -157,3 +157,16 @@ retained:
   pack cur inner
   return err
 end
+
+proc btree_set_get<K:key> in set:ref<BTreeSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
+  locals map:ref<BTreeMap<K,word>> pair:ref<KeyValue<K,word>>
+  ref.field map set map
+  call btree_get_key_value<K,word> map query pair else missing
+  ref.field key pair key
+  drop pair
+  drop map
+  return ok
+missing:
+  drop map
+  return err
+end

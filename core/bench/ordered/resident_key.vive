@@ -34,7 +34,7 @@ seek:
 next:
   call btree_cursor_next<PathKey,word> cur visit v else close
   ref.local view visit
-  ref.field resident view key
+  call btree_visit_key<PathKey,word> view resident else bad_projection
   ref.field group resident group
   ref.word x group
   drop group
@@ -65,6 +65,8 @@ close:
   drop tree
   set result h
   return ok
+bad_projection:
+  fault
 invalid_open:
   fault
 invalid_load:
