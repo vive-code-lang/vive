@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "scalar-source-pilot-1",
+  "status": "development-source-probe-not-held-out",
+  "treatments": ["surface", "handwritten-core"],
+  "tokenizers": ["o200k_base", "cl100k_base"],
+  "source_accounting": "Entire UTF-8 source, including declarations, checks, helpers and formatting; no generated Core as the authored baseline",
+  "execution": "Public Core callable admission, reference execution and actual native output at -O0 and -O2",
+  "failure_contract": "Out-of-domain input or checked arithmetic failure refuses and leaves the native result untouched; no recoverable resource outcome is implied",
+  "whole_agent_cost": "unmeasured",
+  "tasks": [
+    {"id": "triangle", "arity": 1, "contract": "Count 0..20 to Total 0..210; sum integers 1 through n with an increasing loop; zero returns zero"},
+    {"id": "difference", "arity": 2, "contract": "Two Tiny 0..10 inputs to Tiny; return a-b, refusing on underflow"},
+    {"id": "clamp", "arity": 1, "contract": "Wide 0..4294967295 to Tiny 0..10; return min(n,10)"},
+    {"id": "implication", "arity": 2, "contract": "Two Bool inputs to Bool; return logical implication a implies b; word inputs outside 0..1 refuse"},
+    {"id": "tariff", "arity": 1, "contract": "Count 0..20 to Cost 0..200; first five units cost two each, subsequent units cost three; preserve checked intermediate operations"},
+    {"id": "compose", "arity": 1, "contract": "Tiny 0..10 to Tiny; call the same checked increment helper twice, preserving intermediate failures"}
+  ]
+}
