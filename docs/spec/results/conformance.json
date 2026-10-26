@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "76bba373fccff2d978d00d0eb4cefb8af999741c",
-  "reviewed_core_revision": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
+  "git_base": "150e200db8bf13c7bdd77926f33f09a18281e2bc",
+  "reviewed_core_revision": "051e391b4098a276e6cff090e777c8c8b8c4e9ea",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -32,7 +32,9 @@
     "core/examples/resource/read-cursors.vive",
     "core/bench/value-syntax/propagate.vive",
     "core/bench/foreign/writebacks.vive",
-    "core/bench/optimizer/value-ranges/interleave.vive"
+    "core/bench/optimizer/value-ranges/interleave.vive",
+    "core/spec/examples/nominal-phases.vive",
+    "core/spec/examples/nominal-phases-mismatch.vive"
   ],
   "fixtures": [
     {
@@ -196,6 +198,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "nominal-phases",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "nominal-phases-mismatch",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
