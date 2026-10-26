@@ -12,6 +12,7 @@ import sys
 PORT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PORT))
 from recode.av.check import CASES, make_input
+from pipe_test import pipe_output
 from remux.check import dump_bytes, good, probe, same
 from recode.av.duration import info as segment_info
 
@@ -24,7 +25,7 @@ def run_probe(app, path, via_pipe=False, all_tracks=False):
     result = good([app, *options, "-" if via_pipe else path], data=path.read_bytes() if via_pipe else None)
     rows = [line.split() for line in result.stdout.decode().splitlines()]
     return {name: [list(map(int, row[1:])) for row in rows if row[0] == name]
-            for name in ("header", "selected", "track", "packet", "delay", "skip")}
+            for name in ("header", "selected", "track", "packet", "delay", "skip", "trim")}
 
 
 def compare(app, ffmpeg, path, decode=True):
@@ -46,6 +47,8 @@ def compare(app, ffmpeg, path, decode=True):
         fields = ("width", "height") if kind == 1 else ("sample_rate", "channels")
         same("track parameters", [a,b], [int(stream[k]) for k in fields])
         same("private codec bytes", src[extra:extra+size], dump_bytes(stream.get("extradata","")))
+        if codec in (5,6):
+            same("native FFV1/AAC private region", (raw_at,raw_size), (extra,size))
     packet_flags = json.loads(good([ffmpeg.with_name("ffprobe"), "-v", "error", "-fflags", "+noparse+nofillin",
                                     "-show_entries", "packet=stream_index,pts,duration,flags,pos", "-of", "json", path]).stdout)["packets"]
     same("physical/demux packet count",len(packet_flags),len(ref["packets"]))
@@ -86,7 +89,7 @@ def compare(app, ffmpeg, path, decode=True):
         decode_args = ["-threads:v", "1", "-map", "0:v:0", "-fps_mode", "passthrough",
                        "-pix_fmt", "yuv420p", "-c:v", "rawvideo", "-threads:v", "1", "-f", "rawvideo", "-"]
         baseline = good([ffmpeg, "-v", "error", "-i", path, *decode_args]).stdout
-        observed = good([ffmpeg, "-v", "error", "-f", "m4v", "-i", "-", *decode_args], data=elementary).stdout
+        observed = pipe_output([ffmpeg, "-v", "error", "-f", "m4v", "-i", "-", *decode_args], elementary)
         same("decoded raw MPEG4 access units in display order", observed, baseline)
         pcm = good([ffmpeg, "-v", "error", "-i", path, "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "s16le", "-"]).stdout
         same("decoded signed little-endian PCM", b"".join(payloads[audio]), pcm)

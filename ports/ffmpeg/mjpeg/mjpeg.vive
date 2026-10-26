@@ -137,7 +137,9 @@ finished:
   eq profile 195 -> color_mode done
 color_mode:
   owner.load at state 3 ?
-  le 8 at -> packed done
+  lt at 8 -> done packed_kind
+packed_kind:
+  le at 11 -> packed done
 packed:
   call jpeg_lossless_color state coeff dst mx my ?
 done:

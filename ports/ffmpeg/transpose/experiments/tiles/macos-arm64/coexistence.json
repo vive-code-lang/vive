@@ -1,0 +1,404 @@
+{
+  "method": "Intersection of each logged external child wall interval with the measured cohort, then union of the clipped intervals. This establishes contemporaneous child lifetimes only; per-core activity, effect sizes, and allocation of time per benchmark child were not sampled.",
+  "original_child_recorder": ".research-cache/native-source-perf-next/direct-vector-benchmark/full-processes.jsonl",
+  "unavailability": "CPU affinity, core-specific dispatch and causally attributable timing differences are not measured.",
+  "original_spot_observations": [
+    {
+      "utc": "2026-10-26T21:51:30Z",
+      "observation": "An unrelated direct-vector CPU campaign was visible before this cohort. Reported executable tail native-source-perf-next/direct-vector-benchmark/direct/ordered_edits, parent PID 93213."
+    },
+    {
+      "utc": "2026-10-26T21:51:42Z",
+      "observation": "The coordinator observed the same campaign still cycling during the six-arm timed interval."
+    }
+  ],
+  "residual_overlap": {
+    "input_time_zone": "UTC",
+    "start_utc": "2026-10-26T21:51:38.210654+00:00",
+    "finish_utc": "2026-10-26T21:52:00.668198+00:00",
+    "overlapping_children": 36,
+    "overlap_union_seconds": 22.44941,
+    "cohort_seconds": 22.457544,
+    "coverage_fraction": 0.999637805451923,
+    "children": [
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 7493,
+        "start_utc": "2026-10-26T21:51:38.001701+00:00",
+        "end_utc": "2026-10-26T21:51:38.839258+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 7711,
+        "start_utc": "2026-10-26T21:51:38.839400+00:00",
+        "end_utc": "2026-10-26T21:51:39.518590+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 7897,
+        "start_utc": "2026-10-26T21:51:39.518729+00:00",
+        "end_utc": "2026-10-26T21:51:40.138576+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 8046,
+        "start_utc": "2026-10-26T21:51:40.138735+00:00",
+        "end_utc": "2026-10-26T21:51:40.776100+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 8228,
+        "start_utc": "2026-10-26T21:51:40.776227+00:00",
+        "end_utc": "2026-10-26T21:51:41.478566+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 8446,
+        "start_utc": "2026-10-26T21:51:41.478693+00:00",
+        "end_utc": "2026-10-26T21:51:42.118414+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 8643,
+        "start_utc": "2026-10-26T21:51:42.118583+00:00",
+        "end_utc": "2026-10-26T21:51:42.769265+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 8947,
+        "start_utc": "2026-10-26T21:51:42.769408+00:00",
+        "end_utc": "2026-10-26T21:51:43.431258+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 9151,
+        "start_utc": "2026-10-26T21:51:43.431385+00:00",
+        "end_utc": "2026-10-26T21:51:44.041737+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 9265,
+        "start_utc": "2026-10-26T21:51:44.044754+00:00",
+        "end_utc": "2026-10-26T21:51:44.644999+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 9367,
+        "start_utc": "2026-10-26T21:51:44.645178+00:00",
+        "end_utc": "2026-10-26T21:51:45.341116+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 9592,
+        "start_utc": "2026-10-26T21:51:45.341315+00:00",
+        "end_utc": "2026-10-26T21:51:46.040190+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 9790,
+        "start_utc": "2026-10-26T21:51:46.040305+00:00",
+        "end_utc": "2026-10-26T21:51:46.645828+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 9942,
+        "start_utc": "2026-10-26T21:51:46.645961+00:00",
+        "end_utc": "2026-10-26T21:51:47.271988+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 10117,
+        "start_utc": "2026-10-26T21:51:47.272101+00:00",
+        "end_utc": "2026-10-26T21:51:47.859518+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 10268,
+        "start_utc": "2026-10-26T21:51:47.859705+00:00",
+        "end_utc": "2026-10-26T21:51:48.460572+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 10440,
+        "start_utc": "2026-10-26T21:51:48.460679+00:00",
+        "end_utc": "2026-10-26T21:51:49.064810+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 10639,
+        "start_utc": "2026-10-26T21:51:49.064916+00:00",
+        "end_utc": "2026-10-26T21:51:49.631133+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 10815,
+        "start_utc": "2026-10-26T21:51:49.631553+00:00",
+        "end_utc": "2026-10-26T21:51:50.197795+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 11057,
+        "start_utc": "2026-10-26T21:51:50.197908+00:00",
+        "end_utc": "2026-10-26T21:51:50.803252+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 11176,
+        "start_utc": "2026-10-26T21:51:50.803362+00:00",
+        "end_utc": "2026-10-26T21:51:51.401460+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 11324,
+        "start_utc": "2026-10-26T21:51:51.401592+00:00",
+        "end_utc": "2026-10-26T21:51:52.014022+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 11776,
+        "start_utc": "2026-10-26T21:51:52.014140+00:00",
+        "end_utc": "2026-10-26T21:51:52.743723+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 11934,
+        "start_utc": "2026-10-26T21:51:52.743882+00:00",
+        "end_utc": "2026-10-26T21:51:53.477264+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 12092,
+        "start_utc": "2026-10-26T21:51:53.477411+00:00",
+        "end_utc": "2026-10-26T21:51:54.095170+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 12344,
+        "start_utc": "2026-10-26T21:51:54.095283+00:00",
+        "end_utc": "2026-10-26T21:51:54.682550+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 12565,
+        "start_utc": "2026-10-26T21:51:54.682936+00:00",
+        "end_utc": "2026-10-26T21:51:55.266444+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 12792,
+        "start_utc": "2026-10-26T21:51:55.266602+00:00",
+        "end_utc": "2026-10-26T21:51:55.867171+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 12934,
+        "start_utc": "2026-10-26T21:51:55.867280+00:00",
+        "end_utc": "2026-10-26T21:51:56.513707+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 13212,
+        "start_utc": "2026-10-26T21:51:56.513836+00:00",
+        "end_utc": "2026-10-26T21:51:57.174533+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 13506,
+        "start_utc": "2026-10-26T21:51:57.174645+00:00",
+        "end_utc": "2026-10-26T21:51:57.893067+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 13723,
+        "start_utc": "2026-10-26T21:51:57.893218+00:00",
+        "end_utc": "2026-10-26T21:51:58.675129+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 14078,
+        "start_utc": "2026-10-26T21:51:58.675251+00:00",
+        "end_utc": "2026-10-26T21:51:59.383859+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "direct",
+        "repeats": 128,
+        "pid": 14478,
+        "start_utc": "2026-10-26T21:51:59.383998+00:00",
+        "end_utc": "2026-10-26T21:52:00.044668+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "rust",
+        "repeats": 128,
+        "pid": 14713,
+        "start_utc": "2026-10-26T21:52:00.044781+00:00",
+        "end_utc": "2026-10-26T21:52:00.656618+00:00"
+      },
+      {
+        "case": "ordered_edits",
+        "n": 65536,
+        "mode": 0,
+        "app": "parent",
+        "repeats": 128,
+        "pid": 14939,
+        "start_utc": "2026-10-26T21:52:00.656732+00:00",
+        "end_utc": "2026-10-26T21:52:01.258669+00:00"
+      }
+    ]
+  },
+  "residual_quiet": {
+    "source": ".research-cache/native-source-perf-next/direct-vector-benchmark/full-processes.jsonl",
+    "recorded_external_children": 576,
+    "cohort_start_utc": "2026-10-26T21:59:51.305278+00:00",
+    "cohort_finish_utc": "2026-10-26T22:00:14.078131+00:00",
+    "overlapping_external_children": 0,
+    "latest_external_end": "2026-10-26T21:54:54.948048+00:00",
+    "host_scope": "No intervals from this direct-vector recorder overlap this run. Other unmonitored software and scheduling remain possible on the shared unpinned host."
+  },
+  "maintained": {
+    "source": ".research-cache/native-source-perf-next/direct-vector-benchmark/full-processes.jsonl",
+    "recorded_external_children": 576,
+    "cohort_start_utc": "2026-10-26T22:00:15.723877+00:00",
+    "cohort_finish_utc": "2026-10-26T22:00:36.666225+00:00",
+    "overlapping_external_children": 0,
+    "latest_external_end": "2026-10-26T21:54:54.948048+00:00",
+    "host_scope": "No intervals from this direct-vector recorder overlap this run. Other unmonitored software and scheduling remain possible on the shared unpinned host."
+  }
+}

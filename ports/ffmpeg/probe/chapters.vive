@@ -1,0 +1,381 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Matroska and RIFF chapter conventions follow FFmpeg libavformat's chapter
+# readers and demux.c end-time inference. See ../upstream/licenses/COPYING.LGPLv2.1.
+import matroska.vive
+import ../avutil/time/time.vive
+import ../wav_container.vive
+
+# Find the next indexed section at or beyond the cursor. Validate both the
+# segment-relative seek position and the actual element ID there. No packet
+# body is scanned while discovering header metadata.
+private proc probe_indexed_section in src:bytes base:word limit:word media:word cursor:word wanted:word body?:word stop?:word ok = body stop err =
+  locals heads:word item:word end:word after:word a:word b:word zero:word field:word id:word position:word room:word best:word saved:word bound:word open:word tag:word
+  set heads base
+  set zero 0
+  set best limit
+  set saved 0
+  set bound 0
+  set id 0
+  set position 0
+  set open 0
+  set tag 0x114d9b74
+next_head:
+  call probe_mkv_child src heads media tag after item end ?
+  eq item 0 -> done entries
+entries:
+  set heads after
+  drop after
+  set field 0x4dbb
+next_item:
+  call probe_mkv_child src item end field after a b ?
+  eq a 0 -> finished read_id
+read_id:
+  set item after
+  drop after
+  set field 0x53ab
+  call ebml_field src a b field zero id ?
+  eq id wanted -> read_position skip
+read_position:
+  set field 0x53ac
+  set zero 0xffffffffffffffff
+  call ebml_field src a b field zero position ?
+  set zero 0
+  sub room limit base
+  lt position room -> in_segment skip
+in_segment:
+  add position position base
+  le media position -> later skip
+later:
+  le cursor position -> nearer skip
+nearer:
+  lt position best -> validate skip
+validate:
+  set field 0
+  set room 0
+  set zero 0
+  call ebml_element src position limit field room zero open else skip
+  eq field wanted -> check_open skip
+check_open:
+  eq open 0 -> use skip
+use:
+  set best position
+  set saved room
+  set bound zero
+skip:
+  set zero 0
+  set field 0x4dbb
+  drop a
+  drop b
+  jump next_item
+finished:
+  drop after
+  drop a
+  drop b
+  drop item
+  drop end
+  jump next_head
+done:
+  set body saved
+  set stop bound
+  return ok
+end
+
+# Matroska takes ordinary metadata before the first Cluster. A file may also
+# name a later section in SeekHead. A pipe cannot seek to that section.
+proc probe_segment_section in src:bytes cursor:word media:word seekable:word wanted:word next?:word body?:word end?:word ok = next body end err =
+  locals n:word tag:word base:word limit:word at:word open:word
+  bytes.len n src
+  set at 0
+  set tag 0
+  set base 0
+  set limit 0
+  set open 0
+  call ebml_element src at n tag base limit open ?
+  eq tag 0x1a45dfa3 ?
+  set at limit
+  call ebml_element src at n tag base limit open ?
+  eq tag 0x18538067 ?
+  le base media ?
+  le media limit ?
+  select.eq cursor cursor 0 base cursor
+  lt cursor media -> header seek
+header:
+  call probe_mkv_child src cursor media wanted next body end ?
+  eq body 0 -> exhausted done
+exhausted:
+  drop next
+  drop body
+  drop end
+seek:
+  eq seekable 0 -> missing indexed
+indexed:
+  call probe_indexed_section src base limit media cursor wanted body end ?
+  set next end
+  return ok
+missing:
+  set next limit
+  set body 0
+  set end 0
+done:
+  return ok
+end
+
+# Resolve one ChapterAtom. Return a zero UID for an unusable or out-of-order
+# atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
+proc probe_chapter_atom in src:bytes at:word limit:word previous:word id?:word start?:word stop?:word high?:word titleAt?:word titleSize?:word ok = id start stop high titleAt titleSize err =
+  locals tag:word zero:word none:word uid:word first:word last:word a:word b:word cursor:word next:word name:word length:word signedFirst:word signedLast:word text:word
+  set zero 0
+  set none 0x8000000000000000
+  set tag 0x73c4
+  set uid 0
+  call ebml_field src at limit tag zero uid ?
+  set tag 0x91
+  set first 0
+  call ebml_field src at limit tag none first ?
+  set tag 0x92
+  set last 0
+  call ebml_field src at limit tag none last ?
+  set name 0
+  set length 0
+  eq uid 0 -> skip present
+present:
+  eq first none -> skip order
+order:
+  eq previous 0 -> accepted increasing
+increasing:
+  le first previous -> skip accepted
+accepted:
+  set previous first
+  eq last none -> display valid_end
+valid_end:
+  xor signedFirst first 0x8000000000000000
+  xor signedLast last 0x8000000000000000
+  lt signedLast signedFirst -> skip display
+display:
+  set tag 0x80
+  set cursor at
+next_display:
+  call probe_mkv_child src cursor limit tag next a b ?
+  eq a 0 -> publish title
+title:
+  set text 0x85
+  call probe_mkv_text src a b text titleAt titleSize ?
+  set name titleAt
+  set length titleSize
+  drop titleAt
+  drop titleSize
+  set cursor next
+  drop next
+  drop a
+  drop b
+  jump next_display
+skip:
+  set uid 0
+publish:
+  set id uid
+  set start first
+  set stop last
+  set high previous
+  set titleAt name
+  set titleSize length
+  return ok
+end
+
+# An absent end is the earlier positive next start or the end of the entire
+# presentation. Without either bound, use the chapter's own starting time.
+proc probe_chapter_end in start:word next:word formatStart:word duration:word rate:word out?:word ok = out err =
+  locals end:word sign:word orderedStart:word orderedNext:word orderedEnd:word base:word limit:word nearest:word us:word divisor:word
+  set sign 0x8000000000000000
+  xor orderedStart start sign
+  set end 0x7fffffffffffffff
+  lt 0 duration -> maybe_duration following
+maybe_duration:
+  lt duration sign -> base_time following
+base_time:
+  sub limit 0x7fffffffffffffff duration
+  xor limit limit sign
+  xor base formatStart sign
+  lt base limit -> addition following
+addition:
+  select.eq formatStart formatStart sign 0 formatStart
+  add us duration formatStart
+  eq us 0 -> following scaled
+scaled:
+  set nearest 5
+  set divisor 1000000
+  call av_rescale_rnd us rate divisor nearest out ?
+  set end out
+  drop out
+following:
+  eq next sign -> range candidate
+candidate:
+  xor orderedNext next sign
+  lt orderedStart orderedNext -> bounded range
+bounded:
+  xor orderedEnd end sign
+  lt orderedNext orderedEnd -> choose range
+choose:
+  set end next
+range:
+  eq end 0x7fffffffffffffff -> fallback ordered
+ordered:
+  xor orderedEnd end sign
+  lt orderedEnd orderedStart -> fallback done
+fallback:
+  set end start
+done:
+  set out end
+  return ok
+end
+
+# Return the next cue record array or associated-data LIST the stock WAVE
+# reader actually sees. Pipes stop at data. Files may have cue points after
+# the payload. RF64 uses the wire extent from the checked outer WAVE parser.
+proc probe_wave_chapter_section in src:bytes cursor:word dataAt:word dataSize:word pipe:word seen:word next?:word fmt?:word action?:word start?:word stop?:word ok = next fmt action start stop err =
+  locals n:word zero:word kind:word bound:word room:word id:word pos:word size:word end:word pad:word count:word max:word rem:word
+  bytes.len n src
+  set zero 0
+  call wav_container_start src zero kind bound ?
+scan:
+  le cursor n ?
+  sub room n cursor
+  lt room 8 -> finish header
+header:
+  bytes.read id src cursor u32le ?
+  add pos cursor 4
+  eq kind 3 -> big little
+big:
+  bytes.read size src pos u32be ?
+  jump extent
+little:
+  bytes.read size src pos u32le ?
+extent:
+  add pos cursor 8
+  eq pos dataAt -> data known
+data:
+  eq pipe 1 -> finish payload
+payload:
+  set size dataSize
+known:
+  sub room n pos
+  le size room -> finite finish
+finite:
+  add end pos size
+  call wav_chunk_pad kind zero id size pad ?
+  add cursor end pad
+  select.lt cursor n cursor n cursor
+  drop pad
+  eq id 0x20746d66 -> format is_cue
+format:
+  set seen 1
+  jump scan
+is_cue:
+  eq id 0x20657563 -> cue is_list
+cue:
+  eq seen 0 -> scan cue_count
+cue_count:
+  lt size 4 -> scan cue_table
+cue_table:
+  bytes.read count src pos u32le ?
+  sub room size 4
+  divmod max rem room 24 ?
+  le count max -> points scan
+points:
+  add start pos 4
+  mul room count 24
+  add stop start room
+  set action 1
+  jump publish
+is_list:
+  eq id 0x5453494c -> list lower_list
+lower_list:
+  eq id 0x7473696c -> list scan
+list:
+  lt size 4 -> scan list_name
+list_name:
+  bytes.read id src pos u32le ?
+  eq id 0x6c746461 -> labels scan
+labels:
+  add start pos 4
+  set stop end
+  set action 2
+publish:
+  set next cursor
+  set fmt seen
+  return ok
+finish:
+  set next n
+  set fmt seen
+  set action 0
+  set start 0
+  set stop 0
+  return ok
+end
+
+proc probe_wave_cue in point:bytes id?:word stamp?:word ok = id stamp err =
+  locals uid:word sample:word
+  bytes.read uid point 0 u32le ?
+  bytes.read sample point 20 u32le ?
+  set id uid
+  set stamp sample
+  return ok
+end
+
+# FFmpeg consumes consecutive labl chunks and publishes up to 511 bytes of
+# text for the matching previously encountered cue ID.
+proc probe_wave_label in src:bytes cursor:word limit:word next?:word id?:word text?:word length?:word ok = next id text length err =
+  locals room:word kind:word at:word size:word end:word uid:word pos:word c:word count:word pad:word
+  le cursor limit ?
+  sub room limit cursor
+  lt room 8 -> done header
+header:
+  bytes.read kind src cursor u32le ?
+  eq kind 0x6c62616c -> body done
+body:
+  add at cursor 4
+  bytes.read size src at u32le ?
+  add at cursor 8
+  lt size 5 -> done bounded
+bounded:
+  bytes.len end src
+  sub room end at
+  lt room 4 -> done bounded_id
+bounded_id:
+  bytes.read uid src at u32le ?
+  add at at 4
+  sub room end at
+  sub size size 4
+  select.lt size 0x7fffffff size 0 size
+  select.lt size room size room size
+  add end at size
+  set pos at
+search:
+  eq pos end -> found byte
+byte:
+  bytes.load c src pos ?
+  eq c 0 -> terminated advance
+advance:
+  add pos pos 1
+  jump search
+terminated:
+  add cursor pos 1
+  jump align
+found:
+  set cursor pos
+align:
+  and pad cursor 1
+  add cursor cursor pad
+  sub count pos at
+  select.lt count count 511 count 511
+  set next cursor
+  set id uid
+  set text at
+  set length count
+  return ok
+done:
+  set next limit
+  set id 0
+  set text 0
+  set length 0
+  return ok
+end

@@ -43,16 +43,17 @@ end
 # RFC 9043 section 4.3. Check the whole configuration record's IEEE CRC
 # before lending it to the codec. Versions 0 and 1 carry no private header.
 proc mkv_ffv1_private in src:bytes at:word size:word ok = err =
-  locals end:word crc:word octet:word bits:word top:word
+  locals pos:word end:word crc:word octet:word bits:word top:word
   eq size 0 -> done present
 present:
   lt 4 size ?
+  set pos at
   add end at size
   set crc 0
 next:
-  eq at end -> residue byte
+  eq pos end -> residue byte
 byte:
-  bytes.load octet src at ?
+  bytes.load octet src pos ?
   shl octet octet 24
   xor crc crc octet
   set bits 8
@@ -67,7 +68,7 @@ advance:
   sub bits bits 1
   eq bits 0 -> position bit
 position:
-  add at at 1
+  add pos pos 1
   jump next
 residue:
   eq crc 0 ?

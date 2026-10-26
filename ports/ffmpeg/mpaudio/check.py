@@ -30,20 +30,38 @@ def link_flags(build):
     return sum((entries["EXTRALIBS-" + lib] for lib in ("avformat", "avcodec", "avutil")), [])
 
 
-def decoder_object(build, temp, name):
+def decoder_object(build, temp, name, mode):
     target = f"libavcodec/mpegaudiodec_{name}.o"
     source = "src/" + target[:-2] + ".c"
     dry = run("make", "-sn", "-W", source, "V=1", target, cwd=build, capture_output=True, text=True)
     command = shlex.split(next(line for line in dry.stdout.splitlines() if line.rstrip().endswith(source)))
-    obj = temp / ("sanitize-" + Path(target).name)
+    obj = temp / (mode + "-" + Path(target).name)
     for flag, path in [("-MF", obj.with_suffix(".d")), ("-MT", obj), ("-o", obj)]:
         command[command.index(flag) + 1] = str(path)
-    run(*command, *SAN, cwd=build)
+    flags = SAN if mode == "sanitize" else []
+    run(command[0], "-I"+str(temp/"include"), *command[1:], *flags, cwd=build)
     return obj
+
+
+def observe_admission(root, temp):
+    # The production adapter has two explicit native return paths. Trace only
+    # these branches in test-only decoder objects. The release still uses its
+    # original compiled objects and is compared separately on every AVFrame.
+    header = (root/"link/include/vive_mpaudio_adapter.h").read_text()
+    branches = [("bits > (unsigned)(s->gb.size_in_bits - pos))", "-1"),
+                ("pos > s->gb.size_in_bits - width)", "book")]
+    for condition, book in branches:
+        branch = condition + "\n        return 0;"
+        assert header.count(branch)==1
+        header=header.replace(branch, condition+" {\n        mpa_probe_fallback("+book+");\n        return 0;\n    }")
+    directory=temp/"include"
+    directory.mkdir(exist_ok=True)
+    (directory/"vive_mpaudio_adapter.h").write_text("void mpa_probe_fallback(int);\n"+header)
 
 
 def clients(root, cc, temp, sanitize):
     result = {}
+    observe_admission(root, temp)
     for mode in ["stock", "vive", "probe"] + (["sanitize"] if sanitize else []):
         build = root / ("stock" if mode == "stock" else "vive")
         probe = mode in ("probe", "sanitize")
@@ -60,8 +78,8 @@ def clients(root, cc, temp, sanitize):
                 run(cc, "-std=c11", "-O2", *flags, "-I", ROOT / "core/runtime", "-c",
                     f"-Dvive_{name}=real_vive_{name}", root / "link" / (name + ".c"), "-o", dest)
                 obj.append(dest)
-        if mode == "sanitize":
-            obj += [decoder_object(build, temp, name) for name in ("fixed", "float")]
+        if probe:
+            obj += [decoder_object(build, temp, name, mode) for name in ("fixed", "float")]
         run(cc, "-std=c11", "-O2", *flags, "-I", build, "-I", (build/"src").resolve(),
             f"-DVIVE_PROBE={int(probe)}", HERE/"registered_api.c", *obj, *libs,
             "-L" + str(root/"link"), *extra, "-o", out)
@@ -103,15 +121,37 @@ def stats(stderr):
     return calls, reorder, alias, sides
 
 
+def entropy(stderr):
+    books, native, scales = {}, {}, Counter()
+    native_scales = 0
+    for line in stderr.splitlines():
+        w = line.split()
+        if w[:1] == ["BOOK"]:
+            book, entered, skipped = map(int, w[1:])
+            if entered: books[book] = entered
+            if skipped: native[book] = skipped
+        elif w[:1] == ["NATIVE_SCALE"]:
+            native_scales = int(w[1])
+        elif w[:1] == ["SCALE"]:
+            lsf, block, mixed, scfsi, intensity, consumed = map(int, w[1:])
+            scales["lsf" if lsf else "mpeg1"] += 1
+            if block==2: scales["mixed" if mixed else "pure_short"] += 1
+            if scfsi and block!=2 and not lsf: scales["scfsi_long"] += 1
+            if intensity: scales["intensity_right"] += 1
+            scales["bits"] += consumed
+    return {"book_calls":books,"native_near_physical_end":native,
+            "scalefactors":dict(scales),"native_scalefactors":native_scales}
+
+
 def corpus(samples):
     return ([samples/(row[0] + ".mp3") for row in CASES] +
             [samples/"mp3-conformance"/(name + ".bit") for name in FATE] +
             [samples/"mpegaudio/extra_overread.mp3"])
 
 
-def positives(root, executables, samples, temp):
+def positives(root, executables, samples, temp, inputs=None):
     report = []
-    for sample in corpus(samples):
+    for sample in corpus(samples) if inputs is None else inputs:
         row = {"input": str(sample.relative_to(samples)), "decoders": {}}
         for codec, fmts in (("mp3", ("s16", "s16p")), ("mp3float", ("flt", "fltp"))):
             wire = cli(root, "stock", sample, codec)
@@ -128,8 +168,12 @@ def positives(root, executables, samples, temp):
                     assert tested[:3] == stock[:3], (sample, codec, fmt, mode, tested[0], tested[3][-1500:])
                     tested_modes[mode] = tested[3]
                 calls, reorder, alias, sides = stats(tested_modes["probe"])
+                code = entropy(tested_modes["probe"])
                 if "sanitize" in tested_modes:
                     assert stats(tested_modes["sanitize"]) == (calls, reorder, alias, sides)
+                    assert entropy(tested_modes["sanitize"]) == code
+                assert calls["P"] == calls["C"] + code["native_scalefactors"]
+                assert calls["C"] == calls["R"] and code["native_scalefactors"] == 0
                 headers = [tuple(map(int, x.split()[1:])) for x in tested_modes["probe"].splitlines() if x.startswith("HEADER ")]
                 packets = [x for x in stock[1] if x[0] == "P"]
                 frames = [x for x in stock[1] if x[0] == "F"]
@@ -150,7 +194,7 @@ def positives(root, executables, samples, temp):
                 "pts_first_last":[int(frames[i][5]) for i in (0,-1)], "packet_first_last":[int(packets[i][1]) for i in (0,-1)],
                 "time_base": list(map(int, stock[1][0][1:])),
                 "packet_skip_discard": [sum(int(x[i]) for x in packets) for i in (-2,-1)],
-                "calls":dict(calls), "reorder_block_mixed_bands": counts(reorder),
+                "calls":dict(calls), "entropy":code, "reorder_block_mixed_bands": counts(reorder),
                 "antialias_block_mixed_boundaries": counts(alias),
                 "backstep_max": max(x[1] for x in sides), "packets_reusing_history":sum(x[1]>0 for x in sides),
                 "layouts":layouts}
@@ -183,7 +227,7 @@ def controls(executables, samples, temp):
     sample = samples/"mpeg1-joint-crc.mp3"
     failures = {"header":"H", "frame-count":"H", "side":"S", "side-offset":"S", "backstep":"S",
                 "reorder":"R", "short-reorder":"R", "antialias":"A"}
-    ret = {"source_refusals":[], "host_denials":[], "malformed":[], "prior_frames":[]}
+    ret = {"source_refusals":[], "host_denials":[], "malformed":[], "prior_frames":[], "entropy_refusals":[]}
     for codec,fmt in (("mp3","s16p"),("mp3float","fltp")):
         stock_one = api(executables["stock"],codec,fmt,sample,temp,{"VIVE_MPA_ONE":"1"})
         # Exercise every failure at its actual registered call site. Long and short
@@ -205,12 +249,35 @@ def controls(executables, samples, temp):
                 witnessed.append([dict(calls),int(a[1][-1][1])])
             assert all(x==witnessed[0] for x in witnessed)
             ret["source_refusals"].append({"codec":codec,"fault":fault,"calls":witnessed[0][0],"error":witnessed[0][1]})
+        for fault,stage in [("scale-plan","P"),("scale-bits","P"),("scale","C"),("scale-next","C"),
+                            ("scale-preflag","C"),("huff-pair","pair"),("huff-quad","quad"),
+                            ("huff-next","any"),("huff-symbol","any")]:
+            outcomes=[]
+            for mode in ("probe","sanitize"):
+                if mode not in executables: continue
+                a=api(executables[mode],codec,fmt,sample,temp,{"VIVE_MPA_ONE":"1","VIVE_MPA_FAIL":fault})
+                calls=stats(a[3])[0]; info=entropy(a[3]); books=info["book_calls"]
+                assert a[0]==23 and a[1][-1][2:]==["1","0","0","0"] and not a[2]
+                assert calls["H"]==calls["S"]==1
+                if stage=="pair":
+                    assert calls["P"]==calls["C"]==3 and calls["R"]==2
+                else:
+                    assert calls["P"]==1 and not calls["R"]
+                if stage=="P": assert not calls["C"] and not books
+                elif stage=="C": assert calls["C"]==1 and not books
+                elif stage=="pair": assert sum(v for k,v in books.items() if k<32)==1
+                elif stage=="quad": assert sum(v for k,v in books.items() if k>=32)==1
+                else: assert sum(books.values())==1
+                assert not info["native_scalefactors"] and not info["native_near_physical_end"]
+                outcomes.append({"calls":dict(calls),"books":books,"codec":codec,"fault":fault,"error":int(a[1][-1][1])})
+            assert all(x==outcomes[0] for x in outcomes)
+            ret["entropy_refusals"].append(outcomes[0])
         for mode,exe in executables.items():
             a=api(exe,codec,fmt,sample,temp,{"VIVE_MPA_ONE":"1","VIVE_MPA_DENY_FRAME":"1"})
             assert a[0]==23 and a[1][-1][1:]==["-12","1","0","0","0"] and not a[2] and "HOST DENIED" in a[3]
             if mode in ("probe","sanitize"):
                 calls=stats(a[3])[0]
-                assert calls==({"H":1,"S":1,"R":4,"A":4} if codec=="mp3" else {"H":1,"S":1,"R":4})
+                assert calls==({"H":1,"S":1,"P":4,"C":4,"R":4,"A":4} if codec=="mp3" else {"H":1,"S":1,"P":4,"C":4,"R":4})
             ret["host_denials"].append([codec,mode])
         original = api(executables["stock"],codec,fmt,sample,temp)
         frames = [x for x in original[1] if x[0]=="F"][:2]
@@ -223,7 +290,8 @@ def controls(executables, samples, temp):
             assert a[0]==23 and a[1][-1][2:4]==["3","2"] and [x for x in a[1] if x[0]=="F"]==frames
             assert a[2]==original[2][:end] and stats(a[3])[0]["S"]==3
             ret["prior_frames"].append([codec,mode,2,end])
-        for mutation,crc in [(None,"strict"),("crc","warn"),("crc","strict"),("free",None),("big",None),("short",None)]:
+        for mutation,crc in [(None,"strict"),("crc","warn"),("crc","strict"),("free",None),("big",None),("short",None),
+                             ("part-0",None),("part-614",None),("part-3799",None)]:
             env={"VIVE_MPA_ONE":"1"}
             if mutation: env["VIVE_MPA_MUTATE"]=mutation
             if crc: env["VIVE_MPA_CRC"]=crc
@@ -233,16 +301,20 @@ def controls(executables, samples, temp):
                 assert a[:3]==b[:3],(mutation,crc,codec,mode,a[:2],b[:2])
                 if mode in ("probe","sanitize"):
                     calls=stats(b[3])[0]
+                    observed_entropy=entropy(b[3])
                     assert calls["H"]==1
                     if mutation=="short":
                         assert calls=={"H":1} and a[0]==0 and len(a[2])>0
                     elif mutation in ("big","free") or (mutation=="crc" and crc=="strict"):
                         assert not a[2] and a[0]==23
+                    elif mutation and mutation.startswith("part-"):
+                        assert a[0]==0 and len(a[2])>0
+                        if mutation!="part-614": assert entropy(b[3])["native_scalefactors"]>0
                     elif mutation=="crc":
                         assert a[2]==stock_one[2] and "CRC mismatch" in b[3]
             ret["malformed"].append({"decoder":codec,"mutation": mutation,"crc":crc,
                 "status":a[0],"frames":int(a[1][-1][3]),"pcm_bytes":len(a[2]),"calls":dict(calls),
-                "legacy_short_side":int(mutation=="short")})
+                "legacy_short_side":int(mutation=="short"), "entropy":observed_entropy})
     return ret
 
 
@@ -257,20 +329,25 @@ def fate(root,samples):
     return results
 
 
-def receipt(checks):
-    cases = []
-    for case in checks["cases"]:
+def compact_cases(rows):
+    cases=[]
+    for case in rows:
         fixed, flt = (case["decoders"][key] for key in ("mp3", "mp3float"))
         shared = ("packets", "frames", "samples_per_channel", "time_base", "pts_first_last",
                   "packet_first_last", "packet_skip_discard", "backstep_max", "packets_reusing_history",
-                  "physical_shorter_than_declared", "reorder_block_mixed_bands")
+                  "physical_shorter_than_declared", "reorder_block_mixed_bands", "entropy")
         assert all(fixed[key]==flt[key] for key in shared)
         cases.append({"input":case["input"], **{key:fixed[key] for key in shared},
                       "fixed_antialias_block_mixed_boundaries":fixed["antialias_block_mixed_boundaries"],
                       "decoders":{codec:{key:case["decoders"][codec][key] for key in
                                  ("calls","layouts","interleaved_pcm_bytes")} for codec in ("mp3","mp3float")}})
-    record={key:value for key,value in checks.items() if key!="cases"}
-    record["cases"]=cases
+    return cases
+
+
+def receipt(checks):
+    record={key:value for key,value in checks.items() if key not in ("cases","authored")}
+    record["cases"]=compact_cases(checks["cases"])
+    record["authored"]=compact_cases(checks["authored"])
     return record
 
 
@@ -283,14 +360,23 @@ if __name__ == "__main__":
     p.add_argument("--report",type=Path)
     a=p.parse_args()
     root=a.root.resolve()
-    samples=(a.samples or root/"samples").resolve()
+    samples=(a.samples or OUT.parent/"samples").resolve()
     temp=root/"registered-check"
     temp.mkdir(exist_ok=True)
     exe=clients(root,a.cc,temp,a.sanitize)
+    from ports.ffmpeg.mpaudio.scalefactors_check import intensity_fixture
+    authored=temp/"authored-samples"
+    authored.mkdir(exist_ok=True)
+    intensity=authored/"intensity-8khz.mp3"
+    intensity.write_bytes(intensity_fixture())
     checks={"ffmpeg": {"version":"8.1.1","git":PIN}, "core_compiler":"e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+            "first_registered_checkpoint":"78bab5fbbc8f24fb7b64ce4ca169014918df2c38",
             "fate":fate(root,samples),"sanitized_registered_objects":a.sanitize,
-            "cases":positives(root,exe,samples,temp),"controls":controls(exe,samples,temp),
+            "cases":positives(root,exe,samples,temp),"authored":positives(root,exe,authored,temp,[intensity]),
+            "controls":controls(exe,samples,temp),
             "direct_side_refusal_length_capacity":side_refusal(root,samples/"mpeg1-joint-crc.mp3",temp,a.cc)}
+    extra=checks["authored"][0]["decoders"]["mp3"]["entropy"]
+    assert extra["scalefactors"]["intensity_right"]==9 and set(extra["book_calls"])=={1}
     raw=temp/"results.json"
     raw.write_text(json.dumps(checks,indent=2)+"\n")
     if a.report:

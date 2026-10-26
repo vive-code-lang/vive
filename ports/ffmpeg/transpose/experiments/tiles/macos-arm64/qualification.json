@@ -1,0 +1,385 @@
+{
+  "upstream": "FFmpeg n8.1.1 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "registered_filter_source": "536fbd2974fa9a665ce9719927873809a018ca87",
+  "ordinary_and_asan_per_source": {
+    "direct": {
+      "exact_cases": 18816,
+      "atomic_refusals": 15
+    },
+    "frame_admission": {
+      "accepted_shared_ref_layouts": 4,
+      "refused_plane_views": 8
+    },
+    "registered_worker_refusals": {
+      "refuse": {
+        "exit": 183,
+        "stdout_bytes": 0,
+        "worker_rows": [
+          4,
+          8
+        ]
+      },
+      "short-view": {
+        "exit": 183,
+        "stdout_bytes": 0,
+        "worker_rows": [
+          4,
+          8
+        ]
+      },
+      "short-count": {
+        "exit": 183,
+        "stdout_bytes": 0,
+        "worker_rows": [
+          4,
+          8
+        ]
+      }
+    },
+    "source_perturbation": {
+      "direction": "clock",
+      "pixels_changed_by_xor_1": 323,
+      "method": "Checked wrapper forwards all candidate arguments and toggles each visible gray pixel."
+    }
+  },
+  "sanitizer_scope": "exported C, guard, frame adapter, fault wrapper and source perturbation; FFmpeg archives use ordinary production objects",
+  "graph_matrix": "Every variant exactly matched the per-case rows from ../../dispatch/macos-arm64/qualification.json, under registered_case_matrix (76 stock-paired cases, 32 candidate-only cases and four negotiation refusals). The previously established stock crashes for wide packed formats remain separate.",
+  "double_build": "For each nonstock arm in each group, the frozen source, complete generated C, and complete native object matched the independent QA build byte for byte. Portable source reconstruction and fresh compilation reproduced all 30 comparisons. residual-quiet reused the identical admitted executable files.",
+  "linked_code_method": "Read Mach-O __TEXT,__text address, size and file offset via otool -l. Use nm -n to enumerate vive_transpose_slice and every vv_p_N routine in each measured object. Require a single address displacement across all these symbols in each linked executable. Extract and compare the entire corresponding __text range after relocation across the QA FFmpeg/graph, timed graph and, for maintained-write, the separately rebuilt production ffmpeg_g.",
+  "tested": {
+    "residual": {
+      "packed": {
+        "source_bytes": 13932,
+        "source_lines": 569,
+        "emitted_C_bytes": 77961,
+        "mach_o_bytes": 5768,
+        "mach_o_text_segment_bytes": 4804,
+        "relocated_text_bytes": 4804,
+        "matched_text_symbols": 7,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "compact": {
+        "source_bytes": 12734,
+        "source_lines": 461,
+        "emitted_C_bytes": 44138,
+        "mach_o_bytes": 5544,
+        "mach_o_text_segment_bytes": 4500,
+        "relocated_text_bytes": 4500,
+        "matched_text_symbols": 8,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "compact-macro": {
+        "source_bytes": 13786,
+        "source_lines": 497,
+        "emitted_C_bytes": 46448,
+        "mach_o_bytes": 6536,
+        "mach_o_text_segment_bytes": 5288,
+        "relocated_text_bytes": 5288,
+        "matched_text_symbols": 10,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "compact-strip": {
+        "source_bytes": 15381,
+        "source_lines": 559,
+        "emitted_C_bytes": 54608,
+        "mach_o_bytes": 6336,
+        "mach_o_text_segment_bytes": 5184,
+        "relocated_text_bytes": 5184,
+        "matched_text_symbols": 9,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "compact-window": {
+        "source_bytes": 15134,
+        "source_lines": 547,
+        "emitted_C_bytes": 51897,
+        "mach_o_bytes": 6080,
+        "mach_o_text_segment_bytes": 4924,
+        "relocated_text_bytes": 4924,
+        "matched_text_symbols": 9,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      }
+    },
+    "maintained": {
+      "packed": {
+        "source_bytes": 13932,
+        "source_lines": 569,
+        "emitted_C_bytes": 77961,
+        "mach_o_bytes": 5768,
+        "mach_o_text_segment_bytes": 4804,
+        "relocated_text_bytes": 4804,
+        "matched_text_symbols": 7,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "maintained-plain": {
+        "source_bytes": 13143,
+        "source_lines": 487,
+        "emitted_C_bytes": 50779,
+        "mach_o_bytes": 5496,
+        "mach_o_text_segment_bytes": 4452,
+        "relocated_text_bytes": 4452,
+        "matched_text_symbols": 8,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "maintained-read": {
+        "source_bytes": 13137,
+        "source_lines": 486,
+        "emitted_C_bytes": 51344,
+        "mach_o_bytes": 5384,
+        "mach_o_text_segment_bytes": 4324,
+        "relocated_text_bytes": 4324,
+        "matched_text_symbols": 8,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "maintained-write": {
+        "source_bytes": 13137,
+        "source_lines": 486,
+        "emitted_C_bytes": 51314,
+        "mach_o_bytes": 5272,
+        "mach_o_text_segment_bytes": 4308,
+        "relocated_text_bytes": 4308,
+        "matched_text_symbols": 7,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph",
+          "official maintained ffmpeg_g"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      },
+      "maintained-both": {
+        "source_bytes": 13131,
+        "source_lines": 485,
+        "emitted_C_bytes": 51879,
+        "mach_o_bytes": 5272,
+        "mach_o_text_segment_bytes": 4308,
+        "relocated_text_bytes": 4308,
+        "matched_text_symbols": 7,
+        "identical_linked_bodies": [
+          "registered timing graph",
+          "independent QA ffmpeg",
+          "independent QA graph"
+        ],
+        "complete_source_c_object_equal_to_independent_QA": true,
+        "complete_source_c_object_equal_to_portable_replay": true,
+        "registered_matrix_matches_dispatch_receipt": true,
+        "graph_cli_paired_cases": 76,
+        "candidate_only_wide_format_cases": 32,
+        "paired_bytes_per_path": 78866,
+        "supplemental_bytes_per_path": 144704,
+        "ordinary_and_asan_controls_both_pass": true,
+        "fate": {
+          "fate-filter-transpose": {
+            "raw": "filter-transpose:0::",
+            "non_comment_records": 50
+          },
+          "fate-filter-pixfmts-transpose": {
+            "raw": "filter-pixfmts-transpose:0::",
+            "non_comment_records": 156
+          }
+        }
+      }
+    }
+  },
+  "released_worker": {
+    "release_revision": "1162154bc891b13998faf14e6df19abe87513bf7",
+    "release_path": "ports/ffmpeg/transpose/transpose.vive",
+    "measured_arm": "maintained-write",
+    "source_bytes": 13137,
+    "source_identity": "The entire Git source equals the admitted and timed maintained-write.vive bytes. The full emitted object and 4308 linked instruction bytes across seven symbols match the separately built public FFmpeg, QA FFmpeg, QA graph and timed graph.",
+    "public_runner_replay": "Both families passed a fresh 16-cell, six-arm graph admission. All five per-family source, emitted C and complete object comparisons matched their captured inputs."
+  }
+}

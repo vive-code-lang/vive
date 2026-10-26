@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# Only this module can open these obligations. Each wraps one live AVPacket reference.
+resource BsfInput h:word
+record BsfDataOnly
+record BsfPropsCopied
+resource BsfOutput<Phase> h:word
+type BsfAllocated = BsfOutput<BsfDataOnly>
+type BsfWithProperties = BsfOutput<BsfPropsCopied>
+
+private foreign trusted nounwind proc io_receive c vbsf_receive in kind:word h?:word why?:word ok = h err = why
+private foreign trusted nounwind proc io_chomp c vbsf_chomp in h:word why?:word ok = err = why
+private foreign trusted nounwind proc io_prefix c vbsf_prefix in h:word all:word prefix?:word size?:word why?:word ok = prefix size err = why
+private foreign trusted nounwind proc io_allocate c vbsf_allocate in h:word size:word allocated?:word why?:word ok = allocated err = why
+private foreign trusted nounwind proc io_props c vbsf_props in input:word out:word why?:word ok = err = why
+private foreign trusted nounwind proc io_fill c vbsf_fill in input:word out:word why?:word ok = err = why
+private foreign trusted nounwind proc io_forward c vbsf_forward in h:word ok = err =
+private foreign trusted nounwind proc io_unref_input c vbsf_unref_input in h:word ok = err =
+private foreign trusted nounwind proc io_unref_output c vbsf_unref_output in h:word ok = err =
+
+private proc acquire in kind:word input?:BsfInput why?:word ok = input err = why
+  locals h:word
+  call io_receive kind h why else failed
+  pack input h
+  return ok
+failed: return err
+end
+
+private proc release_input in input:BsfInput ok - err -
+  locals h:word
+  unpack input h
+  call io_unref_input h ?
+  return ok
+end
+
+private proc trim in input:BsfInput why?:word ok - err input why
+  locals h:word
+  unpack input h
+  call io_chomp h why else retained
+  return ok
+retained: pack input h
+  return err
+end
+
+private proc prefix_size in input:BsfInput all:word prefix?:word size?:word why?:word ok = prefix size err = why
+  locals h:word
+  unpack input h
+  call io_prefix h all prefix size why else retained
+  pack input h
+  return ok
+retained: pack input h
+  return err
+end
+
+private proc forward in input:BsfInput ok - err -
+  locals h:word
+  unpack input h
+  call io_forward h ?
+  return ok
+end
+
+private proc allocate in input:BsfInput size:word out?:BsfAllocated why?:word ok = out err = why
+  locals h:word allocated:word
+  unpack input h
+  call io_allocate h size allocated why else retained
+  pack input h
+  pack out allocated
+  return ok
+retained: pack input h
+  return err
+end
+
+private proc copy_props in input:BsfInput out:BsfAllocated copied?:BsfWithProperties why?:word ok input copied err = why
+  locals i:word o:word
+  unpack input i
+  unpack out o
+  call io_props i o why else retained
+  pack input i
+  pack copied o
+  return ok
+retained: pack input i
+  pack out o
+  return err
+end
+
+# Successful fill publishes the output to the caller. On refusal both references stay live.
+private proc fill in input:BsfInput copied:BsfWithProperties why?:word ok input err = why
+  locals i:word o:word
+  unpack input i
+  unpack copied o
+  call io_fill i o why else retained
+  pack input i
+  return ok
+retained: pack input i
+  pack copied o
+  return err
+end
+
+private proc release_output<Phase> in out:BsfOutput<Phase> ok - err -
+  locals h:word
+  unpack out h
+  call io_unref_output h ?
+  return ok
+end
+
+# FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
+proc bsf_filter_chomp in option:word status?:word ok = status err =
+  locals input:BsfInput kind:word
+  set kind 0
+  call acquire kind input status else done
+  call trim input status else discard
+  set status 0
+  return ok
+discard: call release_input input -> done done
+done: return ok
+end
+
+proc bsf_filter_dump in all:word status?:word ok = status err =
+  locals input:BsfInput out:BsfAllocated copied:BsfWithProperties
+  locals kind:word prefix:word size:word
+  set kind 1
+  call acquire kind input status else done
+  call prefix_size input all prefix size status else discard
+  eq prefix 0 -> reuse rewrite
+reuse: call forward input -> success success
+rewrite: add size size prefix
+  call allocate input size out status else discard
+  call copy_props input out copied status else discard_allocation
+  call fill input copied status else discard_copy
+  call release_input input -> success success
+success: set status 0
+  return ok
+discard_copy: call release_output<BsfPropsCopied> copied -> discard discard
+discard_allocation: call release_output<BsfDataOnly> out -> discard discard
+discard: call release_input input -> done done
+done: return ok
+end

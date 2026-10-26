@@ -31,7 +31,7 @@ def build(args, mode):
     out=args.out.resolve(); out.mkdir(parents=True,exist_ok=True)
     src=out/('src-'+mode); target=out/mode
     prepare(src,args.archive.resolve()); target.mkdir(exist_ok=True)
-    env=dict(os.environ,GIT_CEILING_DIRECTORIES=str(out))
+    env=dict(os.environ,GIT_CEILING_DIRECTORIES=os.pathsep.join([str(out),str(src.resolve().parent)]))
     flags=[*CONFIG,'--cc='+args.cc]
     if mode=='vive':
         link=out/'link'
@@ -41,7 +41,15 @@ def build(args, mode):
             subprocess.run(['git','apply',patch],cwd=src,env=env,check=True)
         flags+=['--enable-libvive-transpose','--extra-cflags=-I'+str(HERE),'--extra-ldflags=-L'+str(link)]
     subprocess.run([src/'configure',*flags],cwd=target,env=env,check=True)
-    subprocess.run(['make','-j'+str(args.jobs),'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
+    make=['make','-j'+str(args.jobs)]
+    if mode=='vive':
+        # FFmpeg's link command names the external archive, but its dependency
+        # graph does not. Relink the two tools when rebuilding a checked source.
+        make+=['-W','libavfilter/libavfilter.a']
+    subprocess.run([*make,'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
+    version=subprocess.check_output([target/'ffmpeg','-version'],text=True).splitlines()[0]
+    if not version.startswith('ffmpeg version 8.1.1 '):
+        raise RuntimeError(f'expected the pinned FFmpeg 8.1.1 release, found {version}')
     return target
 
 

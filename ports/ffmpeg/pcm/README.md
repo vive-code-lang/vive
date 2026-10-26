@@ -46,6 +46,17 @@ python3 ports/ffmpeg/pcm/layouts.py --fixed-core "$fixed_core" --candidate-core 
   --ffmpeg "$base" --blocks 12 --out "$base/layouts.json"
 ```
 
+## Shared bit reversal
+
+D-Cinema PCM reverses the low 16 bits of each sample. SMPTE 302M reverses each wire byte within a packed sample pair. Both use the same ordinary Core procedure. The byte operation takes the high eight bits of a reversed halfword and uses the existing checked `tabulate u8 256` declaration. [Shared procedures](../../../core/std/bit_reverse.vive)
+
+Across the two producers this removes 213 `o200k_base` tokens, or 38 after charging the shared module. With `cl100k_base` the net saving is 37 tokens. Under `e7c2ebc4` and Apple Clang on arm64, all 18 object files compared byte for byte with the original `758fb299` producers. Sixteen generated C files also matched. The S302M pack and unpack files each grew by 19 C source bytes. The public codec and refusal checks ran with the same FFmpeg objects relinked to the new archives. A separate test reversed all 65,536 possible low halfwords at both widths with two high-word patterns. [Per-export sizes, source counts and codec observations](bit-reverse-results.json)
+
+```sh
+python3 ports/ffmpeg/pcm/bit_reverse.py --core "$core" --compiler-revision "$core_revision" \
+  --special "$special_pcm_build" --s302m "$aes3_build" --out bit-reverse-results.json
+```
+
 ## Combined builds
 
 Apply the upstream configure additions through the existing media builder's common-base merge. Apply the codec source hunks in G.711, PCM24, linear PCM order. Add the `pcm` directory to the configure include path, link `libvive_linear_pcm.a`, and enable `--enable-libvive-linear-pcm` alongside the existing flags. In this configuration the old S24BE callback handles that format. The remaining 24 family registrations use the new maps. The combined `pcm.o` has references to all 21 family exports and six earlier exports. The optional coexistence check compares real S24BE, G.711, S24LE, U16BE and planar S16BE calls with stock using an instrumented combined FFmpeg and a stock build with G.711 enabled.

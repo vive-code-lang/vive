@@ -10,18 +10,23 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parent
 sys.path.insert(0, str(PORT / "upstream"))
+sys.path.insert(0, str(PORT))
 from avclient import client_link
+from bsf.build import ENTRIES
+from pipe_test import pipe_output
 
 
 def output(*command, data=None):
-    return subprocess.run(command, input=data, capture_output=True, check=True).stdout
+    if data is not None:
+        return pipe_output(command, data)
+    return subprocess.run(command, capture_output=True, check=True).stdout
 
 
-def client(build, work, *, refuse=None, instrumentation=()):
+def client(build, work, *, refuse=None, instrumentation=(), replacements=()):
     line = client_link(build)
     pos = line.index("ffprobe_g")
     exe = work / (build.name + "-" + (refuse or ("san" if instrumentation else "api")))
-    inputs = [exe, "-std=c11", "-I", build, "-I", (build / "src").resolve(), HERE / "probe.c"]
+    inputs = [exe, "-std=c11", "-I", build, "-I", (build / "src").resolve(), "-I", HERE, HERE / "probe.c", *replacements]
     if instrumentation:
         inputs += ["-DCHECK_DIRECT_BOUNDS", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", *instrumentation]
     if refuse:
@@ -33,11 +38,21 @@ def client(build, work, *, refuse=None, instrumentation=()):
 
 def checked_objects(build, work, runtime, cc):
     objs = []
-    for name in ("bsf_chomp", "bsf_prefix", "bsf_prepend"):
+    for name in ENTRIES:
         obj = work / (name + ".o")
         subprocess.run([cc, "-std=c11", "-O1", "-g", "-fsanitize=address,undefined",
                         "-fno-sanitize-recover=all", "-I", runtime, "-c",
                         build.parent / "link" / (name + ".c"), "-o", obj], check=True)
+        objs.append(obj)
+    # Instrument the same registered callbacks and physical AVPacket leaves as the checked procedures.
+    src = (build / "src").resolve()
+    for name in ("bsf", "bsf/chomp", "bsf/dump_extradata"):
+        obj = work / (name.replace("/", "_") + "-ff.o")
+        subprocess.run([cc, "-std=c17", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                        "-I", HERE, "-I", build, "-I", src, "-I", src / "libavcodec", "-I", src / "compat/stdbit",
+                        "-I", src / "compat/dispatch_semaphore", "-DHAVE_AV_CONFIG_H", "-D_ISOC11_SOURCE",
+                        "-D_FILE_OFFSET_BITS=64", "-D_LARGEFILE_SOURCE", "-c", src / "libavcodec" / (name + ".c"),
+                        "-o", obj], check=True)
         objs.append(obj)
     return objs
 

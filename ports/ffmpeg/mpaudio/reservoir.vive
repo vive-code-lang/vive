@@ -1,0 +1,47 @@
+import ../../../core/std/byte_io.vive
+
+private map mp3_copy u8 u8 word_identity
+
+# The physical reservoir consists of preceding main-data slots, never headers
+# or side information. Keep its last 511 bytes. If a stream begins inside
+# another frame's history, missing tells the caller how much precedes joined.
+# Distinct checked views prevent either output from aliasing the old history.
+proc mp3_join in previous:bytes frame:bytes mainAt:word back:word joined:mutbytes following:mutbytes size?:word kept?:word missing?:word ok = size kept missing err =
+  locals old:word n:word payload:word want:word offset:word sum:word room:word copy:word
+  locals total:word retain:word takeNew:word takeOld:word newStart:word oldStart:word result:word
+  bytes.len old previous
+  le old 511 ?
+  le back 511 ?
+  bytes.len n frame
+  le mainAt n ?
+  sub payload n mainAt
+  sub room 0xffffffffffffffff old
+  le payload room ?
+  add total old payload
+  select.lt want old back old back
+  add sum want payload
+  bytes.len room joined
+  le sum room ?
+  select.lt retain total 511 total 511
+  bytes.len room following
+  le retain room ?
+  sub offset old want
+  # The decoder sees only the exact requested suffix followed by this payload.
+  call mp3_copy previous[offset,want] joined[0,want] copy ?
+  drop copy
+  call mp3_copy frame[mainAt,payload] joined[want,payload] copy ?
+  drop copy
+  # History is maintained independently of whether the first granule needed
+  # unavailable bytes. Frames after a seek can recover as new slots arrive.
+  select.lt takeNew payload retain payload retain
+  sub takeOld retain takeNew
+  sub oldStart old takeOld
+  sub newStart n takeNew
+  call mp3_copy previous[oldStart,takeOld] following[0,takeOld] copy ?
+  drop copy
+  call mp3_copy frame[newStart,takeNew] following[takeOld,takeNew] result ?
+  set kept retain
+  set size sum
+  sub missing back want
+  return ok
+end

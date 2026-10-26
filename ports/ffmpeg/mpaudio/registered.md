@@ -1,6 +1,20 @@
 # Registered MPEG Layer III decoding
 
-FFmpeg 8.1.1 can call four ordinary compiled Vive procedures inside its registered `mp3` fixed-point and `mp3float` decoders. The optional `--enable-libvive-mpaudio` build replaces Layer III header interpretation, side-information parsing and short-block sample reordering. On the fixed scalar implementation it also replaces antialiasing. The adapter maps checked side-information rows into FFmpeg’s existing granules and advances the codec bit reader to the first main-data byte.
+## Registered scalefactors and Huffman codes
+
+The current adapter also reads Layer III scalefactors and resolves the Huffman prefix in each nonzero pair or count1 codebook. The checked result gives the two magnitude nibbles or the four-value presence mask. FFmpeg still consumes the sign and linbits extensions, applies dequantization, switches reservoir views, processes stereo, runs IMDCT and synthesizes PCM.
+
+Both builds pass the eight official MP3 FATE tests. The 15 real files reproduce the first checkpoint’s exact 60 packed/planar AVCodec and PCM comparisons, including both sanitized registered translation units and all seven generated procedures. Per decoder and layout, 3,681 checked scalefactor reads consume 94,580 bits. The same original packets give 330,096 checked pair prefixes and 113,818 count1 prefixes, covering all 29 nonzero pair codebooks and both count1 codebooks. The official terminal 23-byte packet in `compl.bit` still publishes its final frame. [Registered scalefactor and Huffman receipt](registered-layer3-results.json)
+
+FFmpeg can start a prefix just before it switches reservoir views, then finish it in their overlapping physical bytes. It also permits one prefix to run past the declared granule end before rewinding. The checked adapter bounds this lookahead by the physical span and by the longest possible prefix, 19 bits for pairs or 6 for count1. When fewer physical bits than that maximum remain at the start of a symbol, it selects the original bit reader before seeking a checked result. On the 15 real streams this happened three times, all in the protected MPEG-2 mono file with its reservoir disabled. Two used book 16 and one used book 32. The eligible zero books still use FFmpeg’s existing bulk zero fill.
+
+The strict standalone scalefactor reader checks each granule’s declared budget and physical bytes. The decoder uses a checked bit-count query to recognize upstream’s permissive treatment of damaged granules before choosing a reader. The 15 real files need no scalefactor fallback. Changing a protected LAME granule’s 613-bit declaration to 0 or 3,799 preserved stock’s 47 samples with one or three native scalefactor parses, respectively. Changing it to 614 exercised the prefix lookahead and rewind with all four scalefactor parses checked. A separate authored nine-frame stream covers LSF right-channel intensity scalefactors for all three intensity classes in long, short and mixed blocks. The receipt lists it separately from the 15 real encoder/FATE files.
+
+Eighteen additional injected planner, scalefactor and prefix failure configurations exercise both decoders, including impossible output counts and symbols. Each accepted operation ran once at the failure site. Both release and sanitized public clients observed no frame, PCM or allocator publication for the offending packet. The first checkpoint’s checks for CRC policy, physical truncation, prior frames and output ownership also passed.
+
+## First registered checkpoint
+
+At `78bab5fbbc8f24fb7b64ce4ca169014918df2c38`, FFmpeg 8.1.1 called four ordinary compiled Vive procedures inside its registered `mp3` fixed-point and `mp3float` decoders. The optional `--enable-libvive-mpaudio` build replaces Layer III header interpretation, side-information parsing and short-block sample reordering. On the fixed scalar implementation it also replaces antialiasing. The adapter maps checked side-information rows into FFmpeg’s existing granules and advances the codec bit reader to the first main-data byte.
 
 FFmpeg still owns the bit reservoir, scalefactors, Huffman decoding, dequantization, stereo processing, IMDCT, synthesis and the AVFrame allocator in this checkpoint. Float antialiasing and the specialized MIPS DSP fixed implementation stay upstream. Layer I/II, ADU and MP3-on-4 retain the original implementations and were outside this run. The patch carries upstream LGPL context. The checked spectral routines and side-information tables retain their upstream notices. [License files](../upstream/licenses)
 
@@ -18,7 +32,7 @@ Fifteen forced refusal configurations cover the first and later short-block reor
 
 ## Reproduce
 
-Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root, run
+Use the exact [pinned FFmpeg source archive](https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), the Core compiler above and a local LAME 3.100 shared library. From the repository root at the current six-stage checkpoint, run
 
 ```sh
 python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate \
@@ -26,7 +40,7 @@ python3 ports/ffmpeg/mpaudio/reference.py --fetch-fate \
 python3 ports/ffmpeg/mpaudio/build.py --mode both \
   --archive .research-cache/ffmpeg/n8.1.1.tar.gz --native-c /path/to/nativeC
 python3 ports/ffmpeg/mpaudio/check.py --sanitize \
-  --report ports/ffmpeg/mpaudio/registered-results.json
+  --report ports/ffmpeg/mpaudio/registered-layer3-results.json
 ```
 
-The test keeps expanded per-mode records and generated binaries under `.research-cache/ffmpeg/mpaudio-registered/`. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)
+The six-stage run uses `.research-cache/ffmpeg/mpaudio-registered/layer3/`. To reproduce the independent four-stage receipt, use its own `78bab5fb` checkout and its documented report path. The adapter contains no test switches. The test client replaces link symbols with forwarding wrappers that can count, refuse or modify a result for one selected original packet. [Upstream FATE definitions](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/mp3.mak)

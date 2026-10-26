@@ -8,6 +8,8 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
 
+`bits_reverse8` and `bits_reverse16` reverse the low octet or halfword of a word. The octet procedure has a checked 256-entry table for byte inputs. [Bit reversal](bit_reverse.vive)
+
 ## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).

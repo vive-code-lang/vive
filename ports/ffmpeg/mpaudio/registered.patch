@@ -30,7 +30,50 @@
 +#endif
  
  /* return the number of decoded frames */
-@@ -1218,4 +1222,14 @@
+@@ -755,5 +759,5 @@
+ 
+ static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
+-                          int16_t *exponents, int end_pos2)
++                          int16_t *exponents, int end_pos2, int use_vive)
+ {
+     int s_index;
+@@ -794,5 +798,17 @@
+                     break;
+             }
++#if CONFIG_LIBVIVE_MPAUDIO
++            if (use_vive) {
++                int ret = vive_mp3_symbol(s, pos, end_pos2, k, &y);
++                if (ret < 0)
++                    return ret;
++                if (ret)
++                    goto pair_symbol;
++            }
++#endif
+             y = get_vlc2(&s->gb, vlctab, 7, 3);
++#if CONFIG_LIBVIVE_MPAUDIO
++pair_symbol:
++#endif
+ 
+             if (!y) {
+@@ -870,5 +886,17 @@
+         last_pos = pos;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++        if (use_vive) {
++            int ret = vive_mp3_symbol(s, pos, end_pos2, 32 + g->count1table_select, &code);
++            if (ret < 0)
++                return ret;
++            if (ret)
++                goto quad_symbol;
++        }
++#endif
+         code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
++#if CONFIG_LIBVIVE_MPAUDIO
++quad_symbol:
++#endif
+         ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
+         g->sb_hybrid[s_index + 0] =
+@@ -1218,4 +1246,16 @@
      int ret;
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -42,10 +85,12 @@
 +            return ret;
 +        goto side_ready;
 +    }
++#else
++    const int use_vive = 0;
 +#endif
      /* read side info */
      if (s->lsf) {
-@@ -1300,4 +1314,7 @@
+@@ -1300,4 +1340,7 @@
      }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
@@ -53,7 +98,36 @@
 +#endif
      if (!s->adu_mode) {
          int skip;
-@@ -1459,6 +1476,18 @@
+@@ -1340,4 +1383,13 @@
+             g = &s->granules[ch][gr];
+             bits_pos = get_bits_count(&s->gb);
++#if CONFIG_LIBVIVE_MPAUDIO
++            if (use_vive) {
++                ret = vive_mp3_scales(s, g, ch, bits_pos);
++                if (ret < 0)
++                    return ret;
++                if (ret)
++                    goto scales_ready;
++            }
++#endif
+ 
+             if (!s->lsf) {
+@@ -1447,8 +1499,13 @@
+             }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++scales_ready:
++#endif
+             exponents_from_scale_factors(s, g, exponents);
+ 
+             /* read Huffman coded residue */
+-            huffman_decode(s, g, exponents, bits_pos + g->part2_3_length);
++            ret = huffman_decode(s, g, exponents, bits_pos + g->part2_3_length, use_vive);
++            if (ret < 0)
++                return ret;
+         } /* ch */
+ 
+@@ -1459,6 +1516,18 @@
              g = &s->granules[ch][gr];
  
 -            reorder_block(s, g);
@@ -74,7 +148,7 @@
 +            }
              compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
          }
-@@ -1579,5 +1608,10 @@
+@@ -1579,5 +1648,10 @@
          return buf_size + skipped;
      }
 -    ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);

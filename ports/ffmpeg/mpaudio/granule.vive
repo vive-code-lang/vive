@@ -1,0 +1,121 @@
+import quantized.vive
+import scalefactors.vive
+import side_info.vive
+import reservoir.vive
+
+private map mp3_emit_spectra u16le u16le word_identity
+
+# Read a frame's authenticated side bytes and assemble its true Layer III main
+# data. Both output byte views are scratch; the caller exchanges its old
+# history for following only when the packet has been accepted.
+proc mp3_prepare in packet:bytes previous:bytes side:mutbytes main:mutbytes following:mutbytes length?:word kept?:word missing?:word ok = length kept missing err =
+  locals at:word back:word n:word k:word gap:word
+  call mp3_side_info packet side at back ?
+  call mp3_join previous packet at back main following n k gap ?
+  set length n
+  set kept k
+  set missing gap
+  return ok
+end
+
+# end is the first bit of the following granule, including any stuffing bits
+# left after its last complete count1 symbol. Factors and work are private
+# scratch; the 576 output coefficients are published together.
+proc mp3_read_granule in main:bytes row:bytes previous:bytes factors:mutbytes work:mutbytes out:mutbytes start:word lsf:word intensity:word end?:word preflag?:word terms?:word ok = end preflag terms err =
+  locals part:word sf:word block:word mixed:word scfsi:word initial:word pos:word pre:word used:word coded:word stop:word room:word
+  bytes.read part row 0 u16le ?
+  sub room 0xffffffffffffffff start
+  le part room ?
+  add stop start part
+  bytes.read sf row 6 u16le ?
+  bytes.load block row 8 ?
+  bytes.load mixed row 9 ?
+  bytes.load scfsi row 19 ?
+  bytes.load initial row 16 ?
+  call mp3_scalefactors main previous factors start part lsf sf block mixed scfsi intensity initial pos pre ?
+  call mp3_quantized main row pos stop work out used coded ?
+  set end stop
+  set preflag pre
+  set terms used
+  return ok
+end
+
+# Incomplete initial reservoir history conceals *whole* granules across all
+# channels, as in the original decoder. The bit cursor still advances by each
+# row's part2_3_length. A later granule can resume in this same packet.
+proc mp3_entropy_rows in packet:bytes main:bytes side:mutbytes first:mutbytes second:mutbytes work:mutbytes staged:mutbytes out:mutbytes missing:word rows?:word concealed?:word ok = rows concealed err =
+  locals raw:word layer:word rateIndex:word lsf:word channels:word modeExt:word crc:word count:word groups:word need:word n:word
+  locals gap:word bits:word grp:word ch:word row:word at:word dest:word bank:word skip:word skipped:word part:word term:word pos:word pre:word words:word emitted:word intensity:word bit:word zeroAt:word zeroEnd:word
+  bytes.read raw packet 0 u32be ?
+  call mpa_codes raw layer rateIndex lsf channels modeExt crc ?
+  eq layer 3 ?
+  le missing 511 ?
+  select.eq groups lsf 0 2 1
+  mul count groups channels
+  mul need count 32
+  bytes.len n side
+  le need n ?
+  mul need channels 40
+  bytes.len n first
+  le need n ?
+  bytes.len n second
+  le need n ?
+  bytes.len n work
+  le 1152 n ?
+  mul need count 1152
+  bytes.len n staged
+  le need n ?
+  bytes.len n out
+  le need n ?
+  shl gap missing 3
+  set grp 0
+  set row 0
+  set bits 0
+  set skipped 0
+granule:
+  select.lt skip bits gap 1 0
+  set ch 0
+channel:
+  mul at row 32
+  mul dest row 1152
+  mul bank ch 40
+  bytes.read part side at u16le ?
+  eq skip 0 -> decode conceal_row
+conceal_row:
+  add skipped skipped 1
+  set zeroAt dest
+  add zeroEnd dest 1152
+zero_band:
+  bytes.write staged zeroAt u16le 0 ?
+  add zeroAt zeroAt 2
+  lt zeroAt zeroEnd -> zero_band advance
+decode:
+  sub pos bits gap
+  and intensity modeExt 1
+  select.eq intensity ch 1 intensity 0
+  eq grp 0 -> first_gr second_gr
+first_gr:
+  call mp3_read_granule main side[at,32] second[bank,40] first[bank,40] work staged[dest,1152] pos lsf intensity term pre words ?
+  jump remember
+second_gr:
+  call mp3_read_granule main side[at,32] first[bank,40] second[bank,40] work staged[dest,1152] pos lsf intensity term pre words ?
+remember:
+  add bit at 16
+  bytes.store side bit pre ?
+  drop pre
+  drop words
+  drop term
+advance:
+  add bits bits part
+  add ch ch 1
+  add row row 1
+  lt ch channels -> channel group_end
+group_end:
+  add grp grp 1
+  lt grp groups -> granule publish
+publish:
+  call mp3_emit_spectra staged[0,need] out[0,need] emitted ?
+  set rows count
+  set concealed skipped
+  return ok
+end

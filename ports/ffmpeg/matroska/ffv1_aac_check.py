@@ -10,6 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from matroska.check import ABSENT, block, cluster, compare, document, element, lace_wire, tracks, uint
 from matroska.codec_check import build_oracle
 from matroska.command_check import check_refusal
+from pipe_test import pipe_output
 from matroska.stream_check import copy_args, rows
 from remux.check import good, probe, same
 
@@ -78,7 +79,8 @@ def grade(stock,probe_app,client,oracle,path,decode=True):
         mode="data-v" if v else "data-a"
         output=good(copy_args(stock,path,"-",mode)).stdout
         same("stored bytes, regular",good(copy_args(client,path,"-",mode)).stdout,output)
-        same("stored bytes, pipe",good(copy_args(client,"pipe:0","pipe:1",mode),data=data).stdout,output)
+        same("stored bytes, pipe",pipe_output(copy_args(client,"pipe:0","pipe:1",mode),data),output)
+        same("native codec mapping preserves the original private span",(t[5],t[6]),(t[11],t[12]))
         init=data[t[11]:t[11]+t[12]]
         desc={"packets":len(frames),"codec_private_bytes":len(init),"data_mux_bytes":len(output)}
         if not v:
@@ -88,9 +90,9 @@ def grade(stock,probe_app,client,oracle,path,decode=True):
         if decode:
             envelope=[struct.pack("<I",len(init)),init]
             for f,n in zip(frames,stock_skips):
-                envelope.extend((struct.pack("<II",f[8],n),data[f[7]:f[7]+f[8]]))
+                envelope.extend((struct.pack("<III",f[8],n,0),data[f[7]:f[7]+f[8]]))
             output_format=["-fps_mode","passthrough","-pix_fmt",stream["pix_fmt"],"-threads:v","1","-c:v","rawvideo","-f","rawvideo"] if v else ["-c:a","pcm_f32le","-f","f32le"]
-            actual=good([oracle,stream["codec_name"],str(t[3] if v else 0),str(t[4] if v else 0)],data=b"".join(envelope)).stdout
+            actual=pipe_output([oracle,stream["codec_name"],str(t[3] if v else 0),str(t[4] if v else 0)],b"".join(envelope))
             expected=good([stock,"-v","error","-i",path,"-map","0:"+str(index),*output_format,"-"]).stdout
             same("independent decoder consumed checked config/packet/skip",actual,expected)
             desc.update(decoded_bytes=len(expected))

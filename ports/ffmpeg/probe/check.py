@@ -13,6 +13,9 @@ from matroska.check import laced_files, manufactured
 from matroska.codec_check import make as make_codec_tracks
 from remux.check import probe
 
+sys.path.insert(0, str(HERE))
+from sections import check_sections
+
 FORMAT = "filename,nb_streams,nb_programs,nb_stream_groups,format_name,format_long_name,start_time,duration,size,bit_rate,probe_score"
 STREAM = "index,codec_name,codec_long_name,profile,level,codec_type,codec_tag_string,codec_tag,mime_codec_string,width,height,coded_width,coded_height,has_b_frames,sample_fmt,sample_rate,channels,channel_layout,bits_per_sample,initial_padding,time_base,start_pts,start_time,duration_ts,duration,bit_rate,nb_read_packets,extradata_size"
 PACKET = "codec_type,stream_index,pts,pts_time,dts,dts_time,duration,duration_time,size,pos,flags"
@@ -60,8 +63,8 @@ def match(app, stock, args, path, pipe, subset=False):
     return observed
 
 
-def text_writers(app, stock, files):
-    writers = ("default", "default=nk=1:nw=1", "compact", "compact=p=0:nk=1",
+def text_writers(app, stock, files, writers=None):
+    writers = writers or ("default", "default=nk=1:nw=1", "compact", "compact=p=0:nk=1",
                "compact=s=@:p=1:e=none", "csv", "csv=nk=0:s=|")
     selections = (
         ("packet="+PACKET, []),
@@ -146,6 +149,8 @@ def main():
     p.add_argument("--report", type=Path)
     p.add_argument("--codecs", action="store_true", help="include AVC/FLAC fixtures, reorder and crop")
     p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
+    p.add_argument("--hierarchy", action="store_true", help="compare flat and INI text, hierarchy and escaping")
+    p.add_argument("--sections", action="store_true", help="also compare chapter and error records")
     a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
     stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
     cases = [wave(ffmpeg, a.work, codec, ch, n) for codec,ch,n in (("u8",1,6190),("s16le",2,6190),("s24le",1,6190),("s32le",6,6190))]
@@ -156,6 +161,7 @@ def main():
     cases.extend([shaped,*[row[0] for row in laced_files(a.work,base).values()]])
     multiple=a.work/'three tracks 雪.mkv'
     metadata='quoted "name"\nsecond line\t\\ path 雪'
+    if a.hierarchy: metadata+=' `argv` ${HOME} #=:\b\f\r'
     subprocess.run([ffmpeg,"-v","error","-y","-i",original,"-map","0:v","-map","0:a","-map","0:a","-c","copy",
                     "-metadata","title="+metadata,"-metadata:s:a:1","title="+metadata,
                     "-metadata:s:a:1","language=fra","-disposition:a:1","default+comment",multiple],check=True)
@@ -225,6 +231,24 @@ def main():
         report["codec_field_projections"]=2*len(additional)
     if a.writers:
         report["text_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd])
+    if a.hierarchy:
+        writers=("flat","flat=h=0","flat=s=@","ini","ini=h=0")
+        keyed=a.work/"hierarchy-keys.mkv"
+        subprocess.run([ffmpeg,"-v","error","-y","-i",original,"-map","0","-c","copy",
+                        "-metadata","a-b.é=" +metadata,"-metadata","a:b #x=" +metadata,keyed],check=True)
+        key_matches=0
+        for writer in writers:
+            for pipe in (False,True):
+                opts=["-show_entries","format_tags"]
+                left,right=[run(exe,opts,keyed,pipe,writer) for exe in (a.app,stock)]
+                if left.returncode or right.returncode or left.stdout!=right.stdout:
+                    raise AssertionError((keyed.name,writer,pipe,left.stdout,right.stdout))
+                key_matches+=1
+        report["hierarchical_key_matches"]=key_matches
+        report["hierarchical_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd],writers)
+        report["hierarchical_sections"]=check_sections(run,a.app,stock,ffmpeg,a.work,original,base,writers)
+    if a.sections:
+        report["sections"]=check_sections(run,a.app,stock,ffmpeg,a.work,original,base)
     text=json.dumps(report,indent=2)+"\n"
     if a.report: a.report.write_text(text)
     print(text,end="")

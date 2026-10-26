@@ -1,0 +1,65 @@
+import pattern.vive
+
+private proc observe in item:word h:word ok h err h
+  locals first:word other:word
+  mul h h 33
+  add h h item
+  drop item
+  return ok
+end
+
+proc fifo_words_run in n:word mode:word result?:word ok = result err =
+  locals q:Queue<word> item:word status:word h:word cap:word i:word half:word quarter:word pops:word other:word seen:word
+  set h 0
+  set i 0
+  set seen 0
+  set pops 0
+  shr half n 1
+  shr quarter n 2
+  select.lt cap n 16 n 16
+  call q_init<word> q cap else refused
+fill:
+  lt i n else end_pushes
+  set item i
+  call q_push<word> q item else held
+  add i i 1
+  call fifo_after mode i half quarter pops else close_failure
+take:
+  eq pops 0 -> fill one
+one:
+  call q_pop<word> q item status -> observed short
+observed:
+  drop status
+  call observe item h else close_failure
+  add seen seen 1
+  sub pops pops 1
+  jump take
+end_pushes:
+  eq mode 3 -> finish drain
+drain:
+  call q_pop<word> q item status -> drained empty
+drained:
+  drop status
+  call observe item h else close_failure
+  add seen seen 1
+  jump drain
+empty:
+  eq status 0 -> finish_status short
+finish_status:
+  drop status
+finish:
+  call q_close<word> q -> output output
+output:
+  mul result h 33
+  add result result seen
+  return ok
+short:
+  drop status
+  jump close_failure
+held:
+  drop item
+close_failure:
+  call q_close<word> q -> refused refused
+refused:
+  return err
+end

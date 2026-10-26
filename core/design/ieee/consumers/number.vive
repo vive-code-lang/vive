@@ -1,0 +1,25 @@
+import storage
+
+# Integer payloads are the words reported by the serde_json Number visitor.
+proc number_positive in payload:word result?:word ok = result err =
+  locals x:f64
+  fp.of_word x payload
+  fp.bits result x
+  return ok
+end
+
+proc number_negative in payload:word result?:word ok = result err =
+  locals magnitude:word x:f64 y:f64
+  sub magnitude 0 payload
+  fp.of_word x magnitude
+  fp.neg y x
+  fp.bits result y
+  return ok
+end
+
+proc number_float in payload:word result?:word ok = result err =
+  locals x:f64
+  fp.from_bits x payload
+  fp.bits result x
+  return ok
+end

@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "probe.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
 static void usage(FILE *out)
 {
-    fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_entries sections]\n"
-          "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv] input\n",out);
+    fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_chapters] [-show_error] [-show_entries sections]\n"
+          "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv|flat|ini] input\n",out);
 }
 static bool entries(struct Options *o,char *list)
 {
@@ -18,9 +19,11 @@ static bool entries(struct Options *o,char *list)
         if (!strcmp(group,"packet")) sec=PACKET;
         else if (!strcmp(group,"stream")) sec=STREAM;
         else if (!strcmp(group,"format")) sec=FORMAT;
-        else if (!strcmp(group,"stream_tags") || !strcmp(group,"format_tags") || !strcmp(group,"stream_disposition")) {
-            size_t sub=!strcmp(group,"stream_tags") ? 0 : !strcmp(group,"format_tags") ? 1 : 2;
-            if (sub==2) o->disposition_entries=fields; else o->tag_entries[sub]=fields;
+        else if (!strcmp(group,"error")) sec=ERROR_SECTION;
+        else if (!strcmp(group,"chapter")) sec=CHAPTER;
+        else if (!strcmp(group,"stream_tags") || !strcmp(group,"format_tags") || !strcmp(group,"stream_disposition") || !strcmp(group,"chapter_tags")) {
+            size_t sub=!strcmp(group,"stream_tags") ? 0 : !strcmp(group,"format_tags") ? 1 : !strcmp(group,"stream_disposition") ? 2 : 3;
+            if (sub==2) o->disposition_entries=fields; else o->tag_entries[sub==3 ? 2 : sub]=fields;
             o->extra[sub]=!fields || *fields;
             group=next; continue;
         } else return false;
@@ -46,7 +49,10 @@ static bool writer(struct Options *o,char *spec)
         o->writer=JSON_WRITER;
         return !list || !strcmp(list,"compact=1") || !strcmp(list,"compact=0");
     }
+    o->hierarchical=true;
     if (!strcmp(spec,"default")) o->writer=DEFAULT_WRITER;
+    else if (!strcmp(spec,"flat")) { o->writer=FLAT_WRITER; o->separator='.'; }
+    else if (!strcmp(spec,"ini")) { o->writer=INI_WRITER; o->separator='.'; }
     else if (!strcmp(spec,"compact") || !strcmp(spec,"csv")) {
         bool csv=!strcmp(spec,"csv"); o->writer=COMPACT_WRITER;
         o->escape=csv ? CSV_ESCAPE : C_ESCAPE; o->separator=csv ? ',' : '|'; o->no_keys=csv;
@@ -54,7 +60,11 @@ static bool writer(struct Options *o,char *spec)
     while (list) {
         char *next=strchr(list,':'); if (next) *next++=0;
         char *v=strchr(list,'='); if (!v) return false; *v++=0;
-        if (!strcmp(list,"nk") || !strcmp(list,"nokey")) { if (!onoff(v,&o->no_keys)) return false; }
+        if (o->writer==INI_WRITER || o->writer==FLAT_WRITER) {
+            if (!strcmp(list,"h") || !strcmp(list,"hierarchical")) { if (!onoff(v,&o->hierarchical)) return false; }
+            else if (o->writer==FLAT_WRITER && (!strcmp(list,"s") || !strcmp(list,"sep_char")) && *v && !v[1]) o->separator=*v;
+            else return false;
+        } else if (!strcmp(list,"nk") || !strcmp(list,"nokey")) { if (!onoff(v,&o->no_keys)) return false; }
         else if (o->writer==DEFAULT_WRITER && (!strcmp(list,"nw") || !strcmp(list,"noprint_wrappers"))) {
             if (!onoff(v,&o->no_wrappers)) return false;
         } else if (o->writer==COMPACT_WRITER && (!strcmp(list,"p") || !strcmp(list,"print_section"))) {
@@ -78,6 +88,8 @@ static bool parse(struct Options *o,int argc,char **argv)
         if (!strcmp(a,"-show_packets")) o->section[PACKET]=true;
         else if (!strcmp(a,"-show_streams")) o->section[STREAM]=true;
         else if (!strcmp(a,"-show_format")) o->section[FORMAT]=true;
+        else if (!strcmp(a,"-show_chapters")) o->section[CHAPTER]=true;
+        else if (!strcmp(a,"-show_error")) o->section[ERROR_SECTION]=true;
         else if (!strcmp(a,"-show_data")) o->data=true;
         else if (!strcmp(a,"-count_packets")) o->count=true;
         else if (!strcmp(a,"-show_entries")) { if (++i==argc || !entries(o,argv[i])) return false; }
@@ -114,7 +126,7 @@ static uint8_t *read_all(FILE *file,size_t *size)
     for (;;) {
         size_t got=fread(buf+n,1,cap-n,file); n+=got;
         if (n<cap) break;
-        if (cap>SIZE_MAX/2) { free(buf); return NULL; }
+        if (cap>SIZE_MAX/2) { free(buf); errno=ENOMEM; return NULL; }
         cap*=2;
         uint8_t *next=realloc(buf,cap); if (!next) { free(buf); return NULL; }
         buf=next;
@@ -128,18 +140,24 @@ int main(int argc,char **argv)
     if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"-help"))) { usage(stdout); return 0; }
     if (!parse(&o,argc,argv)) { usage(stderr); return 1; }
     FILE *f=o.pipe ? stdin : fopen(o.path,"rb");
-    struct Probe p={.pipe=o.pipe}; uint8_t *bytes=NULL; const char *error=NULL;
-    if (!f) error="cannot open input";
+    struct Probe p={.pipe=o.pipe,.want_chapters=o.section[CHAPTER] || o.extra[3]}; uint8_t *bytes=NULL; const char *detail=NULL; int code=0;
+    if (!f) { code=-errno; detail="cannot open input"; }
     else {
-        bytes=read_all(f,&p.size);
+        errno=0; bytes=read_all(f,&p.size);
+        if (!bytes) { code=-(errno ? errno : EIO); detail="cannot read input"; }
         if (!o.pipe) fclose(f);
-        if (!bytes) error="cannot read input";
-        else { p.bytes=bytes; error=probe_media(&p); }
+        if (bytes) {
+            p.bytes=bytes; errno=0; detail=probe_media(&p);
+            if (detail) code=errno==ENOMEM ? -ENOMEM : -1094995529; /* AVERROR_INVALIDDATA */
+        }
     }
     bool ok;
-    if (error) { fprintf(stderr,"%s: %s\n",o.path,error); if (o.writer==JSON_WRITER) fputs("{}\n",stdout); ok=false; }
-    else ok=probe_write(stdout,&p,&o) && !fflush(stdout);
+    if (code) {
+        const char *message=code==-1094995529 ? "Invalid data found when processing input" : strerror(-code);
+        fprintf(stderr,"%s: %s\n",o.path,detail); probe_write_error(stdout,&o,code,message); ok=false;
+    } else ok=probe_write(stdout,&p,&o) && !fflush(stdout);
     for (size_t i=0;i<p.stream_count;i++) free(p.streams[i].tags.items);
-    free(p.tags.items); free(p.packets); free(bytes);
+    for (size_t i=0;i<p.chapter_count;i++) free(p.chapters[i].tags.items);
+    free(p.chapters); free(p.tags.items); free(p.packets); free(bytes);
     return !ok;
 }

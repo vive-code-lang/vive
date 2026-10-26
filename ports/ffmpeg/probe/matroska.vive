@@ -31,8 +31,8 @@ absent:
   return ok
 end
 
-proc probe_mkv_metadata in src:bytes media:word infoStart?:word infoEnd?:word tagsStart?:word tagsEnd?:word ok = infoStart infoEnd tagsStart tagsEnd err =
-  locals n:word cursor:word id:word a:word b:word open:word section:word start:word end:word x:word y:word
+proc probe_mkv_metadata in src:bytes media:word infoStart?:word infoEnd?:word ok = infoStart infoEnd err =
+  locals n:word cursor:word id:word a:word b:word open:word section:word start:word end:word
   bytes.len n src
   set cursor 0
   set id 0
@@ -50,14 +50,8 @@ proc probe_mkv_metadata in src:bytes media:word infoStart?:word infoEnd?:word ta
   set start 0
   set end 0
   call ebml_find src a media section start end ?
-  set section 0x1254c367
-  set x 0
-  set y 0
-  call ebml_find src a media section x y ?
   set infoStart start
   set infoEnd end
-  set tagsStart x
-  set tagsEnd y
   return ok
 end
 
@@ -83,34 +77,35 @@ finish:
   return ok
 end
 
-# Return the track UID associated with a Tag. Do not turn chapter, attachment
-# or edition metadata into format tags merely because they have no track UID.
-proc probe_mkv_target in src:bytes start:word stop:word uid?:word ok = uid err =
-  locals id:word a:word b:word off:word end:word zero:word value:word
+# Resolve each metadata target with the Matroska demuxer's precedence.
+# Scope 0 is global, 1 a stream, 2 a chapter, 3 an unreported attachment.
+proc probe_mkv_target in src:bytes start:word stop:word scope?:word uid?:word ok = scope uid err =
+  locals id:word a:word b:word zero:word value:word kind:word
   set id 0x63c0
   set a 0
   set b 0
   call ebml_find src start stop id a b ?
   set zero 0
   set value 0
+  set id 0x63c6
+  call ebml_field src a b id zero value ?
+  eq value 0 -> chapter attachment
+attachment:
+  set kind 3
+  jump done
+chapter:
+  set id 0x63c4
+  call ebml_field src a b id zero value ?
+  eq value 0 -> track chapter_target
+chapter_target:
+  set kind 2
+  jump done
+track:
   set id 0x63c5
   call ebml_field src a b id zero value ?
-  set id 0x63c4
-  set off 0
-  set end 0
-  call ebml_find src a b id off end ?
-  eq off 0 -> edition skip
-edition:
-  set id 0x63c9
-  call ebml_find src a b id off end ?
-  eq off 0 -> attachment skip
-attachment:
-  set id 0x63c6
-  call ebml_find src a b id off end ?
-  eq off 0 -> done skip
-skip:
-  set value 0xffffffffffffffff
+  select.eq kind value 0 0 1
 done:
+  set scope kind
   set uid value
   return ok
 end

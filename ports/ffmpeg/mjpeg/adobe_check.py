@@ -23,7 +23,7 @@ def relabel(packet, labels, transform):
             break
         end = at+2+int.from_bytes(packet[at+2:at+4],"big")
         data = bytearray(packet[at+4:end])
-        if tag in (192,193,194):
+        if tag in (192,193,194,195):
             assert data[5] == len(labels)
             for i,label in enumerate(labels):
                 pos = 6+3*i
@@ -74,7 +74,7 @@ def independent(stock,neutral,layout,w,h):
         return data,source_fmt
     n = w*h
     if layout == 12:
-        cw,ch = {"yuvj444p":(w,h),"yuvj422p":((w+1)//2,h)}[source_fmt]
+        cw,ch = {"yuvj444p":(w,h),"yuvj422p":((w+1)//2,h),"yuvj440p":(w,(h+1)//2)}[source_fmt]
         cn = cw*ch
         green = widen(data[n:n+cn],w,h,cw,ch)
         blue = widen(data[n+cn:],w,h,cw,ch)
@@ -108,6 +108,7 @@ def cases(c,stock,cli,historical,samples):
     add("named-rgb-no-app14",b"RGB",None,full3)
     add("adobe-rgb-progressive",b"RGB",0,full3,True)
     add("adobe-rgb12",b"RGB",0,full3,precision=12)
+    add("named-rgb-440",b"RGB",None,[(1,2),(1,1),(1,1)])
     add("named-rgb-422",b"RGB",None,[(2,1),(1,1),(1,1)])
     add("adobe-rgb-420",b"RGB",0,sub)
     add("adobe-cmyk",b"CMYK",0,full4)
@@ -157,7 +158,7 @@ def refusals():
     invalid = relabel(packet,b"CMYK",0)
     sof=invalid.index(b"\xff\xc0")
     sos=invalid.index(b"\xff\xda")
-    high,_,_=make(12,9,[(1,1)]*4,precision=12,sof=193)
+    high,_,_=make(12,9,[(2,2),(1,1),(1,1),(1,1)],precision=12,sof=193)
     pg,_,_=make_progressive(16,9,[(1,1)]*4)
     pg=relabel(pg,b"CMYK",0)
     later=pg.index(b"\xff\xda",pg.index(b"\xff\xda")+2)
@@ -165,7 +166,7 @@ def refusals():
         "adobe-repeated-frame-id":(invalid[:sof+13]+b"C"+invalid[sof+14:],False),
         "adobe-undefined-scan-id":(invalid[:sos+7]+b"X"+invalid[sos+8:],False),
         "adobe-ten-plus-samples-per-mcu":(invalid[:sof+11]+b"\x44"+invalid[sof+12:],False),
-        "adobe-high-depth-cmyk":(relabel(high,b"CMYK",0),False),
+        "unsupported-high-depth-subsampled-fourth-plane":(relabel(high,b"CMYK",0),False),
         "adobe-conflicting-transform-between-scans":(
             pg[:later]+segment(238,b"Adobe\x00\x64\0\0\0\0\2")+pg[later:],True),
     }

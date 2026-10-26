@@ -4,8 +4,8 @@ import m4v.vive
 
 # A BlockGroup has one Block. Each ReferenceBlock makes it a dependent
 # picture, independently of where the reference sits in the group.
-private proc mkv_group in src:bytes start:word end:word block:word stop:word key:word duration:word ok = err =
-  locals p:word tag:word a:word b:word open:word width:word
+private proc mkv_group in src:bytes start:word end:word block:word stop:word key:word duration:word padding:word ok = err =
+  locals p:word tag:word a:word b:word open:word width:word havePadding:word
   set p start
   set tag 0
   set a 0
@@ -13,6 +13,8 @@ private proc mkv_group in src:bytes start:word end:word block:word stop:word key
   set open 0
   set block 0
   set key 1
+  set havePadding 0
+  set padding 0
   set duration 0xffffffffffffffff
 next:
   eq p end -> done element
@@ -45,7 +47,12 @@ not_ref:
 not_additions:
   eq tag 0xa4 -> unsupported not_state
 not_state:
-  eq tag 0x75a2 -> unsupported advance
+  eq tag 0x75a2 -> trim advance
+trim:
+  eq havePadding 0 ?
+  set havePadding 1
+  call ebml_sint src a b padding ?
+  jump advance
 unsupported:
   return err
 advance:
@@ -82,8 +89,9 @@ end
 
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
-proc mkv_block in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
-  locals block:word stop:word tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word keyval:word dt:word
+proc mkv_block_detail in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word discardNs?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs err =
+  locals block:word stop:word tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word keyval:word dt:word pad:word
+  set pad 0
   set block start
   set stop end
   set keyval 0
@@ -95,7 +103,7 @@ proc mkv_block in src:bytes start:word end:word simple:word clusterTime:word tra
   eq simple 1 -> parse group
 group:
   eq simple 0 ?
-  call mkv_group src start end block stop keyval dt ?
+  call mkv_group src start end block stop keyval dt pad ?
 parse:
   call ebml_vint src block stop max tn w ones ?
   lt 0 tn ?
@@ -141,6 +149,7 @@ packet:
   set blockDuration dt
   shr size flags 1
   and laceMode size 3
+  set discardNs pad
   return ok
 end
 
@@ -166,9 +175,9 @@ end
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
+proc mkv_packet_detail in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word discardNs?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs err =
   locals n:word tag:word a:word b:word open:word limit:word top:word simple:word
-  locals tn:word stamp:word keyval:word blk:word at:word stop:word dt:word mode:word selected:word
+  locals tn:word stamp:word keyval:word blk:word at:word stop:word dt:word mode:word selected:word pad:word
   bytes.len n src
   le segmentEnd n ?
   le cursor segmentEnd ?
@@ -244,7 +253,7 @@ group_tag:
 group:
   set simple 0
 parse:
-  call mkv_block src a b simple clusterTime tn stamp keyval blk at stop dt mode ?
+  call mkv_block_detail src a b simple clusterTime tn stamp keyval blk at stop dt mode pad ?
   call mkv_pick src tracksStart tracksEnd tn video audio allTracks clusterTime selected ?
   eq selected 1 -> packet ignore
 ignore:
@@ -257,6 +266,7 @@ ignore:
   drop stop
   drop dt
   drop mode
+  drop pad
   jump loop
 packet:
   set track tn
@@ -267,6 +277,7 @@ packet:
   set payloadEnd stop
   set blockDuration dt
   set laceMode mode
+  set discardNs pad
   set next cursor
   set bound clusterEnd
   set base clusterTime
@@ -283,7 +294,20 @@ eof:
   set payloadEnd 0
   set blockDuration 0xffffffffffffffff
   set laceMode 0
+  set discardNs 0
   return ok
 bad:
   return err
+end
+
+proc mkv_block in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
+  locals pad:word
+  call mkv_block_detail src start end simple clusterTime track pts key blockAt payloadAt payloadEnd blockDuration laceMode pad ?
+  return ok
+end
+
+proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
+  locals pad:word
+  call mkv_packet_detail src segmentEnd cursor clusterEnd clusterTime video audio tracksStart tracksEnd allTracks next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode pad ?
+  return ok
 end

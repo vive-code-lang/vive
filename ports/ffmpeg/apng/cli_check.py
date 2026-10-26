@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 import os
 from pathlib import Path
+import signal
 import struct
 import subprocess
 import sys
@@ -16,13 +17,36 @@ from check import (FATE_FILES, Frame, assemble, chunks, compare_bytes, frames, g
 from reference import RELEASE, REVISION
 
 
+APNG_FAILURE = b'invalid or unsupported APNG input, or media I/O failed'
+APNG_USAGE = b'usage: vive-ffmpeg -f apng -i INPUT'
+SANITIZER_DIAGNOSTICS = (b'AddressSanitizer', b'UndefinedBehaviorSanitizer',
+                         b'LeakSanitizer', b'runtime error:', b'ASan runtime')
+
+
+def clean_diagnostics(result):
+    assert not any(marker in result.stderr for marker in SANITIZER_DIAGNOSTICS), (result.args, result.stderr)
+
+
+def checked_status(result, expected, message=None):
+    assert result.returncode == expected, (result.args, result.returncode, result.stderr)
+    clean_diagnostics(result)
+    if message is not None:
+        assert message in result.stderr, (result.args, result.stderr)
+
+
+def decoded_stock_frames(ffmpeg, path):
+    result = stock_frames(ffmpeg, path)
+    checked_status(result, 0)
+    return result.stdout
+
+
 def video_args(mode, fmt='rgba'):
     return [*(['-fps_mode',mode] if mode else []),'-pix_fmt',fmt,'-f','rawvideo']
 
 
 def png_or_apng(ffmpeg,path):
     rec=dict(chunks(path.read_bytes()))
-    if b'acTL' in rec: return stock_frames(ffmpeg,path).stdout,stock_clock(ffmpeg,path)
+    if b'acTL' in rec: return decoded_stock_frames(ffmpeg,path),stock_clock(ffmpeg,path)
     raw=run(ffmpeg,'-v','error','-f','image2','-i',path,'-pix_fmt','rgba','-f','rawvideo','pipe:1').stdout
     return raw,[]
 
@@ -72,11 +96,11 @@ def check(cli, stock, fate, tmp):
         for prefix in ([],['-f','apng']):
             args=['-v','error',*prefix,'-i','pipe:0',*video_args('passthrough'),'pipe:1']
             actual=run(cli,*args,payload=blob);compare_bytes('recognized pipe input',actual.stdout,samples)
-        enc.write_bytes(blob);compare_bytes('file form of nonseekable mux',stock_frames(stock,enc).stdout,samples)
+        enc.write_bytes(blob);compare_bytes('file form of nonseekable mux',decoded_stock_frames(stock,enc),samples)
     for limit in (0,1):
         for exe,out in ((cli,enc),(stock,ref)):
             r=run(exe,*base,'-y','-frames:v',str(limit),out,payload=samples,check=False)
-            assert r.returncode==(0 if limit else 234),(exe,limit,r.returncode)
+            checked_status(r, 0 if limit else 234)
         if not limit: compare_bytes('zero-frame mux',enc.read_bytes(),ref.read_bytes())
         else:
             assert b'acTL' not in dict(chunks(enc.read_bytes()))
@@ -86,7 +110,8 @@ def check(cli, stock, fate, tmp):
             compare_bytes('automatic re-open of one-frame .apng',run(cli,*args).stdout,run(stock,'-v','error',*args).stdout)
             for exe in (cli,stock):
                 r=run(exe,'-v','error','-i',enc,'-c:v','copy','-f','apng','pipe:1',check=False)
-                assert r.returncode==234 and not r.stdout
+                checked_status(r, 234, APNG_FAILURE if exe == cli else None)
+                assert not r.stdout
 
     loops={}
     for plays in (0,1,2,3):
@@ -123,31 +148,40 @@ def check(cli, stock, fate, tmp):
         enc.write_bytes(sentinel)
         for dest in (enc,'pipe:1'):
             r=run(cli,'-v','error','-y','-f','apng','-i','pipe:0',*video_args('passthrough'),dest,payload=invalid[label],check=False)
-            assert r.returncode!=0 and not r.stdout and enc.read_bytes()==sentinel,label
+            checked_status(r, 1, APNG_FAILURE)
+            assert not r.stdout and enc.read_bytes()==sentinel,label
     corrupted=tmp/'bad-control-CRC.bin';corrupted.write_bytes(invalid['last-fdat-crc'])
     enc.write_bytes(sentinel)
     r=run(cli,'-v','error','-y','-i',corrupted,*video_args('passthrough'),enc,check=False)
-    assert r.returncode==1 and enc.read_bytes()==sentinel
+    checked_status(r, 1, APNG_FAILURE)
+    assert enc.read_bytes()==sentinel
     for label,extra,data in [('no-frame',[],b''),('short-only',[],samples[:1]),('strict-short-tail',['-xerror'],samples+b'x')]:
         enc.write_bytes(sentinel)
         r=run(cli,*extra,'-y',*base,enc,payload=data,check=False)
-        assert r.returncode!=0 and not r.stdout and enc.read_bytes()==sentinel,label
+        checked_status(r, 1, APNG_FAILURE)
+        assert not r.stdout and enc.read_bytes()==sentinel,label
     run(cli,'-y',*base,enc,payload=samples+b'junk')
     compare_bytes('complete frames before a short raw tail',png_or_apng(stock,enc)[0],samples)
     for args in (['-plays','65536'],['-final_delay','1/0'],['-pred','6']):
         enc.write_bytes(sentinel)
         r=run(cli,'-y',*base,*args,enc,payload=samples,check=False)
-        assert r.returncode!=0 and not r.stdout and enc.read_bytes()==sentinel,args
+        checked_status(r, 2, APNG_USAGE)
+        assert not r.stdout and enc.read_bytes()==sentinel,args
     valid=src.read_bytes()
     r=run(cli,'-y','-f','apng','-i',src,*video_args('passthrough'),src,check=False)
-    assert r.returncode!=0 and src.read_bytes()==valid
+    checked_status(r, 1, APNG_FAILURE)
+    assert src.read_bytes()==valid
     enc.write_bytes(sentinel)
     r=run(cli,'-f','apng','-i',src,*video_args('passthrough'),enc,check=False)
-    assert r.returncode!=0 and enc.read_bytes()==sentinel
+    checked_status(r, 1, APNG_FAILURE)
+    assert enc.read_bytes()==sentinel
     rd,wr=os.pipe();os.close(rd)
     with os.fdopen(wr,'wb') as sink:
         r=subprocess.run([str(cli),'-f','apng','-i',str(inputs[-1]),*video_args('passthrough'),'pipe:1'],stdout=sink,stderr=subprocess.PIPE,timeout=30)
-    assert r.returncode!=0
+    if r.returncode == -signal.SIGPIPE:
+        clean_diagnostics(r)
+    else:
+        checked_status(r, 1, APNG_FAILURE)
 
     # Small independent samples guard non-APNG paths in the shared image dispatcher.
     sys.path.insert(0,str(HERE.parent/'mjpeg'))

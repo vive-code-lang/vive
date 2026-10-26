@@ -1,0 +1,111 @@
+import ../../../core/std/bit_reader.vive
+import huffman_tables.vive
+
+# Books 0, 4 and 14 consume no bits and yield (0,0), as in the FFmpeg tables.
+# A pair symbol is its two unsigned magnitude nibbles; book 32/33 instead
+# returns a four-bit count1 presence mask. pos is committed only at the leaf.
+private proc mp3_huff_tree in src:bytes pos:word limit:word book:word symbol?:word ok = symbol err =
+  locals at:word node:word width:word bit:word
+  set at pos
+  set node book
+  call mp3_huff_root node ?
+  set width 0
+  call bits_read_bounded src at limit width bit ?
+  drop bit
+  set width 1
+walk:
+  lt node 32768 -> edge leaf
+edge:
+  call bits_read_bounded src at limit width bit ?
+  shl node node 1
+  add node node bit
+  drop bit
+  call mp3_huff_edge node ?
+  jump walk
+leaf:
+  set pos at
+  sub symbol node 32768
+  return ok
+end
+
+# Registered GetBitContext adapters advance only after receiving both outputs.
+proc mp3_huff_code in src:bytes start:word limit:word book:word next?:word symbol?:word ok = next symbol err =
+  locals pos:word raw:word
+  set pos start
+  call mp3_huff_tree src pos limit book raw ?
+  set next pos
+  set symbol raw
+  return ok
+end
+
+# An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
+# have no sign, and the maximum magnitude of 8206 fits a signed 16-bit sample.
+private proc mp3_signed_magnitude in src:bytes pos:word limit:word linbits:word magnitude:word signed?:word ok = signed err =
+  locals at:word extra:word width:word sign:word
+  set at pos
+  eq magnitude 15 -> escape nonzero
+escape:
+  call bits_read_bounded src at limit linbits extra ?
+  add magnitude magnitude extra
+nonzero:
+  eq magnitude 0 -> done read_sign
+read_sign:
+  set width 1
+  call bits_read_bounded src at limit width sign ?
+  eq sign 0 -> done negate
+negate:
+  sub magnitude 0 magnitude
+done:
+  set pos at
+  set signed magnitude
+  return ok
+end
+
+# Decode the complete pair, preserving all public scalar outputs on refusal.
+proc mp3_huff_pair in src:bytes start:word limit:word book:word next?:word x?:word y?:word ok = next x y err =
+  locals pos:word raw:word linbits:word a:word b:word sx:word sy:word
+  lt book 32 ?
+  set pos start
+  call mp3_huff_tree src pos limit book raw ?
+  set linbits book
+  call mp3_huff_linbits linbits ?
+  shr a raw 4
+  and b raw 15
+  call mp3_signed_magnitude src pos limit linbits a sx ?
+  call mp3_signed_magnitude src pos limit linbits b sy ?
+  set next pos
+  set x sx
+  set y sy
+  return ok
+end
+
+# Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
+# frequency in the low byte, only after every required sign bit has arrived.
+proc mp3_huff_quad in src:bytes start:word limit:word book:word next?:word values?:word ok = next values err =
+  locals pos:word raw:word table:word mask:word word:word shift:word sign:word width:word value:word
+  lt book 2 ?
+  add table book 32
+  set pos start
+  call mp3_huff_tree src pos limit table raw ?
+  set mask 8
+  set shift 0
+  set width 1
+  set word 0
+quad:
+  and value raw mask
+  eq value 0 -> advance sign_bit
+sign_bit:
+  call bits_read_bounded src pos limit width sign ?
+  select.eq value sign 0 1 255
+  drop sign
+  shl value value shift
+  add word word value
+advance:
+  shr mask mask 1
+  add shift shift 8
+  lt 0 mask -> quad done
+done:
+  set next pos
+  set values word
+  return ok
+end

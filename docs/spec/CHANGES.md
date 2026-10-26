@@ -2,6 +2,8 @@
 
 ## 0.1-draft.8 - contract revision 7
 
+VC-013 corrects a stale exclusion of word spans from the typed C entry. Live read-only `span` inputs have been supported since `400976be`; the paired text now records their pointer/count transport, lifetime, alignment and alias obligations. No compiler, ABI or contract revision changes. Surface scalar-0 remains word-only and its richer host connector stays unimplemented. Existing word-span host and entry-span fixture evidence retains its original source revisions; this editorial correction does not claim a new native proof or performance result.
+
 Core libraries may declare finite byte-layout sets. A packed-byte map can bind one or two parameters, expand the selected tags in a procedure name and emit concrete checked maps. Existing individual maps keep their original behavior. The added source admission affects VC-001, VC-012, VC-014 and VC-016. The example imports the standard library’s 16-bit little/big-endian set and runs all four input/output combinations. Duplicate tags are rejected. Surface scalar-0 and its callable ABI remain compatible.
 
 ## 0.1-draft.7 - contract revision 6

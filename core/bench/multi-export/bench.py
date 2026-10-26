@@ -7,6 +7,19 @@ import subprocess
 from time import perf_counter
 
 
+def workload(source_root):
+    rows = list(csv.reader(Path(__file__).with_name("ffmpeg.tsv").read_text().splitlines(), delimiter="\t"))
+    groups = {}
+    singles = []
+    for module, proc, *grants in rows:
+        source = source_root / module
+        flags = tuple(arg for grant in grants for arg in ("--trust-foreign-module", source_root / grant))
+        pair = [proc, "vive_" + proc]
+        groups.setdefault((source, flags), []).extend(pair)
+        singles.append((source, *pair, *flags))
+    return singles, groups
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", required=True, type=Path)
@@ -15,15 +28,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--rounds", type=int, default=8)
     args = parser.parse_args()
-    rows = list(csv.reader(Path(__file__).with_name("ffmpeg.tsv").read_text().splitlines(), delimiter="\t"))
-    groups = {}
-    singles = []
-    for module, proc, *grants in rows:
-        source = args.source_root / module
-        flags = tuple(arg for grant in grants for arg in ("--trust-foreign-module", args.source_root / grant))
-        pair = [proc, "vive_" + proc]
-        groups.setdefault((source, flags), []).extend(pair)
-        singles.append((source, *pair, *flags))
+    singles, groups = workload(args.source_root)
     out = args.out
     for mode in ("single", "batch"):
         (out / mode).mkdir(parents=True, exist_ok=True)

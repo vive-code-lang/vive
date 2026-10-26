@@ -1,0 +1,461 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# The remaining widths are single opaque pixels split across two checked words.
+private proc copy_wide in src:bytes dst:mutbytes at:word to:word unit:word ok = err =
+  locals head:word tail:word s:word d:word
+  eq unit 6 -> six wide
+six:
+  bytes.read head src at u32le ?
+  add s at 4
+  bytes.read tail src s u16le ?
+  bytes.write dst to u32le head ?
+  add d to 4
+  bytes.write dst d u16le tail ?
+  return ok
+wide:
+  bytes.read head src at u64le ?
+  add s at 8
+  add d to 8
+  eq unit 12 -> twelve sixteen
+twelve:
+  bytes.read tail src s u32le ?
+  bytes.write dst to u64le head ?
+  bytes.write dst d u32le tail ?
+  return ok
+sixteen:
+  bytes.read tail src s u64le ?
+  bytes.write dst to u64le head ?
+  bytes.write dst d u64le tail ?
+  return ok
+end
+
+# Copy one strided tile row. The packed layout is constant throughout the row.
+private proc pack_row in src:bytes dst:mutbytes initialSrc:word initialDst:word n:word step:word unit:word ok = err =
+  locals v:word at:word to:word count:word
+  set at initialSrc
+  set to initialDst
+  set count n
+  eq unit 1 -> loop1 test2
+loop1:
+  eq count 0 -> done body1
+body1:
+  bytes.load v src at ?
+  bytes.store dst to v ?
+  sub count count 1
+  add at at step
+  add to to 1
+  jump loop1
+test2:
+  eq unit 2 -> loop2 test3
+loop2:
+  eq count 0 -> done body2
+body2:
+  bytes.read v src at u16le ?
+  bytes.write dst to u16le v ?
+  sub count count 1
+  add at at step
+  add to to 2
+  jump loop2
+test3:
+  eq unit 3 -> loop3 test4
+loop3:
+  eq count 0 -> done body3
+body3:
+  bytes.read v src at u24le ?
+  bytes.write dst to u24le v ?
+  sub count count 1
+  add at at step
+  add to to 3
+  jump loop3
+test4:
+  eq unit 4 -> loop4 test8
+loop4:
+  eq count 0 -> done body4
+body4:
+  bytes.read v src at u32le ?
+  bytes.write dst to u32le v ?
+  sub count count 1
+  add at at step
+  add to to 4
+  jump loop4
+test8:
+  eq unit 8 -> loop8 generic
+loop8:
+  eq count 0 -> done body8
+body8:
+  bytes.read v src at u64le ?
+  bytes.write dst to u64le v ?
+  sub count count 1
+  add at at step
+  add to to 8
+  jump loop8
+generic:
+  eq count 0 -> done copy
+copy:
+  call copy_wide src dst at to unit ?
+  sub count count 1
+  add at at step
+  add to to unit
+  jump generic
+done:
+  return ok
+end
+
+# Swap groups of lanes across two machine words in the transpose network.
+private proc transpose_pair in lo:word hi:word shift:word mask:word ok = err =
+  locals t:word
+  shr t lo shift
+  xor t t hi
+  and t t mask
+  xor hi hi t
+  shl t t shift
+  xor lo lo t
+  return ok
+end
+
+# For backwards columns, read the contiguous source row from its low address
+# and write its transposed columns in reverse destination-row order.
+private proc tile_origin in s0:word d0:word colStep:word dstStep:word last:word s?:word d?:word step?:word ok = s d step err =
+  locals delta:word
+  le colStep 16 -> forward backward
+forward:
+  set s s0
+  set d d0
+  set step dstStep
+  return ok
+backward:
+  mul delta last colStep
+  add s s0 delta
+  mul delta last dstStep
+  add d d0 delta
+  sub step 0 dstStep
+  return ok
+end
+
+# Read or write four eight-byte rows, advancing the local tile cursor.
+private proc read_four_words in src:bytes at:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals row0:word row1:word row2:word
+  bytes.read row0 src at u64le ?
+  add at at step
+  bytes.read row1 src at u64le ?
+  add at at step
+  bytes.read row2 src at u64le ?
+  add at at step
+  bytes.read d src at u64le ?
+  add at at step
+  set a row0
+  set b row1
+  set c row2
+  return ok
+end
+
+private proc write_four_words in dst:mutbytes at:word step:word a:word b:word c:word d:word ok = err =
+  bytes.write dst at u64le a ?
+  add at at step
+  bytes.write dst at u64le b ?
+  add at at step
+  bytes.write dst at u64le c ?
+  add at at step
+  bytes.write dst at u64le d ?
+  add at at step
+  return ok
+end
+
+# Four RGB24 pixels occupy twelve bytes. Pixel c crosses the boundary between
+# the eight-byte and four-byte loads. The inverse split writes one complete row.
+private proc read_rgb4 in src:bytes at:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals lo:word hi:word tail:word bits:word
+  bytes.read lo src at u64le ?
+  add tail at 8
+  bytes.read hi src tail u32le ?
+  and a lo 0xffffff
+  shr b lo 24
+  and b b 0xffffff
+  shr c lo 48
+  and bits hi 255
+  shl bits bits 16
+  xor c c bits
+  shr d hi 8
+  add at at step
+  return ok
+end
+
+private proc write_rgb4 in dst:mutbytes at:word step:word a:word b:word c:word d:word ok = err =
+  locals lo:word hi:word tail:word bits:word
+  shl lo b 24
+  xor lo lo a
+  shl bits c 48
+  xor lo lo bits
+  shr hi c 16
+  shl bits d 8
+  xor hi hi bits
+  bytes.write dst at u64le lo ?
+  add tail at 8
+  bytes.write dst tail u32le hi ?
+  add at at step
+  return ok
+end
+
+# Four 32-bit pixels occupy two words per row.
+private proc read_pair in src:bytes at:word step:word left?:word right?:word ok = left right err =
+  locals next:word first:word
+  bytes.read first src at u64le ?
+  add next at 8
+  bytes.read right src next u64le ?
+  set left first
+  add at at step
+  return ok
+end
+
+private proc write_pair in dst:mutbytes at:word step:word left:word right:word ok = err =
+  locals next:word
+  bytes.write dst at u64le left ?
+  add next at 8
+  bytes.write dst next u64le right ?
+  add at at step
+  return ok
+end
+
+# Word lanes transpose in three stages: adjacent bytes, pairs, then halves.
+private proc square8_1 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals r0:word r1:word r2:word r3:word r4:word r5:word r6:word r7:word
+  locals s:word d:word step:word last:word shift:word mask:word
+  set last 7
+  call tile_origin s0 d0 colStep dstStep last s d step ?
+  call read_four_words src s srcStep r0 r1 r2 r3 ?
+  call read_four_words src s srcStep r4 r5 r6 r7 ?
+  set shift 8
+  set mask 0x00ff00ff00ff00ff
+  call transpose_pair r0 r1 shift mask ?
+  call transpose_pair r2 r3 shift mask ?
+  call transpose_pair r4 r5 shift mask ?
+  call transpose_pair r6 r7 shift mask ?
+  set shift 16
+  set mask 0x0000ffff0000ffff
+  call transpose_pair r0 r2 shift mask ?
+  call transpose_pair r1 r3 shift mask ?
+  call transpose_pair r4 r6 shift mask ?
+  call transpose_pair r5 r7 shift mask ?
+  set shift 32
+  set mask 0xffffffff
+  call transpose_pair r0 r4 shift mask ?
+  call transpose_pair r1 r5 shift mask ?
+  call transpose_pair r2 r6 shift mask ?
+  call transpose_pair r3 r7 shift mask ?
+  call write_four_words dst d step r0 r1 r2 r3 ?
+  call write_four_words dst d step r4 r5 r6 r7 ?
+  return ok
+end
+
+private proc square4_2 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals a:word b:word c:word e:word s:word d:word step:word last:word shift:word mask:word
+  set last 3
+  call tile_origin s0 d0 colStep dstStep last s d step ?
+  call read_four_words src s srcStep a b c e ?
+  set shift 16
+  set mask 0x0000ffff0000ffff
+  call transpose_pair a b shift mask ?
+  call transpose_pair c e shift mask ?
+  set shift 32
+  set mask 0xffffffff
+  call transpose_pair a c shift mask ?
+  call transpose_pair b e shift mask ?
+  call write_four_words dst d step a b c e ?
+  return ok
+end
+
+# Name the sixteen pixels by input row and column; emit one column per output row.
+private proc square4_3 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals p00:word p01:word p02:word p03:word p10:word p11:word p12:word p13:word
+  locals p20:word p21:word p22:word p23:word p30:word p31:word p32:word p33:word
+  locals s:word d:word step:word last:word
+  set last 3
+  call tile_origin s0 d0 colStep dstStep last s d step ?
+  call read_rgb4 src s srcStep p00 p01 p02 p03 ?
+  call read_rgb4 src s srcStep p10 p11 p12 p13 ?
+  call read_rgb4 src s srcStep p20 p21 p22 p23 ?
+  call read_rgb4 src s srcStep p30 p31 p32 p33 ?
+  call write_rgb4 dst d step p00 p10 p20 p30 ?
+  call write_rgb4 dst d step p01 p11 p21 p31 ?
+  call write_rgb4 dst d step p02 p12 p22 p32 ?
+  call write_rgb4 dst d step p03 p13 p23 p33 ?
+  return ok
+end
+
+# Each word holds two pixels. Exchange 32-bit lanes between adjacent rows,
+# then pair the upper and lower halves of each output column.
+private proc square4_4 in src:bytes dst:mutbytes s0:word d0:word srcStep:word colStep:word dstStep:word ok = err =
+  locals a0:word a1:word b0:word b1:word c0:word c1:word e0:word e1:word
+  locals s:word d:word step:word last:word shift:word mask:word
+  set last 3
+  call tile_origin s0 d0 colStep dstStep last s d step ?
+  call read_pair src s srcStep a0 a1 ?
+  call read_pair src s srcStep b0 b1 ?
+  call read_pair src s srcStep c0 c1 ?
+  call read_pair src s srcStep e0 e1 ?
+  set shift 32
+  set mask 0xffffffff
+  call transpose_pair a0 b0 shift mask ?
+  call transpose_pair a1 b1 shift mask ?
+  call transpose_pair c0 e0 shift mask ?
+  call transpose_pair c1 e1 shift mask ?
+  call write_pair dst d step a0 c0 ?
+  call write_pair dst d step b0 e0 ?
+  call write_pair dst d step a1 c1 ?
+  call write_pair dst d step b1 e1 ?
+  return ok
+end
+
+# The caller passes the input plane and only this job's output rows, each
+# starting at its lowest address. srcNeg/dstNeg describe the original logical
+# line strides. Validate both complete rectangles before the first store.
+proc transpose_slice in src:bytes dst:mutbytes width:word height:word first:word end:word unit:word srcPitch:word dstPitch:word srcNeg:word dstNeg:word dir:word written?:word ok = written err =
+  locals sourceLen:word targetLen:word row:word count:word span:word k:word flip:word
+  locals srcStep:word dstStep:word colStep:word srcBase:word colBase:word dstBase:word
+  locals yt:word ye:word xt:word xe:word y:word x:word sourceRow:word targetRow:word advance:word tile:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  le first end ?
+  le end width ?
+  le dir 3 ?
+  le srcNeg 1 ?
+  le dstNeg 1 ?
+  le srcPitch 0x80000000 ?
+  le dstPitch 0x80000000 ?
+  eq unit 6 -> shape test8
+test8:
+  eq unit 8 -> shape test12
+test12:
+  eq unit 12 -> shape test16
+test16:
+  eq unit 16 -> shape small
+small:
+  lt 0 unit ?
+  le unit 4 ?
+shape:
+  mul row width unit
+  le row srcPitch ?
+  sub k height 1
+  mul span k srcPitch
+  add span span row
+  bytes.len sourceLen src
+  le span sourceLen ?
+  mul row height unit
+  le row dstPitch ?
+  sub count end first
+  eq count 0 -> finish target
+target:
+  sub k count 1
+  mul span k dstPitch
+  add span span row
+  bytes.len targetLen dst
+  le span targetLen ?
+  and flip dir 1
+  xor flip flip srcNeg
+  eq flip 0 -> source_forward source_backward
+source_forward:
+  set srcBase 0
+  set srcStep srcPitch
+  jump columns
+source_backward:
+  sub k height 1
+  mul srcBase k srcPitch
+  sub srcStep 0 srcPitch
+columns:
+  and flip dir 2
+  eq flip 0 -> column_forward column_backward
+column_forward:
+  mul colBase first unit
+  set colStep unit
+  jump output
+column_backward:
+  sub k width 1
+  sub k k first
+  mul colBase k unit
+  sub colStep 0 unit
+output:
+  eq dstNeg 0 -> target_forward target_backward
+target_forward:
+  set dstBase 0
+  set dstStep dstPitch
+  jump begin
+target_backward:
+  sub k count 1
+  mul dstBase k dstPitch
+  sub dstStep 0 dstPitch
+begin:
+  eq unit 1 -> normal_tile choose_tile
+choose_tile:
+  le unit 4 -> small_tile normal_tile
+normal_tile:
+  set tile 8
+  jump begin_tiles
+small_tile:
+  set tile 4
+begin_tiles:
+  set yt first
+tile_rows:
+  lt yt end else finish
+  add ye yt tile
+  select.lt ye end ye end ye
+  set xt 0
+tile_cols:
+  lt xt height else next_rows
+  add xe xt tile
+  select.lt xe height xe height xe
+  mul k xt srcStep
+  add sourceRow srcBase k
+  add sourceRow sourceRow colBase
+  mul k xt unit
+  add targetRow dstBase k
+  sub y ye yt
+  sub x xe xt
+  eq x tile else rows_start
+  eq y tile else rows_start
+  eq unit 1 -> packed1 try2
+packed1:
+  call square8_1 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try2:
+  eq unit 2 -> packed2 try3
+packed2:
+  call square4_2 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try3:
+  eq unit 3 -> packed3 try4
+packed3:
+  call square4_3 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+try4:
+  eq unit 4 -> packed4 rows_start
+packed4:
+  call square4_4 src dst sourceRow targetRow srcStep colStep dstStep ?
+  jump next_cols
+rows_start:
+  set y yt
+rows:
+  lt y ye else next_cols
+  sub x xe xt
+  call pack_row src dst sourceRow targetRow x srcStep unit ?
+  add sourceRow sourceRow colStep
+  add targetRow targetRow dstStep
+  add y y 1
+  jump rows
+next_cols:
+  set xt xe
+  jump tile_cols
+next_rows:
+  sub advance ye yt
+  mul k advance colStep
+  add colBase colBase k
+  mul k advance dstStep
+  add dstBase dstBase k
+  set yt ye
+  jump tile_rows
+finish:
+  mul written count row
+  return ok
+end

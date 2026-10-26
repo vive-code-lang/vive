@@ -9,7 +9,7 @@ core/.lake/build/bin/nativeC export-many ports/ffmpeg/g711.vive /tmp/vive-g711 \
 
 This writes `vive_decode_mulaw.c` and `vive_encode_mulaw.c`. Each has the same bytes as the corresponding `nativeC export` output and can be compiled independently. System entries retain their word-buffer ABI checks. Each typed-storage entry specializes from the original checked program and authorizes its reachable foreign leaves against the supplied `--trust-foreign-module FILE` options. Entries that need different grants can use separate invocations.
 
-The command checks all requested entries before creating the output directory or writing any units. Symbol filenames must be distinct ignoring case so a case-insensitive filesystem can represent the entire batch. An I/O failure during the subsequent writes can leave earlier units on disk.
+The compiler can specialize and emit independent entries concurrently. It reads the results in request order, so the first invalid entry supplies the diagnostic even if another task finishes first. It checks every result before creating the output directory or writing any units. Symbol filenames must be distinct ignoring case so a case-insensitive filesystem can represent the entire batch. An I/O failure during the subsequent writes can leave earlier units on disk.
 
 ## FFmpeg export time
 
@@ -30,3 +30,21 @@ python3 core/bench/multi-export/bench.py --compiler "$NATIVEC" \
 ```
 
 The [focused checks](check.py) execute an admitted System entry and its refusal, compare all four G.711 exports, and reject a mixed batch when only one of its two foreign modules is authorized. They also exercise case-folded filename collisions. The CLI adds a way to schedule existing exports. The Surface lowering, source language, native ABI and foreign authority rules are unchanged.
+
+## Scheduling independent exports
+
+The same 44 exports across 20 source/grant groups ran under six schedules on the M5 Max. Each cell shows median warm export time. Rows vary the compiler's treatment of entries in one group. Columns vary the maximum number of source groups the build runs at once.
+
+| Emission within a group | One group | Two groups | Four groups |
+| --- | ---: | ---: | ---: |
+| Serial | 483.1 ms | 253.3 ms | 138.8 ms |
+| Concurrent | 434.3 ms | 221.6 ms | 123.8 ms |
+
+The serial and concurrent compiler builds used the same `9791ff06` Core sources with the batch-export CLI from `d802ce3b`. Only per-entry scheduling differed. The 24 blocks ran every schedule once per block, with each schedule occupying each position four times. At four source workers, the median paired concurrent/serial ratio was 0.875, with an interquartile range of 0.800–0.927. The timer ends after the C files are written. Every stage's 44 C files matched a separately built single-export compiler. Another team recorded 29 functional command intervals overlapping the timing window on the shared machine. These measurements do not isolate host contention. [Individual timings](m5-schedules.tsv)
+
+To replay, use the same `CORPUS` archives as above. Set `PARENT` and `CANDIDATE` to the serial and concurrent `nativeC` binaries and `CONTROL` to a single-export compiler with matching code generation. The runner compares output bytes after each stage, outside the timer.
+
+```sh
+python3 core/bench/multi-export/schedules.py --parent "$PARENT" \
+  --candidate "$CANDIDATE" --reference "$CONTROL" --source-root "$CORPUS" --out "$OUT"
+```

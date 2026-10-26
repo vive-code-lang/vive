@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer III scalefactor sizes and decoding adapted from FFmpeg
+# libavcodec/mpegaudiodec_common.c and mpegaudiodec_template.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# Redistribute or modify under GNU LGPL 2.1 or (at your option) any later
+# version. No warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
+import ../../../core/std/bit_reader.vive
+
+# MPEG-1 slen1 and slen2 fit in the low and high nibble, respectively.
+private table mp3_slen_pair u8
+  0x00 0x10 0x20 0x30 0x03 0x11 0x21 0x31 0x12 0x22 0x32 0x13 0x23 0x33 0x24 0x34
+end
+
+# FFmpeg's six LSF classes have long, short, mixed rows. Each byte gives
+# one group's factor count, starting with group zero in the low byte.
+private table mp3_lsf_counts u32
+  0x05050506 0x09090909 0x09090906
+  0x03070506 0x060c0909 0x060c0906
+  0x00000a0b 0x00001212 0x0000120f
+  0x00070707 0x000c0c0c 0x000c0f06
+  0x03060606 0x0609090c 0x06090c06
+  0x00050808 0x00090c0f 0x00091206
+end
+
+private table mp3_lsf_radices u16
+  0x544 0x540 0x300 0x660 0x440 0x300
+end
+
+# The four slen values are mixed-radix digits of the compressed field.
+# For a missing radix the digit is zero and the quotient stays in sf.
+private proc mp3_lsf_widths in sf:word class:word packed?:word ok = packed err =
+  locals steps:word radix:word digit:word q:word widths:word
+  call mp3_lsf_radices class ?
+  set widths 0
+  set steps 3
+next:
+  and radix class 15
+  set digit 0
+  eq radix 0 -> append divide
+divide:
+  divmod q digit sf radix ?
+  set sf q
+append:
+  shl widths widths 4
+  add widths widths digit
+  shr class class 4
+  sub steps steps 1
+  eq steps 0 -> finish next
+finish:
+  shl widths widths 4
+  add packed widths sf
+  return ok
+end
+
+private proc mp3_lsf_plan in sf:word intensity:word block:word mixed:word counts?:word widths?:word pre?:word ok = counts widths pre err =
+  locals class:word row:word groups:word slen:word flag:word
+  le sf 511 ?
+  set flag 0
+  eq intensity 0 -> regular stereo
+regular:
+  lt sf 400 -> class0 above400
+class0:
+  set class 0
+  jump group
+above400:
+  lt sf 500 -> class1 class2
+class1:
+  sub sf sf 400
+  set class 1
+  jump group
+class2:
+  sub sf sf 500
+  set class 2
+  set flag 1
+  jump group
+stereo:
+  shr sf sf 1
+  lt sf 180 -> class3 above180
+class3:
+  set class 3
+  jump group
+above180:
+  lt sf 244 -> class4 class5
+class4:
+  sub sf sf 180
+  set class 4
+  jump group
+class5:
+  sub sf sf 244
+  set class 5
+group:
+  mul row class 3
+  eq block 2 -> short lookup
+short:
+  add row row 1
+  add row row mixed
+lookup:
+  call mp3_lsf_counts row ?
+  set groups row
+  call mp3_lsf_widths sf class slen ?
+  set counts groups
+  set widths slen
+  set pre flag
+  return ok
+end
+
+private proc mp3_mpeg1_plan in sf:word block:word mixed:word counts?:word widths?:word span?:word ok = counts widths span err =
+  locals low:word high:word
+  call mp3_slen_pair sf ?
+  eq block 2 -> short long
+short:
+  sub counts 0x1212 mixed
+  set widths sf
+  sub span 39 mixed
+  return ok
+long:
+  and low sf 15
+  shr high sf 4
+  mul low low 0x11
+  mul high high 0x1100
+  add widths low high
+  set counts 0x05050506
+  set span 22
+  return ok
+end
+
+# Count only transmitted bits. SCFSI group bits run from MSB to LSB.
+private proc mp3_sf_bits in counts:word widths:word copy:word bits?:word ok = bits err =
+  locals sum:word n:word width:word test:word step:word
+  set sum 0
+  set step 4
+next:
+  and test copy 8
+  eq test 0 -> transmitted advance
+transmitted:
+  and n counts 255
+  and width widths 15
+  mul n n width
+  add sum sum n
+advance:
+  shr counts counts 8
+  shr widths widths 4
+  shl copy copy 1
+  sub step step 1
+  eq step 0 -> done next
+done:
+  set bits sum
+  return ok
+end
+
+# The registered decoder can inspect the same exact transmission cost
+# before choosing the pinned decoder's malformed-granule concealment path.
+private proc mp3_sf_plan in lsf:word sf:word block:word mixed:word scfsi:word intensity:word initial:word counts?:word widths?:word span?:word pre?:word copy?:word bits?:word ok = counts widths span pre copy bits err =
+  locals c:word w:word s:word flag:word mask:word costC:word costW:word costM:word cost:word
+  le lsf 1 ?
+  le block 3 ?
+  le mixed 1 ?
+  le scfsi 15 ?
+  le intensity 1 ?
+  le initial 1 ?
+  set mask 0
+  eq lsf 0 -> mpeg1 low_rate
+mpeg1:
+  call mp3_mpeg1_plan sf block mixed c w s ?
+  set flag initial
+  eq block 2 -> budget previous
+previous:
+  set mask scfsi
+  jump budget
+low_rate:
+  call mp3_lsf_plan sf intensity block mixed c w flag ?
+  set s 40
+budget:
+  set costC c
+  set costW w
+  set costM mask
+  call mp3_sf_bits costC costW costM cost ?
+  set counts c
+  set widths w
+  set span s
+  set pre flag
+  set copy mask
+  set bits cost
+  return ok
+end
+
+proc mp3_scalefactor_bits in lsf:word sf:word block:word mixed:word scfsi:word intensity:word required?:word ok = required err =
+  locals initial:word counts:word widths:word span:word pre:word copy:word bits:word
+  set initial 0
+  call mp3_sf_plan lsf sf block mixed scfsi intensity initial counts widths span pre copy bits ?
+  set required bits
+  return ok
+end
+
+# src is the current contiguous reservoir view. prev is a separate previous
+# granule only for MPEG-1 long SCFSI. Check every input extent and the
+# declared part2_3 bit budget before writing the first destination factor.
+proc mp3_scalefactors in src:bytes prev:bytes dst:mutbytes pos:word part:word lsf:word sf:word block:word mixed:word scfsi:word intensity:word initial:word next?:word preflag?:word ok = next preflag err =
+  locals counts:word widths:word span:word pre:word copy:word bits:word raw:word end:word limit:word
+  locals at:word remaining:word width:word mask:word value:word groups:word
+  le part 4095 ?
+  bytes.len raw dst
+  le 40 raw ?
+  call mp3_sf_plan lsf sf block mixed scfsi intensity initial counts widths span pre copy bits ?
+  eq copy 0 -> budget previous
+previous:
+  bytes.len raw prev
+  le 40 raw ?
+budget:
+  sub raw 0xffffffffffffffff pos
+  le part raw ?
+  le bits raw ?
+  add end pos bits
+  add limit pos part
+  set width 0
+  call bits_read_bounded src end limit width value ?
+  drop value
+  set at 0
+  set groups 4
+group:
+  and remaining counts 255
+  eq remaining 0 -> advance choose
+choose:
+  and mask copy 8
+  eq mask 0 -> coded repeat_previous
+coded:
+  and width widths 15
+  eq width 0 -> zero read
+read:
+  call bits_read src pos width value ?
+  bytes.store dst at value ?
+  drop value
+  add at at 1
+  sub remaining remaining 1
+  eq remaining 0 -> advance read
+zero:
+  bytes.store dst at 0 ?
+  add at at 1
+  sub remaining remaining 1
+  eq remaining 0 -> advance zero
+repeat_previous:
+  bytes.load value prev at ?
+  bytes.store dst at value ?
+  drop value
+  add at at 1
+  sub remaining remaining 1
+  eq remaining 0 -> advance repeat_previous
+advance:
+  shr counts counts 8
+  shr widths widths 4
+  shl copy copy 1
+  sub groups groups 1
+  eq groups 0 -> padding group
+padding:
+  lt at span -> pad done
+pad:
+  bytes.store dst at 0 ?
+  add at at 1
+  jump padding
+done:
+  set next pos
+  set preflag pre
+  return ok
+end

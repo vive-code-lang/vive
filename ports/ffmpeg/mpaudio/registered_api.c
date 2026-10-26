@@ -10,6 +10,7 @@
 
 #if VIVE_PROBE
 void mpa_probe_begin(void);
+void mpa_probe_end(void);
 #endif
 
 typedef struct { unsigned created, released; } Owners;
@@ -77,6 +78,12 @@ static void mutate(AVPacket *pkt, const char *mode) {
     if (!strcmp(mode,"crc")) pkt->data[4]^=1;
     else if (!strcmp(mode,"free")) pkt->data[2]&=15;
     else if (!strcmp(mode,"short")) av_shrink_packet(pkt,8);
+    else if (!strncmp(mode,"part-",5)) {
+        int v=atoi(mode+5), side=4+(!(pkt->data[1]&1))*2;
+        assert((pkt->data[1]&0x18)==0x18 && (pkt->data[3]>>6)!=3 && (unsigned)v<4096);
+        pkt->data[side+2]=(pkt->data[side+2]&0xf0)|(v>>8);
+        pkt->data[side+3]=v;
+    }
     else {
         assert(!strcmp(mode,"big") && (pkt->data[1]&0x18)==0x18 && (pkt->data[3]>>6)!=3);
         int side=4+(!(pkt->data[1]&1))*2;
@@ -139,6 +146,9 @@ int main(int argc, char **argv) {
         ret=avcodec_send_packet(ctx,NULL);
         if(ret>=0) ret=receive(ctx,f,pcm,&frames);
     }
+#if VIVE_PROBE
+    mpa_probe_end();
+#endif
     av_packet_free(&pkt);
     av_frame_free(&f);
     avcodec_free_context(&ctx);

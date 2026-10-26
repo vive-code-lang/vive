@@ -221,3 +221,40 @@ proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:wo
   call mkv_laced_frames src start end mode channels allow time duration defaultNs scale noDelay table out ?
   return ok
 end
+
+# Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
+# Stock demux applies a group's value to each lace. Initial codec priming
+# replaces either block trim on the first packet of that track.
+proc mkv_lace_trim in padding:word rate:word initial:word skip?:word discard?:word present?:word ok = skip discard present err =
+  locals billion:word near:word scaled:word high:word lead:word tail:word side:word
+  le initial 0xffffffff ?
+  set lead 0
+  set tail 0
+  set side 0
+  eq padding 0 -> priming scale
+scale:
+  set side 1
+  set billion 1000000000
+  set near 5
+  call av_rescale_rnd padding rate billion near scaled ?
+  shr high scaled 63
+  eq high 0 -> trailing leading
+trailing:
+  le scaled 0xffffffff ?
+  set tail scaled
+  jump priming
+leading:
+  sub lead 0 scaled
+  le lead 0xffffffff ?
+priming:
+  eq initial 0 -> publish replace
+replace:
+  set side 1
+  set lead initial
+  set tail 0
+publish:
+  set skip lead
+  set discard tail
+  set present side
+  return ok
+end

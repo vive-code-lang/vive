@@ -20,8 +20,8 @@ def compare(compiler, source, names, out, *grants):
         assert (out / (symbol + ".c")).read_bytes() == single, name
 
 
-def rejected(compiler, source, pairs, out, *flags):
-    proc, symbol = pairs[-2:]
+def rejected(compiler, source, pairs, out, *flags, first_error=None):
+    proc, symbol = first_error or pairs[-2:]
     single = subprocess.run([compiler, "export", source, proc, symbol, *flags], capture_output=True)
     batch = subprocess.run([compiler, "export-many", source, out, *pairs, *flags], capture_output=True)
     assert single.returncode == batch.returncode == 1 and batch.stderr == single.stderr, batch
@@ -52,6 +52,8 @@ def main():
         assert bump(ctypes.byref(inp), 1, ctypes.byref(result)) and result.value == 42 and inp.value == 41
         assert not bump(None, 0, ctypes.byref(result)) and result.value == 42
         rejected(compiler, system, ["bump_first", "vive_first", "extra_owner", "vive_extra"], work / "bad-abi")
+        failures = ["extra_owner", "vive_extra", "absent_proc", "vive_absent"]
+        rejected(compiler, system, failures, work / "two-errors", first_error=failures[:2])
         collision = work / "colliding"
         refused = subprocess.run([compiler, "export-many", system, collision,
                                   "bump_first", "vive_probe", "bump_first", "vive_Probe"], capture_output=True)

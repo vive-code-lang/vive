@@ -276,13 +276,24 @@ def cli_cases(app, stock, cases, invalid, jobs):
         original = b"existing destination\0with old bytes"
         output.write_bytes(original)
         result = decode(source,output,v.fmt,"file",v.family)
-        assert result.returncode != 0, v.name
-        require(v.name+" refusal preserves existing named destination",output.read_bytes(),original)
+        valid_pam = v.name == "p7-outside-profile"
+        if valid_pam:
+            require(v.name+" supported PAM file status",result.returncode,0)
+            require(v.name+" supported PAM file pixels",output.read_bytes(),b"A")
+        else:
+            assert result.returncode != 0, v.name
+            require(v.name+" refusal preserves existing named destination",output.read_bytes(),original)
         result = decode("-","-",v.fmt,"pipe",v.family,v.wire)
-        assert result.returncode != 0 and not result.stdout, v.name
+        if valid_pam:
+            require(v.name+" supported PAM pipe status",result.returncode,0)
+            require(v.name+" supported PAM pipe pixels",result.stdout,b"A")
+        else:
+            assert result.returncode != 0 and not result.stdout, v.name
+    refusal_count = sum(v.name != "p7-outside-profile" for v in invalid)
     return dict(images=len(cases),file_decodes=len(cases),pipe_decodes=len(cases),file_encodes=len(cases),
                 pipe_encodes=len(cases),sniffed_headers=6,forced_decoder_mismatch=6,
-                preserved_destinations=len(invalid),empty_failed_stdout=len(invalid))
+                preserved_destinations=refusal_count,empty_failed_stdout=refusal_count,
+                pam_file_and_pipe_decodes=2*(len(invalid)-refusal_count))
 
 
 def compile_native(compiler, source, work, cc, runtime):

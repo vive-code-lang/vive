@@ -1,0 +1,33 @@
+import ../../std/owned_deque.vive
+
+type Queue<T> = Deque<T>
+proc q_init<T> in q?:Queue<T> cap:word ok q cap err cap
+  call deque_init<T> q cap else refused
+  return ok
+refused:
+  return err
+end
+proc q_push<T> in q:Queue<T> item:T ok q err q item
+  call deque_push_back<T> q item else refused
+  return ok
+refused:
+  return err
+end
+proc q_pop<T> in q:Queue<T> item?:T status?:word ok q item status err q status
+  set status 0
+  call deque_pop_front<T> q item else empty
+  return ok
+empty:
+  return err
+end
+proc q_close<T> in q:Queue<T> ok - err -
+  locals item:T
+again:
+  call deque_pop_front<T> q item else emptied
+  drop item
+  jump again
+emptied:
+  call deque_release_empty<T> q -> closed emptied
+closed:
+  return ok
+end

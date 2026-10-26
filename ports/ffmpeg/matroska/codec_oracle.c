@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* Test-only libavcodec consumer. stdin contains the checked decoder-init
    bytes followed by length-prefixed access units. With track width/height
-   arguments each access-unit length is followed by its initial sample skip.
+   arguments each access-unit length is followed by its leading and trailing sample trims.
    No container API is used. */
 #include <limits.h>
 #include <stdio.h>
@@ -70,18 +70,21 @@ int main(int argc, char **argv)
         if (!n && feof(stdin)) break;
         if (n!=4) goto done;
         uint32_t bytes = AV_RL32(size);
-        uint32_t skip=0;
+        uint32_t skip=0, discard=0;
         if (argc==4) {
             if (fread(size,1,4,stdin)!=4) goto done;
             skip=AV_RL32(size);
+            if (fread(size,1,4,stdin)!=4) goto done;
+            discard=AV_RL32(size);
         }
         if (bytes>INT_MAX || av_new_packet(pkt,(int)bytes)<0 ||
             fread(pkt->data,1,bytes,stdin)!=bytes) goto done;
-        if (skip) {
+        if (skip || discard) {
             uint8_t *side=av_packet_new_side_data(pkt,AV_PKT_DATA_SKIP_SAMPLES,10);
             if (!side) goto done;
             memset(side,0,10);
             AV_WL32(side,skip);
+            AV_WL32(side+4,discard);
         }
         if (decode(ctx,frame,pkt)) goto done;
         av_packet_unref(pkt);

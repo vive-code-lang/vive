@@ -54,7 +54,7 @@
         "--cc=cc",
         "--enable-libvive-transpose",
         "--extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose",
-        "--extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/transpose/link"
+        "--extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/transpose-maintained-release/link"
       ],
       "vf_transpose_object_imports": [
         "vive_transpose_slice"

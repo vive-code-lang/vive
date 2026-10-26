@@ -1,0 +1,59 @@
+import ../avutil/time/time.vive
+
+# A progressive raw picture carries one tick of the stream's rational time base.
+# Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
+proc play_video_stamp in frame:word fn:word fd:word micros?:word ok = micros err =
+  locals million:word one:word rounding:word value:word
+  lt 0 fn ?
+  lt 0 fd ?
+  le frame 0x7fffffffffffffff ?
+  set million 1000000
+  set one 1
+  set rounding 5
+  call av_rescale_q_rnd frame fd fn one million rounding value ?
+  le value 0x7fffffffffffffff ?
+  set micros value
+  return ok
+end
+
+proc play_video_seek_tick in micros:word fn:word fd:word frame?:word ok = frame err =
+  locals million:word one:word rounding:word value:word
+  lt 0 fn ?
+  lt 0 fd ?
+  le micros 0x7fffffffffffffff ?
+  set million 1000000
+  set one 1
+  set rounding 5
+  call av_rescale_q_rnd micros one million fd fn rounding value ?
+  le value 0x7fffffffffffffff ?
+  set frame value
+  return ok
+end
+
+# FFplay keeps the original frame height when no window size was requested.
+# The display rectangle includes the sample aspect ratio and rounds width
+# down to an even pixel, with a minimum of one, just like its default window.
+proc play_video_window in width:word aspect_n:word aspect_d:word display?:word ok = display err =
+  locals n:word d:word rnd:word result:word
+  lt 0 width ?
+  le width 2147483647 ?
+  set n aspect_n
+  set d aspect_d
+  eq n 0 -> square denominator
+denominator:
+  eq d 0 -> square scaled
+square:
+  set n 1
+  set d 1
+scaled:
+  set rnd 5
+  call av_rescale_rnd width n d rnd result ?
+  le result 2147483647 ?
+  and result result 0xfffffffffffffffe
+  eq result 0 -> single publish
+single:
+  set result 1
+publish:
+  set display result
+  return ok
+end

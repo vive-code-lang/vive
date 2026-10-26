@@ -29,10 +29,14 @@ static bool track(void *ctx, const uint64_t t[16])
     return !ferror(ctx);
 }
 
-static bool frame(void *ctx, const uint64_t b[11], const uint64_t f[5])
+static bool frame(void *ctx, const uint64_t b[12], const uint64_t f[7])
 {
     const uint64_t report[] = {b[0],b[1],b[2],b[3],f[2],b[5],b[6],f[0],f[1],b[9],f[3],b[10]};
     row(ctx,"packet",report,12);
+    if (f[6]) {
+        const uint64_t trim[]={b[3],f[0],f[4],f[5],b[11]};
+        row(ctx,"trim",trim,5);
+    }
     if (f[4]) {
         const uint64_t skip[]={b[3],f[0],f[4]};
         row(ctx,"skip",skip,3);
@@ -45,7 +49,7 @@ static bool stream_header(void *ctx,const uint8_t *src,size_t n,const uint64_t h
     (void)src; (void)n;
     return header(ctx,h,picked);
 }
-static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[11],const uint64_t f[5])
+static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[12],const uint64_t f[7])
 {
     (void)src; (void)n;
     return frame(ctx,b,f);

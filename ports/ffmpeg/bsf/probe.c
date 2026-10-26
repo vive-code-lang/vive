@@ -139,12 +139,140 @@ static int refuse(const char *name, int expected, int limit_allocation)
     return ret;
 }
 
+static void count_free(void *opaque, uint8_t *data)
+{
+    ++*(int *)opaque;
+    av_free(data);
+}
+
+static AVBufferRef *counted(size_t size, int *releases)
+{
+    uint8_t *data = av_mallocz(size);
+    assert(data);
+    AVBufferRef *ref = av_buffer_create(data, size, count_free, releases, 0);
+    assert(ref);
+    return ref;
+}
+
+static void custody(const char *path)
+{
+    int chomp = !strncmp(path, "chomp", 5), duplicate = !strcmp(path, "duplicate");
+    int nonkey = !strcmp(path, "nonkey"), rewrite = !strcmp(path, "rewrite");
+    int alloc = !strcmp(path, "allocate"), props = !strcmp(path, "props");
+    int err = alloc || props ? AVERROR(ENOMEM) : !strcmp(path, "prefix") ? AVERROR(ERANGE) :
+              !strcmp(path, "fill") || !strcmp(path, "chomp-refusal") ? AVERROR_INVALIDDATA : 0;
+    AVBSFContext *ctx = open_filter(chomp ? "chomp" : "dump_extra", !nonkey);
+    AVPacket *in = av_packet_alloc(), *out = av_packet_alloc();
+    int data_frees = 0, opaque_frees = 0;
+    assert(in && out);
+    in->buf = counted(16 + AV_INPUT_BUFFER_PADDING_SIZE, &data_frees);
+    in->data = in->buf->data + 3;
+    in->size = 12;
+    memset(in->data, 0x35, 9);
+    if (duplicate) memcpy(in->data, prefix, sizeof(prefix));
+    in->flags = nonkey ? 0 : AV_PKT_FLAG_KEY;
+    in->pts = 513;
+    in->opaque_ref = counted(1, &opaque_frees);
+    uint8_t *side = av_packet_new_side_data(in, AV_PKT_DATA_STRINGS_METADATA, 4096);
+    assert(side);
+    memset(side, 0x59, 4096);
+    AVBufferRef *held = av_buffer_ref(in->buf), *opaque = av_buffer_ref(in->opaque_ref);
+    uint8_t *original = in->data;
+    assert(held && opaque && av_bsf_send_packet(ctx, in) == 0 && !in->buf);
+
+    /* The destination needs <512 bytes. Its 4096-byte side data copy cannot fit that limit. */
+    if (alloc || duplicate || nonkey) av_max_alloc(1);
+    if (props) av_max_alloc(512);
+    int rc = av_bsf_receive_packet(ctx, out);
+    av_max_alloc(INT_MAX);
+    assert(rc == err && !data_frees && !opaque_frees);
+    int bytes = out->size, reused = out->buf && out->data == original;
+    if (err) {
+        assert(!out->buf && !out->side_data && !out->opaque_ref);
+    } else {
+        int expected = rewrite ? 12 + sizeof(prefix) : chomp ? 9 : 12;
+        assert(out->size == expected && out->pts == 513);
+        assert((out->data == original) == !rewrite);
+        assert(out->side_data_elems == 1 && out->side_data[0].size == 4096);
+        assert((out->side_data[0].data == side) == !rewrite && out->side_data[0].data[4095] == 0x59);
+        assert(out->opaque_ref->data == opaque->data);
+        if (rewrite) assert(!memcmp(out->data, prefix, sizeof(prefix)) && !memcmp(out->data + sizeof(prefix), original, 12));
+    }
+    assert(av_buffer_get_ref_count(held) == (err || rewrite ? 1 : 2));
+    assert(av_buffer_get_ref_count(opaque) == (err ? 1 : 2));
+    av_packet_unref(out);
+    assert(av_buffer_get_ref_count(held) == 1 && av_buffer_get_ref_count(opaque) == 1);
+    av_buffer_unref(&held);
+    av_buffer_unref(&opaque);
+    assert(data_frees == 1 && opaque_frees == 1);
+    assert(av_bsf_receive_packet(ctx, out) == AVERROR(EAGAIN));
+    assert(av_bsf_send_packet(ctx, NULL) == 0 && av_bsf_receive_packet(ctx, out) == AVERROR_EOF);
+    av_bsf_flush(ctx);
+    assert(av_bsf_receive_packet(ctx, out) == AVERROR(EAGAIN));
+    av_packet_free(&in);
+    av_packet_free(&out);
+    av_bsf_free(&ctx);
+    printf("%s rc=%d bytes=%d reused=%d data_frees=%d opaque_frees=%d\n", path, rc, bytes, reused, data_frees, opaque_frees);
+}
+
+#ifdef CHECK_DIRECT_BOUNDS
+struct Nested {
+    AVBSFContext *ctx;
+    AVPacket *output;
+    int calls;
+};
+
+static void nested_free(void *opaque, uint8_t *data)
+{
+    struct Nested *nested = opaque;
+    uint64_t status;
+    /* The outer receive was already claimed. A separate real registration can nest here. */
+    assert(vive_bsf_filter_dump(1, &status) && status == EINVAL);
+    assert(av_bsf_receive_packet(nested->ctx, nested->output) == 0);
+    assert(nested->output->size == 1 && nested->output->data[0] == 0x71);
+    assert(vive_bsf_filter_dump(1, &status) && status == EINVAL);
+    ++nested->calls;
+    av_free(data);
+}
+
+static void nested_scope(void)
+{
+    struct Nested nested = { open_filter("chomp", 0), av_packet_alloc(), 0 };
+    AVBSFContext *outer = open_filter("dump_extra", 1);
+    AVPacket *pkt = av_packet_alloc();
+    uint64_t status;
+    assert(vive_bsf_filter_chomp(0, &status) && status == EINVAL);
+    assert(vive_bsf_filter_dump(1, &status) && status == EINVAL);
+    assert(nested.output && pkt && av_new_packet(pkt, 3) == 0);
+    memcpy(pkt->data, "\x71\0", 3);
+    assert(av_bsf_send_packet(nested.ctx, pkt) == 0);
+    uint8_t *data = av_mallocz(1 + AV_INPUT_BUFFER_PADDING_SIZE);
+    assert(data);
+    data[0] = 0x35;
+    pkt->buf = av_buffer_create(data, 1 + AV_INPUT_BUFFER_PADDING_SIZE, nested_free, &nested, 0);
+    assert(pkt->buf);
+    pkt->data = data;
+    pkt->size = 1;
+    assert(av_bsf_send_packet(outer, pkt) == 0 && av_bsf_receive_packet(outer, pkt) == 0);
+    assert(nested.calls == 1 && pkt->size == sizeof(prefix) + 1 && pkt->data[sizeof(prefix)] == 0x35);
+    av_packet_free(&pkt);
+    av_packet_free(&nested.output);
+    av_bsf_free(&nested.ctx);
+    av_bsf_free(&outer);
+}
+#endif
+
 int main(int argc, char **argv)
 {
-#ifdef CHECK_DIRECT_BOUNDS
+#if defined(CHECK_DIRECT_BOUNDS) && !defined(REFUSE_CHOMP) && !defined(REFUSE_PREFIX) && !defined(REFUSE_PREPEND)
     bounds();
+    nested_scope();
 #endif
     if (argc == 2) {
+        if (!strncmp(argv[1], "own-", 4)) {
+            custody(argv[1] + 4);
+            return 0;
+        }
         int prefix = !strcmp(argv[1], "prefix");
         int ret = refuse(!strcmp(argv[1], "chomp") ? "chomp" : "dump_extra",
                          prefix ? AVERROR(ERANGE) : AVERROR_INVALIDDATA, 0);

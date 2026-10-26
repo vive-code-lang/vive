@@ -1,0 +1,182 @@
+import frame.vive
+
+# The first physical Layer III frame can describe the following audio frames.
+# remaining is the file length measured from this frame's first byte, when
+# seekable=1. A pipe has no known size. Return 0 bytes to skip for ordinary audio.
+proc mp3_stream_tag in src:bytes seekable:word remaining:word info:mutbytes skip?:word ok = skip err =
+  locals n:word size:word raw:word layer:word index:word lsf:word channels:word modeExt:word crc:word
+  locals at:word marker:word flags:word flag:word end:word frames:word declared:word kind:word tagged:word
+  locals delay:word padding:word ahead:word total:word duration:word discard:word spf:word seenSize:word delta:word threshold:word
+  le seekable 1 ?
+  bytes.len size info
+  le 48 size ?
+  bytes.len n src
+  bytes.read raw src 0 u32be ?
+  call mpa_codes raw layer index lsf channels modeExt crc ?
+  eq layer 3 ?
+  select.eq spf lsf 0 1152 576
+  set kind 0
+  set frames 0
+  set declared 0
+  set tagged 0
+  set delay 0
+  set padding 0
+  # The Xing offset used by the raw demuxer depends on version and channels.
+  # It does not add the protection word even in a CRC-protected header.
+  select.eq at channels 1 17 32
+  eq lsf 0 -> marker_pos low_offset
+low_offset:
+  select.eq at channels 1 9 17
+marker_pos:
+  add at at 4
+  bytes.read marker src at u32be else vbri
+  eq marker 0x58696e67 -> xing info_marker
+info_marker:
+  eq marker 0x496e666f -> cbr vbri
+xing:
+  set kind 1
+  jump read_flags
+cbr:
+  set kind 2
+read_flags:
+  add at at 4
+  bytes.read flags src at u32be ?
+  add at at 4
+  and flag flags 1
+  eq flag 0 -> sizes frame_count
+frame_count:
+  bytes.read frames src at u32be ?
+  add at at 4
+sizes:
+  and flag flags 2
+  eq flag 0 -> toc byte_count
+byte_count:
+  bytes.read declared src at u32be ?
+  add at at 4
+  eq declared 0 -> toc size_policy
+size_policy:
+  # FFmpeg loses the declared frame count for a concatenated stream and on a
+  # pipe with a size-bearing Xing tag. It still applies the encoder delay.
+  eq seekable 0 -> forget measured_size
+measured_size:
+  le remaining 4 -> toc count_difference
+count_difference:
+  sub seenSize remaining 4
+  le seenSize declared -> toc excess
+excess:
+  sub delta seenSize declared
+  shr threshold declared 4
+  le delta threshold -> toc forget
+forget:
+  set frames 0
+toc:
+  and flag flags 4
+  eq flag 0 -> quality skip_toc
+skip_toc:
+  add at at 100
+  le at n ?
+quality:
+  and flag flags 8
+  eq flag 0 -> version skip_quality
+skip_quality:
+  add at at 4
+  le at n ?
+version:
+  bytes.read marker src at u32be else vbri
+  eq marker 0x4c414d45 -> lame lavf
+lavf:
+  eq marker 0x4c617666 -> lame lavc
+lavc:
+  eq marker 0x4c617663 -> lame vbri
+lame:
+  # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
+  # precede the two packed 12-bit sample counts at offset 21.
+  add at at 21
+  bytes.read raw src at u24be ?
+  shr delay raw 12
+  and padding raw 4095
+  set tagged 1
+vbri:
+  bytes.read marker src 36 u32be else totals
+  eq marker 0x56425249 -> vbri_version totals
+vbri_version:
+  bytes.read raw src 40 u16be ?
+  eq raw 1 -> vbri_counts totals
+vbri_counts:
+  bytes.read declared src 46 u32be ?
+  bytes.read frames src 50 u32be ?
+  set kind 3
+totals:
+  set ahead 0
+  set discard 0
+  set duration 0
+  eq tagged 0 -> frame_total leading
+leading:
+  add ahead delay 529
+frame_total:
+  mul total frames spf
+  eq frames 0 -> recognized has_count
+has_count:
+  add end delay padding
+  le end total ?
+  sub duration total end
+  eq tagged 0 -> recognized discard_boundary
+discard_boundary:
+  add end total 529
+  le padding end ?
+  sub discard end padding
+recognized:
+  eq frames 0 -> size_only publish
+size_only:
+  eq declared 0 -> no_tag publish
+no_tag:
+  set kind 0
+publish:
+  bytes.write info 0 u32le kind ?
+  bytes.write info 4 u32le frames ?
+  bytes.write info 8 u32le declared ?
+  bytes.write info 12 u32le tagged ?
+  bytes.write info 16 u32le delay ?
+  bytes.write info 20 u32le padding ?
+  bytes.write info 24 u32le ahead ?
+  bytes.write info 28 u32le spf ?
+  bytes.write info 32 u64le duration ?
+  bytes.write info 40 u64le discard ?
+  select.eq skip kind 0 0 n
+  return ok
+end
+
+# Intersect a decoded frame with the presentation interval. FFmpeg can skip
+# more than a complete 576-sample MPEG-2 frame at the start. The last tag
+# frame count only trims packets that overlap the declared stream's end.
+proc mp3_present in sample:word count:word leading:word firstDiscard:word lastDiscard:word offset?:word keep?:word ok = offset keep err =
+  locals room:word start:word end:word
+  sub room 0xffffffffffffffff sample
+  le count room ?
+  add end sample count
+  select.lt start sample leading leading sample
+  select.lt start end start end start
+  eq firstDiscard 0 -> result tagged
+tagged:
+  lt sample lastDiscard -> tail result
+tail:
+  select.lt end firstDiscard end firstDiscard end
+result:
+  sub offset start sample
+  select.lt end end start start end
+  sub keep end start
+  return ok
+end
+
+# Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
+# accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
+proc mp3_clock in samples:word rate:word ticks?:word ok = ticks err =
+  locals ratio:word remainder:word maximum:word
+  divmod ratio remainder 14112000 rate ?
+  eq remainder 0 ?
+  lt 0 ratio ?
+  divmod maximum remainder 0xffffffffffffffff ratio ?
+  le samples maximum ?
+  mul ticks samples ratio
+  return ok
+end

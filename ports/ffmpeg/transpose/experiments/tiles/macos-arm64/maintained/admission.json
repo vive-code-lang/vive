@@ -1,0 +1,315 @@
+{
+  "arms": [
+    "stock",
+    "packed",
+    "maintained-plain",
+    "maintained-read",
+    "maintained-write",
+    "maintained-both"
+  ],
+  "visible_bytes_per_arm": 62823872,
+  "pitch_columns": [
+    "plane",
+    "observed_input_linesize_bytes",
+    "observed_output_linesize_bytes"
+  ],
+  "performance_driver_pixel_checks": "Every arm compared full pixels, dimensions, format, SAR, PTS and duration. Padded RGBA cells also had identical visible bytes and output pitch to unpadded stock for that direction.",
+  "cases": [
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1152,
+          576
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 352458
+    },
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1152,
+          576
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 352458
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 5529600
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          3840,
+          2160
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 5529600
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1344,
+          768
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 469944
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1344,
+          768
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 469944
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          5120,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          5120,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          384,
+          192
+        ],
+        [
+          1,
+          192,
+          96
+        ],
+        [
+          2,
+          192,
+          96
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 176734
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          384,
+          192
+        ],
+        [
+          1,
+          192,
+          96
+        ],
+        [
+          2,
+          192,
+          96
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 176734
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1280,
+          720
+        ],
+        [
+          1,
+          640,
+          368
+        ],
+        [
+          2,
+          640,
+          368
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 2764800
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "input_extra_pixels": 0,
+      "pitches": [
+        [
+          0,
+          1280,
+          720
+        ],
+        [
+          1,
+          640,
+          368
+        ],
+        [
+          2,
+          640,
+          368
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 2764800
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "input_extra_pixels": 16,
+      "pitches": [
+        [
+          0,
+          5184,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "input_extra_pixels": 16,
+      "pitches": [
+        [
+          0,
+          5184,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "input_extra_pixels": 32,
+      "pitches": [
+        [
+          0,
+          5248,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "input_extra_pixels": 32,
+      "pitches": [
+        [
+          0,
+          5248,
+          2880
+        ]
+      ],
+      "frames": 2,
+      "visible_bytes": 7372800
+    }
+  ]
+}

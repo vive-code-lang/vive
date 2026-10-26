@@ -3,10 +3,12 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipe_test import pipe_output
 from remux.check import dump_bytes, good, probe, same
 from matroska.check import block, cluster, document, element, tracks
 
@@ -26,7 +28,7 @@ def test_media(app, stock, source, out, modes, decode=False):
         ref = good(args(stock,source,"-",mode)).stdout
         offered = good(args(app,source,"-",mode)).stdout
         same("named input -> stdout ("+mode+")",offered,ref)
-        same("real stdin/stdout",good(args(app,"pipe:0","pipe:1",mode),data=data).stdout,ref)
+        same("real stdin/stdout",pipe_output(args(app,"pipe:0","pipe:1",mode),data),ref)
         path = out / (source.stem+"-"+mode.replace("=","_")+".elementary")
         path.write_bytes(b"replace me")
         good(args(app,source,path,mode))
@@ -36,7 +38,7 @@ def test_media(app, stock, source, out, modes, decode=False):
             raw_args = ["-map","0:v:0","-fps_mode","passthrough","-pix_fmt","yuv420p",
                         "-c:v","rawvideo","-threads:v","1","-f","rawvideo","-"]
             full = good([stock,"-v","error","-i",source,*raw_args]).stdout
-            yuv = good([stock,"-v","error","-f","m4v","-i","-",*raw_args],data=offered).stdout
+            yuv = pipe_output([stock,"-v","error","-f","m4v","-i","-",*raw_args],offered)
             same("elementary decode against container display order",yuv,full)
             rows["decoded_yuv_bytes"] = len(yuv)
     return rows
@@ -90,7 +92,8 @@ def run(app, stock, sources, work):
         broken = subprocess.run(args(app,base,"-","pcm"),stdout=wr,stderr=subprocess.PIPE,timeout=10)
     finally:
         os.close(wr)
-    assert broken.returncode != 0
+    assert broken.returncode in (1, -signal.SIGPIPE), broken
+    assert b"Sanitizer" not in broken.stderr and b"runtime error:" not in broken.stderr, broken
     # An unchanged known Segment size rejects a physical truncation.
     sentinel = b"existing named output\\x00\\xff"
     corrupt = work/"corrupt.mkv"

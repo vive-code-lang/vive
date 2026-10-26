@@ -10,7 +10,8 @@ end
 
 # Frame state. 0..8: width, height, component count, layout, output bytes,
 # maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
-# 10 is the IDCT profile, and 11 is the JPEG sample precision.
+# 10 is the IDCT profile, 11 the sample precision, 12 an exact RGB tuple.
+# 86 latches the DCT color selection and 87 records the pre-SOF range comment.
 # At 16/20/24 are four source offsets per quantization/DC/AC table.
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
 # offsets, DC predictor, plane offset, width and height.
@@ -142,12 +143,28 @@ color:
   eq cv check ?
   eq mh ch -> full_h half_h
 full_h:
-  eq mv cv ?
-  set layout 1  # 4:4:4
+  eq mv cv -> format444 format440
+format444:
+  set layout 1
   jump planes
+format440:
+  shl check cv 1
+  eq mv check ?
+  set layout 16
+  jump narrow_extra
 half_h:
-  mul check ch 2
+  shl check ch 1
+  eq mh check -> half_width quarter_width
+quarter_width:
+  shl check ch 2
   eq mh check ?
+  eq mv cv ?
+  set layout 17
+narrow_extra:
+  owner.load check state 11 ?
+  le check 8 ?
+  jump mode
+half_width:
   eq mv cv -> format422 format420
 format422:
   set layout 2
@@ -174,7 +191,9 @@ plane:
   owner.load ph state at ?
   add at base 2
   owner.load pv state at ?
-  le 8 layout -> packed_factors dimensions
+  lt layout 8 -> dimensions check_packed
+check_packed:
+  le layout 11 -> packed_factors dimensions
 packed_factors:
   eq ph 1 ?
   eq pv 1 ?
@@ -199,6 +218,8 @@ dimensions:
   lt i n -> plane done
 done:
   owner.load check state 11 ?
+  le 16 layout -> publish storage
+storage:
   le 10 layout -> wide_size packed_storage
 packed_storage:
   le 8 layout -> publish planar_storage
@@ -287,8 +308,63 @@ done:
   return ok
 end
 
+# Frame component identifiers are arbitrary distinct bytes. Apply a color
+# interpretation to a named tuple only when every identifier matches.
+private proc jpeg_unique_component in state:owner count:word id:word ok = err =
+  locals i:word base:word other:word
+  set i 0
+  set base 0
+search:
+  eq i count -> done previous
+previous:
+  call jpeg_component i base ?
+  owner.load other state base ?
+  eq id other -> duplicate next
+next:
+  add i i 1
+  jump search
+duplicate:
+  return err
+done:
+  return ok
+end
+
+private proc jpeg_color_names in state:owner count:word profile:word ok = err =
+  locals i:word base:word id:word expected:word
+  eq count 1 -> done start
+start:
+  set i 0
+  set base 0
+component:
+  call jpeg_component i base ?
+  owner.load id state base ?
+  set expected i
+  eq count 3 -> rgb ink
+rgb:
+  call jpeg_rgb_ids expected ?
+  jump compare
+ink:
+  call jpeg_cmyk_ids expected ?
+compare:
+  eq id expected -> next done
+next:
+  add i i 1
+  lt i count -> component named
+named:
+  eq count 3 -> rgb_tuple cmyk_tuple
+rgb_tuple:
+  owner.store state 12 1 ?
+  return ok
+cmyk_tuple:
+  eq profile 195 -> done ink_tag
+ink_tag:
+  owner.store state 9 1 ?
+done:
+  return ok
+end
+
 private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = err =
-  locals w:word h:word n:word spec:word id:word first:word expected:word i:word base:word at:word x:word y:word units:word value:word
+  locals w:word h:word n:word spec:word id:word expected:word i:word base:word at:word x:word y:word units:word value:word
   owner.load value state 8 ?
   eq value 0 ?
   bytes.load value src pos ?
@@ -356,10 +432,10 @@ shape:
   set i 0
   set units 0
   set base 0
-  bytes.load first src pos ?
 component:
   call jpeg_component i base ?
   bytes.load id src pos ?
+  call jpeg_unique_component state i id ?
   owner.store state base id ?
   add pos pos 1
   bytes.load spec src pos ?
@@ -370,31 +446,11 @@ component:
   le x 4 ?
   lt 0 y ?
   le y 4 ?
-  eq n 1 -> grayscale color_ids
+  eq n 1 -> grayscale store
 grayscale:
-  # A noninterleaved grayscale MCU is one block regardless of SOF's factors.
+  # A noninterleaved grayscale MCU is one data unit regardless of its factors.
   set x 1
   set y 1
-  jump store
-color_ids:
-  le first 1 -> numeric names
-numeric:
-  add expected first i
-  eq id expected ?
-  jump store
-names:
-  eq tag 195 -> invalid named_dct
-named_dct:
-  set expected i
-  eq n 3 -> rgb cmyk
-rgb:
-  call jpeg_rgb_ids expected ?
-  eq id expected ?
-  jump store
-cmyk:
-  call jpeg_cmyk_ids expected ?
-  eq id expected ?
-  owner.store state 9 1 ?    # CMYK identifiers imply Adobe transform zero.
 store:
   add at base 1
   owner.store state at x ?
@@ -415,6 +471,7 @@ quant_ok:
   lt i n -> component geometry
 geometry:
   le units 10 ?
+  call jpeg_color_names state n tag ?
   call jpeg_geometry state ?
   eq tag 194 -> progressive is_lossless
 is_lossless:
@@ -541,11 +598,11 @@ color:
   owner.load mode state 3 ?
   owner.load adobe state 9 ?
   owner.load precision state 11 ?
-  owner.load id state 32 ?
+  owner.load id state 12 ?
   eq n 4 -> four three
 three:
   le adobe 2 ?
-  eq id 82 -> rgb adobe_rgb
+  eq id 1 -> rgb adobe_rgb
 adobe_rgb:
   eq adobe 1 -> rgb done
 rgb:
@@ -555,9 +612,11 @@ high:
 subsampled:
   # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
   # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
-  eq id 82 -> named_sub done
+  eq id 1 -> named_sub done
 named_sub:
-  eq mode 2 -> rgb8 unsupported_wide
+  eq mode 2 -> rgb8 check_440
+check_440:
+  eq mode 16 -> rgb8 unsupported_wide
 unsupported_wide:
   eq mode 6 -> invalid_rgb done
 invalid_rgb:
@@ -579,9 +638,9 @@ rgb8:
   owner.store state 4 size ?
   return ok
 four:
-  eq precision 8 ?
-  # Match the four-component layouts the stock decoder identifies: full
-  # sampling or 4:2:0 with K sampled like luma or chroma.
+  le adobe 3 ?
+  # Four-component input is full sampling, or 4:2:0 with alpha/black
+  # sampled like luma or chroma. The native alpha plane is always full-size.
   owner.load mh state 5 ?
   owner.load mv state 6 ?
   owner.load hf state 381 ?
@@ -589,16 +648,53 @@ four:
   eq hf mh -> full_k sampled_k
 full_k:
   eq vf mv ?
-  eq mode 1 -> adobe4 sampled
+  eq mode 1 -> color_four check_high_full
+check_high_full:
+  eq mode 5 -> color_four sampled
 sampled_k:
   owner.load t state 43 ?
   eq hf t ?
   owner.load t state 44 ?
   eq vf t ?
+  eq precision 8 ?  # High-depth alpha enlargement is not admitted.
 sampled:
-  eq mode 3 ?
-adobe4:
-  eq adobe 1 -> cmyk ycck
+  eq mode 3 -> color_four high420
+high420:
+  eq mode 7 ?
+color_four:
+  eq precision 8 -> byte_color native_high
+byte_color:
+  eq adobe 1 -> cmyk maybe_ycck
+maybe_ycck:
+  eq adobe 3 -> ycck plain_small
+plain_small:
+  eq mode 1 -> alpha444 alpha420
+alpha444:
+  set mode 15
+  jump native_alpha
+alpha420:
+  set mode 23
+  jump native_alpha
+native_high:
+  eq mode 5 -> alpha444wide alpha420wide
+alpha444wide:
+  set mode 24
+  jump native_alpha
+alpha420wide:
+  set mode 25
+native_alpha:
+  owner.store state 3 mode ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  mul size w h
+  owner.load t state 387 ?  # fourth component's offset in samples
+  add size t size
+  eq precision 8 -> native_size wide_size
+wide_size:
+  shl size size 1
+native_size:
+  owner.store state 4 size ?
+  return ok
 cmyk:
   set mode 14
   jump four_planes
@@ -656,6 +752,33 @@ done:
   return ok
 end
 
+# The FFmpeg encoder's CS=ITU601 comment marks limited-range component codes.
+# It does not rescale the samples. Above eight bits the native storage already
+# has one shared YUV format name, independent of color range.
+private proc jpeg_range_layout in state:owner ok = err =
+  locals flag:word mode:word
+  owner.load flag state 87 ?
+  eq flag 0 -> done color
+color:
+  owner.load mode state 3 ?
+  le 1 mode -> yuv done
+yuv:
+  le mode 3 -> common other
+common:
+  add mode mode 17
+  jump publish
+other:
+  eq mode 16 -> rare maybe_411
+maybe_411:
+  eq mode 17 -> rare done
+rare:
+  add mode mode 5
+publish:
+  owner.store state 3 mode ?
+done:
+  return ok
+end
+
 private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
   locals n:word ns:word i:word id:word index:word base:word at:word byte:word spec:word
   locals mask:word used:word bit:word tag:word ss:word se:word ah:word al:word
@@ -683,7 +806,9 @@ lossless:
   eq se 0 ?
   eq ah 0 ?
   owner.load byte state 3 ?
-  le 8 byte -> packed_scan lossless_point
+  lt byte 8 -> lossless_point packed_kind
+packed_kind:
+  le byte 11 -> packed_scan lossless_point
 packed_scan:
   eq ns n ?
 lossless_point:
@@ -760,7 +885,9 @@ lossless_adobe:
   eq byte 0 -> done lossless_transform
 lossless_transform:
   owner.load at state 3 ?
-  le 8 at -> lossless_rgb lossless_yuv
+  lt at 8 -> lossless_yuv lossless_kind
+lossless_kind:
+  le at 11 -> lossless_rgb lossless_yuv
 lossless_rgb:
   eq byte 1 ?
   jump done
@@ -770,6 +897,7 @@ lossless_yuv:
 dct_color:
   call jpeg_dct_color_layout state n ?
 done:
+  call jpeg_range_layout state ?
   return ok
 end
 
@@ -797,6 +925,36 @@ consistent:
   jump done
 record:
   owner.store state 9 value ?
+done:
+  return ok
+end
+
+private proc jpeg_comment in src:bytes state:owner pos:word end:word ok = err =
+  locals frame:word n:word at:word word:word byte:word
+  owner.load frame state 8 ?
+  eq frame 0 -> read done  # Stock chooses native color range at SOF.
+read:
+  sub n end pos
+  lt n 9 -> done prefix
+prefix:
+  bytes.read word src pos u64be ?
+  eq word 0x43533d4954553630 -> suffix done
+suffix:
+  add at pos 8
+  bytes.load byte src at ?
+  eq byte 49 -> tail done
+tail:
+  eq n 9 -> limited terminated
+terminated:
+  add at at 1
+  bytes.load byte src at ?
+  eq byte 0 -> limited newline
+newline:
+  eq n 10 -> last done
+last:
+  eq byte 10 -> limited done
+limited:
+  owner.store state 87 1 ?
 done:
   return ok
 end
@@ -855,7 +1013,10 @@ adobe:
   call jpeg_adobe src state data end ?
   jump next
 comments:
-  eq tag 254 -> next application
+  eq tag 254 -> comment application
+comment:
+  call jpeg_comment src state data end ?
+  jump next
 application:
   le 224 tag ?
   le tag 239 ?
