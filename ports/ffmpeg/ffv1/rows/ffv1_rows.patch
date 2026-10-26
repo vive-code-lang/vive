@@ -1,0 +1,216 @@
+--- a/configure
++++ b/configure
+@@ -243,4 +243,5 @@
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libvive-ffv1-rice use checked Vive for adaptive FFV1 Rice symbols [no]
++  --enable-libvive-ffv1-rows use checked Vive for FFV1 row coding and slice framing [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
+@@ -2013,4 +2014,5 @@
+     libaribb24
+     libvive_ffv1_rice
++    libvive_ffv1_rows
+     liblensfun
+     libopencore_amrnb
+@@ -7283,4 +7285,7 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_ffv1_rows && { enabled libvive_ffv1_rice || die "libvive_ffv1_rows requires libvive_ffv1_rice";
++                              require libvive_ffv1_rows ffv1_rows_vive.h vive_ffv1_line_get -lvive_ffv1_rows;
++                              avcodec_extralibs="$avcodec_extralibs libvive_ffv1_rows_extralibs"; }
+ enabled libvive_ffv1_rice && { require libvive_ffv1_rice ffv1_rice_vive.h vive_ffv1_rice_get -lvive_ffv1_rice;
+                               avcodec_extralibs="$avcodec_extralibs libvive_ffv1_rice_extralibs"; }
+--- a/libavcodec/ffv1enc.c
++++ b/libavcodec/ffv1enc.c
+@@ -43,4 +43,7 @@
+ #if CONFIG_LIBVIVE_FFV1_RICE
+ #include "ffv1_rice_state.h"
++#endif
++#if CONFIG_LIBVIVE_FFV1_ROWS
++#include "ffv1_rows_adapter.h"
+ #endif
+ #include "ffv1enc.h"
+@@ -1845,5 +1848,5 @@
+     for (i = 0; i < f->slice_count; i++)
+         if (f->slices[i].rice_refused) {
+-            av_log(avctx, AV_LOG_ERROR, "FFV1 Rice symbol write refused\n");
++            av_log(avctx, AV_LOG_ERROR, "FFV1 %s write refused\n", f->slices[i].rice_refused == 2 ? "row" : "Rice symbol");
+             return AVERROR_INVALIDDATA;
+         }
+@@ -1853,4 +1856,12 @@
+         FFV1SliceContext *sc = &f->slices[i];
+         int bytes = sc->ac_byte_count;
++#if CONFIG_LIBVIVE_FFV1_ROWS
++        uint64_t used;
++        if (i || f->version > 2)
++            memmove(buf_p, sc->c.bytestream_start, bytes);
++        if (!vive_ffv1_slice_seal(buf_p,pkt->size-(buf_p-pkt->data),bytes,i,f->version,f->ec,f->crcref,&used))
++            return AVERROR_INVALIDDATA;
++        buf_p += used;
++#else
+         if (i > 0 || f->version > 2) {
+             av_assert0(bytes < pkt->size / f->slice_count);
+@@ -1868,4 +1879,5 @@
+         }
+         buf_p += bytes;
++#endif
+     }
+ 
+--- a/libavcodec/ffv1dec.c
++++ b/libavcodec/ffv1dec.c
+@@ -41,4 +41,7 @@
+ #include "ffv1_rice_state.h"
+ #endif
++#if CONFIG_LIBVIVE_FFV1_ROWS
++#include "ffv1_rows_adapter.h"
++#endif
+ #include "progressframe.h"
+ #include "libavutil/refstruct.h"
+@@ -559,4 +562,11 @@
+         f->slice_count = ff_ffv1_get_symbol(c, state, 0);
+     } else {
++#if CONFIG_LIBVIVE_FFV1_ROWS
++        uint64_t count;
++        if (!vive_ffv1_slice_count(c->bytestream_start,c->bytestream_end-c->bytestream_start,f->version,f->ec,
++                                  MAX_SLICES,&count))
++            return AVERROR_INVALIDDATA;
++        f->slice_count = count;
++#else
+         const uint8_t *p = c->bytestream_end;
+         for (f->slice_count = 0;
+@@ -569,4 +579,5 @@
+             p -= size + trailer;
+         }
++#endif
+     }
+     if (f->slice_count > (unsigned)MAX_SLICES || f->slice_count <= 0 || f->slice_count > f->max_slice_count) {
+@@ -659,4 +670,15 @@
+     FFV1Context *f = avctx->priv_data;
+ 
++#if CONFIG_LIBVIVE_FFV1_ROWS
++    uint64_t offset, total, payload;
++    if (!vive_ffv1_slice_tail(buf,buf_end-buf,buf_end-buf,idx,f->version,f->ec,&offset,&total,&payload)) {
++        av_log(avctx, AV_LOG_ERROR, "Slice pointer chain broken\n");
++        ff_progress_frame_report(&f->picture, INT_MAX);
++        return AVERROR_INVALIDDATA;
++    }
++    *pos = buf+offset;
++    *len = total;
++    return 0;
++#else
+     /* Length field */
+     uint32_t v = buf_end - buf;
+@@ -683,4 +705,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -757,5 +780,14 @@
+ 
+         if (f->ec) {
++#if CONFIG_LIBVIVE_FFV1_ROWS
++            uint64_t crcword;
++            if (!vive_ffv1_slice_crc(pos,len,len,f->crcref,&crcword)) {
++                ff_progress_frame_report(&f->picture, INT_MAX);
++                return AVERROR_INVALIDDATA;
++            }
++            unsigned crc = crcword;
++#else
+             unsigned crc = av_crc(av_crc_get_table(AV_CRC_32_IEEE), f->crcref, pos, len);
++#endif
+             if (crc != f->crcref) {
+                 int64_t ts = avpkt->pts != AV_NOPTS_VALUE ? avpkt->pts : avpkt->dts;
+@@ -796,5 +828,5 @@
+             slice_set_damaged(f, &f->slices[i]);
+             f->slice_damaged[i] = 1;
+-            rice_refused = 1;
++            rice_refused = FFMAX(rice_refused, f->slices[i].rice_refused);
+         }
+     }
+@@ -802,5 +834,5 @@
+         f->key_frame_ok = 0;
+         ff_progress_frame_report(&f->picture, INT_MAX);
+-        av_log(avctx, AV_LOG_ERROR, "FFV1 Rice symbol read refused\n");
++        av_log(avctx, AV_LOG_ERROR, "FFV1 %s read refused\n", rice_refused == 2 ? "row" : "Rice symbol");
+         return AVERROR_INVALIDDATA;
+     }
+--- a/libavcodec/ffv1enc_template.c
++++ b/libavcodec/ffv1enc_template.c
+@@ -69,17 +69,36 @@
+     }
+ 
++#if CONFIG_LIBVIVE_FFV1_ROWS
++    if (ac == AC_GOLOMB_RICE && bits <= 19)
++        return vive_ffv1_put_line(f, sc, p, (const uint8_t *)sample[0], (const uint8_t *)sample[1],
++                                  (const uint8_t *)sample[2], w, sizeof(TYPE), bits);
++#endif
+     for (x = 0; x < w; x++) {
+         int diff, context;
+ 
+-        context = RENAME(get_context)(f->quant_tables[p->quant_table_index],
+-                                      sample[0] + x, sample[1] + x, sample[2] + x);
+-        diff    = sample[0][x] - RENAME(predict)(sample[0] + x, sample[1] + x);
+-
+-        if (context < 0) {
+-            context = -context;
+-            diff    = -diff;
+-        }
+-
+-        diff = fold(diff, bits);
++#if CONFIG_LIBVIVE_FFV1_ROWS
++        if (ac != AC_GOLOMB_RICE && bits <= 19) {
++            uint64_t pred, ctx, sgn, value;
++            if (!vive_ffv1_range_predict((const uint8_t *)f->quant_tables[p->quant_table_index], sizeof(f->quant_tables[0]),
++                    HAVE_BIGENDIAN, sample[0][x-1], sample[1][x-1], sample[1][x], sample[1][x+1],
++                    sample[0][x-2], sample[2][x], &pred, &ctx, &sgn) ||
++                !vive_ffv1_range_difference(sample[0][x], pred, sgn, bits, &value)) {
++                sc->rice_refused = 2;
++                return AVERROR_INVALIDDATA;
++            }
++            context = ctx;
++            diff = (int32_t)(uint32_t)value;
++        } else
++#endif
++        {
++            context = RENAME(get_context)(f->quant_tables[p->quant_table_index],
++                                          sample[0] + x, sample[1] + x, sample[2] + x);
++            diff = sample[0][x] - RENAME(predict)(sample[0] + x, sample[1] + x);
++            if (context < 0) {
++                context = -context;
++                diff = -diff;
++            }
++            diff = fold(diff, bits);
++        }
+ 
+         if (ac != AC_GOLOMB_RICE) {
+--- a/libavcodec/ffv1dec_template.c
++++ b/libavcodec/ffv1dec_template.c
+@@ -37,4 +37,8 @@
+     int run_index = sc->run_index;
+ 
++#if CONFIG_LIBVIVE_FFV1_ROWS
++    if (ac == AC_GOLOMB_RICE && sc->slice_coding_mode == 0 && bits <= 19)
++        return vive_ffv1_get_line(f, sc, p, gb, (uint8_t *)sample[1], (const uint8_t *)sample[0], w, sizeof(TYPE), bits);
++#endif
+     if (bits == 0) {
+         for (x = 0; x < w; x++)
+@@ -67,4 +71,18 @@
+         }
+ 
++#if CONFIG_LIBVIVE_FFV1_ROWS
++        if (ac != AC_GOLOMB_RICE && bits <= 19) {
++            uint64_t pred, ctx, sgn, value;
++            if (!vive_ffv1_range_predict((const uint8_t *)quant_table, sizeof(f->quant_tables[0]),
++                    HAVE_BIGENDIAN, sample[1][x-1], sample[0][x-1], sample[0][x], sample[0][x+1],
++                    sample[1][x-2], sample[1][x], &pred, &ctx, &sgn) ||
++                !vive_ffv1_range_restore(get_symbol_inline(c, p->state[ctx], 1), pred, sgn, bits, &value)) {
++                sc->rice_refused = 2;
++                return AVERROR_INVALIDDATA;
++            }
++            sample[1][x] = value;
++            continue;
++        }
++#endif
+         context = RENAME(get_context)(quant_table,
+                                       sample[1] + x, sample[0] + x, sample[1] + x);

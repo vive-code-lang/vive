@@ -6,6 +6,8 @@
 
 typedef uint64_t W;
 bool vive_ogg_page_step(const uint8_t *,size_t,W,W,W *,W *,W *,W *,W *,W *,W *,W *,W *,W *,W *);
+bool vive_ogg_register(const uint8_t *,size_t,uint8_t *,size_t,W,W,W,W,W,
+                       W *,W *,W *,W *,W *,W *,W *,W *);
 bool vive_ogg_piece(const uint8_t *,size_t,W,W,W,W,W *,W *,W *,W *);
 bool vive_ogg_stream_page(W,W,W,W,W,W,W *,W *,W *);
 bool vive_ogg_flac_select(const uint8_t *,size_t,W,W,W,W,W,W *,W *,W *);
@@ -16,6 +18,7 @@ bool vive_ogg_flac_shape(const uint8_t *,size_t,W *,W *,W *,W *,W *);
 bool vive_ogg_mux_page(const uint8_t *,size_t,uint8_t *,size_t,W,W,W,W,W,W,W *,W *,W *,W *);
 bool vive_ogg_flac_write_ident(const uint8_t *,size_t,uint8_t *,size_t,W *);
 bool vive_ogg_flac_comment(const uint8_t *,size_t,uint8_t *,size_t,W,W *);
+bool vive_ogg_flac_comment_mode(const uint8_t *,size_t,uint8_t *,size_t,W,W,W *);
 bool vive_ogg_flac_comment_plan(const uint8_t *,size_t,W,W *,W *,W *,W *,W *);
 bool vive_ogg_flac_range(const uint8_t *,size_t,W,W,W,W,W,W *,W *,W *);
 bool vive_ogg_flac_pcm_footer(uint8_t *,size_t,W,W *);
@@ -80,6 +83,7 @@ struct Decode {
     uint8_t track[TRACK_BYTES];
     struct Buffer packet, pcm;
     W selected, ordinal, expected, eos, group, started, base;
+    OggPcm output_pcm;
 };
 
 static bool emit_packet(struct Decode *d, FILE *out, enum OggFlacOutput format,
@@ -89,7 +93,7 @@ static bool emit_packet(struct Decode *d, FILE *out, enum OggFlacOutput format,
                               strict,stamp,d->base,&kind,&start,&size,&pts,&duration)) return false;
     if (kind && observe && !observe(opaque,(uint32_t)d->selected,pts,duration,stamp,
                                     d->packet.p,d->packet.len)) return false;
-    if (!out) return true;
+    if (!out && !d->output_pcm) return true;
     if (format==OGG_NATIVE_FLAC)
         return fwrite(d->packet.p+start,1,(size_t)size,out)==size && !fflush(out);
     if (!kind) return true;
@@ -99,7 +103,8 @@ static bool emit_packet(struct Decode *d, FILE *out, enum OggFlacOutput format,
            vive_ogg_flac_pcm_footer(d->packet.p,d->packet.len,strict,&changed) &&
            vive_flac_frame(d->packet.p,d->packet.len,d->pcm.p,d->pcm.capacity,ch,rate,bits,bound,
                            &used,&consumed) && consumed==d->packet.len &&
-           fwrite(d->pcm.p,1,(size_t)used,out)==used && !fflush(out);
+           (d->output_pcm ? d->output_pcm(opaque,d->pcm.p,(size_t)used)
+                          : fwrite(d->pcm.p,1,(size_t)used,out)==used && !fflush(out));
 }
 
 static bool consume(struct Decode *d, struct Page *p, FILE *out, W wanted, bool strict,
@@ -142,20 +147,89 @@ static bool consume(struct Decode *d, struct Page *p, FILE *out, W wanted, bool 
     return true;
 }
 
-bool ogg_flac_demux(FILE *in,FILE *out,W track,bool strict,enum OggFlacOutput format,
-                    OggFrame observe,void *opaque) {
-    struct Page p={0};
-    struct Decode d={.selected=UINT64_MAX,.expected=UINT64_MAX};
-    int status;
-    while ((status=read_page(in,&p,strict))==1)
-        if (!consume(&d,&p,out,track,strict,format,observe,opaque)) { status=-1; break; }
+static bool read_rest(FILE *in,struct Page *p,struct Decode *d,int status,FILE *out,
+                      W track,bool strict,enum OggFlacOutput format,OggFrame observe,void *opaque) {
+    while (status==1) {
+        if (!consume(d,p,out,track,strict,format,observe,opaque)) return false;
+        status=read_page(in,p,strict);
+    }
     W samples;
     /* Like ffmpeg without -xerror, a demux error after emitted audio can
        retire a valid prefix. Host I/O errors remain failures. */
     bool terminal=status==0 || (!strict && status==PAGE_INVALID);
-    bool ok=terminal && vive_ogg_flac_finish(d.track,sizeof d.track,strict,d.packet.len,d.eos,&samples);
+    return terminal && vive_ogg_flac_finish(d->track,sizeof d->track,strict,d->packet.len,d->eos,&samples);
+}
+
+bool ogg_flac_demux(FILE *in,FILE *out,W track,bool strict,enum OggFlacOutput format,
+                    OggFrame observe,void *opaque) {
+    struct Page p={0};
+    struct Decode d={.selected=UINT64_MAX,.expected=UINT64_MAX};
+    bool ok=read_rest(in,&p,&d,read_page(in,&p,strict),out,track,strict,format,observe,opaque);
     free(d.packet.p); free(d.pcm.p);
     return ok;
+}
+
+struct OggReader {
+    FILE *input;
+    struct Page selected_page, next_page;
+    struct Decode decoder;
+    int pending;
+    bool strict, read;
+};
+
+void ogg_flac_close(struct OggReader *r) {
+    if (!r) return;
+    free(r->decoder.packet.p);
+    free(r->decoder.pcm.p);
+    free(r);
+}
+
+enum OggAdmission ogg_flac_open(FILE *in,enum OggMap mode,W index,bool strict,
+                                struct OggReader **reader,struct OggSelected *selected) {
+    struct OggReader *r=calloc(1,sizeof *r);
+    if (!r) return OGG_INVALID_INPUT;
+    struct Buffer table={0};
+    struct OggSelected found={0};
+    W rows=0,score=0,kind=UINT64_MAX;
+    enum OggAdmission status=OGG_INVALID_INPUT;
+    struct Page *p=&r->next_page;
+    r->input=in; r->strict=strict;
+    while ((r->pending=read_page(in,p,strict))==1 && (p->flags&2)) {
+        W next,take,new_kind,audio,ch,hz,bits;
+        if (rows>=SIZE_MAX/16 || !reserve(&table,(size_t)(rows+1)*16) ||
+            !vive_ogg_register(p->buf,p->consumed,table.p,table.capacity,rows,p->serial,mode,index,score,
+                               &next,&take,&score,&new_kind,&audio,&ch,&hz,&bits)) goto done;
+        if (take) {
+            kind=new_kind;
+            found=(struct OggSelected){rows,audio,p->serial,ch,hz,bits};
+            if (kind==1) r->selected_page=*p;
+        }
+        rows=next;
+    }
+    if (r->pending<0) goto done;
+    if (kind==UINT64_MAX) { status=OGG_MISSING_STREAM; goto done; }
+    if (kind!=1) { status=OGG_UNSUPPORTED_STREAM; goto done; }
+    /* The shared reader replays the selected BOS, bringing group to rows.
+       The other serials will be ignored without buffering their payloads. */
+    r->decoder.selected=found.serial;
+    r->decoder.expected=UINT64_MAX;
+    r->decoder.group=rows-1;
+    *reader=r;
+    *selected=found;
+    status=OGG_ADMITTED;
+done:
+    free(table.p);
+    if (status!=OGG_ADMITTED) ogg_flac_close(r);
+    return status;
+}
+
+bool ogg_flac_read(struct OggReader *r,FILE *out,enum OggFlacOutput format,OggFrame observe,
+                   OggPcm samples,void *opaque) {
+    if (r->read) return false;
+    r->read=true;
+    r->decoder.output_pcm=samples;
+    return consume(&r->decoder,&r->selected_page,out,0,r->strict,format,observe,opaque) &&
+           read_rest(r->input,&r->next_page,&r->decoder,r->pending,out,0,r->strict,format,observe,opaque);
 }
 
 static bool write_packet(FILE *out,const uint8_t *data,size_t n,W serial,W *seq,
@@ -210,8 +284,8 @@ static bool mux_ident(struct MuxTrack *t,FILE *out) {
            write_packet(out,ident,(size_t)written,t->serial,&t->seq,true,false,0);
 }
 
-static bool mux_metadata(struct MuxTrack *t,FILE *out) {
-    uint8_t prefix[4],empty[18];
+static bool mux_metadata(struct MuxTrack *t,FILE *out,bool exact) {
+    uint8_t prefix[4],empty[50];
     W written;
     while (!t->last) {
         W len,keep;
@@ -225,14 +299,15 @@ static bool mux_metadata(struct MuxTrack *t,FILE *out) {
             memcpy(t->packet.p,prefix,4); t->packet.len=4;
             if (!read_bytes(t->in,&t->packet,(size_t)len+4) ||
                 !vive_ogg_flac_comment_plan(t->packet.p,t->packet.len,t->ch,&first,&entries,&layout,&kept,&size) ||
-                !reserve(&t->comment,(size_t)size) ||
-                !vive_ogg_flac_comment(t->packet.p,t->packet.len,t->comment.p,t->comment.capacity,t->ch,&written))
+                !reserve(&t->comment,(size_t)size+(exact ? 0 : 32)) ||
+                !vive_ogg_flac_comment_mode(t->packet.p,t->packet.len,t->comment.p,t->comment.capacity,t->ch,exact,&written))
                 return false;
             t->comment.len=(size_t)written;
         }
     }
     t->first=fgetc(t->in);
-    if (ferror(t->in) || (!t->comment.len && !vive_ogg_flac_comment(NULL,0,empty,sizeof empty,t->ch,&written)))
+    if (ferror(t->in) ||
+        (!t->comment.len && !vive_ogg_flac_comment_mode(NULL,0,empty,sizeof empty,t->ch,exact,&written)))
         return false;
     return write_packet(out,t->comment.len?t->comment.p:empty,t->comment.len?t->comment.len:(size_t)written,
                         t->serial,&t->seq,false,false,0);
@@ -275,20 +350,33 @@ static bool mux_page(struct MuxTrack *t,W span) {
     }
 }
 
-bool ogg_flac_mux_duration(FILE *const inputs[],size_t count,FILE *out,uint32_t first_serial,W span) {
+bool ogg_flac_mux_command(FILE *const inputs[],size_t count,FILE *out,uint32_t first_serial,W span,bool exact) {
     W last;
-    if (!count || !vive_ogg_stream_serial(first_serial,count-1,&last)) return false;
+    if (!count || !vive_ogg_stream_serial(exact ? first_serial : 0,count-1,&last)) return false;
     struct MuxTrack *tracks=calloc(count,sizeof *tracks);
     if (!tracks) return false;
     bool ok=false;
+    FILE *random=exact ? NULL : fopen("/dev/urandom","rb");
+    if (!exact && !random) goto done;
     for (size_t i=0;i<count;i++) {
         tracks[i].in=inputs[i];
         W capacity;
-        if (!vive_ogg_batch_init(tracks[i].batch,sizeof tracks[i].batch,&capacity) ||
-            !vive_ogg_stream_serial(first_serial,i,&tracks[i].serial) || !mux_ident(&tracks[i],out)) goto done;
+        if (!vive_ogg_batch_init(tracks[i].batch,sizeof tracks[i].batch,&capacity)) goto done;
+        if (exact) {
+            if (!vive_ogg_stream_serial(first_serial,i,&tracks[i].serial)) goto done;
+        } else {
+            size_t j;
+            do {
+                uint32_t serial;
+                if (fread(&serial,sizeof serial,1,random)!=1) goto done;
+                tracks[i].serial=serial;
+                for (j=0;j<i && tracks[j].serial!=serial;j++) {}
+            } while (j<i);
+        }
+        if (!mux_ident(&tracks[i],out)) goto done;
     }
     for (size_t i=0;i<count;i++)
-        if (!mux_metadata(&tracks[i],out)) goto done;
+        if (!mux_metadata(&tracks[i],out,exact)) goto done;
     for (size_t i=0;i<count;i++)
         if (!mux_page(&tracks[i],span)) goto done;
     for (;;) {
@@ -305,12 +393,17 @@ bool ogg_flac_mux_duration(FILE *const inputs[],size_t count,FILE *out,uint32_t 
             fflush(out) || !mux_page(next,span)) break;
     }
 done:
+    if (random) fclose(random);
     for (size_t i=0;i<count;i++) {
         free(tracks[i].packet.p);
         free(tracks[i].comment.p);
     }
     free(tracks);
     return ok;
+}
+
+bool ogg_flac_mux_duration(FILE *const inputs[],size_t count,FILE *out,uint32_t first_serial,W span) {
+    return ogg_flac_mux_command(inputs,count,out,first_serial,span,true);
 }
 
 bool ogg_flac_mux_many(FILE *const inputs[],size_t count,FILE *out,uint32_t serial) {

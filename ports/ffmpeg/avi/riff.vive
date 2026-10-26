@@ -1,0 +1,235 @@
+import ../wav.vive
+import ../matroska/aac_ffv1.vive
+
+# Tags are written here as wire-order ASCII and little-endian lengths as words.
+proc avi_chunk in src:bytes left:word tag?:word size?:word span?:word ok = tag size span err =
+  locals id:word n:word extent:word pad:word
+  bytes.read id src 0 u32be ?
+  bytes.read n src 4 u32le ?
+  le 8 left ?
+  eq n 0xffffffff -> indefinite finite
+indefinite:
+  eq id 0x52494646 -> open_type list_type
+list_type:
+  eq id 0x4c495354 ?
+open_type:
+  eq left 0xffffffffffffffff ?
+  set extent left
+  jump done
+finite:
+  and pad n 1
+  add extent n pad
+  add extent extent 8
+  le extent left ?
+done:
+  set tag id
+  set size n
+  set span extent
+  return ok
+end
+
+proc avi_track in src:bytes kind?:word scale?:word rate?:word start?:word unit?:word ok = kind scale rate start unit err =
+  locals id:word a:word b:word c:word u:word n:word k:word
+  bytes.len n src
+  le 56 n ?
+  bytes.read id src 0 u32be ?
+  bytes.read a src 20 u32le ?
+  bytes.read b src 24 u32le ?
+  bytes.read c src 28 u32le ?
+  bytes.read u src 44 u32le ?
+  lt 0 a ?
+  lt 0 b ?
+  eq id 0x76696473 -> video audio
+video:
+  eq u 0 ?
+  set k 1
+  jump done
+audio:
+  eq id 0x61756473 ?
+  lt 0 u ?
+  set k 2
+done:
+  set kind k
+  set scale a
+  set rate b
+  set start c
+  set unit u
+  return ok
+end
+
+proc avi_video in src:bytes codec_out?:word width?:word height?:word private_len?:word ok = codec_out width height private_len err =
+  locals n:word declared:word w:word h:word planes:word codec:word extra:word at:word
+  bytes.len n src
+  bytes.read declared src 0 u32le ?
+  le 40 declared ?
+  le declared n ?
+  bytes.read w src 4 u32le ?
+  bytes.read h src 8 u32le ?
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x7fffffff ?
+  le h 0x7fffffff ?
+  bytes.read planes src 12 u16le ?
+  eq planes 1 ?
+  bytes.read codec src 16 u32be ?
+  sub extra n 40
+  eq codec 0x46465631 -> ffv1 jpeg
+ffv1:
+  set at 40
+  call mkv_ffv1_private src at extra ?
+  jump publish
+jpeg:
+  eq codec 0x4d4a5047 -> publish planar
+planar:
+  eq codec 0x49343230 ?
+  eq extra 0 ?
+publish:
+  set codec_out codec
+  set width w
+  set height h
+  set private_len extra
+  return ok
+end
+
+proc avi_pcm in src:bytes unit:word channels?:word rate?:word depth?:word ok = channels rate depth err =
+  locals n:word at:word tag:word ch:word hz:word align:word bits:word
+  bytes.len n src
+  set at 0
+  call wav_format src at n tag ch hz align ?
+  eq tag 1 ?
+  eq unit align ?
+  bytes.read bits src 14 u16le ?
+  set channels ch
+  set rate hz
+  set depth bits
+  return ok
+end
+
+proc avi_stream_tag in tag:word track?:word kind?:word ok = track kind err =
+  locals a:word b:word id:word suffix:word k:word
+  shr a tag 24
+  shr b tag 16
+  and b b 255
+  le 48 a ?
+  le a 57 ?
+  le 48 b ?
+  le b 57 ?
+  sub a a 48
+  sub b b 48
+  mul id a 10
+  add id id b
+  and suffix tag 0xffff
+  eq suffix 0x6463 -> video db
+db:
+  eq suffix 0x6462 -> video audio
+video:
+  set k 1
+  jump done
+audio:
+  eq suffix 0x7762 ?
+  set k 2
+done:
+  set track id
+  set kind k
+  return ok
+end
+
+# Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
+proc avi_packet in unit:word remaining:word clock:word len?:word duration?:word next?:word ok = len duration next err =
+  locals n:word cap:word step:word rem:word end:word
+  set n remaining
+  le unit 1 -> length limit
+limit:
+  lt unit 32 -> block single
+block:
+  mul cap unit 1024
+  jump clamp
+single:
+  set cap unit
+clamp:
+  le n cap -> length cut
+cut:
+  set n cap
+length:
+  eq unit 0 -> frame pcm
+frame:
+  set step 1
+  jump done
+pcm:
+  divmod step rem n unit ?
+  eq rem 0 ?
+done:
+  add end clock step
+  le clock end ?
+  set len n
+  set duration step
+  set next end
+  return ok
+end
+
+# The first FFV1 range-coded bit starts in state 128 with range 0xff00.
+private proc avi_ffv1_key in src:bytes key?:word ok = key err =
+  locals low:word
+  bytes.read low src 0 u16be ?
+  lt low 0x7f80 -> delta intra
+delta:
+  set key 0
+  return ok
+intra:
+  set key 1
+  return ok
+end
+
+# Convert clocks across streams using libavutil's near-inf rounding rule.
+proc avi_rescale in stamp:word source_scale:word source_rate:word dest_scale:word dest_rate:word value?:word ok = value err =
+  locals num:word den:word near:word result:word
+  le stamp 0x7fffffffffffffff ?
+  lt 0 source_scale ?
+  lt 0 source_rate ?
+  lt 0 dest_scale ?
+  lt 0 dest_rate ?
+  le source_scale 0x7fffffff ?
+  le source_rate 0x7fffffff ?
+  le dest_scale 0x7fffffff ?
+  le dest_rate 0x7fffffff ?
+  mul num source_scale dest_rate
+  mul den source_rate dest_scale
+  le num 0x7fffffffffffffff ?
+  le den 0x7fffffffffffffff ?
+  set near 5
+  call av_rescale_rnd stamp num den near result ?
+  le result 0x7fffffffffffffff ?
+  set value result
+  return ok
+end
+
+# MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
+proc avi_video_packet in src:bytes codec:word width:word height:word key?:word ok = key err =
+  locals n:word marker:word y:word u:word v:word result:word
+  eq codec 0x46465631 -> ffv1 jpeg
+ffv1:
+  call avi_ffv1_key src result ?
+  set key result
+  return ok
+jpeg:
+  eq codec 0x4d4a5047 -> start planar
+start:
+  bytes.read marker src 0 u16be ?
+  eq marker 0xffd8 ?
+  jump intra
+planar:
+  eq codec 0x49343230 ?
+  mul y width height
+  add u width 1
+  shr u u 1
+  add v height 1
+  shr v v 1
+  mul u u v
+  add y y u
+  add y y u
+  bytes.len n src
+  eq n y ?
+intra:
+  set key 1
+  return ok
+end

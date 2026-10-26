@@ -1,0 +1,301 @@
+import read.vive
+
+# The first 32 bytes hold a possible constant symbol and 15 length counts.
+# The next 32 bytes hold insertion cursors for constructing the sorted symbol
+# array at offset 64. Decoding uses only the counts and the final symbol array.
+private table webp_length_order u8
+  17 18 0 1 2 3 4 5 16 6 7 8 9 10 11 12 13 14 15
+end
+
+private proc webp_zero in bytes:mutbytes size:word ok = err =
+  locals at:word left:word
+  set at 0
+words:
+  sub left size at
+  le 8 left -> eight tail
+eight:
+  bytes.write bytes at u64le 0 ?
+  add at at 8
+  jump words
+tail:
+  lt at size -> one done
+one:
+  bytes.store bytes at 0 ?
+  add at at 1
+  jump tail
+done:
+  return ok
+end
+
+private proc webp_build_tree in lens:bytes tree:mutbytes n:word ok = err =
+  locals i:word len:word at:word count:word used:word single:word slots:word start:word cursor:word
+  set at 64
+  call webp_zero tree at ?
+  set used 0
+  set single 0
+  set i 0
+symbols:
+  lt i n -> examine validate
+examine:
+  bytes.load len lens i ?
+  eq len 0 -> next count_symbol
+count_symbol:
+  le len 15 ?
+  shl at len 1
+  bytes.read count tree at u16le ?
+  add count count 1
+  bytes.write tree at u16le count ?
+  add used used 1
+  set single i
+next:
+  add i i 1
+  jump symbols
+validate:
+  lt 0 used ?
+  eq used 1 -> constant lengths
+constant:
+  add single single 1
+  bytes.write tree 0 u16le single ?
+  return ok
+lengths:
+  set slots 1
+  set start 0
+  set len 1
+level:
+  shl at len 1
+  bytes.read count tree at u16le ?
+  shl slots slots 1
+  le count slots ?
+  sub slots slots count
+  add at at 32
+  bytes.write tree at u16le start ?
+  add start start count
+  add len len 1
+  le len 15 -> level complete
+complete:
+  eq slots 0 ?
+  set i 0
+order:
+  lt i n -> place done
+place:
+  bytes.load len lens i ?
+  eq len 0 -> advance insert
+insert:
+  shl at len 1
+  add at at 32
+  bytes.read cursor tree at u16le ?
+  add count cursor 1
+  bytes.write tree at u16le count ?
+  shl at cursor 1
+  add at at 64
+  bytes.write tree at u16le i ?
+advance:
+  add i i 1
+  jump order
+done:
+  return ok
+end
+
+proc webp_symbol in src:bytes pos:word tree:bytes symbol?:word ok = symbol err =
+  locals n:word first:word index:word code:word len:word at:word bit:word shift:word end:word
+  bytes.read n tree 0 u16le ?
+  eq n 0 -> prefix single
+single:
+  sub symbol n 1
+  return ok
+prefix:
+  set first 0
+  set index 0
+  set code 0
+  set len 1
+level:
+  shr at pos 3
+  and shift pos 7
+  bytes.load bit src at ?
+  shr bit bit shift
+  and bit bit 1
+  add pos pos 1
+  shl code code 1
+  add code code bit
+  shl at len 1
+  bytes.read n tree at u16le ?
+  add end first n
+  lt code end -> leaf descend
+descend:
+  add index index n
+  shl first end 1
+  add len len 1
+  le len 15 ?
+  jump level
+leaf:
+  sub at code first
+  add at at index
+  shl at at 1
+  add at at 64
+  bytes.read symbol tree at u16le ?
+  return ok
+end
+
+private proc webp_read_tree in src:bytes pos:word tree:mutbytes lens:mutbytes code:mutbytes alphabet:word ok = err =
+  locals width:word flag:word second:word a:word b:word n:word i:word at:word length:word tokens:word previous:word symbol:word repeat:word end:word v:word
+  set width 1
+  call webp_read src pos width flag ?
+  eq flag 1 -> simple normal
+simple:
+  call webp_read src pos width second ?
+  drop flag
+  call webp_read src pos width flag ?
+  select.eq width flag 0 1 8
+  call webp_read src pos width a ?
+  lt a alphabet ?
+  eq second 0 -> single pair
+single:
+  add a a 1
+  bytes.write tree 0 u16le a ?
+  return ok
+pair:
+  set width 8
+  call webp_read src pos width b ?
+  lt b alphabet ?
+  set at 64
+  call webp_zero tree at ?
+  bytes.write tree 2 u16le 2 ?
+  bytes.write tree 64 u16le a ?
+  bytes.write tree 66 u16le b ?
+  return ok
+normal:
+  set n 19
+  call webp_zero lens n ?
+  set width 4
+  call webp_read src pos width v ?
+  add n v 4
+  drop v
+  set i 0
+  set width 3
+code_lengths:
+  call webp_read src pos width v ?
+  set at i
+  call webp_length_order at ?
+  bytes.store lens at v ?
+  drop v
+  add i i 1
+  lt i n -> code_lengths make_code
+make_code:
+  set n 19
+  call webp_build_tree lens code n ?
+  set width 1
+  drop flag
+  call webp_read src pos width flag ?
+  eq flag 0 -> all limited
+all:
+  set tokens alphabet
+  jump decode
+limited:
+  set width 3
+  call webp_read src pos width v ?
+  shl width v 1
+  add width width 2
+  drop v
+  call webp_read src pos width v ?
+  add tokens v 2
+  le tokens alphabet ?
+decode:
+  call webp_zero lens alphabet ?
+  set i 0
+  set previous 8
+next:
+  lt i alphabet -> token_count finish
+token_count:
+  lt 0 tokens -> read_token finish
+read_token:
+  sub tokens tokens 1
+  call webp_symbol src pos code symbol ?
+  lt symbol 16 -> literal repeat_code
+literal:
+  set length symbol
+  select.eq previous length 0 previous length
+  set repeat 1
+  jump emit
+repeat_code:
+  eq symbol 16 -> prior zero
+prior:
+  set length previous
+  set width 2
+  set n 3
+  jump extra
+zero:
+  set length 0
+  select.eq width symbol 17 3 7
+  select.eq n symbol 17 3 11
+extra:
+  drop symbol
+  call webp_read src pos width symbol ?
+  add repeat symbol n
+emit:
+  add end i repeat
+  le end alphabet ?
+fill:
+  bytes.store lens i length ?
+  add i i 1
+  lt i end -> fill after
+after:
+  drop symbol
+  jump next
+finish:
+  call webp_build_tree lens tree alphabet ?
+  return ok
+end
+
+# All trees in a group share one byte bank. Layout depends only on the cache
+# alphabet, so a tile's group can be addressed without a native pointer table.
+proc webp_bank_info in bits:word green?:word bank?:word ok = green bank err =
+  locals cache:word n:word size:word
+  le bits 11 ?
+  shl cache 1 bits
+  select.eq cache bits 0 0 cache
+  add n cache 280
+  shl size n 1
+  add size size 64
+  set green size
+  # Three 256-symbol trees of 576 bytes, and the 40-symbol distance tree (144).
+  add bank size 1872
+  return ok
+end
+
+# Build each prefix group once, preserving the bit position of its first pixel.
+proc webp_groups in src:bytes trees:mutbytes lens:mutbytes code:mutbytes start:word groups:word bits:word next?:word ok = next err =
+  locals pos:word i:word at:word n:word gsize:word bank:word cache:word cap:word needed:word size:word j:word
+  lt 0 groups ?
+  le groups 65536 ?
+  call webp_bank_info bits gsize bank ?
+  mul needed groups bank
+  bytes.len cap trees
+  le needed cap ?
+  set pos start
+  set at 0
+  set i 0
+group:
+  shl cache 1 bits
+  select.eq cache bits 0 0 cache
+  add n cache 280
+  call webp_read_tree src pos trees[at,gsize] lens code n ?
+  add at at gsize
+  set n 256
+  set size 576
+  set j 0
+channel:
+  call webp_read_tree src pos trees[at,size] lens code n ?
+  add at at size
+  add j j 1
+  lt j 3 -> channel distance
+distance:
+  set n 40
+  set size 144
+  call webp_read_tree src pos trees[at,size] lens code n ?
+  add at at size
+  add i i 1
+  lt i groups -> group done
+done:
+  set next pos
+  return ok
+end

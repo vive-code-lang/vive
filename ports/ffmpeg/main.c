@@ -3,6 +3,7 @@
 #include "aiff/aiff.h"
 #include "flac_output.h"
 #include "flac_stream.h"
+#include "ogg/command.h"
 #ifdef VIVE_WITH_VIDEO
 #include "apng/command.h"
 #include "matroska/command.h"
@@ -345,6 +346,7 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+    if (vive_ogg_requested(argc, argv)) return vive_ogg_command(argc, argv);
     if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
 #ifdef VIVE_WITH_VIDEO
     if (apng_command_requested(argc, argv)) return image_command(argc, argv);

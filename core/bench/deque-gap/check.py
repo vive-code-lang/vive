@@ -144,7 +144,7 @@ if __name__ == "__main__":
     parser.add_argument("--sanitize", action="store_true")
     sanitize = parser.parse_args().sanitize
     with tempfile.TemporaryDirectory() as d:
-        tmp = Path(d)
+        tmp = Path(d).resolve()
         rejects(tmp)
         a, ar = check(HERE / "sparse.vive", "gap_trace", sparse_cases(), sparse, sanitize, tmp)
         b, br = check(HERE / "pending.vive", "ring_trace", ring_cases(), ring, sanitize, tmp)

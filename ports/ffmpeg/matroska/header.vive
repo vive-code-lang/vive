@@ -147,46 +147,6 @@ proc mkv_open_prefix in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:
   return ok
 end
 
-# PCM requires an integral sampling frequency. Extract it exactly from its
-# 32- or 64-bit EBML Float rather than rounding an unsupported rate.
-private proc mkv_rate in src:bytes start:word end:word rate:word ok = err =
-  locals width:word bits:word raw:word bias:word mant:word exp:word shift:word base:word mask:word residue:word
-  call ebml_uint src start end rate ?
-  set raw rate
-  sub width end start
-  eq width 4 -> single double
-single:
-  set bits 23
-  set bias 127
-  jump fields
-double:
-  eq width 8 ?
-  set bits 52
-  set bias 1023
-fields:
-  shr exp raw bits
-  le bias exp ?
-  sub exp exp bias
-  le exp 30 ?
-  shl base 1 bits
-  sub mask base 1
-  and mant raw mask
-  add mant mant base
-  lt exp bits -> right left
-left:
-  sub shift exp bits
-  shl rate mant shift
-  return ok
-right:
-  sub shift bits exp
-  shl mask 1 shift
-  sub mask mask 1
-  and residue mant mask
-  eq residue 0 ?
-  shr rate mant shift
-  return ok
-end
-
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.
 proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word codecId?:word bitDepth?:word initAt?:word initLen?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen err =
@@ -255,7 +215,9 @@ entry:
   set id 0x86
   call ebml_find src a b id x y ?
   call mkv_codec src x y type codec ?
-  eq codec 6 -> codec_fields unshifted
+  eq codec 6 -> codec_fields other_delay
+other_delay:
+  eq codec 7 -> codec_fields unshifted
 unshifted:
   eq delay 0 ?
 codec_fields:
@@ -306,7 +268,13 @@ present_rate:
 audio_private:
   eq codec 2 -> pcm_channels other_audio
 other_audio:
-  eq codec 6 -> aac flac
+  eq codec 6 -> aac other_compressed
+other_compressed:
+  eq codec 7 -> opus flac
+opus:
+  call mkv_opus_private src private length width height a b delay ?
+  set width 48000
+  jump finish
 aac:
   call mkv_aac_private src private length width height ?
   jump finish

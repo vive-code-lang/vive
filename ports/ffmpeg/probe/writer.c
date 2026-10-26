@@ -19,7 +19,10 @@ static const struct CodecName codecs[] = {
     [S32BE]={"pcm_s32be","PCM signed 32-bit big-endian","s32"},
     [MPEG4]={"mpeg4","MPEG-4 part 2",NULL},
     [AVC]={"h264","H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",NULL},
-    [FLAC]={"flac","FLAC (Free Lossless Audio Codec)",NULL}
+    [FLAC]={"flac","FLAC (Free Lossless Audio Codec)",NULL},
+    [S8]={"pcm_s8","PCM signed 8-bit","u8"},
+    [F32BE]={"pcm_f32be","PCM 32-bit floating point big-endian","flt"},
+    [F64BE]={"pcm_f64be","PCM 64-bit floating point big-endian","dbl"}
 };
 struct Object {
     FILE *out;
@@ -195,8 +198,9 @@ static void num(struct Object *o,const char *k,uint64_t v)
 { if (name(o,k)) { fprintf(o->out,"%" PRIu64,v); end_field(o); } }
 static void number_string(struct Object *o,const char *k,uint64_t v)
 { char buf[32]; snprintf(buf,sizeof(buf),"%" PRIu64,v); str(o,k,buf); }
-static void missing(struct Object *o,const char *k)
-{ if (o->options->optional==1 || (o->options->optional==-1 && !json(o))) str(o,k,"N/A"); }
+static void optional(struct Object *o,const char *k,const char *v)
+{ if (o->options->optional==1 || (o->options->optional==-1 && !json(o))) str(o,k,v); }
+static void missing(struct Object *o,const char *k) { optional(o,k,"N/A"); }
 static void timestamp(struct Object *o,const char *k,int64_t v,uint64_t num,uint64_t den)
 {
     if (v==NO_TS) { missing(o,k); return; }
@@ -290,9 +294,15 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
     num(o,"index",i); str(o,"codec_name",c->name); str(o,"codec_long_name",c->long_name);
     const char *profile=s->codec==AVC ? avc_profile(s) : s->codec==MPEG4 && s->profile<16 ? profiles[s->profile] : NULL;
     if (profile) str(o,"profile",profile);
-    else if (opts->optional==1 || (opts->optional==-1 && !json(o))) str(o,"profile","unknown");
+    else optional(o,"profile","unknown");
     str(o,"codec_type",type(s));
-    snprintf(buf,sizeof(buf),"[%" PRIu64 "][0][0][0]",s->tag); str(o,"codec_tag_string",buf);
+    size_t at=0;
+    for (unsigned i=0;i<4;i++) {
+        unsigned c=(unsigned)((s->tag>>(8*i))&255);
+        if (c>=32 && c<=126) buf[at++]=(char)c;
+        else at+=(size_t)snprintf(buf+at,sizeof(buf)-at,"[%u]",c);
+    }
+    buf[at]=0; str(o,"codec_tag_string",buf);
     snprintf(buf,sizeof(buf),"0x%04" PRIx64,s->tag); str(o,"codec_tag",buf);
     if (s->video) {
         if (s->codec==AVC) {
@@ -313,8 +323,10 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
     } else {
         if (s->codec==FLAC) str(o,"mime_codec_string","flac");
         str(o,"sample_fmt",s->codec==FLAC ? (s->raw_bits<=16 ? "s16" : "s32") : c->sample_fmt); number_string(o,"sample_rate",s->first); num(o,"channels",s->second);
-        const char *channels=layout(s->mask); if (channels) str(o,"channel_layout",channels);
+        const char *channels=s->layout_name ? s->layout_name : layout(s->mask); if (channels) str(o,"channel_layout",channels);
+        else if (p->format==AIFF) optional(o,"channel_layout","unknown");
         num(o,"bits_per_sample",s->bits); num(o,"initial_padding",0);
+        if (p->format==AIFF) missing(o,"id");
         str(o,"r_frame_rate","0/0"); str(o,"avg_frame_rate","0/0");
     }
     snprintf(buf,sizeof(buf),"%" PRIu64 "/%" PRIu64,s->time_num,s->time_den); str(o,"time_base",buf);
@@ -322,7 +334,12 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
     ticks(o,"duration_ts",s->duration); timestamp(o,"duration",s->duration,s->time_num,s->time_den);
     if (s->bits) number_string(o,"bit_rate",s->first*s->second*s->bits);
     else missing(o,"bit_rate");
+    if (p->format==AIFF) missing(o,"max_bit_rate");
     if (s->raw_bits) number_string(o,"bits_per_raw_sample",s->raw_bits);
+    else if (p->format==AIFF) missing(o,"bits_per_raw_sample");
+    if (s->frames) number_string(o,"nb_frames",s->frames);
+    else if (p->format==AIFF) missing(o,"nb_frames");
+    if (p->format==AIFF) missing(o,"nb_read_frames");
     if ((opts->count || opts->section[PACKET]) && s->packet_count) number_string(o,"nb_read_packets",s->packet_count);
     else missing(o,"nb_read_packets");
     if (opts->data) dump(o,"extradata",p->bytes+s->private_at,s->private_size);
@@ -334,8 +351,8 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
 static void format(struct Object *o,const struct Probe *p,const struct Options *opts)
 {
     str(o,"filename",!strcmp(opts->path,"-") ? "fd:" : opts->path); num(o,"nb_streams",p->stream_count);
-    num(o,"nb_programs",0); num(o,"nb_stream_groups",0); str(o,"format_name",p->format==WAVE ? "wav" : "matroska,webm");
-    str(o,"format_long_name",p->format==WAVE ? "WAV / WAVE (Waveform Audio)" : "Matroska / WebM");
+    num(o,"nb_programs",0); num(o,"nb_stream_groups",0); str(o,"format_name",p->format==WAVE ? "wav" : p->format==AIFF ? "aiff" : "matroska,webm");
+    str(o,"format_long_name",p->format==WAVE ? "WAV / WAVE (Waveform Audio)" : p->format==AIFF ? "Audio IFF" : "Matroska / WebM");
     timestamp(o,"start_time",p->start_us,1,1000000); timestamp(o,"duration",p->duration_us,1,1000000);
     if (!p->pipe) number_string(o,"size",p->size); else missing(o,"size");
     if (p->bit_rate) number_string(o,"bit_rate",p->bit_rate); else missing(o,"bit_rate");

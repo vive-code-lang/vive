@@ -7,6 +7,8 @@ import random
 import subprocess
 
 FATE = ("compl", "he_32khz", "he_44khz", "he_48khz", "hecommon", "si", "si_block")
+MINIMP3_REV = "ea99364f61c14656440e8d77e9c233ccf3124633"
+MINIMP3 = ("l3-he_mode.bit", "l3-test45.bit", "l3-test46.bit")
 CASES = [
     ("mpeg1-joint-crc", 44100, 2, 128, 1, True, False, False),
     ("mpeg1-stereo-vbr", 48000, 2, 160, 0, False, True, False),
@@ -26,6 +28,16 @@ def fate_samples(directory):
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():
             subprocess.run(["curl", "-fsSL", "https://fate-suite.ffmpeg.org/" + name, "-o", target], check=True)
+
+
+def minimp3_samples(directory):
+    target=directory/"minimp3"
+    target.mkdir(parents=True,exist_ok=True)
+    for name in MINIMP3:
+        path=target/name
+        if not path.exists():
+            url=f"https://raw.githubusercontent.com/lieff/minimp3/{MINIMP3_REV}/vectors/{name}"
+            subprocess.run(["curl","-fsSL",url,"-o",path],check=True)
 
 
 def lame_library(path):
@@ -97,10 +109,13 @@ if __name__ == "__main__":
     p.add_argument("--lame", type=Path, required=True, help="installed libmp3lame shared library")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--fetch-fate", action="store_true")
+    p.add_argument("--fetch-minimp3", action="store_true")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.fetch_fate:
         fate_samples(args.out)
+    if args.fetch_minimp3:
+        minimp3_samples(args.out)
     lib = lame_library(args.lame)
     print("LAME", lib.get_lame_version().decode())
     for case in CASES:

@@ -1,0 +1,545 @@
+import ../rice.vive
+
+# Sample rows and quantization tables belong to the caller. Rows use native
+# signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
+private proc ffv1_sample in src:bytes i:word cell:word big:word value?:word ok = value err =
+  locals off:word raw:word
+  mul off i cell
+  eq cell 2 -> half whole
+half:
+  eq big 0 -> le16 be16
+le16:
+  bytes.read raw src off u16le ?
+  jump signed16
+be16:
+  bytes.read raw src off u16be ?
+signed16:
+  sext value raw 16
+  return ok
+whole:
+  eq cell 4 ?
+  eq big 0 -> le32 be32
+le32:
+  bytes.read raw src off u32le ?
+  jump signed32
+be32:
+  bytes.read raw src off u32be ?
+signed32:
+  sext value raw 32
+  return ok
+end
+
+private proc ffv1_store_sample in dst:mutbytes i:word cell:word big:word v:word ok = err =
+  locals off:word
+  mul off i cell
+  eq cell 2 -> half whole
+half:
+  and v v 65535
+  eq big 0 -> le16 be16
+le16:
+  bytes.write dst off u16le v ?
+  return ok
+be16:
+  bytes.write dst off u16be v ?
+  return ok
+whole:
+  eq cell 4 ?
+  and v v 0xffffffff
+  eq big 0 -> le32 be32
+le32:
+  bytes.write dst off u32le v ?
+  return ok
+be32:
+  bytes.write dst off u32be v ?
+  return ok
+end
+
+private proc ffv1_quant in q:bytes group:word a:word b:word big:word v?:word ok = v err =
+  locals slot:word n:word two:word
+  set two 2
+  sub slot a b
+  and slot slot 255
+  shl n group 8
+  add slot slot n
+  call ffv1_sample q slot two big v ?
+  return ok
+end
+
+# Stable signed order via flipping the high bit, for native int16/int32 rows.
+proc ffv1_pixel in q:bytes big:word left:word lt:word top:word rt:word ll:word tt:word prediction?:word context?:word ok = prediction context err =
+  locals a:word b:word low:word high:word mid:word key:word group:word t:word extra:word zero:word one:word two:word three:word four:word q3flag:word q4flag:word
+  set zero 0
+  set one 1
+  set two 2
+  set three 3
+  set four 4
+  set q3flag 895
+  set q4flag 1151
+  xor a left 0x8000000000000000
+  xor b top 0x8000000000000000
+  select.le low a b left top
+  select.le high a b top left
+  add mid left top
+  sub mid mid lt
+  xor key mid 0x8000000000000000
+  xor a low 0x8000000000000000
+  select.le mid key a low mid
+  xor key mid 0x8000000000000000
+  xor b high 0x8000000000000000
+  select.le mid key b mid high
+  call ffv1_quant q zero left lt big group ?
+  call ffv1_quant q one lt top big t ?
+  add group group t
+  drop t
+  call ffv1_quant q two top rt big t ?
+  add group group t
+  call ffv1_sample q q3flag two big extra ?
+  drop t
+  call ffv1_sample q q4flag two big t ?
+  eq extra 0 -> fourth five
+fourth:
+  eq t 0 -> done five
+five:
+  drop t
+  call ffv1_quant q three ll left big t ?
+  add group group t
+  drop t
+  call ffv1_quant q four tt top big t ?
+  add group group t
+done:
+  set prediction mid
+  set context group
+  return ok
+end
+
+private proc ffv1_neighbors in row:bytes top:bytes x:word cell:word big:word q:bytes tt:word prediction?:word ctx?:word ok = prediction ctx err =
+  locals ll:word left:word lt:word above:word rt:word i:word j:word
+  add i x 1
+  add j x 2
+  call ffv1_sample row x cell big ll ?
+  call ffv1_sample row i cell big left ?
+  call ffv1_sample top x cell big lt ?
+  call ffv1_sample top i cell big above ?
+  call ffv1_sample top j cell big rt ?
+  call ffv1_pixel q big left lt above rt ll tt prediction ctx ?
+  return ok
+end
+
+# In little-endian VlcState the four fields are already in the Rice ABI order.
+private proc ffv1_ctx_get in bank:bytes context:word big:word value?:word ok = value err =
+  locals off:word d:word b:word c:word acc:word
+  shl off context 3
+  eq big 0 -> little other
+little:
+  bytes.read value bank off u64le ?
+  return ok
+other:
+  bytes.read acc bank off u32be ?
+  add off off 4
+  bytes.read d bank off u16be ?
+  shl d d 32
+  xor acc acc d
+  add off off 2
+  bytes.load b bank off ?
+  shl b b 48
+  xor acc acc b
+  add off off 1
+  bytes.load c bank off ?
+  shl c c 56
+  xor acc acc c
+  set value acc
+  return ok
+end
+
+private proc ffv1_ctx_set in bank:mutbytes context:word big:word state:word ok = err =
+  locals off:word part:word
+  shl off context 3
+  eq big 0 -> little other
+little:
+  bytes.write bank off u64le state ?
+  return ok
+other:
+  and part state 0xffffffff
+  bytes.write bank off u32be part ?
+  add off off 4
+  shr part state 32
+  and part part 65535
+  bytes.write bank off u16be part ?
+  add off off 2
+  shr part state 48
+  and part part 255
+  bytes.store bank off part ?
+  add off off 1
+  shr part state 56
+  bytes.store bank off part ?
+  return ok
+end
+
+private proc ffv1_run_log in index:word log?:word ok = log err =
+  le index 40 ?
+  lt index 16 -> first second_test
+first:
+  shr log index 2
+  return ok
+second_test:
+  lt index 24 -> second third
+second:
+  sub log index 16
+  shr log log 1
+  add log log 4
+  return ok
+third:
+  sub log index 16
+  return ok
+end
+
+# A new partial byte starts at zero. When appending to a partial byte keep
+# only its already-written high bits. This also zeroes final alignment padding.
+private proc ffv1_write_bits in dst:mutbytes pos:word value:word n:word end?:word ok = end err =
+  locals size:word at:word offset:word free:word count:word shift:word mask:word part:word prefix:word cursor:word left:word
+  set left n
+  bytes.len size dst
+  set cursor pos
+loop:
+  eq left 0 -> done part_byte
+part_byte:
+  shr at cursor 3
+  lt at size ?
+  and offset cursor 7
+  sub free 8 offset
+  select.le count left free left free
+  sub shift left count
+  shr part value shift
+  set mask 1
+  shl mask mask count
+  sub mask mask 1
+  and part part mask
+  sub shift free count
+  shl part part shift
+  eq offset 0 -> write retain
+retain:
+  bytes.load prefix dst at ?
+  shr prefix prefix free
+  shl prefix prefix free
+  xor part part prefix
+write:
+  bytes.store dst at part ?
+  add cursor cursor count
+  sub left left count
+  jump loop
+done:
+  set end cursor
+  return ok
+end
+
+private proc ffv1_read_bits in src:bytes pos:word stop:word n:word value?:word end?:word ok = value end err =
+  locals avail:word off:word octet:word free:word count:word shift:word mask:word cursor:word acc:word left:word
+  set left n
+  le pos stop ?
+  sub avail stop pos
+  le left avail ?
+  set cursor pos
+  set acc 0
+loop:
+  eq left 0 -> done part
+part:
+  shr off cursor 3
+  bytes.load octet src off ?
+  and free cursor 7
+  sub free 8 free
+  select.le count left free left free
+  sub shift free count
+  shr octet octet shift
+  set mask 1
+  shl mask mask count
+  sub mask mask 1
+  and octet octet mask
+  shl acc acc count
+  xor acc acc octet
+  sub left left count
+  add cursor cursor count
+  jump loop
+done:
+  set value acc
+  set end cursor
+  return ok
+end
+
+private proc ffv1_emit_run in dst:mutbytes pos:word index:word run:word interrupted:word end?:word next?:word ok = end next err =
+  locals log:word step:word n:word p:word one:word result0:word copy1:word
+  set one 1
+  set p pos
+again:
+  call ffv1_run_log index result0 ?
+  set log result0
+  drop result0
+  set step 1
+  shl step step log
+  le step run -> full remainder
+full:
+  set copy1 one
+  call ffv1_write_bits dst p one copy1 result0 ?
+  set p result0
+  drop result0
+  sub run run step
+  add index index 1
+  jump again
+remainder:
+  eq interrupted 0 -> eol stop
+stop:
+  add n log 1
+  call ffv1_write_bits dst p run n result0 ?
+  set p result0
+  drop result0
+  eq index 0 -> done down
+down:
+  sub index index 1
+  jump done
+eol:
+  eq run 0 -> done leftover
+leftover:
+  set copy1 one
+  call ffv1_write_bits dst p one copy1 result0 ?
+  set p result0
+  drop result0
+done:
+  set end p
+  set next index
+  return ok
+end
+
+# The immutable encoder rows start at sample[-2], top[-1], and older[0].
+proc ffv1_line_put in row:bytes top:bytes older:bytes q:bytes bank:mutbytes dst:mutbytes w:word cell:word big:word bits:word start:word run_index:word end?:word next?:word symbols?:word ok = end next symbols err =
+  locals x:word pos:word run:word mode:word pred:word ctx:word sample:word diff:word key:word off:word state:word wire:word n:word updated:word count:word mask:word sign:word zero:word one:word bound:word result0:word result1:word result2:word
+  set zero 0
+  set one 1
+  set bound 31
+  le bits 19 ?
+  eq cell 2 -> enter other_cell
+other_cell:
+  eq cell 4 ?
+enter:
+  set x 0
+  set pos start
+  set run 0
+  set mode 0
+  set count 0
+  eq bits 0 -> done initialize
+initialize:
+  set sign 1
+  sub key bits 1
+  shl sign sign key
+  shl mask sign 1
+  sub mask mask 1
+loop:
+  eq x w -> finish pixel
+pixel:
+  call ffv1_sample older x cell big result0 ?
+  set sample result0
+  drop result0
+  call ffv1_neighbors row top x cell big q sample result0 result1 ?
+  set pred result0
+  drop result0
+  set ctx result1
+  drop result1
+  add off x 2
+  drop sample
+  call ffv1_sample row off cell big sample ?
+  sub diff sample pred
+  shr key ctx 63
+  eq key 0 -> folded invert
+invert:
+  sub ctx 0 ctx
+  sub diff 0 diff
+folded:
+  and diff diff mask
+  xor diff diff sign
+  sub diff diff sign
+  eq ctx 0 -> enter_run in_run
+enter_run:
+  set mode 1
+in_run:
+  eq mode 0 -> emit zero_test
+zero_test:
+  eq diff 0 -> length interrupt
+length:
+  add run run 1
+  jump advance
+interrupt:
+  call ffv1_emit_run dst pos run_index run one result0 result1 ?
+  set pos result0
+  drop result0
+  set run_index result1
+  drop result1
+  set run 0
+  set mode 0
+  lt diff 0x8000000000000000 -> positive emit
+positive:
+  sub diff diff 1
+emit:
+  call ffv1_ctx_get bank ctx big result0 ?
+  set state result0
+  drop result0
+  call ffv1_rice_put diff bits state bound result0 result1 result2 ?
+  set wire result0
+  drop result0
+  set n result1
+  drop result1
+  set updated result2
+  drop result2
+  call ffv1_write_bits dst pos wire n result0 ?
+  set pos result0
+  drop result0
+  call ffv1_ctx_set bank ctx big updated ?
+  add count count 1
+advance:
+  add x x 1
+  jump loop
+finish:
+  eq mode 0 -> done tail
+tail:
+  call ffv1_emit_run dst pos run_index run zero result0 result1 ?
+  set pos result0
+  drop result0
+  set run_index result1
+  drop result1
+done:
+  set end pos
+  set next run_index
+  set symbols count
+  return ok
+end
+
+# The decoder reuses the outgoing row as its second previous row. Read its
+# current element before overwriting it. Mutability is represented only once.
+proc ffv1_line_get in row:mutbytes top:bytes q:bytes bank:mutbytes src:bytes w:word cell:word big:word bits:word start:word stop:word run_index:word end?:word next?:word symbols?:word ok = end next symbols err =
+  locals x:word pos:word run:word mode:word pred:word ctx:word sign:word diff:word i:word state:word n:word updated:word count:word mask:word log:word flag:word k:word sample:word physical:word adjust:word one:word two:word result0:word result1:word result2:word
+  set one 1
+  set two 2
+  le bits 19 ?
+  eq cell 2 -> enter other_cell
+other_cell:
+  eq cell 4 ?
+enter:
+  le start stop ?
+  bytes.len physical src
+  shr n stop 3
+  and k stop 7
+  select.eq k k 0 0 1
+  add n n k
+  le n physical ?
+  set x 0
+  set pos start
+  set run 0
+  set mode 0
+  set count 0
+  set mask 1
+  shl mask mask bits
+  sub mask mask 1
+loop:
+  eq x w -> done pixel
+pixel:
+  add i x 2
+  eq bits 0 -> zero_bits context
+zero_bits:
+  set sample 0
+  jump store
+context:
+  call ffv1_sample row i cell big result0 ?
+  set sample result0
+  drop result0
+  call ffv1_neighbors row top x cell big q sample result0 result1 ?
+  set pred result0
+  drop result0
+  set ctx result1
+  drop result1
+  shr sign ctx 63
+  eq sign 0 -> context_run invert
+invert:
+  sub ctx 0 ctx
+context_run:
+  eq mode 0 -> new_mode in_run
+new_mode:
+  eq ctx 0 -> enter_run residual
+enter_run:
+  set mode 1
+in_run:
+  eq mode 0 -> residual active
+active:
+  eq run 0 -> run_mode length
+run_mode:
+  eq mode 1 -> run_tag interrupted
+run_tag:
+  call ffv1_run_log run_index result0 ?
+  set log result0
+  drop result0
+  call ffv1_read_bits src pos stop one result0 result1 ?
+  set flag result0
+  drop result0
+  set pos result1
+  drop result1
+  eq flag 0 -> partial full
+full:
+  set run 1
+  shl run run log
+  sub k w x
+  le run k -> index_up length
+index_up:
+  add run_index run_index 1
+  jump length
+partial:
+  drop run
+  call ffv1_read_bits src pos stop log run result1 ?
+  set pos result1
+  drop result1
+  set mode 2
+  eq run_index 0 -> length index_down
+index_down:
+  sub run_index run_index 1
+length:
+  eq run 0 -> interrupted prediction
+prediction:
+  sub run run 1
+  set diff 0
+  jump apply
+interrupted:
+  set adjust 1
+  set mode 0
+  jump read_symbol
+residual:
+  set adjust 0
+read_symbol:
+  call ffv1_ctx_get bank ctx big result0 ?
+  set state result0
+  drop result0
+  drop n
+  call ffv1_rice_get src pos stop bits state result0 n result2 ?
+  set diff result0
+  drop result0
+  set updated result2
+  drop result2
+  call ffv1_ctx_set bank ctx big updated ?
+  add pos pos n
+  add count count 1
+  eq adjust 0 -> apply unfold
+unfold:
+  lt diff 0x8000000000000000 -> up apply
+up:
+  add diff diff 1
+apply:
+  eq sign 0 -> wrap invert_diff
+invert_diff:
+  sub diff 0 diff
+wrap:
+  add sample pred diff
+  and sample sample mask
+store:
+  call ffv1_store_sample row i cell big sample ?
+  add x x 1
+  jump loop
+done:
+  set end pos
+  set next run_index
+  set symbols count
+  return ok
+end

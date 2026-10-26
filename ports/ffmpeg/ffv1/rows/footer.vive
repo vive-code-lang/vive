@@ -1,0 +1,159 @@
+import storage
+
+# FFmpeg exposes the register in byte-swapped form. The slice stores the
+# unreflected 0x04c11db7 polynomial's register in network order.
+private proc ffv1_swap32 in v:word out?:word ok = out err =
+  locals a:word b:word c:word d:word
+  and a v 255
+  shl a a 24
+  and b v 0xff00
+  shl b b 8
+  shr c v 8
+  and c c 0xff00
+  shr d v 24
+  add out a b
+  add out out c
+  add out out d
+  return ok
+end
+
+private proc ffv1_crc_entry in v:word ok = err =
+  tabulate u32 256
+  locals n:word high:word
+  shl v v 24
+  set n 8
+bit:
+  and high v 0x80000000
+  shl v v 1
+  eq high 0 -> next poly
+poly:
+  xor v v 0x04c11db7
+next:
+  sub n n 1
+  eq n 0 -> done bit
+done:
+  and v v 0xffffffff
+  return ok
+end
+
+proc ffv1_slice_crc in src:bytes size:word ref:word out?:word ok = out err =
+  locals pos:word len:word crc:word octet:word ix:word
+  bytes.len len src
+  le size len ?
+  le ref 0xffffffff ?
+  call ffv1_swap32 ref crc ?
+  set pos 0
+loop:
+  eq pos size -> done byte
+byte:
+  bytes.load octet src pos ?
+  shr ix crc 24
+  xor ix ix octet
+  call ffv1_crc_entry ix ?
+  shl crc crc 8
+  xor crc crc ix
+  and crc crc 0xffffffff
+  add pos pos 1
+  jump loop
+done:
+  call ffv1_swap32 crc out ?
+  return ok
+end
+
+private proc ffv1_footer_words in index:word version:word ec:word tag?:word checksum?:word ok = tag checksum err =
+  le version 4 ?
+  le ec 2 ?
+  select.eq checksum ec 0 0 5
+  lt 2 version -> tagged first
+first:
+  select.eq tag index 0 0 3
+  return ok
+tagged:
+  set tag 3
+  return ok
+end
+
+# End is the end of the still-unparsed prefix. The first slice must cover
+# the whole remaining prefix. No trailing status, CRC, or length is payload.
+proc ffv1_slice_tail in src:bytes end:word index:word version:word ec:word start?:word total?:word payload?:word ok = start total payload err =
+  locals len:word tag:word checksum:word footer:word at:word n:word span:word first:word
+  bytes.len len src
+  le end len ?
+  call ffv1_footer_words index version ec tag checksum ?
+  add footer tag checksum
+  le footer end ?
+  sub at end footer
+  eq tag 0 -> untagged tagged
+untagged:
+  set n at
+  jump range
+tagged:
+  bytes.read n src at u24be ?
+range:
+  add span n footer
+  le span end ?
+  sub first end span
+  eq index 0 -> complete publish
+complete:
+  eq first 0 ?
+publish:
+  set start first
+  set total span
+  set payload n
+  return ok
+end
+
+proc ffv1_slice_seal in dst:mutbytes payload:word index:word version:word ec:word ref:word used?:word ok = used err =
+  locals size:word tag:word checksum:word footer:word left:word at:word crc:word mask:word
+  bytes.len size dst
+  le payload size ?
+  le ref 0xffffffff ?
+  call ffv1_footer_words index version ec tag checksum ?
+  add footer tag checksum
+  sub left size payload
+  le footer left ?
+  set at payload
+  eq tag 0 -> checksum_field length_field
+length_field:
+  le payload 0xffffff ?
+  bytes.write dst at u24be payload ?
+  add at at 3
+checksum_field:
+  eq checksum 0 -> done write_crc
+write_crc:
+  bytes.store dst at 0 ?
+  add at at 1
+  call ffv1_slice_crc dst at ref crc ?
+  select.eq mask ref 0 0 0x8cd88196
+  xor crc crc mask
+  bytes.write dst at u32le crc ?
+  add at at 4
+done:
+  set used at
+  return ok
+end
+
+# Versions 3 and 4 locate every slice backwards, including slice zero.
+proc ffv1_slice_count in src:bytes version:word ec:word limit:word out?:word ok = out err =
+  locals end:word i:word nonfirst:word start:word size:word payload:word
+  lt 2 version ?
+  bytes.len end src
+  set i 0
+  set nonfirst 1
+loop:
+  eq end 0 -> done slice
+slice:
+  lt i limit ?
+  call ffv1_slice_tail src end nonfirst version ec start size payload ?
+  lt 0 payload ?
+  set end start
+  drop start
+  drop size
+  drop payload
+  add i i 1
+  jump loop
+done:
+  lt 0 i ?
+  set out i
+  return ok
+end

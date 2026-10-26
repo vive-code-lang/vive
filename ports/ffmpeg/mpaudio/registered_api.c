@@ -78,6 +78,7 @@ static void mutate(AVPacket *pkt, const char *mode) {
     if (!strcmp(mode,"crc")) pkt->data[4]^=1;
     else if (!strcmp(mode,"free")) pkt->data[2]&=15;
     else if (!strcmp(mode,"short")) av_shrink_packet(pkt,8);
+    else if (!strncmp(mode,"bytes-",6)) av_shrink_packet(pkt,atoi(mode+6));
     else if (!strncmp(mode,"part-",5)) {
         int v=atoi(mode+5), side=4+(!(pkt->data[1]&1))*2;
         assert((pkt->data[1]&0x18)==0x18 && (pkt->data[3]>>6)!=3 && (unsigned)v<4096);

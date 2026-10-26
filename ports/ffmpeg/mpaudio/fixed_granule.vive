@@ -1,0 +1,22 @@
+import exponents.vive
+import requant.vive
+
+# A single source-owned pipeline expands one granule's scalefactors and
+# requantizes its signed Huffman integers into the fixed hybrid filterbank.
+proc mp3_fixed_granule in quant:bytes row:bytes factors:bytes rate:word exps:mutbytes small:bytes shifts:bytes mantissas:bytes work:mutbytes hybrid:mutbytes big:word written?:word ok = written err =
+  locals pairs:word gain:word block:word mixed:word g0:word g1:word g2:word pre:word scale:word n:word out:word
+  bytes.read pairs row 2 u16le ?
+  bytes.read gain row 4 u16le ?
+  sext gain gain 16
+  bytes.load block row 8 ?
+  bytes.load mixed row 9 ?
+  bytes.load g0 row 13 ?
+  bytes.load g1 row 14 ?
+  bytes.load g2 row 15 ?
+  bytes.load pre row 16 ?
+  bytes.load scale row 17 ?
+  call mp3_exponents factors exps rate block mixed gain scale pre g0 g1 g2 big n ?
+  call mp3_requant_fixed quant exps small shifts mantissas work hybrid pairs big out ?
+  set written out
+  return ok
+end

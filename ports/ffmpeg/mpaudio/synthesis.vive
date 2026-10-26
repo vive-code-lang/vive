@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fixed MPEG synthesis from FFmpeg 8.1.1 libavcodec/dct32_template.c,
+# mpegaudiodsp_data.c and mpegaudiodsp_template.c. Copyright (c) 2001,
+# 2002 Fabrice Bellard and the FFmpeg contributors. GNU LGPL 2.1 or any
+# later version, without warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+# Fixed high-word cosine multipliers and their compensating input shifts,
+# ordered by butterfly pass and position within the half-block.
+private table synth_cos u32
+  0x4013c251 0x40b345bd 0x41fa2d6d 0x43f93421 0x46cc1bc4 0x4a9d9cf0 0x4fae3711 0x56601ea7
+  0x5f4cf6eb 0x6b6fcf26 0x7c7d1db3 0x4ad81a97 0x5efc8d96 0x41d95790 0x6d0b20cf 0x518522fb
+  0x404f4672 0x42e13c10 0x48919f44 0x52cb0e63 0x64e2402e 0x43e224a9 0x6e3c92c1 0x519e4e04
+  0x4140fb46 0x4cf8de88 0x73326bbf 0x52036742 0x4545e9ef 0x539eba45 0x5a82799a
+end
+private table synth_shift u8
+  1 1 1 1 1 1 1 1 1 1 1 2 2 3 3 5
+  1 1 1 1 1 2 2 4 1 1 1 3 1 2 1
+end
+private table synth_chain u8
+  0 4 2 6 1 5 3 7
+end
+private table synth_destination u8
+  0 16 8 24 4 20 12 28 2 18 10 26 6 22 14 30
+  1 17 9 25 5 21 13 29 3 19 11 27 7 23 15 31
+end
+private table synth_odd_partner u8
+  24 25 26 27 28 29 30 31 20 21 22 23 18 19 17
+end
+
+# The 512 portable synthesis-window entries after mpa_synth_init mirrors
+# ff_mpa_enwindow. They are signed words carried as raw u32 bit patterns.
+private table synth_window u32
+  0 0xffffffff 0xffffffff 0xffffffff 0xffffffff 0xffffffff 0xffffffff 0xfffffffe
+  0xfffffffe 0xfffffffe 0xfffffffe 0xfffffffd 0xfffffffd 0xfffffffc 0xfffffffc 0xfffffffb
+  0xfffffffb 0xfffffffa 0xfffffff9 0xfffffff9 0xfffffff8 0xfffffff7 0xfffffff6 0xfffffff5
+  0xfffffff3 0xfffffff2 0xfffffff0 0xffffffef 0xffffffed 0xffffffeb 0xffffffe8 0xffffffe6
+  0xffffffe3 0xffffffe1 0xffffffdd 0xffffffda 0xffffffd7 0xffffffd3 0xffffffcf 0xffffffcb
+  0xffffffc6 0xffffffc1 0xffffffbc 0xffffffb7 0xffffffb1 0xffffffab 0xffffffa5 0xffffff9f
+  0xffffff98 0xffffff91 0xffffff8b 0xffffff83 0xffffff7c 0xffffff75 0xffffff6d 0xffffff66
+  0xffffff5f 0xffffff57 0xffffff50 0xffffff49 0xffffff42 0xffffff3c 0xffffff36 0xffffff30
+  213 218 222 225 227 228 228 227
+  224 221 215 208 200 189 177 163
+  146 127 106 83 57 29 0xfffffffe 0xffffffdc
+  0xffffffb8 0xffffff91 0xffffff67 0xffffff3b 0xffffff0c 0xfffffeda 0xfffffea5 0xfffffe6f
+  0xfffffe35 0xfffffdf9 0xfffffdbb 0xfffffd7b 0xfffffd39 0xfffffcf5 0xfffffcb0 0xfffffc69
+  0xfffffc21 0xfffffbd8 0xfffffb8f 0xfffffb46 0xfffffafd 0xfffffab4 0xfffffa6c 0xfffffa26
+  0xfffff9e1 0xfffff99e 0xfffff95e 0xfffff921 0xfffff8e7 0xfffff8b2 0xfffff881 0xfffff856
+  0xfffff82f 0xfffff810 0xfffff7f7 0xfffff7e5 0xfffff7db 0xfffff7d9 0xfffff7e0 0xfffff7f1
+  2037 2000 1952 1893 1822 1739 1644 1535
+  1414 1280 1131 970 794 605 402 185
+  0xffffffd3 0xfffffee0 0xfffffddf 0xfffffcd2 0xfffffbb9 0xfffffa94 0xfffff964 0xfffff82a
+  0xfffff6e6 0xfffff599 0xfffff444 0xfffff2e9 0xfffff187 0xfffff021 0xffffeeb7 0xffffed4c
+  0xffffebdf 0xffffea73 0xffffe909 0xffffe7a3 0xffffe643 0xffffe4e9 0xffffe399 0xffffe253
+  0xffffe11a 0xffffdfef 0xffffded5 0xffffddcd 0xffffdcda 0xffffdbfd 0xffffdb38 0xffffda8f
+  0xffffda01 0xffffd992 0xffffd944 0xffffd919 0xffffd912 0xffffd931 0xffffd979 0xffffd9ea
+  0xffffda88 0xffffdb53 0xffffdc4d 0xffffdd78 0xffffded4 0xffffe064 0xffffe228 0xffffe422
+  6574 5959 5288 4561 3776 2935 2037 1082
+  70 0xfffffc1a 0xfffff7b6 0xfffff31c 0xffffee4b 0xffffe946 0xffffe40e 0xffffdea4
+  0xffffd909 0xffffd341 0xffffcd4c 0xffffc72c 0xffffc0e5 0xffffba79 0xffffb3ea 0xffffad3b
+  0xffffa66f 0xffff9f8a 0xffff988e 0xffff917f 0xffff8a60 0xffff8335 0xffff7c01 0xffff74c8
+  0xffff6d8f 0xffff6658 0xffff5f28 0xffff5802 0xffff50eb 0xffff49e7 0xffff42fa 0xffff3c27
+  0xffff3573 0xffff2ee2 0xffff2876 0xffff2236 0xffff1c23 0xffff1642 0xffff1097 0xffff0b24
+  0xffff05ed 0xffff00f6 0xfffefc42 0xfffef7d3 0xfffef3ac 0xfffeefd1 0xfffeec42 0xfffee904
+  0xfffee617 0xfffee37d 0xfffee139 0xfffedf4c 0xfffeddb7 0xfffedc7a 0xfffedb98 0xfffedb10
+  75038 74992 74856 74630 74313 73908 73415 72835
+  72169 71420 70590 69679 68692 67629 66494 65290
+  64019 62684 61289 59838 58333 56778 55178 53534
+  51853 50137 48390 46617 44821 43006 41176 39336
+  37489 35640 33791 31947 30112 28289 26482 24694
+  22929 21189 19478 17799 16155 14548 12980 11455
+  9975 8540 7154 5818 4533 3300 2122 998
+  0xffffffba 0xfffffbc6 0xfffff80b 0xfffff489 0xfffff140 0xffffee2f 0xffffeb58 0xffffe8b9
+  6574 7134 7640 8092 8492 8840 9139 9389
+  9592 9750 9863 9935 9966 9959 9916 9838
+  9727 9585 9416 9219 8998 8755 8491 8209
+  7910 7597 7271 6935 6589 6237 5879 5517
+  5153 4788 4425 4063 3705 3351 3004 2663
+  2330 2006 1692 1388 1095 814 545 288
+  45 0xffffff47 0xfffffe6e 0xfffffda3 0xfffffce6 0xfffffc36 0xfffffb95 0xfffffb00
+  0xfffffa7a 0xfffffa01 0xfffff994 0xfffff935 0xfffff8e2 0xfffff89b 0xfffff860 0xfffff830
+  2037 2063 2080 2087 2085 2075 2057 2032
+  2001 1962 1919 1870 1817 1759 1698 1634
+  1567 1498 1428 1356 1283 1210 1137 1064
+  991 919 848 779 711 645 581 519
+  459 401 347 294 244 197 153 111
+  72 36 2 0xffffffe3 0xffffffc7 0xffffffad 0xffffff96 0xffffff81
+  0xffffff6e 0xffffff5d 0xffffff4f 0xffffff43 0xffffff38 0xffffff30 0xffffff29 0xffffff23
+  0xffffff20 0xffffff1d 0xffffff1c 0xffffff1c 0xffffff1d 0xffffff1f 0xffffff22 0xffffff26
+  213 208 202 196 190 183 176 169
+  161 154 147 139 132 125 117 111
+  104 97 91 85 79 73 68 63
+  58 53 49 45 41 38 35 31
+  29 26 24 21 19 17 16 14
+  13 11 10 9 8 7 7 6
+  5 5 4 4 3 3 2 2
+  2 2 1 1 1 1 1 1
+end
+
+private proc synth_read in src:bytes at:word big:word value?:word ok = value err =
+  eq big 0 -> little large
+little:
+  bytes.read value src at u32le ?
+  return ok
+large:
+  bytes.read value src at u32be ?
+  return ok
+end
+
+private proc synth_put in dst:mutbytes at:word big:word value:word ok = err =
+  locals bits:word
+  and bits value 0xffffffff
+  eq big 0 -> little large
+little:
+  bytes.write dst at u32le bits ?
+  return ok
+large:
+  bytes.write dst at u32be bits ?
+  return ok
+end
+
+private proc synth_pair in tmp:mutbytes left:word right:word coeff:word shift:word ok = err =
+  locals a:word b:word x:word y:word sum:word diff:word c:word
+  shl a left 2
+  shl b right 2
+  bytes.read x tmp a u32le ?
+  bytes.read y tmp b u32le ?
+  add sum x y
+  and sum sum 0xffffffff
+  sub diff x y
+  shl diff diff shift
+  sar diff diff 0 32
+  sar c coeff 0 32
+  mul diff diff c
+  shr diff diff 32
+  bytes.write tmp a u32le sum ?
+  bytes.write tmp b u32le diff ?
+  return ok
+end
+
+private proc synth_add in tmp:mutbytes left:word right:word ok = err =
+  locals a:word b:word x:word y:word
+  shl a left 2
+  shl b right 2
+  bytes.read x tmp a u32le ?
+  bytes.read y tmp b u32le ?
+  add x x y
+  and x x 0xffffffff
+  bytes.write tmp a u32le x ?
+  return ok
+end
+
+# Five decreasing-width butterfly passes, followed by the pinned DCT32
+# accumulation chains and bit-reversed stores. tmp is always little-endian.
+proc mp3_dct32_fixed in band:bytes out:mutbytes tmp:mutbytes big:word written?:word ok = written err =
+  locals n:word i:word at:word x:word y:word width:word half:word row:word group:word neg:word
+  locals j:word key:word coeff:word shift:word left:word right:word base:word a:word b:word c:word d:word
+  bytes.len n band
+  le 128 n ?
+  bytes.len n out
+  le 128 n ?
+  bytes.len n tmp
+  le 128 n ?
+  le big 1 ?
+  set at 0
+load:
+  call synth_read band at big x ?
+  bytes.write tmp at u32le x ?
+  drop x
+  add at at 4
+  lt at 128 -> load loaded
+loaded:
+  set width 32
+  set row 0
+stage:
+  shr half width 1
+  set group 0
+  set neg 0
+block:
+  set j 0
+pair:
+  add key row j
+  set coeff key
+  call synth_cos coeff ?
+  set shift key
+  call synth_shift shift ?
+  eq neg 0 -> butterfly negative
+negative:
+  sub coeff 0 coeff
+butterfly:
+  add left group j
+  add right group width
+  sub right right 1
+  sub right right j
+  call synth_pair tmp left right coeff shift ?
+  add j j 1
+  lt j half -> pair block_end
+block_end:
+  xor neg neg 1
+  add group group width
+  lt group 32 -> block stage_end
+stage_end:
+  add row row half
+  set width half
+  lt 1 width -> stage finish_pairs
+finish_pairs:
+  set a 0
+four:
+  add b a 1
+  add c a 2
+  add d a 3
+  call synth_add tmp c d ?
+  and neg a 4
+  eq neg 0 -> four_end extended
+extended:
+  call synth_add tmp a c ?
+  call synth_add tmp c b ?
+  call synth_add tmp b d ?
+four_end:
+  add a a 4
+  lt a 32 -> four chains
+chains:
+  set base 8
+chain_base:
+  set j 0
+chain:
+  set left j
+  add right j 1
+  call synth_chain left ?
+  call synth_chain right ?
+  add left left base
+  add right right base
+  call synth_add tmp left right ?
+  add j j 1
+  lt j 7 -> chain next_base
+next_base:
+  add base base 16
+  lt base 32 -> chain_base store_start
+store_start:
+  set i 0
+store:
+  shl at i 2
+  bytes.read x tmp at u32le ?
+  lt i 16 -> place odd
+odd:
+  eq i 31 -> place partner
+partner:
+  sub key i 16
+  call synth_odd_partner key ?
+  shl at key 2
+  bytes.read y tmp at u32le ?
+  add x x y
+place:
+  set at i
+  call synth_destination at ?
+  shl at at 2
+  call synth_put out at big x ?
+  add i i 1
+  lt i 32 -> store done
+done:
+  set written 32
+  return ok
+end
+
+# Each window tap advances by 64 native words through the mirrored history.
+private proc synth_dot in history:bytes pos:word window:word big:word value?:word ok = value err =
+  locals at:word w:word k:word x:word coeff:word product:word total:word
+  shl at pos 2
+  set w window
+  set k 0
+  set total 0
+tap:
+  call synth_read history at big x ?
+  set coeff w
+  call synth_window coeff ?
+  sar coeff coeff 0 32
+  sar x x 0 32
+  mul product x coeff
+  add total total product
+  drop x
+  add w w 64
+  add at at 256
+  add k k 1
+  lt k 8 -> tap done
+done:
+  set value total
+  return ok
+end
+
+# Clip the signed shifted accumulator to 16 bits and carry its 24-bit
+# residual to the next sample in the synthesis filter's publication order.
+private proc synth_sample in out:mutbytes j:word stride:word big:word total:word residual?:word ok = residual err =
+  locals v:word biased:word at:word
+  sar v total 24 64
+  add biased v 0x8000
+  and biased biased 0xffffffff
+  le biased 0xffff -> packed clip
+clip:
+  sar v v 31 32
+  xor v v 0x7fff
+packed:
+  and v v 0xffff
+  mul at j stride
+  shl at at 1
+  eq big 0 -> little large
+little:
+  bytes.write out at u16le v ?
+  jump done
+large:
+  bytes.write out at u16be v ?
+done:
+  and residual total 0xffffff
+  return ok
+end
+
+# One channel's DCT ring has 512 words plus its wrap copy. offset indexes
+# the first 512. FFmpeg carries the dither across channels in decode order.
+proc mp3_synth_fixed in band:bytes history:mutbytes tmp:mutbytes pcm:mutbytes offset:word dither:word stride:word big:word next?:word residual?:word ok = next residual err =
+  locals n:word need:word k:word src:word dst:word bits:word j:word pos:word w:word a:word b:word total:word back:word idx:word count:word
+  le offset 480 ?
+  and k offset 31
+  eq k 0 ?
+  le dither 0xffffffff ?
+  le 1 stride ?
+  le stride 2 ?
+  le big 1 ?
+  bytes.len n history
+  le 4096 n ?
+  bytes.len n pcm
+  mul need stride 62
+  add need need 2
+  le need n ?
+  shl src offset 2
+  call mp3_dct32_fixed band history[src,128] tmp big count ?
+  add dst src 2048
+  set k 0
+mirror:
+  bytes.read bits history src u32le ?
+  bytes.write history dst u32le bits ?
+  add src src 4
+  add dst dst 4
+  add k k 1
+  lt k 32 -> mirror begin
+begin:
+  sar total dither 0 32
+  set j 0
+front:
+  add pos offset 16
+  add pos pos j
+  call synth_dot history pos j big a ?
+  add pos offset 48
+  sub pos pos j
+  add w j 32
+  call synth_dot history pos w big b ?
+  add total total a
+  sub total total b
+  call synth_sample pcm j stride big total back ?
+  set total back
+  drop a
+  drop b
+  drop back
+  eq j 0 -> advance mirrored
+mirrored:
+  sub idx 32 j
+  add pos offset 16
+  add pos pos j
+  call synth_dot history pos idx big a ?
+  add pos offset 48
+  sub pos pos j
+  add w idx 32
+  call synth_dot history pos w big b ?
+  sub total total a
+  sub total total b
+  call synth_sample pcm idx stride big total back ?
+  set total back
+  drop a
+  drop b
+  drop back
+advance:
+  add j j 1
+  lt j 16 -> front center
+center:
+  add pos offset 32
+  set w 48
+  call synth_dot history pos w big a ?
+  sub total total a
+  call synth_sample pcm j stride big total residual ?
+  sub next offset 32
+  and next next 511
+  return ok
+end

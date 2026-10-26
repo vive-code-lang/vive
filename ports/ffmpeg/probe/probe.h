@@ -8,8 +8,8 @@
 
 #define NO_TS INT64_MIN
 
-enum Container { WAVE = 1, MATROSKA = 2 };
-enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC };
+enum Container { WAVE = 1, MATROSKA = 2, AIFF = 3 };
+enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC, S8, F32BE, F64BE };
 enum Section { PACKET, STREAM, CHAPTER, FORMAT, ERROR_SECTION, N_SECTIONS };
 enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER, FLAT_WRITER, INI_WRITER };
 enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
@@ -30,7 +30,8 @@ struct Stream {
     enum Codec codec;
     uint64_t track, tag, first, second, mask, bits, default_ns, private_at, private_size;
     uint64_t time_num, time_den, packet_count, uid, flags, profile, level, anchors, sar_num, sar_den, fps_num, fps_den;
-    uint64_t reorder, raw_bits, constraints, nal_width, chroma, max_block;
+    uint64_t reorder, raw_bits, constraints, nal_width, chroma, max_block, frames;
+    const char *layout_name;
     uint8_t dts_window[17 * 8];
     struct Tags tags;
     int64_t start, duration;
@@ -57,8 +58,10 @@ struct Probe {
     struct Tags tags;
     int64_t duration_us, start_us;
     bool pipe, want_chapters, chapter_ids_ordered;
+    int error_code;
 };
 const char *probe_media(struct Probe *p);
+bool probe_aiff_tags(struct Probe *p,uint64_t end);
 bool probe_wave_tags(struct Probe *p,uint64_t data_at,uint64_t *declared);
 bool probe_mkv_info(struct Probe *p,uint64_t media);
 bool probe_mkv_track_fields(struct Probe *p,struct Stream *s);

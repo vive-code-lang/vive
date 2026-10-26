@@ -10,7 +10,7 @@ import tempfile
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
-EXPORTS={'packet':('mpa_prefix','mpa_footer'),'metadata':('mp3_stream_tag','mp3_present','mp3_clock'),
+EXPORTS={'packet':('mpa_prefix','mpa_footer'),'metadata':('mp3_stream_tag','mp3_present','mp3_clock','mp3_parser_clock'),
          'granule':('mp3_prepare','mp3_entropy_rows')}
 
 

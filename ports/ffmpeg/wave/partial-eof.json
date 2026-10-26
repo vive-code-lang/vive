@@ -1,0 +1,26 @@
+{
+  "host": "Darwin arm64",
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "reference_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "checked_compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "test": "Six-channel S24LE terminal WAVE on a real input pipe; hold an incomplete frame, publish two complete frames, then refuse a one-byte tail.",
+  "release": {
+    "published_bytes": 36,
+    "refused_tail": 1,
+    "exit_status": 1,
+    "stderr": "invalid or unsupported input, or media I/O failed\n"
+  },
+  "asan_ubsan": {
+    "published_bytes": 36,
+    "refused_tail": 1,
+    "exit_status": 1,
+    "stderr": "invalid or unsupported input, or media I/O failed\n"
+  },
+  "field_counts": {
+    "file_and_pipe_matches": 86,
+    "stock_pcm_conversions": 160,
+    "release_cli_file_pipe_cohorts": 18,
+    "sanitized_cli_file_pipe_cohorts": 18
+  }
+}

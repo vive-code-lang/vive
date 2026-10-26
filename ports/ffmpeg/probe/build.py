@@ -7,6 +7,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 EXPORTS = {
+    HERE / "aiff.vive": ("probe_aiff_header", "probe_aiff_text", "probe_aiff_packet"),
     HERE / "avc.vive": ("probe_avc_info", "probe_avc_packet", "probe_avc_clock"),
     HERE / "flac.vive": ("probe_flac_info", "probe_flac_samples"),
     HERE / "chapters.vive": ("probe_segment_section", "probe_chapter_atom", "probe_chapter_end",

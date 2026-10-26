@@ -1,0 +1,118 @@
+import ../../../core/std/byte_io.vive
+
+private map mp3_publish_fixed u32le u32le word_identity
+
+private proc mp3_fixed_u32 in buf:bytes at:word big:word out?:word ok = out err =
+  eq big 0 -> little native_big
+little:
+  bytes.read out buf at u32le ?
+  return ok
+native_big:
+  bytes.read out buf at u32be ?
+  return ok
+end
+
+# Escape values use a normalized 31-bit mantissa and signed exponent; the
+# original fixed decoder returns zero when this shift is outside 0..31.
+private proc mp3_large_value in shifts:bytes mantissas:bytes mag:word exponent:word big:word out?:word ok = out err =
+  locals i:word frac:word shift:word half:word mant:word gain:word
+  shl i mag 2
+  and frac exponent 3
+  add i i frac
+  bytes.load shift shifts i ?
+  sext shift shift 8
+  sar gain exponent 2 64
+  sub shift shift gain
+  le shift 31 -> scaled zero
+zero:
+  set out 0
+  return ok
+scaled:
+  shl i i 2
+  call mp3_fixed_u32 mantissas i big mant ?
+  shl half 1 shift
+  shr half half 1
+  add mant mant half
+  and mant mant 0xffffffff
+  shr out mant shift
+  return ok
+end
+
+# Requantize the independently decoded signed spectrum. Ordinary big-value
+# pairs share their first exponent; count1 uses each frequency's exponent.
+# The truncated spectral cleanup paths still produce exact integer zero.
+proc mp3_requant_fixed in quant:bytes exponents:bytes small:bytes shifts:bytes mantissas:bytes work:mutbytes out:mutbytes pairs:word big:word written?:word ok = written err =
+  locals n:word i:word pairEnd:word at:word raw:word sign:word mag:word ei:word e:word slot:word val:word dest:word doneBytes:word
+  le pairs 288 ?
+  le big 1 ?
+  bytes.len n quant
+  le 1152 n ?
+  bytes.len n exponents
+  le 1152 n ?
+  bytes.len n small
+  le 32768 n ?
+  bytes.len n shifts
+  le 32828 n ?
+  bytes.len n mantissas
+  le 131312 n ?
+  bytes.len n work
+  le 2304 n ?
+  bytes.len n out
+  le 2304 n ?
+  shl pairEnd pairs 1
+  set i 0
+sample:
+  shl at i 1
+  bytes.read raw quant at u16le ?
+  eq raw 0 -> silent sign_bit
+silent:
+  set val 0
+  jump store
+sign_bit:
+  and sign raw 32768
+  sub mag 65536 raw
+  select.eq mag sign 0 raw mag
+  le mag 8206 ?
+  and ei i 0xfffffffffffffffe
+  select.lt ei i pairEnd ei i
+  shl ei ei 1
+  eq big 0 -> little_e big_e
+little_e:
+  bytes.read e exponents ei u16le ?
+  jump magnitude
+big_e:
+  bytes.read e exponents ei u16be ?
+magnitude:
+  sext e e 16
+  lt mag 15 -> small_value escape
+small_value:
+  lt e 512 ?
+  shl slot e 4
+  add slot slot mag
+  shl slot slot 2
+  call mp3_fixed_u32 small slot big val ?
+  jump signed_value
+escape:
+  call mp3_large_value shifts mantissas mag e big val ?
+signed_value:
+  eq sign 0 -> store negative
+negative:
+  sub val 0 val
+  and val val 0xffffffff
+store:
+  shl dest i 2
+  eq big 0 -> little_word big_word
+little_word:
+  bytes.write work dest u32le val ?
+  jump advance
+big_word:
+  bytes.write work dest u32be val ?
+advance:
+  drop val
+  add i i 1
+  lt i 576 -> sample publish
+publish:
+  call mp3_publish_fixed work[0,2304] out[0,2304] doneBytes ?
+  set written 576
+  return ok
+end

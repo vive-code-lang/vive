@@ -10,7 +10,11 @@ bool vive_mp3_scalefactor_bits(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
 bool vive_mp3_scalefactors(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                            uint64_t *next, uint64_t *preflag);
-bool vive_mp3_huff_code(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *next, uint64_t *symbol);
+bool vive_mp3_huff_try(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
+                       uint64_t *complete, uint64_t *next, uint64_t *values);
+bool vive_mp3_exponents(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t *written);
 bool vive_mp3_reorder(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *bands);
 bool vive_mp3_antialias_fixed(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *boundaries);
 #endif

@@ -1,0 +1,195 @@
+import storage
+
+# Average all four channels independently, rounding down.
+private proc webp_average in a:word b:word ok = err =
+  locals diff:word common:word
+  xor diff a b
+  shr diff diff 1
+  and diff diff 0x7f7f7f7f
+  and common a b
+  add a common diff
+  return ok
+end
+
+# Modes 11..13 use all four channels for the select decision, or clamp the
+# full/half gradient independently for every channel.
+private proc webp_gradient in mode:word left:word top:word corner:word predicted?:word ok = predicted err =
+  locals shift:word l:word t:word c:word dl:word dt:word sl:word st:word d:word step:word v:word pixel:word lo:word hi:word
+  set shift 0
+  set sl 0
+  set st 0
+  set pixel 0
+channel:
+  shr l left shift
+  and l l 255
+  shr t top shift
+  and t t 255
+  shr c corner shift
+  and c c 255
+  eq mode 11 -> select gradient
+select:
+  select.lt lo l c l c
+  select.lt hi l c c l
+  sub dl hi lo
+  add sl sl dl
+  select.lt lo t c t c
+  select.lt hi t c c t
+  sub dt hi lo
+  add st st dt
+  jump next
+gradient:
+  add d l t
+  eq mode 12 -> full half
+full:
+  select.lt d d c c d
+  sub v d c
+  jump clamp
+half:
+  shr d d 1
+  lt d c -> negative positive
+negative:
+  sub step c d
+  shr step step 1
+  select.lt v d step step d
+  sub v v step
+  jump clamp
+positive:
+  sub step d c
+  shr step step 1
+  add v d step
+clamp:
+  select.lt v 255 v 255 v
+  shl v v shift
+  add pixel pixel v
+next:
+  add shift shift 8
+  lt shift 32 -> channel finish
+finish:
+  eq mode 11 -> pick computed
+pick:
+  select.lt predicted st sl left top
+  return ok
+computed:
+  set predicted pixel
+  return ok
+end
+
+private proc webp_prediction in mode:word left:word top:word corner:word right:word pred?:word ok = pred err =
+  locals a:word b:word
+  eq mode 0 -> black neighbors
+black:
+  set pred 0xff000000
+  return ok
+neighbors:
+  le mode 4 -> single mixed
+single:
+  select.eq a mode 1 left top
+  select.eq a mode 3 right a
+  select.eq pred mode 4 corner a
+  return ok
+mixed:
+  le mode 10 -> average gradient
+gradient:
+  le mode 13 ?
+  call webp_gradient mode left top corner a ?
+  set pred a
+  return ok
+average:
+  eq mode 10 -> four pair
+four:
+  set a left
+  call webp_average a corner ?
+  set b top
+  call webp_average b right ?
+  jump mean
+pair:
+  eq mode 5 -> three two
+three:
+  set a left
+  call webp_average a right ?
+  set b top
+  jump mean
+two:
+  select.lt a mode 8 left top
+  select.eq a mode 8 corner a
+  select.eq b mode 6 corner top
+  select.eq b mode 9 right b
+mean:
+  call webp_average a b ?
+  set pred a
+  return ok
+end
+
+proc webp_restore_predict in img:mutbytes map:bytes w:word h:word tile:word written?:word ok = written err =
+  locals x:word y:word at:word across:word stride:word prior:word offset:word index:word mode:word left:word top:word corner:word right:word pred:word residual:word low:word high:word active:word
+  shl stride w 2
+  shl across 1 tile
+  add across across w
+  sub across across 1
+  shr across across tile
+  set x 0
+  set y 0
+  set at 0
+row:
+  lt y h -> column done
+column:
+  lt x w -> pixel advance
+pixel:
+  eq x 0 -> first_column later
+first_column:
+  eq y 0 -> origin top_border
+origin:
+  set active 0xff000000
+  jump add_residual
+top_border:
+  sub prior at stride
+  bytes.read active img prior u32be ?
+  jump add_residual
+later:
+  sub offset at 4
+  bytes.read left img offset u32be ?
+  eq y 0 -> left_border interior
+left_border:
+  set active left
+  jump add_residual
+interior:
+  shr index y tile
+  mul index index across
+  shr offset x tile
+  add index index offset
+  shl index index 2
+  add index index 2
+  bytes.load mode map index ?
+  sub prior at stride
+  bytes.read top img prior u32be ?
+  sub offset prior 4
+  bytes.read corner img offset u32be ?
+  add offset prior 4
+  # At the right edge this is the first reconstructed pixel of the current row.
+  bytes.read right img offset u32be ?
+  call webp_prediction mode left top corner right pred ?
+  set active pred
+  drop pred
+add_residual:
+  bytes.read residual img at u32be ?
+  and low residual 0x00ff00ff
+  and high active 0x00ff00ff
+  add low low high
+  and low low 0x00ff00ff
+  and high residual 0xff00ff00
+  and active active 0xff00ff00
+  add high high active
+  and high high 0xff00ff00
+  add high low high
+  bytes.write img at u32be high ?
+  add at at 4
+  add x x 1
+  jump column
+advance:
+  add y y 1
+  set x 0
+  jump row
+done:
+  set written at
+  return ok
+end

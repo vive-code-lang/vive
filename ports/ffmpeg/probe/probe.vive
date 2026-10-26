@@ -2,12 +2,20 @@
 # Packet timing and bounded rational reduction follow FFmpeg libavformat/pcm.c,
 # libavformat/demux.c and libavutil/rational.c. See ../upstream/licenses/COPYING.LGPLv2.1.
 import ../avutil/time/time.vive
+import ../aiff/container.vive
 
 # Identify only the checked container families supported by this frontend.
 proc probe_format in src:bytes format?:word score?:word ok = format score err =
-  locals magic:word
+  locals magic:word kind:word bytes:word
   bytes.read magic src 0 u32be ?
-  eq magic 0x1a45dfa3 -> matroska riff
+  eq magic 0x1a45dfa3 -> matroska form
+form:
+  eq magic 0x464f524d -> aiff riff
+aiff:
+  call aiff_form src kind bytes ?
+  set format 3
+  set score 100
+  return ok
 riff:
   eq magic 0x52494646 -> wave rifx
 rifx:

@@ -107,28 +107,72 @@ static int vive_mp3_scales(MPADecodeContext *s, GranuleDef *g, int ch, int pos)
     return 1;
 }
 
-/* FFmpeg may finish one codeword beyond a granule, then rewind. Its real
- * reservoir overlaps the next view. Keep the physical view and the original
- * switch/rewind rules; the longest pair/quad prefix is 19/6 bits. */
-static int vive_mp3_symbol(MPADecodeContext *s, int pos, int end, int book, int *decoded)
+static int vive_mp3_exponents_for(MPADecodeContext *s, GranuleDef *g, int16_t *exponents)
 {
-    int width = book < 32 ? 19 : 6;
-    int limit = FFMIN(end + width, s->gb.size_in_bits);
-    uint64_t next, symbol;
-    if (pos < 0 || pos > s->gb.size_in_bits - width)
-        return 0;
-    if (!vive_mp3_huff_code(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book, &next, &symbol))
+    int short_block = g->block_type == 2;
+    uint64_t written;
+    if (!vive_mp3_exponents(g->scale_factors, sizeof(g->scale_factors), (uint8_t *)exponents,
+                            576 * sizeof(*exponents), s->sample_rate_index, g->block_type,
+                            g->switch_point, (int64_t)g->global_gain, g->scalefac_scale, g->preflag,
+                            short_block ? g->subblock_gain[0] : 0, short_block ? g->subblock_gain[1] : 0,
+                            short_block ? g->subblock_gain[2] : 0, HAVE_BIGENDIAN, &written))
         return AVERROR_INVALIDDATA;
-    if (next <= (unsigned)pos || next > (unsigned)limit || symbol > (book < 32 ? 255 : 15))
+    return written == 576 * sizeof(*exponents) ? 0 : AVERROR_EXTERNAL;
+}
+
+/* The stock decoder can complete a symbol just past its logical granule,
+ * then rewind. Signing and linbits belong to the same bounded checked read.
+ * Incomplete physical input selects stock's padded-reader behavior. */
+static int vive_mp3_signed(MPADecodeContext *s, int pos, int end, int book, uint32_t *values)
+{
+    uint64_t complete, next, packed;
+    int limit = end + (book < 32 ? 47 : 10);
+    if (pos < 0)
+        return 0;
+    if (!vive_mp3_huff_try(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book,
+                           &complete, &next, &packed))
+        return AVERROR_INVALIDDATA;
+    if (!complete)
+        return next == (unsigned)pos && !packed ? 0 : AVERROR_EXTERNAL;
+    if (complete != 1 || next <= (unsigned)pos || next > (unsigned)FFMIN(limit, s->gb.size_in_bits) ||
+        packed > UINT32_MAX)
         return AVERROR_EXTERNAL;
-    skip_bits_long(&s->gb, (int)next - pos);
     if (book < 32) {
-        int high = symbol >> 4, low = symbol & 15;
-        *decoded = (high << 5) | ((high && low) << 4) | low;
+        if (abs((int16_t)packed) > 8206 || abs((int16_t)(packed >> 16)) > 8206)
+            return AVERROR_EXTERNAL;
     } else {
-        *decoded = symbol;
+        for (int i = 0; i < 4; ++i)
+            if (abs((int8_t)(packed >> (8 * i))) > 1)
+                return AVERROR_EXTERNAL;
     }
+    skip_bits_long(&s->gb, (int)next - pos);
+    *values = packed;
     return 1;
+}
+
+static void vive_mp3_small(INTFLOAT *dest, const void *magnitude, int negative)
+{
+    uint32_t bits = AV_RN32A(magnitude);
+#if USE_FLOATS
+    bits ^= (uint32_t)negative << 31;
+#else
+    if (negative)
+        bits = 0U - bits;
+#endif
+    AV_WN32A(dest, bits);
+}
+
+static void vive_mp3_pair_value(INTFLOAT *dest, int sample, int exponent)
+{
+    int magnitude = abs(sample);
+    if (!magnitude) {
+        *dest = 0;
+    } else if (magnitude < 15) {
+        vive_mp3_small(dest, RENAME(expval_table)[exponent] + magnitude, sample < 0);
+    } else {
+        int value = l3_unscale(magnitude, exponent);
+        *dest = sample < 0 ? -value : value;
+    }
 }
 
 static int vive_mp3_spectral(MPADecodeContext *s, GranuleDef *g)

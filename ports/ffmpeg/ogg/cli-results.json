@@ -1,0 +1,401 @@
+{
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "host": "Darwin arm64",
+  "whole_cli_asan_ubsan": false,
+  "selection": [
+    {
+      "group": "O2F1",
+      "transport": "file",
+      "map": "auto",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O2F1",
+      "transport": "file",
+      "map": "0:a:0",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O2F1",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "O2F1",
+      "transport": "file",
+      "map": "0:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "O2F1",
+      "transport": "pipe",
+      "map": "auto",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O2F1",
+      "transport": "pipe",
+      "map": "0:a:0",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O2F1",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "O2F1",
+      "transport": "pipe",
+      "map": "0:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "O1F2",
+      "transport": "file",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "O1F2",
+      "transport": "file",
+      "map": "0:a:0",
+      "selected": "O1",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O1F2",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "O1F2",
+      "transport": "pipe",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "O1F2",
+      "transport": "pipe",
+      "map": "0:a:0",
+      "selected": "O1",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "O1F2",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F1F2",
+      "transport": "file",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F1F2",
+      "transport": "file",
+      "map": "0:a:0",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "F1F2",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F1F2",
+      "transport": "pipe",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F1F2",
+      "transport": "pipe",
+      "map": "0:a:0",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "F1F2",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F2O2",
+      "transport": "file",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F2O2",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "F2O2",
+      "transport": "pipe",
+      "map": "auto",
+      "selected": "F2",
+      "pcm_bytes": 13580
+    },
+    {
+      "group": "F2O2",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "V2F1",
+      "transport": "file",
+      "map": "auto",
+      "selected": "V2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "V2F1",
+      "transport": "file",
+      "map": "0:a:0",
+      "selected": "V2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "V2F1",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "V2F1",
+      "transport": "pipe",
+      "map": "auto",
+      "selected": "V2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "V2F1",
+      "transport": "pipe",
+      "map": "0:a:0",
+      "selected": "V2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "V2F1",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:0",
+      "selected": "data",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:1",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:2",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:a:0",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "SO2F1",
+      "transport": "file",
+      "map": "0:a:2",
+      "selected": "missing",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:0",
+      "selected": "data",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:1",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:2",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:a:0",
+      "selected": "O2",
+      "pcm_bytes": 0
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:a:1",
+      "selected": "F1",
+      "pcm_bytes": 6790
+    },
+    {
+      "group": "SO2F1",
+      "transport": "pipe",
+      "map": "0:a:2",
+      "selected": "missing",
+      "pcm_bytes": 0
+    }
+  ],
+  "registered_packets": [
+    {
+      "serial": 166,
+      "audio_index": 1,
+      "physical_index": 2,
+      "frames": 18,
+      "page_stamps": [
+        192,
+        384,
+        576,
+        768,
+        960,
+        1152,
+        1344,
+        1536,
+        1728,
+        1920,
+        2112,
+        2304,
+        2496,
+        2688,
+        2880,
+        3072,
+        3264,
+        3395
+      ]
+    },
+    {
+      "serial": 165,
+      "audio_index": 0,
+      "physical_index": 0,
+      "frames": 18,
+      "page_stamps": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        3395
+      ]
+    }
+  ],
+  "mux": [
+    {
+      "bitexact": true,
+      "page_duration": 1,
+      "bytes": 22079,
+      "complete_equal": true,
+      "equal_after_serial_crc_normalization": true
+    },
+    {
+      "bitexact": true,
+      "page_duration": 1000000,
+      "bytes": 21161,
+      "complete_equal": true,
+      "equal_after_serial_crc_normalization": true
+    },
+    {
+      "bitexact": false,
+      "page_duration": 1,
+      "bytes": 22143,
+      "complete_equal": false,
+      "equal_after_serial_crc_normalization": true
+    },
+    {
+      "bitexact": false,
+      "page_duration": 1000000,
+      "bytes": 21225,
+      "complete_equal": false,
+      "equal_after_serial_crc_normalization": true
+    }
+  ],
+  "bytes_before_stdin_eof": 384,
+  "copy_targets": [
+    "native FLAC, PCM roundtrip",
+    "data, every compressed byte"
+  ],
+  "pcm24_outputs": [
+    "s32le",
+    "s24le",
+    "s24be",
+    "u8"
+  ],
+  "rejected_output_unchanged": [
+    "selected Opus",
+    "missing audio map",
+    "second input hard link"
+  ]
+}

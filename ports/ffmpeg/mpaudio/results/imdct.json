@@ -1,0 +1,247 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "comparison": "Pinned scalar IMDCT, native 32-bit hybrid and overlap state, strided output.",
+  "synthetic_signed_overflow": "The C oracle alone uses -fwrapv for arbitrary previous overlap plus a windowed value.",
+  "release": {
+    "long_subbands": 1152,
+    "short_windows": 1536,
+    "granules": 9312,
+    "atomic_refusals": 20
+  },
+  "word_layout": "Both byte orders. One long column updates 18 hybrid words, stride-four overlap and stride-32 output; the granule compares all 576 words of each.",
+  "windows": "Eight original FFmpeg 40-word rows initialized from the pinned source and arbitrary full-width rows for the long transform.",
+  "scratch_bytes": 72,
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "asan_ubsan": {
+    "long_subbands": 1152,
+    "short_windows": 1536,
+    "granules": 9312,
+    "atomic_refusals": 20
+  },
+  "registered_fixed_scalar": [
+    {
+      "file": "mpeg1-joint-crc.mp3",
+      "pcm_bytes": 177268,
+      "granules": 164,
+      "concealed": 0,
+      "short": 40,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        25
+      ],
+      "drained_band_columns": 1949
+    },
+    {
+      "file": "mpeg1-mono.mp3",
+      "pcm_bytes": 64434,
+      "granules": 60,
+      "concealed": 0,
+      "short": 19,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        31
+      ],
+      "drained_band_columns": 239
+    },
+    {
+      "file": "mpeg1-stereo-vbr.mp3",
+      "pcm_bytes": 192868,
+      "granules": 176,
+      "concealed": 0,
+      "short": 38,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        24
+      ],
+      "drained_band_columns": 3919
+    },
+    {
+      "file": "mpeg2-joint.mp3",
+      "pcm_bytes": 89068,
+      "granules": 84,
+      "concealed": 0,
+      "short": 44,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        13,
+        30
+      ],
+      "drained_band_columns": 336
+    },
+    {
+      "file": "mpeg2-mono-crc.mp3",
+      "pcm_bytes": 51840,
+      "granules": 46,
+      "concealed": 0,
+      "short": 16,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        31
+      ],
+      "drained_band_columns": 135
+    },
+    {
+      "file": "mpeg25-joint-crc.mp3",
+      "pcm_bytes": 44968,
+      "granules": 46,
+      "concealed": 0,
+      "short": 40,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        29,
+        30
+      ],
+      "drained_band_columns": 132
+    },
+    {
+      "file": "mpeg25-mono.mp3",
+      "pcm_bytes": 16434,
+      "granules": 18,
+      "concealed": 0,
+      "short": 15,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        32
+      ],
+      "drained_band_columns": 105
+    },
+    {
+      "file": "mpegaudio/extra_overread.mp3",
+      "pcm_bytes": 882432,
+      "granules": 768,
+      "concealed": 2,
+      "short": 6,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        31
+      ],
+      "drained_band_columns": 5935
+    },
+    {
+      "file": "mp3-conformance/compl.bit",
+      "pcm_bytes": 499968,
+      "granules": 436,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        7,
+        21
+      ],
+      "drained_band_columns": 5551
+    },
+    {
+      "file": "mp3-conformance/he_32khz.bit",
+      "pcm_bytes": 345600,
+      "granules": 302,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        12,
+        12
+      ],
+      "drained_band_columns": 6040
+    },
+    {
+      "file": "mp3-conformance/he_44khz.bit",
+      "pcm_bytes": 944640,
+      "granules": 822,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        12,
+        12
+      ],
+      "drained_band_columns": 16440
+    },
+    {
+      "file": "mp3-conformance/he_48khz.bit",
+      "pcm_bytes": 345600,
+      "granules": 302,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        12,
+        12
+      ],
+      "drained_band_columns": 6040
+    },
+    {
+      "file": "mp3-conformance/hecommon.bit",
+      "pcm_bytes": 138240,
+      "granules": 124,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        12,
+        13
+      ],
+      "drained_band_columns": 2418
+    },
+    {
+      "file": "mp3-conformance/si.bit",
+      "pcm_bytes": 271872,
+      "granules": 238,
+      "concealed": 0,
+      "short": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        32
+      ],
+      "drained_band_columns": 3972
+    },
+    {
+      "file": "mp3-conformance/si_block.bit",
+      "pcm_bytes": 147456,
+      "granules": 130,
+      "concealed": 0,
+      "short": 26,
+      "mixed_short": 13,
+      "mixed_8khz": 0,
+      "active_band_range": [
+        2,
+        12
+      ],
+      "drained_band_columns": 2656
+    },
+    {
+      "file": "authored/lsf-intensity.mp3",
+      "pcm_bytes": 20736,
+      "granules": 20,
+      "concealed": 0,
+      "short": 12,
+      "mixed_short": 6,
+      "mixed_8khz": 6,
+      "active_band_range": [
+        2,
+        2
+      ],
+      "drained_band_columns": 600
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+import storage
+
+# Convert one FFmpeg packed rawvideo frame to the independent encoder's
+# RGBA input. This entry normalizes zero-alpha colors; the direct encoder
+# preserves them. Layouts follow output.c's raw pixel-format table.
+proc webp_frame_size in w:word h:word layout:word size?:word ok = size err =
+  locals pixels:word channels:word needed:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 16383 ?
+  le h 16383 ?
+  le layout 7 ?
+  mul pixels w h
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
+  mul needed pixels channels
+  eq layout 7 -> table check
+table:
+  add needed needed 1024
+check:
+  set size needed
+  return ok
+end
+
+proc webp_output_plan in length:word w:word h:word layout:word bound?:word ok = bound err =
+  locals needed:word pixels:word
+  call webp_frame_size w h layout needed ?
+  eq length needed ?
+  mul pixels w h
+  shl bound pixels 2
+  add bound bound 128
+  return ok
+end
+
+proc webp_output_pixels in src:bytes dst:mutbytes w:word h:word layout:word written?:word ok = written err =
+  locals pixels:word channels:word raw:word needed:word capacity:word at:word to:word v:word rgb:word a:word r:word g:word b:word result:word index:word
+  bytes.len raw src
+  call webp_output_plan raw w h layout needed ?
+  sub needed needed 128
+  mul pixels w h
+  select.lt channels layout 4 4 3
+  select.le channels 6 layout 1 channels
+  bytes.len capacity dst
+  le needed capacity ?
+  set at 0
+  set to 0
+pixel:
+  eq layout 6 -> gray other
+gray:
+  bytes.load v src at ?
+  mul rgb v 0x010101
+  set a 255
+  jump compose
+other:
+  eq layout 7 -> indexed packed
+indexed:
+  bytes.load index src at ?
+  shl index index 2
+  add index index pixels
+  bytes.read v src index u32le ?
+  shr a v 24
+  and rgb v 0xffffff
+  jump compose
+packed:
+  le 4 layout -> three four
+three:
+  bytes.read rgb src at u24be ?
+  set a 255
+  jump order
+four:
+  bytes.read v src at u32be ?
+  le layout 1 -> alpha_last alpha_first
+alpha_last:
+  and a v 255
+  shr rgb v 8
+  jump order
+alpha_first:
+  shr a v 24
+  and rgb v 0xffffff
+order:
+  and v layout 1
+  eq v 0 -> compose swap
+swap:
+  and r rgb 255
+  shl r r 16
+  and g rgb 0xff00
+  shr b rgb 16
+  add rgb r g
+  add rgb rgb b
+compose:
+  select.eq rgb a 0 0 rgb
+  shl result rgb 8
+  add result result a
+  bytes.write dst to u32be result ?
+  add at at channels
+  add to to 4
+  lt to needed -> pixel done
+done:
+  set written to
+  return ok
+end

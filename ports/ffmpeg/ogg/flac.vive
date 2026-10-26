@@ -3,7 +3,7 @@ import ../flac_stream.vive
 
 # Ogg FLAC 1.0 maps its first packet to a 9-byte prefix and the ordinary
 # native fLaC/STREAMINFO. A zero count means the metadata count is unknown.
-private proc ogg_flac_ident in src:bytes strict:word channels?:word rate?:word bits?:word bound?:word following?:word ok = channels rate bits bound following err =
+proc ogg_flac_ident in src:bytes strict:word channels?:word rate?:word bits?:word bound?:word following?:word ok = channels rate bits bound following err =
   locals n:word m:word v:word rem:word ch:word hz:word bps:word block:word header:word
   bytes.len n src
   le 51 n ?
@@ -454,6 +454,27 @@ no:
   return ok
 end
 
+private proc ogg_omit_tag in src:bytes at:word end:word mask:word yes?:word ok = yes err =
+  locals len:word name:word
+  sub len end at
+  le 8 len -> encoder layout
+encoder:
+  bytes.read name src at u64be ?
+  and name name 0xdfdfdfdfdfdfdfff
+  eq name 0x454e434f4445523d -> omit layout
+layout:
+  eq mask 0 -> keep name_key
+name_key:
+  call ogg_layout_key src at end yes ?
+  return ok
+omit:
+  set yes 1
+  return ok
+keep:
+  set yes 0
+  return ok
+end
+
 # FFmpeg's bitexact vendor is the six literal bytes 'ffmpeg'. The native
 # FLAC reader consumes its recognized speaker-mask tag into the stream layout.
 # Other user comments retain their order and payload.
@@ -486,9 +507,7 @@ read:
   drop at
   drop end
   call ogg_string src pos at end ?
-  eq mask 0 -> keep tag_key
-tag_key:
-  call ogg_layout_key src at end remove ?
+  call ogg_omit_tag src at end mask remove ?
   eq remove 0 -> keep_key skip_key
 keep_key:
   drop remove
@@ -516,27 +535,51 @@ done:
   return ok
 end
 
-proc ogg_flac_comment in native:bytes dst:mutbytes channels:word written?:word ok = written err =
+# The registered muxer writes LIBAVFORMAT_IDENT in both vendor locations.
+# The pinned FFmpeg 8.1.1 libavformat identifier is "Lavf62.12.101".
+private proc ogg_vendor in dst:mutbytes at:word ok = err =
+  locals pos:word
+  bytes.write dst at u64be 0x4c61766636322e31 ?
+  add pos at 8
+  bytes.write dst pos u32be 0x322e3130 ?
+  add pos pos 4
+  bytes.store dst pos 0x31 ?
+  return ok
+end
+
+proc ogg_flac_comment_mode in native:bytes dst:mutbytes channels:word exact:word written?:word ok = written err =
   locals pos:word entries:word mask:word kept:word size:word cap:word length:word at:word end:word remove:word out:word from:word v:word
   call ogg_flac_comment_plan native channels pos entries mask kept size ?
+  eq exact 0 -> with_encoder capacity
+with_encoder:
+  add size size 32
+  add kept kept 1
+capacity:
   le size 0x1000003 ?
   bytes.len cap dst
   le size cap ?
   sub length size 4
   bytes.store dst 0 0x84 ?
   bytes.write dst 1 u24be length ?
+  eq exact 0 -> stock bitexact
+stock:
+  bytes.write dst 4 u32le 13 ?
+  set out 8
+  call ogg_vendor dst out ?
+  bytes.write dst 21 u32le kept ?
+  set out 25
+  jump entry
+bitexact:
   bytes.write dst 4 u32le 6 ?
   bytes.write dst 8 u32be 0x66666d70 ?
   bytes.write dst 12 u16be 0x6567 ?
   bytes.write dst 14 u32le kept ?
   set out 18
 entry:
-  eq entries 0 -> done read
+  eq entries 0 -> finish read
 read:
   call ogg_string native pos at end ?
-  eq mask 0 -> keep tag_key
-tag_key:
-  call ogg_layout_key native at end remove ?
+  call ogg_omit_tag native at end mask remove ?
   eq remove 0 -> keep_key skip_key
 keep_key:
   drop remove
@@ -560,8 +603,24 @@ next:
   drop end
   sub entries entries 1
   jump entry
+finish:
+  eq exact 0 -> encoder done
+encoder:
+  bytes.write dst out u32le 21 ?
+  add out out 4
+  bytes.write dst out u64be 0x656e636f6465723d ?
+  add out out 8
+  call ogg_vendor dst out ?
+  add out out 13
 done:
   set written out
+  return ok
+end
+
+proc ogg_flac_comment in native:bytes dst:mutbytes channels:word written?:word ok = written err =
+  locals exact:word
+  set exact 1
+  call ogg_flac_comment_mode native dst channels exact written ?
   return ok
 end
 

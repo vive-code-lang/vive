@@ -1,0 +1,134 @@
+{
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler_runtime_std": "c30d335e5ca4e7f3b86ab41df55239acfd7424c6",
+  "app_source": "c30d335 plus f2cad5b index.vive, position.vive and session.vive, with the three duration implementation files in this commit",
+  "library": {
+    "stock_oracle": "av_parse_time with duration=1, projected to positive microseconds or zero",
+    "inputs_per_compiler": 6477,
+    "positive": 2356,
+    "triples_per_compiler": 576,
+    "tools": [
+      "Clang 18.1.3",
+      "GCC 13.3.0"
+    ]
+  },
+  "integrated_app": {
+    "commands": {
+      "public-build": 231,
+      "public-scope": 4,
+      "public-duration": 210,
+      "sanitized-build": 231,
+      "sanitized-scope": 4,
+      "sanitized-faults": 224
+    },
+    "stock_file_pipe_cases_per_profile": 16,
+    "profiles": [
+      "public",
+      "client ASan/UBSan with diagnostic hooks"
+    ],
+    "holdout_arms": [
+      "stock",
+      "old checked writer",
+      "new checked writer",
+      "new client ASan/UBSan"
+    ],
+    "holdout": {
+      "double-negative": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 750.0
+          },
+          "packets": 9
+        }
+      },
+      "millis-tie": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 1000.0
+          },
+          "packets": 9
+        }
+      },
+      "overflow": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        }
+      },
+      "signed-zero": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 1.0
+          },
+          "packets": 9
+        }
+      },
+      "sub-us": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        }
+      },
+      "high-clock": {
+        "file": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 418.0
+          },
+          "packets": 9
+        },
+        "pipe": {
+          "info": {
+            "tick_ns": 1000000,
+            "duration_ticks": 3599999000.0
+          },
+          "packets": 9
+        }
+      }
+    }
+  }
+}

@@ -80,6 +80,9 @@ def main():
     formats += export("output", ["wav_cli_header"], PORT / "wave")
     from aiff.build import EXPORTS as AIFF_EXPORTS
     formats += export("mux", AIFF_EXPORTS, PORT / "aiff")
+    from ogg.modules import MODULES as OGG_MODULES
+    for module, entries in OGG_MODULES.items():
+        formats += export(module, entries, PORT / "ogg")
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -89,14 +92,15 @@ def main():
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
-            PORT / "aiff/command.c", PORT / "aiff/stream.c"]
+            PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
                                      "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
                                      "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
                                      "mkv_m4v_views", "mkv_data_views", "mkv_track_delay", "mkv_laced_frames",
-                                     "mkv_packet_detail", "mkv_block_detail", "mkv_lace_trim"], PORT / "matroska")
+                                     "mkv_packet_detail", "mkv_block_detail", "mkv_lace_trim",
+                                     "mkv_track_timing", "opus_packet"], PORT / "matroska")
         host += [PORT / "matroska/command.c", PORT / "matroska/reader.c", PORT / "matroska/stream_reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
         formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
@@ -108,6 +112,17 @@ def main():
         formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
         formats += export("resize", ["sws_resize"], PORT / "swscale")
         host.append(PORT / "swscale/image_buffer.c")
+        webp = PORT / "webp"
+        formats += export("riff", ["webp_info", "webp_packet_size"], webp)
+        formats += export("encode", ["webp_plan", "webp_encode"], webp)
+        formats += export("entropy", ["webp_entropy_header", "webp_meta_count", "webp_pixels"], webp)
+        formats += export("huffman", ["webp_bank_info", "webp_groups"], webp)
+        formats += export("transforms", ["webp_transform_header", "webp_restore_color", "webp_restore_palette",
+                                         "webp_expand", "webp_rgba"], webp)
+        formats += export("predict", ["webp_restore_predict"], webp)
+        formats += export("output", ["webp_frame_size", "webp_output_plan", "webp_output_pixels"], webp)
+        formats += export("render", ["webp_pack"], webp)
+        host += [webp / "decode.c", webp / "output.c", webp / "stream.c"]
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",

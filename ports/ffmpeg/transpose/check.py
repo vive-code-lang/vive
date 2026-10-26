@@ -147,9 +147,12 @@ def configuration(build):
     return flags, refs
 
 
-def fate(build):
+def fate(build, checked):
     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str((build/"src").resolve().parent))
-    subprocess.run(["make", "-j4", *FATE, "KEEP_FILES=1"], cwd=build, env=env, check=True)
+    make = ["make", "-j4"]
+    if checked:
+        make += ["-f", "Makefile", "-f", str(HERE/"checked-library.mk")]
+    subprocess.run([*make, *FATE, "KEEP_FILES=1"], cwd=build, env=env, check=True)
     results = {}
     for target in FATE:
         name = target.removeprefix("fate-")
@@ -217,7 +220,7 @@ def main():
         portable = [flag.replace(str(HERE.parent.parent.parent), "$VIVE_ROOT") for flag in flags]
         report["builds"][name] = {"configuration": portable, "vf_transpose_object_imports": refs,
                                   "registered_graph_cases": len(records), "ffmpeg_cli_cases": len(records),
-                                  "negotiation_refusals": negotiated_refusals(graph), "fate": fate(build)}
+                                  "negotiation_refusals": negotiated_refusals(graph), "fate": fate(build, name=="candidate")}
     write_report(args.report, report)
 
 

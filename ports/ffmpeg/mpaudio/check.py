@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from ports.ffmpeg.mpaudio.build import HERE, ROOT, OUT, EXPORTS
-from ports.ffmpeg.mpaudio.reference import CASES, FATE
+from ports.ffmpeg.mpaudio.reference import CASES, FATE, MINIMP3, MINIMP3_REV
 from ports.ffmpeg.upstream.build import PIN
 
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
@@ -49,11 +49,14 @@ def observe_admission(root, temp):
     # original compiled objects and is compared separately on every AVFrame.
     header = (root/"link/include/vive_mpaudio_adapter.h").read_text()
     branches = [("bits > (unsigned)(s->gb.size_in_bits - pos))", "-1"),
-                ("pos > s->gb.size_in_bits - width)", "book")]
+                ("if (pos < 0)", "book")]
     for condition, book in branches:
         branch = condition + "\n        return 0;"
         assert header.count(branch)==1
         header=header.replace(branch, condition+" {\n        mpa_probe_fallback("+book+");\n        return 0;\n    }")
+    condition="        return next == (unsigned)pos && !packed ? 0 : AVERROR_EXTERNAL;"
+    assert header.count(condition)==1
+    header=header.replace(condition, " {\n        if (next == (unsigned)pos && !packed) mpa_probe_fallback(book);\n"+condition+"\n    }")
     directory=temp/"include"
     directory.mkdir(exist_ok=True)
     (directory/"vive_mpaudio_adapter.h").write_text("void mpa_probe_fallback(int);\n"+header)
@@ -139,7 +142,7 @@ def entropy(stderr):
             if scfsi and block!=2 and not lsf: scales["scfsi_long"] += 1
             if intensity: scales["intensity_right"] += 1
             scales["bits"] += consumed
-    return {"book_calls":books,"native_near_physical_end":native,
+    return {"book_calls":books,"native_incomplete":native,
             "scalefactors":dict(scales),"native_scalefactors":native_scales}
 
 
@@ -159,7 +162,13 @@ def positives(root, executables, samples, temp, inputs=None):
             layouts = []
             for fmt in fmts:
                 stock = api(executables["stock"], codec, fmt, sample, temp)
-                assert stock[0] == 0 and stock[2] == wire, (sample, codec, fmt, stock[0], "stock vs CLI", len(stock[2]), len(wire))
+                assert stock[0] == 0
+                native_channels = {x[2] for x in stock[1] if x[0]=="F"}
+                if len(native_channels)==1:
+                    assert stock[2] == wire, (sample, codec, fmt, "stock vs CLI")
+                else:
+                    assert sample.name=="l3-he_mode.bit" and native_channels=={"1","2"}
+                    assert len(stock[2])>len(wire)
                 tested_modes = {}
                 for mode in executables:
                     if mode == "stock":
@@ -173,7 +182,8 @@ def positives(root, executables, samples, temp, inputs=None):
                     assert stats(tested_modes["sanitize"]) == (calls, reorder, alias, sides)
                     assert entropy(tested_modes["sanitize"]) == code
                 assert calls["P"] == calls["C"] + code["native_scalefactors"]
-                assert calls["C"] == calls["R"] and code["native_scalefactors"] == 0
+                assert calls["C"] == calls["E"] == calls["R"] and code["native_scalefactors"] == 0
+                assert not code["native_incomplete"]
                 headers = [tuple(map(int, x.split()[1:])) for x in tested_modes["probe"].splitlines() if x.startswith("HEADER ")]
                 packets = [x for x in stock[1] if x[0] == "P"]
                 frames = [x for x in stock[1] if x[0] == "F"]
@@ -190,7 +200,8 @@ def positives(root, executables, samples, temp, inputs=None):
             row["decoders"][codec] = {"packets": len(packets), "frames": len(frames),
                 "physical_shorter_than_declared": [{"packet":i+1, "physical_bytes":n, "declared_bytes":d}
                                                     for i,(n,d) in enumerate(headers) if n<d],
-                "samples_per_channel": sum(int(x[1]) for x in frames), "interleaved_pcm_bytes":len(wire),
+                "samples_per_channel": sum(int(x[1]) for x in frames), "interleaved_pcm_bytes":len(stock[2]),
+                "cli_pcm_bytes":len(wire),"native_channel_counts":sorted(map(int,native_channels)),
                 "pts_first_last":[int(frames[i][5]) for i in (0,-1)], "packet_first_last":[int(packets[i][1]) for i in (0,-1)],
                 "time_base": list(map(int, stock[1][0][1:])),
                 "packet_skip_discard": [sum(int(x[i]) for x in packets) for i in (-2,-1)],
@@ -251,7 +262,8 @@ def controls(executables, samples, temp):
             ret["source_refusals"].append({"codec":codec,"fault":fault,"calls":witnessed[0][0],"error":witnessed[0][1]})
         for fault,stage in [("scale-plan","P"),("scale-bits","P"),("scale","C"),("scale-next","C"),
                             ("scale-preflag","C"),("huff-pair","pair"),("huff-quad","quad"),
-                            ("huff-next","any"),("huff-symbol","any")]:
+                            ("huff-next","any"),("huff-symbol","any"),("huff-complete","any"),("huff-lane","any"),("huff-pair-lane","pair"),
+                            ("huff-incomplete-count","any"),("exponents","E"),("exponents-count","E")]:
             outcomes=[]
             for mode in ("probe","sanitize"):
                 if mode not in executables: continue
@@ -264,11 +276,12 @@ def controls(executables, samples, temp):
                 else:
                     assert calls["P"]==1 and not calls["R"]
                 if stage=="P": assert not calls["C"] and not books
-                elif stage=="C": assert calls["C"]==1 and not books
+                elif stage=="C": assert calls["C"]==1 and not calls["E"] and not books
+                elif stage=="E": assert calls["E"]==1 and not books
                 elif stage=="pair": assert sum(v for k,v in books.items() if k<32)==1
                 elif stage=="quad": assert sum(v for k,v in books.items() if k>=32)==1
                 else: assert sum(books.values())==1
-                assert not info["native_scalefactors"] and not info["native_near_physical_end"]
+                assert not info["native_scalefactors"] and not info["native_incomplete"]
                 outcomes.append({"calls":dict(calls),"books":books,"codec":codec,"fault":fault,"error":int(a[1][-1][1])})
             assert all(x==outcomes[0] for x in outcomes)
             ret["entropy_refusals"].append(outcomes[0])
@@ -277,7 +290,7 @@ def controls(executables, samples, temp):
             assert a[0]==23 and a[1][-1][1:]==["-12","1","0","0","0"] and not a[2] and "HOST DENIED" in a[3]
             if mode in ("probe","sanitize"):
                 calls=stats(a[3])[0]
-                assert calls==({"H":1,"S":1,"P":4,"C":4,"R":4,"A":4} if codec=="mp3" else {"H":1,"S":1,"P":4,"C":4,"R":4})
+                assert calls==({"H":1,"S":1,"P":4,"C":4,"E":4,"R":4,"A":4} if codec=="mp3" else {"H":1,"S":1,"P":4,"C":4,"E":4,"R":4})
             ret["host_denials"].append([codec,mode])
         original = api(executables["stock"],codec,fmt,sample,temp)
         frames = [x for x in original[1] if x[0]=="F"][:2]
@@ -291,7 +304,7 @@ def controls(executables, samples, temp):
             assert a[2]==original[2][:end] and stats(a[3])[0]["S"]==3
             ret["prior_frames"].append([codec,mode,2,end])
         for mutation,crc in [(None,"strict"),("crc","warn"),("crc","strict"),("free",None),("big",None),("short",None),
-                             ("part-0",None),("part-614",None),("part-3799",None)]:
+                             ("part-0",None),("part-614",None),("part-3799",None),("bytes-50",None),("bytes-68",None)]:
             env={"VIVE_MPA_ONE":"1"}
             if mutation: env["VIVE_MPA_MUTATE"]=mutation
             if crc: env["VIVE_MPA_CRC"]=crc
@@ -310,6 +323,9 @@ def controls(executables, samples, temp):
                     elif mutation and mutation.startswith("part-"):
                         assert a[0]==0 and len(a[2])>0
                         if mutation!="part-614": assert entropy(b[3])["native_scalefactors"]>0
+                    elif mutation and mutation.startswith("bytes-"):
+                        assert a[0]==0 and len(a[2])>0
+                        assert sum(observed_entropy["native_incomplete"].values()) == (mutation=="bytes-50")
                     elif mutation=="crc":
                         assert a[2]==stock_one[2] and "CRC mismatch" in b[3]
             ret["malformed"].append({"decoder":codec,"mutation": mutation,"crc":crc,
@@ -335,19 +351,20 @@ def compact_cases(rows):
         fixed, flt = (case["decoders"][key] for key in ("mp3", "mp3float"))
         shared = ("packets", "frames", "samples_per_channel", "time_base", "pts_first_last",
                   "packet_first_last", "packet_skip_discard", "backstep_max", "packets_reusing_history",
-                  "physical_shorter_than_declared", "reorder_block_mixed_bands", "entropy")
+                  "physical_shorter_than_declared", "reorder_block_mixed_bands", "entropy", "native_channel_counts")
         assert all(fixed[key]==flt[key] for key in shared)
         cases.append({"input":case["input"], **{key:fixed[key] for key in shared},
                       "fixed_antialias_block_mixed_boundaries":fixed["antialias_block_mixed_boundaries"],
                       "decoders":{codec:{key:case["decoders"][codec][key] for key in
-                                 ("calls","layouts","interleaved_pcm_bytes")} for codec in ("mp3","mp3float")}})
+                                 ("calls","layouts","interleaved_pcm_bytes","cli_pcm_bytes")} for codec in ("mp3","mp3float")}})
     return cases
 
 
 def receipt(checks):
-    record={key:value for key,value in checks.items() if key not in ("cases","authored")}
+    record={key:value for key,value in checks.items() if key not in ("cases","authored","independent_vectors")}
     record["cases"]=compact_cases(checks["cases"])
     record["authored"]=compact_cases(checks["authored"])
+    record["independent_vectors"]=compact_cases(checks["independent_vectors"])
     return record
 
 
@@ -371,8 +388,11 @@ if __name__ == "__main__":
     intensity.write_bytes(intensity_fixture())
     checks={"ffmpeg": {"version":"8.1.1","git":PIN}, "core_compiler":"e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
             "first_registered_checkpoint":"78bab5fbbc8f24fb7b64ce4ca169014918df2c38",
+            "prefix_registered_checkpoint":"524b384bf10f9ea8c08067dbd946a468c1e9ab7f",
+            "minimp3_fixture_revision":MINIMP3_REV,
             "fate":fate(root,samples),"sanitized_registered_objects":a.sanitize,
             "cases":positives(root,exe,samples,temp),"authored":positives(root,exe,authored,temp,[intensity]),
+            "independent_vectors":positives(root,exe,samples,temp,[samples/"minimp3"/n for n in MINIMP3]),
             "controls":controls(exe,samples,temp),
             "direct_side_refusal_length_capacity":side_refusal(root,samples/"mpeg1-joint-crc.mp3",temp,a.cc)}
     extra=checks["authored"][0]["decoders"]["mp3"]["entropy"]

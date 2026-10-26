@@ -29,6 +29,14 @@ def run(*cmd,data=None,check=True):
     return result
 
 
+def refused(result,status,diagnostic):
+    stderr=result.stderr.decode(errors='replace')
+    assert result.returncode==status,(result.returncode,stderr)
+    assert diagnostic in stderr,stderr
+    assert not any(marker in stderr for marker in ('AddressSanitizer','UndefinedBehaviorSanitizer',
+                                                  'LeakSanitizer','runtime error:','ASan runtime')),stderr
+
+
 def stock_rgba(exe,path=None,data=None):
     source=path if path else 'pipe:0'
     return run(exe,'-v','error','-xerror','-f','webp_pipe','-i',source,'-pix_fmt','rgba','-f','rawvideo','pipe:1',data=data).stdout
@@ -136,7 +144,9 @@ def topology(cli,stock,tmp):
         'lossy-vp8':riff([riff_chunk(b'VP8 ',b'ignored')]),'animation':riff([extension(2,2,18),riff_chunk(b'ANIM',b'\0'*6),frame]),
         'nested-frame':riff([frame,riff_chunk(b'ANMF',b'\0'*16)])}
     for name,data in malformed.items():
-        p=run(cli,'info','-',data=data,check=False);assert p.returncode==1 and not p.stdout,name
+        p=run(cli,'info','-',data=data,check=False)
+        refused(p,1,'invalid lossless WebP input or I/O failure')
+        assert not p.stdout,name
     # info promises container structure only; a syntactically framed VP8L
     # payload still needs an entropy decoder to discover the cut-off stream.
     short=riff([riff_chunk(b'VP8L',image[:6])]);assert run(cli,'info','-',data=short).returncode==0
@@ -187,11 +197,15 @@ def main():
             if table is not None:palette.write_bytes(table);extra=[palette]
             for dest in (output,'-'):
                 output.write_bytes(sentinel);p=run(cli,'encode',w,h,'-',dest,*extra,data=src,check=False)
-                assert p.returncode and not p.stdout and output.read_bytes()==sentinel,name
+                status=2 if name in ('zero-width','over-limit') else 1
+                diagnostic='usage: vive-webp encode' if status==2 else 'invalid lossless WebP input or I/O failure'
+                refused(p,status,diagnostic)
+                assert not p.stdout and output.read_bytes()==sentinel,name
             denied.append(name)
         raw_path=work/'original.rgba';raw_path.write_bytes(b'abcd'); alias=work/'same-file.webp';alias.hardlink_to(raw_path)
         r=run(cli,'encode',1,1,raw_path,alias,check=False)
-        assert r.returncode==1 and raw_path.read_bytes()==b'abcd'
+        refused(r,1,'invalid lossless WebP input or I/O failure')
+        assert raw_path.read_bytes()==b'abcd'
     report=dict(ffmpeg_revision=PIN,ffmpeg_release='8.1.1',pillow=PIL.__version__,independent_libwebp=features.version('webp'),
                 sanitized=args.sanitize,rgba=raw,indexed=indexed,upstream_lossless_fate=fate,upstream_targets=list(TARGETS),
                 external_libwebp_reencodes=foreign,valid_riff=valid,libwebp_refused_topology=['unknown-leading'],

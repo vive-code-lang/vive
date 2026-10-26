@@ -43,9 +43,7 @@ def build(args, mode):
     subprocess.run([src/'configure',*flags],cwd=target,env=env,check=True)
     make=['make','-j'+str(args.jobs)]
     if mode=='vive':
-        # FFmpeg's link command names the external archive, but its dependency
-        # graph does not. Relink the two tools when rebuilding a checked source.
-        make+=['-W','libavfilter/libavfilter.a']
+        make+=['-f','Makefile','-f',str(HERE/'checked-library.mk')]
     subprocess.run([*make,'ffmpeg','ffprobe'],cwd=target,env=env,check=True)
     version=subprocess.check_output([target/'ffmpeg','-version'],text=True).splitlines()[0]
     if not version.startswith('ffmpeg version 8.1.1 '):

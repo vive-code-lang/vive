@@ -10,7 +10,12 @@ ROOT=HERE.parents[2]
 def build(out,native,cc='cc',sanitize=False):
     out.mkdir(parents=True,exist_ok=True)
     units=[]
-    for mod,names in [('riff',('webp_info',)),('encode',('webp_plan','webp_encode'))]:
+    exports={'riff':('webp_info',),'encode':('webp_plan','webp_encode'),
+             'entropy':('webp_entropy_header','webp_meta_count','webp_pixels'),
+             'huffman':('webp_bank_info','webp_groups'),
+             'transforms':('webp_transform_header','webp_restore_color','webp_restore_palette','webp_expand','webp_rgba'),
+             'predict':('webp_restore_predict',),'output':('webp_frame_size','webp_output_plan','webp_output_pixels')}
+    for mod,names in exports.items():
         for name in names:
             unit=out/(name+'.c')
             with unit.open('wb') as f:
@@ -19,7 +24,7 @@ def build(out,native,cc='cc',sanitize=False):
     flags=['-std=c11','-O3','-I',ROOT/'core/runtime']
     if sanitize: flags+=['-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']
     exe=out/'vive-webp'
-    subprocess.run([cc,*flags,HERE/'tool.c',*units,'-o',exe],check=True)
+    subprocess.run([cc,*flags,HERE/'tool.c',HERE/'decode.c',HERE/'output.c',*units,'-o',exe],check=True)
     return exe
 
 

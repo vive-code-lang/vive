@@ -1,0 +1,379 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "comparison": "Both fixed S32 planes (576 words each) and the number of original intensity-scaled spectral lines.",
+  "rates": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "block_types": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "switch_points": [
+    0,
+    1
+  ],
+  "mode_extensions": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "lsf": [
+    0,
+    1
+  ],
+  "byte_orders": [
+    "little",
+    "big"
+  ],
+  "release": {
+    "shape_and_gain_pairs": 11520,
+    "single_right_line_pairs": 20736,
+    "full_intensity_pairs": 1152,
+    "partial_intensity_pairs": 23336,
+    "atomic_refusals": 13
+  },
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "asan_ubsan": {
+    "shape_and_gain_pairs": 11520,
+    "single_right_line_pairs": 20736,
+    "full_intensity_pairs": 1152,
+    "partial_intensity_pairs": 23336,
+    "atomic_refusals": 13
+  },
+  "registered_fixed": [
+    {
+      "file": "mpeg1-joint-crc.mp3",
+      "pcm_bytes": 177268,
+      "joint_granules": 82,
+      "mode_extension_counts": {
+        "0": 10,
+        "1": 0,
+        "2": 72,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg1-mono.mp3",
+      "pcm_bytes": 64434,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg1-stereo-vbr.mp3",
+      "pcm_bytes": 192868,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg2-joint.mp3",
+      "pcm_bytes": 89068,
+      "joint_granules": 42,
+      "mode_extension_counts": {
+        "0": 8,
+        "1": 0,
+        "2": 34,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg2-mono-crc.mp3",
+      "pcm_bytes": 51840,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg25-joint-crc.mp3",
+      "pcm_bytes": 44968,
+      "joint_granules": 23,
+      "mode_extension_counts": {
+        "0": 9,
+        "1": 0,
+        "2": 14,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpeg25-mono.mp3",
+      "pcm_bytes": 16434,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mpegaudio/extra_overread.mp3",
+      "pcm_bytes": 882432,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/compl.bit",
+      "pcm_bytes": 499968,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/he_32khz.bit",
+      "pcm_bytes": 345600,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/he_44khz.bit",
+      "pcm_bytes": 944640,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/he_48khz.bit",
+      "pcm_bytes": 345600,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/hecommon.bit",
+      "pcm_bytes": 138240,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/si.bit",
+      "pcm_bytes": 271872,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "mp3-conformance/si_block.bit",
+      "pcm_bytes": 147456,
+      "joint_granules": 0,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 0,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "authored/joint-lsf.mp3",
+      "pcm_bytes": 55296,
+      "joint_granules": 25,
+      "mode_extension_counts": {
+        "0": 7,
+        "1": 6,
+        "2": 6,
+        "3": 6
+      },
+      "intensity_lines": 6912,
+      "nonzero_intensity_input_lines": 12,
+      "mixed_short": 8,
+      "mixed_8khz": 8
+    },
+    {
+      "file": "authored/joint-mpeg1.mp3",
+      "pcm_bytes": 110592,
+      "joint_granules": 50,
+      "mode_extension_counts": {
+        "0": 14,
+        "1": 12,
+        "2": 12,
+        "3": 12
+      },
+      "intensity_lines": 13824,
+      "nonzero_intensity_input_lines": 24,
+      "mixed_short": 16,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "authored/lsf-intensity.mp3",
+      "pcm_bytes": 20736,
+      "joint_granules": 10,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 10,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 5652,
+      "nonzero_intensity_input_lines": 0,
+      "mixed_short": 3,
+      "mixed_8khz": 3
+    },
+    {
+      "file": "minimp3/vectors/l3-he_mode.bit",
+      "pcm_bytes": 294912,
+      "joint_granules": 160,
+      "mode_extension_counts": {
+        "0": 20,
+        "1": 60,
+        "2": 20,
+        "3": 60
+      },
+      "intensity_lines": 59130,
+      "nonzero_intensity_input_lines": 675,
+      "mixed_short": 37,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "minimp3/vectors/l3-test45.bit",
+      "pcm_bytes": 1893888,
+      "joint_granules": 823,
+      "mode_extension_counts": {
+        "0": 55,
+        "1": 768,
+        "2": 0,
+        "3": 0
+      },
+      "intensity_lines": 235504,
+      "nonzero_intensity_input_lines": 211398,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    },
+    {
+      "file": "minimp3/vectors/l3-test46.bit",
+      "pcm_bytes": 576000,
+      "joint_granules": 251,
+      "mode_extension_counts": {
+        "0": 0,
+        "1": 0,
+        "2": 39,
+        "3": 212
+      },
+      "intensity_lines": 44824,
+      "nonzero_intensity_input_lines": 43306,
+      "mixed_short": 0,
+      "mixed_8khz": 0
+    }
+  ],
+  "independent_inputs": {
+    "source": "https://github.com/lieff/minimp3/tree/ea99364f61c14656440e8d77e9c233ccf3124633/vectors",
+    "files": [
+      "l3-he_mode.bit",
+      "l3-test45.bit",
+      "l3-test46.bit"
+    ]
+  }
+}

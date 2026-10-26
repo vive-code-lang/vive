@@ -220,3 +220,42 @@ signed:
 done:
   return ok
 end
+
+# Extract an integral audio sampling frequency from its 32- or 64-bit EBML Float.
+proc mkv_rate in src:bytes start:word end:word rate:word ok = err =
+  locals width:word bits:word raw:word bias:word mant:word exp:word shift:word base:word mask:word residue:word
+  call ebml_uint src start end rate ?
+  set raw rate
+  sub width end start
+  eq width 4 -> single double
+single:
+  set bits 23
+  set bias 127
+  jump fields
+double:
+  eq width 8 ?
+  set bits 52
+  set bias 1023
+fields:
+  shr exp raw bits
+  le bias exp ?
+  sub exp exp bias
+  le exp 30 ?
+  shl base 1 bits
+  sub mask base 1
+  and mant raw mask
+  add mant mant base
+  lt exp bits -> right left
+left:
+  sub shift exp bits
+  shl rate mant shift
+  return ok
+right:
+  sub shift bits exp
+  shl mask 1 shift
+  sub mask mask 1
+  and residue mant mask
+  eq residue 0 ?
+  shr rate mant shift
+  return ok
+end

@@ -1,4 +1,5 @@
 import block.vive
+import duration.vive
 
 # Select one of the two stream heads by signed DTS in millisecond ticks.
 # 0 needs more input; 1 video; 2 audio; 3 finished. At equal DTS the lower
@@ -151,16 +152,17 @@ proc mkv_duration_patch in dst:mutbytes ticks:word written?:word ok = written er
   return ok
 end
 
-# The input adapter supplies positive microseconds from FFmpeg's generic
-# duration-text parser and zero for absent/unusable entries. Container policy
-# chooses the global hint first, then the longest selected track.
-proc mkv_duration_hint in global_us:word video_us:word audio_us:word known?:word ticks?:word ok = known ticks err =
-  locals use:word rem:word
+# A positive global hint takes precedence over the longest selected track.
+proc mkv_duration_hint in global_text:bytes video_text:bytes audio_text:bytes known?:word ticks?:word ok = known ticks err =
+  locals global_us:word video_us:word audio_us:word use:word rem:word
+  call mkv_tag_microseconds global_text global_us ?
   lt 0 global_us -> global tracks
 global:
   set use global_us
   jump scale
 tracks:
+  call mkv_tag_microseconds video_text video_us ?
+  call mkv_tag_microseconds audio_text audio_us ?
   lt video_us audio_us -> audio video
 audio:
   set use audio_us

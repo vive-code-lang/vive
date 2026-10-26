@@ -19,20 +19,28 @@ static bool header(void *ctx, const uint64_t h[7], const uint64_t selected[2])
     row(ctx,"header",h,7); row(ctx,"selected",selected,2); return !ferror(ctx);
 }
 
-static bool track(void *ctx, const uint64_t t[16])
+static bool track(void *ctx, const uint64_t t[18])
 {
     row(ctx,"track",t,13);
-    if (t[9]==VIVE_MKV_AAC) {
+    if (t[9]==VIVE_MKV_AAC || t[9]==VIVE_MKV_OPUS) {
         const uint64_t clock[]={t[1],t[13],t[14],t[15]};
         row(ctx,"delay",clock,4);
+    }
+    if (t[16] || t[9]==VIVE_MKV_OPUS) {
+        const uint64_t seek[]={t[1],t[16],t[17]};
+        row(ctx,"preroll",seek,3);
     }
     return !ferror(ctx);
 }
 
-static bool frame(void *ctx, const uint64_t b[12], const uint64_t f[7])
+static bool frame(void *ctx, const uint64_t b[12], const uint64_t f[8])
 {
     const uint64_t report[] = {b[0],b[1],b[2],b[3],f[2],b[5],b[6],f[0],f[1],b[9],f[3],b[10]};
     row(ctx,"packet",report,12);
+    if (f[7]) {
+        const uint64_t coded[]={b[3],f[0],f[7]};
+        row(ctx,"coded",coded,3);
+    }
     if (f[6]) {
         const uint64_t trim[]={b[3],f[0],f[4],f[5],b[11]};
         row(ctx,"trim",trim,5);
@@ -49,7 +57,7 @@ static bool stream_header(void *ctx,const uint8_t *src,size_t n,const uint64_t h
     (void)src; (void)n;
     return header(ctx,h,picked);
 }
-static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[12],const uint64_t f[7])
+static bool stream_frame(void *ctx,const uint8_t *src,size_t n,const uint64_t b[12],const uint64_t f[8])
 {
     (void)src; (void)n;
     return frame(ctx,b,f);

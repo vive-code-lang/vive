@@ -1,0 +1,32 @@
+import huffman.vive
+
+# A padded legacy decoder can distinguish an incomplete physical symbol from
+# invalid arguments or a failed native call. The strict pair and quad readers
+# share every bit of decoding logic. An incomplete read publishes the original
+# position and zero lanes, permitting the caller's explicit recovery policy.
+proc mp3_huff_try in src:bytes start:word limit:word book:word complete?:word next?:word values?:word ok = complete next values err =
+  locals pos:word x:word y:word packed:word table:word
+  le start limit ?
+  lt book 34 ?
+  lt book 32 -> pair quad
+pair:
+  call mp3_huff_pair src start limit book pos x y else incomplete
+  and x x 65535
+  and y y 65535
+  shl y y 16
+  add packed x y
+  jump done
+quad:
+  sub table book 32
+  call mp3_huff_quad src start limit table pos packed else incomplete
+done:
+  set complete 1
+  set next pos
+  set values packed
+  return ok
+incomplete:
+  set complete 0
+  set next start
+  set values 0
+  return ok
+end

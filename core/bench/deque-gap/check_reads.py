@@ -4,8 +4,10 @@ from itertools import product
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import BINS, CORE, HERE, MASK, check
 
 
@@ -95,7 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
-        tmp = Path(d)
+        tmp = Path(d).resolve()
         rejects(tmp)
         total, refs = check(HERE / "pending.vive", "ring_reads", cases(), expected, args.sanitize, tmp)
     print(f"{total} wrapped, post-growth and refused-growth deque read histories, {refs} reference cases "

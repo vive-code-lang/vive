@@ -17,4 +17,8 @@ bool vive_webp_encode(const uint8_t *src,size_t length,const uint8_t *palette,si
  * a decoder; structural inspection alone does not establish decodability. */
 bool vive_webp_info(const uint8_t *src,size_t length,uint64_t *width,uint64_t *height,
                     uint64_t *alpha_hint,uint64_t *payload,uint64_t *count);
+/* Decode a complete still VP8L image to tightly packed RGBA8. A refusal
+ * leaves the destination bytes and written count unchanged. */
+bool webp_decode_rgba(const uint8_t *src,size_t length,uint8_t *rgba,size_t capacity,uint64_t *written);
+bool webp_decode_argb(const uint8_t *src,size_t length,uint8_t *argb,size_t capacity,uint64_t *written);
 #endif
