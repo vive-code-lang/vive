@@ -24,6 +24,8 @@ The matrix also covers seekable files and pipes, mono/stereo, odd metadata, arbi
 
 The macOS arm64 builds used the workspace's existing `core/.lake/build/bin/nativeC` and Apple Clang 21.0.0. A separate build instrumented the audio command with AddressSanitizer and UndefinedBehaviorSanitizer and passed the same stream cases. The unchanged audio differential passed 76 comparisons and 26 refusals, including WAVE I/O. The IMA and standalone FLAC suites also passed. [Sanitizer results](results/wav-stream/arm64-asan.json) · [IMA checks](adpcm_wav_checks.py) · [FLAC checks](flac_output_check.py)
 
+Linux rebuilt the compiler and application from `d1b4144` and the two reference programs from their pinned sources. All four producers delivered 4,096 stereo frames before EOF, and the second reader recovered all 26 bytes beyond the finite RIFF. Clang 18 release and GCC 13 ASan/UBSan exercised the same cases as the Mac. A separate Mac replay used `98590c7` application source and the archived `a1b0682` compiler with unchanged compiler sources. [Linux build and results](results/wav-stream/linux-x86_64.json) · [Mac replay](results/wav-stream/archived-macos-sanitized.json)
+
 ```sh
 python3 ports/ffmpeg/wav_stream_check.py --cli .research-cache/ffmpeg/vive/vive-ffmpeg
 python3 ports/ffmpeg/wav_stream_check.py --cli .research-cache/ffmpeg/vive/vive-ffmpeg --sanitize
