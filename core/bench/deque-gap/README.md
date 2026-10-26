@@ -29,3 +29,10 @@ CC=clang CXX=clang++ RUSTC=rustc python3 bench/deque-gap/measure.py \
   --out /tmp/vive-deque-gap --cpu 30 --source-revision "$(git rev-parse HEAD)" \
   --previous-core /tmp/previous-vive/core --previous-revision "$previous_revision"
 ```
+
+The public left and right rotations also admit elements that require explicit settlement. Native and reference checks cover full and partially occupied rings, every start position at small capacities, both directions, zero or full-length rotations, excessive counts, and refused construction. The allocator observes each original payload at settlement. A negative source holds a resident reference across a rotation and is rejected. The Lean model checks that each spare-ring step succeeds and preserves the exact owner order, while a full ring needs only a new origin. [Rotation histories](check_rotate.py) · [Ring model](../../Vive/OwnedSlots.lean)
+
+```sh
+CC=clang python3 bench/deque-gap/check_rotate.py
+CC=gcc python3 bench/deque-gap/check_rotate.py --sanitize
+```

@@ -428,4 +428,62 @@ private def placementExample : Option (List Nat × List Nat) := do
 
 example : placementExample = some ([21, 22], [11, 12]) := by decide
 
+/-- The relocated resident changes the bank at its original position,
+    so the move crossed the success edge. -/
+private theorem cross_live (pre mid tail : Slots α) (x : α) :
+    (relocate (pre ++ some x :: (mid ++ none :: tail)) pre.length
+      (pre.length + 1 + mid.length)).1 = true := by
+  have source := read_cut pre (mid ++ none :: tail) (some x)
+  have target : (pre ++ some x :: (mid ++ none :: tail))[pre.length + 1 + mid.length]? = some none := by
+    have pos : (pre ++ [some x] ++ mid).length = pre.length + 1 + mid.length := by simp; omega
+    rw [← pos]
+    simpa only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] using
+      read_cut (pre ++ [some x] ++ mid) tail none
+  simp [relocate, movable, source, target]
+
+/-- Read a physical bank from its new logical origin. -/
+private def fromHead (s : Slots α) (head : Nat) : Slots α :=
+  s.drop head ++ s.take head
+
+theorem rotateFull (before after : Slots α) :
+    fromHead (before ++ after) before.length = after ++ before := by
+  simp [fromHead]
+
+/-- Moving the origin before looking up another offset composes modulo capacity. -/
+theorem rotateOrigin (head step offset cap : Nat) :
+    ((head + step) % cap + offset) % cap = (head + (step + offset)) % cap := by
+  rw [Nat.mod_add_mod, Nat.add_assoc]
+
+/-- Express the physical bank from its old head. A left step relocates its
+    first item to the first vacancy, then advances the origin by one. -/
+theorem rotateSpareLeft (x : α) (rest holes : Slots α) :
+    let bank := some x :: (rest ++ none :: holes)
+    let moved := relocate bank 0 (1 + rest.length)
+    moved.1 = true ∧ fromHead moved.2 1 = rest ++ some x :: (holes ++ [none]) := by
+  dsimp only
+  refine ⟨by simpa using cross_live ([] : Slots α) rest holes x, ?_⟩
+  have step := cross_holes ([] : Slots α) rest holes (some x)
+  simp only [List.nil_append, List.length_nil, Nat.zero_add] at step
+  rw [step]
+  simp [fromHead, List.append_assoc]
+
+/-- A right step puts the last live item into the vacancy immediately before
+    the old head. Reading from that cell yields the old last item first. -/
+theorem rotateSpareRight (x : α) (rest holes : Slots α) :
+    let bank := rest ++ some x :: (holes ++ [none])
+    let dst := rest.length + 1 + holes.length
+    let moved := relocate bank rest.length dst
+    moved.1 = true ∧ fromHead moved.2 dst = some x :: (rest ++ none :: holes) := by
+  dsimp only
+  refine ⟨by simpa using cross_live rest holes [] x, ?_⟩
+  have step := cross_holes rest holes [] (some x)
+  simp only [List.nil_append] at step
+  rw [step]
+  have pos : (rest ++ none :: holes).length = rest.length + 1 + holes.length := by
+    simp; omega
+  have input : rest ++ none :: (holes ++ [some x]) = (rest ++ none :: holes) ++ [some x] := by
+    simp [List.append_assoc]
+  rw [input, ← pos]
+  exact rotateFull (rest ++ none :: holes) [some x]
+
 end Vive.OwnedSlots
