@@ -44,25 +44,30 @@ def install_native_query(checkout: Path, core: Path) -> None:
         module.write("\nmod vive_query_native;\n")
 
 
-def install_surface_array(checkout: Path, core: Path, surface: Path) -> None:
+def install_surface(checkout: Path, core: Path, surface: Path) -> None:
     db = checkout / "crates/db"
     native = db / "vive-native"
     native.mkdir()
-    generated = native / "array_compatible.vive"
-    subprocess.run([sys.executable, surface / "vive", "emit-core-export",
-                    HERE / "surface/array_compatible.vive", "--entry", "array_compatible",
-                    "--output", generated], check=True)
-    source = native / "array_compatible.c"
-    with source.open("w") as output:
-        subprocess.run([core / ".lake/build/bin/nativeC", "export", generated,
-                        "surface_export", "vive_array_compatible"], stdout=output, check=True)
-    obj = native / "array_compatible.o"
-    subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
-                    "-c", source, "-o", obj], check=True)
-    subprocess.run(["ar", "rcs", native / "libvive_array.a", obj], check=True)
+    objects = []
+    for entry in ("array_compatible", "doc_stream_action"):
+        generated = native / f"{entry}.vive"
+        subprocess.run([sys.executable, surface / "vive", "emit-core-export",
+                        HERE / "surface" / f"{entry}.vive", "--entry", entry,
+                        "--output", generated], check=True)
+        source = native / f"{entry}.c"
+        with source.open("w") as output:
+            subprocess.run([core / ".lake/build/bin/nativeC", "export", generated,
+                            "surface_export", f"vive_{entry}"], stdout=output, check=True)
+        obj = native / f"{entry}.o"
+        subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+                        "-c", source, "-o", obj], check=True)
+        objects.append(obj)
+    subprocess.run(["ar", "rcs", native / "libvive_surface.a", *objects], check=True)
     shutil.copyfile(HERE / "surface/build.rs", db / "build.rs")
     shutil.copyfile(HERE / "surface/binding.rs",
                     db / "src/collection/vive_field_validation_array.rs")
+    shutil.copyfile(HERE / "surface/doc_stream.rs", db / "src/read/autocommit/vive_doc_stream.rs")
+    subprocess.run(["git", "apply", HERE / "surface/doc_stream.patch"], cwd=checkout, check=True)
 
 
 def install(checkout: Path, compiler: Path) -> None:
@@ -124,7 +129,7 @@ def install(checkout: Path, compiler: Path) -> None:
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
-def test(checkout: Path, suites: list[str], ported: bool) -> None:
+def test(checkout: Path, suites: list[str], ported: bool, surface: bool) -> None:
     def cargo(*targets: str) -> None:
         subprocess.run(
             ["cargo", "test", "--locked", "--profile", "super-dev", *targets],
@@ -146,6 +151,9 @@ def test(checkout: Path, suites: list[str], ported: bool) -> None:
     if "db" in suites:
         cargo("-p", "db", "--test", "vive_query_port")
         cargo("-p", "db", "--test", "vive_field_validation")
+        if surface:
+            cargo("-p", "db", "--test", "vive_doc_stream")
+            cargo("-p", "db", "--test", "read", "autocommit_suite::")
         cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::")
         cargo("-p", "db", "--test", "read", "limit_pushdown")
         cargo("-p", "db", "--test", "merge", "composite_lww_reseeds")
@@ -160,7 +168,7 @@ def main() -> None:
     parser.add_argument("--native-core", type=Path,
                         help="Core directory with built nativeC; statically link the host limit and backward cursor decisions")
     parser.add_argument("--surface", type=Path,
-                        help="Surface directory with vive; use its direct scalar array policy (requires --native-core)")
+                        help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     args = parser.parse_args()
@@ -179,15 +187,17 @@ def main() -> None:
     shutil.copyfile(HERE / "tests/counter_delta.rs", checkout / "crates/crdt/tests/vive_counter_delta.rs")
     shutil.copyfile(HERE / "tests/uvarint.rs", checkout / "crates/storage/tests/vive_uvarint.rs")
     shutil.copyfile(HERE / "tests/docid.rs", checkout / "crates/defra-core/tests/vive_docid.rs")
+    if args.surface:
+        shutil.copyfile(HERE / "tests/doc_stream.rs", checkout / "crates/db/tests/vive_doc_stream.rs")
     if args.check:
-        test(checkout, args.check, ported=False)
+        test(checkout, args.check, ported=False, surface=bool(args.surface))
     install(checkout, args.native_rust.resolve())
     if args.native_core:
         install_native_query(checkout, args.native_core.resolve())
     if args.surface:
-        install_surface_array(checkout, args.native_core.resolve(), args.surface.resolve())
+        install_surface(checkout, args.native_core.resolve(), args.surface.resolve())
     if args.check:
-        test(checkout, args.check, ported=True)
+        test(checkout, args.check, ported=True, surface=bool(args.surface))
     print(f"Ported DefraDB checkout: {checkout}")
 
 
