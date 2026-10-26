@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 
@@ -91,7 +92,8 @@ def run(app, stock, sources, work):
         broken = subprocess.run(args(app,base,"-","pcm"),stdout=wr,stderr=subprocess.PIPE,timeout=10)
     finally:
         os.close(wr)
-    assert broken.returncode != 0
+    assert broken.returncode in (1, -signal.SIGPIPE), broken
+    assert b"Sanitizer" not in broken.stderr and b"runtime error:" not in broken.stderr, broken
     # An unchanged known Segment size rejects a physical truncation.
     sentinel = b"existing named output\\x00\\xff"
     corrupt = work/"corrupt.mkv"
