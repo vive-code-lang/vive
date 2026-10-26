@@ -1,0 +1,393 @@
+import entropy.vive
+
+# Frame state. 0..8: width, height, component count, layout, output bytes,
+# maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1.
+# At 16/20/24 are four source offsets per quantization/DC/AC table.
+# Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
+# offsets, DC predictor, plane offset, width and height. 64..66 give SOS order.
+# 67 is scan count, 68 its component mask, 69 the finished component mask.
+proc jpeg_component in index:word base:word ok = err =
+  mul base index 10
+  add base base 32
+  return ok
+end
+
+private proc jpeg_dqt in src:bytes state:owner pos:word end:word ok = err =
+  locals spec:word id:word wide:word n:word i:word value:word slot:word
+table:
+  lt pos end ?
+  bytes.load spec src pos ?
+  add pos pos 1
+  and id spec 15
+  le id 3 ?
+  shr wide spec 4
+  le wide 1 ?
+  set n 64
+  shl n n wide
+  add n pos n
+  le n end ?
+  add slot id 16
+  owner.store state slot pos ?
+  set i 0
+read:
+  eq wide 0 -> byte word
+byte:
+  bytes.load value src pos ?
+  add pos pos 1
+  jump valid
+word:
+  bytes.read value src pos u16be ?
+  add pos pos 2
+valid:
+  lt 0 value ?
+  add i i 1
+  lt i 64 -> read more
+more:
+  lt pos end -> table done
+done:
+  return ok
+end
+
+private proc jpeg_dht in src:bytes state:owner pos:word end:word ok = err =
+  locals spec:word id:word kind:word slot:word at:word left:word symbols:word count:word last:word
+table:
+  lt pos end ?
+  bytes.load spec src pos ?
+  add pos pos 1
+  and id spec 15
+  le id 3 ?
+  shr kind spec 4
+  le kind 1 ?
+  shl slot kind 2
+  add slot slot id
+  add slot slot 20
+  owner.store state slot pos ?
+  add last pos 16
+  le last end ?
+  set at pos
+  set left 1
+  set symbols 0
+counts:
+  bytes.load count src at ?
+  shl left left 1
+  # JPEG reserves the all-ones code for entropy padding.
+  lt count left ?
+  sub left left count
+  add symbols symbols count
+  add at at 1
+  lt at last -> counts values
+values:
+  lt 0 symbols ?
+  le symbols 256 ?
+  add pos last symbols
+  le pos end ?
+  lt pos end -> table done
+done:
+  return ok
+end
+
+private proc jpeg_geometry in state:owner ok = err =
+  locals w:word h:word n:word mh:word mv:word ch:word cv:word check:word layout:word
+  locals i:word base:word at:word ph:word pv:word pw:word ht:word offset:word size:word tmp:word rem:word
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  owner.load n state 2 ?
+  owner.load mh state 33 ?
+  owner.load mv state 34 ?
+  set layout 0
+  eq n 1 -> planes color
+color:
+  owner.load ch state 43 ?
+  owner.load cv state 44 ?
+  owner.load check state 53 ?
+  eq ch check ?
+  owner.load check state 54 ?
+  eq cv check ?
+  eq mh ch -> full_h half_h
+full_h:
+  eq mv cv ?
+  set layout 1  # 4:4:4
+  jump planes
+half_h:
+  mul check ch 2
+  eq mh check ?
+  eq mv cv -> format422 format420
+format422:
+  set layout 2
+  jump planes
+format420:
+  mul check cv 2
+  eq mv check ?
+  set layout 3
+planes:
+  owner.store state 3 layout ?
+  owner.store state 5 mh ?
+  owner.store state 6 mv ?
+  set i 0
+  set offset 0
+  set base 0
+plane:
+  call jpeg_component i base ?
+  add at base 1
+  owner.load ph state at ?
+  add at base 2
+  owner.load pv state at ?
+  mul tmp w ph
+  add tmp tmp mh
+  sub tmp tmp 1
+  divmod pw rem tmp mh ?
+  mul tmp h pv
+  add tmp tmp mv
+  sub tmp tmp 1
+  divmod ht rem tmp mv ?
+  add at base 7
+  owner.store state at offset ?
+  add at base 8
+  owner.store state at pw ?
+  add at base 9
+  owner.store state at ht ?
+  mul size pw ht
+  add offset offset size
+  add i i 1
+  lt i n -> plane done
+done:
+  owner.store state 4 offset ?
+  return ok
+end
+
+private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = err =
+  locals w:word h:word n:word spec:word id:word first:word expected:word i:word base:word at:word x:word y:word units:word value:word
+  owner.load value state 8 ?
+  eq value 0 ?
+  bytes.load value src pos ?
+  eq value 8 ?
+  add pos pos 1
+  bytes.read h src pos u16be ?
+  add pos pos 2
+  bytes.read w src pos u16be ?
+  add pos pos 2
+  lt 0 w ?
+  lt 0 h ?
+  add x w 128
+  add y h 128
+  mul value x y
+  le value 268435455 ?
+  bytes.load n src pos ?
+  add pos pos 1
+  eq n 1 -> shape color
+color:
+  eq n 3 ?
+shape:
+  mul expected n 3
+  add expected expected pos
+  eq expected end ?
+  owner.store state 0 w ?
+  owner.store state 1 h ?
+  owner.store state 2 n ?
+  owner.store state 8 tag ?
+  set i 0
+  set units 0
+  set base 0
+  bytes.load first src pos ?
+component:
+  call jpeg_component i base ?
+  bytes.load id src pos ?
+  owner.store state base id ?
+  add pos pos 1
+  bytes.load spec src pos ?
+  add pos pos 1
+  shr x spec 4
+  and y spec 15
+  lt 0 x ?
+  le x 4 ?
+  lt 0 y ?
+  le y 4 ?
+  eq n 1 -> grayscale color_ids
+grayscale:
+  # A noninterleaved grayscale MCU is one block regardless of SOF's factors.
+  set x 1
+  set y 1
+  jump store
+color_ids:
+  le first 1 ?
+  add expected first i
+  eq id expected ?
+store:
+  add at base 1
+  owner.store state at x ?
+  add at base 2
+  owner.store state at y ?
+  mul value x y
+  add units units value
+  bytes.load value src pos ?
+  le value 3 ?
+  add at base 3
+  owner.store state at value ?
+  add pos pos 1
+  add i i 1
+  lt i n -> component geometry
+geometry:
+  le units 10 ?
+  call jpeg_geometry state ?
+  return ok
+end
+
+private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
+  locals n:word ns:word i:word id:word first:word index:word base:word at:word byte:word select:word
+  locals mask:word used:word bit:word offset:word tag:word
+  owner.load n state 2 ?
+  bytes.load ns src pos ?
+  lt 0 ns ?
+  le ns n ?
+  add pos pos 1
+  mul at ns 2
+  add at pos at
+  add at at 3
+  eq at end ?
+  owner.load first state 32 ?
+  owner.load used state 69 ?
+  set mask 0
+  set base 0
+  set i 0
+component:
+  bytes.load id src pos ?
+  sub index id first
+  lt index n ?
+  shl bit 1 index
+  and at mask bit
+  eq at 0 ?
+  and at used bit
+  eq at 0 ?
+  add mask mask bit
+  add at i 64
+  owner.store state at index ?
+  call jpeg_component index base ?
+  add at base 6
+  owner.store state at 0 ?
+  add at base 3
+  owner.load select state at ?
+  add at select 16
+  owner.load offset state at ?
+  lt 0 offset ?
+  owner.load tag state 8 ?
+  eq tag 192 -> baseline select_tables
+baseline:
+  sub at offset 1
+  bytes.load byte src at ?
+  lt byte 16 ?
+select_tables:
+  add pos pos 1
+  bytes.load byte src pos ?
+  add pos pos 1
+  shr select byte 4
+  le select 3 ?
+  add at select 20
+  owner.load offset state at ?
+  lt 0 offset ?
+  add at base 4
+  owner.store state at offset ?
+  and select byte 15
+  le select 3 ?
+  add at select 24
+  owner.load offset state at ?
+  lt 0 offset ?
+  add at base 5
+  owner.store state at offset ?
+  add i i 1
+  lt i ns -> component spectral
+spectral:
+  bytes.read byte src pos u24be ?
+  eq byte 0x003f00 ?
+  owner.store state 67 ns ?
+  owner.store state 68 mask ?
+  owner.load byte state 9 ?
+  eq n 1 -> done adobe
+adobe:
+  eq byte 0 -> done transform
+transform:
+  eq byte 2 ?  # Adobe APP14 transform 1 denotes YCbCr.
+done:
+  return ok
+end
+
+private proc jpeg_adobe in src:bytes state:owner pos:word end:word ok = err =
+  locals n:word value:word at:word
+  sub n end pos
+  lt n 5 -> done name
+name:
+  bytes.read value src pos u32be ?
+  eq value 0x41646f62 -> fifth done
+fifth:
+  add at pos 4
+  bytes.load value src at ?
+  eq value 101 -> adobe done
+adobe:
+  le 12 n ?
+  add at pos 11
+  bytes.load value src at ?
+  add value value 1
+  owner.store state 9 value ?
+done:
+  return ok
+end
+
+# Enter at the next marker prefix. On SOS pos points to the entropy payload;
+# on EOI it points to the first byte of the next concatenated image.
+proc jpeg_headers in src:bytes state:owner pos:word tag:word ok = err =
+  locals n:word length:word end:word data:word value:word
+  bytes.len n src
+marker:
+  call jpeg_marker src pos tag ?
+  eq tag 217 -> done segment
+segment:
+  bytes.read length src pos u16be ?
+  le 2 length ?
+  sub value n pos
+  le length value ?
+  add end pos length
+  add data pos 2
+  eq tag 219 -> dqt check_dht
+dqt:
+  call jpeg_dqt src state data end ?
+  jump next
+check_dht:
+  eq tag 196 -> dht check_sof0
+dht:
+  call jpeg_dht src state data end ?
+  jump next
+check_sof0:
+  eq tag 192 -> sof check_sof1
+check_sof1:
+  eq tag 193 -> sof check_dri
+sof:
+  call jpeg_sof src state data end tag ?
+  jump next
+check_dri:
+  eq tag 221 -> dri check_sos
+dri:
+  eq length 4 ?
+  bytes.read value src data u16be ?
+  owner.store state 7 value ?
+  jump next
+check_sos:
+  eq tag 218 -> sos check_adobe
+sos:
+  call jpeg_sos src state data end ?
+  set pos end
+  return ok
+check_adobe:
+  eq tag 238 -> adobe comments
+adobe:
+  call jpeg_adobe src state data end ?
+  jump next
+comments:
+  eq tag 254 -> next application
+application:
+  le 224 tag ?
+  le tag 239 ?
+next:
+  set pos end
+  jump marker
+done:
+  return ok
+end
