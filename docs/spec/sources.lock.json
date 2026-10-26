@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8b17054568884c59327fb4783a243229bf1a2937",
+  "reviewed_commit": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -190,5 +190,5 @@
       "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed 8b17054 packed-write full-field/value preflight, unchanged map prefix and host publication rules, and the public byte-I/O substitutions. Added the frozen PNG authoring pilot as development evidence. Existing contracts and Surface grammar/lowering status remain unchanged."
+  "review_reason": "Reconciled scalar-0 with Core 22ab1d4: retained packed reads/writes, signed words and host-authorized foreign boundaries; reviewed the additive pending-read library without changing the host ABI."
 }

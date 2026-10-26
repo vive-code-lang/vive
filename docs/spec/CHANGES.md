@@ -20,6 +20,17 @@ The `893b6bc` review adds private host-authorized synchronous word-only foreign 
 
 The `8b17054` review adds packed byte writes with complete-field and unsigned-value preflight, retaining earlier writes if a later operation refuses. The shared element encoder and public little-endian byte-I/O helpers preserve their existing outcomes. Conformance now exercises the packed-write reference/native suite. The second frozen authoring pilot is recorded as development evidence, without a Surface implementation or whole-task token claim. Existing contracts and the paired edition remain unchanged.
 
+The canonical `0aef7a7` scalar connector is reconciled with the newer Core target and contract revision 2. Core implementation and the existing Core fixtures are preserved. Source-map metadata and integration records use source paths and Git revisions instead of source or binary hashes.
+
+Clarify that non-chaining applies within each comparison precedence level; grouping makes nested comparisons explicit. The executable scalar parser enforces this grouping requirement.
+
+Implemented the scalar-0 development profile: a Python Surface parser/domain checker, bounded acyclic lowering into generated System Core source, independent source/oracle checks and full-flow Core/reference/native tests. Source semantics are unchanged; the new edition records implemented subset coverage, limits, development commands and evidence. Broader S0 remains a candidate.
+
+Both references now identify the scalar connector and its private terminal trap transport, bound-input standalone entry and observed native output. Core implementation files and the reviewed source lock are unchanged. Model/native proof boundaries and the general protocol phase/instance gap remain intact. Independent mathematical/literal oracles, source edits and isolated lowering mutations guard against self-confirming tests. No token-efficiency or production binary-size gain is claimed.
+
+The shared checker requires passing scalar integration evidence with Git provenance; CI runs source rejections and actual Surface → Core admission/reference → native `-O0`/`-O2`. Missing tools or stages cannot pass. Runtime semantics and the 20 shared VC contracts retain revision 2; this is a new documented implementation profile, not a breaking language change.
+
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -51,3 +62,5 @@ Interface review at `4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7`: Reviewed 4026d0c
 Interface review at `893b6bce08020fab51b496c7eb940a475c671154`: Reviewed 893b6bc host-authorized foreign leaves and origin-only export theorem, 90e packed reads and explicit signed widths, and 90b common-limit fallback placement. Existing System and shared outcome/loan contracts remain unchanged; Surface syntax and automatic lowering remain pending.
 
 Interface review at `8b17054568884c59327fb4783a243229bf1a2937`: Reviewed 8b17054 packed-write full-field/value preflight, unchanged map prefix and host publication rules, and the public byte-I/O substitutions. Added the frozen PNG authoring pilot as development evidence. Existing contracts and Surface grammar/lowering status remain unchanged.
+
+Interface review at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`: Reconciled scalar-0 with Core 22ab1d4: retained packed reads/writes, signed words and host-authorized foreign boundaries; reviewed the additive pending-read library without changing the host ABI.

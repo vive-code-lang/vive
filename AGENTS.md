@@ -35,7 +35,7 @@ After **every successful push**, immediately broadcast a `push(workstream)` upda
 
 ## Maintained language specifications
 
-The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 is a concrete candidate, not a production syntax freeze or an implemented compiler. Keep Core's System, typed-storage, read-only Rust-host and traversal/model profiles distinct.
+The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 remains a candidate beyond the implemented scalar-0 development subset, not a production syntax freeze. Keep Core's System, typed-storage, read-only Rust-host and traversal/model profiles distinct.
 
 Any semantic, grammar, custody, access, outcome, capability, visibility, ABI or admission change must review both specs and the shared `docs/spec/compatibility.json` contracts. Update both where affected; record why the companion remains compatible when only one side changes. Preserve stable VC/SF/RP IDs, feature guarantees and the SSH example. Never equate editorial parity with a working connector or a proof of native correctness.
 
@@ -58,6 +58,8 @@ python3 -m venv .venv
 The example returns 285. Do not rebuild expensive application baselines for a documentation or visual change. Brand regeneration uses `requirements-brand.txt` and `make brand`; deeper size/proof work uses `requirements-research.txt`. Browser scripts accept `PLAYWRIGHT_MODULE`, `CHROMIUM_PATH` or `BROWSER_PATH`, and `VIVE_DOCS_URL`. Use a real browser for visual work. Do not rebuild/delete `site/` while browser checks are running.
 
 ## Source map and measured state
+
+- `./surface/vive`, `surface/compiler/`, `surface/TESTING.md`, `surface/STATE.md`: scalar-0 development frontend, independent tests and crash recovery. It emits checked Core for bounded nonnegative domains, Bool, local inference, control flow and acyclic calls. `surface/tests/integration.py` requires real Core/reference/native execution; `docs/spec/results/surface-scalar.json` records finite evidence. Broader S0/resources/concurrency/host/traversal and agent-token gates remain open. Root `./vive` remains the separate numeric control. Read the profile limits before running candidate examples.
 
 - `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
 - `surface/TOKENS.md`, `surface/SYNTAX.md`, `surface/FEATURES.md`, `surface/features.json`, `surface/RESOURCES.md`: owner-directed minimum 2x token-efficiency gate against Core, with continued improvement beyond it, recovered design mechanisms/guarantees and general resource coverage. Preserve SSH alongside the other profiles; keep measured results separate from targets and distinguish typed concurrency from parallel compiler checking.

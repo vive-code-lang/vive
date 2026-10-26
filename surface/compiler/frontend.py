@@ -1,0 +1,642 @@
+"""Parse, check and lower the scalar development profile to ordinary Core source.
+
+No compiler code is used by the behavioral test oracles. This module emits Core,
+never C, and does not bypass Core's public admission checks.
+"""
+from dataclasses import dataclass, field
+import hashlib
+import json
+import re
+
+MAX_DOMAIN = 2**32 - 1
+MAX_WORD = 2**64 - 1
+PROFILE = 'scalar-0'
+
+
+@dataclass
+class Token:
+    text: str
+    line: int
+    column: int
+
+
+class Diagnostic(Exception):
+    def __init__(self, code, message, token):
+        self.code, self.message, self.token = code, message, token
+        super().__init__(f'{token.line}:{token.column}: {code}: {message}')
+
+    def record(self):
+        return dict(code=self.code, message=self.message,
+                    line=self.token.line, column=self.token.column)
+
+
+def fail(code, message, token):
+    raise Diagnostic(code, message, token)
+
+
+def lex(source):
+    if len(source.encode()) > 65536:
+        fail('S_LIMIT', 'source exceeds the 64 KiB development budget', Token('', 1, 1))
+    pattern = re.compile(r'\s+|//[^\n]*|/\*[\s\S]*?\*/|0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|:=|->|\.\.|==|!=|<=|>=|&&|\|\||[{}();,:.+*<>=!/%\[\]-]')
+    tokens, offset, line, column = [], 0, 1, 1
+    while offset < len(source):
+        match = pattern.match(source, offset)
+        if not match:
+            fail('S_SYNTAX', 'unexpected character or unsupported literal', Token(source[offset], line, column))
+        text = match[0]
+        if not text.isspace() and not text.startswith(('//', '/*')):
+            tokens.append(Token(text, line, column))
+        if '\n' in text:
+            line += text.count('\n')
+            column = len(text.rsplit('\n', 1)[1]) + 1
+        else:
+            column += len(text)
+        offset = match.end()
+        if len(tokens) > 8192:
+            fail('S_LIMIT', 'token budget exceeded', tokens[-1])
+    tokens.append(Token('<eof>', line, column))
+    return tokens
+
+
+class Type:
+    def __init__(self, name=None):
+        self.parent = self
+        self.name = name
+
+    def root(self):
+        root = self
+        while root.parent is not root:
+            root = root.parent
+        current = self
+        while current.parent is not current:
+            parent = current.parent
+            current.parent = root
+            current = parent
+        return root
+
+
+def unify(a, b, token):
+    a, b = a.root(), b.root()
+    if a is b:
+        return
+    if a.name and b.name and a.name != b.name:
+        fail('S_TYPE', f'incompatible contracts {a.name} and {b.name}; use an explicit conversion', token)
+    a.parent = b
+    b.name = b.name or a.name
+
+
+@dataclass
+class Node:
+    kind: str
+    token: Token
+    value: object = None
+    children: list = field(default_factory=list)
+    type: Type = field(default_factory=Type)
+    binding: object = None
+    constant: object = None
+
+
+@dataclass(eq=False)
+class Binding:
+    name: str
+    token: Token
+    type: Type
+
+
+@dataclass
+class Function:
+    name: str
+    token: Token
+    public: bool
+    params: list
+    result: str
+    body: list
+    bindings: list = field(default_factory=list)
+
+
+RESERVED = set('module import pub domain type record sum resource interface impl const view edit take using return if else while for parallel in match scope break continue unsafe spawn await true false'.split())
+PRECEDENCE = {'||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4,
+              '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6}
+
+
+class Parser:
+    def __init__(self, source):
+        self.tokens, self.pos, self.depth = lex(source), 0, 0
+
+    @property
+    def token(self):
+        return self.tokens[self.pos]
+
+    def take(self, text=None):
+        token = self.token
+        if text is not None and token.text != text:
+            fail('S_SYNTAX', f'expected {text}, found {token.text}', token)
+        self.pos += 1
+        return token
+
+    def accept(self, text):
+        if self.token.text == text:
+            self.take()
+            return True
+        return False
+
+    def name(self):
+        token = self.token
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', token.text) or token.text in RESERVED:
+            fail('S_SYNTAX', 'expected an identifier', token)
+        return self.take()
+
+    def integer(self):
+        token = self.take()
+        if not re.fullmatch(r'0x[0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*', token.text):
+            fail('S_SYNTAX', 'expected integer literal', token)
+        if len(token.text) > 64:
+            fail('S_LIMIT', 'integer literal exceeds the development parsing budget', token)
+        return int(token.text.replace('_', ''), 16 if token.text.startswith('0x') else 10)
+
+    def parse(self):
+        self.take('module')
+        module = self.name().text
+        while self.accept('.'):
+            module += '.' + self.name().text
+        self.take(';')
+        domains, functions, declared = {}, {}, {'Bool'}
+        while self.token.text != '<eof>':
+            public = self.accept('pub')
+            if self.accept('domain'):
+                name = self.name(); self.take('=')
+                low = (-1 if self.accept('-') else 1) * self.integer()
+                self.take('..')
+                high = (-1 if self.accept('-') else 1) * self.integer()
+                self.take(';')
+                if low > high:
+                    fail('S_DOMAIN', 'domain lower bound exceeds upper bound', name)
+                if low < 0 or high > MAX_DOMAIN:
+                    fail('S_UNSUPPORTED', 'scalar-0 admits domains within 0..4294967295', name)
+                obj = (low, high)
+                target = domains
+            else:
+                if self.token.text in RESERVED:
+                    fail('S_UNSUPPORTED', 'declaration is outside scalar-0', self.token)
+                name = self.name()
+                if self.token.text == '[':
+                    fail('S_UNSUPPORTED', 'generic declarations are outside scalar-0', self.token)
+                self.take('(')
+                params = []
+                if self.token.text != ')':
+                    while True:
+                        if self.token.text in ('view', 'edit', 'take'):
+                            fail('S_UNSUPPORTED', 'explicit access modes are outside scalar-0', self.token)
+                        param = self.name(); self.take(':'); kind = self.name()
+                        params.append((param, kind))
+                        if not self.accept(','):
+                            break
+                self.take(')')
+                if self.token.text != '->':
+                    fail('S_UNSUPPORTED', 'scalar-0 requires an explicit scalar result', self.token)
+                self.take('->'); result = self.name().text
+                obj = Function(name.text, name, public, params, result, self.block())
+                target = functions
+            if name.text in declared:
+                fail('S_DUPLICATE', f'duplicate declaration {name.text}', name)
+            declared.add(name.text); target[name.text] = obj
+        if not functions:
+            fail('S_ENTRY', 'module has no function', self.token)
+        return module, domains, functions
+
+    def block(self):
+        self.depth += 1
+        if self.depth > 32:
+            fail('S_LIMIT', 'block nesting budget exceeded', self.token)
+        self.take('{'); statements = []
+        while self.token.text != '}':
+            if self.token.text == '<eof>':
+                fail('S_SYNTAX', 'unterminated block', self.token)
+            statements.append(self.statement())
+        self.take('}'); self.depth -= 1
+        return statements
+
+    def statement(self):
+        token = self.token
+        if self.accept('return'):
+            value = self.expression(); self.take(';')
+            return Node('return', token, children=[value])
+        if self.accept('if'):
+            condition = self.expression(); yes = self.block(); no = []
+            if self.accept('else'):
+                if self.token.text == 'if':
+                    self.depth += 1
+                    if self.depth > 32:
+                        fail('S_LIMIT', 'conditional nesting budget exceeded', self.token)
+                    no = [self.statement()]
+                    self.depth -= 1
+                else:
+                    no = self.block()
+            return Node('if', token, children=[condition, yes, no])
+        if self.accept('while'):
+            condition = self.expression()
+            return Node('while', token, children=[condition, self.block()])
+        if token.text in ('break', 'continue'):
+            self.take(); self.take(';'); return Node(token.text, token)
+        if token.text in RESERVED or token.text == '{':
+            fail('S_UNSUPPORTED', 'statement is outside scalar-0', token)
+        name = self.name(); annotation = None
+        if self.accept(':'):
+            annotation = self.name().text
+        if self.accept(':='):
+            kind = 'bind'
+        else:
+            if annotation:
+                fail('S_SYNTAX', 'type annotation requires a binding', name)
+            self.take('='); kind = 'assign'
+        value = self.expression(); self.take(';')
+        return Node(kind, name, value=annotation, children=[value])
+
+    def expression(self, minimum=0, depth=0):
+        if depth > 48:
+            fail('S_LIMIT', 'expression nesting budget exceeded', self.token)
+        token = self.token
+        if self.accept('!'):
+            left = Node('not', token, children=[self.expression(7, depth + 1)])
+        elif token.text == '-':
+            fail('S_UNSUPPORTED', 'signed unary operations are outside scalar-0', token)
+        elif self.accept('('):
+            left = self.expression(0, depth + 1); self.take(')')
+        elif token.text in ('true', 'false'):
+            self.take(); left = Node('bool', token, value=token.text == 'true')
+        elif token.text[0:1].isdigit():
+            left = Node('int', token, value=self.integer())
+        else:
+            name = self.name()
+            if self.accept('('):
+                args = []
+                if self.token.text != ')':
+                    while True:
+                        args.append(self.expression(0, depth + 1))
+                        if not self.accept(','):
+                            break
+                self.take(')'); left = Node('call', name, value=name.text, children=args)
+            else:
+                left = Node('name', name, value=name.text)
+        comparisons = set()
+        while PRECEDENCE.get(self.token.text, -1) >= minimum:
+            op = self.take()
+            precedence = PRECEDENCE[op.text]
+            if precedence in (3, 4):
+                if precedence in comparisons:
+                    fail('S_SYNTAX', 'comparison operators require explicit grouping', op)
+                comparisons.add(precedence)
+            right = self.expression(PRECEDENCE[op.text] + 1, depth + 1)
+            left = Node('binary', op, value=op.text, children=[left, right])
+        return left
+
+
+class Checked:
+    def __init__(self, source):
+        self.source = source
+        self.module, self.domains, self.functions = Parser(source).parse()
+        self.nodes, self.stored, self.calls = [], [], {}
+        for fn in self.functions.values():
+            self.named_type(fn.result, fn.token)
+            for _, kind in fn.params:
+                self.named_type(kind.text, kind)
+        for fn in self.functions.values():
+            self.current = fn
+            scope = {}
+            for token, kind in fn.params:
+                if token.text in scope:
+                    fail('S_DUPLICATE', 'duplicate parameter', token)
+                binding = Binding(token.text, token, Type(kind.text))
+                scope[token.text] = binding; fn.bindings.append(binding)
+            self.calls[fn.name] = set()
+            if not self.statements(fn.body, [scope], 0, reuse_scope=True):
+                fail('S_RETURN', 'function can finish without returning a value', fn.token)
+        for node in self.nodes:
+            name = node.type.root().name
+            if name is None:
+                fail('S_INFERENCE', 'unresolved numeric contract; add an annotation', node.token)
+            if node.kind == 'int' and name == 'Bool':
+                fail('S_TYPE', 'integer is not Bool', node.token)
+            if node.kind == 'int' and node.value > MAX_DOMAIN:
+                fail('S_UNSUPPORTED', 'operation literal exceeds the scalar-0 arithmetic budget', node.token)
+            if node.kind == 'binary' and node.value in ('+', '-', '*', '<', '<=', '>', '>='):
+                if node.children[0].type.root().name == 'Bool':
+                    fail('S_TYPE', 'numeric operation on Bool', node.token)
+        for node in reversed(self.nodes):
+            self.constant_value(node)
+        for node in self.stored:
+            self.check_constant_range(node)
+        self.call_heights = {}
+        for name in self.functions:
+            self.check_calls(name, [])
+
+    def named_type(self, name, token):
+        if name != 'Bool' and name not in self.domains:
+            fail('S_TYPE', f'unknown type {name}', token)
+        return Type(name)
+
+    def lookup(self, scopes, node):
+        for scope in reversed(scopes):
+            if node.token.text in scope:
+                return scope[node.token.text]
+        fail('S_NAME', f'unbound name {node.token.text}', node.token)
+
+    def expression(self, node, scopes, depth=0):
+        if depth > 64:
+            fail('S_LIMIT', 'semantic expression depth exceeds 64', node.token)
+        self.nodes.append(node)
+        if node.kind == 'name':
+            node.binding = self.lookup(scopes, node)
+            unify(node.type, node.binding.type, node.token)
+        elif node.kind == 'bool':
+            unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'int':
+            pass
+        elif node.kind == 'not':
+            self.expression(node.children[0], scopes, depth + 1)
+            unify(node.children[0].type, Type('Bool'), node.token)
+            unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'binary':
+            if node.value in ('/', '%'):
+                fail('S_UNSUPPORTED', 'division/remainder are outside scalar-0', node.token)
+            left, right = node.children
+            self.expression(left, scopes, depth + 1); self.expression(right, scopes, depth + 1)
+            unify(left.type, right.type, node.token)
+            if node.value in ('&&', '||'):
+                unify(left.type, Type('Bool'), node.token)
+            if node.value in ('+', '-', '*'):
+                unify(node.type, left.type, node.token)
+            else:
+                unify(node.type, Type('Bool'), node.token)
+        elif node.kind == 'call':
+            for arg in node.children:
+                self.expression(arg, scopes, depth + 1)
+            if node.value in self.domains:
+                if len(node.children) != 1:
+                    fail('S_ARITY', 'domain conversion expects one argument', node.token)
+                node.kind = 'convert'
+                unify(node.type, Type(node.value), node.token)
+                if node.children[0].type.root().name is None:
+                    unify(node.children[0].type, node.type, node.token)
+            else:
+                fn = self.functions.get(node.value)
+                if fn is None:
+                    fail('S_NAME', f'unknown function {node.value}', node.token)
+                if len(node.children) != len(fn.params):
+                    fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
+                for arg, (_, kind) in zip(node.children, fn.params):
+                    unify(arg.type, Type(kind.text), arg.token); self.stored.append(arg)
+                unify(node.type, Type(fn.result), node.token)
+                self.calls[self.current.name].add(fn.name)
+
+    def statements(self, statements, scopes, loop_depth, reuse_scope=False):
+        scopes = scopes if reuse_scope else scopes + [{}]
+        terminal = False
+        for node in statements:
+            if terminal:
+                fail('S_UNSUPPORTED', 'unreachable statements are outside scalar-0', node.token)
+            if node.kind in ('bind', 'assign'):
+                value = node.children[0]; self.expression(value, scopes)
+                if node.kind == 'bind':
+                    if node.token.text in scopes[-1]:
+                        fail('S_DUPLICATE', 'duplicate local binding', node.token)
+                    kind = self.named_type(node.value, node.token) if node.value else Type()
+                    node.binding = Binding(node.token.text, node.token, kind)
+                    scopes[-1][node.token.text] = node.binding
+                    self.current.bindings.append(node.binding)
+                else:
+                    node.binding = self.lookup(scopes, node)
+                unify(node.binding.type, value.type, node.token); self.stored.append(value)
+            elif node.kind == 'return':
+                value = node.children[0]; self.expression(value, scopes)
+                unify(value.type, Type(self.current.result), node.token)
+                self.stored.append(value); terminal = True
+            elif node.kind == 'if':
+                condition, yes, no = node.children
+                self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
+                a = self.statements(yes, scopes, loop_depth)
+                b = self.statements(no, scopes, loop_depth)
+                terminal = a and b
+            elif node.kind == 'while':
+                condition, body = node.children
+                self.expression(condition, scopes); unify(condition.type, Type('Bool'), condition.token)
+                self.statements(body, scopes, loop_depth + 1)
+            elif node.kind in ('break', 'continue'):
+                if not loop_depth:
+                    fail('S_CONTROL', f'{node.kind} outside a loop', node.token)
+                terminal = True
+        return terminal
+
+    def check_calls(self, name, path):
+        if name in path:
+            fail('S_UNSUPPORTED', 'recursive calls are outside scalar-0', self.functions[name].token)
+        if len(path) >= 12:
+            fail('S_LIMIT', 'inline call depth exceeds 12', self.functions[name].token)
+        if name not in self.call_heights:
+            self.call_heights[name] = 1 + max((self.check_calls(callee, path + [name])
+                for callee in sorted(self.calls[name])), default=0)
+        if len(path) + self.call_heights[name] > 12:
+            fail('S_LIMIT', 'inline call depth exceeds 12', self.functions[name].token)
+        return self.call_heights[name]
+
+    def constant_value(self, node):
+        if node.kind in ('int', 'bool'):
+            node.constant = node.value
+        elif node.kind == 'not' and node.children[0].constant is not None:
+            node.constant = not node.children[0].constant
+        elif node.kind == 'convert':
+            if node.children[0].type.root().name == 'Bool':
+                fail('S_TYPE', 'Bool cannot convert to a numeric domain', node.token)
+            node.constant = node.children[0].constant
+            self.check_constant_range(node)
+        elif node.kind == 'binary':
+            a, b = (c.constant for c in node.children)
+            if a is not None and b is not None:
+                operations = {'+': lambda: a+b, '-': lambda: a-b, '*': lambda: a*b,
+                              '<': lambda: a<b, '<=': lambda: a<=b, '>': lambda: a>b,
+                              '>=': lambda: a>=b, '==': lambda: a==b, '!=': lambda: a!=b,
+                              '&&': lambda: a and b, '||': lambda: a or b}
+                node.constant = operations[node.value]()
+                self.check_constant_range(node)
+
+    def check_constant_range(self, node):
+        if node.constant is not None:
+            name = node.type.root().name
+            if name in self.domains:
+                low, high = self.domains[name]
+                if not low <= node.constant <= high:
+                    fail('S_CONSTANT', f'constant is outside domain {name}', node.token)
+
+    def api(self):
+        contract = {'profile': PROFILE, 'module': self.module,
+                    'domains': {n: list(v) for n, v in sorted(self.domains.items())},
+                    'functions': {n: {'parameters': [[t.text, k.text] for t, k in f.params],
+                                      'result': f.result} for n, f in sorted(self.functions.items()) if f.public}}
+        fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return {**contract, 'fingerprint': fingerprint}
+
+
+class Emitter:
+    def __init__(self, checked):
+        self.checked = checked
+        self.slots, self.lines, self.maps = [], [], []
+        self.labels, self.expansions = 0, 0
+        self.result = self.slot()
+        self.trap = self.label()
+
+    def slot(self):
+        if len(self.slots) >= 256:
+            fail('S_LIMIT', 'generated slot budget exceeded', Token('', 1, 1))
+        name = f'v{len(self.slots)}'; self.slots.append(name)
+        return name
+
+    def label(self):
+        self.labels += 1
+        return f'b{self.labels}'
+
+    def emit(self, line, token=None):
+        if len(self.lines) >= 8192:
+            fail('S_LIMIT', 'generated instruction budget exceeded', token or Token('', 1, 1))
+        self.lines.append(line)
+        self.maps.append(None if token is None else [token.line, token.column])
+
+    def mark(self, label):
+        self.emit(label + ':')
+
+    def guard(self, value, kind, token):
+        low, high = (0, 1) if kind == 'Bool' else self.checked.domains[kind]
+        if low:
+            self.emit(f'le {low} {value} else {self.trap}', token)
+        self.emit(f'le {value} {high} else {self.trap}', token)
+
+    def expression(self, node, env):
+        token = node.token
+        if node.kind in ('int', 'bool'):
+            return str(int(node.value))
+        if node.kind == 'name':
+            return env[node.binding]
+        result = self.slot()
+        if node.kind == 'call':
+            args = []
+            for child in node.children:
+                value = self.expression(child, env); snapshot = self.slot()
+                self.emit(f'set {snapshot} {value}', child.token); args.append(snapshot)
+            self.function(self.checked.functions[node.value], args, result)
+        elif node.kind == 'convert':
+            value = self.expression(node.children[0], env)
+            self.emit(f'set {result} {value}', token)
+            self.guard(result, node.type.root().name, token)
+        elif node.kind == 'not':
+            value = self.expression(node.children[0], env)
+            self.emit(f'xor {result} {value} 1', token)
+        else:
+            op = node.value
+            left = self.expression(node.children[0], env)
+            if op in ('&&', '||'):
+                right_label, done = self.label(), self.label()
+                self.emit(f'set {result} {0 if op == "&&" else 1}', token)
+                self.emit(f'eq {left} {1 if op == "&&" else 0} -> {right_label} {done}', token)
+                self.mark(right_label)
+                right = self.expression(node.children[1], env)
+                self.emit(f'set {result} {right}', token); self.emit(f'jump {done}')
+                self.mark(done)
+            else:
+                right = self.expression(node.children[1], env)
+                if op in ('+', '-', '*'):
+                    if op == '-':
+                        self.emit(f'le {right} {left} else {self.trap}', token)
+                    self.emit(f'{ {"+":"add", "-":"sub", "*":"mul"}[op]} {result} {left} {right}', token)
+                    self.guard(result, node.type.root().name, token)
+                else:
+                    yes, no, done = self.label(), self.label(), self.label()
+                    inst = {'==': 'eq', '!=': 'eq', '<': 'lt', '<=': 'le', '>': 'lt', '>=': 'le'}[op]
+                    if op in ('>', '>='):
+                        left, right = right, left
+                    self.emit(f'{inst} {left} {right} -> {yes} {no}', token)
+                    self.mark(yes); self.emit(f'set {result} {0 if op == "!=" else 1}'); self.emit(f'jump {done}')
+                    self.mark(no); self.emit(f'set {result} {1 if op == "!=" else 0}'); self.emit(f'jump {done}')
+                    self.mark(done)
+        return result
+
+    def statements(self, statements, env, result, returned, loop=None):
+        for node in statements:
+            token = node.token
+            if node.kind in ('bind', 'assign'):
+                value = self.expression(node.children[0], env)
+                self.guard(value, node.binding.type.root().name, token)
+                self.emit(f'set {env[node.binding]} {value}', token)
+            elif node.kind == 'return':
+                value = self.expression(node.children[0], env)
+                self.guard(value, node.children[0].type.root().name, token)
+                self.emit(f'set {result} {value}', token); self.emit(f'jump {returned}', token)
+                return False
+            elif node.kind == 'if':
+                condition, yes_body, no_body = node.children
+                value = self.expression(condition, env)
+                yes, no, done = self.label(), self.label(), self.label()
+                self.emit(f'eq {value} 1 -> {yes} {no}', token)
+                self.mark(yes); a = self.statements(yes_body, env, result, returned, loop)
+                if a: self.emit(f'jump {done}')
+                self.mark(no); b = self.statements(no_body, env, result, returned, loop)
+                if b: self.emit(f'jump {done}')
+                if a or b: self.mark(done)
+                else: return False
+            elif node.kind == 'while':
+                header, body, done = self.label(), self.label(), self.label()
+                self.emit(f'jump {header}'); self.mark(header)
+                condition = self.expression(node.children[0], env)
+                self.emit(f'eq {condition} 1 -> {body} {done}', token)
+                self.mark(body)
+                if self.statements(node.children[1], env, result, returned, (done, header)):
+                    self.emit(f'jump {header}')
+                self.mark(done)
+            elif node.kind in ('break', 'continue'):
+                self.emit(f'jump {loop[0 if node.kind == "break" else 1]}', token)
+                return False
+        return True
+
+    def function(self, fn, args, result):
+        self.expansions += 1
+        if self.expansions > 128:
+            fail('S_LIMIT', 'call expansion budget exceeded', fn.token)
+        env = {binding: self.slot() for binding in fn.bindings}
+        for binding, value in zip(fn.bindings, args):
+            self.emit(f'set {env[binding]} {value}', binding.token)
+            self.guard(env[binding], binding.type.root().name, binding.token)
+        returned = self.label()
+        self.statements(fn.body, env, result, returned)
+        self.mark(returned)
+
+    def program(self, entry, args):
+        fn = self.checked.functions.get(entry)
+        if fn is None or not fn.public:
+            fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        if len(args) != len(fn.params):
+            fail('S_INPUT', f'entry needs {len(fn.params)} input values', fn.token)
+        values = []
+        for arg, (_, kind) in zip(args, fn.params):
+            if kind.text == 'Bool':
+                if type(arg) is not bool:
+                    fail('S_INPUT', 'Bool input requires JSON true or false', fn.token)
+            elif type(arg) is not int or not 0 <= arg <= MAX_WORD:
+                fail('S_INPUT', 'input is outside unsigned word transport', fn.token)
+            values.append(str(int(arg)))
+        self.function(fn, values, self.result)
+        for slot in self.slots:
+            if slot != self.result:
+                self.emit(f'clear {slot}')
+        self.emit('return ok'); self.mark(self.trap); self.emit('cleanup'); self.emit('return err')
+        prefix = [f'# Generated by Vive Surface {PROFILE}; no resource operations.',
+                  f'proc main in {" ".join(self.slots)} ok {self.result}:word err -']
+        prefix += [f'  set {slot} 0' for slot in self.slots]
+        body = [line if line.endswith(':') else '  ' + line for line in self.lines]
+        source = '\n'.join(prefix + body + ['end', ''])
+        mapping = [{'core_line': len(prefix)+i+1, 'line': pos[0], 'column': pos[1]}
+                   for i, pos in enumerate(self.maps) if pos is not None]
+        return source, mapping
+
+
+def compile_source(source, entry, args):
+    checked = Checked(source)
+    core, mapping = Emitter(checked).program(entry, args)
+    return core, mapping, checked.api()

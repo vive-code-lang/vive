@@ -1,0 +1,115 @@
+"""Development CLI. Core remains the public checked execution boundary."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from .frontend import Checked, Diagnostic, Emitter, PROFILE
+
+ROOT = Path(__file__).resolve().parents[2]
+CORE = ROOT / 'core'
+
+
+def tool(name):
+    path = CORE / '.lake/build/bin' / name
+    if not path.is_file():
+        raise RuntimeError(f'Core tool {name} is unavailable; build the pinned core toolchain first')
+    return str(path)
+
+
+def command(args, *, timeout=60):
+    result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True,
+                            text=True, timeout=timeout)
+    if result.returncode:
+        raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\n{result.stderr[-3000:]}')
+    return result.stdout
+
+
+def observe(text, result_type):
+    data = json.loads(text)
+    if data.get('status') == 'err':
+        return {'status': 'trap'}
+    if data.get('status') != 'ok':
+        raise RuntimeError('unexpected Core result status')
+    values = [r['word'] for r in data['rows'] if r.get('word') is not None]
+    if len(values) != 1:
+        raise RuntimeError('unexpected Core result shape')
+    if result_type == 'Bool' and values[0] not in (0, 1):
+        raise RuntimeError('invalid Bool result from Core')
+    return {'status': 'ok', 'value': bool(values[0]) if result_type == 'Bool' else values[0]}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Vive Surface scalar-0 development frontend')
+    parser.add_argument('command', choices=['check', 'api', 'emit-core', 'run', 'build'])
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--entry', default='main')
+    parser.add_argument('--inputs', default='[]', help='JSON array of input integers/booleans')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--map', dest='source_map', type=Path)
+    parser.add_argument('--opt', choices=['0', '2'], default='2')
+    args = parser.parse_args(argv)
+    try:
+        source = args.source.read_text(encoding='utf-8')
+        checked = Checked(source)
+        if args.command == 'api':
+            print(json.dumps(checked.api(), sort_keys=True)); return 0
+        if args.command == 'check':
+            print(json.dumps({'status': 'checked', 'profile': PROFILE,
+                              'functions': len(checked.functions), 'core_admission': 'not-run'})); return 0
+        inputs = json.loads(args.inputs)
+        if not isinstance(inputs, list):
+            raise ValueError('--inputs must be a JSON array')
+        generated, mapping = Emitter(checked).program(args.entry, inputs)
+        if args.source_map:
+            args.source_map.write_text(json.dumps({'source': args.source.name,
+                'mappings': mapping}, indent=2) + '\n')
+        if args.command == 'emit-core':
+            if args.output:
+                args.output.write_text(generated)
+            else:
+                print(generated, end='')
+            return 0
+        if args.command == 'build' and not args.output:
+            raise ValueError('build requires --output')
+        with tempfile.TemporaryDirectory(prefix='vive-surface-') as directory:
+            directory = Path(directory)
+            core = directory / 'program.vive'; core.write_text(generated)
+            command([tool('vive'), 'check-exe', core])
+            if args.command == 'run':
+                result = observe(command([tool('vive'), 'run', core]), checked.functions[args.entry].result)
+                print(json.dumps(result)); return 0 if result['status'] == 'ok' else 1
+            c = directory / 'program.c'; c.write_text(command([tool('nativeC'), core]))
+            cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
+            if not cc:
+                raise RuntimeError('C compiler unavailable; native stage cannot be skipped')
+            # Fresh temporary binary: a failed build never publishes partial output.
+            binary = directory / 'program'
+            command([cc, '-std=c11', '-O'+args.opt, '-DVIVE_OBSERVE=1', '-pthread',
+                     '-I', CORE / 'runtime', c, CORE / 'runtime/runtime.c', '-o', binary])
+            output = args.output.resolve()
+            with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as temp:
+                temporary = Path(temp.name)
+            try:
+                shutil.copyfile(binary, temporary); temporary.chmod(0o755)
+                os.replace(temporary, output)
+            finally:
+                temporary.unlink(missing_ok=True)
+            print(json.dumps({'status': 'built', 'profile': PROFILE,
+                              'format': 'Core observation JSON executable',
+                              'bytes': output.stat().st_size}))
+            return 0
+    except Diagnostic as error:
+        print(json.dumps({'status': 'rejected', 'diagnostic': error.record()}), file=sys.stderr)
+        return 2
+    except (OSError, UnicodeError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(json.dumps({'status': 'tool-error', 'message': str(error)}), file=sys.stderr)
+        return 3
+
+
+if __name__ == '__main__':
+    sys.exit(main())

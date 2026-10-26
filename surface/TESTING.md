@@ -1,0 +1,54 @@
+# Surface behavior and integration tests
+
+Independent behavior and the complete Surface → Core → native-output path are release gates for every implemented subset. A parser pass, a checked handwritten Core program, or agreement between two backends is insufficient alone. See the [implementation plan](PLAN.md) and [durable checkpoint](PROGRESS.json) for what has actually run.
+
+The first scalar gate is executable: `python3 -m unittest discover -s surface/tests -p 'test_*.py' -v` checks source/oracle contracts; `python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json` runs real Core/native integration with the pinned Lake on `PATH` (or `--lake /path/to/lake`). The [committed report](../docs/spec/results/surface-scalar.json) records 341 input cases, both native optimization profiles, independent expected results, public CLI checks and edit/mutation controls. The remaining resource/concurrency sections below are planned coverage, not an implemented claim.
+
+## Independent expectations
+
+Write expectations from the language contract before implementing its lowering. Small literal input/output tables cover boundaries; mathematical oracles use arbitrary-precision host integers and explicit domain checks rather than the compiler's expression evaluator, inference, guards or code generator. Reference formulas must use a different algorithm where practical: the triangular-number formula checks a source loop, for example.
+
+The oracle must not import Surface compiler modules, parse emitted Core to derive expected answers, update itself from actual output, or copy generated code. Keep known-answer cases alongside randomized/finite-domain checks so an erroneous oracle has an independent control. Record oracle provenance and seed. Differential agreement is additional evidence, never the sole definition of correctness.
+
+## Test layers
+
+| Layer | Required evidence | Typical defects caught |
+| --- | --- | --- |
+| Source diagnostics | Exact diagnostic class and original source span for invalid/unsupported programs | Wrong domain, unresolved inference, unbound names, duplicate declarations, unsupported features masquerading as accepted code |
+| Independent behavior | Reviewed literal cases and separate mathematical/state-machine oracles | Wrong arithmetic, failure timing, result mapping or recovery outcome |
+| Core admission | Feed the actual generated file to the pinned public Core checker and executable admission | Invalid slots/branches, missing exits, inappropriate host entry |
+| Core execution | Run that exact generated program through the reference machine | Incorrect evaluation order, branch/loop/call lowering and runtime guards |
+| Native integration | Emit C from that same checked Core, compile/link the real runtime, launch the executable and inspect final output/status | Renderer, compiler, runtime, ABI and process-boundary errors |
+| Driver/host integration | When admitted, exercise real local files, sockets, ownership transfers, host projections and failure injection | Cleanup order, leaked owners, stale borrows, adapter assumptions and unknown external outcomes |
+
+Every applicable execution path must independently match the expected outcome. Native and interpreter agreement on a wrong answer fails. Check typed/runtime failure separately from compiler failure, invalid host input, signal/crash, timeout or malformed output. Never turn an infrastructure failure into an expected language rejection.
+
+## First scalar corpus
+
+Cover the bounded sum example and additional independently authored programs. Required families are zero/boundary/out-of-domain inputs; arithmetic and intermediate overflow; subtraction underflow; narrowing; nominal cross-domain rejection; left-to-right evaluation; comparison boundaries; branches and loops; local inference; acyclic calls; boolean short-circuiting; lexical shadowing; and source edits that change behavior. Explicitly reject unsupported signed/exact/floating domains, recursive calls or wider operations in the first declared profile.
+
+Use exhaustive inputs for small domains and fixed-seed samples for larger domains. Include cases where a mathematically equivalent rewrite would incorrectly remove an intermediate trap. Add one failing guard at a time and verify that an unexecuted branch does not trap. Constant-invalid code must reject before emission; dynamic invalid values must fail at runtime under the profile's trap policy.
+
+The initial profile may admit only nonnegative domains with maximum bounds of `2^32 - 1`. This keeps multiplication of admitted operands within Core's unsigned 64-bit transport before the result guard; it is an implementation limit, not a new source type or a production numeric decision. Larger operation constants and unsupported bounds must reject explicitly. Host input checks still cover the full unsigned transport range. Review this restriction in the paired specs when the profile becomes executable.
+
+## Full-flow execution contract
+
+For each positive or dynamic-failure fixture, start from its Surface source and input, invoke the real Surface compiler, retain generated Core and source mappings, invoke Core `check-exe`, execute the Core reference, invoke `nativeC`, compile/link C with the actual runtime, and execute the artifact. Compare final values, failure status and required observable effects with the independent expectation. No precompiled artifact, handwritten lowering, mocked Core checker or expected-output shortcut may substitute for a stage.
+
+Use fresh temporary outputs so a failed build cannot run a stale executable. Record the tested Git revision, source paths, commands, toolchain versions, native flags, seeds, elapsed times and artifact sizes. Pass `--artifacts PATH` with a new directory to retain generated Core, source maps, C and native witnesses outside tracked source. Reports distinguish planned, passed, failed, unsupported and unavailable. Missing required tools or a missing Surface compiler makes the required integration gate fail; it never yields a green skipped suite.
+
+Exercise at least development and optimized native builds. Retain output/result observation support in both during correctness testing; measure stripped deployment artifacts separately. Source edits must demonstrably change generated code and behavior; cosmetic edits should preserve behavior. Run Core native tools through public interfaces and preserve their proof/trust boundaries.
+
+## Expanding resource and concurrency coverage
+
+Each admitted RP family needs acquisition success/refusal, use, transfer, finalization, early return, failure, cancellation where relevant, and misuse rejection. Preserve SSH together with files, transactions, sockets, cursors, locks, tasks and device/foreign resources. Inject partial initialization, cleanup failure, duplicate release, wrong-instance settlement and unknown remote completion. A simulated driver establishes its model contract only; real adapter tests remain separate.
+
+For scoped concurrency, cover disjoint/overlapping access, escaped observations, dropped linear results, spawn refusal, cancellation request versus quiescence, and bounded schedule exploration with replayable seeds. A timeout is not evidence of deadlock freedom. Known Core phase/instance gaps remain explicit blockers for the affected profiles, not expected failures that make broad lifecycle claims pass.
+
+## Regression strength and CI
+
+Check that the corpus detects deliberate faults such as changing `<` to `<=`, dropping a domain guard, reordering a trapping expression, returning a constant, or accepting a stale/invalid source edit. Make these mutations in isolated temporary artifacts; never alter the shared Core checkout. Recompute native output after mutation and require a behavioral mismatch or admission failure. Retain minimized counterexamples for real defects.
+
+Run fast source/oracle checks on every relevant change. The required scalar integration job must build the pinned Core tools and run the real full flow before publishing that profile as supported. Longer seeded, driver and sanitizer checks can be separate explicit jobs as their capabilities exist. Publish per-profile results; a green scalar job cannot stand for resource, concurrency, Wasm, host-export or DefraDB parity.
+
+Schema/specification checks continue separately. Before changing an expected result, resolve the language contract explicitly and review the affected VC/SF rule; do not bless an implementation regression by refreshing snapshots. Keep the two language references and implementation status in parity.
