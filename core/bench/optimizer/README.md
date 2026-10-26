@@ -6,10 +6,11 @@ The ordinary `nativeC` backend applies these passes after Core checks the entire
 | --- | --- |
 | A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |
 | An access succeeds on every incoming path. | Emit the load or store without another bounds branch. Joins intersect facts. A change to the owner or index can invalidate the proof. |
-| A successful load or store supplied the same cell value and its carrier still holds it. | Read the carrier. A store to an independently owned buffer can preserve the fact. An unknown write, call or fork discards it. |
+| A successful load or store supplied the same cell value and its carrier still holds it. | Read the carrier. A store to an independently owned buffer can preserve the fact. A checked call can also preserve it if the owner, index and carrier all stay in the caller's suffix. A fork discards it. |
 | An owner is live at entry and keeps its allocation and extent throughout the procedure. | Capture its backing pointer and length once. An empty owner still takes the checked failure edge on access. |
 | Two copy ranges belong to distinct owners or are provably disjoint in one owner. | Emit `memcpy`. Possible overlap uses `memmove`. Both paths check offsets and counts before forming pointers. |
 | No reachable `save` can reach a bank through a call, fork or move. | Skip its scratch cleanup and take the failure edge of an empty `restore`. Other rows still release their owned storage. |
+| A `save` goes directly to a `restore` of that same row. | Assign the saved value at the pushing edge, so the pair needs no heap node. Preserve older saved words and handle any other edge entering the restore. |
 | A runtime call can see a word address, but the caller retains part of its frame. | Keep private words in C locals across the call. Copy live word results back on return. |
 | A call or library operation appears only in unreachable blocks. | Traverse the surviving calls, tails and forks. Link only the runtime adapters needed for those blocks and the entry's declared grants. |
 
@@ -39,6 +40,10 @@ A separate synthetic loop isolates forwarding. With all other emitted statements
 
 The compiler remembers up to 32 owner facts per control-flow edge. On a 1,024-arm join, the unbounded prototype took 12.08 s to compile, the bounded pass took 144 ms and the original compiler took 142 ms. A single known allocation still proved all 1,025 accesses in that program. With a different unknown-range write on each arm, the bounded pass took 206 ms and kept the check on the final reread. [Scaling inputs and results](scaling/RESULTS.md)
 
+Preserving caller-owned rows removed a bounds check and a cell reload that survived Clang `-O3` in a histogram loop. Across 48 timing pairs its runtime showed no consistent improvement. When a callee replaced a prefix owner or changed the index or cached word in its prefix, the compiler retained the load. [Histogram and invalidation cases](call-effects/check.py)
+
+Replacing an adjacent save and restore removed 1,024 heap allocations and frees from a checked call loop. In a separate exported digest with contents supplied at runtime, whole-call time at 4,096 words fell from 41.7 µs to 5.37 µs. Empty inputs took approximately the same time on both compilers. Both versions rejected a truncated input without writing the output. [Runtime-input benchmark](saved-words/bench.py) · [Paired samples](saved-words/timings.tsv)
+
 ## Reproduce
 
 Run from `core/` with its pinned Lean toolchain and system C compiler. The first runner checks arithmetic, callbacks, bank identity, channel history, allocation failure and overlapping copies. The specialized runners exercise each pass against the original Core machine, including failed accesses and refused growth.
@@ -47,7 +52,7 @@ Run from `core/` with its pinned Lean toolchain and system C compiler. The first
 lake build nativeC
 python3 bench/optimizer/check.py
 CC=gcc python3 bench/optimizer/check.py --sanitize
-for pass in bounds constants descriptors forward-loads scratch reach; do
+for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words; do
     python3 bench/optimizer/$pass/check.py
 done
 python3 bench/collections/check.py
