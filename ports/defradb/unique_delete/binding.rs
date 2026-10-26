@@ -41,9 +41,13 @@ pub(super) async fn delete<T: Reader + Writer + MaybeSend>(
         Action::Remove => index.build_key_with_doc_short_id(values, doc_short_id)?,
         Action::ReadOwner => {
             let key = index.build_key(values)?;
-            let stored = txn.get(&key).await?;
-            let owner = encode_doc_short_id(doc_short_id);
-            if decide(true, false, stored.as_deref().unwrap_or_default(), &owner) == Action::Keep {
+            let stored = txn.get(&key).await?.unwrap_or_default();
+            let owner = if stored.is_empty() {
+                Vec::new()
+            } else {
+                encode_doc_short_id(doc_short_id)
+            };
+            if decide(true, false, &stored, &owner) == Action::Keep {
                 return Ok(());
             }
             key
