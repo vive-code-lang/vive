@@ -57,13 +57,16 @@ def node(binary, root=None, *, document_acp="none"):
                     raise RuntimeError(f"Node exited with {status}: {log.read()}")
 
 
-def request(node_url, path, body=None):
+def request(node_url, path, body=None, *, tx=None, method=None):
     if isinstance(body, str):
         payload, mime = body.encode(), "text/plain"
     else:
         payload, mime = None if body is None else json.dumps(body).encode(), "application/json"
+    headers = {"Content-Type": mime}
+    if tx is not None:
+        headers["X-DefraDB-Tx"] = str(tx)
     try:
-        with urlopen(Request(node_url + path, payload, {"Content-Type": mime}), timeout=10) as res:
+        with urlopen(Request(node_url + path, payload, headers, method=method), timeout=10) as res:
             data = res.read()
     except HTTPError as err:
         raise RuntimeError(f"{path}: {err.code} {err.read().decode()}") from err

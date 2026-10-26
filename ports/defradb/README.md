@@ -81,6 +81,8 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --
 python3 ports/defradb/tests/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
 ```
 
+Add `--go-operation-names` to execute the chosen mutation inside an explicit transaction and reject unknown names on ordinary GraphQL documents. The HTTP regression selects one of two writes, then checks that only the chosen row survives commit and restart. Run `python3 ports/defradb/tests/operation_names.py /path/to/defra` against the resulting CLI.
+
 Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
 
 ```sh
