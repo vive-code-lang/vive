@@ -382,28 +382,14 @@ absent:
   return err
 end
 
-# Transfer the complete donor in order. An empty receiver exchanges arena
-# owners directly. Otherwise reserve before moving the first element.
-proc list_append<T> in list:LinkedList<T> donor:LinkedList<T> ok = err =
-  locals n:word m:word cap:word forward:word
-  call list_len<T> donor m else refused
-  eq m 0 -> done receiver
-receiver:
-  call list_len<T> list n else refused
-  eq n 0 -> swap reserve
-swap:
-  call list_swap<T> list donor else refused
-  return ok
-reserve:
-  add cap m n
-  le m cap else refused
-  call list_reserve<T> list cap else refused
-  set forward 0
+private proc list_transfer<T> in src:LinkedList<T> dst:LinkedList<T> count:word reverse:word ok = err =
+  locals remaining:word
+  set remaining count
 again:
-  eq m 0 -> done one
+  eq remaining 0 -> done one
 one:
-  call list_transfer_one<T> donor list forward else refused
-  sub m m 1
+  call list_transfer_one<T> src dst reverse else refused
+  sub remaining remaining 1
   jump again
 done:
   return ok
@@ -411,29 +397,61 @@ refused:
   return err
 end
 
-proc list_split_off<T> in list:LinkedList<T> at:word suffix?:LinkedList<T> ok = suffix err =
-  locals n:word count:word cap:word reverse:word
+# Keep the larger arena's live sequence. Moving the receiver in reverse
+# prepends it to the donor, after which exchanging roots restores both roles.
+proc list_append<T> in list:LinkedList<T> donor:LinkedList<T> ok = err =
+  locals n:word m:word cap:word direction:word
+  call list_len<T> donor m else refused
+  eq m 0 -> done receiver
+receiver:
   call list_len<T> list n else refused
-  le at n else refused
-  sub count n at
-  select.eq cap at 0 0 count
-  call list_init<T> suffix cap else refused
-  eq at 0 -> swap start
+  eq n 0 -> swap reserve
+reserve:
+  add cap m n
+  le m cap else refused
+  lt n m -> prepend append
+append:
+  call list_reserve<T> list cap else refused
+  set direction 0
+  call list_transfer<T> donor list m direction else refused
+  return ok
+prepend:
+  call list_reserve<T> donor cap else refused
+  set direction 1
+  call list_transfer<T> list donor n direction else refused
 swap:
-  call list_swap<T> list suffix -> done restore
-start:
-  set reverse 1
-again:
-  eq count 0 -> done one
-one:
-  call list_transfer_one<T> list suffix reverse else restore
-  sub count count 1
-  jump again
+  call list_swap<T> list donor else refused
 done:
   return ok
-restore:
-  call list_append<T> list suffix else restore
-  call list_release_empty<T> suffix else restore
+refused:
+  return err
+end
+
+proc list_split_off<T> in list:LinkedList<T> at:word suffix?:LinkedList<T> ok = suffix err =
+  locals n:word tail:word count:word reverse:word
+  call list_len<T> list n else refused
+  le at n else refused
+  sub tail n at
+  select.lt count at tail at tail
+  call list_init<T> suffix count else refused
+  lt at tail -> prefix suffix_side
+prefix:
+  set reverse 0
+  call list_transfer<T> list suffix count reverse else restore_prefix
+  call list_swap<T> list suffix else restore_prefix
+  return ok
+suffix_side:
+  set reverse 1
+  call list_transfer<T> list suffix count reverse else restore_suffix
+  return ok
+restore_prefix:
+  call list_append<T> suffix list else restore_prefix
+  call list_swap<T> list suffix else restore_prefix
+  jump release
+restore_suffix:
+  call list_append<T> list suffix else restore_suffix
+release:
+  call list_release_empty<T> suffix else restore_suffix
 refused:
   return err
 end
