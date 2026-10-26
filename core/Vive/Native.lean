@@ -152,24 +152,42 @@ private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Opt
   | .fork cut left right yes no =>
     return forkCode libs entryReturns cut.1.1 left right yes no
 
-private def shift (offset : Nat) : Optimize.Constants.Statement → Optimize.Constants.Statement
-  | .prim op yes no => .prim op (offset + yes) (offset + no)
-  | .jump dst => .jump (offset + dst)
-  | .branch yes no => .branch (offset + yes) (offset + no)
-  | .call cut id yes no => .call cut id (offset + yes) (offset + no)
-  | .fork cut l r yes no => .fork cut l r (offset + yes) (offset + no)
+private def retarget (target : Nat → Nat) : Optimize.Constants.Statement → Optimize.Constants.Statement
+  | .prim op yes no => .prim op (target yes) (target no)
+  | .jump dst => .jump (target dst)
+  | .branch yes no => .branch (target yes) (target no)
+  | .call cut id yes no => .call cut id (target yes) (target no)
+  | .fork cut l r yes no => .fork cut l r (target yes) (target no)
   | stmt => stmt
 
 private def blockBody (libs : Std.Native.Libraries) (returns : Array (Option Bool)) (layout : Layout)
-    (proc : Optimize.Reach.Procedure) (offset : Nat) (version : Option (Optimize.LoopVersion.Plan proc.source)) :
+    (proc : Optimize.Reach.Procedure) (version : Option (Optimize.LoopVersion.Plan proc)) (capture hot : Bool) :
     Frontend.Result Code := do
   let blocks ← proc.source.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
+    if hot && !version.any (·.body.contains pc) then return []
     let some stmt := proc.code[pc]! | return []
-    let bounded := proc.bounded[pc]?.getD false || version.any (·.elides pc stmt)
-    let stmt := if offset == 0 then stmt else shift offset stmt
+    let bounded := proc.bounded[pc]?.getD false || (hot && version.any (·.elides pc stmt))
+    let stmt := version.elim stmt fun p => retarget (p.target capture hot pc) stmt
+    let label := if hot then proc.source.blocks.length + pc else pc
     let body ← instruction libs returns proc.id layout bounded ctx stmt
-    return s!"b{offset + pc}:;" :: body.map ("    " ++ ·)
+    return s!"b{label}:;" :: body.map ("    " ++ ·)
   return blocks.flatten
+
+private def header (layout : Layout) (p : Optimize.LoopVersion.Plan proc) : Code :=
+  let index := layout.register p.guard.index
+  let limit := word layout.register p.guard.limit
+  let lengths := p.guard.owners.map fun s => s!"{index} < {Optimize.Descriptors.length layout.descriptors s}"
+  let test := String.intercalate " && " (s!"{index} < {limit}" :: lengths)
+  let offset := proc.source.blocks.length
+  let separate := match p.guard.owners with
+    | [s,t] => if s != t then
+        let cells := Optimize.Descriptors.cells layout.descriptors
+        ["#ifdef __has_builtin", "#if __has_builtin(__builtin_assume_separate_storage)",
+         s!"        __builtin_assume_separate_storage({cells s}, {cells t});", "#endif", "#endif"]
+      else []
+    | _ => []
+  [s!"b{offset + p.header}:;", s!"    if ({test}) " ++ "{"] ++ separate ++
+    ["        " ++ jump (offset + p.body.first), "    }", "    " ++ jump p.header]
 
 private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
     (scratch : Optimize.Scratch.Plan) (promote : Bool) (proc : Optimize.Reach.Procedure) : Frontend.Result Code := do
@@ -179,24 +197,23 @@ private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Optio
   let layout : Layout := ⟨shared, scratch.mayHold id, Optimize.Descriptors.analyze f⟩
   let locals := (f.entry.1.1.zipIdx.drop shared).map fun (kind, i) =>
     if kind == .word then s!"    uint64_t s{i} = w[{i}];" else s!"    uint64_t s{i};"
-  let original ← blockBody libs entryReturns layout proc 0 none
-  let blocks ← match Optimize.LoopVersion.select proc with
+  let plan := Optimize.LoopVersion.select proc
+  let extra := plan.elim [] (·.captures layout.descriptors)
+  let capture := !extra.isEmpty
+  let original ← blockBody libs entryReturns layout proc plan capture false
+  let blocks ← match plan with
     | none => pure original
-    | some plan => do
-      let count := layout.register plan.guard.limit
-      let limits := plan.guard.owners.map fun s => s!"{count} <= {Optimize.Descriptors.length layout.descriptors s}"
-      let test := String.intercalate " && " (s!"{count} != 0" :: limits)
+    | some p => do
       let offset := f.blocks.length
-      let fast ← blockBody libs entryReturns layout proc offset (some plan)
-      let entry := match plan.guard.owners with
-        | [s,t] => if s != t then
-            let cells := Optimize.Descriptors.cells layout.descriptors
-            [s!"    if ({test}) " ++ "{", "#ifdef __has_builtin", "#if __has_builtin(__builtin_assume_separate_storage)",
-             s!"        __builtin_assume_separate_storage({cells s}, {cells t});", "#endif", "#endif",
-             "        " ++ jump offset, "    }"]
-          else [s!"    if ({test}) {jump offset}"]
-        | _ => [s!"    if ({test}) {jump offset}"]
-      pure (entry ++ original ++ fast)
+      let first := (if capture then 2 else 1) * offset + p.header
+      let entry := if p.header == 0 then ["    " ++ jump first] else []
+      let hotLayout := {layout with descriptors := layout.descriptors ++ extra}
+      let fast ← blockBody libs entryReturns hotLayout proc plan capture true
+      let region := header hotLayout p ++ fast
+      let region := if capture then
+        [s!"b{first}:;", "    {"] ++ (Optimize.Descriptors.declarations extra).map ("    " ++ ·) ++ region ++ ["    }"]
+        else region
+      pure (entry ++ original ++ region)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
     locals ++ ((Optimize.Descriptors.declarations layout.descriptors).map ("    " ++ ·)) ++
     blocks ++ ["}", ""]

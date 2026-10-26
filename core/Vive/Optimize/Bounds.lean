@@ -716,13 +716,13 @@ private def accesses (graph : Graph) : _root_.Std.HashSet (Nat × Arg) := Id.run
       | _ => pure ()
   return seen
 
-private def solve (graph : Graph) (entry : Facts) :=
+def solve (graph : Graph) (entry : Facts) :=
   let seen := accesses graph
   forward graph.size entry join (transfer (fun s i => seen.contains (s,i)) graph)
 
 /-- Every reachable guard admitted by the fixed point is in bounds, including
 on every trip around a loop and after every possible call result. -/
-private theorem inBounds_on_visit {graph : Graph} (solved : solve graph entry = some a)
+theorem inBounds_on_visit {graph : Graph} (solved : solve graph entry = some a)
     (initialOK : Holds entry startState) (trace : Visit (Step graph) startState pc x)
     (atBlock : (a[pc]?).join = some facts) (admitted : proves facts s i = true) :
     InBounds x s i := by
@@ -741,19 +741,19 @@ def access : Instr Standard.Op Standard.Cut → Option (Nat × Arg)
 
 /-- True at exactly the labels where this analysis proves the access guard
 redundant. A missing solution retains every guard in the procedure. -/
-def analyzeFrom (f : Proc Standard.Ctx Standard.Op Standard.Cut) (entry : Facts) : Array Bool :=
-  match solve (graph f) entry with
+def analyze (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Array Bool :=
+  match solve (graph f) [] with
   | none => Array.replicate f.blocks.length false
   | some solution => f.blocks.toArray.mapIdx fun pc block =>
     (solution[pc]?).join.any fun facts => (access block.2).any fun (s, i) => proves facts s i
 
 /-- The decision consumed by the native renderer implies the concrete bound
 on every modeled visit to this exact instruction. -/
-theorem analyzeFrom_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut} (initialOK : Holds entry startState)
+theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
     (trace : Visit (Step (graph f)) startState pc x) (atPC : f.blocks[pc]? = some (ctx, ins))
-    (accessed : access ins = some (s,i)) (elided : (analyzeFrom f entry)[pc]? = some true) : InBounds x s i := by
-  unfold analyzeFrom at elided
-  cases solved : solve (graph f) entry with
+    (accessed : access ins = some (s,i)) (elided : (analyze f)[pc]? = some true) : InBounds x s i := by
+  unfold analyze at elided
+  cases solved : solve (graph f) [] with
   | none => simp [solved, Array.getElem?_replicate] at elided
   | some table =>
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, Option.map_some,
@@ -763,14 +763,7 @@ theorem analyzeFrom_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut} (init
     rw [accessed] at elided
     cases atBlock : (table[pc]?).join with
     | none => rw [atBlock] at elided; contradiction
-    | some facts => exact inBounds_on_visit solved initialOK trace atBlock (by rwa [atBlock] at elided)
-
-def analyze (f : Proc Standard.Ctx Standard.Op Standard.Cut) := analyzeFrom f []
-
-theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
-    (trace : Visit (Step (graph f)) startState pc x) (atPC : f.blocks[pc]? = some (ctx, ins))
-    (accessed : access ins = some (s,i)) (elided : (analyze f)[pc]? = some true) : InBounds x s i :=
-  analyzeFrom_sound (fun _ h => by cases h) trace atPC accessed elided
+    | some facts => exact inBounds_on_visit solved (fun _ h => by cases h) trace atBlock (by rwa [atBlock] at elided)
 
 end Vive.Optimize.Bounds
 

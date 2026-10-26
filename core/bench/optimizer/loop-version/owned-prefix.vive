@@ -1,0 +1,69 @@
+# The loop count and both owners are established after entry. The returned
+# digest observes the first fault, its last value, and all completed stores.
+proc transform_frame in data:owner result src dst request sl dl i value reason j ok data:owner result:word err data:owner result:word
+  set result 0
+  set request 0
+  set sl 0
+  set dl 0
+  set i 0
+  set value 0
+  set reason 0
+  set j 0
+  load request data 0 else failed
+  load sl data 1 else failed
+  load dl data 2 else failed
+  alloc src sl else failed
+  alloc dst dl else free_src
+  copy src 0 data 3 sl else drop
+loop:
+  lt i request -> read finish
+read:
+  load value src i else src_short
+  mul value value 3
+  add value value 7
+  store dst i value else dst_short
+  add i i 1
+  jump loop
+src_short:
+  set reason 1
+  jump finish
+dst_short:
+  set reason 2
+finish:
+  mul result reason 1000003
+  add result result i
+  mul result result 33
+  xor result result value
+fold:
+  lt j i -> mix done
+mix:
+  load value dst j else drop
+  mul result result 33
+  xor result result value
+  add j j 1
+  jump fold
+done:
+  release dst
+  release src
+  clear request
+  clear sl
+  clear dl
+  clear i
+  clear value
+  clear reason
+  clear j
+  return ok
+drop:
+  release dst
+free_src:
+  release src
+failed:
+  clear request
+  clear sl
+  clear dl
+  clear i
+  clear value
+  clear reason
+  clear j
+  return err
+end

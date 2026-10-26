@@ -2,8 +2,10 @@
 import argparse
 import ctypes
 from itertools import product
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 
@@ -16,32 +18,57 @@ from containers import RUSTFLAGS
 Word = ctypes.c_uint64
 Ptr = ctypes.POINTER(Word)
 MASK = (1 << 64) - 1
+CC = os.environ.get("CC", "clang")
 
 
-def build(root, name, compiler, runtime, source=HERE / "transform.vive"):
-    root.mkdir(parents=True, exist_ok=True)
-    cflags = [*CFLAGS, "-fPIC", "-std=c11", "-I", runtime]
-    if compiler:
-        c = root / "program.c"
-        c.write_text(output(compiler, source) + (HERE / "adapter.c").read_text())
-        obj = root / "transform.o"
-        run("clang", *cflags, "-Dmain=vive_example_main", "-c", c, "-o", obj)
-        # Retain the entry wrapper and any private procedures it calls.
-        run("ld", "-r", "--gc-sections", "-u", "transform", obj, "-o", root / "application.o")
-        obj = root / "application.o"
-    elif name == "cpp":
+def control(root, name):
+    if name == "cpp":
         obj = root / "transform.o"
         run("clang++", *CFLAGS, "-fPIC", "-std=c++20", "-fno-exceptions", "-fno-rtti",
             "-c", HERE / "transform.cpp", "-o", obj)
     else:
         obj = root / "libtransform.a"
         run("rustc", *RUSTFLAGS, "-Crelocation-model=pic", HERE / "transform.rs", "-o", obj)
-    links = [obj, "-Wl,--gc-sections", "-pthread", "-lm", "-ldl"]
+    return obj
+
+
+def native(root, source, output_name, runtime, *flags):
+    obj = root / output_name
+    run(CC, *CFLAGS, "-fPIC", "-std=c11", "-I", runtime, *flags, "-c", source, "-o", obj)
+    return obj
+
+
+def link(root, objs, symbol, driver, runtime):
+    links = [*objs, "-Wl,--gc-sections", "-pthread", "-lm", "-ldl"]
     lib = root / "check.so"
-    run("clang", "-shared", "-Wl,-u,transform", *links, "-o", lib)
-    run("clang", *cflags, "-c", HERE / "driver.c", "-o", root / "driver.o")
-    run("clang", root / "driver.o", *links, "-o", root / "run")
+    run(CC, "-shared", f"-Wl,-u,{symbol}", *links, "-o", lib)
+    run(CC, native(root, HERE / driver, "driver.o", runtime), *links, "-o", root / "run")
     return lib
+
+
+def build(root, name, compiler, runtime, source=HERE / "transform.vive"):
+    root.mkdir(parents=True, exist_ok=True)
+    if compiler:
+        c = root / "program.c"
+        c.write_text(output(compiler, source) + (HERE / "adapter.c").read_text())
+        full = native(root, c, "transform.o", runtime, "-Dmain=vive_example_main")
+        obj = root / "application.o"
+        run("ld", "-r", "--gc-sections", "-u", "transform", full, "-o", obj)
+    else:
+        obj = control(root, name)
+    return link(root, [obj], "transform", "driver.c", runtime)
+
+
+def build_frame(root, name, compiler, runtime, source=HERE / "owned-prefix.vive"):
+    root.mkdir(parents=True, exist_ok=True)
+    if compiler:
+        c = root / "program.c"
+        c.write_text(output(compiler, "export", source, "transform_frame", "vive_transform_frame"))
+        objs = [native(root, c, "frame.o", runtime)]
+    else:
+        objs = [native(root, HERE / "frame-control.c", "frame.o", runtime), control(root, name)]
+    objs.append(native(root, runtime / "runtime.c", "runtime.o", runtime))
+    return link(root, objs, "vive_transform_frame", "frame-driver.c", runtime)
 
 
 def expected(dest, src, request):
@@ -100,7 +127,139 @@ def exceptional(backend, runtime, root):
     changed.write_text(source.replace("  set copied 0", "  add request request 1\n  set copied 0"))
     lib = build(root / "changed", "vive", backend, runtime, changed)
     verify(load(lib), 2, 2, 2, lambda d,s,n: expected(d, s, n + 1))
-    assert "__builtin_assume_separate_storage" not in (root / "changed/program.c").read_text()
+    assert "__builtin_assume_separate_storage" in (root / "changed/program.c").read_text()
+
+    # An edge into the body's interior never took the guard. With zero
+    # requested the source explicitly executes the read and store once.
+    bypass = root / "bypass.vive"
+    bypass.write_text(source.replace("  set last 0\nloop:", "  set last 0\n  eq request 0 -> read loop\nloop:"))
+    lib = build(root / "bypass", "vive", backend, runtime, bypass)
+    for d, s in [(0, 0), (0, 1), (1, 1)]:
+        verify(load(lib), d, s, 0, lambda dst,src,n: expected(dst, src, 1))
+
+    # Reentering the body without testing the incremented cursor invalidates
+    # its initial bounds. A complete solution must intersect this backedge.
+    inner = root / "inner.vive"
+    inner.write_text(source.replace("  jump loop", "  eq copied request -> loop read"))
+    lib = build(root / "inner", "vive", backend, runtime, inner)
+    verify(load(lib), 2, 2, 3)
+    assert "__builtin_assume_separate_storage" not in (root / "inner/program.c").read_text()
+
+    entry = root / "header-at-entry.vive"
+    entry.write_text(source.replace("  call transform", "  set copied 0\n  set reason 0\n  set last 0\n  call transform")
+        .replace("request:word copied reason last ok", "request:word copied:word reason:word last:word ok")
+        .replace("  set copied 0\n  set reason 0\n  set last 0\nloop:", "loop:"))
+    lib = build(root / "header-at-entry", "vive", backend, runtime, entry)
+    for d, s, n in [(2, 2, 2), (1, 2, 2), (2, 1, MASK)]: verify(load(lib), d, s, n)
+
+
+def frame_result(words):
+    if len(words) < 3: return None
+    n, s, d = words[:3]
+    if len(words) - 3 < s: return None
+    _, (count, reason, last), cells = expected([0] * d, words[3:3+s], n)
+    digest = ((reason * 1000003 + count) * 33 ^ last) & MASK
+    for v in cells[:count]: digest = (digest * 33 ^ v) & MASK
+    return digest
+
+
+FRAME_DIRECTED = [(), (2, 1), (0, 0, 0), (2, 3, 2, 7, MASK, 9), (4, 2, 3, 7, 9),
+                  (4, 3, 2, MASK, 9, 3), (4, 2, 2, 5, 7), (MASK, 2, 2, 5, 7), (1, 2, 2, 5)]
+
+
+def frame_fn(lib):
+    fn = lib.vive_transform_frame
+    fn.argtypes, fn.restype = [Ptr, ctypes.c_size_t, Ptr], ctypes.c_bool
+    return fn
+
+
+def check_frame_call(fn, words, want):
+    data, out = (Word * len(words))(*words), Word(1729)
+    assert (fn(data, len(words), ctypes.byref(out)), out.value, tuple(data)) == (
+        want is not None, 1729 if want is None else want, words), words
+
+
+def verify_frame(path):
+    lib = ctypes.CDLL(str(path.resolve()))
+    fn = frame_fn(lib)
+    cases = list(FRAME_DIRECTED)
+    for n, s, d in product((0, 1, 2, 4, MASK), range(5), range(5)):
+        payload = tuple((i * 0xe334942bee981037 + 9) & MASK for i in range(s))
+        cases.append((n, s, d, *payload, 73))
+        if s: cases.append((n, s, d, *payload[:-1]))
+    for words in cases:
+        check_frame_call(fn, words, frame_result(words))
+    configure = lib.vive_config
+    configure.argtypes, configure.restype = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)], ctypes.c_bool
+    for bank in (0, 2, 3):
+        flags = (ctypes.c_char_p * 4)(b"probe", b"--deny", str(bank).encode(), b"0")
+        assert configure(4, flags)
+        check_frame_call(fn, (2, 2, 2, 5, 7), None)
+    assert configure(0, None)
+    return len(cases) + 3
+
+
+def frame_raw(source, inputs):
+    observed = subprocess.check_output(["lake", "env", "lean", "--run", HERE.parent / "reach-memory/Reference.lean", source,
+        "transform_frame", *(",".join(map(str, words)) for words in inputs)], text=True, cwd=CORE, timeout=60)
+    return [None if x == "err" else int(x) for x in observed.splitlines()]
+
+
+def owned_prefix(backend, runtime, root):
+    source = HERE / "owned-prefix.vive"
+    lib = build_frame(root / "owned", "vive", backend, runtime, source)
+    cases = verify_frame(lib)
+    emitted = (root / "owned/program.c").read_text()
+    assert "__builtin_assume_separate_storage(cells_2, cells_3)" in emitted
+    directed = FRAME_DIRECTED
+    assert frame_raw(source, directed) == [frame_result(w) for w in directed]
+
+    # Reenter after changing a live owner's length or only its address.
+    reentry = (source.read_text().replace("value reason j ok", "value reason j phase spare ok")
+        .replace("  set result 0", "  set result 0\n  set phase 0")
+        .replace("  clear j", "  clear j\n  clear phase").replace("finish:\n",
+        "finish:\n  eq reason 0 -> phase_test output\nphase_test:\n  eq phase 0 -> replace output\n"
+        "replace:\n  set phase 1\n{replace}\n  set i 0\n  jump loop\noutput:\n"))
+    refresh_inputs = [(n, 2, 2, 5, 9) for n in (0, 1, 2)]
+    variants = [
+        ("refresh", "  release dst\n  alloc dst 1 else free_src", refresh_inputs,
+         [frame_result((n, 2, 1, 5, 9)) for n in (0, 1, 2)]),
+        # First pass maps 5 to 22. After swapping equal-sized owners the
+        # second pass reads 22 and writes 73. Stale addresses give 1810.
+        ("swap", "  move src spare\n  move dst src\n  move spare dst", [(1, 1, 1, 5)], [3361]),
+    ]
+    reentered = 0
+    for name, replacement, inputs, expectations in variants:
+        program = root / f"{name}.vive"
+        program.write_text(reentry.format(replace=replacement))
+        lib = build_frame(root / name, "vive", backend, runtime, program)
+        fn = frame_fn(ctypes.CDLL(str(lib.resolve())))
+        assert frame_raw(program, inputs) == expectations
+        for words, expect in zip(inputs, expectations, strict=True): check_frame_call(fn, words, expect)
+        reentered += len(inputs)
+
+    # Both forked children do real work in their own part of the frame before
+    # the first snapshot. The joined request and source determine the result.
+    forked = root / "forked.vive"
+    forked.write_text(source.read_text().replace("loop:\n", "  fork edit_words advance_request with data result src dst -> loop drop\nloop:\n", 1) + """
+proc edit_words in data:owner result:word src:owner dst:owner ok = err =
+  store src 0 17 else failed
+  return ok
+failed:
+  return err
+end
+proc advance_request in request:word sl:word dl:word i:word value:word reason:word j:word ok = err =
+  add request request 1
+  return ok
+end
+""")
+    fork_lib = build_frame(root / "forked", "vive", backend, runtime, forked)
+    fn = frame_fn(ctypes.CDLL(str(fork_lib.resolve())))
+    fork_inputs = [(1, 2, 1, 5, 9), (0, 2, 2, 5, 9), (MASK, 2, 2, 5, 9), (1, 0, 2)]
+    expectations = [frame_result(((n + 1) & MASK, s, d, 17, 9)) if s else None for n,s,d,*_ in fork_inputs]
+    assert frame_raw(forked, fork_inputs) == expectations
+    for words, expect in zip(fork_inputs, expectations, strict=True): check_frame_call(fn, words, expect)
+    return cases + reentered + len(fork_inputs), len(directed) + reentered + len(fork_inputs)
 
 
 if __name__ == "__main__":
@@ -113,4 +272,6 @@ if __name__ == "__main__":
         lib = build(root / "vive", "vive", args.backend.resolve(), args.runtime.resolve())
         print(f"{verify_all(lib)} native length triples matched the scalar oracle")
         exceptional(args.backend.resolve(), args.runtime.resolve(), root)
-        print("Residual fast-body failure and invalidated entry bound matched")
+        print("Residual failure, changed limit, unguarded entry and interior backedge matched")
+        cases, raw = owned_prefix(args.backend.resolve(), args.runtime.resolve(), root)
+        print(f"{cases} post-allocation ABI inputs matched the oracle; {raw} also matched raw Core")

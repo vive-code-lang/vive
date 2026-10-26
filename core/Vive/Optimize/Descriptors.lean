@@ -17,7 +17,7 @@ private def stableOp (slot : Nat) (op : Op) : Bool :=
     | .move src dst => slot != src && slot != dst
     | _ => false
 
-private def stable (slot : Nat) : Statement → Bool
+def stable (slot : Nat) : Statement → Bool
   | .prim (.inl (.system op)) .. => stableOp slot op
   | .call cut .. => cut.1.1 ≤ slot
   | .jump .. | .branch .. | .ret .. | .tail .. => true
@@ -124,25 +124,27 @@ inductive Next : Statement → State → State → Prop where
   | fork : Next (.fork cut left right yes no) x y
   | library (notSystem : ∀ op, linked ≠ .inl (.system op)) : Next (.prim linked yes no) x y
 
+theorem stable_next (ok : stable s stmt = true) (step : Next stmt x y) : descriptor y s = descriptor x s := by
+  cases step with
+  | system actual => exact stableOp_sound ok actual
+  | call width returned =>
+    have kept : _ ≤ s := of_decide_eq_true ok
+    simp [descriptor, List.getElem?_append_right (width ▸ kept),
+      List.getElem?_append_right (returned ▸ kept), width, returned]
+  | jump | branch | selfTail => rfl
+  | fork => cases ok
+  | @library linked _ _ _ _ notSystem =>
+    cases linked with
+    | inr => cases ok
+    | inl primitive =>
+      cases primitive <;> first | cases ok | exact False.elim (notSystem _ rfl)
+
 theorem selected_stable (selected : s ∈ analyze f) (atBlock : (ctx, stmt) ∈ f.blocks)
     (step : Next stmt x y) : descriptor y s = descriptor x s := by
   unfold analyze at selected
   split at selected
   · have checks := (List.mem_filter.mp selected).2
-    have ok := List.all_eq_true.mp (Bool.and_eq_true_iff.mp checks).2 _ atBlock
-    cases step with
-    | system actual => exact stableOp_sound ok actual
-    | call width returned =>
-      have kept : _ ≤ s := of_decide_eq_true ok
-      simp [descriptor, List.getElem?_append_right (width ▸ kept),
-        List.getElem?_append_right (returned ▸ kept), width, returned]
-    | jump | branch | selfTail => rfl
-    | fork => cases ok
-    | @library linked _ _ _ _ notSystem =>
-      cases linked with
-      | inr => cases ok
-      | inl primitive =>
-        cases primitive <;> first | cases ok | exact False.elim (notSystem _ rfl)
+    exact stable_next (List.all_eq_true.mp (Bool.and_eq_true_iff.mp checks).2 _ atBlock) step
   · contradiction
 
 /-- Any finite path through the procedure preserves its entry descriptor,

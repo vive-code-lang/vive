@@ -41,6 +41,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", type=int, nargs="+", default=[32, 256, 1024])
     parser.add_argument("--source", type=Path, action="append", default=[], help="additional executable .vive workload")
+    parser.add_argument("--export", nargs=2, action="append", default=[], metavar=("SOURCE", "PROCEDURE"),
+                        help="additional checked word-buffer export")
     args = parser.parse_args()
     compilers = [p.resolve() for p in args.compiler]
     os.sched_setaffinity(0, {args.cpu})
@@ -52,6 +54,7 @@ def main():
                      select_odd=["export", HERE / "select-odd.vive", "select_odd", "vive_select_odd"],
                      map=[CORE / "bench/collections/map.vive"])
         cases.update({p.stem: [p.resolve()] for p in args.source})
+        cases.update({name: ["export", Path(src).resolve(), name, "vive_compile_probe"] for src,name in args.export})
         for kind in ["unrelated", "scatter"]:
             for n in args.sizes:
                 cases[f"{kind}-{n}"] = generated(kind, n, work)
