@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 /* Signed timestamps use their 64-bit representation. AVRational members and
-   AVRounding use the low 32 bits. Delta writes two distinct outputs on success. */
+   AVRounding use the low 32 bits. Delta interprets duration as a signed low-32-bit
+   C int and writes two distinct outputs on success. */
 bool vive_av_rescale_rnd(uint64_t a, uint64_t b, uint64_t c, uint64_t rnd, uint64_t *out);
 bool vive_av_rescale_q_rnd(uint64_t a, uint64_t sn, uint64_t sd, uint64_t dn, uint64_t dd, uint64_t rnd, uint64_t *out);
 bool vive_av_compare_ts(uint64_t a, uint64_t an, uint64_t ad, uint64_t b, uint64_t bn, uint64_t bd, uint64_t *out);

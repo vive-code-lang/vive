@@ -159,8 +159,67 @@ static void numeric(void)
     ok=vive_av_add_stable(1,1,10,1,0,1,&x); refused(ok,x,y);
 }
 
+static int chains(void)
+{
+    const struct {
+        const char *name; AVRational clock,step; int64_t begin; int samples,updates;
+    } cases[]={
+        {"48000Hz_1024_to_ms",{1,1000},{1,48000},0,1024,3000},
+        {"44100Hz_1024_to_ms",{1,1000},{1,44100},0,1024,4410},
+        {"24000_1001_to_90k",{1,90000},{1001,24000},0,1,2400},
+        {"cross_zero_24000_1001",{1,90000},{1001,24000},-3003000,1,1600},
+        {"beyond_binary64_ticks",{1,90000},{1001,24000},(INT64_C(1)<<40)*15015,1,2400},
+    };
+    printf("{\"ffmpeg\":\"%s\",\"chains\":[",av_version_info());
+    for(size_t j=0;j<COUNT(cases);j++) {
+        int64_t value=cases[j].begin, stock=value;
+        int64_t n=(int64_t)cases[j].samples*cases[j].step.num*cases[j].clock.den;
+        int64_t d=(int64_t)cases[j].step.den*cases[j].clock.num;
+        for(int i=1;i<=cases[j].updates;i++) {
+            uint64_t got=poison;
+            bool ok=vive_av_add_stable(cases[j].clock.num,cases[j].clock.den,value,
+                                       cases[j].step.num,cases[j].step.den,cases[j].samples,&got);
+            stock=av_add_stable(cases[j].clock,stock,cases[j].step,cases[j].samples);
+            int64_t args[]={cases[j].begin,i};
+            match(cases[j].name,args,COUNT(args),ok,got,stock);
+            value=(int64_t)got;
+#if defined(__SIZEOF_INT128__)
+            __int128 exact=(__int128)cases[j].begin*d+(__int128)i*n;
+            int64_t nearest=(int64_t)(exact<0 ? -((-exact+d/2)/d) : (exact+d/2)/d);
+            match("chained exact position",args,COUNT(args),true,value,nearest);
+#endif
+        }
+        int64_t expected=cases[j].begin+(int64_t)cases[j].updates*n/d;
+        match("chain endpoint",&cases[j].begin,1,true,value,expected);
+        printf("%s{\"name\":\"%s\",\"begin\":%"PRId64",\"updates\":%d,\"vive_end\":%"PRId64
+               ",\"stock_end\":%"PRId64",\"exact_end\":%"PRId64"}",
+               j?",":"",cases[j].name,cases[j].begin,cases[j].updates,value,stock,expected);
+    }
+    fputs("],\"delta_duration_words\":[",stdout);
+    const uint64_t words[]={UINT64_C(0x100000007),UINT64_C(0xffffffff0000000f),
+                            UINT64_C(0x100000000),UINT64_C(0x1ffffffff)};
+    for(size_t i=0;i<COUNT(words);i++) {
+        uint64_t got=poison,next=poison;
+        bool ok=vive_av_rescale_delta(1,1000,73,1,48000,words[i],INT64_MIN,1,90000,&got,&next);
+        int32_t duration=(int32_t)(uint32_t)words[i];
+        if(duration<0) refused(ok,got,next);
+        else {
+            int64_t last=INT64_MIN;
+            int64_t expected=av_rescale_delta((AVRational){1,1000},73,(AVRational){1,48000},
+                                              duration,&last,(AVRational){1,90000});
+            match("delta low word",&last,1,ok,got,expected);
+            match("delta low word state",&last,1,ok,next,last);
+        }
+        printf("%s{\"word\":%"PRIu64",\"signed_low32\":%"PRId32",\"accepted\":%s}",
+               i?",":"",words[i],duration,ok?"true":"false");
+    }
+    puts("]}");
+    return 0;
+}
+
 int main(int argc,char **argv)
 {
+    if(argc==2 && !strcmp(argv[1],"stable-chains")) return chains();
     if(argc==1) numeric();
     else if(argc==2 && !strcmp(argv[1],"packets")) {
         /* scale num/den, pts, frame duration in ticks, audio sample rate */
