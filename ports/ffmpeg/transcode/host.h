@@ -8,5 +8,9 @@
 /* pixfmt: 0 = RGB24, 1 = YUV420P. UINT64_MAX requests all frames. */
 int vt_run_command(const char *input, const char *output, bool overwrite,
                    uint64_t pixfmt, uint64_t limit);
+#ifdef VIVE_WITH_HFLIP
+int vt_run_hflip_command(const char *input, const char *output, bool overwrite,
+                         uint64_t pixfmt, uint64_t limit);
+#endif
 
 #endif

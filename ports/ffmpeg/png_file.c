@@ -39,7 +39,7 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
 
     /* The checked plan bounds the pixel count and admits only RGB8 and RGBA8. */
     uint64_t pixel_bytes = width * height * 4, row_bytes = width * channels;
-    if (pixel_bytes > cap || row_bytes > (SIZE_MAX - pixel_bytes) / 2 ||
+    if (pixel_bytes > cap || row_bytes > SIZE_MAX - pixel_bytes ||
         compressed > SIZE_MAX || compressed > ULONG_MAX ||
         filtered_size > SIZE_MAX || filtered_size > ULONG_MAX)
         return false;
@@ -53,18 +53,17 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
     }
 
     size_t pixels = (size_t)pixel_bytes, stride = (size_t)row_bytes;
-    uint8_t *scratch = VV_MALLOC(pixels + 2 * stride);
+    uint8_t *scratch = VV_MALLOC(pixels + stride);
     bool ok = false;
     if (scratch) {
         uint64_t rendered;
-        /* Short Adam7 rows may still consume the unused lanes of these full-width views. */
-        memset(scratch, 0, 2 * stride);
+        memset(scratch, 0, stride);
         ok = vive_png_file_render(filtered, (size_t)filtered_size, scratch, stride,
-                                  scratch + stride, stride, scratch + 2 * stride, pixels,
+                                  scratch + stride, pixels,
                                   width, height, channels, interlace, key, &rendered) &&
              rendered == pixels;
         if (ok) {
-            memcpy(rgba, scratch + 2 * stride, pixels);
+            memcpy(rgba, scratch + stride, pixels);
             *written = rendered;
         }
     }

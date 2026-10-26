@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import traceback
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +34,24 @@ PATCH_PATHS = {"a/surface/compiler/frontend.py", "a/surface/compiler/cli.py"}
 
 def run(*args, **kwargs):
     return subprocess.check_output(args, **kwargs)
+
+
+def retain_result(directory, label, result, *, cwd=None, stdout=False):
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / (label + ".stderr")).write_bytes(result.stderr)
+    if stdout:
+        (directory / (label + ".stdout")).write_bytes(result.stdout)
+    metadata = dict(argv=list(map(str, result.args)), cwd=str(cwd or Path.cwd()),
+                    returncode=result.returncode, stdout_bytes=len(result.stdout))
+    (directory / (label + ".json")).write_text(json.dumps(metadata, indent=2) + "\n")
+
+
+def retain_sources(compose, evidence):
+    source = evidence / "source"; source.mkdir()
+    for name in ("paeth.vive", "surface-paeth.vive", "surface-rows.vive", "core-rows.vive", "paeth.map.json"):
+        (source / name).write_bytes((compose / name).read_bytes())
+    for path in (HERE / "runtime_map.lean", HERE / "runtime_trace.c", UP / "png_probe.c"):
+        (source / path.name).write_bytes(path.read_bytes())
 
 
 def git(*args):
@@ -142,20 +161,25 @@ def row_abi(builddir, temp, cc):
     return direct(lib)
 
 
-def traced(args, builddir, compose, temp):
+def traced(args, builddir, compose, temp, evidence):
     objects, symbols = [], {}
     for name, route, renamed in zip(ENTRIES, ("row","adam7"), ("png_real_row","png_real_inplace")):
         # Query the exact Core lowering for this export. Imported procedures can
         # get fresh names; the source origin identifies the generated Surface module.
         leaf = compose / "surface-paeth.vive"
-        symbol, origin = run(args.lake, "env", "lean", "--run", HERE / "runtime_map.lean",
-                             compose / "surface-rows.vive", name, leaf, cwd=args.core).decode().splitlines()
+        mapping = subprocess.run([str(a) for a in (args.lake, "env", "lean", "--run",
+                                 HERE / "runtime_map.lean", compose / "surface-rows.vive", name, leaf)],
+                                 cwd=args.core, capture_output=True)
+        retain_result(evidence / "mapping", name, mapping, cwd=args.core, stdout=True)
+        mapping.check_returncode()
+        symbol, origin = mapping.stdout.decode().splitlines()
         assert Path(origin) == leaf
         symbols[route] = symbol
         c, o = temp / ("trace-" + name + ".c"), temp / ("trace-" + name + ".o")
         code = (builddir.parent / "link" / (name + ".c")).read_text()
         c.write_text(code + f'\n__attribute__((no_instrument_function)) const void *surface_leaf_{route}(void)'
                      + f' {{ return (const void *){symbol}; }}\n')
+        (evidence / "trace-source" / c.name).write_bytes(c.read_bytes())
         run(args.cc, "-std=c11", "-O1", "-fno-inline", "-finstrument-functions", "-I", args.core / "runtime",
             "-Dvive_" + name + "=" + renamed, "-c", c, "-o", o)
         objects.append(o)
@@ -168,7 +192,7 @@ def traced(args, builddir, compose, temp):
     return exe, symbols
 
 
-def trace_images(exe, fixtures, directory):
+def trace_images(exe, fixtures, directory, evidence):
     by_class, scanline_kinds = {}, Counter()
     for fixture in fixtures:
         label = fixture["case"]
@@ -177,6 +201,7 @@ def trace_images(exe, fixtures, directory):
         fmt = fixture.get("pix_fmt", "rgba" if animation or "trns-" in label else "rgba64be")
         got = decode(exe, directory / (label + suffix), fmt, animation, probe_stream=False,
                      env={**os.environ, "VIVE_PNG_TRACE":"1"})
+        retain_result(evidence / "trace-images", label, got)
         assert got.returncode == 0 and len(got.stdout) == fixture["pixel_bytes"]
         lines = got.stderr.decode().splitlines()
         rows = [line.split()[1:] for line in lines if line.startswith("VIVE-PNG-ROW ")]
@@ -200,15 +225,20 @@ def trace_images(exe, fixtures, directory):
     return by_class
 
 
-def refused_leaf(args, surface, compose, temp, imagesdir):
+def refused_leaf(args, surface, compose, temp, imagesdir, evidence):
     d = temp / "refusal"; d.mkdir()
     (d / "surface-rows.vive").write_bytes((compose / "surface-rows.vive").read_bytes())
     (d / "surface-paeth.vive").write_text(
         "import storage\nproc surface_export in a:word b:word c:word out?:word ok = out err =\n  return err\nend\n")
+    retained = evidence / "refusal-source"
+    retained.mkdir()
+    for name in ("surface-rows.vive", "surface-paeth.vive"):
+        (retained / name).write_bytes((d / name).read_bytes())
     obj = []
     for name in ENTRIES:
         c, o = d / (name + ".c"), d / (name + ".o")
         emit(args.core / ".lake/build/bin/nativeC", d / "surface-rows.vive", name, "vive_" + name, c)
+        (retained / c.name).write_bytes(c.read_bytes())
         run(args.cc, "-std=c11", "-O2", "-I", args.core / "runtime", "-c", c, "-o", o)
         obj.append(o)
     exe = d / "ffmpeg"
@@ -216,19 +246,44 @@ def refused_leaf(args, surface, compose, temp, imagesdir):
     results = {}
     for name in ("c6-d8-adam0.png", "c6-d8-adam1.png", "apng-offset0-adam0.apng", "apng-offset1-adam1.apng"):
         got = decode(exe, imagesdir / name, "rgba", name.endswith(".apng"), probe_stream=False)
+        retain_result(evidence / "refusal-images", name, got)
         assert got.returncode and not got.stdout, (name, got.returncode, len(got.stdout))
         results[name] = {"exit":got.returncode, "output_bytes":len(got.stdout)}
     no_paeth = d / "none.png"
     no_paeth.write_bytes(SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB",2,1,8,0,0,0,0))
                          + chunk(b"IDAT",zlib.compress(bytes([0,9,173]))) + chunk(b"IEND",b""))
     got = decode(exe, no_paeth, "gray", probe_stream=False)
+    retain_result(evidence / "refusal-images", no_paeth.name, got)
     assert got.returncode == 0 and got.stdout == bytes([9,173])
     return dict(refused=results, none_filter_pixels=list(got.stdout))
 
 
 def check(args):
+    evidence = Path(tempfile.mkdtemp(prefix="check-evidence-", dir=args.out))
+    invocation = dict(argv=[sys.executable, *sys.argv], cwd=str(Path.cwd()),
+                      out=str(args.out), nativeC=str(args.core / ".lake/build/bin/nativeC"),
+                      core=str(args.core), supplied_core_revision=args.core_revision,
+                      supplied_surface_revision=args.surface_revision,
+                      compiler_patch=str(args.compiler_patch) if args.compiler_patch else None,
+                      cc=args.cc, lake=args.lake, trace_environment={"VIVE_PNG_TRACE":"1"})
+    (evidence / "invocation.json").write_text(json.dumps(invocation, indent=2) + "\n")
+    print(f"Check evidence: {evidence}", flush=True)
+    try:
+        results = check_retained(args, evidence)
+    except Exception:
+        (evidence / "failure.txt").write_text(traceback.format_exc())
+        raise
+    results["evidence_directory"] = str(evidence)
+    (evidence / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+    return results
+
+
+def check_retained(args, evidence):
     compose = args.out / "compose"
     results = json.loads((args.out / "inputs.json").read_text())
+    (evidence / "inputs.json").write_bytes((args.out / "inputs.json").read_bytes())
+    retain_sources(compose, evidence)
+    (evidence / "trace-source").mkdir()
     native = args.core / ".lake/build/bin/nativeC"
     assert native.is_file()
     results.update(ffmpeg_version=RELEASE, ffmpeg_revision=REVISION, platform=platform.platform(),
@@ -252,10 +307,10 @@ def check(args):
             results["row_abi"][name] = row_abi(directory, work, args.cc)
         assert fixtures["surface"] == fixtures["core"]
         results["images"] = fixtures["surface"]
-        exe, symbols = traced(args, surface, compose, temp)
+        exe, symbols = traced(args, surface, compose, temp, evidence)
         results["leaf_origin"] = {"module":"surface-paeth.vive", "symbols":symbols}
-        results["real_decoder_calls"] = trace_images(exe, fixtures["surface"], temp / "surface")
-        results["refusal_control"] = refused_leaf(args, surface, compose, temp, temp / "surface")
+        results["real_decoder_calls"] = trace_images(exe, fixtures["surface"], temp / "surface", evidence)
+        results["refusal_control"] = refused_leaf(args, surface, compose, temp, temp / "surface", evidence)
     return results
 
 

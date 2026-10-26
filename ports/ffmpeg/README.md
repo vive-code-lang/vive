@@ -69,7 +69,7 @@ In a two-stream MOV test, stock and hybrid FFmpeg produced the same file. `vive-
 
 A separate `vive-ffprobe` command runs a checked packet loop over libavformat. It lists six packet fields as JSON, supports a numeric stream filter and a matching-packet limit, and reads files or stdin. It reuses one packet shell while scanning. Thirteen stock comparisons and eleven failure paths exercised the native handle lifetimes. [Build, commands and packet benchmarks](packet_probe/README.md)
 
-Link the optional `vive-ffmpeg` client to the pinned FFmpeg libraries to decode an automatically detected video input to raw RGB24 or YUV420P. Vive selects the first video stream, retries pending packets and drains delayed decoder frames. [Build and examples](transcode/README.md)
+Link the optional `vive-ffmpeg` client to the pinned FFmpeg libraries to decode an automatically detected video input to raw RGB24 or YUV420P. Vive selects the first video stream, retries pending packets and drains delayed decoder frames. With `-vf hflip`, checked row code reverses each visible row, including subsampled chroma and bottom-up frames. [Build and examples](transcode/README.md)
 
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 

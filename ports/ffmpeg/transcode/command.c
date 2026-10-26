@@ -21,6 +21,9 @@ bool transcode_requested(int argc, char **argv) {
 
 static int usage(void) {
     fputs("usage: vive-ffmpeg [-y] -i INPUT [-map 0:v:0] -pix_fmt rgb24|yuv420p "
+#ifdef VIVE_WITH_HFLIP
+          "[-vf hflip] "
+#endif
           "[-frames:v COUNT] -f rawvideo OUTPUT\n", stderr);
     return 2;
 }
@@ -29,6 +32,9 @@ int transcode_command(int argc, char **argv) {
     const char *input = NULL, *output = NULL, *format = NULL, *pixel = NULL;
     uint64_t limit = UINT64_MAX;
     bool overwrite = false;
+#ifdef VIVE_WITH_HFLIP
+    bool hflip = false;
+#endif
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
         if (!strcmp(arg, "-y")) {
@@ -39,6 +45,11 @@ int transcode_command(int argc, char **argv) {
             ++i;
         } else if (!strcmp(arg, "-pix_fmt") && i + 1 < argc) {
             pixel = argv[++i];
+#ifdef VIVE_WITH_HFLIP
+        } else if (!strcmp(arg, "-vf") && !hflip && i + 1 < argc && !strcmp(argv[i+1], "hflip")) {
+            hflip = true;
+            ++i;
+#endif
         } else if (!strcmp(arg, "-f") && i + 1 < argc) {
             format = argv[++i];
         } else if (!strcmp(arg, "-frames:v") && i + 1 < argc) {
@@ -59,7 +70,12 @@ int transcode_command(int argc, char **argv) {
         }
     }
     if (!input || !output || !format || strcmp(format, "rawvideo") || !pixel) return usage();
-    if (!strcmp(pixel, "rgb24")) return vt_run_command(input, output, overwrite, 0, limit);
-    if (!strcmp(pixel, "yuv420p")) return vt_run_command(input, output, overwrite, 1, limit);
-    return usage();
+    uint64_t pixfmt;
+    if (!strcmp(pixel, "rgb24")) pixfmt = 0;
+    else if (!strcmp(pixel, "yuv420p")) pixfmt = 1;
+    else return usage();
+#ifdef VIVE_WITH_HFLIP
+    if (hflip) return vt_run_hflip_command(input, output, overwrite, pixfmt, limit);
+#endif
+    return vt_run_command(input, output, overwrite, pixfmt, limit);
 }

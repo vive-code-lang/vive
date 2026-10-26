@@ -12,6 +12,8 @@ All 39 fixture files from the three official FFmpeg image FATE targets were repl
 
 An independent x86-64 Linux replay used the compiler and application from commit `dee9f233`, Clang 18 for the release executable and GCC 13 with ASan/UBSan for the whole CLI and direct exports. Both runs produced the same five fixture-result groups as macOS, including the FATE dispositions and allocation refusals. [Linux release and sanitizer results](linux-x86_64.json)
 
+The original release and timings below used a full-width residual buffer. The current renderer passes checked byte windows directly to the same row filters. [Current renderer, controls and paired timings](../windows/)
+
 ## End-to-end timing
 
 These are new command-line processes on an Apple M5 Max running macOS 26.7.1. Each command opened one file, decoded it and sent RGBA to stdout redirected to `/dev/null`. The timer includes process launch and exit. Filesystem pages and executables were warmed with a complete run of each input and each decoder. Stock used one codec and filter thread. Each of the 12 rounds randomized both the case order and the executable order. Ratios are medians of the paired time ratios. [Raw times and order](timing.json)
