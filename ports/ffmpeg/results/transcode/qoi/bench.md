@@ -1,5 +1,7 @@
 # Encoding decoded video frames as QOI
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../../../core/runtime/README.md)
+
 The two public commands select the first video stream from a QuickTime file, decode RGB24 and write one complete QOI image per frame using `-c:v qoi -f image2pipe`. The filtered variants also run `-vf hflip`. The Vive command uses the checked video driver, QTRLE decoder and QOI encoder. The plain encoder reads the decoder's RGB plane directly; the flipped encoder reads the packed result of the checked row filter. Stock uses FFmpeg’s ordinary pipeline, native codecs and filter graph.
 
 On Apple M5 Max, the 96-frame checked commands took **0.959–0.995×** stock FFmpeg's time across both dimensions and filter settings. The single-frame commands took about 10–11 ms, including process startup. These ratios compare the complete encoding commands; several of the middle 50% intervals span 1.0.

@@ -1,5 +1,7 @@
 # Buffered MPEG-4 encoding
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../core/runtime/README.md)
+
 The FFmpeg-linked `vive-ffmpeg` reads one progressive 8-bit YUV420P YUV4MPEG2 stream, encodes MPEG-4 Part 2 with up to two B pictures between reference pictures, and muxes the result into Matroska. The frame rate comes from the Y4M header. This profile fixes the GOP size at 12 and the quantizer at 3.
 
 ```sh

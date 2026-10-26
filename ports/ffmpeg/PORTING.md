@@ -1,5 +1,7 @@
 # Porting FFmpeg
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../core/runtime/README.md)
+
 FFmpeg 8.1.1 is the executable target. The standalone tools establish what Vive itself implements. Paired builds of upstream FFmpeg run selected Vive modules through the original registered APIs, which preserves the surrounding scheduler, option handling, demuxers and optimized stock dispatch. A passing upstream transcoding command counts as a Vive result only for the paths it actually exercised. [Component inventory](results/inventory.json) · [Release builds](upstream/media.md)
 
 | Workload | Executable coverage | Next acceptance boundary |

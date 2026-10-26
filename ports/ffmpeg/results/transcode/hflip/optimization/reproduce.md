@@ -1,5 +1,7 @@
 # Row code generation and replay
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../../../../core/runtime/README.md)
+
 The two ordinary Vive controls use the release compiler's existing checked byte windows and packed reads and writes. The bounded source passes the input and output as equally sized windows. For RGB it calculates the last legal three-byte starting offset once. The loop condition `at <= last` then proves that both `at` and `last - at` are safe. U8 uses `length - 1 - at`. The published row had independent source and destination counters. LLVM retained a possible early refusal after earlier pixels had been written. A simple scalar rewrite over the original broad views retained that early exit. [Bounded source](bounded.vive) · [Old row](https://github.com/vive-code-lang/vive/blob/abffd1d6fa7d217657169c0d8a30acccc1e43e0b/ports/ffmpeg/hflip.vive)
 
 On Apple Clang 21 the resulting RGB inner loop has one loop-continuation branch and no per-pixel refusal branch. The independent C control also uses a scalar three-byte copy. For U8 both emit paired 128-bit loads, `rev64.16b` and `ext.16b`, with 64 bytes per loop iteration.

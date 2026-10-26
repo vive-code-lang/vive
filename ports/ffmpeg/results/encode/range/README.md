@@ -1,5 +1,7 @@
 # Full-range YUV to MPEG-4 levels
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../../../core/runtime/README.md)
+
 FFmpeg’s MPEG-4 encoder accepts limited-range YUV. For full-range progressive 8-bit YUV420P, Vive now converts the writable packed packet in place with two ordinary byte maps. Luma and chroma use different coefficients. For example, FFmpeg maps chroma 37 to 48 and 218 to 208. Rounding the nominal 224/255 scale to the nearest integer gives 49 and 207. The selected maps contain 205 source tokens including comments under both `o200k_base` and `cl100k_base`. [Checked code](../../../encode/range.vive) · [Independent native oracle](../../../encode/range_oracle.c)
 
 | Stock FFmpeg comparison | Frames | Active Y/U/V bytes | Mismatched bytes |

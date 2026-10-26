@@ -1,5 +1,7 @@
 # FFmpeg in Vive
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../core/runtime/README.md)
+
 This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Checked `.vive` procedures implement the codec and container profiles below. The standalone command uses C for options, file and pipe I/O, and the native buffer boundary. Optional upstream builds run checked code in registered FFmpeg callbacks, with the original FFmpeg build as the control. The stock source revision is `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. [Upstream source](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) · [Component inventory](results/inventory.json)
 
 | Implemented path | Supported inputs and outputs | Compatibility checks |

@@ -1,5 +1,7 @@
 # Media release with reverse byte maps and QOI output
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../../../core/runtime/README.md)
+
 These runs used FFmpeg 8.1.1 (`239f2c733de417201d7ad3b3b8b0d9b63285b2b1`) and Vive `fc65c01c0218edebe81aa1181edcd720a85448f2` on macOS arm64. The optional commands came from `e8fa3ab15fe8870058a99dba674c7db2ae39c569`, which has the same Core sources. Stock and Vive used fresh paired builds for each configuration. [Build procedure](../../../upstream/media.md) · [Earlier release and build provenance](../twelve/provenance.md)
 
 | Registered components | Decoders | Encoders | Demuxers | Muxers | Filters |

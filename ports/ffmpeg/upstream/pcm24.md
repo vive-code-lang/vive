@@ -1,5 +1,7 @@
 # Signed 24-bit PCM in FFmpeg
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../core/runtime/README.md)
+
 The optional `--enable-libvive-pcm24` switch replaces the encoder and decoder for `pcm_s24be` in FFmpeg 8.1.1. Three bytes on the wire represent the upper 24 bits of FFmpeg’s native S32 sample. Vive decodes by shifting left eight bits and encodes by discarding the low byte. FFmpeg owns packet boundaries, sample rate, interleaved channel order, buffer allocation and publication. Other PCM codecs retain their upstream callbacks. [Pinned FFmpeg PCM source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pcm.c) · [Checked maps](../pcm24.vive)
 
 On a little-endian host each callback passes one complete frame or packet to Vive. On a big-endian host the adapter converts native S32 to Vive’s S32LE boundary in bounded batches on encode, or swaps the completed frame in place on decode. Both byte orders were exercised on Apple arm64, with big-endian simulated at the adapter boundary. [Callback and endian checks](../results/pcm24/upstream-callbacks.json)

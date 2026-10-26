@@ -1,5 +1,7 @@
 # Fixed PCM16 volume in FFmpeg
 
+Implementation correction: historical `map` results here used a compiler-generated C loop that bypassed the checked map body. Core `fc13a806` removes that path and compiles the ordinary checked source. The recorded measurements and source-token counts retain their named revisions; they do not establish current-source performance or completion of the native-Vive migration. [Current native boundary](../../../../core/runtime/README.md)
+
 The benchmark sends fresh stereo AVFrames through one `abuffer → volume → abuffersink` graph in FFmpeg 8.1.1, pinned at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. Stock and Vive use the same driver, input bytes and graph options. The producer receives one S16 plane and one integer gain in units of 1/256. A gain of 384 scales by 1.5. A gain of 65,536 exercises the first value for which FFmpeg switches to its wider product.
 
 The selected fast path handles fixed precision S16 and planar S16 when ReplayGain is set to `drop`. FFmpeg evaluates expressions and retains frame properties, unity and silence handling, other sample formats, and its `ignore`, `track` and `album` ReplayGain modes. At extreme gains its signed clip takes a 32-bit argument. For example, multiplying −32,768 by Q8 gain 16,777,217 produces a negative rounded result below the signed 32-bit range. Narrowing it before clipping produces +32,767, which the exhaustive comparison checks.
