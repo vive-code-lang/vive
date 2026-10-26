@@ -1,0 +1,56 @@
+{
+  "host": "Darwin arm64",
+  "probe": "ports/ffmpeg/flac_stream_probe.c",
+  "allocator_scope": "Only the flac_stream.c translation unit interposes malloc, realloc and free.",
+  "checked_sources": [
+    "ports/ffmpeg/flac_stream.vive",
+    "ports/ffmpeg/flac.vive"
+  ],
+  "reference": {
+    "version": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "pcm_equal": true
+  },
+  "standalone_cli_pcm_equal": true,
+  "release": {
+    "denied_allocations": 6,
+    "frames_published_before_each_denial": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1
+    ],
+    "allocation_identity_and_exact_release": true,
+    "refusal_outputs_untouched": true,
+    "truncated_metadata_or_frame": 5,
+    "corrupt_footer": 1,
+    "trailing_input": 1,
+    "generic_unary_fixture": "rice4-unary",
+    "pcm_bytes_before_second_frame": 49152,
+    "pcm_bytes_total": 98304,
+    "raw_descriptor_suffix_bytes": 8
+  },
+  "asan_ubsan": {
+    "denied_allocations": 6,
+    "frames_published_before_each_denial": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1
+    ],
+    "allocation_identity_and_exact_release": true,
+    "refusal_outputs_untouched": true,
+    "truncated_metadata_or_frame": 5,
+    "corrupt_footer": 1,
+    "trailing_input": 1,
+    "generic_unary_fixture": "rice4-unary",
+    "pcm_bytes_before_second_frame": 49152,
+    "pcm_bytes_total": 98304,
+    "raw_descriptor_suffix_bytes": 8
+  },
+  "replay": "python3 ports/ffmpeg/flac_stream_host_check.py --native-c \"$NATIVEC\" --reference \"$FFMPEG\" --cli \"$APP\" --sanitize --report \"$REPORT\""
+}
