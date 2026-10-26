@@ -1,0 +1,35 @@
+{
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rust": "rustc 1.88.0 (6b00bc388 2025-06-23)\nbinary: rustc\ncommit-hash: 6b00bc3880198600130e1cf62b8f8a93494488cc\ncommit-date: 2025-06-23\nhost: x86_64-unknown-linux-gnu\nrelease: 1.88.0\nLLVM version: 20.1.5",
+  "c_flags": [
+    "-O3",
+    "-march=x86-64-v3"
+  ],
+  "rust_flags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Cpanic=abort"
+  ],
+  "parent": "8de22534d57782466f40c3b306ffcbbdb7df5191",
+  "candidate": "90b92d24802e6c6ef1f4f09d344b69e6c7041478",
+  "cpu": 68,
+  "blocks": 30,
+  "previous": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
+  "seed": 682451,
+  "libc": [
+    "glibc",
+    "2.39"
+  ],
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "started": "2026-10-26T09:37:12.959122+00:00",
+  "finished": "2026-10-26T09:37:20.980023+00:00",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "symbols": {
+    "parent": "0000000000000450 000000000000016b T split\n0000000000000000 0000000000000450 T vive_split\n",
+    "previous": "00000000000006c0 0000000000000080 t vv_p_1_checked\n00000000000004b0 0000000000000204 T split\n0000000000000000 00000000000004a8 T vive_split\n",
+    "candidate": "0000000000000590 0000000000000324 T split\n0000000000000000 0000000000000590 T vive_split\n"
+  }
+}
