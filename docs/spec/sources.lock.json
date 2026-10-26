@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+  "reviewed_commit": "941042fba85e33f7236c38ab817157e5b30e6892",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -232,6 +232,21 @@
       "path": "core/Vive/Values/ReferenceHistory.lean"
     },
     {
+      "path": "core/Vive/Values/CursorFacts.lean"
+    },
+    {
+      "path": "core/Vive/Values/CursorBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/CursorReference.lean"
+    },
+    {
+      "path": "core/Vive/Values/CursorVacancy.lean"
+    },
+    {
+      "path": "core/Vive/Values/CursorClose.lean"
+    },
+    {
       "path": "core/Vive/Native.lean"
     },
     {
@@ -271,5 +286,5 @@
       "path": "core/std/dedup.vive"
     }
   ],
-  "review_reason": "Reviewed the typed-storage close and custodied failure edges introduced in 5b452f9, the ordinary library and sequence proof updated in ee5b2b1, and the multi-export driver introduced in d802ce3. Surface scalar-0 and its ABI remain compatible."
+  "review_reason": "Reviewed 941042fb generic cursor bounds/vacancy/exhausted-close certificates on actual Reference histories, ordinary Native transfers and checked compaction control flow. Source admission, custody/refusal contracts, ABI and Surface scalar lowering remain unchanged; C rendering and performance retain separate validation."
 }

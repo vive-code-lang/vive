@@ -39,6 +39,10 @@ The checked [compaction procedure](../std/compaction.vive) takes and keeps
 unread elements until the gap is empty or the unread suffix is exhausted.
 `compact.close` then transfers the original buffer descriptor in constant
 time. A refused close preserves the cursor and leaves the output vacant.
+Generic closed control-flow certificates can remove a read, keep or exhausted
+close check when actual interpreter histories prove its refusal impossible.
+The remaining operations use their original checked transfers and typed
+assignments. These proofs do not certify the C renderer or establish a speedup.
 
 Allocation and growth, sparse occupancy bookkeeping, view admission, and
 compiler-derived structural disposal still use C. In particular,

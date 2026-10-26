@@ -6,6 +6,16 @@ Core removes the typed-storage instruction `compact.finish`. Import the [compact
 
 This changes Core source admission under VC-003, VC-004, VC-007 and VC-016. The existing VC-005 loan rule applies to close. Surface scalar-0 emits none of these instructions. Its source, lowering and callable ABI retain their previous meaning. Broader Surface storage and resource connectors remain pending.
 
+Generic compaction analyses now justify selected read, keep and exhausted-close
+checks on actual Reference histories. Their closed control-flow tables include
+both outcomes and loop backedges; unknown writes and calls discard observations.
+The library separates its initial close from the exhausted close and continues
+to move one element at a time. The native emitter retains ordinary typed value
+assignments. Core syntax, refusal, fault, custody and ABI contracts are unchanged,
+including VC-003, VC-004, VC-007 and VC-016. Surface scalar-0 uses none of these
+operations and its lowering remains compatible. This is an internal optimization,
+with no new Surface capability, paired contract revision or performance claim.
+
 ## 0.1-draft.6 - contract revision 5
 
 The allocator observation boundary now preserves the returned pointer's identity while retaining real allocation requests and refusals. This is an internal native change, with unchanged Core/Surface semantics and ABI. Focused optimized/LTO, sanitizer and real allocation-limit checks are separate from the retained full conformance run; no new vector speedup is claimed.
@@ -157,3 +167,5 @@ Interface review at `fc5d5d5307b5efda65744ae73528238c06740a34`: Reviewed generic
 Interface review at `fcd03b2592fad1efa7be52eaed414321a0296f8d`: Reviewed allocation-result input-only assembly against the prior boundary, preserving pointer identity and observable requests/refusals. Independent Clang/GCC O2/O3/LTO, sanitizer and real-libc memory-limit checks pass; Core/Surface semantics and ABI are unchanged. Prior full conformance remains attributed to its recorded source.
 
 Interface review at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`: Reviewed the typed-storage close and custodied failure edges introduced in 5b452f9, the ordinary library and sequence proof updated in ee5b2b1, and the multi-export driver introduced in d802ce3. Surface scalar-0 and its ABI remain compatible.
+
+Interface review at `941042fba85e33f7236c38ab817157e5b30e6892`: Reviewed 941042fb generic cursor bounds/vacancy/exhausted-close certificates on actual Reference histories, ordinary Native transfers and checked compaction control flow. Source admission, custody/refusal contracts, ABI and Surface scalar lowering remain unchanged; C rendering and performance retain separate validation.
