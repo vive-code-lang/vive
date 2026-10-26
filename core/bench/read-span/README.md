@@ -45,3 +45,5 @@ objdump -d -M intel --disassemble=lookup "$out/vive.o"
 ```
 
 [Measured host entry costs and DefraDB node observations](HOST.md)
+
+[Measured cost of host range checks](RANGES.md)
