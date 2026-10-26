@@ -17,13 +17,13 @@ def install_native_query(checkout: Path, core: Path) -> None:
     native = query / "vive-native"
     native.mkdir()
     sources = []
-    for source, procedure, symbol, scalar, adapter in [
-        ("limit/native.vive", "limit_export", "vive_limit_action", "vive_limit_action", "limit"),
-        ("cursor/native.vive", "backward_next_export", "vive_backward_next", "vive_cursor_backward_next", "backward_next"),
+    for procedure, symbol, scalar, adapter in [
+        ("limit_action", "vive_limit_action", "vive_limit_action", "limit"),
+        ("backward_next", "vive_backward_next", "vive_cursor_backward_next", "backward_next"),
     ]:
         generated = native / f"{symbol}.c"
         with generated.open("w") as output:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / source, procedure, symbol],
+            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "native_query/borrowed.vive", procedure, symbol],
                            stdout=output, check=True)
         sources.append(generated)
         rust = plan / f"{scalar}.rs"
