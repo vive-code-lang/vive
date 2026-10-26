@@ -26,6 +26,17 @@ python3 ports/ffmpeg/recode/av/custody.py --stock-build "$STOCK" --app "$DIAGNOS
 
 The fault cases hold the receiver until a sender blocks on a full slot, or refuse the third packet write after two successes. The checker compares packet addresses across demux, transfer and mux, accounts for every acquired handle and requires both worker exits and the decoder join. It also checks both streams’ pre-mux timestamp, duration and byte-count sequences on success. PCM is copied and has no audio codec to flush. The decoder, encoder and Matroska muxer still drain. [Custody and clock replay](custody.py)
 
+### Matroska duration
+
+A reader of stdout cannot seek back to a completed trailer. Before opening the destination, the adapter copies the input’s global `DURATION` tag and the tags on the selected video and audio tracks into the output. FFmpeg’s Matroska writer uses a valid positive global hint first, then the largest usable selected-track hint. An untagged input pipe leaves the stdout header duration absent. On a named file the muxer can seek back and record the final value, which can differ from the early hint by a millisecond.
+
+The initial two-stream release `b9d23b1` omitted that field on stdout. Its timed clips matched stock’s packets, clocks, pixels and samples but were each 11 bytes shorter. The duration checker reads the physical Segment Info, reopens each output with ffprobe and compares packets and decoded media across both transports. It includes valid and invalid global hints, an unselected longer track, untagged stdin and output failure. [Duration replay](duration.py)
+
+```sh
+python3 ports/ffmpeg/recode/av/duration.py --stock-build "$STOCK" --app "$DIAGNOSTIC" \
+  --corpus "$SCRATCH/stock" --work "$SCRATCH/duration" --faults
+```
+
 ## What the type system guarantees
 
 The writer is part of the pending packet. A caller cannot substitute another live writer, write the packet twice or extract its native handle outside the defining module. For arbitrary payload values and slot indices, Lean proves that the interpreter moves both values into the record, clears both source slots and leaves all other slots intact. Unpacking restores the complete frame and allocator state. Run `lake env lean design/protocol-obligations/PacketReceipt.lean` from `core/`. The proof covers the Values instructions. The native adapter establishes the writer identity, moves the actual FFmpeg references and joins the decoder. [Lean proof](../../../../core/design/protocol-obligations/PacketReceipt.lean) · [Compiler refusals](../parallel_custody_check.py)

@@ -172,6 +172,12 @@ bool vp_enc_start(uint64_t job)
     return ok;
 }
 
+static int copy_duration(AVDictionary **dst, const AVDictionary *src)
+{
+    const AVDictionaryEntry *tag = av_dict_get(src, "DURATION", NULL, 0);
+    return tag ? av_dict_set(dst, tag->key, tag->value, AV_DICT_DONT_OVERWRITE) : 0;
+}
+
 /* The consumer still holds the producer at the header rendezvous. Copy the
    selected description before either thread resumes using the input. */
 int vp_add_audio_stream(AVFormatContext *output)
@@ -192,6 +198,11 @@ int vp_add_audio_stream(AVFormatContext *output)
         q->audio_index = (int)i;
         q->audio_time_base = in->time_base;
         int rc = avcodec_parameters_copy(out->codecpar, p);
+        /* A nonseekable Matroska header can use the input's duration hints
+           before either stream drains. Only mapped tracks contribute. */
+        if (rc >= 0) rc = copy_duration(&output->metadata, input->metadata);
+        if (rc >= 0) rc = copy_duration(&output->streams[0]->metadata, input->streams[q->stream]->metadata);
+        if (rc >= 0) rc = copy_duration(&out->metadata, in->metadata);
         if (rc >= 0) q->audio_output = output;
         return rc;
     }
