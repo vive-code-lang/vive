@@ -8,7 +8,7 @@ private proc flac_uint in src:bytes pos:word octets:word value?:word ok = value 
   set left octets
   set acc 0
 next:
-  bytes.load raw src at else failed
+  bytes.load raw src at ?
   shl acc acc 8
   add acc acc raw
   add at at 1
@@ -18,8 +18,6 @@ done:
   set pos at
   set value acc
   return ok
-failed:
-  return err
 end
 
 # Only STREAMINFO is interpreted. Other metadata is length-delimited; the
@@ -28,75 +26,73 @@ proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
   locals n:word p:word width:word raw:word header:word kind:word len:word minBlock:word maxBlock:word minFrame:word maxFrame:word
   locals rate:word channels:word bps:word at:word room:word last:word
   bytes.len n info
-  le 16 n else failed
+  le 16 n ?
   bytes.len n src
-  le 42 n else failed
+  le 42 n ?
   set at 0
-  call read_le32 src at raw else failed
-  eq raw 0x43614c66 else failed
-  bytes.load header src 4 else failed
+  call read_le32 src at raw ?
+  eq raw 0x43614c66 ?
+  bytes.load header src 4 ?
   and kind header 127
-  eq kind 0 else failed
+  eq kind 0 ?
   set p 5
   set width 3
-  call flac_uint src p width len else failed
-  eq len 34 else failed
+  call flac_uint src p width len ?
+  eq len 34 ?
   drop len
   # STREAMINFO's sample rate, channel count and depth straddle byte boundaries.
   set p 64
   set width 16
-  call bits_read src p width minBlock else failed
-  call bits_read src p width maxBlock else failed
-  le 16 minBlock else failed
-  le minBlock maxBlock else failed
+  call bits_read src p width minBlock ?
+  call bits_read src p width maxBlock ?
+  le 16 minBlock ?
+  le minBlock maxBlock ?
   set width 24
-  call bits_read src p width minFrame else failed
-  call bits_read src p width maxFrame else failed
+  call bits_read src p width minFrame ?
+  call bits_read src p width maxFrame ?
   eq maxFrame 0 -> fields frame_bounds
 frame_bounds:
-  le minFrame maxFrame else failed
+  le minFrame maxFrame ?
 fields:
   set width 20
-  call bits_read src p width rate else failed
-  lt 0 rate else failed
+  call bits_read src p width rate ?
+  lt 0 rate ?
   set width 3
-  call bits_read src p width channels else failed
+  call bits_read src p width channels ?
   add channels channels 1
-  le channels 2 else failed
+  le channels 2 ?
   set width 5
-  call bits_read src p width bps else failed
+  call bits_read src p width bps ?
   add bps bps 1
-  eq bps 16 else failed
+  eq bps 16 ?
   set p 42
 metadata:
   and last header 128
   eq last 0 -> more publish
 more:
-  bytes.load header src p else failed
+  bytes.load header src p ?
   add p p 1
   and kind header 127
-  lt 0 kind else failed
-  lt kind 127 else failed
+  lt 0 kind ?
+  lt kind 127 ?
   set width 3
-  call flac_uint src p width len else failed
+  call flac_uint src p width len ?
   sub room n p
-  le len room else failed
+  le len room ?
   add p p len
   drop len
   jump metadata
 publish:
   set at 0
-  call write_le32 info at channels else failed
+  call write_le32 info at channels ?
   set at 4
-  call write_le32 info at rate else failed
+  call write_le32 info at rate ?
   set at 8
-  call write_le32 info at bps else failed
+  call write_le32 info at bps ?
   set at 12
-  call write_le32 info at maxBlock else failed
+  call write_le32 info at maxBlock ?
   set out p
   return ok
-failed:
-  return err
 end
 
 # After flac_stream_info admits the stream, read its 36-bit sample count.
@@ -105,10 +101,8 @@ proc flac_total_samples in src:bytes out?:word ok = out err =
   locals pos:word width:word
   set pos 172
   set width 36
-  call bits_read src pos width out else failed
+  call bits_read src pos width out ?
   return ok
-failed:
-  return err
 end
 
 # Advance a CRC remainder by one byte using the RFC polynomial.
@@ -146,23 +140,21 @@ end
 proc flac_crc8 in src:bytes start:word stop:word out?:word ok = out err =
   locals p:word acc:word octet:word n:word
   bytes.len n src
-  le start stop else failed
-  le stop n else failed
+  le start stop ?
+  le stop n ?
   set p start
   set acc 0
 next:
   eq p stop -> done byte
 byte:
-  bytes.load octet src p else failed
+  bytes.load octet src p ?
   xor acc acc octet
-  call flac_crc8_entry acc else failed
+  call flac_crc8_entry acc ?
   add p p 1
   jump next
 done:
   set out acc
   return ok
-failed:
-  return err
 end
 
 # The high bits select how many more zero bytes follow after this byte.
@@ -177,66 +169,64 @@ private proc flac_crc16_slice in value:word ok = err =
   set mask 65535
   set polynomial 0x8005
 next:
-  call flac_remainder value top mask polynomial else failed
+  call flac_remainder value top mask polynomial ?
   eq count 0 -> done more
 more:
   sub count count 1
   jump next
 done:
   return ok
-failed:
-  return err
 end
 
 # The previous result can seed the next nonoverlapping chunk of a frame.
 proc flac_crc16 in src:bytes start:word stop:word seed:word out?:word ok = out err =
   locals p:word acc:word octet:word n:word left:word
   locals lane7:word lane6:word lane5:word lane4:word lane3:word lane2:word lane1:word lane0:word
-  le seed 65535 else failed
+  le seed 65535 ?
   bytes.len n src
-  le start stop else failed
-  le stop n else failed
+  le start stop ?
+  le stop n ?
   set p start
   set acc seed
 group:
   sub left stop p
   lt left 8 -> next eight
 eight:
-  bytes.load octet src p else failed
+  bytes.load octet src p ?
   add p p 1
   shr lane7 acc 8
   xor lane7 lane7 octet
   add lane7 lane7 0x700
-  call flac_crc16_slice lane7 else failed
-  bytes.load octet src p else failed
+  call flac_crc16_slice lane7 ?
+  bytes.load octet src p ?
   add p p 1
   and lane6 acc 255
   xor lane6 lane6 octet
   add lane6 lane6 0x600
-  call flac_crc16_slice lane6 else failed
-  bytes.load lane5 src p else failed
+  call flac_crc16_slice lane6 ?
+  bytes.load lane5 src p ?
   add p p 1
   add lane5 lane5 0x500
-  call flac_crc16_slice lane5 else failed
-  bytes.load lane4 src p else failed
+  call flac_crc16_slice lane5 ?
+  bytes.load lane4 src p ?
   add p p 1
   add lane4 lane4 0x400
-  call flac_crc16_slice lane4 else failed
-  bytes.load lane3 src p else failed
+  call flac_crc16_slice lane4 ?
+  bytes.load lane3 src p ?
   add p p 1
   add lane3 lane3 0x300
-  call flac_crc16_slice lane3 else failed
-  bytes.load lane2 src p else failed
+  call flac_crc16_slice lane3 ?
+  bytes.load lane2 src p ?
   add p p 1
   add lane2 lane2 0x200
-  call flac_crc16_slice lane2 else failed
-  bytes.load lane1 src p else failed
+  call flac_crc16_slice lane2 ?
+  bytes.load lane1 src p ?
   add p p 1
   add lane1 lane1 0x100
-  call flac_crc16_slice lane1 else failed
-  bytes.load lane0 src p else failed
+  call flac_crc16_slice lane1 ?
+  bytes.load lane0 src p ?
   add p p 1
-  call flac_crc16_slice lane0 else failed
+  call flac_crc16_slice lane0 ?
   xor acc lane7 lane6
   xor acc acc lane5
   xor acc acc lane4
@@ -248,10 +238,10 @@ eight:
 next:
   eq p stop -> done byte
 byte:
-  bytes.load octet src p else failed
+  bytes.load octet src p ?
   shr lane7 acc 8
   xor lane7 lane7 octet
-  call flac_crc16_slice lane7 else failed
+  call flac_crc16_slice lane7 ?
   shl acc acc 8
   and acc acc 65535
   xor acc acc lane7
@@ -260,22 +250,18 @@ byte:
 done:
   set out acc
   return ok
-failed:
-  return err
 end
 
 proc flac_frame_footer in src:bytes start:word footer:word out?:word ok = out err =
   locals pos:word seed:word crc:word stored:word width:word
   set pos footer
   set width 2
-  call flac_uint src pos width stored else failed
+  call flac_uint src pos width stored ?
   set seed 0
-  call flac_crc16 src start footer seed crc else failed
-  eq crc stored else failed
+  call flac_crc16 src start footer seed crc ?
+  eq crc stored ?
   set out pos
   return ok
-failed:
-  return err
 end
 
 # FLAC uses UTF-8 prefix lengths for unsigned numbers, including six- and
@@ -287,7 +273,7 @@ end
 private proc flac_number in src:bytes pos:word value?:word ok = value err =
   locals cur:word first:word mask:word bit:word count:word left:word raw:word octet:word tag:word limit:word
   set cur pos
-  bytes.load first src cur else failed
+  bytes.load first src cur ?
   add cur cur 1
   lt first 128 -> ascii multibyte
 ascii:
@@ -301,18 +287,18 @@ prefix:
   eq bit 0 -> payload another
 another:
   add count count 1
-  le count 7 else failed
+  le count 7 ?
   shr mask mask 1
   jump prefix
 payload:
-  le 2 count else failed
+  le 2 count ?
   sub mask mask 1
   and raw first mask
   sub left count 1
 continuation:
-  bytes.load octet src cur else failed
+  bytes.load octet src cur ?
   and tag octet 0xc0
-  eq tag 0x80 else failed
+  eq tag 0x80 ?
   shl raw raw 6
   and octet octet 0x3f
   add raw raw octet
@@ -321,14 +307,12 @@ continuation:
   eq left 0 -> minimal continuation
 minimal:
   set limit count
-  call flac_number_min limit else failed
-  le limit raw else failed
+  call flac_number_min limit ?
+  le limit raw ?
 done:
   set pos cur
   set value raw
   return ok
-failed:
-  return err
 end
 
 private table flac_block_code u16
@@ -341,13 +325,13 @@ end
 
 private proc flac_block_size in src:bytes pos:word code:word samples?:word ok = samples err =
   locals width:word count:word
-  lt 0 code else failed
+  lt 0 code ?
   eq code 6 -> extra_byte check_word
 check_word:
   eq code 7 -> extra_word standard
 standard:
   set count code
-  call flac_block_code count else failed
+  call flac_block_code count ?
   jump done
 extra_byte:
   set width 1
@@ -355,13 +339,11 @@ extra_byte:
 extra_word:
   set width 2
 extra:
-  call flac_uint src pos width count else failed
+  call flac_uint src pos width count ?
   add count count 1
 done:
   set samples count
   return ok
-failed:
-  return err
 end
 
 private proc flac_check_rate in src:bytes pos:word code:word rate:word ok = err =
@@ -371,7 +353,7 @@ select:
   lt code 12 -> standard uncommon
 standard:
   set actual code
-  call flac_rate_code actual else failed
+  call flac_rate_code actual ?
   jump match
 uncommon:
   eq code 12 -> kilohertz hz
@@ -385,79 +367,75 @@ units:
   set scale 1
   jump word
 check_tens:
-  eq code 14 else failed
+  eq code 14 ?
   set scale 10
 word:
   set width 2
 extra:
-  call flac_uint src pos width actual else failed
+  call flac_uint src pos width actual ?
   mul actual actual scale
 match:
-  eq actual rate else failed
+  eq actual rate ?
 done:
   return ok
-failed:
-  return err
 end
 
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
 proc flac_parse_frame_header in src:bytes start:word channels:word rate:word bps:word maxBlock:word block?:word assignment?:word strategy?:word number?:word first?:word ok = block assignment strategy number first err =
   locals pos:word count:word mode:word variable:word num:word bcode:word rcode:word width:word code:word raw:word depth:word crc:word stored:word
-  le 1 rate else failed
-  le rate 0xfffff else failed
-  eq bps 16 else failed
-  le 16 maxBlock else failed
-  le maxBlock 65535 else failed
+  le 1 rate ?
+  le rate 0xfffff ?
+  eq bps 16 ?
+  le 16 maxBlock ?
+  le maxBlock 65535 ?
   set pos start
   set width 2
-  call flac_uint src pos width raw else failed
+  call flac_uint src pos width raw ?
   and variable raw 1
   shr code raw 1
-  eq code 0x7ffc else failed
-  bytes.load raw src pos else failed
+  eq code 0x7ffc ?
+  bytes.load raw src pos ?
   add pos pos 1
   shr bcode raw 4
   and rcode raw 15
-  bytes.load raw src pos else failed
+  bytes.load raw src pos ?
   add pos pos 1
   and depth raw 15
   # Only inherited depth or explicit 16 bits is valid for this PCM profile.
   eq depth 0 -> channel explicit_depth
 explicit_depth:
-  eq depth 8 else failed
+  eq depth 8 ?
 channel:
   shr mode raw 4
   eq mode 0 -> mono stereo
 mono:
-  eq channels 1 else failed
+  eq channels 1 ?
   jump coded_number
 stereo:
-  eq channels 2 else failed
+  eq channels 2 ?
   eq mode 1 -> coded_number decorrelated
 decorrelated:
-  le 8 mode else failed
-  le mode 10 else failed
+  le 8 mode ?
+  le mode 10 ?
 coded_number:
-  call flac_number src pos num else failed
+  call flac_number src pos num ?
   eq variable 0 -> fixed get_size
 fixed:
-  le num 0x7fffffff else failed
+  le num 0x7fffffff ?
 get_size:
-  call flac_block_size src pos bcode count else failed
-  le count maxBlock else failed
-  call flac_check_rate src pos rcode rate else failed
-  call flac_crc8 src start pos crc else failed
-  bytes.load stored src pos else failed
-  eq crc stored else failed
+  call flac_block_size src pos bcode count ?
+  le count maxBlock ?
+  call flac_check_rate src pos rcode rate ?
+  call flac_crc8 src start pos crc ?
+  bytes.load stored src pos ?
+  eq crc stored ?
   set block count
   set assignment mode
   set strategy variable
   set number num
   add first pos 1
   return ok
-failed:
-  return err
 end
 
 # info contains little-endian words: block samples, channel assignment,
@@ -466,24 +444,22 @@ end
 proc flac_frame_header in src:bytes start:word channels:word rate:word bps:word maxBlock:word info:mutbytes out?:word ok = out err =
   locals n:word block:word mode:word strategy:word number:word first:word part:word at:word
   bytes.len n info
-  le 20 n else failed
-  call flac_parse_frame_header src start channels rate bps maxBlock block mode strategy number first else failed
+  le 20 n ?
+  call flac_parse_frame_header src start channels rate bps maxBlock block mode strategy number first ?
   set at 0
-  call write_le32 info at block else failed
+  call write_le32 info at block ?
   set at 4
-  call write_le32 info at mode else failed
+  call write_le32 info at mode ?
   set at 8
-  call write_le32 info at strategy else failed
+  call write_le32 info at strategy ?
   set at 12
   and part number 0xffffffff
-  call write_le32 info at part else failed
+  call write_le32 info at part ?
   set at 16
   shr part number 32
-  call write_le32 info at part else failed
+  call write_le32 info at part ?
   set out first
   return ok
-failed:
-  return err
 end
 
 

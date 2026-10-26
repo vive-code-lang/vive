@@ -10,15 +10,13 @@ private proc flac_end in src:bytes pos:word consumed?:word ok = consumed err =
   and gap gap 7
   eq gap 0 -> aligned padding_bits
 padding_bits:
-  call bits_read src pos gap padding else refused
-  eq padding 0 else refused
+  call bits_read src pos gap padding ?
+  eq padding 0 ?
 aligned:
   shr footer pos 3
   set start 0
-  call flac_frame_footer src start footer consumed else refused
+  call flac_frame_footer src start footer consumed ?
   return ok
-refused:
-  return err
 end
 
 # The owner holds signed samples as two's-complement words. Biasing by 32768
@@ -29,16 +27,14 @@ private proc flac_check_mono in samples:owner count:word ok = err =
 next:
   lt i count -> check done
 check:
-  owner.load sample samples i else refused
+  owner.load sample samples i ?
   add biased sample 32768
-  le biased 65535 else refused
+  le biased 65535 ?
   drop sample
   add i i 1
   jump next
 done:
   return ok
-refused:
-  return err
 end
 
 # Undo interchannel decorrelation into the two private sample owners. Check
@@ -49,8 +45,8 @@ private proc flac_stereo in a:owner b:owner count:word assignment:word ok = err 
 next:
   lt i count -> load done
 load:
-  owner.load left a i else refused
-  owner.load right b i else refused
+  owner.load left a i ?
+  owner.load right b i ?
   eq assignment 1 -> range left_side
 left_side:
   eq assignment 8 -> from_left right_side
@@ -63,7 +59,7 @@ from_right:
   add left left right
   jump range
 mid_side:
-  eq assignment 10 else refused
+  eq assignment 10 ?
   # left = mid + ceil(side / 2), right = left - side. Bias the signed 17-bit
   # side by 65536 before shifting, retaining the low bit for negative odd sides.
   add half right 65537
@@ -73,19 +69,17 @@ mid_side:
   sub right left right
 range:
   add biased left 32768
-  le biased 65535 else refused
+  le biased 65535 ?
   add biased right 32768
-  le biased 65535 else refused
-  owner.store a i left else refused
-  owner.store b i right else refused
+  le biased 65535 ?
+  owner.store a i left ?
+  owner.store b i right ?
   drop left
   drop right
   add i i 1
   jump next
 done:
   return ok
-refused:
-  return err
 end
 
 private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word stride:word ok = err =
@@ -94,17 +88,15 @@ private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word s
 next:
   lt i count -> emit done
 emit:
-  owner.load sample samples i else refused
+  owner.load sample samples i ?
   and sample sample 65535
-  call write_le16 dst at sample else refused
+  call write_le16 dst at sample ?
   drop sample
   add at at stride
   add i i 1
   jump next
 done:
   return ok
-refused:
-  return err
 end
 
 # Decode one frame from src, returning interleaved S16LE bytes written to dst
@@ -113,18 +105,18 @@ end
 proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcmBytes?:word consumedBytes?:word ok = pcmBytes consumedBytes err =
   locals start:word block:word assignment:word strategy:word number:word first:word pos:word
   locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word a:owner b:owner
-  eq bps 16 else refused
-  le 1 channels else refused
-  le channels 2 else refused
-  le maxBlock 65535 else refused
+  eq bps 16 ?
+  le 1 channels ?
+  le channels 2 ?
+  le maxBlock 65535 ?
   set start 0
-  call flac_parse_frame_header src start channels rate bps maxBlock block assignment strategy number first else refused
-  le 1 block else refused
-  le block maxBlock else refused
+  call flac_parse_frame_header src start channels rate bps maxBlock block assignment strategy number first ?
+  le 1 block ?
+  le block maxBlock ?
   shl stride channels 1
   mul pcm block stride
   bytes.len capacity dst
-  le pcm capacity else refused
+  le pcm capacity ?
   shl pos first 3
   set widthA bps
   set widthB bps
@@ -137,7 +129,7 @@ side_second:
 widen_second:
   add widthB widthB 1
 allocate:
-  owner.new a block else refused
+  owner.new a block ?
   call flac_subframe src pos block widthA a else drop_a
   eq channels 1 -> mono stereo
 mono:
