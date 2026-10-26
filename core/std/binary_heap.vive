@@ -205,3 +205,16 @@ proc heap_into_sorted_vector<T:key> in heap:BinaryHeap<T> vec?:Vector<T> ok vec 
 invalid:
   fault
 end
+
+# Borrow the maximum without moving it or exposing the backing vector.
+proc heap_peek<T> in heap:ref<BinaryHeap<T>> item?:ref<T>@heap ok heap item err heap
+  locals cells:ref<Vector<T>> first:word
+  ref.field cells heap cells
+  set first 0
+  call vector_get<T> cells first item else empty
+  drop cells
+  return ok
+empty:
+  drop cells
+  return err
+end

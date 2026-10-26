@@ -86,7 +86,7 @@ private def cmpExpr (op : Cmp) := match op with
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .buf t | .slots t | .compact t => return t
+  | .buf t | .slots t | .compact t | .ref (.buf t) => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -186,11 +186,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
   | .borrowCell dst i idx =>
+    let store ← e.contents i
     let test ← match ← e.typeAt i with
-      | .buf _ => pure (a idx ++ " < " ++ r i ++ ".len")
+      | .buf _ | .ref (.buf _) => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ => pure ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
-    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+    let cell := e.layout.typedCell (← elemType e i) store (a idx)
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src =>
     return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
@@ -216,7 +217,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       | .init .., _ => "vv_buffer_init" | _, .slots _ => "vv_slots_reserve" | _, _ => "vv_buffer_reserve"
     return cond (f ++ args ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
-  | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ r i ++ ".cap;")
+  | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
     return guarded (r i ++ ".len < " ++ r i ++ ".cap") (place ++ " = " ++ r elem ++ ";")
@@ -290,7 +291,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     if e.valueWords.contains i then "uint64_t a" ++ toString i else
-    (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++
+    (if s.ty.isBorrowed && s.live then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
   qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++

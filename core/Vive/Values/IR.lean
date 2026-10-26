@@ -112,6 +112,7 @@ partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
 
 structure Slot extends Field where
   live : Bool := false
+  loanFrom : Option String := none
   deriving Repr, Inhabited
 
 /-- Width of a scalar operation or of a table element. -/

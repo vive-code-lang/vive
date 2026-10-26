@@ -76,8 +76,9 @@ def readArg (slots : Slots) : Arg → Result UInt64
     return n
 
 private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
-  let .buffer cap live ← liveAt slots i | throw "reference: expected buffer"
-  return (cap, live)
+  match ← liveAt slots i with
+  | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
+  | _ => throw "reference: expected buffer"
 
 private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
   let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
@@ -112,7 +113,7 @@ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   | .owner _ cells | .reference (.owner _ cells) => return cells.size
   | .span cells => return cells.size
   | .byteView view => return view.length
-  | .buffer _ cells => return cells.size
+  | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
   | _ => throw "reference: expected owned storage"
 
 private def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
@@ -246,7 +247,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with
-      | .buffer _ cells => pure cells[i]?
+      | .buffer _ cells | .reference (.buffer _ cells) => pure cells[i]?
       | .indexed _ cells => pure (cells[i]?.join)
       | _ => throw "reference: expected element storage"
     let some v := value | return ⟨false, slots, mem⟩
