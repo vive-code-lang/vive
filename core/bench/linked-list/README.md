@@ -12,3 +12,16 @@ CC=gcc python3 bench/linked-list/check_custody.py --sanitize
 The sequence oracle checks 37,219 edits across 122 histories. Each operation reports success or refusal, the removed or replaced value and the item at the cursor. Every history ends with the full forward and reverse order of both lists. The corpus includes every prefix of a mixed editing sequence, twelve random seeds, repeated growth, removal of every node, reuse, append and split.
 
 The custody suite uses elements that require explicit settlement. All successful resizes relocate. Thirty-eight schedules track the original payload allocations through refused insert, split and append, retry with the same objects, visit closure and destruction. Python predicts each released allocation and the exact status/digest. The reference interpreter separately runs the same denial schedule. The checker also rejects dropping a list that contains unsettled resources and reusing a cursor while its value is held by a visit. [Public operations and costs](../../std/linked-list.md)
+
+## Performance controls
+
+`list_ends` inserts `n` two-word owning payloads, alternates front and back for `n/2` removals, refills to `n`, visits and mutates every payload, then drains the list. Mode 0 always inserts at the back and traverses forward. Mode 1 inserts odd IDs at the front and traverses backward. Rust uses `std::collections::LinkedList<Box<[u64]>>` and C++ uses `std::list` with move-only heap payloads.
+
+`list_transfer` performs three split-and-append rotations on a list of `n` owning payloads. Mode 0 splits at one quarter and mode 1 at three quarters. Every rotation observes the new front. Finally, all payloads are removed and observed. Rust uses `split_off` and `append`; C++ seeks from the nearer end and uses a same-list range splice. The Vive implementation moves elements between independent arenas. The clock includes initial construction and final destruction in all three programs.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/linked-list/measure.py \
+  --out /tmp/vive-linked-list --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
+
+The ordered and linked-list harnesses share the same clock, compile settings, audit and matched block schedule. Each timing sample contains four complete lifecycles. The Python deque oracle checks every timed digest, and the untimed glibc audit verifies the expected two-word physical allocation count and balanced frees.
