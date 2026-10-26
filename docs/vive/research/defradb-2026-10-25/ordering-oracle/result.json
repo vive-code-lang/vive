@@ -1,0 +1,13 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "source": "crates/query/src/planner/index_selection/conditions.rs",
+  "function": "can_be_ordered_by_index",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "cases": 251199,
+  "outcomes": {
+    "rejected": 250727,
+    "forward": 240,
+    "reverse": 232
+  },
+  "scope": "unchanged extracted Rust helper, minimal structs, shared exact-name symbol projection; no Vive or full DB run"
+}
