@@ -309,7 +309,6 @@ inductive Op where
   | compactNext (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
-  | reserveGap (table : Nat) (capacity cut : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
   | shas (table : Nat) (index : Arg)
   | sput (table : Nat) (index : Arg) (elem : Nat)
@@ -323,7 +322,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .reserveGap .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false
 

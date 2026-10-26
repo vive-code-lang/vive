@@ -27,7 +27,7 @@ def ring_cases():
             yield cap, steps, front, retry, deny
 
 
-def sparse(cap, target, cut, mask, deny):
+def sparse(cap, target, cut, mask, deny, stop_at_hole=False):
     attempts = int(cap != 0)
     if cap and deny == 0:
         return False, 0, attempts, []
@@ -47,7 +47,16 @@ def sparse(cap, target, cut, mask, deny):
             success = attempts != deny
             attempts += 1
         if success:
-            cells[cut:cut] = [None] * (target - cap)
+            width = target - cap
+            if stop_at_hole:
+                cells.extend([None] * width)
+                for i in reversed(range(cut, cap)):
+                    if cells[i] is None:
+                        success = False
+                        break
+                    cells[i + width], cells[i] = cells[i], None
+            else:
+                cells[cut:cut] = [None] * width
     h = 17 if success else 31
     for value in cells:
         h = (33 * h + (value[2] if value else 0)) & MASK
@@ -92,8 +101,8 @@ def ring(n, steps, front, retry, deny):
 def rejects(tmp):
     prefix = f'import storage\nimport {os.path.relpath(CORE / "std/owned_deque.vive", tmp)}\n'
     cases = (
-        ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word>\n"
-         "  slots.borrow ref slots 0 else miss\n  slots.reserve_gap slots 8 1 else bad\n"
+        ("held", "proc bad in slots:slots<word> ok = err =\n  locals ref:ref<word> next:word cut:word\n"
+         "  slots.borrow ref slots 0 else miss\n  set next 8\n  set cut 1\n  call reserve_gap<word> slots next cut else bad\n"
          "bad:\n  fault\nmiss:\n  fault\nend", "live read span or reference"),
         ("pending", "resource Pending x:word\nproc bad in q:Deque<Pending> ok - err -\n"
          "  drop q\n  return ok\nend", "no implicit disposer"),
@@ -138,5 +147,14 @@ if __name__ == "__main__":
         rejects(tmp)
         a, ar = check(HERE / "sparse.vive", "gap_trace", sparse_cases(), sparse, sanitize, tmp)
         b, br = check(HERE / "pending.vive", "ring_trace", ring_cases(), ring, sanitize, tmp)
-    print(f"{a} sparse gap and {b} wrapped resource histories, {ar + br} reference runs, "
+        # Changing the outcome of an empty move makes partial relocation observable.
+        # Reuse the same public client so the allocator and custody checks stay identical.
+        near = tmp / "partial.vive"
+        client = (HERE / "sparse.vive").read_text().replace(
+            "../../std/sparse_gap.vive", os.path.relpath(HERE / "stop_at_hole.vive", tmp))
+        near.write_text(client.replace("reserve_gap<owner>", "stop_at_hole<owner>"))
+        cases = [(4, target, cut, mask, -1) for target, cut, mask in
+                 product((4, 5, 7), (0, 2, 4, 5), (0, 8, 10, 15))]
+        c, cr = check(near, "gap_trace", cases, lambda *args: sparse(*args, stop_at_hole=True), sanitize, tmp)
+    print(f"{a} sparse gap and {b} wrapped resource histories, {c} early-stop histories, {ar + br + cr} reference runs, "
           "and two rejected ownership violations passed")

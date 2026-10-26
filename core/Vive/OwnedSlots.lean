@@ -172,6 +172,101 @@ theorem relocate_result (w : α → Nat) (s : Slots α) (i j : Nat) :
     simp only [relocate, hs]
     exact ⟨diff, by omega⟩
 
+private theorem read_cut (p t : Slots α) (v : Option α) :
+    (p ++ v :: t)[p.length]? = some v := by
+  induction p with
+  | nil => simp
+  | cons head p ih => simp [List.cons_append, ih]
+
+private theorem write_cut (p t : Slots α) (v w : Option α) :
+    (p ++ v :: t).set p.length w = p ++ w :: t := by
+  induction p with
+  | nil => simp
+  | cons head p ih => simp [List.cons_append, ih]
+
+private theorem write_second (pre mid t : Slots α) (v : α) :
+    (pre ++ none :: (mid ++ none :: t)).set (pre.length + 1 + mid.length) (some v) =
+      pre ++ none :: (mid ++ some v :: t) := by
+  induction pre with
+  | cons a pre ih =>
+    simpa only [List.length_cons, List.cons_append, Nat.succ_add, List.set_cons_succ] using
+      congrArg (a :: ·) ih
+  | nil =>
+    simp only [List.length_nil, Nat.zero_add, List.nil_append, Nat.one_add,
+      List.set_cons_succ, List.cons.injEq, true_and]
+    induction mid with
+    | nil => rfl
+    | cons a mid ih =>
+      simpa only [List.length_cons, List.cons_append, List.set_cons_succ, List.cons.injEq, true_and] using ih
+
+private theorem cross_holes (pre mid tail : Slots α) (x : Option α) :
+    (relocate (pre ++ x :: (mid ++ none :: tail)) pre.length (pre.length + 1 + mid.length)).2 =
+      pre ++ none :: (mid ++ x :: tail) := by
+  have hs := read_cut pre (mid ++ none :: tail) x
+  have ht : (pre ++ x :: (mid ++ none :: tail))[pre.length + 1 + mid.length]? = some none := by
+    have idx : (pre ++ [x] ++ mid).length = pre.length + 1 + mid.length := by simp; omega
+    rw [← idx]
+    simpa only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] using
+      read_cut (pre ++ [x] ++ mid) tail none
+  cases x with
+  | none =>
+    unfold relocate
+    rw [hs, ht]
+    rfl
+  | some v =>
+    unfold relocate
+    rw [hs, ht]
+    change ((pre ++ some v :: (mid ++ none :: tail)).set pre.length none).set
+      (pre.length + 1 + mid.length) (some v) = _
+    rw [write_cut]
+    exact write_second pre mid tail v
+
+/-- Execute the descending loop, including moves from vacant sources. -/
+def shiftRight (s : Slots α) (cut width : Nat) : Nat → Slots α
+  | 0 => s
+  | count + 1 =>
+    let i := cut + count
+    shiftRight (relocate s i (i + width)).2 cut width count
+
+/-- The checked loop shifts its entire sparse block across a positive run
+    of vacant slots. Cells outside the block and its vacancies are untouched. -/
+theorem shiftRight_block (pre block tail : Slots α) (width : Nat) :
+    shiftRight (pre ++ block ++ List.replicate (width + 1) none ++ tail)
+        pre.length (width + 1) block.length =
+      pre ++ List.replicate (width + 1) none ++ block ++ tail := by
+  suffices h : ∀ (rev rest : Slots α),
+      shiftRight (pre ++ rev.reverse ++ List.replicate (width + 1) none ++ rest)
+          pre.length (width + 1) rev.length =
+        pre ++ List.replicate (width + 1) none ++ rev.reverse ++ rest by
+    simpa using h block.reverse tail
+  intro rev
+  induction rev with
+  | nil => intro tail; simp [shiftRight]
+  | cons x xs ih =>
+    intro tail
+    simp only [List.reverse_cons, List.length_cons, shiftRight]
+    have step := cross_holes (pre ++ xs.reverse) (List.replicate width none) tail x
+    rw [List.length_append, List.length_reverse, List.length_replicate] at step
+    have gap : List.replicate (width + 1) (none : Option α) ++ tail =
+        List.replicate width none ++ none :: tail := by rw [List.replicate_succ']; simp
+    have idx : pre.length + xs.length + (width + 1) = pre.length + xs.length + 1 + width := by omega
+    simp only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] at step ⊢
+    rw [gap, idx, step]
+    simpa only [List.replicate_succ, List.append_assoc, List.cons_append, List.nil_append] using ih (x :: tail)
+
+/-- The descending source loop on newly reserved slots implements an insertion
+    of vacancies without duplicating or dropping any resident element. -/
+theorem shiftRight_openGap (s : Slots α) (cut width : Nat) (valid : cut ≤ s.length) :
+    shiftRight (s ++ List.replicate (width + 1) none) cut (width + 1) (s.length - cut) =
+      openGap s cut (width + 1) := by
+  have h := shiftRight_block (s.take cut) (s.drop cut) [] width
+  simpa [List.length_take, Nat.min_eq_left valid, List.take_append_drop, openGap] using h
+
+/-- A successful growth bounds every destination below the new capacity,
+    so adding the gap width to a source index cannot wrap a machine word. -/
+theorem shiftRight_target_lt (i old count : Nat) (inside : i < old) (growing : old < count) :
+    i + (count - old) < count := by omega
+
 theorem relocate_same (s : Slots α) (i : Nat) : relocate s i i = (false, s) := by
   cases hs : movable s[i]? s[i]? with
   | none => simp [relocate, hs]

@@ -18,3 +18,5 @@ The table gives the median paired Vive/control elapsed time, followed by its inc
 Vive reserves sparse storage for both containers. Rust reserves its deque and allocates linked-list nodes as elements move from front to back. These allocation and layout differences contribute to the measured totals. At 65,536 owners the deques took 7.9–10.2% longer than Rust. The lists took 4.8–5.9% less time at the median, with the reverse traversal’s interquartile range extending above parity.
 
 [Timing rows](results/timings.tsv) · [Allocation rows](results/allocations.tsv) · [Environment](results/environment.json)
+
+The original driver checked the sum of allocation calls against frees, then wrote the free count in both total columns. A separate replay of the 24 retained audit binaries reproduced every total and digest. The replay records malloc, calloc, and first allocations through realloc separately. [Allocator call replay](results/allocator-calls.tsv)

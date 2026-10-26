@@ -1,4 +1,5 @@
 import storage
+import packed_bytes.vive
 
 # Metadata holds twice as many bucket heads as dense slots, followed by
 # one next link per dense slot. Links store index + 1; zero ends a chain.
@@ -463,28 +464,42 @@ refused:
   return err
 end
 
-# Follow the bucket chain through shared storage and return its original key.
-proc set_get<K:key> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
-  locals cells:ref<slots<K>> meta:ref<owner> mask_view:ref<word> hash:word mask:word dirs:word at:word link:word idx:word equal:word
+# Both owned-key and byte-view probes follow the same bucket links.
+private proc set_read_chain<K> in set:ref<HashSet<K>> hash:word cells?:ref<slots<K>>@set meta?:ref<owner>@set dirs?:word at?:word ok = cells meta dirs at err =
+  locals mask_view:ref<word> mask:word
   ref.field cells set cells
   ref.field meta set meta
   ref.field mask_view set mask
   ref.word mask mask_view
   drop mask_view
-  ref.hash hash query
   add dirs mask 1
   and at hash mask
-probe:
+  return ok
+end
+
+private proc set_chain_next<K> in cells:ref<slots<K>> meta:ref<owner> dirs:word at:word key?:ref<K>@cells ok = key err =
+  locals link:word idx:word
   ref.load link meta at else missing
-  eq link 0 -> missing compare
-compare:
+  eq link 0 -> missing resident
+resident:
   sub idx link 1
   slots.borrow key cells idx else missing
+  add at dirs idx
+  return ok
+missing:
+  return err
+end
+
+proc set_get<K:key> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok = key err =
+  locals cells:ref<slots<K>> meta:ref<owner> hash:word dirs:word at:word equal:word
+  ref.hash hash query
+  call set_read_chain<K> set hash cells meta dirs at else absent
+probe:
+  call set_chain_next<K> cells meta dirs at key else missing
   ref.eq equal key query
   eq equal 1 -> found next
 next:
   drop key
-  add at dirs idx
   jump probe
 found:
   drop meta
@@ -493,5 +508,31 @@ found:
 missing:
   drop meta
   drop cells
+absent:
+  return err
+end
+
+proc set_get_bytes in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
+  locals cells:ref<slots<PackedBytes>> meta:ref<owner> hash:word dirs:word at:word equal:word
+  call packed_bytes_hash query hash else absent
+  call set_read_chain<PackedBytes> set hash cells meta dirs at else absent
+probe:
+  call set_chain_next<PackedBytes> cells meta dirs at key else missing
+  call packed_eq_bytes key query equal else release
+  eq equal 1 -> found next
+next:
+  drop equal
+  drop key
+  jump probe
+found:
+  drop meta
+  drop cells
+  return ok
+release:
+  drop key
+missing:
+  drop meta
+  drop cells
+absent:
   return err
 end

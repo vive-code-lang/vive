@@ -1,6 +1,7 @@
 """Check packet movement, independently drained clocks and cancellation in a diagnostic build."""
 import argparse
 from collections import Counter
+import errno
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import CASES, command
 from recode.parallel_check import TRACE
 from recode.parallel_trace import check_workers
-from remux.check import same
+from remux.check import packets, probe, same
 
 MUX = re.compile(r"\[[av]ost#0:(\d+)/(?:copy|mpeg4)[^\]]*\] muxer <- pts:(-?\d+) pts_time:\S+ "
                  r"dts:(-?\d+) dts_time:\S+ duration:(\d+) duration_time:\S+ size:(\d+)")
@@ -23,7 +24,7 @@ def inspect(log, mode, clocks):
     roles = {"decode": {}, "encode": {}}
     cell = None
     puts, moves, writes, mux = Counter(), Counter(), [], []
-    phases, queue = [], []
+    phases, queue, write_events = [], [], []
     audio_head = None
     for line in log.splitlines():
         r = line.split()
@@ -74,17 +75,21 @@ def inspect(log, mode, clocks):
             phases.append(r[2])
         elif r[:2] == ["VIVE_ENCODE", "write"]:
             writes.append(r[2])
+            write_events.append((r[3], int(r[4])))
         elif r[:3] == ["VIVE_ENCODE", "reject", "write"]:
             writes.append("reject " + r[-1])
+            write_events.append((r[3], int(r[4])))
     assert cell is None and audio_head is None and not active
     same("ten released acquisitions", acquired,
          Counter(input=1, decoder=1, encoder=1, output=1, frame=3, packet=3))
     same("header and trailer attempts", phases, ["header", "trailer"])
     check_workers(roles, mode == "complete")
+    for stream in (0, 1):
+        submitted = [row for row in mux if row[0] == stream]
+        expected = [row for row in clocks if row[0] == stream]
+        same("submitted packet clocks", submitted,
+             expected if mode == "complete" else expected[:len(submitted)])
     if mode == "complete":
-        for stream in (0, 1):
-            same("submitted packet clocks", [row for row in mux if row[0] == stream],
-                 [row for row in clocks if row[0] == stream])
         assert writes == ["ok"] * len(clocks) and queue.count("cancel") == 0
         assert "VIVE_TRANSCODE read eof " in log and "VIVE_ENCODE flush ok " in log
     else:
@@ -94,12 +99,19 @@ def inspect(log, mode, clocks):
             assert "refused" in queue and not writes
         else:
             same("third write refusal", writes, ["ok", "ok", "reject 3", "error"])
+            h = write_events[2][0]
+            same("same packet shell and EINVAL", write_events, [(h, 0), (h, 0), (h, 3), (h, -errno.EINVAL)])
+            same("three submitted packets", len(mux), 3)
             assert "VIVE_ENCODE flush " not in log
     return {"put": dict(puts), "get": {k: moves[k, "get"] for k in puts},
             "drop": {k: moves[k, "drop"] for k in puts}, "writes": writes,
             "cancel": queue.count("cancel"), "decoder_joined": "join" in roles["decode"],
             "decoder_succeeded": bool(roles["decode"]["join"][1]),
             "acquired_and_released": dict(acquired), "submitted": mux}
+
+
+def packet_contents(observation, stream):
+    return [{k: v for k, v in p.items() if k != "pos"} for p in packets(observation, stream)]
 
 
 def run(stock, app, corpus, work):
@@ -122,6 +134,16 @@ def run(stock, app, corpus, work):
             (work / (prefix + ".log")).write_bytes(result.stderr)
             same("command exit", result.returncode, int(mode != "complete"))
             results[name][mode] = inspect(result.stderr.decode(), mode, clocks)
+            if mode == "write3":
+                accepted = results[name][mode]["submitted"][:2]
+                for nofill in (False, True):
+                    ffprobe = stock.with_name("ffprobe")
+                    actual = probe(ffprobe, work / (prefix + ".mkv"), nofill=nofill)
+                    full = probe(ffprobe, work / (name + "-stock.mkv"), nofill=nofill)
+                    for stream in (0, 1):
+                        n = sum(row[0] == stream for row in accepted)
+                        same("persisted packets preceding refusal", packet_contents(actual, stream),
+                             packet_contents(full, stream)[:n])
     return results
 
 

@@ -11,7 +11,23 @@
  /// What one name is in a set.
  #[derive(Clone, Copy, Debug, PartialEq, Eq)]
  enum State {
-@@ -72,25 +76,6 @@
+@@ -50,6 +54,15 @@
+ }
+ 
+ impl Image {
++    fn tag(self) -> u8 {
++        match self {
++            Self::Keep => KEEP,
++            Self::To(State::Absent) => TO_ABSENT,
++            Self::To(State::Ahead) => TO_AHEAD,
++            Self::To(State::Live(_)) => TO_LIVE,
++        }
++    }
++
+     fn resolve(self, input: State) -> State {
+         match self {
+             Self::Keep => input,
+@@ -72,25 +85,6 @@
          ahead: Image::Keep,
          live: Image::Keep,
      };
@@ -37,7 +53,43 @@
      fn apply(self, state: State) -> State {
          match state {
              State::Absent => self.absent.resolve(state),
-@@ -353,18 +338,18 @@
+@@ -101,16 +95,7 @@
+ 
+     /// The function that applies `self`, then `next`.
+     fn then(self, next: Self) -> Self {
+-        let chain = |first: Image, second: Image| match first {
+-            Image::Keep => second,
+-            Image::To(mid) => Image::To(next.apply(mid)),
+-        };
+-        Self {
+-            absent: chain(self.absent, next.absent),
+-            ahead: chain(self.ahead, next.ahead),
+-            live: chain(self.live, next.live),
+-        }
+-        .canonical()
++        operand::compose(self, next).canonical()
+     }
+ 
+     /// Sending absent to absent, or ahead to ahead, is leaving them: one
+@@ -175,14 +160,9 @@
+ const TO_LIVE: u8 = 3;
+ 
+ fn put_image(out: &mut Vec<u8>, image: Image) {
+-    match image {
+-        Image::Keep => out.push(KEEP),
+-        Image::To(State::Absent) => out.push(TO_ABSENT),
+-        Image::To(State::Ahead) => out.push(TO_AHEAD),
+-        Image::To(State::Live(priority)) => {
+-            out.push(TO_LIVE);
+-            put_uvarint(out, priority);
+-        }
++    out.push(image.tag());
++    if let Image::To(State::Live(priority)) = image {
++        put_uvarint(out, priority);
+     }
+ }
+ 
+@@ -353,18 +333,18 @@
  
      /// `name` becomes a head at `priority`; an ahead `name` is consumed.
      pub fn add(&mut self, name: &[u8], priority: u64) {

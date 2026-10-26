@@ -1,3 +1,4 @@
+import sparse_gap.vive
 import storage
 
 # Occupied slots form a ring starting at head. A nonempty backing store has
@@ -42,7 +43,7 @@ extend:
   slots.reserve cells next else refused
   jump done
 wrapped:
-  slots.reserve_gap cells next head else refused
+  call reserve_gap<T> cells next head else refused
   add head head cap
 done:
   set cap next

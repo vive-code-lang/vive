@@ -1,0 +1,24 @@
+# Select an existing image: 0 is the first, 1/2/3 are next's absent/ahead/live.
+proc head_set_compose in slot:word first:word absent:word ahead:word live:word source ok source:word err source:word
+  set source slot
+  eq first 0 -> done constant
+constant:
+  set source first
+  eq first 1 -> from_absent check_ahead
+check_ahead:
+  eq first 2 -> from_ahead check_live
+check_live:
+  eq first 3 -> from_live invalid
+from_absent:
+  eq absent 0 -> retain_first done
+from_ahead:
+  eq ahead 0 -> retain_first done
+from_live:
+  eq live 0 -> retain_first done
+retain_first:
+  set source 0
+done:
+  return ok
+invalid:
+  return err
+end

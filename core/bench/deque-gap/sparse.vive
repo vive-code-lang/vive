@@ -1,3 +1,4 @@
+import ../../std/sparse_gap.vive
 import storage
 
 proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
@@ -18,7 +19,7 @@ advance:
   add i i 1
   jump fill
 grow:
-  slots.reserve_gap cells next cut -> grown retained
+  call reserve_gap<owner> cells next cut -> grown retained
 grown:
   set result 17
   jump inspect

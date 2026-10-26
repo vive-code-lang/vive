@@ -1,0 +1,22 @@
+import storage
+
+# Stop at the first vacant source and leave the previously moved suffix in place.
+proc stop_at_hole<T> in cells:slots<T> count:word cut:word ok = err =
+  locals target:word pos:word width:word cap:word
+  slots.capacity cap cells
+  le cut cap else refused
+  le count cap -> done grow
+grow:
+  slots.reserve cells count else refused
+  sub width count cap
+  set pos cap
+shift:
+  lt cut pos else done
+  sub pos pos 1
+  add target pos width
+  slots.move cells pos cells target -> shift refused
+done:
+  return ok
+refused:
+  return err
+end
