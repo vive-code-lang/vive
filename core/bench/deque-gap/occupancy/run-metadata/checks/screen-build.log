@@ -1,0 +1,5 @@
+wrap_words passed
+wrap_owners passed
+iter_words passed
+iter_owners passed
+400 native checks, 80 full allocator-component comparisons
