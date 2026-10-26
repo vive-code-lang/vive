@@ -1,6 +1,6 @@
 # Smaller decisions, smaller programs
 
-Research review: 2026-10-26. These are proposed experiments for Surface and its agreed Core boundary. None is an implemented Surface feature, a production syntax decision, a new proof or a measured token/deployment improvement. The [S0 specification](spec/SPEC.md) remains the concrete source candidate; the [plan](PLAN.md) and [token protocol](TOKENS.md) control acceptance.
+Research review: 2026-10-26. These are proposed experiments for Surface and its agreed Core boundary. The experiments remain candidates rather than production syntax decisions or new proofs. The bounded scalar [source probe](authoring/README.md) and [procedure-sharing experiment](CALL_SHARING.md) now have implementation evidence; neither meets the whole-agent or deployment acceptance gates. The [S0 specification](spec/SPEC.md) remains the concrete source candidate; the [plan](PLAN.md) and [token protocol](TOKENS.md) control acceptance.
 
 The most promising direction is to make agents supply the decisions that determine behavior, while the compiler reconstructs routine wiring from checked contracts. Carry those same contracts far enough through compilation to avoid unnecessary representations, duplicated bodies and runtime dependencies. This connects authoring cost with deployment cost without assuming that fewer source tokens automatically produce a smaller binary.
 

@@ -52,3 +52,7 @@ private_narrow(n) -> Tiny { return Tiny(n); }
 pub inferred_conversion(n: Total) -> Tiny { return private_narrow(n); }
 private_not(value) -> Bool { return !value; }
 pub inferred_bool(value: Bool) -> Bool { return private_not(value); }
+private_copy(a, b) -> Tiny { a = a + 1; return b; }
+pub copied_arguments(n: Tiny) -> Tiny { return private_copy(n, n); }
+private_zero() -> Tiny { return 3; }
+pub with_private_zero(n: Tiny) -> Tiny { return private_zero() + n; }

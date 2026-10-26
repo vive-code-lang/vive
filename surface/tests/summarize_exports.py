@@ -44,6 +44,9 @@ def main():
         assert compiler in c_version.lower()
         result['toolchains'][compiler] = {'c': c_version,
             'rust': (path / 'logs/rustc-version.stdout').read_text().splitlines()[0]}
+        result['toolchains'][compiler]['optimization'] = record.get('native_optimization', '-O2')
+        result.setdefault('call_strategy', record.get('call_strategy', 'inline'))
+        assert result['call_strategy'] == record.get('call_strategy', 'inline')
         result['executions'][compiler] = {'reference_calls': len(cases), 'rust_calls': len(cases),
             'commands': len(record['commands']), 'all_commands_succeeded': True}
         result.setdefault('git_base', record['source_repository']['git_head'])
@@ -70,6 +73,8 @@ def main():
             'Caller supplies a valid aligned writable result pointer; richer host/resource/traversal interfaces remain open.',
             'No deployment-size, performance or whole-agent cost claim.',
             'Git base alone does not certify uncommitted source; retain raw runs and publish with the implementation checkpoint.'])
+    if result['call_strategy'] == 'shared':
+        result['source_paths'].append('surface/compiler/shared.py')
     args.report.parent.mkdir(parents=True, exist_ok=True)
     temporary = args.report.with_suffix('.json.tmp')
     temporary.write_text(json.dumps(result, indent=2)+'\n'); temporary.replace(args.report)

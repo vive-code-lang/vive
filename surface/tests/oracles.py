@@ -61,6 +61,10 @@ def expected(entry, inputs):
         return ok(3 * n) if n <= 3 else TRAP
     if entry == 'constant_conversion':
         return ok(n + 3) if n <= 7 else TRAP
+    if entry == 'with_private_zero':
+        return ok(n + 3) if n <= 7 else TRAP
+    if entry == 'copied_arguments':
+        return ok(n) if n <= 9 else TRAP
     if entry == 'evaluation_order':
         # At 10 the first argument traps; the divergent second argument must
         # never run. At other admitted inputs both calls terminate.
@@ -78,7 +82,7 @@ def corpus():
     for entry in ('intermediate', 'narrow', 'branch', 'short_and', 'short_or',
                   'shadow', 'compose', 'inferred', 'control', 'precedence',
                   'associativity', 'parentheses', 'evaluation_order', 'constant_conversion',
-                  'inferred_compose', 'inferred_conversion'):
+                  'inferred_compose', 'inferred_conversion', 'copied_arguments', 'with_private_zero'):
         for n in [*range(11), 11]:
             add(entry, [n])
     for a in range(11):
@@ -120,4 +124,8 @@ KNOWN = [
     ('inferred_compose', [9], {'status': 'trap'}),
     ('inferred_conversion', [11], {'status': 'trap'}),
     ('inferred_bool', [False], {'status': 'ok', 'value': True}),
+    ('copied_arguments', [9], {'status': 'ok', 'value': 9}),
+    ('copied_arguments', [10], {'status': 'trap'}),
+    ('with_private_zero', [7], {'status': 'ok', 'value': 10}),
+    ('with_private_zero', [8], {'status': 'trap'}),
 ]

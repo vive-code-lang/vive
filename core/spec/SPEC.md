@@ -14,6 +14,8 @@ Core represents programs as procedure graphs with explicit input and result cont
 
 Surface's private scalar-parameter inference resolves its nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
+Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
+
 ![Surface and Core share contracts, with admission before modeled execution](../../assets/spec/layers.svg)
 
 ## Scope, status and notation
