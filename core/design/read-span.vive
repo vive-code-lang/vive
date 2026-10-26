@@ -1,0 +1,34 @@
+import storage
+
+# The first slice element selects another element. Both variants check the
+# same relative index. Only the relative branch adds the slice's base.
+private proc lookup in data:owner start:word count:word relative:word out?:word ok data start count relative out err data start count relative
+  locals capacity:word index:word
+  owner.len capacity data
+  le start capacity else invalid
+  sub capacity capacity start
+  le count capacity else invalid
+  lt 0 count else invalid
+  owner.load index data start else invalid
+  lt index count else invalid
+  eq relative 0 -> read add_base
+add_base:
+  add index start index
+read:
+  owner.load out data index else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc query in prefix:word selector:word start:word count:word relative:word out?:word ok prefix selector start count relative out err prefix selector start count relative
+  locals data:owner
+  owner.from data prefix selector 8 13 else failed
+  call lookup data start count relative out else held
+  drop data
+  return ok
+held:
+  drop data
+failed:
+  return err
+end

@@ -461,6 +461,66 @@ theorem Program.noFault (p : Program) (l : Loan) {sizes : Layout}
     simpa [run?, hs] using ih (e.perform mem).1
       (fun x hx => allCover x (List.mem_cons_of_mem _ hx))
 
+/-- Every event of a checked read-only trace leaves its heap intact. If two
+    heaps agree on the granted cells, that step returns the same word on both. -/
+theorem Trace.read_observation {sizes : Layout} {s : Span} {p : Program}
+    (typed : p.checkRoot sizes ⟨s, .read⟩ = true) (tr : Trace p ⟨s, .read⟩ xs)
+    (inTrace : e ∈ xs) (agree : ∀ i, i < s.len → m (s.addr i) = n (s.addr i)) :
+    ∃ v, step? sizes m e = some (m, v) ∧ step? sizes n e = some (n, v) := by
+  obtain ⟨fits, accepted⟩ : s.fits sizes ∧ p.check ⟨s, .read⟩ = true := by
+    simpa [Program.checkRoot] using typed
+  have covered := (p.sound ⟨s, .read⟩ accepted).2 e (tr.mem_events inTrace)
+  rw [event_noFault m fits covered, event_noFault n fits covered]
+  obtain ⟨i, inside, addr, granted⟩ := covered
+  rcases e with ⟨a, act⟩
+  cases act with
+  | store w => simp [Loan.grants, Action.mode] at granted
+  | load =>
+    refine ⟨m a, rfl, ?_⟩
+    change s.addr i = a at addr
+    have same : m a = n a := by
+      rw [← addr]
+      exact agree i inside
+    simp [Event.perform, same]
+
+/-- Read a word at an index relative to the start of a span. -/
+def Span.readAt (s : Span) (m : Store) (i : Nat) : Option Nat :=
+  if i < s.len then some (m (s.addr i)) else none
+
+theorem readAt_matches_step {s : Span} (fits : s.fits sizes) (valid : i < s.len) :
+    step? sizes m ((⟨i, .load⟩ : Instr).erase ⟨s, .read⟩) =
+      (s.readAt m i).map (m, ·) := by
+  have cover : (⟨s, .read⟩ : Loan).covers ((⟨i, .load⟩ : Instr).erase ⟨s, .read⟩) :=
+    ⟨i, valid, rfl, Or.inr rfl⟩
+  rw [event_noFault m fits cover]
+  simp [Span.readAt, valid, Instr.erase, Event.perform]
+
+/-- A client given just a relative read operation can choose its next index
+    from earlier results. Equal slices at different backing addresses present
+    the same read function, including out-of-range requests. -/
+theorem read_query_agrees {s t : Span} {m n : Store} (query : (Nat → Option Nat) → α)
+    (lengths : s.len = t.len)
+    (same : ∀ i, i < s.len → m (s.addr i) = n (t.addr i)) :
+    query (s.readAt m) = query (t.readAt n) := by
+  apply congrArg query
+  funext i
+  by_cases valid : i < s.len <;> simp [Span.readAt, ← lengths, valid, same]
+
+/-- The guarded offset used by the native word-buffer example fits the owner
+    and computes the mathematical address without machine-word wraparound. -/
+theorem word_offset {start count index cap : UInt64} (base : start ≤ cap)
+    (extent : count ≤ cap - start) (inside : index < count) :
+    (start + index).toNat = start.toNat + index.toNat ∧ start + index < cap := by
+  have bound := UInt64.le_iff_toNat_le.mp base
+  have room := UInt64.le_iff_toNat_le.mp extent
+  rw [UInt64.toNat_sub_of_le _ _ base] at room
+  have off := UInt64.lt_iff_toNat_lt.mp inside
+  have absolute : start.toNat + index.toNat < cap.toNat := by omega
+  have width : cap.toNat < 2 ^ 64 := cap.toNat_lt_size
+  have exactSum : (start + index).toNat = start.toNat + index.toNat := by
+    rw [UInt64.toNat_add, Nat.mod_eq_of_lt (Nat.lt_trans absolute width)]
+  exact ⟨exactSum, UInt64.lt_iff_toNat_lt.mpr (exactSum ▸ absolute)⟩
+
 namespace Examples
 
 private def view (start len : Nat) (m : Mode := .write) : Loan := ⟨⟨0, start, len⟩, m⟩
