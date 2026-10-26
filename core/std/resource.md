@@ -22,6 +22,8 @@ Run `lake exe nativeC reference examples/resource/client.vive query 17 9 17 9 1`
 
 A defining module may wrap a host handle in an ordinary `resource`. The [cursor library](../examples/resource/cursor.vive) uses private foreign procedures to open, read and close a handle. The [client](../examples/resource/read-cursors.vive) keeps two cursors live at once. A refused `cursor_try_destroy` returns a usable cursor. `cursor_destroy` consumes the cursor on both outcomes, so an error from that operation cannot trigger a second close.
 
+A separate application module can wrap the opaque `Cursor` in its own resource. The checker rejects both discarding a retained cursor and unpacking its private handle there. A deliberately lossy procedure inside the trusted binding can still discard the raw word and leave a real file open. [Reader and native replay](../design/protocol-obligations/foreign/README.md)
+
 A foreign declaration uses `private foreign trusted nounwind proc NAME c SYMBOL` and the usual `in`, `ok` and `err` signatures. It has no body or type parameters. Live word inputs pass by value. The adapter receives a pointer for each initially vacant word and initializes the outputs promised on the selected exit. The compiler copies only those outputs back. The host is responsible for ABI correctness, ownership effects and the promise that control returns without foreign unwinding. Reference execution and compile-time tabulation reject reachable foreign leaves.
 
 The checker and the native wrapper use the same rule to select live outputs on each exit. Lean proves that the wrapper’s writes use the original parameter positions, in declaration order, with each selected position written exactly once. [Output selection proof](../Vive/Values/Foreign.lean)

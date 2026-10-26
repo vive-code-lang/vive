@@ -1,0 +1,38 @@
+import cursor.vive
+
+resource Reader inner:Cursor
+
+proc reader_open in start:word count:word reader?:Reader ok start count reader err start count
+  locals inner:Cursor
+  call cursor_open start count inner else refused
+  pack reader inner
+  return ok
+refused: return err
+end
+
+proc reader_try_close in reader:Reader ok - err reader
+  locals inner:Cursor
+  unpack reader inner
+  call cursor_try_destroy inner else retained
+  return ok
+retained: pack reader inner
+  return err
+end
+
+proc reader_close in reader:Reader ok - err -
+  locals inner:Cursor
+  unpack reader inner
+  call cursor_destroy inner else refused
+  return ok
+refused: return err
+end
+
+proc reader_next in reader:Reader item?:word ok reader item err reader
+  locals inner:Cursor
+  unpack reader inner
+  call cursor_next inner item -> row eof
+row: pack reader inner
+  return ok
+eof: pack reader inner
+  return err
+end
