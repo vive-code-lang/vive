@@ -6,12 +6,17 @@ A certificate tracks one storage slot, cursor and exclusive limit. The transfer 
 
 The compiler considers up to eight cursor relations in a procedure with at most 96 instructions and 32 slots. It generates a second body only when at least two distinct entry bounds justify useful loop checks. If every test uses the same limit slot, a failed test falls through to the original checked body. With distinct limits the compiler outlines that body to keep the valid merge loop small. That matters when a loop has already stored one output before a second output refuses the same element. The compiler also uses the [shrinking-window analysis](../span-window/README.md) for loops that recompute their midpoint.
 
+A private checked body takes an incoming word by value when every instruction preserves its slot. That lets a long refusal path keep loop bounds in registers. The range analysis and the choice of parameters share one description of which slots an instruction may write on each exit. A move changes both slots. Division by zero and an out-of-range table lookup preserve their outputs. A call can replace any of its arguments on either return. An operation with unknown effects keeps all parameters by reference. The proof follows the original frame through ordinary instructions and nested calls, including whether each slot is occupied. [Word input proof](../../../Vive/Values/WordInputs.lean)
+
 The fixtures exercise two different caller boundaries. `walk.vive` observes the stores that precede a refusal, including when a nested call changes a cursor, limit or owner. `split.vive` writes tag and payload columns in order. Its complete export allocates and fills the input, runs the transform, reads both outputs into a digest and releases its owners. The already-owned measurement calls the generated internal worker through the same clock for each implementation. It checks both columns after timing, including the last tag when the payload column ends first.
+
+`interleave.vive` advances two independent input cursors. Its driver folds the final middle word and every output cell into the result, including partially written outputs. It also exercises an in-place table lookup, two division outputs and the occupied word moved into a temporary. `measure_merge.py` calls the real stable-sort merge with physically short source, destination or record allocations and checks status and every destination word against an independent merge.
 
 Run from `core/` with built parent and candidate compilers.
 
 ```sh
 CC=gcc python3 bench/optimizer/value-ranges/check.py --compiler .lake/build/bin/nativeC
+CC=gcc python3 bench/optimizer/value-ranges/check_interleave.py --compiler .lake/build/bin/nativeC
 CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc \
   python3 bench/optimizer/value-ranges/measure.py --parent /path/to/before/nativeC \
   --candidate /path/to/after/nativeC --parent-revision BEFORE --candidate-revision AFTER \

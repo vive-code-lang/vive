@@ -4,7 +4,7 @@ import Vive.Values.CByteMap
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
-import Vive.Values.RangeReference
+import Vive.Values.WordInputs
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -21,6 +21,7 @@ private structure Emitter where
   names : List String
   faulty : List String
   proc : CheckedProc
+  valueWords : List Nat := []
 
 private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
 
@@ -29,7 +30,8 @@ private def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   return s.ty
 
 private def Emitter.place (e : Emitter) (i : Nat) : String :=
-  if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")" else "s" ++ toString i
+  if e.valueWords.contains i then "a" ++ toString i
+  else if i < e.proc.decl.args.length then "(*a" ++ toString i ++ ")" else "s" ++ toString i
 
 private def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
@@ -248,6 +250,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
 
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
+    if e.valueWords.contains i then "uint64_t a" ++ toString i else
     (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
   let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
@@ -352,14 +355,17 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
-  let args := String.intercalate ", " <| (List.range e.proc.decl.args.length).map fun i => "a" ++ toString i
-  let call := fun suffix => procName e.names e.proc.decl.name ++ suffix ++ "(" ++ args ++ ")"
-  let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" ++ ";"
+  let call := fun (suffix : String) (values : List Nat) =>
+    let args := (List.range e.proc.decl.args.length).map fun i =>
+      (if values.contains i then "*a" else "a") ++ toString i
+    procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
+  let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
     let body ← e.emitBody p code plans window plan false e.prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let checked ← e.emitBody p code plans window plan false (e.prototype "_checked" true)
-  let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" ++ ";\n}"
+  let fallback := {e with valueWords := WordInputs.select e.proc}
+  let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
+  let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
   return String.intercalate "\n\n" [fast,checked,wrapper]
 
 private def isSymbol (s : String) : Bool :=
