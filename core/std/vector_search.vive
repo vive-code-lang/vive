@@ -1,0 +1,71 @@
+import owned_vector.vive
+
+# Return an absolute index in [first,end]. limit=1 skips smaller keys;
+# limit=2 also skips keys equal to the query.
+private proc vector_bound<T:key> in data:ref<Vector<T>> first:word end:word key:ref<T> limit:word pos?:word ok data first end key limit pos err data first end key limit
+  locals n:word size:word half:word mid:word order:word item:ref<T>
+  buffer.len n data
+  le first end else invalid
+  le end n else invalid
+  set pos first
+  sub size end first
+  eq size 0 -> done narrow
+narrow:
+  lt 1 size else last
+  shr half size 1
+  add mid pos half
+  call vector_get<T> data mid item else refused
+  ref.cmp order item key
+  drop item
+  select.lt pos order limit mid pos
+  sub size size half
+  jump narrow
+last:
+  call vector_get<T> data pos item else refused
+  ref.cmp order item key
+  drop item
+  add mid pos 1
+  select.lt pos order limit mid pos
+done:
+  return ok
+refused:
+  drop pos
+invalid:
+  return err
+end
+
+proc vector_lower_bound<T:key> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok data first end key pos err data first end key
+  locals limit:word
+  set limit 1
+  call vector_bound<T> data first end key limit pos else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc vector_upper_bound<T:key> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word ok data first end key pos err data first end key
+  locals limit:word
+  set limit 2
+  call vector_bound<T> data first end key limit pos else invalid
+  return ok
+invalid:
+  return err
+end
+
+# The position is the first equal key or its insertion index.
+proc vector_binary_search<T:key> in data:ref<Vector<T>> first:word end:word key:ref<T> pos?:word found?:word ok data first end key pos found err data first end key
+  locals item:ref<T>
+  call vector_lower_bound<T> data first end key pos else invalid
+  lt pos end else missing
+  call vector_get<T> data pos item else bad_pos
+  ref.eq found item key
+  drop item
+  return ok
+missing:
+  set found 0
+  return ok
+bad_pos:
+  drop pos
+invalid:
+  return err
+end

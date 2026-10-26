@@ -1,0 +1,84 @@
+import ../../std/vector_search.vive
+
+record SearchKey group:word words:owner
+
+private proc make_key in rank:word key?:SearchKey ok rank key err rank
+  locals group:word words:owner other:word
+  shr group rank 2
+  xor other rank 90
+  owner.from words rank other else refused
+  pack key group words
+  return ok
+refused:
+  return err
+end
+
+private proc search_probe<T:key> in view:ref<Vector<T>> first:word end:word needle:ref<T> result?:word ok view first end needle result err view first end needle
+  locals lo:word hi:word pos:word found:word
+  call vector_lower_bound<T> view first end needle lo else invalid
+  call vector_upper_bound<T> view first end needle hi else invalid
+  call vector_binary_search<T> view first end needle pos found else invalid
+  mul result lo 257
+  add result result hi
+  mul result result 257
+  add result result pos
+  mul result result 2
+  add result result found
+  return ok
+invalid:
+  return err
+end
+
+# Mode 0 owns a separate query. Mode 1 borrows the query at an index of the
+# same vector that is being searched.
+proc probe in n:word first:word end:word query:word mode:word result?:word ok n first end query mode result err n first end query mode
+  locals vec:Vector<SearchKey> view:ref<Vector<SearchKey>> needle:ref<SearchKey> key:SearchKey rank:word i:word extra:word
+  buffer.init vec n else refused
+  set i 0
+  set rank 0
+  set extra 0
+fill:
+  lt i n else dispatch
+  call make_key rank key else bad_vec
+  buffer.put vec key else bad_key
+  add i i 1
+  add extra extra 1
+  eq extra 3 -> next fill
+next:
+  add rank rank 2
+  set extra 0
+  jump fill
+dispatch:
+  ref.local view vec
+  eq mode 0 -> independent resident
+independent:
+  call make_key query key else bad_view
+  ref.local needle key
+  call search_probe<SearchKey> view first end needle result else bad_independent
+  drop needle
+  drop key
+  jump done
+bad_independent:
+  drop needle
+  drop key
+  jump bad_view
+resident:
+  call vector_get<SearchKey> view query needle else bad_view
+  call search_probe<SearchKey> view first end needle result else bad_resident
+  drop needle
+done:
+  drop view
+  drop vec
+  return ok
+bad_resident:
+  drop needle
+bad_view:
+  drop view
+bad_vec:
+  drop vec
+refused:
+  return err
+bad_key:
+  drop key
+  jump bad_vec
+end
