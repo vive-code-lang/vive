@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
+  "reviewed_commit": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -173,7 +173,19 @@
     },
     {
       "path": "core/std/rearrange.vive"
+    },
+    {
+      "path": "core/Vive/Values/ReferenceFacts.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeFacts.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed 20ea3c0 named C output ordering and transactional publication, captured/in-place byte maps and exact three-byte layouts. Existing source forms and shared outcome/loan contracts are preserved; Surface syntax and automatic lowering remain unchanged."
+  "review_reason": "Reviewed 4026d0c bounded word-range selection, ordered call restoration, conditional reference load/store theorems and outlined checked fallback. Added four proof/analysis source paths. No source syntax, host ABI or Surface semantic change; native rendering and pointer validity remain separate."
 }

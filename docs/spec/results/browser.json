@@ -311,8 +311,8 @@
   "requestOrigins": [
     "http://127.0.0.1:18768"
   ],
-  "git_base": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
-  "reviewed_core_revision": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
+  "git_base": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
+  "reviewed_core_revision": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
     "Both specs in both themes at four viewport widths",

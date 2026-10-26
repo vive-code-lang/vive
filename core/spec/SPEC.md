@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `20ea3c0f0de6dcbbef9d59783f8d16520565b515`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -390,6 +390,10 @@ Eliminating a loop or access check must preserve the failing iteration, successf
 
 The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
 
+The typed-storage Range pass can separately prove word loads and owner stores within bounds, including across calls that leave the relevant slots unpassed. It considers at most eight storage/index/limit candidates in a procedure with at most 96 instructions and 32 slots. Unconditional certificates need no new entry test. Guarded specialization requires at least two distinct live owner/span and word-limit pairs and a useful loop check to remove; all selected limits must be within their storage extents before the specialized body runs. Otherwise an outlined checked body runs. The earlier Window pass remains active for word loads; byte accesses retain their existing checks.
+
+`Range.Plan.reference_load` and `Range.Plan.reference_store` relate admitted operations to the original value interpreter along a reachable prefix, assuming the operation's readable operands and storage and, for a specialized path, the selected entry bounds. Calls may return arbitrary values into passed slots on success or refusal; the model uses the interpreter's ordered move/restore operations and preserves facts only where justified. A fault has no continuation in the caller. These theorems do not prove C rendering, compiler behavior or host-pointer validity.
+
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
 `[private] table name width` followed by literal rows and `end` instead supplies 1..65,536 immutable words directly. Rows use whitespace-separated decimal or hexadecimal word literals and ordinary `#` comments; each value must fit the declared width. The declaration defines a nongeneric, in-place word procedure: `call name index else outside` replaces an in-range index with its table value, while refusal leaves the index unchanged. The index cannot be overwritten through a live read loan. Public tables can be called across imports; `private` retains ordinary module privacy. Native code emits a read-only array and a bounds check. Unlike `tabulate`, an out-of-range literal-table call refuses rather than running a fallback body. `table.lookup` is internal checked metadata, not an additional source instruction.
@@ -553,4 +557,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/binary_heap.vive](../std/binary_heap.vive) |
 | [core/std/search.vive](../std/search.vive) |
 | [core/std/rearrange.vive](../std/rearrange.vive) |
+| [core/Vive/Values/ReferenceFacts.lean](../Vive/Values/ReferenceFacts.lean) |
+| [core/Vive/Values/RangeFacts.lean](../Vive/Values/RangeFacts.lean) |
+| [core/Vive/Values/RangeBounds.lean](../Vive/Values/RangeBounds.lean) |
+| [core/Vive/Values/RangeReference.lean](../Vive/Values/RangeReference.lean) |
 <!-- sources:end -->
