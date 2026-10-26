@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.8 / contract 7.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.9 / contract 8.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -31,6 +31,8 @@ Calls use bounded inlining by default; recursion is unsupported. A standalone ge
 `emit-core-export` instead emits a typed-storage `surface_export` procedure with runtime word parameters and one result. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
 `emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
+
+The bounded returned-Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries. Both call strategies can use scalar helpers inside returned payloads. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpus](../tests/results/README.md) exercises the actual Surface-to-Core-to-native route; this representation remains a development choice.
 
 Signed/wider domains, division/remainder, general generics, inferred or unit results, recursion, resource/concurrency constructs, host views, traversal, Wasm and modules/import linking are unsupported in this profile. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
 
@@ -192,7 +194,11 @@ This bodyless sketch denotes an interface requirement. `Refused` returns the ori
 
 `Result[T,E]` is a library sum with `Ok(T)` and `Err(E)`. Postfix `?` unwraps `Ok`; on `Err` it returns the error through a compatible enclosing `Result`, after required scope cleanup. It does not catch traps, discard owners or guess an error conversion. Other outcome rows require exhaustive `match` or a declared library adapter. A wildcard may ignore only payloads that can legally be discarded.
 
-Core's typed-storage profile separately accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface scalar-0 supports neither `Result` nor postfix `?`; their broader S0 connector remains pending.
+**S-RESULT-001 - Returned scalar alternatives.** The implemented subset accepts `Result[A,B]` return contracts, with each of `A` and `B` either `Bool` or a declared numeric domain. Every return MUST directly construct `Ok(payload)` or `Err(payload)` with exactly one payload matching its arm's nominal contract. The selected payload is evaluated and checked before publishing either output; nonselected branches are not evaluated. A constant contract violation rejects the source; a dynamic violation traps. All ordinary paths MUST return. The constructor spelling is contextual at the outer Result return: existing scalar functions named `Ok` or `Err` keep their ordinary call meaning elsewhere, including inside a payload. The API result is `{"Result":["A","B"]}` and selected API retrieval includes both arm contracts. Changing a body alone does not change that interface fingerprint.
+
+Result-valued parameters, locals and calls, nested/resource payloads, user-defined sums, `match` and postfix `?` remain unsupported by the development compiler. Scalar helper calls in a payload are supported. This bounded return extension does not implement propagation or cleanup and does not conflate a returned error with a trap.
+
+Core's typed-storage profile separately accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` and the broader outcome connector remain pending.
 
 ## Ownership and finalization
 
@@ -355,7 +361,7 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
-Scalar-0 automatically lowers direct scalar exports to the word-only, single-result part of Core's typed C entry. It preserves Surface domains and traps under the callable convention above. This connector does not accept resources or borrowed host views.
+Scalar-0 automatically lowers direct scalar exports to the word-only part of Core's typed C entry: one output for a scalar, or tag/payload outputs for an admitted scalar Result return. It preserves Surface domains and traps under the callable convention above. This connector does not accept resources or borrowed host views.
 
 Core's foreign-output proof concerns which original formal indices its wrapper writes on a declared exit, their order and lack of duplicate indices. It does not prove a provider initializes those values or establish pointer aliasing and lifetime guarantees. Those remain host obligations; this proof adds no Surface foreign connector.
 
@@ -455,7 +461,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | --- | --- | --- | --- |
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
-| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
+| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | returned-scalar-only |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |

@@ -32,6 +32,8 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 
 `python3 surface/tests/exports.py --artifacts /tmp/surface-exports --cc gcc` checks the independent scalar corpus and zero-argument exports through Core reference execution and a Rust caller. Use `--core /path/to/core` to select another built Core toolchain; `--core-revision REV` records a supplied revision without authenticating it. Git provenance is detected only at the actual project root. Missing tools fail the test.
 
+Callable exports also support direct `Ok`/`Err` returns with scalar payloads through `Result[A,B]`. They publish two words, tag then payload; ordinary errors remain distinct from traps. Read the [returned-result guide](tests/results/README.md) for examples and limits. Matching, propagation and automatic resource cleanup remain pending.
+
 | Document | Purpose |
 | --- | --- |
 | [Language specification](spec/SPEC.md) | Candidate grammar, full rule reference and shared Core compatibility contracts |

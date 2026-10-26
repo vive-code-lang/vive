@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "passed": true,
+  "profile": "scalar-0-returned-results",
+  "oracle_freeze_commit": "5358380",
+  "source_base": "5358380",
+  "source_state": "Working-tree returned-Result implementation; source paths committed with this report",
+  "source_paths": [
+    "surface/compiler/",
+    "surface/tests/results/",
+    "surface/tests/test_results.py"
+  ],
+  "independent_inputs": 131,
+  "strategies": [
+    "inline",
+    "shared"
+  ],
+  "native_profiles": [
+    "O0",
+    "O2",
+    "sanitized"
+  ],
+  "runs": [
+    {
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "reference_observations": 262,
+      "native_observations": 786,
+      "entries": 11,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      },
+      "status": "passed"
+    },
+    {
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "reference_observations": 262,
+      "native_observations": 786,
+      "entries": 11,
+      "wrong_tag_mutation": {
+        "admitted": true,
+        "wrong_tag_detected": true,
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            1,
+            1
+          ],
+          "fault": null
+        }
+      },
+      "source_edit": {
+        "observed": {
+          "inputs": [
+            1
+          ],
+          "ok": true,
+          "words": [
+            0,
+            2
+          ],
+          "fault": null
+        },
+        "changed_payload_detected": true
+      },
+      "status": "passed"
+    }
+  ],
+  "existing_scalar_regressions": {
+    "standalone": {
+      "inputs": 391,
+      "profiles": [
+        "Core reference",
+        "Clang -O0",
+        "Clang -O2"
+      ],
+      "source_edit_and_mutation_controls": "passed"
+    },
+    "callable": [
+      {
+        "strategy": "inline",
+        "compiler": "GCC -O2",
+        "reference_calls": 393,
+        "rust_calls": 393
+      },
+      {
+        "strategy": "shared",
+        "compiler": "Clang -O2",
+        "reference_calls": 393,
+        "rust_calls": 393
+      }
+    ],
+    "unit_groups": 30
+  },
+  "limitations": [
+    "Finite returned scalar Results only; no general sums, result calls/locals, propagation or resources.",
+    "Core private err transports a Surface trap; actual machine/native faults are not injected.",
+    "Caller supplies distinct aligned writable output pointers; neither is modified on trap.",
+    "C rendering/compiler remain trusted; this is no refinement theorem or production ABI freeze.",
+    "No token-efficiency, deployment-size or application-parity claim.",
+    "Compact verified run summary; detailed per-case logs/maps/generated sources are retained in local replay artifacts and reproducible with replay.py."
+  ]
+}

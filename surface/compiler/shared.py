@@ -1,5 +1,5 @@
 """Experimental sharing of acyclic scalar helper bodies through typed Core calls."""
-from .frontend import Emitter, EXPORT_ENTRY, PROFILE, Token, fail
+from .frontend import Emitter, EXPORT_ENTRY, PROFILE, ResultType, Token, fail
 
 
 class ProcedureEmitter(Emitter):
@@ -24,20 +24,22 @@ class ProcedureEmitter(Emitter):
         return result
 
     def procedure(self, fn, entry):
+        outputs = (self.result, self.slot()) if isinstance(fn.result, ResultType) else (self.result,)
         values = [self.slot() for _ in fn.params]
-        self.function(fn, values, self.result)
-        scratch = [slot for slot in self.slots if slot not in (*values, self.result)]
+        self.function(fn, values, outputs if len(outputs) == 2 else self.result)
+        scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             self.emit(f'drop {slot}')
         self.emit('return ok'); self.mark(self.trap)
         for slot in scratch:
             self.emit(f'drop {slot}')
         if entry:
-            self.emit(f'drop {self.result}')
+            for slot in outputs:
+                self.emit(f'drop {slot}')
         self.emit('return err')
-        formal = [*[f'{slot}:word' for slot in values], f'{self.result}{"?" if entry else ""}:word']
-        success = ' '.join([*values, self.result])
-        failure = ' '.join(values if entry else [*values, self.result]) or '-'
+        formal = [*[f'{slot}:word' for slot in values], *[f'{slot}{"?" if entry else ""}:word' for slot in outputs]]
+        success = ' '.join([*values, *outputs])
+        failure = ' '.join(values if entry else [*values, *outputs]) or '-'
         prefix = [f'proc {self.names[fn.name]} in {" ".join(formal)} ok {success} err {failure}']
         if scratch:
             prefix.append('  locals ' + ' '.join(f'{slot}:word' for slot in scratch))

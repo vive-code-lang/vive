@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.9 - contract revision 8
+
+Surface adds direct `Result[A,B]` returns for scalar payload contracts. Both `Ok` and `Err` are ordinary returns; a dynamic payload/input violation still traps. Callable exports publish a tag and payload only on ordinary return. Existing scalar source/API fingerprints and single-result ABI remain compatible. Selected API retrieval includes both payload contracts. Result calls/locals/parameters, general sums, matching, propagation, resources and standalone Result execution remain unsupported.
+
+VC-003 gains this bounded connector, using existing Core named-word output admission and `runHostObserved`. Core implementation and instruction semantics do not change; its reviewed source revision stays fixed. The independent 131-input corpus was committed before implementation and is replayed through both lowering strategies, reference execution and Clang/GCC O0/O2/sanitizers. This adds no compiler theorem, production ABI freeze or token/deployment win. Other VC/SF/RP mappings and the SSH example are preserved.
+
 ## 0.1-draft.8 - contract revision 7
 
 VC-013 corrects a stale exclusion of word spans from the typed C entry. Live read-only `span` inputs have been supported since `400976be`; the paired text now records their pointer/count transport, lifetime, alignment and alias obligations. No compiler, ABI or contract revision changes. Surface scalar-0 remains word-only and its richer host connector stays unimplemented. Existing word-span host and entry-span fixture evidence retains its original source revisions; this editorial correction does not claim a new native proof or performance result.

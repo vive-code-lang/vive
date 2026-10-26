@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.8",
+  "edition": "0.1-draft.9",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 7,
+  "contract_revision": 8,
   "core_reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
@@ -41,16 +41,17 @@
     {
       "id": "VC-003",
       "title": "Every outcome has a contract",
-      "surface_status": "specified-candidate",
+      "surface_status": "returned-scalar-subset",
       "core_status": "checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup",
-      "connector_status": "pending",
+      "connector_status": "returned-scalar-only",
       "profiles": [
         "system",
         "storage",
         "rust-host"
       ],
       "surface": "surface/spec/SPEC.md#vc-003",
-      "core": "core/spec/SPEC.md#vc-003"
+      "core": "core/spec/SPEC.md#vc-003",
+      "evidence": "docs/spec/results/surface-results.json"
     },
     {
       "id": "VC-004",
@@ -985,9 +986,10 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System and callable typed word entries",
-    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System and callable typed word entries; direct scalar-payload Result returns through named-word callable outputs",
+    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; Result calls/locals/parameters, matching, propagation and standalone Result execution",
     "export_evidence": "docs/spec/results/surface-exports.json",
-    "shared_export_evidence": "docs/spec/results/surface-shared-exports.json"
+    "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
+    "result_evidence": "docs/spec/results/surface-results.json"
   }
 }

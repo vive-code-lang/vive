@@ -105,12 +105,21 @@ class Binding:
 
 
 @dataclass
+class ResultType:
+    ok: str
+    err: str
+
+    def api(self):
+        return {'Result': [self.ok, self.err]}
+
+
+@dataclass
 class Function:
     name: str
     token: Token
     public: bool
     params: list
-    result: str
+    result: str | ResultType
     body: list
     bindings: list = field(default_factory=list)
     parameter_types: list = field(default_factory=list)
@@ -198,8 +207,18 @@ class Parser:
                             break
                 self.take(')')
                 if self.token.text != '->':
-                    fail('S_UNSUPPORTED', 'scalar-0 requires an explicit scalar result', self.token)
+                    fail('S_UNSUPPORTED', 'an explicit return contract is required', self.token)
                 self.take('->'); result = self.name().text
+                if self.accept('['):
+                    if result != 'Result':
+                        fail('S_UNSUPPORTED', 'only scalar Result return contracts are supported', self.token)
+                    ok = self.name().text
+                    if self.token.text == '[':
+                        fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
+                    self.take(','); err = self.name().text
+                    if self.token.text == '[':
+                        fail('S_UNSUPPORTED', 'nested Result payloads are not supported', self.token)
+                    self.take(']'); result = ResultType(ok, err)
                 obj = Function(name.text, name, public, params, result, self.block())
                 target = functions
             if name.text in declared:
@@ -302,7 +321,8 @@ class Checked:
         self.module, self.domains, self.functions = Parser(source).parse()
         self.nodes, self.stored, self.calls, self.conversions = [], [], {}, []
         for fn in self.functions.values():
-            self.named_type(fn.result, fn.token)
+            for kind in ((fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,)):
+                self.named_type(kind, fn.token)
             for _, kind in fn.params:
                 fn.parameter_types.append(self.named_type(kind.text, kind) if kind else Type())
         for fn in self.functions.values():
@@ -401,6 +421,8 @@ class Checked:
                 fn = self.functions.get(node.value)
                 if fn is None:
                     fail('S_NAME', f'unknown function {node.value}', node.token)
+                if isinstance(fn.result, ResultType):
+                    fail('S_UNSUPPORTED', 'Result-returning calls are not supported yet', node.token)
                 if len(node.children) != len(fn.params):
                     fail('S_ARITY', f'{node.value} expects {len(fn.params)} arguments', node.token)
                 for arg, kind in zip(node.children, fn.parameter_types):
@@ -427,8 +449,17 @@ class Checked:
                     node.binding = self.lookup(scopes, node)
                 unify(node.binding.type, value.type, node.token); self.stored.append(value)
             elif node.kind == 'return':
-                value = node.children[0]; self.expression(value, scopes)
-                unify(value.type, Type(self.current.result), node.token)
+                value = node.children[0]; kind = self.current.result
+                if isinstance(kind, ResultType):
+                    if value.kind != 'call' or value.value not in ('Ok', 'Err'):
+                        fail('S_RESULT', 'Result return requires Ok(payload) or Err(payload)', value.token)
+                    if len(value.children) != 1:
+                        fail('S_ARITY', 'Result constructor expects one payload', value.token)
+                    node.value = 0 if value.value == 'Ok' else 1
+                    kind = kind.ok if node.value == 0 else kind.err
+                    value = value.children[0]; node.children = [value]
+                self.expression(value, scopes)
+                unify(value.type, Type(kind), node.token)
                 self.stored.append(value); terminal = True
             elif node.kind == 'if':
                 condition, yes, no = node.children
@@ -494,12 +525,14 @@ class Checked:
                 fail('S_ENTRY', 'API selection must name a public function', Token(entry, 1, 1))
             functions = {entry: functions[entry]}
             fn = functions[entry]
-            used = {fn.result, *(kind.text for _, kind in fn.params)}
+            returns = (fn.result.ok, fn.result.err) if isinstance(fn.result, ResultType) else (fn.result,)
+            used = {*returns, *(kind.text for _, kind in fn.params)}
             domains = {name: bounds for name, bounds in domains.items() if name in used}
         contract = {'profile': PROFILE, 'module': self.module,
                     'domains': {n: list(v) for n, v in sorted(domains.items())},
                     'functions': {n: {'parameters': [[t.text, k.text] for t, k in f.params],
-                                      'result': f.result} for n, f in sorted(functions.items())}}
+                                      'result': f.result.api() if isinstance(f.result, ResultType) else f.result}
+                                  for n, f in sorted(functions.items())}}
         fingerprint = hashlib.sha256(json.dumps(contract, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         return {**contract, 'fingerprint': fingerprint}
 
@@ -596,7 +629,12 @@ class Emitter:
             elif node.kind == 'return':
                 value = self.expression(node.children[0], env)
                 self.guard(value, node.children[0].type.root().name, token)
-                self.emit(f'set {result} {value}', token); self.emit(f'jump {returned}', token)
+                if isinstance(result, tuple):
+                    self.emit(f'set {result[0]} {node.value}', token)
+                    self.emit(f'set {result[1]} {value}', token)
+                else:
+                    self.emit(f'set {result} {value}', token)
+                self.emit(f'jump {returned}', token)
                 return False
             elif node.kind == 'if':
                 condition, yes_body, no_body = node.children
@@ -639,6 +677,8 @@ class Emitter:
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        if isinstance(fn.result, ResultType):
+            fail('S_UNSUPPORTED', 'Result entries require emit-core-export; standalone execution is scalar-only', fn.token)
         if len(args) != len(fn.params):
             fail('S_INPUT', f'entry needs {len(fn.params)} input values', fn.token)
         values = []
@@ -667,19 +707,21 @@ class Emitter:
         fn = self.checked.functions.get(entry)
         if fn is None or not fn.public:
             fail('S_ENTRY', 'entry must name a public function', Token(entry, 1, 1))
+        outputs = (self.result, self.slot()) if isinstance(fn.result, ResultType) else (self.result,)
         values = [self.slot() for _ in fn.params]
-        self.function(fn, values, self.result)
-        scratch = [slot for slot in self.slots if slot not in (*values, self.result)]
+        self.function(fn, values, outputs if len(outputs) == 2 else self.result)
+        scratch = [slot for slot in self.slots if slot not in (*values, *outputs)]
         for slot in scratch:
             self.emit(f'drop {slot}')
         self.emit('return ok')
         self.mark(self.trap)
         for slot in scratch:
             self.emit(f'drop {slot}')
-        self.emit(f'drop {self.result}')
+        for slot in outputs:
+            self.emit(f'drop {slot}')
         self.emit('return err')
-        inputs = ' '.join([*[f'{slot}:word' for slot in values], f'{self.result}?:word'])
-        success = ' '.join([*values, self.result])
+        inputs = ' '.join([*[f'{slot}:word' for slot in values], *[f'{slot}?:word' for slot in outputs]])
+        success = ' '.join([*values, *outputs])
         failure = ' '.join(values) or '-'
         prefix = ['import storage', '',
                   f'# Generated by Vive Surface {PROFILE}; direct scalar export.',

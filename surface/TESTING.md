@@ -62,3 +62,5 @@ The experimental [checked editor](EDITING.md) has independent stale/invalid/conc
 The [synchronous resource controls](tests/resources/README.md) now provide the first independent S1 lifecycle corpus: partial acquisition, LIFO cleanup, consumed close errors and retained close refusal. These are hand-authored Core/native controls; automatic Surface resource lowering remains pending.
 
 The [tagged-outcome control](tests/outcomes/README.md) checks the prerequisite boundary for returned `Result` alternatives: named tag/payload outputs, private failure without publication, and an independently detected wrong-tag mutation. It is hand-authored Core evidence, not Surface Result implementation.
+
+The [returned-result corpus](tests/results/README.md) separately tests generated Surface `Result[A,B]` returns. Run its `replay.py` with Core’s pinned Lake and a C compiler; both call strategies must pass the independent 131 inputs at reference/O0/O2/sanitized, plus wrong-tag and source-edit controls. General Result propagation and resource cleanup remain pending.

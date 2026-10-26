@@ -183,6 +183,9 @@ def check():
             assert rule['connector_status'] == 'scalar-0-only' and rule['surface_status'] == 'scalar-0-subset'
             evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
+        elif rule['id'] == 'VC-003':
+            assert rule['connector_status'] == 'returned-scalar-only' and rule['surface_status'] == 'returned-scalar-subset'
+            assert rule['evidence'] == manifest['surface_development_profile']['result_evidence']
         else:
             assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
@@ -205,6 +208,13 @@ def check():
         assert set(case['outcomes']) == {'reference-clang', 'reference-gcc', 'native-clang', 'native-gcc'}
         assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface export behavior mismatch'
     assert checkpoint['specifications']['edition'] == manifest['edition']
+    results = read_json(ROOT / manifest['surface_development_profile']['result_evidence'])
+    assert results['passed'] and results['status'] == 'passed' and results['profile'] == 'scalar-0-returned-results'
+    assert results['independent_inputs'] == 131 and results['strategies'] == ['inline', 'shared']
+    assert results['native_profiles'] == ['O0', 'O2', 'sanitized'] and len(results['runs']) == 2
+    for run in results['runs']:
+        assert run['status'] == 'passed' and run['reference_observations'] == 262 and run['native_observations'] == 786
+        assert run['wrong_tag_mutation']['wrong_tag_detected'] and run['source_edit']['changed_payload_detected']
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']

@@ -191,14 +191,14 @@
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
   "specifications": {
-    "edition": "0.1-draft.8",
-    "contract_revision": 7,
+    "edition": "0.1-draft.9",
+    "contract_revision": 8,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 standalone and callable words implemented; full S0/resource/host-view/traversal connectors pending",
+    "status": "scalar-0 and direct scalar Result returns implemented; broader S0/resource/host-view/traversal connectors pending",
     "reviewed_core_revision": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
@@ -270,7 +270,7 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
+    "status": "verified-checkpoint",
     "base_commit": "b551583",
     "owner": "Shahzad/Codex",
     "scope": [
@@ -278,14 +278,20 @@
       "surface/tests/results/",
       "paired specification documentation"
     ],
-    "step": "Implement bounded returned scalar Result contracts and callable lowering",
-    "verified_this_checkpoint": [],
+    "step": "Returned scalar Results pass actual Surface/Core/reference/native integration",
+    "verified_this_checkpoint": [
+      "30 unit groups",
+      "131 independent inputs x 2 strategies x 2 compiler runs",
+      "262 reference and 786 native observations per compiler, with sentinels/mutation/source-edit controls",
+      "391 existing standalone scalar inputs at reference/O0/O2",
+      "393 existing callable inputs each through inline GCC and shared Clang plus Rust callers",
+      "Paired draft.9 / contract 8 static checks",
+      "Chromium: 16 theme/viewport cases and reader/offline/motion/keyboard flows",
+      "Local atlas: 187 pages and 31,742 links"
+    ],
     "remaining": [
-      "Freeze independent returned-result behavior cases",
-      "Check scalar-payload constructors and explicit unsupported uses",
-      "Lower tag/payload through Core named-word exports with unchanged scalar ABI",
-      "Compare independent outcomes through reference and Clang/GCC native profiles",
-      "Update paired specs, publish focused commits and notify board"
+      "Publish returned-Result checkpoint and notify the board",
+      "Freeze reviewed operation-plus-cleanup error cases before resource lowering"
     ],
     "resume_commands": [
       "git status --short",
@@ -313,7 +319,7 @@
     }
   ],
   "verification": {
-    "source_oracle_groups": 24,
+    "source_oracle_groups": 30,
     "independent_inputs": 391,
     "execution_profiles": [
       "Core reference",
@@ -338,8 +344,8 @@
     "integrated_run_status": "passed",
     "source_revision": "Working-tree sharing checkpoint on d82423b; see report Git bases",
     "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
-    "browser_report_revision": "Current paired draft.4 content checked with Chromium CDP",
-    "atlas_report_revision": "Current 183-page atlas; 31,066 local links checked",
+    "browser_report_revision": "Paired draft.9 content checked with Chromium CDP",
+    "atlas_report_revision": "Current 187-page atlas; 31,742 local links checked",
     "artifact_retention": "Standalone and callable Core/map/C/native witnesses retained privately; public reports contain portable case observations",
     "direct_exports": {
       "report": "docs/spec/results/surface-exports.json",
@@ -476,8 +482,22 @@
       "Err": 1
     },
     "failure": "private Core err publishes neither output; actual machine/native faults untested",
-    "surface_Result_implemented": false,
+    "surface_Result_implemented": "bounded direct scalar-payload returns; see returned_results",
     "evidence": "docs/spec/results/surface-outcomes.json",
     "implementation_commit": "56e91f7"
+  },
+  "returned_results": {
+    "status": "implemented-bounded-return-only",
+    "evidence": "docs/spec/results/surface-results.json",
+    "oracle_freeze_commit": "5358380",
+    "inputs": 131,
+    "strategies": [
+      "inline",
+      "shared"
+    ],
+    "reference_observations_per_compiler": 262,
+    "native_observations_per_compiler": 786,
+    "general_Result_operations": "pending",
+    "resource_cleanup": "pending"
   }
 }

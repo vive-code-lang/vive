@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.8 / contract 7.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.9 / contract 8.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -126,6 +126,8 @@ The checker infers contexts at instructions from signatures and incoming edges. 
 
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
+
+Surface's bounded returned-scalar Result connector uses the existing named-word export boundary: both `Ok` and `Err` take Core's ordinary `ok` exit with tag and payload outputs. A private Core `err` exit transports the Surface trap and publishes neither output. `runHostObserved` exposes the ordered named results; the word-only reference CLI remains single-result. Core instructions, custody and C ABI rules are unchanged. This connector adds no cleanup, foreign operation, result-valued call or native-refinement theorem; see [S-RESULT-001](../../surface/spec/SPEC.md#vc-003).
 
 A primitive rule returns the possible success/failure contexts for its input context, or rejects the instruction. Execution can succeed, fail or wait according to that library/runtime. A dynamic refusal follows a checked edge and preserves the context promised there. A raw fault is not an ordinary error edge.
 
@@ -548,7 +550,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | --- | --- | --- | --- |
 | [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
-| [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
+| [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | returned-scalar-subset | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | returned-scalar-only |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
