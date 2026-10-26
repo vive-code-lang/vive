@@ -428,9 +428,14 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 /-- Check source programs before native specialization. The only trusted inputs
     here are the primitive operations' stated move and failure semantics. -/
 def check (p : Program) : Result Checked := do
+  -- A map's definition is its canonical loop, even for programmatic clients.
+  let p := { p with procs := p.procs.map fun d => match d.byteMap with
+    | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
+    | none => d }
   let records ← checkRecords p
   unique "procedure name" (p.procs.map (·.name))
   for d in p.procs do
+    if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
     atSource d.location (checkDecl d)
     for s in d.slots do
       unless s.ty.isBorrowed do atSource (s.location.getD d.location) (validTy p d.params s.ty)

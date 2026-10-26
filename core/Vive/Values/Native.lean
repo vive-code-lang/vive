@@ -1,4 +1,5 @@
 import Vive.Values.CLayout
+import Vive.Values.CByteMap
 import Vive.Values.Run
 
 /-! Emit a reachable specialization of checked Core values. There is no
@@ -186,6 +187,9 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+  if let some spec := e.proc.decl.byteMap then
+    let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
+    return e.prototype ++ " {\n" ++ body ++ "\n}"
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let code ← e.proc.reachable

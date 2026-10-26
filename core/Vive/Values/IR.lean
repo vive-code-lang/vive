@@ -99,6 +99,22 @@ def TableSpec.maxCount : Nat := 65536
 def TableSpec.checkCount (n : Nat) : Result Unit :=
   unless n > 0 && n ≤ maxCount do throw s!"table count must be between 1 and {maxCount}"
 
+inductive ByteLayout where
+  | u8 | u16le | u16be | u32le | u32be | u64le | u64be
+  deriving BEq, Repr, Inhabited
+
+def ByteLayout.bytes : ByteLayout → Nat
+  | .u8 => 1 | .u16le | .u16be => 2 | .u32le | .u32be => 4 | .u64le | .u64be => 8
+
+def ByteLayout.bigEndian : ByteLayout → Bool
+  | .u16be | .u32be | .u64be => true | _ => false
+
+structure MapSpec where
+  input : ByteLayout
+  output : ByteLayout
+  mapper : String
+  deriving Repr, Inhabited
+
 structure Proc where
   name : String
   params : List String
@@ -113,6 +129,7 @@ structure Proc where
   isPrivate : Bool := false
   keyParams : List String := []
   tabulate : Option TableSpec := none
+  byteMap : Option MapSpec := none
   deriving Repr, Inhabited
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

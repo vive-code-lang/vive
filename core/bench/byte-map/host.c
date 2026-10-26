@@ -1,0 +1,34 @@
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+bool vive_exercise(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+
+struct map_case {
+    uint64_t mode;
+    size_t n, cap;
+    uint8_t src[32], expected[32];
+    uint64_t result;
+};
+static const struct map_case cases[] = {
+#include "cases.inc"
+};
+
+int main(void) {
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        const struct map_case *c = &cases[i];
+        _Alignas(uint64_t) uint8_t input[34], output[34];
+        memset(input, 231, sizeof input);
+        memcpy(input + 1, c->src, c->n);
+        memset(output, 231, sizeof output);
+        uint64_t result = UINT64_MAX;
+        bool ok = vive_exercise(c->n ? input + 1 : NULL, c->n,
+                                c->cap ? output + 1 : NULL, c->cap, c->mode, &result);
+        assert(ok == (c->result != UINT64_MAX) && result == c->result);
+        assert(memcmp(input + 1, c->src, c->n) == 0);
+        assert(memcmp(output + 1, c->expected, c->cap) == 0);
+        assert(output[0] == 231 && output[c->cap + 1] == 231);
+    }
+}

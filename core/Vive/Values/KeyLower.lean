@@ -97,6 +97,7 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
     for words in words do body := body.push { line with words, resolvedCall := none }
   return { d with
     name := instanceName at_
+    byteMap := d.byteMap.map fun spec => { spec with mapper := instanceName ⟨spec.mapper, []⟩ }
     params := []
     keyParams := []
     args := d.args.map concrete
