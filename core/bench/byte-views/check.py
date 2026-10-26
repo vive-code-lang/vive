@@ -83,6 +83,7 @@ def main():
             if run.returncode != 1 or diagnostic not in run.stderr:
                 raise AssertionError(f"{name}: expected {diagnostic!r}, got {run.stdout + run.stderr!r}")
     print(f"byte views: rejected {len(REJECTED)} capability or ownership errors", flush=True)
+    subprocess.run([sys.executable, HERE / "packed.py", *sys.argv[1:]], cwd=CORE, check=True)
     subprocess.run([sys.executable, HERE / "native.py", *sys.argv[1:]], cwd=CORE, check=True)
 
 

@@ -210,7 +210,7 @@ inductive Op where
   | fromWords (dst : Nat) (values : List Arg)
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
-  | byteLoad (dst view : Nat) (index : Arg)
+  | byteLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
   | byteStore (view : Nat) (index value : Arg)
   | openSpan (dst source : Nat) (start count : Arg)
   | borrowLocal (dst source : Nat)

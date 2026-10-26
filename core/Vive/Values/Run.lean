@@ -173,11 +173,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     let some v := cells[i]? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
-  | .byteLoad dst source index => do
+  | .byteLoad dst source index layout => do
     let (_, data) ← readByteView slots mem source
     let i := (← readArg slots index).toNat
-    let some v := data[i]? | return ⟨false, slots, mem⟩
-    return ⟨true, slots.set! dst (.some (.word v.toUInt64)), mem⟩
+    if i + layout.bytes > data.size then return ⟨false, slots, mem⟩
+    let mut value := data[i]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
+    for lane in [1:layout.bytes] do
+      value := value ||| (data[i+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+    return ⟨true, slots.set! dst (.some (.word value)), mem⟩
   | .byteStore target index value => do
     let (region, data) ← readByteView slots mem target
     let i := (← readArg slots index).toNat

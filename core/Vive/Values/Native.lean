@@ -122,13 +122,19 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .store i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
-  | .load dst i idx | .byteLoad dst i idx =>
+  | .load dst i idx | .byteLoad dst i idx .u8 =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
       | .load .. => window.any (·.admits pc i idx)
       | _ => false
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
+  | .byteLoad dst i idx layout =>
+    let src := r i
+    let width := toString layout.bytes
+    let guard := "if (" ++ src ++ ".len < " ++ width ++ " || offset > " ++ src ++ ".len - " ++ width ++ ") " ++ go no
+    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
+      readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")

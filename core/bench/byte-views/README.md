@@ -8,6 +8,7 @@ The [call proof](../../Vive/Values/ByteCalls.lean) shows that every byte formal 
 |---|---|
 | `bytes.len n view` | Writes the length in bytes to a word slot. |
 | `bytes.load n view index else bad` | Reads one unsigned byte as a word. An out-of-bounds index takes `bad` and leaves `n` unchanged. |
+| `bytes.read n view offset layout else bad` | Reads one unsigned element at a byte offset. The layout is `u8` or an explicit `u16`, `u24`, `u32`, or `u64` endian layout such as `u24be`. A short view or out-of-range offset takes `bad` and leaves `n` unchanged. Unaligned reads are valid on both read-only and writable views. |
 | `bytes.store view index n else bad` | Writes through `mutbytes`. An out-of-bounds index or a value above 255 takes `bad` and leaves the buffer unchanged. |
 
 Earlier successful writes remain visible after a later refusal or fault. A failed export leaves its scalar result untouched. Host views may be empty; the C ABI uses a pointer and a `size_t` length for each input. Read-only ranges may overlap. A writable range cannot overlap another view, and the scalar output must not overlap any nonempty view.

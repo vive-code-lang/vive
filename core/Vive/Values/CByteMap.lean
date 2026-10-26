@@ -16,13 +16,14 @@ private def nativeOrder (layout : ByteLayout) (native portable : List String) : 
 
 private def wordType (layout : ByteLayout) := "uint" ++ toString (layout.bytes * 8) ++ "_t"
 
-private def readElement (layout : ByteLayout) (ptr : String) : List String :=
+/-- Read a complete element at a previously checked byte address. -/
+def readElement (layout : ByteLayout) (address : String) : List String :=
   let lanes := (List.range layout.bytes).map fun lane =>
-    let b := "(uint64_t)" ++ cell ptr layout lane
+    let b := "(uint64_t)(" ++ address ++ ")[" ++ toString lane ++ "]"
     let shift := layout.shiftAt lane
     if shift == 0 then b else "(" ++ b ++ " << " ++ toString shift ++ ")"
   nativeOrder layout ["    " ++ wordType layout ++ " in_element;",
-    "    memcpy(&in_element, " ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", sizeof in_element);",
+    "    memcpy(&in_element, " ++ address ++ ", sizeof in_element);",
     "    uint64_t value = in_element;"]
     ["    uint64_t value = " ++ String.intercalate " | " lanes ++ ";"]
 
@@ -56,7 +57,7 @@ def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
     [s!"    if (value > UINT64_C({2 ^ (spec.output.bytes * 8) - 1})) return false;"]
   String.intercalate "\n" <|
     ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
-    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input src ++ reload ++
+    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input (src ++ " + i * " ++ a) ++ reload ++
     call ++ fits ++ writeElement spec.output dst ++
     ["  }", "  *a" ++ toString (viewCount + (if spec.capturesWord then 1 else 0)) ++
       " = count * " ++ b ++ ";", "  return true;"]

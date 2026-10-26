@@ -292,7 +292,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["span.len", a, b] => return .len (← dst a) (← typedSlot d b .span)
   | ["span.load", a, b, c] => return .load (← dst a) (← typedSlot d b .span) (← w c)
   | ["bytes.len", a, b] => return .len (← dst a) (← byteView b)
-  | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c)
+  | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c) .u8
+  | ["bytes.read", a, b, c, layout] =>
+    return .byteLoad (← dst a) (← byteView b) (← w c) (← ByteLayout.parse layout)
   | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
@@ -421,7 +423,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
   | .load dst src idx => unchanged do fresh dst; read src; word idx; pure (mark s dst true)
-  | .byteLoad dst view idx => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
+  | .byteLoad dst view idx _ => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .byteStore view idx val => unchanged do need view; word idx; word val; pure s
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
