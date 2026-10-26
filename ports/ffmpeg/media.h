@@ -30,6 +30,13 @@ bool write_bytes(FILE *file, const void *data, size_t size);
 FILE *open_output(FILE *input, const char *path, bool overwrite);
 uint32_t info_u32(const uint8_t *p);
 
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE };
+bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n);
+bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
+                       uint32_t align, unsigned channels);
+bool wav_stream_needed(FILE *input);
+bool wav_stream_audio(FILE *input, FILE *output, unsigned to);
+
 #ifdef VIVE_WITH_VIDEO
 int image_command(int argc, char **argv);
 int video_stream_command(int argc, char **argv);

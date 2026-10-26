@@ -37,13 +37,14 @@ def main():
     codecs = export("g711", G711)
     library = out / "libvive_g711.a"
     subprocess.run(["ar", "rcs", library, *codecs], check=True)
-    formats = export("wav", ["wav_demux"]) + export("wav_mux", ["wav_header"])
+    formats = export("wav", ["wav_demux", "wav_format"]) + export("wav_mux", ["wav_header"])
+    formats += export("wav_stream", ["wav_stream_start", "wav_stream_chunk", "wav_stream_extent", "wav_stream_frames"])
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples"]) + export("flac", ["flac_frame"])
     formats += export("flac_encode", ["flac_encode_frame"]) + export("flac_output", ["flac_output_header"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c", PORT / "flac_output.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])

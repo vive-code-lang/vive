@@ -1,0 +1,173 @@
+import storage
+
+# The outer RIFF size counts everything after its size field, including WAVE.
+# An all-ones word denotes a stream whose boundary is physical EOF.
+proc wav_stream_start in src:bytes remaining?:word ok = remaining err =
+  locals tag:word size:word
+  bytes.read tag src 0 u32le else bad
+  eq tag 0x46464952 else bad
+  bytes.read size src 4 u32le else bad
+  bytes.read tag src 8 u32le else bad
+  eq tag 0x45564157 else bad
+  eq size 0xffffffff -> open sized
+sized:
+  le 12 size else bad
+  sub remaining size 4
+  return ok
+open:
+  set remaining 0xffffffffffffffff
+  return ok
+bad:
+  return err
+end
+
+# Action 0 drains an ancillary chunk, 1 reads fmt, 2 delivers data, 3 ends,
+# and 4 saves a finite out-of-order data chunk until its format arrives.
+# seen is a bitset in the same order. A finite RIFF must contain each
+# complete chunk, including its mandatory padding, before the next header.
+proc wav_stream_chunk in src:bytes left:word seen:word action?:word length?:word pad?:word next?:word flags?:word ok = action length pad next flags err =
+  locals tag:word size:word op:word padding:word span:word rest:word mask:word after:word available:word
+  bytes.len available src
+  eq available 0 -> eof header
+eof:
+  eq seen 3 else bad
+  eq left 0 -> done open_end
+open_end:
+  eq left 0xffffffffffffffff else bad
+done:
+  set action 3
+  set length 0
+  set pad 0
+  set next 0
+  set flags seen
+  return ok
+header:
+  bytes.read tag src 0 u32le else bad
+  bytes.read size src 4 u32le else bad
+  eq tag 0x20746d66 -> fmt data_tag
+fmt:
+  set op 1
+  jump selected
+data_tag:
+  eq tag 0x61746164 -> data ancillary
+data:
+  set op 2
+  jump selected
+ancillary:
+  set op 0
+  eq tag 0x74636166 -> fact selected
+fact:
+  le 4 size else bad
+selected:
+  and mask seen op
+  eq mask 0 else bad
+  xor after seen op
+  eq size 0xffffffff -> unknown sized
+unknown:
+  eq op 2 else bad
+  eq seen 1 else bad
+  eq left 0xffffffffffffffff else bad
+  set size 0xffffffffffffffff
+  set padding 0
+  set rest 0
+  jump publish
+sized:
+  and padding size 1
+  add span size padding
+  add span span 8
+  eq left 0xffffffffffffffff -> open bounded
+open:
+  set rest left
+  jump publish
+bounded:
+  le span left else bad
+  sub rest left span
+  eq rest 0 -> publish another
+another:
+  le 8 rest else bad
+publish:
+  eq op 2 -> check_format output
+check_format:
+  eq seen 0 -> save output
+save:
+  set op 4
+output:
+  set action op
+  set length size
+  set pad padding
+  set next rest
+  set flags after
+  return ok
+bad:
+  return err
+end
+
+# Check data length before publishing anything. IMA accepts a shorter final
+# block only in whole four-byte channel groups.
+proc wav_stream_extent in tag:word channels:word align:word length:word frame?:word ok = frame err =
+  locals unit:word mask:word tail:word
+  eq length 0xffffffffffffffff -> open sized
+open:
+  eq tag 1 else bad
+  set frame align
+  return ok
+sized:
+  eq tag 17 -> ima linear
+ima:
+  mul unit channels 4
+  jump check
+linear:
+  set unit align
+check:
+  sub mask unit 1
+  and tail length mask
+  eq tail 0 else bad
+  set frame unit
+  return ok
+bad:
+  return err
+end
+
+# Join an incomplete interleaved sample frame from the previous read to this
+# read. Return only complete frames, the retained suffix, and remaining bytes.
+# A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
+proc wav_stream_frames in align:word left:word held:word count:word ready?:word carry?:word next?:word ok = ready carry next err =
+  locals mask:word room:word total:word tail:word bytes:word rest:word
+  le 1 align else bad
+  le align 4 else bad
+  sub mask align 1
+  and tail align mask
+  eq tail 0 else bad
+  lt held align else bad
+  eq count 0 -> eof fragment
+eof:
+  eq held 0 else bad
+  eq left 0 -> finished end_open
+end_open:
+  eq left 0xffffffffffffffff else bad
+finished:
+  set ready 0
+  set carry 0
+  set next 0
+  return ok
+fragment:
+  sub room 0xffffffffffffffff held
+  le count room else bad
+  eq left 0xffffffffffffffff -> open bounded
+open:
+  set rest left
+  jump split
+bounded:
+  le count left else bad
+  sub rest left count
+split:
+  add total held count
+  and tail total mask
+  sub bytes total tail
+  set ready bytes
+  set carry tail
+  set next rest
+  return ok
+bad:
+  return err
+end

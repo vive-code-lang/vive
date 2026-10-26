@@ -74,7 +74,7 @@ invalid:
   return err
 end
 
-private proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
+proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
   locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word
   le 14 size else invalid
   call read_le16 src base code else invalid

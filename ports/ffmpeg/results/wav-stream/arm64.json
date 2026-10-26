@@ -1,0 +1,317 @@
+{
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "libflac": "flac 1.5.0",
+  "comparisons": [
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 1,
+      "rate": 8000,
+      "output": "s16le",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 1,
+      "rate": 8000,
+      "output": "alaw",
+      "frames": 4137,
+      "output_bytes": 4137
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 1,
+      "rate": 8000,
+      "output": "mulaw",
+      "frames": 4137,
+      "output_bytes": 4137
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 1,
+      "rate": 8000,
+      "output": "flac",
+      "frames": 4137,
+      "output_bytes": 7265,
+      "seekable_streaminfo": {
+        "min_block": 4096,
+        "max_block": 4096,
+        "min_bytes": 88,
+        "max_bytes": 7135,
+        "rate": 8000,
+        "channels": 1,
+        "bits": 16,
+        "samples": 4137,
+        "md5": "cd2ff4b42bbef287c905758898b4dace"
+      }
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 1,
+      "rate": 8000,
+      "output": "s16le",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 1,
+      "rate": 8000,
+      "output": "alaw",
+      "frames": 4137,
+      "output_bytes": 4137
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 1,
+      "rate": 8000,
+      "output": "mulaw",
+      "frames": 4137,
+      "output_bytes": 4137
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 1,
+      "rate": 8000,
+      "output": "flac",
+      "frames": 4137,
+      "output_bytes": 7265,
+      "seekable_streaminfo": {
+        "min_block": 4096,
+        "max_block": 4096,
+        "min_bytes": 88,
+        "max_bytes": 7135,
+        "rate": 8000,
+        "channels": 1,
+        "bits": 16,
+        "samples": 4137,
+        "md5": "cd2ff4b42bbef287c905758898b4dace"
+      }
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 2,
+      "rate": 96000,
+      "output": "s16le",
+      "frames": 4137,
+      "output_bytes": 16548
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 2,
+      "rate": 96000,
+      "output": "alaw",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 2,
+      "rate": 96000,
+      "output": "mulaw",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "ffmpeg-pipe",
+      "channels": 2,
+      "rate": 96000,
+      "output": "flac",
+      "frames": 4137,
+      "output_bytes": 14866,
+      "seekable_streaminfo": {
+        "min_block": 4096,
+        "max_block": 4096,
+        "min_bytes": 91,
+        "max_bytes": 14733,
+        "rate": 96000,
+        "channels": 2,
+        "bits": 16,
+        "samples": 4137,
+        "md5": "51b52e3d2b2d3799e2a8326e7d0f2433"
+      }
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 2,
+      "rate": 96000,
+      "output": "s16le",
+      "frames": 4137,
+      "output_bytes": 16548
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 2,
+      "rate": 96000,
+      "output": "alaw",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 2,
+      "rate": 96000,
+      "output": "mulaw",
+      "frames": 4137,
+      "output_bytes": 8274
+    },
+    {
+      "source": "declared-with-pads",
+      "channels": 2,
+      "rate": 96000,
+      "output": "flac",
+      "frames": 4137,
+      "output_bytes": 14866,
+      "seekable_streaminfo": {
+        "min_block": 4096,
+        "max_block": 4096,
+        "min_bytes": 91,
+        "max_bytes": 14733,
+        "rate": 96000,
+        "channels": 2,
+        "bits": 16,
+        "samples": 4137,
+        "md5": "51b52e3d2b2d3799e2a8326e7d0f2433"
+      }
+    }
+  ],
+  "stock_strict_unknown_length": [
+    {
+      "channels": 1,
+      "exit": 183,
+      "pcm_bytes": 8192,
+      "original_bytes": 8274,
+      "riff_size_u32": 4294967295,
+      "data_size_u32": 4294967295,
+      "data_offset": 78
+    },
+    {
+      "channels": 2,
+      "exit": 183,
+      "pcm_bytes": 0,
+      "original_bytes": 16548,
+      "riff_size_u32": 4294967295,
+      "data_size_u32": 4294967295,
+      "data_offset": 102
+    }
+  ],
+  "live": [
+    {
+      "output": "s16le",
+      "pcm_frames_before_eof": 4096,
+      "bytes_before_eof": 16384,
+      "observed_ms_to_first_complete_block": 8.709,
+      "final_frames": 8192
+    },
+    {
+      "output": "alaw",
+      "pcm_frames_before_eof": 4096,
+      "bytes_before_eof": 8192,
+      "observed_ms_to_first_complete_block": 4.402,
+      "final_frames": 8192
+    },
+    {
+      "output": "mulaw",
+      "pcm_frames_before_eof": 4096,
+      "bytes_before_eof": 8192,
+      "observed_ms_to_first_complete_block": 4.445,
+      "final_frames": 8192
+    },
+    {
+      "output": "flac",
+      "pcm_frames_before_eof": 4096,
+      "bytes_before_eof": 14776,
+      "observed_ms_to_first_complete_block": 9.773,
+      "final_frames": 8192
+    }
+  ],
+  "fragmented_stereo_frames": 3,
+  "boundaries": {
+    "refusals": [
+      {
+        "case": "short-riff",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "wrong-form",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "missing-fmt",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "unknown-before-format",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "nondata-sentinel",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "unknown-data-in-finite-riff",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "declared-size-crosses-riff",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "short-format-extension",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "unaligned-declared-stereo",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      },
+      {
+        "case": "short-declared-data",
+        "exit": 1,
+        "pcm_prefix_bytes": 16388
+      },
+      {
+        "case": "half-stereo-at-EOF",
+        "exit": 1,
+        "pcm_prefix_bytes": 16388
+      },
+      {
+        "case": "duplicate-data-after-prefix",
+        "exit": 1,
+        "pcm_prefix_bytes": 16388
+      },
+      {
+        "case": "truncated-ancillary-at-EOF",
+        "exit": 1,
+        "pcm_prefix_bytes": 16388
+      },
+      {
+        "case": "missing-before-data-pad",
+        "exit": 1,
+        "pcm_prefix_bytes": 0
+      }
+    ],
+    "finite_pipe_unconsumed_bytes": 26,
+    "data_before_format_frames": 4097,
+    "mapped_invalid_prefix": 0,
+    "finite_data_in_open_riff_frames": 4097,
+    "empty_outputs": {
+      "s16le": 0,
+      "alaw": 0,
+      "mulaw": 0,
+      "flac": 42
+    },
+    "truncated_flac_published_frames": 4096
+  },
+  "cli_sanitizers": [],
+  "checked_arithmetic_refusals": 5
+}

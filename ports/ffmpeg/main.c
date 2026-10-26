@@ -9,7 +9,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE, BLOCK = 32768 };
+enum { BLOCK = 32768 };
 
 struct Audio {
     unsigned tag, channels, rate;
@@ -72,7 +72,7 @@ uint32_t info_u32(const uint8_t *b) {
     return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
-static bool block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n) {
+bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n) {
     uint8_t pcm[2 * BLOCK], encoded[BLOCK];
     uint64_t wrote;
     if (from != PCM) {
@@ -90,7 +90,7 @@ static bool block(FILE *output, unsigned from, unsigned to, const uint8_t *src, 
 static bool pcm_blocks(FILE *output, unsigned to, const uint8_t *pcm, size_t size) {
     for (size_t i = 0; i < size;) {
         size_t n = size - i < BLOCK ? size - i : BLOCK;
-        if (!block(output, PCM, to, pcm + i, n)) return false;
+        if (!audio_block(output, PCM, to, pcm + i, n)) return false;
         i += n;
     }
     return true;
@@ -104,8 +104,8 @@ static bool wav_header(FILE *out, struct Audio spec, unsigned tag, uint64_t byte
 }
 
 // RIFF supplies packet boundaries. The Vive codec owns predictor state and sample counts.
-static bool ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
-                        uint32_t align, unsigned channels) {
+bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
+                       uint32_t align, unsigned channels) {
     if (!len) return true;
     uint64_t capacity;
     if (!vive_ima_wav_pcm_bytes(align, align, channels, &capacity)) return false;
@@ -173,6 +173,8 @@ static bool pcm24_audio(FILE *input, FILE *output, struct Audio spec) {
 }
 
 static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+    if (spec.tag == WAV && outfmt != WAV && wav_stream_needed(in->file))
+        return wav_stream_audio(in->file, output, to);
     if (outfmt == FLAC && spec.tag == PCM)
         return flac_output(in->file, output, spec.channels, spec.rate, NULL);
     if (spec.tag == S24BE || spec.tag == S32LE) return pcm24_audio(in->file, output, spec);
@@ -210,11 +212,11 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             if (!wav_header(output, spec, to, samples * width(to))) return false;
         }
         if (spec.tag == IMA_WAV) {
-            if (!ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
+            if (!audio_ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
         } else {
             for (size_t pos = 0; pos < len;) {
                 size_t n = len - pos < BLOCK ? len - pos : BLOCK;
-                if (!block(output, spec.tag, to, in->base + start + pos, n)) return false;
+                if (!audio_block(output, spec.tag, to, in->base + start + pos, n)) return false;
                 pos += n;
             }
         }
@@ -224,7 +226,7 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
     uint8_t src[BLOCK];
     size_t n;
     while ((n = fread(src, 1, sizeof src, in->file)) != 0) {
-        if (n % (width(spec.tag) * spec.channels) || !block(output, spec.tag, to, src, n)) return false;
+        if (n % (width(spec.tag) * spec.channels) || !audio_block(output, spec.tag, to, src, n)) return false;
     }
     return !ferror(in->file);
 }
