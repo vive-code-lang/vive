@@ -1,0 +1,19 @@
+import storage
+
+# Hand-authored Core ABI control. Both tagged alternatives return Core ok;
+# the private failure path publishes neither tag nor payload.
+proc outcome in input:word tag?:word payload?:word ok input tag payload err input
+  eq input 0 -> ordinary_error valid
+valid:
+  lt input 11 -> success trap
+success:
+  set tag 0
+  set payload input
+  return ok
+ordinary_error:
+  set tag 1
+  set payload 7
+  return ok
+trap:
+  return err
+end
