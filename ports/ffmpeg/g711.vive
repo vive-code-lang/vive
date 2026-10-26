@@ -1,0 +1,195 @@
+import ../../core/std/byte_io.vive
+
+# G.711 carries a sign, a three-bit segment and a four-bit position within it.
+# The two laws differ in their bit masks, their bias and their first segment.
+private proc g711_expand in sample:word alaw:word ok = err =
+  locals sign:word segment:word fraction:word
+  and sign sample 128
+  eq alaw 0 -> mu a
+mu:
+  xor sample sample 255
+  shr segment sample 4
+  and segment segment 7
+  and fraction sample 15
+  mul sample fraction 8
+  add sample sample 132
+  shl sample sample segment
+  sub sample sample 132
+  jump signed
+a:
+  xor sample sample 85
+  shr segment sample 4
+  and segment segment 7
+  and fraction sample 15
+  mul sample fraction 16
+  add sample sample 8
+  eq segment 0 -> signed a_segment
+a_segment:
+  add sample sample 256
+  sub segment segment 1
+  shl sample sample segment
+signed:
+  eq sign 0 -> negative done
+negative:
+  sub sample 0 sample
+  and sample sample 65535
+done:
+  return ok
+end
+
+# Encode on the signed 14-bit grid. At a segment boundary the adjacent
+# reconstructed levels have different spacing; use their actual midpoint.
+private proc g711_compand in sample:word alaw:word ok = err =
+  locals sign:word mask:word segment:word level:word digit:word base:word
+  and sign sample 32768
+  eq sign 0 -> grid negative
+negative:
+  sub sample 65536 sample
+  add sample sample 3
+grid:
+  and sample sample 65532
+  eq alaw 0 -> mu a
+mu:
+  add sample sample 132
+  set mask 127
+  jump polarity
+a:
+  set mask 85
+polarity:
+  eq sign 0 -> positive segment_start
+positive:
+  add mask mask 128
+segment_start:
+  lt sample 32768 -> segment_4 saturate
+saturate:
+  set sample 127
+  jump finish
+segment_4:
+  set level sample
+  set segment 0
+  lt level 2048 -> segment_2 upper_4
+upper_4:
+  shr level level 4
+  set segment 4
+segment_2:
+  lt level 512 -> segment_1 upper_2
+upper_2:
+  shr level level 2
+  add segment segment 2
+segment_1:
+  lt level 256 -> digit_start upper_1
+upper_1:
+  shr level level 1
+  add segment segment 1
+digit_start:
+  eq segment 0 -> first regular
+first:
+  eq alaw 0 -> regular a_first
+a_first:
+  shr sample level 4
+  jump finish
+regular:
+  shr digit level 3
+  and digit digit 15
+  shl base segment 4
+  add sample base digit
+  eq level 128 -> boundary finish
+boundary:
+  eq segment 0 -> finish maybe_previous
+maybe_previous:
+  eq alaw 0 -> previous a_boundary
+a_boundary:
+  eq segment 1 -> finish previous
+previous:
+  sub sample sample 1
+finish:
+  xor sample sample mask
+  return ok
+end
+
+private proc g711_decode in src:bytes dst:mutbytes alaw:word out?:word ok src dst alaw out err src dst alaw
+  locals count:word space:word i:word at:word sample:word
+  bytes.len count src
+  bytes.len space dst
+  shr space space 1
+  le count space else refused
+  set i 0
+  set at 0
+loop:
+  lt i count -> one done
+one:
+  bytes.load sample src i else refused
+  call g711_expand sample alaw else refused
+  call write_le16 dst at sample else refused
+  add i i 1
+  add at at 2
+  jump loop
+done:
+  set out at
+  return ok
+refused:
+  return err
+end
+
+private proc g711_encode in src:bytes dst:mutbytes alaw:word out?:word ok src dst alaw out err src dst alaw
+  locals count:word space:word odd:word i:word at:word sample:word
+  bytes.len count src
+  and odd count 1
+  eq odd 0 else refused
+  shr count count 1
+  bytes.len space dst
+  le count space else refused
+  set i 0
+  set at 0
+loop:
+  lt i count -> one done
+one:
+  call read_le16 src at sample else refused
+  call g711_compand sample alaw else refused
+  bytes.store dst i sample else refused
+  drop sample
+  add at at 2
+  add i i 1
+  jump loop
+done:
+  set out i
+  return ok
+refused:
+  return err
+end
+
+proc decode_mulaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+  locals alaw:word
+  set alaw 0
+  call g711_decode src dst alaw out else refused
+  return ok
+refused:
+  return err
+end
+
+proc decode_alaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+  locals alaw:word
+  set alaw 1
+  call g711_decode src dst alaw out else refused
+  return ok
+refused:
+  return err
+end
+
+proc encode_mulaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+  locals alaw:word
+  set alaw 0
+  call g711_encode src dst alaw out else refused
+  return ok
+refused:
+  return err
+end
+
+proc encode_alaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+  locals alaw:word
+  set alaw 1
+  call g711_encode src dst alaw out else refused
+  return ok
+refused:
+  return err
+end

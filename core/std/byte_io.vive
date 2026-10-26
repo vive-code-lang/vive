@@ -1,0 +1,75 @@
+import storage
+
+# Byte offsets are unsigned words. A successful load proves the next offset
+# cannot wrap: the current index is strictly below the view length.
+proc read_le16 in src:bytes offset:word value?:word ok src offset value err src offset
+  locals lo:word hi:word at:word
+  bytes.load lo src offset else failed
+  add at offset 1
+  bytes.load hi src at else failed
+  mul hi hi 256
+  add value hi lo
+  return ok
+failed:
+  return err
+end
+
+proc read_le32 in src:bytes offset:word value?:word ok src offset value err src offset
+  locals lo:word hi:word at:word
+  call read_le16 src offset lo else failed
+  add at offset 2
+  call read_le16 src at hi else failed
+  mul hi hi 65536
+  add value hi lo
+  return ok
+failed:
+  return err
+end
+
+# Check the whole destination before the first write. A refused write does not
+# change its caller's bytes, including when the offset is near the word limit.
+private proc write_little in dst:mutbytes offset:word value:word width:word ok = err =
+  locals limit:word at:word n:word rest:word byte:word
+  bytes.len limit dst
+  le width limit else failed
+  sub limit limit width
+  le offset limit else failed
+  set at offset
+  set n width
+  set rest value
+next:
+  and byte rest 255
+  bytes.store dst at byte else failed
+  sub n n 1
+  eq n 0 -> done more
+more:
+  shr rest rest 8
+  add at at 1
+  jump next
+done:
+  return ok
+failed:
+  return err
+end
+
+proc write_le16 in dst:mutbytes offset:word value:word ok = err =
+  locals width:word
+  le value 65535 else failed
+  set width 2
+  call write_little dst offset value width -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc write_le32 in dst:mutbytes offset:word value:word ok = err =
+  locals width:word
+  le value 4294967295 else failed
+  set width 4
+  call write_little dst offset value width -> done failed
+done:
+  return ok
+failed:
+  return err
+end

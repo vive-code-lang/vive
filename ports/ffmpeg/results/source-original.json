@@ -1,0 +1,135 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "tiktoken_version": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+  "rows": [
+    {
+      "source": "ports/ffmpeg/g711.vive",
+      "bytes": 4398,
+      "o200k_base": 1337,
+      "cl100k_base": 1334
+    },
+    {
+      "source": "ports/ffmpeg/qoi.vive",
+      "bytes": 10312,
+      "o200k_base": 3302,
+      "cl100k_base": 3289
+    },
+    {
+      "source": "ports/ffmpeg/wav.vive",
+      "bytes": 5873,
+      "o200k_base": 1711,
+      "cl100k_base": 1718
+    },
+    {
+      "source": "ports/ffmpeg/wav_mux.vive",
+      "bytes": 4606,
+      "o200k_base": 1288,
+      "cl100k_base": 1288
+    },
+    {
+      "source": "core/std/byte_io.vive",
+      "bytes": 1848,
+      "o200k_base": 524,
+      "cl100k_base": 524
+    },
+    {
+      "source": "ports/ffmpeg/main.c",
+      "bytes": 7234,
+      "o200k_base": 2169,
+      "cl100k_base": 2169
+    },
+    {
+      "source": "ports/ffmpeg/image.c",
+      "bytes": 3741,
+      "o200k_base": 1195,
+      "cl100k_base": 1189
+    },
+    {
+      "source": "ports/ffmpeg/media.h",
+      "bytes": 857,
+      "o200k_base": 233,
+      "cl100k_base": 234
+    },
+    {
+      "source": "libavcodec/pcm_tablegen.h",
+      "bytes": 2426,
+      "o200k_base": 759,
+      "cl100k_base": 760,
+      "lines_inclusive": [
+        [
+          32,
+          38
+        ],
+        [
+          46,
+          62
+        ],
+        [
+          64,
+          81
+        ],
+        [
+          108,
+          130
+        ],
+        [
+          133,
+          139
+        ],
+        [
+          141,
+          147
+        ]
+      ]
+    },
+    {
+      "source": "libavcodec/pcm.c",
+      "bytes": 1547,
+      "o200k_base": 460,
+      "cl100k_base": 457,
+      "lines_inclusive": [
+        [
+          46,
+          59
+        ],
+        [
+          230,
+          245
+        ],
+        [
+          349,
+          360
+        ],
+        [
+          573,
+          585
+        ]
+      ]
+    },
+    {
+      "source": "g711.vive with fully spelled exit lists",
+      "bytes": 4438,
+      "o200k_base": 1347,
+      "cl100k_base": 1344
+    },
+    {
+      "source": "qoi.vive with fully spelled exit lists",
+      "bytes": 10490,
+      "o200k_base": 3350,
+      "cl100k_base": 3337
+    },
+    {
+      "source": "wav.vive with fully spelled exit lists",
+      "bytes": 5873,
+      "o200k_base": 1711,
+      "cl100k_base": 1718
+    },
+    {
+      "source": "wav_mux.vive with fully spelled exit lists",
+      "bytes": 4726,
+      "o200k_base": 1307,
+      "cl100k_base": 1307
+    }
+  ],
+  "scope": "Authored text including comments, counted per file or per listed C range. Excludes generated code, prompts, tools, teaching, retries, and billed model tokens."
+}

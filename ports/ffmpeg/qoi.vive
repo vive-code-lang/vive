@@ -1,0 +1,440 @@
+import storage
+
+# QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
+# RGBA in big-endian channel order; byte views need no alignment or padding.
+private proc qoi_be32 in src:bytes pos:word value?:word ok src pos value err src pos
+  locals i:word count:word byte:word acc:word
+  set i pos
+  set count 0
+  set acc 0
+read:
+  bytes.load byte src i else failed
+  shl acc acc 8
+  add acc acc byte
+  add i i 1
+  add count count 1
+  lt count 4 -> read done
+done:
+  set value acc
+  return ok
+failed:
+  return err
+end
+
+# Bound both field widths and the total RGBA allocation. 400 million pixels
+# is the QOI reference implementation's image-size limit.
+private proc qoi_extent in width:word height:word pixels?:word ok width height pixels err width height
+  locals n:word
+  lt 0 width else failed
+  lt 0 height else failed
+  le width 4294967295 else failed
+  le height 4294967295 else failed
+  mul n width height
+  le n 400000000 else failed
+  set pixels n
+  return ok
+failed:
+  return err
+end
+
+private proc qoi_parse in src:bytes width?:word height?:word channels?:word ok src width height channels err src
+  locals pos:word magic:word w:word h:word ch:word space:word n:word
+  set pos 0
+  call qoi_be32 src pos magic else failed
+  eq magic 1903126886 else failed
+  set pos 4
+  call qoi_be32 src pos w else failed
+  set pos 8
+  call qoi_be32 src pos h else failed
+  bytes.load ch src 12 else failed
+  bytes.load space src 13 else failed
+  le space 1 else failed
+  eq ch 3 -> dims rgba
+rgba:
+  eq ch 4 else failed
+dims:
+  call qoi_extent w h n else failed
+  set width w
+  set height h
+  set channels ch
+  return ok
+failed:
+  return err
+end
+
+# A header-only call needs 14 bytes; the decoder validates the complete packet.
+proc qoi_header in src:bytes out?:word ok src out err src
+  locals w:word h:word ch:word
+  call qoi_parse src w h ch else failed
+  shl out w 32
+  add out out h
+  return ok
+failed:
+  return err
+end
+
+private proc qoi_pack in r:word g:word b:word a:word px?:word ok r g b a px err r g b a
+  shl px r 8
+  add px px g
+  shl px px 8
+  add px px b
+  shl px px 8
+  add px px a
+  return ok
+end
+
+private proc qoi_hash in r:word g:word b:word a:word slot?:word ok r g b a slot err r g b a
+  locals term:word
+  mul slot r 3
+  mul term g 5
+  add slot slot term
+  mul term b 7
+  add slot slot term
+  mul term a 11
+  add slot slot term
+  and slot slot 63
+  return ok
+end
+
+# The marker is never an operand. Advance the cursor only after a checked read.
+private proc qoi_next in src:bytes pos:word end:word byte:word ok = err =
+  lt pos end else failed
+  bytes.load byte src pos else failed
+  add pos pos 1
+  return ok
+failed:
+  return err
+end
+
+private proc qoi_put in dst:mutbytes pos:word byte:word ok = err =
+  bytes.store dst pos byte else failed
+  add pos pos 1
+  return ok
+failed:
+  return err
+end
+
+private proc qoi_marker in src:bytes end:word ok = err =
+  locals i:word stop:word byte:word
+  set i end
+  add stop i 7
+zeros:
+  bytes.load byte src i else failed
+  eq byte 0 else failed
+  add i i 1
+  lt i stop -> zeros last
+last:
+  bytes.load byte src i else failed
+  eq byte 1 else failed
+  return ok
+failed:
+  return err
+end
+
+# Decode a complete QOI packet. RGB-declared FFmpeg frames expand to opaque
+# RGBA; their internal alpha still participates in decoding and hashing.
+proc qoi_decode in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+  locals width:word height:word ch:word pixels:word limit:word size:word end:word cap:word pos:word written:word
+  locals r:word g:word b:word a:word alpha:word op:word byte:word run:word dg:word tmp:word slot:word px:word table:owner
+  call qoi_parse src width height ch else failed
+  bytes.len size src
+  le 23 size else failed
+  sub end size 8
+  call qoi_marker src end else failed
+  mul pixels width height
+  mul limit pixels 4
+  bytes.len cap dst
+  le limit cap else failed
+  owner.new table 64 else failed
+  set r 0
+  set g 0
+  set b 0
+  set a 255
+  set op 0
+  set byte 0
+  set written 0
+  set pos 14
+chunk:
+  lt written limit -> read complete
+read:
+  call qoi_next src pos end op else discard
+  set run 1
+  eq op 254 -> rgb test_rgba
+test_rgba:
+  eq op 255 -> rgba tag
+tag:
+  lt op 64 -> index test_diff
+test_diff:
+  lt op 128 -> diff test_luma
+test_luma:
+  lt op 192 -> luma repeated
+rgb:
+  call qoi_next src pos end r else discard
+  call qoi_next src pos end g else discard
+  call qoi_next src pos end b else discard
+  jump ready
+rgba:
+  call qoi_next src pos end r else discard
+  call qoi_next src pos end g else discard
+  call qoi_next src pos end b else discard
+  call qoi_next src pos end a else discard
+  jump ready
+index:
+  owner.load tmp table op else discard
+  shr r tmp 24
+  shr g tmp 16
+  and g g 255
+  shr b tmp 8
+  and b b 255
+  and a tmp 255
+  jump ready
+diff:
+  shr tmp op 4
+  and tmp tmp 3
+  add r r tmp
+  sub r r 2
+  and r r 255
+  shr tmp op 2
+  and tmp tmp 3
+  add g g tmp
+  sub g g 2
+  and g g 255
+  and tmp op 3
+  add b b tmp
+  sub b b 2
+  and b b 255
+  jump ready
+luma:
+  call qoi_next src pos end byte else discard
+  and dg op 63
+  sub dg dg 32
+  shr tmp byte 4
+  add r r dg
+  add r r tmp
+  sub r r 8
+  and r r 255
+  add g g dg
+  and g g 255
+  and tmp byte 15
+  add b b dg
+  add b b tmp
+  sub b b 8
+  and b b 255
+  jump ready
+repeated:
+  sub run op 191
+ready:
+  mul tmp run 4
+  add tmp tmp written
+  le tmp limit else discard
+  call qoi_pack r g b a px else discard
+  call qoi_hash r g b a slot else discard
+  owner.store table slot px else discard
+  drop slot
+  drop px
+  set alpha a
+  eq ch 3 -> opaque emit
+opaque:
+  set alpha 255
+emit:
+  call qoi_put dst written r else discard
+  call qoi_put dst written g else discard
+  call qoi_put dst written b else discard
+  call qoi_put dst written alpha else discard
+  sub run run 1
+  eq run 0 -> chunk emit
+complete:
+  eq pos end else discard
+  drop table
+  set out written
+  return ok
+discard:
+  drop table
+failed:
+  return err
+end
+
+private proc qoi_write_be32 in dst:mutbytes pos:word value:word ok = err =
+  locals shift:word byte:word
+  set shift 24
+write:
+  shr byte value shift
+  and byte byte 255
+  call qoi_put dst pos byte else failed
+  eq shift 0 -> done more
+more:
+  sub shift shift 8
+  jump write
+done:
+  return ok
+failed:
+  return err
+end
+
+private proc qoi_flush in dst:mutbytes pos:word run:word ok = err =
+  locals tag:word
+  eq run 0 -> done flush
+flush:
+  add tag run 191
+  call qoi_put dst pos tag else failed
+  set run 0
+done:
+  return ok
+failed:
+  return err
+end
+
+# For a changed pixel choose INDEX, then a one- or two-byte difference,
+# then RGB(A). Adding the bias modulo 256 covers wraparound differences.
+private proc qoi_changed in dst:mutbytes pos:word table:owner px:word r:word g:word b:word a:word pr:word pg:word pb:word pa:word ok = err =
+  locals slot:word old:word dr:word dg:word db:word red:word green:word blue:word tag:word
+  call qoi_hash r g b a slot else failed
+  owner.load old table slot else failed
+  eq old px -> index remember
+index:
+  call qoi_put dst pos slot else failed
+  return ok
+remember:
+  owner.store table slot px else failed
+  eq a pa -> delta rgba
+delta:
+  sub dr r pr
+  sub dg g pg
+  sub db b pb
+  add red dr 2
+  and red red 255
+  add green dg 2
+  and green green 255
+  add blue db 2
+  and blue blue 255
+  lt red 4 else try_luma
+  lt green 4 else try_luma
+  lt blue 4 else try_luma
+  shl tag red 4
+  add tag tag 64
+  shl green green 2
+  add tag tag green
+  add tag tag blue
+  call qoi_put dst pos tag else failed
+  return ok
+try_luma:
+  add green dg 32
+  and green green 255
+  lt green 64 else rgb
+  sub red dr dg
+  add red red 8
+  and red red 255
+  lt red 16 else rgb
+  sub blue db dg
+  add blue blue 8
+  and blue blue 255
+  lt blue 16 else rgb
+  add tag green 128
+  call qoi_put dst pos tag else failed
+  shl tag red 4
+  add tag tag blue
+  call qoi_put dst pos tag else failed
+  return ok
+rgb:
+  set tag 254
+  call qoi_put dst pos tag else failed
+  jump color
+rgba:
+  set tag 255
+  call qoi_put dst pos tag else failed
+color:
+  call qoi_put dst pos r else failed
+  call qoi_put dst pos g else failed
+  call qoi_put dst pos b else failed
+  eq tag 254 -> done alpha
+alpha:
+  call qoi_put dst pos a else failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# The input is one tightly packed RGBA frame. A successful call reports the
+# actual packet length, so a caller may supply less than worst-case capacity.
+proc qoi_encode in src:bytes dst:mutbytes width:word height:word out?:word ok src dst width height out err src dst width height
+  locals pixels:word size:word raw:word cap:word pos:word cursor:word tag:word prev:word run:word r:word g:word b:word a:word
+  locals pr:word pg:word pb:word pa:word px:word slot:word table:owner i:word
+  call qoi_extent width height pixels else failed
+  mul raw pixels 4
+  bytes.len size src
+  eq size raw else failed
+  bytes.len cap dst
+  le 23 cap else failed
+  owner.new table 64 else failed
+  set pos 0
+  set tag 1903126886
+  call qoi_write_be32 dst pos tag else discard
+  call qoi_write_be32 dst pos width else discard
+  call qoi_write_be32 dst pos height else discard
+  set tag 4
+  call qoi_put dst pos tag else discard
+  set tag 0
+  call qoi_put dst pos tag else discard
+  set r 0
+  set g 0
+  set b 0
+  set a 255
+  set pr 0
+  set pg 0
+  set pb 0
+  set pa 255
+  set prev 255
+  set run 0
+  set cursor 0
+next:
+  lt cursor raw -> pixel last_run
+pixel:
+  call qoi_next src cursor raw r else discard
+  call qoi_next src cursor raw g else discard
+  call qoi_next src cursor raw b else discard
+  call qoi_next src cursor raw a else discard
+  call qoi_pack r g b a px else discard
+  eq prev px -> repeat changed
+repeat:
+  eq run 0 -> cache count
+cache:
+  call qoi_hash r g b a slot else discard
+  owner.store table slot px else discard
+  drop slot
+count:
+  drop px
+  add run run 1
+  eq run 62 -> full next
+full:
+  call qoi_flush dst pos run else discard
+  jump next
+changed:
+  call qoi_flush dst pos run else discard
+  call qoi_changed dst pos table px r g b a pr pg pb pa else discard
+  set prev px
+  drop px
+  set pr r
+  set pg g
+  set pb b
+  set pa a
+  jump next
+last_run:
+  call qoi_flush dst pos run else discard
+  set tag 0
+  set i 0
+zeros:
+  call qoi_put dst pos tag else discard
+  add i i 1
+  lt i 7 -> zeros last
+last:
+  set tag 1
+  call qoi_put dst pos tag else discard
+  drop table
+  set out pos
+  return ok
+discard:
+  drop table
+failed:
+  return err
+end

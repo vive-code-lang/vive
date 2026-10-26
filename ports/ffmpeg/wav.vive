@@ -1,0 +1,204 @@
+import ../../core/std/byte_io.vive
+
+# Standard WAVEFORMATEXTENSIBLE subtypes use
+# XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
+private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word ok src base extra channels bits tag err src base extra channels bits
+  locals at:word valid:word mask:word count:word next:word code:word g1:word g2:word g3:word
+  le 22 extra else invalid
+  add at base 18
+  call read_le16 src at valid else invalid
+  add at base 20
+  call read_le32 src at mask else invalid
+  # Zero means no speaker positions were specified.
+  eq mask 0 -> guid count_speakers
+count_speakers:
+  set count 0
+speaker:
+  sub next mask 1
+  and mask mask next
+  add count count 1
+  eq mask 0 -> check_count speaker
+check_count:
+  eq count channels else invalid
+guid:
+  add at base 24
+  call read_le32 src at code else invalid
+  add at base 28
+  call read_le32 src at g1 else invalid
+  eq g1 1048576 else invalid
+  add at base 32
+  call read_le32 src at g2 else invalid
+  eq g2 2852126848 else invalid
+  add at base 36
+  call read_le32 src at g3 else invalid
+  eq g3 1905997824 else invalid
+  # PCM carries its full declared precision. For G.711 the extension may
+  # instead describe the single encoded sample in each channel's block.
+  eq valid 0 -> done precision
+precision:
+  eq valid bits -> done block
+block:
+  eq code 6 -> one ulaw
+ulaw:
+  eq code 7 else invalid
+one:
+  eq valid 1 else invalid
+done:
+  set tag code
+  return ok
+invalid:
+  return err
+end
+
+private proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok src base size tag channels rate align err src base size
+  locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word
+  le 14 size else invalid
+  call read_le16 src base code else invalid
+  add at base 2
+  call read_le16 src at ch else invalid
+  le 1 ch else invalid
+  le ch 2 else invalid
+  add at base 4
+  call read_le32 src at hz else invalid
+  lt 0 hz else invalid
+  le hz 2147483647 else invalid
+  add at base 8
+  call read_le32 src at average else invalid
+  add at base 12
+  call read_le16 src at block else invalid
+  # Fourteen-byte WAVEFORMAT headers imply eight bits; PCM with that width
+  # is outside this port, while legacy A-law and mu-law are unambiguous.
+  eq size 14 -> legacy depth
+legacy:
+  set bits 8
+  jump codec
+depth:
+  le 16 size else invalid
+  add at base 14
+  call read_le16 src at bits else invalid
+  eq size 16 -> codec extension
+extension:
+  le 18 size else invalid
+  add at base 16
+  call read_le16 src at extra else invalid
+  add needed 18 extra
+  le needed size else invalid
+  eq code 65534 -> extensible codec
+extensible:
+  call wav_subformat src base extra ch bits subtype else invalid
+  set code subtype
+codec:
+  eq code 1 -> pcm alaw
+pcm:
+  eq bits 16 else invalid
+  set width 2
+  jump framing
+alaw:
+  eq code 6 -> companded ulaw
+ulaw:
+  eq code 7 else invalid
+companded:
+  eq bits 8 else invalid
+  set width 1
+framing:
+  mul needed ch width
+  eq block needed else invalid
+  mul needed hz block
+  eq average needed else invalid
+  set tag code
+  set channels ch
+  set rate hz
+  set align block
+  return ok
+invalid:
+  return err
+end
+
+# Publish six little-endian uint32s: format tag, channels, rate, block size,
+# data offset and data length. The byte count is 24 on success. No output is
+# written until the entire declared RIFF container and its format are valid.
+proc wav_demux in src:bytes info:mutbytes written?:word ok src info written err src info
+  locals available:word capacity:word riff:word riff_size:word wave:word end_pos:word pos:word at:word
+  locals kind:word size:word payload:word pad:word next:word fmt_pos:word fmt_size:word data_pos:word data_size:word
+  locals tag:word channels:word rate:word align:word tail:word
+  bytes.len capacity info
+  le 24 capacity else invalid
+  bytes.len available src
+  le 12 available else invalid
+  set at 0
+  call read_le32 src at riff else invalid
+  eq riff 1179011410 else invalid
+  set at 4
+  call read_le32 src at riff_size else invalid
+  le 4 riff_size else invalid
+  add end_pos riff_size 8
+  le end_pos available else invalid
+  set at 8
+  call read_le32 src at wave else invalid
+  eq wave 1163280727 else invalid
+  set fmt_pos 0
+  set fmt_size 0
+  set data_pos 0
+  set data_size 0
+  set pos 12
+scan:
+  eq pos end_pos -> complete chunk
+chunk:
+  add payload pos 8
+  le payload end_pos else invalid
+  call read_le32 src pos kind else invalid
+  add at pos 4
+  call read_le32 src at size else invalid
+  and pad size 1
+  add next payload size
+  add next next pad
+  le next end_pos else invalid
+  eq kind 544501094 -> format is_data
+format:
+  eq fmt_pos 0 else invalid
+  set fmt_pos payload
+  set fmt_size size
+  jump advance
+is_data:
+  eq kind 1635017060 -> audio is_fact
+audio:
+  eq data_pos 0 else invalid
+  le payload 4294967295 else invalid
+  set data_pos payload
+  set data_size size
+  jump advance
+is_fact:
+  eq kind 1952670054 -> fact advance
+fact:
+  # Fixed-width audio does not need the optional fact sample count for sizing.
+  le 4 size else invalid
+advance:
+  drop kind
+  drop size
+  set pos next
+  jump scan
+complete:
+  lt 0 fmt_pos else invalid
+  lt 0 data_pos else invalid
+  call wav_format src fmt_pos fmt_size tag channels rate align else invalid
+  # The supported frame widths are one, two or four bytes.
+  sub tail align 1
+  and tail data_size tail
+  eq tail 0 else invalid
+  set at 0
+  call write_le32 info at tag else invalid
+  set at 4
+  call write_le32 info at channels else invalid
+  set at 8
+  call write_le32 info at rate else invalid
+  set at 12
+  call write_le32 info at align else invalid
+  set at 16
+  call write_le32 info at data_pos else invalid
+  set at 20
+  call write_le32 info at data_size else invalid
+  set written 24
+  return ok
+invalid:
+  return err
+end

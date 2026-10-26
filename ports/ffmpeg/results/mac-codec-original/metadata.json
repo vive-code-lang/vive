@@ -1,0 +1,42 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "arch": "arm64",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "frames_per_corpus": 327680,
+  "packet_sizes": [
+    160,
+    4096
+  ],
+  "blocks": 16,
+  "cycles_per_sample": 16,
+  "controls": "one thread; one untimed warm corpus; balanced stock/Vive order; clocks inside AVCodec process",
+  "binary_bytes": {
+    "stock": {
+      "harness": 517648,
+      "ffmpeg": 1648808
+    },
+    "vive": {
+      "harness": 517680,
+      "ffmpeg": 1649048
+    }
+  },
+  "hardware": [
+    "Chip: Apple M5 Max",
+    "Total Number of Cores: 18 (6 Super and 12 Performance)",
+    "Memory: 128 GB"
+  ],
+  "vive_implementation": "arithmetic",
+  "source_snapshot": "ports/ffmpeg/g711.vive in the commit adding this measurement directory",
+  "verification": {
+    "cases": 8,
+    "samples_per_case": 327680,
+    "all_outputs_byte_identical": true,
+    "codec_thread_count": 1,
+    "corpus": "bench_input from ports/ffmpeg/fixtures.py",
+    "pair_order": "case order shuffled with Random(711); each case starts stock and Vive in eight blocks apiece",
+    "clock": "CLOCK_MONOTONIC around AVCodec send/receive passes; preparation, warmup, flush and file I/O excluded",
+    "cpu_pinning": false
+  }
+}
