@@ -39,7 +39,9 @@ Times are median milliseconds per complete invocation. Ratios are medians of the
 | Set | 4,096 | Reserve | 0.313 | 0.650 | 0.289 | 0.485 [0.474–0.492] | 1.092 [1.069–1.119] |
 | Set | 65,536 | Reserve | 6.906 | 16.224 | 6.869 | 0.430 [0.412–0.438] | 0.999 [0.981–1.030] |
 
-With ordinary growth, the set took 19% less time than Rust at 4,096 records and 12% less at 65,536. With reserve, it took 9% longer than Rust at 4,096 and matched Rust at 65,536 (paired ratio 0.999, IQR 0.981–1.030). The four set cases took 51–61% less time than C++. The previous published set/Rust ratios were 1.545 and 1.448 at 4,096 and 1.288 and 1.259 at 65,536, in grow/reserve order. Those measurements used an earlier compiler and runtime. [Previous release](https://github.com/vive-code-lang/vive/tree/74332d94d3d26194337733773fab809633009783/core/bench/owned-collections) · [Same-runtime comparisons and permuted queries](set-diagnostics/README.md)
+With ordinary growth, the set took 19% less time than Rust at 4,096 records and 12% less at 65,536. With reserve, it took 9% longer than Rust at 4,096. At 65,536 the median paired ratio was 0.999 (IQR 0.981–1.030) on this ordered trace. The four set cases took 51–61% less time than C++. In a separate CPU60 run with permuted lookups and removals, the 65,536 set/Rust ratios were 1.113 growing and 1.234 reserved. That comparison also differs in CPU and run time.
+
+The previous published set/Rust ratios were 1.545 and 1.448 at 4,096 and 1.288 and 1.259 at 65,536, in grow/reserve order. Those measurements used an earlier compiler and runtime. [Previous release](https://github.com/vive-code-lang/vive/tree/74332d94d3d26194337733773fab809633009783/core/bench/owned-collections) · [Same-runtime comparisons and permuted queries](set-diagnostics/README.md)
 
 ## Set allocation and lookup cost
 
