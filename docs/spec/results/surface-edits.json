@@ -1,0 +1,1401 @@
+{
+  "status": "passed",
+  "passed": true,
+  "cases": [
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 0,
+      "expected": {
+        "status": "ok",
+        "value": 2
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 2
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 2
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 2
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 1,
+      "expected": {
+        "status": "ok",
+        "value": 3
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 3
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 3
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 3
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 2,
+      "expected": {
+        "status": "ok",
+        "value": 4
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 4
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 4
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 4
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 3,
+      "expected": {
+        "status": "ok",
+        "value": 5
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 5
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 5
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 5
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 4,
+      "expected": {
+        "status": "ok",
+        "value": 6
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 6
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 6
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 6
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 5,
+      "expected": {
+        "status": "ok",
+        "value": 7
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 7
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 7
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 7
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 6,
+      "expected": {
+        "status": "ok",
+        "value": 8
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 8
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 8
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 8
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 7,
+      "expected": {
+        "status": "ok",
+        "value": 9
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 9
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 9
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 9
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 8,
+      "expected": {
+        "status": "ok",
+        "value": 10
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 10
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 10
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 10
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 9,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 10,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 11,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 12,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 65535,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 4294967296,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "inline",
+      "input": 18446744073709551615,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 0,
+      "expected": {
+        "status": "ok",
+        "value": 2
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 2
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 2
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 2
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 1,
+      "expected": {
+        "status": "ok",
+        "value": 3
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 3
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 3
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 3
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 2,
+      "expected": {
+        "status": "ok",
+        "value": 4
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 4
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 4
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 4
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 3,
+      "expected": {
+        "status": "ok",
+        "value": 5
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 5
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 5
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 5
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 4,
+      "expected": {
+        "status": "ok",
+        "value": 6
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 6
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 6
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 6
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 5,
+      "expected": {
+        "status": "ok",
+        "value": 7
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 7
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 7
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 7
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 6,
+      "expected": {
+        "status": "ok",
+        "value": 8
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 8
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 8
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 8
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 7,
+      "expected": {
+        "status": "ok",
+        "value": 9
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 9
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 9
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 9
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 8,
+      "expected": {
+        "status": "ok",
+        "value": 10
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 10
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 10
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 10
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 9,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 10,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 11,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 12,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 65535,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 4294967296,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "before",
+      "strategy": "shared",
+      "input": 18446744073709551615,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 0,
+      "expected": {
+        "status": "ok",
+        "value": 4
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 4
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 4
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 4
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 1,
+      "expected": {
+        "status": "ok",
+        "value": 5
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 5
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 5
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 5
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 2,
+      "expected": {
+        "status": "ok",
+        "value": 6
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 6
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 6
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 6
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 3,
+      "expected": {
+        "status": "ok",
+        "value": 7
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 7
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 7
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 7
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 4,
+      "expected": {
+        "status": "ok",
+        "value": 8
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 8
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 8
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 8
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 5,
+      "expected": {
+        "status": "ok",
+        "value": 9
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 9
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 9
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 9
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 6,
+      "expected": {
+        "status": "ok",
+        "value": 10
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 10
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 10
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 10
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 7,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 8,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 9,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 10,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 11,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 12,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 65535,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 4294967296,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "inline",
+      "input": 18446744073709551615,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 0,
+      "expected": {
+        "status": "ok",
+        "value": 4
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 4
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 4
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 4
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 1,
+      "expected": {
+        "status": "ok",
+        "value": 5
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 5
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 5
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 5
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 2,
+      "expected": {
+        "status": "ok",
+        "value": 6
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 6
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 6
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 6
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 3,
+      "expected": {
+        "status": "ok",
+        "value": 7
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 7
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 7
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 7
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 4,
+      "expected": {
+        "status": "ok",
+        "value": 8
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 8
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 8
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 8
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 5,
+      "expected": {
+        "status": "ok",
+        "value": 9
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 9
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 9
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 9
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 6,
+      "expected": {
+        "status": "ok",
+        "value": 10
+      },
+      "outcomes": {
+        "reference": {
+          "status": "ok",
+          "result": 10
+        },
+        "native-O0": {
+          "status": "ok",
+          "value": 10
+        },
+        "native-O2": {
+          "status": "ok",
+          "value": 10
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 7,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 8,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 9,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 10,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 11,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 12,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 65535,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 4294967296,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    },
+    {
+      "stage": "after",
+      "strategy": "shared",
+      "input": 18446744073709551615,
+      "expected": {
+        "status": "trap"
+      },
+      "outcomes": {
+        "reference": {
+          "status": "err",
+          "result": null
+        },
+        "native-O0": {
+          "status": "trap"
+        },
+        "native-O2": {
+          "status": "trap"
+        }
+      }
+    }
+  ],
+  "git_base": "959694788877c514d66c8d08f52524ac5ac7ef1a",
+  "compiler": "clang version 18.1.8",
+  "source_paths": [
+    "surface/tools/edit.py",
+    "surface/tests/edit_integration.py",
+    "surface/compiler/"
+  ],
+  "edit": {
+    "applied": true,
+    "stale_retry": "rejected-unchanged",
+    "validation": "surface-check-passed"
+  },
+  "limitations": [
+    "Finite scalar edit fixture, not a correspondence theorem or resource contract.",
+    "Editor validates Surface only; this runner separately exercises actual Core and native paths.",
+    "Source revision does not bind compiler/dependency identity; edits use the current checker.",
+    "Cooperating editor processes serialize; unrelated writers do not obey the advisory lock.",
+    "Git base alone does not attest uncommitted source; publish with the implementation checkpoint."
+  ]
+}

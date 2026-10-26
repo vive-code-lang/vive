@@ -1,0 +1,438 @@
+{
+  "status": "passed",
+  "passed": true,
+  "tasks": [
+    {
+      "id": "triangle",
+      "context": {
+        "source": "module pilot.triangle;\ndomain Count = 0..20;\ndomain Total = 0..210;\npub solve(n: Count) -> Total {\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + Total(i);\n    }\n    return total;\n}\n",
+        "revision": "25c0f29600174de6f24dd9aca410570bb0e8ef75",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "25c0f29600174de6f24dd9aca410570bb0e8ef75",
+            "entry": "solve",
+            "body": "{\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + 0;\n    }\n    return total;\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "96092e88fe58d78ca906ae713da8ab8fe56ea5ed",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 118,
+              "request": 87,
+              "response": 52,
+              "total": 257
+            },
+            "cl100k_base": {
+              "context": 118,
+              "request": 87,
+              "response": 52,
+              "total": 257
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "25c0f29600174de6f24dd9aca410570bb0e8ef75",
+            "old": "{\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + Total(i);\n    }\n    return total;\n}",
+            "new": "{\n    i := 0;\n    total := 0;\n    while i < n {\n        i = i + 1;\n        total = total + 0;\n    }\n    return total;\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "96092e88fe58d78ca906ae713da8ab8fe56ea5ed",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 118,
+              "request": 136,
+              "response": 52,
+              "total": 306
+            },
+            "cl100k_base": {
+              "context": 118,
+              "request": 136,
+              "response": 52,
+              "total": 306
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "difference",
+      "context": {
+        "source": "module pilot.difference;\ndomain Tiny = 0..10;\npub solve(a: Tiny, b: Tiny) -> Tiny { return a - b; }\n",
+        "revision": "6654d10bfc8c0e7ba11819bc3853d2559fbdf7cc",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "6654d10bfc8c0e7ba11819bc3853d2559fbdf7cc",
+            "entry": "solve",
+            "body": "{ return b - a; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "d9b6bacca5c3f5d90b01187556b4d5445eb430e5",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 72,
+              "request": 46,
+              "response": 57,
+              "total": 175
+            },
+            "cl100k_base": {
+              "context": 72,
+              "request": 46,
+              "response": 57,
+              "total": 175
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "6654d10bfc8c0e7ba11819bc3853d2559fbdf7cc",
+            "old": "{ return a - b; }",
+            "new": "{ return b - a; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "d9b6bacca5c3f5d90b01187556b4d5445eb430e5",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 72,
+              "request": 52,
+              "response": 57,
+              "total": 181
+            },
+            "cl100k_base": {
+              "context": 72,
+              "request": 52,
+              "response": 57,
+              "total": 181
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "clamp",
+      "context": {
+        "source": "module pilot.clamp;\ndomain Wide = 0..4294967295;\ndomain Tiny = 0..10;\npub solve(n: Wide) -> Tiny {\n    if n > 10 { return 10; }\n    return Tiny(n);\n}\n",
+        "revision": "795defb98e8b73d1dd5dd0a7d67462bc176c52d8",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "795defb98e8b73d1dd5dd0a7d67462bc176c52d8",
+            "entry": "solve",
+            "body": "{\n    if n > 5 { return 5; }\n    return Tiny(n);\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "1a2ffb191ff18eeaa781ffe524d11fa71c885310",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 96,
+              "request": 62,
+              "response": 51,
+              "total": 209
+            },
+            "cl100k_base": {
+              "context": 96,
+              "request": 62,
+              "response": 50,
+              "total": 208
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "795defb98e8b73d1dd5dd0a7d67462bc176c52d8",
+            "old": "{\n    if n > 10 { return 10; }\n    return Tiny(n);\n}",
+            "new": "{\n    if n > 5 { return 5; }\n    return Tiny(n);\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "1a2ffb191ff18eeaa781ffe524d11fa71c885310",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 96,
+              "request": 83,
+              "response": 51,
+              "total": 230
+            },
+            "cl100k_base": {
+              "context": 96,
+              "request": 83,
+              "response": 50,
+              "total": 229
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "implication",
+      "context": {
+        "source": "module pilot.implication;\npub solve(a: Bool, b: Bool) -> Bool { return !a || b; }\n",
+        "revision": "202633ee9f3c0065e0b43aa26d08f4a232408a00",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "202633ee9f3c0065e0b43aa26d08f4a232408a00",
+            "entry": "solve",
+            "body": "{ return a && b; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "29825445f9f792bb5654a1abeb59b007d37e658d",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 64,
+              "request": 46,
+              "response": 53,
+              "total": 163
+            },
+            "cl100k_base": {
+              "context": 64,
+              "request": 46,
+              "response": 53,
+              "total": 163
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "202633ee9f3c0065e0b43aa26d08f4a232408a00",
+            "old": "{ return !a || b; }",
+            "new": "{ return a && b; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "29825445f9f792bb5654a1abeb59b007d37e658d",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 64,
+              "request": 53,
+              "response": 53,
+              "total": 170
+            },
+            "cl100k_base": {
+              "context": 64,
+              "request": 53,
+              "response": 53,
+              "total": 170
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tariff",
+      "context": {
+        "source": "module pilot.tariff;\ndomain Count = 0..20;\ndomain Cost = 0..200;\npub solve(n: Count) -> Cost {\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 3 + 10;\n}\n",
+        "revision": "2528d5427c965a45eb0a510c4ab939620e56181c",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "2528d5427c965a45eb0a510c4ab939620e56181c",
+            "entry": "solve",
+            "body": "{\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 4 + 10;\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "4025ee910f1bbd17cc2ce73e9a137973ec8ce300",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 109,
+              "request": 78,
+              "response": 53,
+              "total": 240
+            },
+            "cl100k_base": {
+              "context": 109,
+              "request": 78,
+              "response": 53,
+              "total": 240
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "2528d5427c965a45eb0a510c4ab939620e56181c",
+            "old": "{\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 3 + 10;\n}",
+            "new": "{\n    x := Cost(n);\n    if n <= 5 { return x * 2; }\n    return (x - 5) * 4 + 10;\n}"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "4025ee910f1bbd17cc2ce73e9a137973ec8ce300",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 109,
+              "request": 118,
+              "response": 53,
+              "total": 280
+            },
+            "cl100k_base": {
+              "context": 109,
+              "request": 118,
+              "response": 53,
+              "total": 280
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "compose",
+      "context": {
+        "source": "module pilot.compose;\ndomain Tiny = 0..10;\ninc(n) -> Tiny { return n + 1; }\npub solve(n: Tiny) -> Tiny { return inc(inc(n)); }\n",
+        "revision": "e77e1f6922b6923b6ef3f23e34f23f7316c89aef",
+        "profile": "scalar-0"
+      },
+      "observations": {
+        "named": {
+          "request": {
+            "op": "body",
+            "revision": "e77e1f6922b6923b6ef3f23e34f23f7316c89aef",
+            "entry": "inc",
+            "body": "{ return n + 2; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "2fd21b332898202db4561c90e8f5f32cd81d541f",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 85,
+              "request": 50,
+              "response": 54,
+              "total": 189
+            },
+            "cl100k_base": {
+              "context": 85,
+              "request": 50,
+              "response": 54,
+              "total": 189
+            }
+          }
+        },
+        "text": {
+          "request": {
+            "op": "text",
+            "revision": "e77e1f6922b6923b6ef3f23e34f23f7316c89aef",
+            "old": "{ return n + 1; }",
+            "new": "{ return n + 2; }"
+          },
+          "response": {
+            "status": "applied",
+            "revision": "2fd21b332898202db4561c90e8f5f32cd81d541f",
+            "validation": "surface-check-passed",
+            "core_admission": "not-run",
+            "durability": "fsync-completed"
+          },
+          "tokens": {
+            "o200k_base": {
+              "context": 85,
+              "request": 57,
+              "response": 54,
+              "total": 196
+            },
+            "cl100k_base": {
+              "context": 85,
+              "request": 57,
+              "response": 54,
+              "total": 196
+            }
+          }
+        }
+      }
+    }
+  ],
+  "git_base": "3bacad6503fcefcad15a041a9a857be77fba8bf3",
+  "source_paths": [
+    "surface/authoring/edit_cost.py",
+    "surface/authoring/surface/",
+    "surface/tools/edit.py"
+  ],
+  "tiktoken_version": "0.12.0",
+  "ratios": {
+    "o200k_base": {
+      "median_named_text": 0.9337595907928389
+    },
+    "cl100k_base": {
+      "median_named_text": 0.9335602363216029
+    }
+  },
+  "limitations": [
+    "Development format replay, not independently authored or held-out agent work.",
+    "Both controls use the same complete-body validator and atomic writer; text is not a general patch operation.",
+    "Counts include serialized complete source context, request and actual response, including source revisions.",
+    "Tool schemas, transport framing, reasoning, retries and context retrieval commands are excluded.",
+    "Both sides edit Surface; this does not measure the required Surface/Core or whole-agent ratio.",
+    "Native behavior is separately checked for the composed-helper edit, not all six modified algorithms.",
+    "No new production JSON editing protocol or source syntax is established."
+  ]
+}

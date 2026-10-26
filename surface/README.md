@@ -45,6 +45,7 @@ The resulting C function takes one `uint64_t` per parameter and a result pointer
 | [Resource protocols](RESOURCES.md) | Shared checking model and 24 resource profiles, including SSH |
 | [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
 | [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
+| [Checked body edits](EDITING.md) | Experimental source-revision validation, atomic publication and independent tests |
 | [Shared scalar calls](CALL_SHARING.md) | Optional procedure sharing, native evidence and unchanged default |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
 | [Testing](TESTING.md) | Independent oracles and required Surface-to-Core-to-native integration |
