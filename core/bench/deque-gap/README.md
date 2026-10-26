@@ -16,7 +16,7 @@ The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 l
 
 ## Native workloads
 
-[Ordinary source-loop baseline](source-loops/README.md)
+[Ordinary source-loop baseline](source-loops/README.md) · [Shorter-segment release](shorter-ring/README.md)
 
 [Original growth timings and allocation counts](RESULTS.md) · [Checked library and previous opcode](CHECKED-GROWTH.md)
 
