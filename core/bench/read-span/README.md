@@ -43,3 +43,5 @@ cmp "$out/vive.bytes" "$out/cpp.bytes"
 cmp "$out/vive.bytes" "$out/rust.bytes"
 objdump -d -M intel --disassemble=lookup "$out/vive.o"
 ```
+
+[Measured host entry costs and DefraDB node observations](HOST.md)
