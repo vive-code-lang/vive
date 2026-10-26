@@ -1,5 +1,7 @@
 # Borrowed hash-table lookups
 
+[Release timings and allocation counts](RESULTS.md)
+
 `check.py` compares immutable structural hashes with an independent word-stream oracle while a nested span and a resource awaiting settlement are live. `check_collections.py` exercises both public getters with separate, equal query owners and a pair of unequal keys with the same full hash. The caller frees the query, reads the original resident, and queries again using the resident key. Both native checks support `--sanitize`.
 
 The map and set benchmarks use the ordered collections’ workload and digest. Each run grows a collection from empty, inserts `n` two-word owned keys and probes it `n` times in ascending or permuted order. Modes 0 and 1 hit three quarters of the keys. Modes 2 and 3 hit one quarter. Every transient query owns two words and is freed before observing the result. Destruction is timed. [Shared inputs and digest](../borrowed_lookup/oracle.py) · [Ordered workload](../borrowed-tree/README.md)
