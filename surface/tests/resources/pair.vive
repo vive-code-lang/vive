@@ -1,0 +1,39 @@
+import ../../../core/examples/resource/cursor.vive
+
+# Hand-authored Core control for future Surface cleanup lowering.
+# Finalization is reverse acquisition order; either close can consume and fail.
+proc pair in start_a:word count_a:word start_b:word count_b:word out?:word ok start_a count_a start_b count_b out err start_a count_a start_b count_b
+  locals a:Cursor b:Cursor av:word bv:word total:word
+  call cursor_open start_a count_a a else refused
+  call cursor_open start_b count_b b else release_a
+  call cursor_next a av else release_b
+  call cursor_next b bv else release_b
+  add total av bv
+  call cursor_destroy b else release_a
+  call cursor_destroy a else refused
+  set out total
+  return ok
+release_b:
+  call cursor_destroy b -> release_a release_a
+release_a:
+  call cursor_destroy a -> refused refused
+refused:
+  return err
+end
+
+proc retry in start:word count:word out?:word ok start count out err start count
+  locals cursor:Cursor item:word
+  call cursor_open start count cursor else refused
+  call cursor_try_destroy cursor else retained
+  set out 0
+  return ok
+retained:
+  call cursor_next cursor item else release
+  call cursor_destroy cursor else refused
+  set out item
+  return ok
+release:
+  call cursor_destroy cursor -> refused refused
+refused:
+  return err
+end

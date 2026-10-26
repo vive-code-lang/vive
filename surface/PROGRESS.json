@@ -270,29 +270,27 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified-checkpoint",
+    "status": "in-progress",
     "owner": "Shahzad/Codex",
-    "base_commit": "d2f372a",
+    "base_commit": "6d31228",
     "scope": [
-      "surface/tools/edit.py",
-      "surface/tests/test_edits.py",
-      "surface/tests/edit_integration.py",
-      "Surface experiment documentation"
+      "surface/tests/resources/",
+      "Surface contract plan and state"
     ],
-    "step": "Editor implementation committed; record separate format replay and native evidence",
+    "step": "Freeze independent synchronous cleanup cases, then implement real-file native replay",
     "verified_this_checkpoint": [
-      "22 source/editor unit groups",
-      "64 before/after edit strategy cases, Core reference and native O0/O2",
-      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+      "Core source admission: 10 typed procedures including existing imported library"
     ],
     "remaining": [
-      "Publish editor and evidence commits",
-      "Begin first concrete resource/lowering fixture with Core design owner"
+      "Freeze cases before implementing adapter runner",
+      "Native lifecycle trace and rejected custody misuse controls",
+      "Coordinate published fixture before Surface resource lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ]
+      "cat surface/tests/resources/README.md"
+    ],
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -377,28 +375,28 @@
   "surface_export_report": "docs/spec/results/surface-exports.json",
   "previous_checkpoint": {
     "status": "verified-checkpoint",
-    "base_commit": "d82423b0e4ca01781cc841cbef3bd00a36876470",
     "owner": "Shahzad/Codex",
+    "base_commit": "d2f372a",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/",
-      "Surface and paired spec documentation"
+      "surface/tools/edit.py",
+      "surface/tests/test_edits.py",
+      "surface/tests/edit_integration.py",
+      "Surface experiment documentation"
     ],
-    "step": "Compare optional shared private Core procedures with current inline export lowering",
+    "step": "Editor implementation committed; record separate format replay and native evidence",
+    "verified_this_checkpoint": [
+      "22 source/editor unit groups",
+      "64 before/after edit strategy cases, Core reference and native O0/O2",
+      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+    ],
+    "remaining": [
+      "Publish editor and evidence commits",
+      "Begin first concrete resource/lowering fixture with Core design owner"
+    ],
     "resume_commands": [
       "git status --short",
       "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ],
-    "verified_this_checkpoint": [
-      "391 standalone cases at reference/-O0/-O2",
-      "393 callable cases in both modes with Clang and GCC",
-      "47 sharing-probe inputs plus seven capacity inputs per compiler"
-    ],
-    "remaining": [
-      "Publish verified sharing checkpoint",
-      "Continue revision-checked edit experiment"
-    ],
-    "continue_after_checkpoint": true
+    ]
   },
   "token_measurements": {
     "report": "docs/spec/results/surface-authoring.json",
