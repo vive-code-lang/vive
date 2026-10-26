@@ -1,0 +1,10 @@
+import workload.vive
+
+proc sort_owners_run in n:word mode:word result?:word ok = result err =
+  locals selection:word
+  set selection 0
+  call owners_run n mode selection result else refused
+  return ok
+refused:
+  return err
+end

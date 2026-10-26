@@ -33,8 +33,8 @@ def verify(out, bins, here, cases, oracle, payload_count):
                     w.writerow((kind,n,mode,app,frees,frees,resizes,size16,oracle(kind,n,mode)))
 
 
-def run_lifecycles(doc, here, kinds, oracle, payload_count):
-    cases = tuple(itertools.product(kinds,(0,1)))
+def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):
+    cases = tuple(itertools.product(kinds,modes))
     parser = argparse.ArgumentParser(description=doc)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--cpu',type=int)

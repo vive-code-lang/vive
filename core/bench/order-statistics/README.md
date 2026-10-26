@@ -12,3 +12,14 @@ CC=gcc python3 bench/order-statistics/check.py --sanitize
 ```
 
 The suite checks 19,734 word and owning-value traces, including exhaustive ternary arrays through length six, boundary ranks, invalid ranks, repeated keys, ascending, descending, organ-pipe and permuted inputs. It tests the two fallback algorithms directly from an isolated test module. The native hook gives equal-content owners distinct allocation identities and verifies the precise payload associated with each returned position. It also counts all allocations during the trace. Python independently checks the full multiset, ordering and rank partitions. Twenty-four selected traces also agree with the reference interpreter.
+
+## Native controls
+
+Sort the full input or select its median using Vive, Rust `sort_unstable` / `select_nth_unstable`, or C++ `std::sort` / `std::nth_element`. Each runs on words or on independently allocated two-word keys with lexicographic order. The four modes are mixed distinct words, 32 repeated ranks, already sorted words and reversed words. Sort digests fold the complete resulting sequence in reverse. Selection folds its pivot and both partitions with order-independent sums and XORs; the focused suite separately checks the exact partition inequalities and multiplicity. Every arm generates the same keys, observes every output, and releases all owning payloads.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/order-statistics/measure.py \
+  --out /tmp/vive-order-statistics --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
+
+Timing includes construction, ordering or median selection, observation and destruction. At each of 4,096 and 65,536 entries, 24 blocks use all six arm orders four times. Each sample contains four complete lifecycles. The untimed audits count all allocations and frees separately.
