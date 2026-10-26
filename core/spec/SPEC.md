@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -125,6 +125,8 @@ The checker infers contexts at instructions from signatures and incoming edges. 
 
 A primitive rule returns the possible success/failure contexts for its input context, or rejects the instruction. Execution can succeed, fail or wait according to that library/runtime. A dynamic refusal follows a checked edge and preserves the context promised there. A raw fault is not an ordinary error edge.
 
+In the separate typed-storage profile, a final standalone `?` on a fallible instruction continues at the next instruction on success and returns the procedure's declared `err` context on refusal. It is shorthand for a checked failure edge to `return err`, not a `Result` value operation. The refusal context must satisfy the ordinary return checks at that instruction: local owners must already be transferred or discharged, and every argument promised on `err` must remain live. No cleanup, disposal or error conversion is inserted. A fault still takes its normal fault path, and a successful last instruction still requires a successor. This spelling does not extend the ordinary System grammar.
+
 | System source form | Effect and outcome |
 | --- | --- |
 | `set dst value` | Write a word into a non-owner slot |
@@ -212,6 +214,18 @@ end
 
 Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals. Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits the admitted key operations. Calls spell explicit type arguments and physical arguments: `call vector_push<Reading> vec item -> yes no`.
 
+The separate final `?` token propagates an ordinary refusal under [VC-003](#vc-003); it is distinct from the `?` inside a vacant slot declaration such as `result?:word`. For example, a failed read below returns with `value` vacant and `src` retained. A successful read continues to `return ok`.
+
+```vive
+import storage
+proc read_header in src:bytes value?:word ok = value err =
+  bytes.read value src 0 u32be ?
+  return ok
+end
+```
+
+Use an explicit failure label when a refusal needs cleanup, recovery or another result. The [executable propagation fixture](../bench/value-syntax/README.md) covers retained and consumed owners, rejected exits and fault unwinding.
+
 Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64`. Hexadecimal literals require at least one digit and do not permit underscores. This does not extend the separate ordinary System operand or exit grammar.
 
 `divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
@@ -244,13 +258,14 @@ byte-layout = "u8" | "u16le" | "u16be" | "u24le" | "u24be"
 storage-map = [ "private" ], "map", NAME,
               ( byte-layout, byte-layout | "inplace", byte-layout ),
               NAME, [ "with", "word" ], NL ;
+storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
 `GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Recursive declaration dependencies, including cycles through storage, and expanding generic instantiations are rejected. The parser accepts bare `resource`, not `private resource`; its representation is automatically private to the defining module.
 
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
-| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges. `divmod` has two word results and a zero-divisor refusal edge. |
+| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `eq`, `lt`, `le`; wrapping words and checked comparison outcomes. `divmod` has two word results and a zero-divisor refusal edge. |
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
@@ -260,7 +275,7 @@ storage-map = [ "private" ], "map", NAME,
 | Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
 | Calls/control | `call f<T> args...`, `jump`, `return ok/err`, explicit `fault`; no ordinary fork/resource capability syntax in this route |
 
-Each fallible typed operation requires explicit success/failure successors. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
+Each fallible typed operation requires checked success/failure successors: `-> yes no`, `else no` with success at the next instruction, or the final `?` shorthand. An infallible operation cannot use `?`. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.
 
@@ -468,7 +483,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | --- | --- | --- | --- |
 | [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
-| [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
+| [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |

@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "0f7d2b2506bf68492f5f751087ebc8b68a7fa49d",
-  "reviewed_core_revision": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
+  "git_base": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
+  "reviewed_core_revision": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -29,7 +29,8 @@
     "core/spec/examples/storage-byte-map.vive",
     "core/spec/examples/storage-borrowed-division.vive",
     "core/bench/host-results/results.vive",
-    "core/examples/resource/read-cursors.vive"
+    "core/examples/resource/read-cursors.vive",
+    "core/bench/value-syntax/propagate.vive"
   ],
   "fixtures": [
     {
@@ -175,6 +176,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "ordinary-refusal-propagation",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -230,6 +237,7 @@
   "packed_byte_reads": "162 inputs through reference, native and forced portable byte order",
   "packed_byte_writes": "328 inputs through reference, native and forced portable byte order; read-only writer rejected",
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
+  "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "limitations": [
     "Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.",

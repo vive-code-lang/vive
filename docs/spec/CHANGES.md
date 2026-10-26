@@ -31,6 +31,8 @@ Both references now identify the scalar connector and its private terminal trap 
 The shared checker requires passing scalar integration evidence with Git provenance; CI runs source rejections and actual Surface → Core admission/reference → native `-O0`/`-O2`. Missing tools or stages cannot pass. Runtime semantics and the 20 shared VC contracts retain revision 2; this is a new documented implementation profile, not a breaking language change.
 
 
+The `f9e378b` Core change adds a final standalone `?` to fallible typed-storage instructions. It elaborates to the existing checked ordinary error return, preserving source-local ownership diagnostics, fault behavior and the requirement for a success successor. The paired references distinguish this form from candidate Surface `Result` propagation and required scope cleanup; scalar-0 syntax is unchanged. Existing outcome and custody contracts retain revision 2. The shared conformance harness includes the committed propagation fixture and its independent native allocation/disposal and rejected-exit checks.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -64,3 +66,5 @@ Interface review at `893b6bce08020fab51b496c7eb940a475c671154`: Reviewed 893b6bc
 Interface review at `8b17054568884c59327fb4783a243229bf1a2937`: Reviewed 8b17054 packed-write full-field/value preflight, unchanged map prefix and host publication rules, and the public byte-I/O substitutions. Added the frozen PNG authoring pilot as development evidence. Existing contracts and Surface grammar/lowering status remain unchanged.
 
 Interface review at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`: Reconciled scalar-0 with Core 22ab1d4: retained packed reads/writes, signed words and host-authorized foreign boundaries; reviewed the additive pending-read library without changing the host ABI.
+
+Interface review at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`: Reviewed f9e378b ordinary refusal expansion and ownership/source-location checks; System grammar, runtime IR, native ABI and candidate Surface Result cleanup remain unchanged.

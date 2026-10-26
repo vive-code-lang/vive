@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -181,6 +181,8 @@ submit(take request: Request)
 This bodyless sketch denotes an interface requirement. `Refused` returns the original request's custody. `Unknown` returns a recovery obligation. Tags of an anonymous result row are unique, and row compatibility requires the same tags and payload contracts. A named sum remains nominal; identical layouts do not merge its identity with another sum.
 
 `Result[T,E]` is a library sum with `Ok(T)` and `Err(E)`. Postfix `?` unwraps `Ok`; on `Err` it returns the error through a compatible enclosing `Result`, after required scope cleanup. It does not catch traps, discard owners or guess an error conversion. Other outcome rows require exhaustive `match` or a declared library adapter. A wildcard may ignore only payloads that can legally be discarded.
+
+Core's typed-storage profile separately accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface scalar-0 supports neither `Result` nor postfix `?`; their broader S0 connector remains pending.
 
 ## Ownership and finalization
 
@@ -417,7 +419,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | --- | --- | --- | --- |
 | [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
-| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
+| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |

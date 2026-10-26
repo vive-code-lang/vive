@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
+  "core_reviewed_commit": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -42,7 +42,7 @@
       "id": "VC-003",
       "title": "Every outcome has a contract",
       "surface_status": "specified-candidate",
-      "core_status": "both result contexts and refusal edges checked per profile",
+      "core_status": "checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -764,6 +764,19 @@
         "VC-013"
       ],
       "note": "Conformance checks declaring-module grants, reference rejection and C object compilation; real-file execution is a separate Linux fixture."
+    },
+    {
+      "id": "ordinary-refusal-propagation",
+      "path": "core/bench/value-syntax/propagate.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-015"
+      ],
+      "note": "propagate.py additionally checks four reference/native outcomes and source-located rejection controls"
     }
   ],
   "surface_development_profile": {
