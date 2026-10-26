@@ -1,0 +1,79 @@
+{
+  "toolchain": "Lean/Lake 4.19.0",
+  "scope": "isolated copy of Core; changed only hash_seed in std/structural_keys.vive between builds; restored original source afterward",
+  "probe_source": "import Vive.Values.Run\nopen Vive.Values\ndef main : IO Unit := do\n  let p \u2190 readProgram \"bench/derived-keys/keys.vive\"\n  let p \u2190 IO.ofExcept (check p)\n  let r \u2190 IO.ofExcept (runWords p \"empty_record\" [])\n  IO.println r\n",
+  "stages": [
+    {
+      "stage": "initial",
+      "expected": 17665956581633026203,
+      "build": {
+        "args": [
+          "lake",
+          "build",
+          "Vive.Values.Run"
+        ],
+        "stdout": "Build completed successfully.\n",
+        "stderr": ""
+      },
+      "run": {
+        "args": [
+          "lake",
+          "env",
+          "lean",
+          "--run",
+          "Probe.lean"
+        ],
+        "stdout": "(true, (some 17665956581633026203))\n",
+        "stderr": ""
+      }
+    },
+    {
+      "stage": "template_only",
+      "expected": 17119488907812204068,
+      "build": {
+        "args": [
+          "lake",
+          "build",
+          "Vive.Values.Run"
+        ],
+        "stdout": "\u2714 [3/17] Built Vive.SystemBank\n\u2714 [4/17] Built Vive.Values.IR\n\u2714 [5/17] Built Vive.Language\n\u2714 [6/17] Built Vive.Memory\n\u2714 [7/17] Built Vive.Values.Instantiation\n\u2714 [8/17] Built Vive.SystemView\n\u2714 [9/17] Built Vive.SystemViewCheck\n\u2714 [10/17] Built Vive.SystemOps\n\u2714 [11/17] Built Vive.SourceSlots\n\u2714 [12/17] Built Vive.Values.Aliases\n\u2714 [13/17] Built Vive.Values.Syntax\n\u2714 [14/17] Built Vive.Values.KeyProcedures\n\u2714 [15/17] Built Vive.Values.Check\n\u2714 [16/17] Built Vive.Values.KeyLower\n\u2714 [17/17] Built Vive.Values.Run\nBuild completed successfully.\n",
+        "stderr": ""
+      },
+      "run": {
+        "args": [
+          "lake",
+          "env",
+          "lean",
+          "--run",
+          "Probe.lean"
+        ],
+        "stdout": "(true, (some 17119488907812204068))\n",
+        "stderr": ""
+      }
+    },
+    {
+      "stage": "restored",
+      "expected": 17665956581633026203,
+      "build": {
+        "args": [
+          "lake",
+          "build",
+          "Vive.Values.Run"
+        ],
+        "stdout": "\u2714 [3/17] Built Vive.SystemBank\n\u2714 [4/17] Built Vive.Values.IR\n\u2714 [5/17] Built Vive.Language\n\u2714 [6/17] Built Vive.Memory\n\u2714 [7/17] Built Vive.Values.Instantiation\n\u2714 [8/17] Built Vive.SystemView\n\u2714 [9/17] Built Vive.SystemViewCheck\n\u2714 [10/17] Built Vive.SystemOps\n\u2714 [11/17] Built Vive.SourceSlots\n\u2714 [12/17] Built Vive.Values.Aliases\n\u2714 [13/17] Built Vive.Values.Syntax\n\u2714 [14/17] Built Vive.Values.KeyProcedures\n\u2714 [15/17] Built Vive.Values.Check\n\u2714 [16/17] Built Vive.Values.KeyLower\n\u2714 [17/17] Built Vive.Values.Run\nBuild completed successfully.\n",
+        "stderr": ""
+      },
+      "run": {
+        "args": [
+          "lake",
+          "env",
+          "lean",
+          "--run",
+          "Probe.lean"
+        ],
+        "stdout": "(true, (some 17665956581633026203))\n",
+        "stderr": ""
+      }
+    }
+  ]
+}

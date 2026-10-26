@@ -14,6 +14,8 @@ python3 bench/owned-collections/check.py --sanitize
 
 The key suite checks 17 cases against fixed known answers and an independent Python hash: empty records, wrapping word hashes, output/input aliasing, self-equality, nested private records, generic and phantom parameters, both equality outcomes, empty owners and original allocation disposal. `--baseline-bin-dir` also runs it against an archived compiler and its matching runtime. The interpreter now charges fuel for each derived instruction, including array traversal.
 
+Lake tracks the embedded library as an explicit text input. An isolated [incremental rebuild probe](results/template-rebuild.json) changed only the source hash seed, rebuilt `Vive.Values.Run`, and observed the new result through the actual compiler modules; restoring the source restored the original result. Without the dependency, Lake could keep an old embedded library after a source-only edit. Independently rebuilt Linux code also passed ten fixed hash/ownership cases, and a separate GCC ASan/UBSan sweep of the final generated sources passed all 310 single-allocation denial positions at both O1 and O3.
+
 ## Measured compiler change
 
 Baseline: `08d3c7ada0edcb57104d01f9827a6debe6a2cf9c`. Candidate: `ba754bdd8f8a1c416304dfbd0ef7c8b24838e867`. Both compile the unchanged baseline collection workload: construction, duplicate/replacement operations, hit/miss queries, extraction and destruction. Inputs are created inside the timed call. This is a comparison between two Vive compiler implementations, not a Rust comparison or an actual DefraDB query benchmark.

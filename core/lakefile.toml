@@ -2,8 +2,14 @@ name = "vive"
 version = "0.1.0"
 defaultTargets = ["Vive", "kernelC", "scanC", "pipelineC", "hostC", "vive", "nativeC", "nativeRust"]
 
+[[input_file]]
+name = "structuralKeys"
+path = "std/structural_keys.vive"
+text = true
+
 [[lean_lib]]
 name = "Vive"
+needs = ["structuralKeys"]
 
 [[lean_exe]]
 name = "kernelC"
