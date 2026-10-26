@@ -1,4 +1,4 @@
-"""Prepare, validate, plan, and measure the five-arm public query workload.
+"""Prepare, validate, observe seeks, plan, and measure five public query arms.
 
 Usage: public_link.py MODE WORK --manifest MANIFEST [options]
 
@@ -11,6 +11,9 @@ writes planned.json from validated cases. Measure consumes that stored plan,
 requires --server-cpus, --client-cpu and --seek-proof, and preserves one first
 request, three untimed warmups, and 64 repeated requests per fresh server. The
 fixture is copied for each server; the OS cache is not flushed.
+
+Seek consumes separate diagnostic builds from --diagnostics, checks all thirty
+arm/cursor-case observations, and writes diagnostics/seek-proof.json.
 """
 
 import argparse
@@ -20,6 +23,7 @@ import random
 import sys
 
 import public
+import seek
 
 
 ARMS = ("scalar", "ordinary", "plugin-scalar", "plugin-native", "plugin-bitcode")
@@ -90,10 +94,11 @@ def stored_plan(work, binaries, cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("prepare", "validate", "plan", "measure"))
+    parser.add_argument("mode", choices=("prepare", "validate", "seek", "plan", "measure"))
     parser.add_argument("work", type=Path)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--seek-proof", type=Path)
+    parser.add_argument("--diagnostics", type=Path)
     parser.add_argument("--timeout", type=float, default=30)
     parser.add_argument("--seed", type=int, default=20261026)
     parser.add_argument("--server-cpus", type=public.cpu_list)
@@ -106,6 +111,8 @@ def main():
     if args.mode == "measure" and (args.server_cpus is None or args.client_cpu is None
                                    or args.seek_proof is None):
         parser.error("measure requires --server-cpus, --client-cpu, and --seek-proof")
+    if args.mode == "seek" and args.diagnostics is None:
+        parser.error("seek requires --diagnostics")
     if args.client_cpu is not None:
         os.sched_setaffinity(0, {args.client_cpu})
 
@@ -125,6 +132,11 @@ def main():
             public.prepare(args)
         elif args.mode == "validate":
             public.validate(args, binaries)
+        elif args.mode == "seek":
+            validated_cases(args.work, binaries)
+            args.public_work = args.work
+            args.output = args.diagnostics.resolve()
+            seek.collect(args, ARMS)
         else:
             cases = validated_cases(args.work, binaries)
             planned = stored_plan(args.work, binaries, cases)

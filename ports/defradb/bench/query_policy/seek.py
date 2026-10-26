@@ -164,9 +164,11 @@ def build(args):
         public.save(args.output / "diagnostic-binaries.json", result)
 
 
-def collect(args):
+def collect(args, arms=ARMS):
     prepared = public.load(args.output / "prepared.json")
     binaries = public.load(args.output / "diagnostic-binaries.json")["arms"]
+    if set(prepared["arms"]) != set(arms) or set(binaries) != set(arms):
+        raise ValueError("Diagnostic inputs must contain exactly the requested arms")
     validated = public.load(args.public_work / "validated.json")
     cases = [case for case in public.load(args.public_work / "cases.json") if case["seek"] is not None]
     if len(cases) != 6:
@@ -174,7 +176,7 @@ def collect(args):
     evidence_root = args.output / "observations"
     evidence_root.mkdir()
     observations = []
-    for arm in ARMS:
+    for arm in arms:
         timing = prepared["arms"][arm]["timing_binary"]
         if validated["binaries"][arm] != timing:
             raise ValueError(f"Public validation used another timing binary for {arm}")
