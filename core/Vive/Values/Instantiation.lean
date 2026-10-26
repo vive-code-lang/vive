@@ -19,6 +19,8 @@ private partial def visitPC (code : Array Instr) (seen : List Nat) (pc : Nat) :
     if op.canTakeFailure then visitPC code seen no else pure seen
 
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
+  -- A trusted nounwind leaf has no Core body or modeled fault edges.
+  if p.decl.foreignSymbol.isSome then return []
   let live ← visitPC p.code [] 0
   return p.code.toList.zipIdx.filter fun (_,i) => live.contains i
 

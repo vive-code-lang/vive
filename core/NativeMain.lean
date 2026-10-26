@@ -20,7 +20,10 @@ def main : List String → IO UInt32
   | "reference" :: path :: flags => do
     if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
     process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
-  | ["export", path, proc, symbol] => do
-    if ← Values.CLI.usesFile path then return ← Values.CLI.exportEntry path proc symbol
+  | "export" :: path :: proc :: symbol :: flags => do
+    if ← Values.CLI.usesFile path then return ← Values.CLI.exportEntry path proc symbol flags
+    unless flags.isEmpty do
+      IO.eprintln "only typed-storage exports accept --trust-foreign-module"
+      return 2
     process path fun p => do Native.emitExport p (← BufferExport.check p proc) symbol
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL"; return 2
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [--trust-foreign-module FILE ...]"; return 2

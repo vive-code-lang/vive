@@ -49,6 +49,8 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
   let d := proc.decl
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
+  if d.foreignSymbol.isSome then
+    return { d with name := instanceName at_, args := d.args.map concrete }
   let slot := fun i => d.slots[i]!.name
   let mut locals := d.locals.map concrete
   let mut labels := []

@@ -17,3 +17,18 @@ Fault analysis is conservative for compiler-derived key operations. A reflexive 
 The defining module has authority to unpack a resource. It must establish that its transition bodies and adapter observations justify a terminal result. The compiler enforces custody while the value is wrapped. The example covers synchronous Vive control flow. Process termination, arbitrary foreign faults, and the eventual availability of a definitive reply are outside that guarantee.
 
 Run `lake exe nativeC reference examples/resource/client.vive query 17 9 17 9 1` from `core/`. Changing the reply's instance from `17` to `18` changes the result from `1` to `2`, showing that the client needed to reconcile again. `lake exe nativeC reference examples/resource/client.vive projected 17 73 0 1` returns request `73` after the first projection fails. Run `python3 bench/resource/check.py` to exercise both retry paths, receipt privacy and container release.
+
+## Synchronous foreign adapters
+
+A defining module may wrap a host handle in an ordinary `resource`. The [cursor library](../examples/resource/cursor.vive) uses private foreign procedures to open, read and close a handle. The [client](../examples/resource/read-cursors.vive) keeps two cursors live at once. A refused `cursor_try_destroy` returns a usable cursor. `cursor_destroy` consumes the cursor on both outcomes, so an error from that operation cannot trigger a second close.
+
+A foreign declaration uses `private foreign trusted nounwind proc NAME c SYMBOL` and the usual `in`, `ok` and `err` signatures. It has no body or type parameters. Live word inputs pass by value. The adapter receives a pointer for each initially vacant word and initializes the outputs promised on the selected exit. The compiler copies only those outputs back. The host is responsible for ABI correctness, ownership effects and the promise that control returns without foreign unwinding. Reference execution and compile-time tabulation reject reachable foreign leaves.
+
+Native export requires the embedding host to choose the declaring file explicitly. From `core/`, use:
+
+```sh
+lake exe nativeC export examples/resource/read-cursors.vive walk_pair vive_walk_pair \
+  --trust-foreign-module examples/resource/cursor.vive
+```
+
+The flag can be repeated. The CLI resolves canonical file paths. A grant to a client does not extend to its imports. A host that supplies a `Program` directly must authenticate the module identities it provides. [Native admission theorem](../Vive/Values/Native.lean) · [Real-file replay](../bench/foreign/check.py)
