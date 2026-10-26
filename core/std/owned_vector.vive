@@ -119,3 +119,18 @@ empty:
   drop vec
   return ok
 end
+
+# Compare live elements without opening a hole or releasing either owner.
+proc vector_order_at<T:key> in vec:Vector<T> a:word b:word order:word ok = err =
+  locals left:ref<T> right:ref<T>
+  buffer.borrow left vec a else invalid
+  buffer.borrow right vec b else release
+  ref.cmp order left right
+  drop right
+  drop left
+  return ok
+release:
+  drop left
+invalid:
+  return err
+end

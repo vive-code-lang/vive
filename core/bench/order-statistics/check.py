@@ -35,12 +35,29 @@ def histories():
                     yield data,op,nth
 
 
+def heap_histories():
+    inputs = [bytes(seq) for n in range(7) for seq in itertools.product(range(3), repeat=n)]
+    for n in (7, 15, 16, 17, 63, 64, 65, 127, 257, 513):
+        inputs.extend((random.Random(n).randbytes(n), bytes(i % 4 for i in range(n)),
+                       bytes((n-i) % 256 for i in range(n)), bytes(n)))
+    for data in inputs:
+        yield data, 4, 0
+        yield data, 5, 0
+    for n in (0,1,2,3,7,16,65):
+        data = bytes(i * 37 % 11 for i in range(n))
+        bounds = {*range(min(n+2,8)), n//2, n, n+1, 2**32-1}
+        for first, end in itertools.product(sorted(bounds), repeat=2):
+            yield data, 6, (first << 32) | end
+
+
 def main(sanitize):
     base=list(histories())
+    previous=len(base)*2
+    base.extend(heap_histories())
     cases=[(own,op,nth,data) for data,op,nth in base for own in (0,1)]
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
-        for dependency in ('owned_vector.vive','rearrange.vive'):
+        for dependency in ('owned_vector.vive','rearrange.vive','binary_heap.vive'):
             shutil.copy(CORE/'std'/dependency,tmp)
         source=tmp/'order.vive'
         source.write_text((CORE/'std/order_statistics.vive').read_text()+'\n'+(HERE/'trace.inc').read_text())
@@ -58,11 +75,16 @@ def main(sanitize):
         for i,((own,op,nth,data),row) in enumerate(zip(cases,rows)):
             status,hex_out,*tokens=row.split()
             out=bytes.fromhex(hex_out) if hex_out!='-' else b''
-            valid=op in (0,2) or nth<len(data)
+            start, end = nth >> 32, nth & 0xffffffff
+            valid = start <= end <= len(data) if op == 6 else op in (0,2,4,5) or nth < len(data)
             assert int(status)==valid and Counter(out)==Counter(data),(i,status,len(data))
             if not valid:
                 assert out==data
-            elif op in (0,2):
+            elif op == 4:
+                assert all(out[(i-1)//2] >= out[i] for i in range(1,len(out)))
+            elif op == 6:
+                assert out == data[:start] + bytes(sorted(data[start:end])) + data[end:]
+            elif op in (0,2,5):
                 assert out==bytes(sorted(data)),(op,data,out)
             else:
                 pivot=sorted(data)[nth]
@@ -72,12 +94,14 @@ def main(sanitize):
                 assert sorted(ids)==list(range(len(data))) and bytes(data[j] for j in ids)==out
                 if not valid:
                     assert ids==list(range(len(data)))
+                elif op == 6:
+                    assert ids[:start] == list(range(start)) and ids[end:] == list(range(end,len(data)))
             if (i%797==0 and len(data)<66) or (17<=len(data)<=65 and nth==len(data)//2 and op==3 and i%5==0):
                 serial=lambda xs: ','.join(map(str,xs)) or '-'
                 reference.append(f'{"owner_trace" if own else "word_trace"} {op} {nth} {serial(data)} {status} {serial(out)}')
         file=tmp/'cases';file.write_text('\n'.join(reference)+'\n')
         subprocess.run(['lake','env','lean','--run',HERE/'Reference.lean',source,file],cwd=CORE,check=True)
-    print(f'{len(cases)} word/owning traces, {len(reference)} reference cases, partition/order, original pointers, zero sorting allocations and forced fallbacks passed')
+    print(f'{previous} order and {len(cases)-previous} heap word/owning traces, {len(reference)} reference cases, original pointers and zero allocations during conversion or sorting passed')
 
 
 if __name__=='__main__':
