@@ -12,7 +12,7 @@ def disjoint (dst : Nat) (offset : Arg) (src : Nat) (start count : Arg) : Bool :
     | .lit d, .lit s, .lit n => decide (d.toNat + n.toNat ≤ s.toNat ∨ s.toNat + n.toNat ≤ d.toNat)
     | _, _, _ => false
 
-private theorem banks_ne {state : State} {dst src : Nat} {dest source : Row}
+theorem banks_ne {state : State} {dst src : Nat} {dest source : Row}
     (rep : Rep territory ctx state) (different : dst ≠ src)
     (hd : state[dst]? = some dest) (hs : state[src]? = some source) :
     dest.bank ≠ source.bank := by

@@ -3,6 +3,7 @@ import Vive.BufferExport
 import Vive.NativeViews
 import Vive.Optimize.Copy
 import Vive.Optimize.Descriptors
+import Vive.Optimize.LoopVersion
 import Vive.Optimize.Plan
 import Vive.Optimize.ScalarFrame
 import Vive.Optimize.Scratch
@@ -151,6 +152,25 @@ private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Opt
   | .fork cut left right yes no =>
     return forkCode libs entryReturns cut.1.1 left right yes no
 
+private def shift (offset : Nat) : Optimize.Constants.Statement → Optimize.Constants.Statement
+  | .prim op yes no => .prim op (offset + yes) (offset + no)
+  | .jump dst => .jump (offset + dst)
+  | .branch yes no => .branch (offset + yes) (offset + no)
+  | .call cut id yes no => .call cut id (offset + yes) (offset + no)
+  | .fork cut l r yes no => .fork cut l r (offset + yes) (offset + no)
+  | stmt => stmt
+
+private def blockBody (libs : Std.Native.Libraries) (returns : Array (Option Bool)) (layout : Layout)
+    (proc : Optimize.Reach.Procedure) (offset : Nat) (version : Option (Optimize.LoopVersion.Plan proc.source)) :
+    Frontend.Result Code := do
+  let blocks ← proc.source.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
+    let some stmt := proc.code[pc]! | return []
+    let bounded := proc.bounded[pc]?.getD false || version.any (·.elides pc stmt)
+    let stmt := if offset == 0 then stmt else shift offset stmt
+    let body ← instruction libs returns proc.id layout bounded ctx stmt
+    return s!"b{offset + pc}:;" :: body.map ("    " ++ ·)
+  return blocks.flatten
+
 private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
     (scratch : Optimize.Scratch.Plan) (promote : Bool) (proc : Optimize.Reach.Procedure) : Frontend.Result Code := do
   let id := proc.id
@@ -159,13 +179,27 @@ private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Optio
   let layout : Layout := ⟨shared, scratch.mayHold id, Optimize.Descriptors.analyze f⟩
   let locals := (f.entry.1.1.zipIdx.drop shared).map fun (kind, i) =>
     if kind == .word then s!"    uint64_t s{i} = w[{i}];" else s!"    uint64_t s{i};"
-  let blocks ← f.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
-    let some stmt := proc.code[pc]! | return []
-    let body ← instruction libs entryReturns id layout (proc.bounded[pc]?.getD false) ctx stmt
-    return s!"b{pc}:;" :: body.map ("    " ++ ·)
+  let original ← blockBody libs entryReturns layout proc 0 none
+  let blocks ← match Optimize.LoopVersion.select proc with
+    | none => pure original
+    | some plan => do
+      let count := layout.register plan.guard.limit
+      let limits := plan.guard.owners.map fun s => s!"{count} <= {Optimize.Descriptors.length layout.descriptors s}"
+      let test := String.intercalate " && " (s!"{count} != 0" :: limits)
+      let offset := f.blocks.length
+      let fast ← blockBody libs entryReturns layout proc offset (some plan)
+      let entry := match plan.guard.owners with
+        | [s,t] => if s != t then
+            let cells := Optimize.Descriptors.cells layout.descriptors
+            [s!"    if ({test}) " ++ "{", "#ifdef __has_builtin", "#if __has_builtin(__builtin_assume_separate_storage)",
+             s!"        __builtin_assume_separate_storage({cells s}, {cells t});", "#endif", "#endif",
+             "        " ++ jump offset, "    }"]
+          else [s!"    if ({test}) {jump offset}"]
+        | _ => [s!"    if ({test}) {jump offset}"]
+      pure (entry ++ original ++ fast)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
     locals ++ ((Optimize.Descriptors.declarations layout.descriptors).map ("    " ++ ·)) ++
-    blocks.flatten ++ ["}", ""]
+    blocks ++ ["}", ""]
 
 private def wordMask (ctx : Ctx) : String :=
   if ctx.isEmpty then "0" else String.intercalate ", " (ctx.map fun k => if k == .word then "1" else "0")

@@ -40,6 +40,7 @@ def main():
     parser.add_argument("--samples", type=int, default=12)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", type=int, nargs="+", default=[32, 256, 1024])
+    parser.add_argument("--source", type=Path, action="append", default=[], help="additional executable .vive workload")
     args = parser.parse_args()
     compilers = [p.resolve() for p in args.compiler]
     os.sched_setaffinity(0, {args.cpu})
@@ -50,6 +51,7 @@ def main():
         cases = dict(ORDINARY, compact=["export", HERE.parent / "holdout/compact.vive", "compact", "vive_compact"],
                      select_odd=["export", HERE / "select-odd.vive", "select_odd", "vive_select_odd"],
                      map=[CORE / "bench/collections/map.vive"])
+        cases.update({p.stem: [p.resolve()] for p in args.source})
         for kind in ["unrelated", "scatter"]:
             for n in args.sizes:
                 cases[f"{kind}-{n}"] = generated(kind, n, work)

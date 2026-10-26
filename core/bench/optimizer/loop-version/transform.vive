@@ -1,0 +1,40 @@
+# Transform two independent owners. A failure returns the prefix that was
+# written, the first failing instruction, and the last computed word.
+proc main in dst src request copied reason last ok copied:word reason:word last:word err -
+  alloc dst 2 else failed
+  alloc src 3 else no_src
+  set request 3
+  call transform with dst src request copied reason last -> finish finish
+finish:
+  release dst
+  release src
+  clear request
+  return ok
+no_src:
+  release dst
+failed:
+  return err
+end
+
+proc transform in dst:owner src:owner request:word copied reason last ok dst:owner src:owner request:word copied:word reason:word last:word err dst:owner src:owner request:word copied:word reason:word last:word
+  set copied 0
+  set reason 0
+  set last 0
+loop:
+  lt copied request -> read done
+read:
+  load last src copied else src_short
+  mul last last 3
+  add last last 7
+  store dst copied last else dst_short
+  add copied copied 1
+  jump loop
+src_short:
+  set reason 1
+  return err
+dst_short:
+  set reason 2
+  return err
+done:
+  return ok
+end
