@@ -1,0 +1,4048 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "rust_function": "crates/query/src/planner/index_selection/conditions.rs::can_be_ordered_by_index",
+  "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+  "flags": [
+    "--edition=2021",
+    "-Awarnings",
+    "-Copt-level=3",
+    "-Ccodegen-units=1"
+  ],
+  "host": "macOS-26.7.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "scope": "Prepared token inputs only; no packing or direct host-data integration is timed.",
+  "timings": [
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 14374625
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3390334
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 18712292
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 11477083
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3646584
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 14090583
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3414625
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 10616917
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 2666417
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 11090000
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 2666833
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3994709
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 2639917
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 3921959
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 10881375
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3632458
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 14337416
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 2779000
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 17764042
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 2603042
+    },
+    {
+      "fields": 1,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 4877167
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 16539708
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3167250
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3639500
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3119833
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3762875
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 14774750
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3935792
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 52638708
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 17383000
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 14371125
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 2831083
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 28622875
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 3105083
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 4683167
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 31223084
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6430416
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 20946750
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5347417
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 14417584
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3567667
+    },
+    {
+      "fields": 1,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3993750
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5499708
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5478083
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5059000
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 2796541
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 6095959
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 6384500
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3926083
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5384500
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 2866542
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 7634833
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 2924583
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3817958
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 8583042
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 4108458
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 20982042
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 10766708
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 9157417
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 7982959
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 7206750
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 20981084
+    },
+    {
+      "fields": 1,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 7569375
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 13227042
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 10653208
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 9477541
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3142625
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 4663542
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 7143833
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 4871375
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 15500167
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5159625
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 9246500
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3077542
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3102750
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 4550250
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 8798834
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 9805916
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 4735292
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6188792
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 2836667
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 12243541
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3121375
+    },
+    {
+      "fields": 1,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3654917
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 26048459
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 22108125
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 14584583
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 15533542
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 10788708
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 66875041
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6014042
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 117247292
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6626125
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 43789333
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3778292
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 12299417
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 12465625
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 14876834
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 87565209
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 20859167
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 39594292
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3845375
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 49091209
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 14863958
+    },
+    {
+      "fields": 2,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 6548750
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 37440625
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 7446042
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5398458
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 5794458
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 7819666
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 21289375
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6772625
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 26212375
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3676708
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 33083334
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 5959250
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 41000459
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 5915459
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 11746750
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 47201833
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5765292
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 56212250
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 4708375
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 33287333
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 10525000
+    },
+    {
+      "fields": 2,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 5104417
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 7669833
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 4169916
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 17674417
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 29767458
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3791292
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 12654042
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6893042
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5916041
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3138791
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 7818167
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 8394083
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 18519833
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 6058625
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 16270458
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 11495250
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5367625
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 7108042
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3919500
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 6310167
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 2931958
+    },
+    {
+      "fields": 2,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3108875
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 15707583
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 4625500
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 8353625
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 4868167
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 9248834
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 24748250
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6473084
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 15986792
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 4208792
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 51278750
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 9953375
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 9801208
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 12611500
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 28595042
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 91417958
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 12720334
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 27336250
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6133875
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 16342416
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3650292
+    },
+    {
+      "fields": 2,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 9850958
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 41671750
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 4548541
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 10679458
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 5212208
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 5907209
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 49266125
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 4856750
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 37910750
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3801584
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 48946666
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 13753833
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 51274500
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 24615584
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 12952375
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 65279375
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 11346542
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 82058167
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5603625
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 24937459
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 5031292
+    },
+    {
+      "fields": 2,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 5277792
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 44814708
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5454292
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 8092291
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 9105334
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 10481584
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 64113958
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 20421041
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 62637000
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 8127333
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 46584042
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 9923583
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 8430584
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 6048750
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 8923708
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 47839917
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 8244250
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 47592917
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5452625
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 61360917
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 24845583
+    },
+    {
+      "fields": 4,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 35207583
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 86665875
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 6625583
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 10647542
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 17830166
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 21377583
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 78970792
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 40653417
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 47706542
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 18500291
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 61736000
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 6014458
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 10259875
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 6594875
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 11349666
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 53903250
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 10768125
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 43666584
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 9446458
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 48844083
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 6987125
+    },
+    {
+      "fields": 4,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 8199375
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 5392584
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 2870459
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3365000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3889375
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3313833
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 12011708
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3744792
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5477167
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 4169000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 5855500
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3191000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3781875
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 7399000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 3675792
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 5495208
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3088542
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5853666
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3198209
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 7540000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3458917
+    },
+    {
+      "fields": 4,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3371792
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 38878292
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 7354625
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 7907625
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 6691541
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 8734833
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 34327084
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 8230000
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 33507708
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 7334584
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 40589250
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 24613292
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 9186750
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 5709500
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 12880166
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 64433375
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 10199250
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 33462875
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6521959
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 33188542
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 5850917
+    },
+    {
+      "fields": 4,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 9916833
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 40720584
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 15020666
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 6783250
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 4730959
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 6362000
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 46011667
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 8830834
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 42447667
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5287708
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 41953208
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 4656583
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 10432750
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 14440583
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 8144625
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 42702458
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 7203417
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 41679292
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 5250875
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 47820791
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 4663250
+    },
+    {
+      "fields": 4,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 6208542
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 137833083
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 23760333
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 34236292
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 21369583
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 28328666
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 148072166
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 36203333
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 158446708
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 26448708
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 181404250
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 22406875
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 37101167
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 25161083
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 46484375
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 170877542
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 29795292
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 166486542
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 25832208
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 166113750
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 27031167
+    },
+    {
+      "fields": 16,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 42823833
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 192521125
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 20611666
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 30504042
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 23711750
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 30536416
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 194723750
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 31813875
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 129397625
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 44475083
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 169435458
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 24164625
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 32985917
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 23601041
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 47132417
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 261251958
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 59606083
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 277895042
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 53532083
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 182118417
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 38464000
+    },
+    {
+      "fields": 16,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 44422458
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 6224125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 8840125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3366333
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 12032000
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3394667
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 5966333
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 5331542
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 6094416
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 2902084
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 24932375
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 4321458
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 25690500
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 4217792
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 4128125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 18118958
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3097625
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 9546250
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6468458
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 5077333
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 2789375
+    },
+    {
+      "fields": 16,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 12022125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 311353916
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 43883000
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 33865333
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 28627500
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 119031125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 223494542
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 68666125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 225959125
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 44480375
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 177298959
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 23378417
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 51800541
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 72613083
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 51930208
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 276751416
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 40439042
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 157258750
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 54350209
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 261967209
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 25773375
+    },
+    {
+      "fields": 16,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 35450834
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 203910709
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 31447334
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 21659833
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 37726125
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 69609625
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 228293083
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 15583584
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 214033959
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 14111250
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 228800458
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 17665875
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 21522833
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 12774667
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 30673125
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 208538834
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 35404625
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 281437375
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 13067500
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 182772792
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 13792791
+    },
+    {
+      "fields": 16,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 42415000
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 740238208
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 97182583
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 163975334
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 94053791
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 123934542
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 765794792
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 185849375
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 755220125
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 161834167
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 612964583
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 113391083
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 266496625
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 139466000
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 383648750
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 1209373417
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 226375375
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 900420291
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 120997042
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 937727125
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 206068042
+    },
+    {
+      "fields": 64,
+      "kind": "forward",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 379200917
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 578177541
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 121846292
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 187116500
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 128174375
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 125074833
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 577404292
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 141285333
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 597224459
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 93671125
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 526993458
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 90465459
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 137648875
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 104947167
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 117734791
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 489400084
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 159916875
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 560175916
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 96549500
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 441914708
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 82600208
+    },
+    {
+      "fields": 64,
+      "kind": "reverse",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 118408042
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 7303292
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 4144208
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 3611708
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3706417
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3677750
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 6325083
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 4573333
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 7436250
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 3324791
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 6378709
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3231458
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 3284208
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 3586000
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 3098167
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 5324750
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3753750
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 6514500
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 3801500
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 6253666
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 3908917
+    },
+    {
+      "fields": 64,
+      "kind": "reject-first",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 8052083
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 955824750
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 113146791
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 216488583
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 142065875
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 204546083
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 697234833
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 118469625
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 561755125
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 144970000
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 646772667
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 83710708
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 168080458
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 116667417
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 116738458
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 895648542
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 167771625
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 622670875
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 98271709
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 742827792
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 212083792
+    },
+    {
+      "fields": 64,
+      "kind": "reject-last",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 696754791
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 1154464750
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 254077583
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 0,
+      "iterations": 2000000,
+      "elapsed_ns": 499418417
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 232156000
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 195048292
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 1,
+      "iterations": 2000000,
+      "elapsed_ns": 3093143625
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 624743625
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 2359764708
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 2,
+      "iterations": 2000000,
+      "elapsed_ns": 205410584
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 924582083
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 47500583
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 3,
+      "iterations": 2000000,
+      "elapsed_ns": 73935792
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 60859708
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 138949083
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 4,
+      "iterations": 2000000,
+      "elapsed_ns": 1022269834
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 145265667
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 747103542
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 5,
+      "iterations": 2000000,
+      "elapsed_ns": 80810042
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-original",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 1603135500
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "rust-compact",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 177047042
+    },
+    {
+      "fields": 64,
+      "kind": "mixed-direction",
+      "method": "vive-rust-module",
+      "repeat": 6,
+      "iterations": 2000000,
+      "elapsed_ns": 190260625
+    }
+  ]
+}

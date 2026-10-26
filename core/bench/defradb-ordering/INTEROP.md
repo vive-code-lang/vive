@@ -70,3 +70,51 @@ or cache changes, match or beat Rust, and retain its checked safety properties.
 Prepared token measurements are an intermediate compiler/ABI experiment, not
 completion of that target. Direct typed Rust integration must avoid depending
 on private Rust layouts or introducing per-field callback overhead.
+
+## Rust module probe
+
+`RustProbe.lean` lowers an admitted Core leaf to an inline Rust function. It
+accepts scalar operations, read-only word slices and reducible control flow.
+Natural loops and forward exits become Rust loops and labeled blocks; there
+is no per-instruction dispatcher. The function uses checked slice access,
+wrapping word arithmetic and scalar returns. It cannot write, release, retain
+or move a borrowed slice, call an unknown procedure, or access capabilities.
+Only 64-bit Rust targets are supported by this experiment.
+
+This is an experimental renderer, not an extension of the existing Lean
+host-borrow theorem. It interprets read-only owner inputs as Rust borrows under
+an additional checked operation restriction. The generated Rust and its
+compiler remain trusted. The full 251,199-case compact corpus passes through
+the generated code. A separate check exercises nested loops, empty and
+truncated slices, arithmetic wraparound and rejection of a Core-valid write:
+
+```sh
+python3 core/bench/defradb-ordering/rust_probe_check.py
+python3 core/bench/defradb-ordering/rust_probe_bench.py \
+  --rust-repo .research-cache/defradb-rust-substitution \
+  --output .research-cache/vive-defradb-port/rust-module.json
+```
+
+These commands require the Core Lean toolchain and Rust on `PATH`. The timing
+runner compares the unchanged upstream Rust helper, compact Rust and generated
+Vive in one Rust binary, with method dispatch outside each timing loop. All
+name/token preparation is excluded. This measures code generation on prepared
+inputs, not direct access to the original Rust strings. The latter requires
+checked typed host operations and remains in progress.
+
+The macOS capture in `results/rust-module-macos.json` contains 504 raw samples
+(24 shapes, three methods, seven repeats, two million calls per sample).
+Forward medians in nanoseconds per call were:
+
+| Fields | Original Rust/string data | Compact Rust/prepared data | Vive Rust module/prepared data |
+| --- | ---: | ---: | ---: |
+| 1 | 7.05 | 1.33 | 1.96 |
+| 4 | 23.92 | 4.06 | 4.46 |
+| 16 | 83.06 | 12.58 | 18.10 |
+| 64 | 382.90 | 60.50 | 113.19 |
+
+This was an unpinned development-machine run. The original helper uses strings;
+the other two paths use precomputed tokens, so those columns cannot establish
+a language speedup. Against the matched compact Rust control, the generated
+module remains slower on these forward cases. Direct host-data correctness,
+first-call cost and pinned Linux timing remain required.
