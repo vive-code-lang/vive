@@ -18,3 +18,22 @@ python3 ports/ffmpeg/h264_idct_check.py --sanitize --encoder "$H264_ENCODER" \
 The native checker compared 4,708 synthetic cases against the unmodified FFmpeg C object, including full-range coefficients, both stride signs, overlapping rows, odd byte alignment and padded rows. All 12 short-view, extreme-stride and alias refusals preserved the supplied buffers and scalar output. ASan and UBSan passed 134 exact-allocation cases in the generated checked C.
 
 The 12-frame Baseline, High and High 10 streams each decoded byte-for-byte like stock. A private relink recorded both sides of each checked call during real decoding and replayed the predicted pixels and coefficients against the stock C function. Baseline made 728 full calls and 10 DC-only calls. High made 400 full calls and 17 DC-only calls. High 10 made zero checked calls. Both 8-bit streams included positive and negative coefficients. Their observed decoder stride was +64 bytes; negative strides were tested directly. This run records correctness, with no speed or whole-decoder replacement claim.
+
+## M5 Max timing
+
+On the retained 320×192 inputs, checked Vive took 5.24× the registered FFmpeg NEON time for the full transform and 3.58× for DC. The same complete Baseline and High decoders took 6.1% and 3.2% longer with the checked callbacks. Full decoder throughput includes the grouped and other native DSP paths that neither registration changes.
+
+| 8-bit callback | Stock NEON, ns/block | Stock C, ns/block | Vive, ns/block | Paired Vive/NEON, median [IQR] | Paired Vive/C, median [IQR] |
+|---|---:|---:|---:|---:|---:|
+| Full | 2.54 | 7.44 | 13.44 | 5.239 [5.196, 5.334] | 1.805 [1.778, 1.822] |
+| DC only | 2.14 | 2.67 | 7.64 | 3.579 [3.464, 3.638] | 2.849 [2.790, 2.893] |
+
+| Complete decoder | Stock, frames/s | Vive, frames/s | Paired Vive/stock time, median [IQR] |
+|---|---:|---:|---:|
+| Baseline 8-bit | 9,910 | 9,337 | 1.061 [1.044, 1.070] |
+| High 8-bit | 8,386 | 8,150 | 1.032 [1.019, 1.038] |
+| High 10 | 3,842 | 3,830 | 1.006 [0.992, 1.021] |
+
+The experiment retained 34,901 full and 990 DC calls from real Baseline and High decoding. Every arm reproduced their output pixels and coefficient clearing. The stock table selected `ff_h264_idct_add_neon` and `ff_h264_idct_dc_add_neon`. Both High 10 clients selected the same C functions for those slots, made zero checked calls, and had an interquartile range spanning 1.0.
+
+Twelve matched rounds ran on an Apple M5 Max from 09:47:40 to 09:47:58 UTC on October 26, 2026. Each callback observation timed 2,097,152 calls with input restoration outside the timer. Each decoder observation timed 1,152 frames through a warmed, single-thread decoder with preloaded packets. The ratios above are medians of same-round ratios. The intervals describe variation between rounds. [Raw observations](../results/h264-idct/m5max.json) · [Retained inputs and timer boundaries](../results/h264-idct/README.md)
