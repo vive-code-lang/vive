@@ -1,0 +1,9 @@
+timed, total, blocks, min_ms, max_ms, <100ms 3072 3328 768 136.445063 1061.382597 0
+finish_words candidate/parent 1.000 0.770 0.783 0.990
+finish_words candidate/rust 0.994 1.007 0.996 0.995
+finish_owners candidate/parent 1.001 1.006 0.986 1.003
+finish_owners candidate/rust 0.971 0.977 0.964 0.992
+dedup_words candidate/parent 0.807 0.533 0.731 0.775
+dedup_words candidate/rust 1.236 1.210 1.059 1.207
+dedup_owners candidate/parent 1.001 1.001 1.009 1.014
+dedup_owners candidate/rust 0.907 0.932 0.941 0.910
