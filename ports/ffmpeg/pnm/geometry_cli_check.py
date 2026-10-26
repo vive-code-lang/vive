@@ -11,8 +11,10 @@ from tempfile import TemporaryDirectory
 import zlib
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent))
 sys.path.insert(0,str(HERE.parent/'swscale'))
 from check import FORMATS, pixels, row_bytes
+from pipe_test import drain_while_feeding
 
 KINDS={0:'pbm',2:'pgm',3:'pgm',4:'ppm',5:'ppm',1:'pam',6:'pam',7:'pam',8:'pam'}
 
@@ -48,7 +50,12 @@ def command(bin,codec,pix,input,output,size=None,mode=None,count=None,strict=Fal
 
 
 def execute(args,data=None):
-    r=subprocess.run(args,input=data,capture_output=True,timeout=25)
+    if data is None:
+        r=subprocess.run(args,capture_output=True,timeout=25)
+    else:
+        with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0) as child:
+            out,err=drain_while_feeding(child,data)
+            r=subprocess.CompletedProcess(args,child.returncode,out,err)
     for msg in (b'AddressSanitizer:',b'UndefinedBehaviorSanitizer:',b'runtime error:'):
         if msg in r.stderr:raise RuntimeError(r.stderr.decode())
     return r
