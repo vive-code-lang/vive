@@ -25,3 +25,18 @@ python3 ports/ffmpeg/recode/av/custody.py --stock-build "$STOCK" --app "$DIAGNOS
 | Audio starts 73 ms late | 12 | 12,547 | 16 |
 
 The fault cases hold the receiver until a sender blocks on a full slot, or refuse the third packet write after two successes. The checker compares packet addresses across demux, transfer and mux, accounts for every acquired handle and requires both worker exits and the decoder join. It also checks both streams’ pre-mux timestamp, duration and byte-count sequences on success. PCM is copied and has no audio codec to flush. The decoder, encoder and Matroska muxer still drain. [Custody and clock replay](custody.py)
+
+## What the type system guarantees
+
+The writer is part of the pending packet. A caller cannot substitute another live writer, write the packet twice or extract its native handle outside the defining module. For arbitrary payload values and slot indices, Lean proves that the interpreter moves both values into the record, clears both source slots and leaves all other slots intact. Unpacking restores the complete frame and allocator state. Run `lake env lean design/protocol-obligations/PacketReceipt.lean` from `core/`. The proof covers the Values instructions. The native adapter establishes the writer identity, moves the actual FFmpeg references and joins the decoder. [Lean proof](../../../../core/design/protocol-obligations/PacketReceipt.lean) · [Compiler refusals](../parallel_custody_check.py)
+
+## Linked size on Linux
+
+| Public two-worker executable | File bytes | ELF `.text` bytes |
+| --- | ---: | ---: |
+| Before horizontal flip, `5845041` | 21,167,936 | 14,772,906 |
+| Horizontal flip, `9e5bd7e` | 21,168,080 | 14,773,674 |
+| Parent of two-stream recoding, `3c591e1` | 21,168,080 | 14,773,674 |
+| Two-stream recoding, `b9d23b1` | 21,172,408 | 14,775,402 |
+
+The two-stream command added 1,728 bytes of executable `.text` and 4,328 bytes to the linked file. Horizontal flip added 768 and 144 bytes respectively. All four measurements use unstripped x86-64 Linux executables, the same `07ba336` Core compiler, Clang 18.1.3 and the same FFmpeg 8.1.1 library build. Each input came from the named Git revision. Use `wc -c` for the complete file and `size -A` for the `.text` section. The absolute sizes include the linked FFmpeg libraries and other supported CLI paths.

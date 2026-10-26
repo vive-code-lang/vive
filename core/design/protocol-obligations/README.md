@@ -36,6 +36,8 @@ When two workers return, the caller may need each outcome to know which resource
 
 A separate SQLite study checks a dependency between two native resources. Finishing a statement can return an error and still consume it. The checked library recovers the issuing connection and prevents a caller from closing it early. [Connections and statements](sqlite/README.md)
 
+The two-stream media client holds its writer and packet in one pending value. Lean checks the underlying rule against the Values reference interpreter. Packing two live fields into a separate vacant slot clears both sources and preserves the other slots. Unpacking restores the entire frame and memory. The application binds the actual native writer during receipt. [Record proof](PacketReceipt.lean) · [Two-stream client](../../../ports/ffmpeg/recode/av/README.md)
+
 ## Reproduce
 
 Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.
