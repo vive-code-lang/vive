@@ -1,0 +1,28 @@
+# Only one edge has a successful store. The first load's two edges coincide.
+proc main in buf index result ok result:word err -
+  alloc buf 2 else failed
+  set result 0
+  branch known unknown
+known:
+  set index 0
+  store buf index 13 else drop
+  jump joined
+unknown:
+  set index 2
+joined:
+  load result buf index else second
+second:
+  load result buf index else missed
+  add result result 1
+  jump done
+missed:
+  set result 22
+done:
+  clear index
+  release buf
+  return ok
+drop:
+  cleanup
+failed:
+  return err
+end

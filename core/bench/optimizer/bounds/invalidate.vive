@@ -1,0 +1,56 @@
+# Each stale index must take its checked error edge before the program can return 4.
+proc main in buf index value count ok count:word err -
+  alloc buf 2 else failed
+  set index 0
+  set value 0
+  set count 0
+  store buf index 2 else bad
+  load index buf index else bad
+  load value buf index else overwritten
+  jump bad
+overwritten:
+  add count count 1
+  set index 0
+  store buf index 29 else bad
+advance:
+  load value buf index else end_of_buf
+  add index index 1
+  jump advance
+end_of_buf:
+  add count count 1
+  set index 1
+  store buf index 19 else bad
+  release buf
+  alloc buf 1 else no_buf
+  load value buf index else replaced
+  jump bad
+replaced:
+  add count count 1
+  set index 0
+  store buf index 31 else bad
+  call replace with buf -> returned no_buf
+returned:
+  load value buf index else callee_replaced
+  jump bad
+callee_replaced:
+  add count count 1
+  release buf
+  clear index
+  clear value
+  return ok
+bad:
+  cleanup
+  return err
+no_buf:
+  cleanup
+failed:
+  return err
+end
+
+proc replace in buf:owner ok buf:owner err -
+  release buf
+  alloc buf 0 else failed
+  return ok
+failed:
+  return err
+end

@@ -6,6 +6,7 @@ import Vive.Optimize.Constants
 import Vive.Optimize.Copy
 import Vive.Optimize.Descriptors
 import Vive.Optimize.ForwardLoads
+import Vive.Optimize.Reach
 import Vive.Optimize.ScalarFrame
 import Vive.Optimize.Scratch
 import Vive.Std.Native
@@ -179,51 +180,27 @@ private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Optio
 private def wordMask (ctx : Ctx) : String :=
   if ctx.isEmpty then "0" else String.intercalate ", " (ctx.map fun k => if k == .word then "1" else "0")
 
-private def callees : Instr α β → List Nat
-  | .call _ id .. | .tail id => [id]
-  | .fork _ left right .. => [left, right]
-  | _ => []
-
-/-- Each procedure enters the worklist once. Dispatch already consists of
-    ordinary calls or tails, so their targets are visible here too. -/
-private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cut) (main : Nat) :=
-  Id.run do
-    let blocks := p.toArray.map (·.blocks)
-    let mut seen : _root_.Std.HashSet Nat := {main}
-    let mut pending := [main]
-    for _ in [:blocks.size] do
-      let id :: rest := pending | break
-      pending := rest
-      for (_, stmt) in blocks[id]! do
-        for callee in callees stmt do
-          unless seen.contains callee do
-            seen := seen.insert callee
-            pending := callee :: pending
-    return p.zipIdx.filter fun (_, id) => seen.contains id
-
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
     (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
-  let procedures := reachable p.core id
-  let scratch := Optimize.Scratch.analyze procedures
-  let ops := procedures.flatMap fun (proc, _) => proc.blocks.filterMap fun (_, ins) =>
-    match ins with
-    | .prim op .. => some op
-    | _ => none
+  let procedures ← Optimize.Reach.plan p.core id
+  let scratch := Optimize.Scratch.analyze (procedures.map fun proc => (proc.source, proc.id))
+  let ops := procedures.flatMap Optimize.Reach.Procedure.ops
   let libs := Std.Native.link grants ops
   let forget := (List.range grants.slots).filterMap fun i =>
     if scratch.mayHold id i then some s!"    vive_forget_saved(&rows[{i}]);" else none
   let wrapper ← host libs forget
   let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
-  let declarations := procedures.map fun (_, i) =>
+  let declarations := procedures.map fun proc =>
+    let i := proc.id
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
   let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
     | some (.ret ok) => some ok
     | _ => none
-  let code := procedures.map fun (proc, i) => (i, Optimize.Constants.optimize proc)
+  let code := procedures.map fun proc => (proc.id, proc.code)
   let promoted := Optimize.ScalarFrame.analyze code scratch entryReturns
-  let definitions ← (procedures.zip code).mapM fun ((proc, i), (_, blocks)) =>
-    procedure libs entryReturns scratch (promoted.contains i) i proc blocks
+  let definitions ← procedures.mapM fun proc =>
+    procedure libs entryReturns scratch (promoted.contains proc.id) proc.id proc.source proc.code
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
 
 /-- Both the executable boundary and the instructions below come from the

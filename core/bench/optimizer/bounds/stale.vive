@@ -1,0 +1,45 @@
+# One incoming path overwrites the tested index; later the extent operand changes.
+proc main in buf n i score ok score:word err -
+  branch small large
+small:
+  set n 2
+  set i 0
+  jump init
+large:
+  set n 4
+  set i 2
+init:
+  alloc buf n else no_buf
+  set score 0
+  lt i n -> valid bad
+valid:
+  branch clobber joined
+clobber:
+  add i n 1
+  add i i 18446744073709551615
+joined:
+  store buf i 5 else wrapped
+  load score buf i else bad
+  jump widen
+wrapped:
+  set score 7
+widen:
+  set i n
+  add n n 1
+  lt i n -> reported bad
+reported:
+  load score buf i else actual_end
+  jump bad
+actual_end:
+  add score score 10
+  release buf
+  clear n
+  clear i
+  return ok
+bad:
+  cleanup
+  return err
+no_buf:
+  cleanup
+  return err
+end

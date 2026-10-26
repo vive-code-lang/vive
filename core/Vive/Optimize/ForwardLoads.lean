@@ -41,7 +41,7 @@ private def effect : Bounds.Effect → Facts → Facts
   | .unknown, _ => []
 
 private def transfer (g : Bounds.Graph) (pc : Nat) (facts : Facts) :=
-  (g[pc]?.getD []).map fun (dst, e) => (dst, effect e facts)
+  (g[pc]?.getD []).map fun (dst, e) => (dst, (effect e facts).take factLimit)
 
 private def solve (g : Bounds.Graph) := forward g.size ([] : Facts) join (transfer g)
 
@@ -206,7 +206,8 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
       (fun eq old => beq_iff_eq.mp eq ▸ (fun f hf => old f
         (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)))
       (fun {pc fs x dst y} valid ⟨e, mem, taken⟩ =>
-        ⟨effect e fs, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩, effect_sound e valid taken⟩) trace
+        ⟨(effect e fs).take factLimit, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩,
+          fun f hf => effect_sound e valid taken f (List.mem_of_mem_take hf)⟩) trace
     change (table[pc]?).join = some facts at atBlock
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected
     have picked : select facts ctx.1.1 s i = some a := Option.some.inj selected

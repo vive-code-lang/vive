@@ -2,10 +2,14 @@ import Std
 
 namespace Vive.Optimize
 
+/-- Limit remembered owner facts per edge. Dropping a fact keeps the original
+    access checked and bounds the cost of intersections at wide joins. -/
+def factLimit : Nat := 32
+
 private def factAt (a : Array (Option α)) (i : Nat) : Option α := (a[i]?).join
 
 def containsFact [BEq α] (join : α → α → α) (stored : Option α) (incoming : α) : Bool :=
-  stored.any fun f => join f incoming == f
+  stored.any fun f => f == incoming || join f incoming == f
 
 /-- Check a forward solution independently of the visitation order. A reachable
     label must account for *every* incoming edge, including loop backedges. -/
@@ -31,6 +35,7 @@ private def solve [BEq α] (size : Nat) (entry : α) (join : α → α → α)
       -- target was never required to exist by the checker.
       if dst ≥ size then return none
       let old := facts[dst]!
+      if old == some out then continue
       let merged := old.elim out (join · out)
       if old != some merged then
         facts := facts.set! dst (some merged)
@@ -62,7 +67,7 @@ inductive Visit (step : Nat → σ → Nat → σ → Prop) (initial : σ) : Nat
 /-- Local justifications for the entry, transfer, and join are sufficient to
     establish all facts used by codegen, including unreachability of a block
     marked `none`. No assumption on scheduler order or loop trip count. -/
-theorem facts_on_visit [BEq α] {meaning : α → σ → Prop}
+theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
     (accepted : forward size entry join transfer = some a)
     (initialOK : meaning entry initial)
     (joinOK : ∀ {old out x}, join old out == old → meaning out x → meaning old x)
@@ -76,7 +81,11 @@ theorem facts_on_visit [BEq α] {meaning : α → σ → Prop}
     intro pc out x stored correct
     cases h : factAt a pc with
     | none => simp [containsFact, h] at stored
-    | some f => exact ⟨f, rfl, joinOK (by simpa [containsFact, h] using stored) correct⟩
+    | some f =>
+      have covered : (f == out || join f out == f) = true := by simpa [containsFact, h] using stored
+      obtain same | merged := Bool.or_eq_true_iff.mp covered
+      · exact ⟨f, rfl, beq_iff_eq.mp same ▸ correct⟩
+      · exact ⟨f, rfl, joinOK merged correct⟩
   induction visit with
   | entry => exact obtainFact valid.1 initialOK
   | @next pc x dst y _ taken ih =>
