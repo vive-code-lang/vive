@@ -16,4 +16,6 @@ CC=gcc python3 bench/optimizer/entry-spans/check.py --counts
 CC=clang python3 bench/optimizer/entry-spans/check.py --counts --sanitize
 ```
 
+[Measured results](RESULTS.md) include the empty-input regression and separate Rust and C++ controls.
+
 The [fixed-read timing driver](../fixed-loads/README.md) accepts `--short-frames` to include empty and truncated limit and cursor inputs.
