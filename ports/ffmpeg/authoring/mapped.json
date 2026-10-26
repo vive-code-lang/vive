@@ -1,0 +1,22 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core_revision": "1ad9afe94497ef44ecb274aae01e7f68fbe597d1",
+  "tiktoken": "0.13.0",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "stock_vectors": 20,
+  "standalone_cli_checked": true,
+  "candidates": [
+    {
+      "source": "pcm24.vive",
+      "bytes": 340,
+      "o200k_base": 103,
+      "cl100k_base": 102,
+      "build": "pass",
+      "trials_passed": {
+        "accepted": 120,
+        "short_output": 48,
+        "partial_input": 60
+      }
+    }
+  ]
+}

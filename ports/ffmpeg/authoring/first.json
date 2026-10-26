@@ -1,0 +1,34 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core_revision": "a65bd5012ce64f9a95d4e6b28fc0cc4e143071fd",
+  "tiktoken": "0.13.0",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "stock_vectors": 20,
+  "standalone_cli_checked": false,
+  "candidates": [
+    {
+      "source": "first.c",
+      "bytes": 899,
+      "o200k_base": 306,
+      "cl100k_base": 306,
+      "build": "pass",
+      "trials_passed": {
+        "accepted": 120,
+        "short_output": 48,
+        "partial_input": 60
+      }
+    },
+    {
+      "source": "first.vive",
+      "bytes": 1524,
+      "o200k_base": 457,
+      "cl100k_base": 457,
+      "build": "pass",
+      "trials_passed": {
+        "accepted": 120,
+        "short_output": 48,
+        "partial_input": 60
+      }
+    }
+  ]
+}

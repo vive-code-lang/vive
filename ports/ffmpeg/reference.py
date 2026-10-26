@@ -10,7 +10,7 @@ REVISION = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 RELEASE = "8.1.1"
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".research-cache/ffmpeg"
-PCM = "pcm_s16le,pcm_mulaw,pcm_alaw"
+PCM = "pcm_s16le,pcm_s24be,pcm_s32le,pcm_mulaw,pcm_alaw"
 
 
 def configure_args():
@@ -22,7 +22,7 @@ def configure_args():
         f"--enable-decoder={PCM},flac,adpcm_ima_wav,qoi,rawvideo,pgmyuv",
         f"--enable-encoder={PCM},flac,adpcm_ima_wav,qoi,rawvideo,wrapped_avframe",
         "--enable-parser=qoi,flac",
-        "--enable-filter=aformat,aresample,format,scale,anull,null",
+        "--enable-filter=aformat,aresample,format,scale,anull,null,volume",
     ]
 
 

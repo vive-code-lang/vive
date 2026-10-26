@@ -1,0 +1,64 @@
+import storage
+
+private proc convert in src:bytes dst:mutbytes src_width:word dst_width:word out?:word ok = out err =
+  locals n:word samples:word tail:word capacity:word i:word j:word pos:word byte:word
+  bytes.len n src
+  divmod samples tail n src_width else refused
+  eq tail 0 -> check_space refused
+check_space:
+  bytes.len n dst
+  divmod capacity tail n dst_width else refused
+  lt capacity samples -> refused start
+start:
+  set i 0
+  set j 0
+loop:
+  eq samples 0 -> done sample
+sample:
+  add i i src_width
+  sub pos i 1
+  eq dst_width 4 -> pad copy
+pad:
+  bytes.store dst j 0 else refused
+  add j j 1
+copy:
+  # Reverse the three significant bytes, starting at the last source byte.
+  bytes.load byte src pos else refused
+  bytes.store dst j byte else refused
+  add j j 1
+  sub pos pos 1
+  bytes.load byte src pos else refused
+  bytes.store dst j byte else refused
+  add j j 1
+  sub pos pos 1
+  bytes.load byte src pos else refused
+  bytes.store dst j byte else refused
+  add j j 1
+  sub samples samples 1
+  jump loop
+done:
+  set out j
+  return ok
+refused:
+  return err
+end
+
+proc decode_s24be in src:bytes dst:mutbytes out?:word ok = out err =
+  locals packed:word pcm32:word
+  set packed 3
+  set pcm32 4
+  call convert src dst packed pcm32 out else refused
+  return ok
+refused:
+  return err
+end
+
+proc encode_s24be in src:bytes dst:mutbytes out?:word ok = out err =
+  locals packed:word pcm32:word
+  set packed 3
+  set pcm32 4
+  call convert src dst pcm32 packed out else refused
+  return ok
+refused:
+  return err
+end
