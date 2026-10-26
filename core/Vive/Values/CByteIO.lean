@@ -37,31 +37,4 @@ def writeElement (layout : ByteLayout) (address : String) : List String :=
   nativeOrder layout ["    " ++ wordType layout ++ " out_element = (" ++ wordType layout ++ ")value;",
     "    (memcpy)(" ++ address ++ ", &out_element, sizeof out_element);"] lanes
 
-/-- An in-place map uses one writable pointer. A map with a separate
-    destination receives two disjoint ranges. Every access is inside a
-    complete element, including when the buffer is unaligned. -/
-def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
-  let a := toString spec.input.bytes
-  let b := toString spec.output.bytes
-  let checks := (if spec.input.bytes == 1 then [] else ["a0->len % " ++ a]) ++
-    (if spec.inPlace then [] else ["count > a1->len / " ++ b])
-  let guard := if checks.isEmpty then [] else ["  if (" ++ String.intercalate " || " checks ++ ") return false;"]
-  let (src, dst, pointers, viewCount) := if spec.inPlace then
-    ("plane", "plane", ["  uint8_t *restrict plane = a0->data;"], 1)
-  else ("input", "output", ["  const uint8_t *restrict input = a0->data;",
-    "  uint8_t *restrict output = a1->data;"], 2)
-  let capture := if spec.capturesWord then ["  const uint64_t context = *a" ++ toString viewCount ++ ";"] else []
-  let reload := if spec.capturesWord then ["    uint64_t arg = context;"] else []
-  let args := if spec.capturesWord then "(&value, &arg)" else "(&value)"
-  let call := if mayFault then ["    int status = " ++ target ++ args ++ ";", "    if (status != 1) return status;"]
-    else ["    if (!" ++ target ++ args ++ ") return false;"]
-  let fits := (oversizedElement spec.output).toList.map fun test => "    if (" ++ test ++ ") return false;"
-  let index := if spec.reverseInput then "(count - 1 - i)" else "i"
-  String.intercalate "\n" <|
-    ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
-    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input (src ++ " + " ++ index ++ " * " ++ a) ++ reload ++
-    call ++ fits ++ writeElement spec.output (dst ++ " + i * " ++ b) ++
-    ["  }", "  *a" ++ toString (viewCount + (if spec.capturesWord then 1 else 0)) ++
-      " = count * " ++ b ++ ";", "  return true;"]
-
 end Vive.Values.Native

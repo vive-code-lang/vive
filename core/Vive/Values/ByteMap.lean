@@ -1,7 +1,7 @@
 import Vive.Values.IR
 
 /-! A map declaration defines an ordinary checked procedure. Its scalar loop
-is the reference operation for both execution and native lowering. -/
+is compiled through the same instruction lowering as every other procedure. -/
 namespace Vive.Values
 
 def ByteLayout.parse : String → Result ByteLayout

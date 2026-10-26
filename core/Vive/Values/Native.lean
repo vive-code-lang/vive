@@ -1,13 +1,12 @@
 import Vive.Values.CLayout
 import Vive.Values.Foreign
-import Vive.Values.CByteMap
+import Vive.Values.CByteIO
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
-import Vive.Values.ElementLoop
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -396,32 +395,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
-    let stmt ← match ElementLoop.select e.proc i with
-      | none => pure stmt
-      | some loop => do
-        let t ← elemType e loop.storage
-        let cell := e.layout.typedCell t (e.place loop.storage)
-        let cursor := e.place loop.cursor
-        let limit := e.place loop.limit
-        let len := e.place loop.storage ++ ".len"
-        let ctype := e.layout.ctype t
-        let (bound, statements) := match loop.kind with
-          | .exchange item =>
-            (limit ++ " <= " ++ len, [
-              ctype ++ " saved = " ++ cell (limit ++ " - 1") ++ ";",
-              "memmove(&" ++ cell (cursor ++ " + 1") ++ ", &" ++ cell cursor ++
-                ", (" ++ limit ++ " - " ++ cursor ++ " - 1) * sizeof(" ++ ctype ++ "));",
-              cell cursor ++ " = " ++ e.place item ++ ";",
-              e.place item ++ " = saved;", cursor ++ " = " ++ limit ++ ";"])
-          | .swap next =>
-            (limit ++ " < " ++ len, [
-              ctype ++ " saved = " ++ cell cursor ++ ";",
-              "memmove(&" ++ cell cursor ++ ", &" ++ cell (cursor ++ " + 1") ++
-                ", (" ++ limit ++ " - " ++ cursor ++ ") * sizeof(" ++ ctype ++ "));",
-              cell limit ++ " = saved;", cursor ++ " = " ++ limit ++ ";",
-              e.place next ++ " = " ++ limit ++ ";"])
-        pure ("if (" ++ cursor ++ " < " ++ limit ++ " && " ++ bound ++ ") { " ++
-          String.intercalate " " (statements ++ [go loop.finish]) ++ " } " ++ stmt)
     let (text, after) ← match ins with
       | .step (.load _ source (.lit _)) _ failure =>
         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
@@ -438,28 +411,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
-  if let some spec := e.proc.decl.byteMap then
-    let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
-    return e.prototype ++ " {\n" ++ body ++ "\n}"
-  if let some gap := ElementLoop.reserveGap? e.proc then
-    let t ← elemType e gap.storage
-    let stride := "sizeof(" ++ e.layout.ctype t ++ ")"
-    return e.prototype ++ " {\n" ++ String.intercalate "\n" [
-      "  vv_slots *const storage = &" ++ e.place gap.storage ++ ";",
-      "  const uint64_t count = " ++ e.place gap.count ++ ", cut = " ++ e.place gap.cut ++ ";",
-      "  const size_t old = storage->cap;",
-      "  if (cut > old) return false;",
-      "  if (count <= old) return true;",
-      "  if (!vv_slots_reserve(storage, count, " ++ stride ++ ")) return false;",
-      "  if (cut != old) {",
-      "    const size_t width = storage->cap - old, suffix = old - (size_t)cut;",
-      "    unsigned char *data = storage->data;",
-      "    memmove(data + (cut + width) * " ++ stride ++ ", data + cut * " ++ stride ++ ", suffix * " ++ stride ++ ");",
-      "    memmove(storage->used + cut + width, storage->used + cut, suffix);",
-      "    memset(storage->used + cut, 0, width);",
-      "  }",
-      "  return true;",
-      "}"]
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc
