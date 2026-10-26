@@ -41,7 +41,7 @@ theorem reference_slot (selected : i ∈ select proc)
   | next _ edge prior =>
     apply Eq.trans _ prior
     cases edge with
-    | jump => rfl
+    | jump | windowRefused => rfl
     | op atPC raw =>
       obtain ⟨changed,known,outside⟩ := on_edge (kept_at selected atPC) _
       exact Range.reference_writes raw known i outside

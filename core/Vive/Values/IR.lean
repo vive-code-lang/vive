@@ -238,6 +238,13 @@ structure Program where
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
   deriving Repr, Inhabited
+/-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
+structure CallWindow where
+  position : Nat
+  start : Arg
+  count : Arg
+  deriving Repr, Inhabited
+
 inductive Bin where | add | sub | mul | xor | shl | shr | band | order | ashr (width : WordWidth)
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
@@ -290,7 +297,7 @@ inductive Op where
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
   | hash (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
-  | call (name : String) (types : List Ty) (args : List Nat)
+  | call (name : String) (types : List Ty) (args : List Nat) (windows : List CallWindow := [])
   deriving Repr, Inhabited
 
 /-- Only these operations require the source to name both continuations. -/

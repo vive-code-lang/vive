@@ -1,0 +1,56 @@
+--- stripe.vive
++++ overlap.vive
+@@ -5,7 +5,7 @@
+ # The host applies an admitted immutable packet to the same dimensions.
+ proc qtrle_rgb24_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word paint:word out?:word ok = out err =
+   locals n:word stop:word field:word start:word lines:word pos:word row:word col:word at:word byte:word run:word source:word copies:word step:word
+-  locals remaining:word end:word limit:word rowbytes:word row_at:word pixels:word changed:word area:word color:word two:word first:word second:word third:word
++  locals remaining:word end:word limit:word rowbytes:word row_at:word pixels:word changed:word area:word color:word wide:word prefix:word
+   le 1 width else bad
+   le width 0x7fffffff else bad
+   le 1 height else bad
+@@ -138,31 +138,19 @@
+   eq copies 0 -> advance literal_byte
+ repeat_color:
+   bytes.read color src source u24le else bad
+-  lt copies 8 -> repeat_pixel prepare_eight
+-prepare_eight:
+-  # Two RGB copies occupy the low 48 bits. Eight pixels fill three words
+-  # beginning with R, B, then G.
+-  shl two color 24
+-  add two two color
+-  shl first two 48
+-  add first first two
+-  shr second two 16
+-  shl third two 32
+-  add second second third
+-  shr third two 8
+-  shl two two 40
+-  add third third two
+-repeat_eight:
+-  bytes.write dst at u64le first else bad
+-  add at at 8
+-  bytes.write dst at u64le second else bad
+-  add at at 8
+-  bytes.write dst at u64le third else bad
+-  add at at 8
+-  sub copies copies 8
+-  le 8 copies -> repeat_eight repeat_tail
+-repeat_tail:
+-  eq copies 0 -> advance repeat_pixel
++  lt copies 3 -> repeat_pixel prepare_pair
++prepare_pair:
++  # Repeating ABC twice plus AB forms an eight-byte word. A third pixel
++  # remains for the overlapping final two bytes at each six-byte step.
++  shl wide color 24
++  add wide wide color
++  shl prefix color 48
++  add wide wide prefix
++repeat_pair:
++  bytes.write dst at u64le wide else bad
++  add at at 6
++  sub copies copies 2
++  le 3 copies -> repeat_pair repeat_pixel
+ repeat_pixel:
+   bytes.write dst at u24le color else bad
+   add at at 3

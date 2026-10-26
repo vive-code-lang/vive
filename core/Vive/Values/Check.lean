@@ -245,6 +245,18 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
   exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
 
+/-- A projected actual still occupies its original slot for call compatibility;
+    its scalar bounds are read before any actual is transferred. -/
+private def callActual (d : Proc) (token : String) (position : Nat) : Result (Nat × Option CallWindow) := do
+  if !token.contains '[' then return (← slotIndex d token, none)
+  let malformed : Result (Nat × Option CallWindow) := throw s!"expected view[offset,count], got '{token}'"
+  let [base, range] := token.splitOn "[" | malformed
+  if !range.endsWith "]" then return ← malformed
+  let [start, count] := (range.dropRight 1).splitOn "," | malformed
+  let i ← slotIndex d base
+  unless (slotAt d i).ty.isByteView do throw s!"'{base}' is not a byte view"
+  return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
+
 private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec
@@ -261,9 +273,10 @@ private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List S
     validTy p d.params t
     if callee.keyParams.contains param then requireKey p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
-  let indices ← names.mapM (slotIndex d)
+  let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
+  let indices := actuals.map Prod.fst
   checkCallArgs d indices (callArguments indices callee.args bindings)
-  return .call name types indices
+  return .call name types indices (actuals.filterMap Prod.snd)
 
 private def wordBin : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
@@ -512,7 +525,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
   | .compareKeys dst a b => unchanged do fresh dst; need a; need b; pure (mark s dst true)
-  | .call name _ args => do
+  | .call name _ args windows => do
+    for w in windows do word w.start; word w.count
     let callee ← findProc p name
     let mut yes := s
     let mut no := s
@@ -558,6 +572,12 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     | .jump dst => work := (dst, s) :: work
     | .step op yes no =>
       let (onYes, onNo) ← atSource loc (effect p d s op)
+      -- A failed window preflight hasn't transferred any arguments. The shared
+      -- refusal edge must admit both that state and the callee's declared exit.
+      let onNo ← match op with
+        | .call _ _ _ (_ :: _) => atSource loc ((joinLive d s onNo).mapError
+            (fun e => "window preflight and call refusal: " ++ e))
+        | _ => pure onNo
       work := (yes, onYes) :: work
       if op.canTakeFailure then
         -- Report an illegal propagated exit at its operation, not another site's shared return.

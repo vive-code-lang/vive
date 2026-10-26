@@ -1,0 +1,431 @@
+{
+  "variants": [
+    "stock",
+    "baseline",
+    "cached",
+    "packed"
+  ],
+  "packed_run_boundary_cases_per_checked_variant": {
+    "baseline": 180,
+    "cached": 180,
+    "packed": 180
+  },
+  "frames_against_independent_source_pixels": 992,
+  "rgb_bytes_compared": 364262400,
+  "traces": [
+    {
+      "profile": "literal-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        43567,
+        43567,
+        43567
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 1643438623615958060,
+      "pixels_per_cycle": {
+        "literal": 57600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        907,
+        907,
+        907,
+        907
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 15036584866594145536,
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 57600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        43567,
+        39,
+        39,
+        102,
+        39,
+        39,
+        102
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 518400,
+      "qualification_sum": 2604693282966849792,
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 86256
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 10165707985606772224,
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 57600
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        43567,
+        63,
+        7,
+        63,
+        51,
+        43408,
+        7,
+        63,
+        51,
+        7,
+        43285,
+        63,
+        51
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 1123200,
+      "qualification_sum": 4397314148023735168,
+      "pixels_per_cycle": {
+        "literal": 42969,
+        "repeated": 399,
+        "preserved": 143832
+      }
+    },
+    {
+      "profile": "literal-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        694087,
+        694087,
+        694087
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15865015257917393452,
+      "pixels_per_cycle": {
+        "literal": 921600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        9367,
+        9367,
+        9367,
+        9367
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15036584866594145536,
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 921600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        694087,
+        45,
+        45,
+        108,
+        45,
+        45,
+        108
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 8294400,
+      "qualification_sum": 15858530019221945856,
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 1382256
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 5940540546198656000,
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 921600
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        694087,
+        75,
+        7,
+        75,
+        63,
+        693922,
+        7,
+        75,
+        63,
+        7,
+        693799,
+        75,
+        63
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 17971200,
+      "qualification_sum": 6831099676547461376,
+      "pixels_per_cycle": {
+        "literal": 690969,
+        "repeated": 399,
+        "preserved": 2303832
+      }
+    }
+  ],
+  "registered_decoder": {
+    "baseline": {
+      "direct_cases": 123,
+      "asan_ubsan_packets": 4096,
+      "refusing_planner_verified": true,
+      "official_rgb24_pixels": {
+        "sample": "qtrle/aletrek-rle.mov",
+        "matched_bytes": 1958400
+      },
+      "fate": {
+        "vsynth1-qtrle": {
+          "receipt": "vsynth1-qtrle:0::",
+          "codec_name": "qtrle",
+          "width": 352,
+          "height": 288,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "50"
+        },
+        "qtrle-24bit": {
+          "receipt": "qtrle-24bit:0::",
+          "codec_name": "qtrle",
+          "width": 160,
+          "height": 120,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "34"
+        }
+      },
+      "signed_strides": [
+        false,
+        true
+      ],
+      "checked_published_partial_after_malformed": false
+    },
+    "cached": {
+      "direct_cases": 123,
+      "asan_ubsan_packets": 4096,
+      "refusing_planner_verified": true,
+      "official_rgb24_pixels": {
+        "sample": "qtrle/aletrek-rle.mov",
+        "matched_bytes": 1958400
+      },
+      "fate": {
+        "vsynth1-qtrle": {
+          "receipt": "vsynth1-qtrle:0::",
+          "codec_name": "qtrle",
+          "width": 352,
+          "height": 288,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "50"
+        },
+        "qtrle-24bit": {
+          "receipt": "qtrle-24bit:0::",
+          "codec_name": "qtrle",
+          "width": 160,
+          "height": 120,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "34"
+        }
+      },
+      "signed_strides": [
+        false,
+        true
+      ],
+      "checked_published_partial_after_malformed": false
+    },
+    "packed": {
+      "direct_cases": 123,
+      "asan_ubsan_packets": 4096,
+      "refusing_planner_verified": true,
+      "official_rgb24_pixels": {
+        "sample": "qtrle/aletrek-rle.mov",
+        "matched_bytes": 1958400
+      },
+      "fate": {
+        "vsynth1-qtrle": {
+          "receipt": "vsynth1-qtrle:0::",
+          "codec_name": "qtrle",
+          "width": 352,
+          "height": 288,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "50"
+        },
+        "qtrle-24bit": {
+          "receipt": "qtrle-24bit:0::",
+          "codec_name": "qtrle",
+          "width": 160,
+          "height": 120,
+          "pix_fmt": "rgb24",
+          "nb_read_frames": "34"
+        }
+      },
+      "signed_strides": [
+        false,
+        true
+      ],
+      "checked_published_partial_after_malformed": false
+    }
+  },
+  "upstream_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "host": "Apple M5 Max, Darwin arm64",
+  "core_compiler": "dee9f233215f6cc3dc9108aa9e685c7271cca4aa",
+  "baseline_source": "e0ef85cc40af98180965efd6a411c82dcdf320e7"
+}

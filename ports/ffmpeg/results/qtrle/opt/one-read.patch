@@ -1,0 +1,29 @@
+--- baseline.vive
++++ cached.vive
+@@ -114,13 +114,23 @@
+   mul at col 3
+   add at at row_at
+   set copies run
+-pixel:
++  eq step 0 -> repeat_color literal_pixel
++literal_pixel:
+   bytes.read color src source u24be else bad
+   bytes.write dst at u24be color else bad
+-  add source source step
++  add source source 3
+   add at at 3
+   sub copies copies 1
+-  eq copies 0 -> advance pixel
++  eq copies 0 -> advance literal_pixel
++repeat_color:
++  # A repeated run carries one RGB triple for every destination pixel.
++  bytes.read color src source u24be else bad
++  jump repeat_pixel
++repeat_pixel:
++  bytes.write dst at u24be color else bad
++  add at at 3
++  sub copies copies 1
++  eq copies 0 -> advance repeat_pixel
+ advance:
+   add col col run
+   jump command

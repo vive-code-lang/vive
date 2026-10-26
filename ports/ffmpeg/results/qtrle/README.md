@@ -2,7 +2,9 @@
 
 The checked decoder and stock FFmpeg 8.1.1 produced identical RGB pixels on two genuine inter-frame MOVs and the official 24-bit sample, `aletrek-rle.mov`. Both public FATE targets passed on stock and hybrid. With an earlier valid output held, the checked decoder rejected a truncated delta before writing pixels; the next duplicate reused the last valid backing and the next valid delta used its contents. Stock published a partially changed image for the same malformed input. [Registration, buffer ownership and reproduction](../../upstream/qtrle.md) · [Functional evidence](functional.json)
 
-## Registered decoder timing
+The current implementation fills eight repeated RGB pixels with three packed stores. On repeat-only keys, its registered decoder took 0.33–0.58× stock time on Apple M5 Max and 0.59–0.79× on Xeon. Literal and mixed traces also improved over the original Vive loops on both hosts. Released sparse deltas at 640×360 took 1.028× the original time on M5. [Selected implementation, paired raw observations and two rejected alternatives](opt/)
+
+## Original registered decoder timing
 
 Values are median microseconds per `avcodec_send_packet`/`avcodec_receive_frame` call pair, stock then Vive. Each ratio is the median of twelve paired Vive/stock times. “Held” means a caller kept the previous output alive through the next decode. “Released” means it dropped the output immediately. [Elapsed nanoseconds and execution order for all 480 observations](timing.json)
 

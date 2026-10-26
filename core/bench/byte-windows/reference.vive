@@ -1,0 +1,175 @@
+import storage
+
+private proc paint in row:mutbytes mode:word out?:word ok = out err =
+  locals token:owner width:word
+  owner.new token 1 else failed
+  bytes.len width row
+  bytes.write row 0 u16le 0x3412 else release
+  eq mode 2 -> fatal ordinary
+fatal:
+  fault
+ordinary:
+  eq mode 1 -> release done
+done:
+  drop token
+  set out width
+  return ok
+release:
+  drop token
+failed:
+  return err
+end
+
+private proc middle in row:mutbytes mode:word out?:word ok = out err =
+  locals width:word inner:word
+  call paint row[1,2] mode inner else refused
+  bytes.store row 0 161 else failed
+  bytes.len width row
+  add out inner width
+  return ok
+refused:
+  bytes.store row 0 177 else failed
+failed:
+  return err
+end
+
+proc nested in full:mutbytes pos:word n:word mode:word out?:word ok = out err =
+  locals inner:word width:word
+  call middle full[pos,n] mode inner else refused
+  bytes.store full 0 201 else failed
+  bytes.len width full
+  add out inner width
+  return ok
+refused:
+  bytes.store full 0 203 else failed
+failed:
+  return err
+end
+
+private proc count_view in field:bytes out?:word ok = out err =
+  locals token:owner
+  owner.new token 1 else failed
+  drop token
+  bytes.len out field
+  return ok
+failed:
+  return err
+end
+
+proc extent in src:bytes pos:word n:word out?:word ok = out err =
+  call count_view src[pos,n] out else failed
+  return ok
+failed:
+  return err
+end
+
+private proc preserve in item:owner header:bytes data:mutbytes out?:word ok = out err =
+  locals token:owner width:word
+  owner.new token 1 else failed
+  bytes.len width header
+  bytes.store data 0 width else release
+  drop token
+  set out 17
+  return ok
+release:
+  drop token
+failed:
+  return err
+end
+
+proc preflight in src:bytes dst:mutbytes pos:word n:word out?:word ok = out err =
+  locals item:owner called:word retained:word
+  owner.from item 91 else missing
+  call preserve item src[1,1] dst[pos,n] called else refused
+  drop item
+  set out called
+  return ok
+refused:
+  owner.load retained item 0 else cleanup
+  drop item
+  set out retained
+  return ok
+cleanup:
+  drop item
+missing:
+  return err
+end
+
+private proc read_pair in at:word a:bytes b:bytes out?:word ok = out err =
+  locals x:word y:word
+  set at 0
+  bytes.load x a at else failed
+  bytes.load y b at else failed
+  add out x y
+  return ok
+failed:
+  return err
+end
+
+proc shared in src:mutbytes pos:word out?:word ok = out err =
+  locals sum:word
+  call read_pair pos src[pos,2] src[2,1] sum else failed
+  bytes.store src pos sum else failed
+  set out sum
+  return ok
+failed:
+  return err
+end
+
+private proc tail_size in field:bytes extra:word out?:word ok = out err =
+  locals endpos:word
+  bytes.len endpos field
+  add endpos endpos extra
+  call count_view field[endpos,0] out else failed
+  return ok
+failed:
+  return err
+end
+
+proc nested_empty in src:bytes pos:word n:word extra:word out?:word ok = out err =
+  call tail_size src[pos,n] extra out else failed
+  return ok
+failed:
+  return err
+end
+
+proc mixed in src:mutbytes pos:word out?:word ok = out err =
+  locals first:word second:word width:word
+  call read_pair pos src[pos,1] src first else failed
+  set pos 2
+  call read_pair pos src src[pos,1] second else failed
+  bytes.len width src
+  add first first second
+  add first first width
+  bytes.store src pos first else failed
+  set out first
+  return ok
+failed:
+  return err
+end
+
+private proc check_edge in field:mutbytes out?:word ok = out err =
+  locals value:word
+  bytes.store field 0 111 else failed
+  bytes.read value field 0 u16le -> unexpected no_read
+no_read:
+  bytes.write field 0 u16le 0xbadc -> unexpected no_write
+no_write:
+  bytes.load value field 1 -> unexpected no_byte
+no_byte:
+  bytes.store field 1 123 -> unexpected done
+done:
+  set out 9
+  return ok
+unexpected:
+  fault
+failed:
+  return err
+end
+
+proc logical_edge in full:mutbytes pos:word n:word out?:word ok = out err =
+  call check_edge full[pos,n] out else failed
+  return ok
+failed:
+  return err
+end

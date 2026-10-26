@@ -19,7 +19,7 @@ private partial def instances (p : Checked) (at_ : Instance) (seen : List Instan
   let proc ← procedure p at_.name
   let bindings := proc.decl.params.zip at_.types
   (← proc.reachable).foldlM (fun found (ins, _) => do
-    if let .step (.call name types _) _ _ := ins then
+    if let .step (.call name types _ _) _ _ := ins then
       instances p ⟨name, types.map (·.subst bindings)⟩ found
     else pure found) (seen ++ [at_])
 
@@ -66,10 +66,15 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
       | .step op yes no => do
         let targets := ["->", blockName yes, blockName no]
         match op with
-        | .call name types args =>
+        | .call name types args windows =>
           let target := Instance.mk name (types.map (·.subst bindings))
           unless all.contains target do throw s!"missing procedure instance '{name}'"
-          pure ([(["call", instanceName target] ++ args.map slot) ++ targets], none)
+          let bound := fun (a : Arg) => match a with | .reg i => slot i | .lit v => toString v
+          let actuals := args.zipIdx.map fun (i, position) =>
+            match windows.find? (·.position == position) with
+            | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
+            | none => slot i
+          pure ([(["call", instanceName target] ++ actuals) ++ targets], none)
         | .hash dst key =>
           let t := (d.slots[key]!.ty).subst bindings
           if dst == key then
