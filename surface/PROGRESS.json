@@ -279,16 +279,15 @@
       "surface/tests/edit_integration.py",
       "Surface experiment documentation"
     ],
-    "step": "Checked function-body edits verified; publish code/tests together, then separate measured evidence",
+    "step": "Editor implementation committed; record separate format replay and native evidence",
     "verified_this_checkpoint": [
       "22 source/editor unit groups",
       "64 before/after edit strategy cases, Core reference and native O0/O2",
       "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
     ],
     "remaining": [
-      "Publish focused editor implementation/tests/documentation",
-      "Publish separate format replay and retained evidence",
-      "Coordinate first bounded resource lowering with Core design owner"
+      "Publish editor and evidence commits",
+      "Begin first concrete resource/lowering fixture with Core design owner"
     ],
     "resume_commands": [
       "git status --short",
@@ -434,6 +433,14 @@
     "native_strategy_cases": 64,
     "core_admission": "separate runner; not performed by editor",
     "source_revision": "Git blob bytes; compiler/dependency context not bound",
-    "concurrency": "advisory lock among this checkout\u2019s editor instances"
+    "concurrency": "advisory lock among this checkout\u2019s editor instances",
+    "implementation_commit": "d0bc24ca1997da4ac5adab5bc555489de76e59d0",
+    "native_evidence": "docs/spec/results/surface-edits.json",
+    "format_evidence": "docs/spec/results/surface-edit-cost.json",
+    "format_median_named_text_ratio": {
+      "o200k_base": 0.9337595907928389,
+      "cl100k_base": 0.9335602363216029
+    },
+    "whole_agent_cost": "unmeasured"
   }
 }
