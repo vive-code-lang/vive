@@ -1,5 +1,7 @@
 # Ordered collection checks
 
+[Release timings and allocation counts](RESULTS.md)
+
 Run from `core/` after building the Core tools.
 
 ```sh
