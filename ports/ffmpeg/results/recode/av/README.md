@@ -2,6 +2,8 @@
 
 Vive selects the first video and audio streams of a Matroska input. It re-encodes the video to MPEG-4 Part 2 and copies mono 48 kHz PCM16 packets. Both streams drain to their own EOF. The decoder and encoder run on separate workers. When the consumer takes an audio packet, `PendingAudio` holds the packet together with the only writer that may consume it. The native adapter validates that writer and transfers the FFmpeg packet reference. The MPEG-4 codecs and Matroska container remain in FFmpeg. [Command and examples](../../../recode/av/README.md) · [Checked and native source costs](authoring/README.md)
 
+Both timed releases used Core `07ba336`. They re-encoded limited-range video without a horizontal flip or range conversion and copied the audio packets. In the separate horizontal-flip study, the compiler emitted the C loop that traversed each row and called the checked scalar mapper. Both studies predate the ordinary checked-loop lowering introduced in `fc13a806`. [Horizontal-flip results](../hflip/README.md)
+
 ## Release with matching container duration
 
 The `00f9b02` release copies the duration hints for the container and the two selected tracks into output-owned metadata before those input borrows end. FFmpeg can write the same early duration to stdout and the same final duration to a seekable file as the stock command. Both hosts checked a longer unselected track, a positive global override, invalid and zero global hints, and an untagged pipe. Neither program invented a duration for the untagged stream. The four profiles on each host produced the same 44 generated Vive C units as the initial two-stream release. [Physical header and media tests](00f9b02/macos/functional.md)
@@ -9,7 +11,7 @@ The `00f9b02` release copies the duration hints for the container and the two se
 | Full command, `00f9b02` | Apple M5 Max, Vive/stock wall [95% CI] | Xeon 8573C, two physical cores, Vive/stock wall [IQR] |
 |---|---:|---:|
 | 48×32, 9 pictures | 1.026 [0.959, 1.113] | 0.876 [0.842, 0.888] |
-| 320×192, 96 pictures | 1.055 [1.029, 1.086] | 0.983 [0.872, 1.002] |
+| 320×192, 96 pictures | 1.055 [1.029, 1.086] | 0.983 [0.872, 1.001] |
 | 640×360, 72 pictures | 1.029 [0.996, 1.051] | 1.013 [0.998, 1.032] |
 
 Each cell is the median of 24 matched pairs. A ratio above one means Vive took more time. Stock and Vive had the same physical duration field and file length in the separate pre-timing captures on each host. Each host also matched all 258 pre-mux packet tuples, 177 decoded pictures and 322,008 PCM samples. The 144 timed processes per host used the same commands and wrote stdout to the null device. Measurements include startup, demuxing, decoding, copying audio, encoding, muxing and exit. The separate runs on the earlier build cannot isolate the cost of the duration change. [Mac raw timings](00f9b02/macos/benchmark.md) · [Linux raw timings](00f9b02/linux/README.md)

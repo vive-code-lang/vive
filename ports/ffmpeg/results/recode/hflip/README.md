@@ -2,6 +2,8 @@
 
 Vive decoded MPEG-4 B pictures from Matroska, reversed each visible Y, U and V row, then encoded a new MPEG-4 stream. Vive owns packet selection, the two codec loops, frame transfer, refusal, draining and trailer handling. FFmpeg supplies the MPEG-4 codecs, container and native frame allocation. The measured release was `9e5bd7eff6890479ecba83b62c3e1c100e28e1a7`, built with `--parallel-recode`. [Command and implementation](../../../recode/README.md#horizontal-flip)
 
+The native picture adapter walked the planes and rows. Inside each row, Core `07ba3363` checked the reverse-map declaration, its reference procedure and the identity mapper. The native emitter used `CByteMap.byteMapBody` to generate the whole C element traversal that called the compiled mapper. The wall times below include that path. Core `fc13a806` later switched to emitting the checked reference procedure. [Measured row](https://github.com/vive-code-lang/vive/blob/9e5bd7eff6890479ecba83b62c3e1c100e28e1a7/ports/ffmpeg/hflip.vive) · [Historical native dispatch](https://github.com/vive-code-lang/vive/blob/07ba3363cd5da14675a82a273c0977d19c17fa09/core/Vive/Values/Native.lean#L383-L387) · [Compiler change](https://github.com/vive-code-lang/vive/commit/fc13a806f2e139e56b1dc24483f4a70fee47eedb)
+
 | Input | Pictures | M5 Max Vive/stock wall [95% CI] | Xeon 8573C, two physical cores, Vive/stock wall [IQR] |
 |---|---:|---:|---:|
 | 48×32 | 9 | 1.024 [0.945, 1.135] | 0.818 [0.802, 0.831] |

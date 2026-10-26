@@ -4,7 +4,9 @@ Implementation correction: historical `map` results here used a compiler-generat
 
 Two checked source formulations run with the published compiler. The first passes exact-length windows to scalar loops and expresses the last legal RGB offset explicitly. It matches the independent C control on all six Apple M5 Max row shapes (0.966–1.056× C time). The second packs four RGB pixels at once. It is faster than C for those three M5 RGB shapes. On an Intel Xeon 8573C the bounded loop takes 1.03–1.52× C for RGB and 1.51–2.44× for planar bytes. [Bounded source](bounded.vive) · [Four-pixel source](packed4.vive) · [Independent C](../../../../authoring/hflip/first.c)
 
-The alternative compiler maps a checked source window in reverse order while writing the destination forward. For RGB on M5 it takes 0.21–0.40× independent C. On Xeon it takes 0.41–0.60× C. That row improvement carries through the two long RGB24 QTRLE commands on M5, at 0.853× and 0.850× the bounded source. The one-frame input and both planar MPEG-4 commands show no clear corresponding improvement over bounded source.
+In the **Reverse map** arm, Core checked the map’s expanded reference procedure and compiled its word-identity mapper. The C traversal called that compiled mapper for each element. The published, bounded and packed-four Vive arms ran their hand-written loops. [Reference procedure](https://github.com/vive-code-lang/vive/blob/31769c3efd6e0a78b51ccdb002dc48a0abd6c404/core/Vive/Values/ByteMap.lean) · [Native emitter](https://github.com/vive-code-lang/vive/blob/31769c3efd6e0a78b51ccdb002dc48a0abd6c404/core/Vive/Values/CByteMap.lean)
+
+The reverse-map arm reads its source backwards and writes its destination forwards. For RGB on M5 it takes 0.21–0.40× independent C. On Xeon it takes 0.41–0.60× C. That row improvement carries through the two long RGB24 QTRLE commands on M5, at 0.853× and 0.850× the bounded source. The one-frame input and both planar MPEG-4 commands show no clear corresponding improvement over bounded source.
 
 ## Direct rows
 
