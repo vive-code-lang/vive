@@ -6,10 +6,10 @@ private def cell (ptr : String) (layout : ByteLayout) (lane : Nat) : String :=
   if layout.bytes == 1 then ptr ++ "[i]"
   else ptr ++ "[i * " ++ toString layout.bytes ++ " + " ++ toString lane ++ "]"
 
-/-- Fixed-size memcpy permits an unaligned native load or store. Targets with
-    the opposite or an unspecified byte order use explicit byte assembly. -/
+/-- Fixed-size memcpy permits an unaligned native load or store. Three-byte
+    integers have no matching C type; assemble exactly their three bytes. -/
 private def nativeOrder (layout : ByteLayout) (native portable : List String) : List String :=
-  if layout.bytes == 1 then portable else
+  if layout.bytes == 1 || layout.bytes == 3 then portable else
     let order := if layout.bigEndian then "__ORDER_BIG_ENDIAN__" else "__ORDER_LITTLE_ENDIAN__"
     ["#if defined(__BYTE_ORDER__) && defined(" ++ order ++ ") && __BYTE_ORDER__ == " ++ order] ++
       native ++ ["#else"] ++ portable ++ ["#endif"]
@@ -53,7 +53,7 @@ def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
   let call := if mayFault then ["    int status = " ++ target ++ args ++ ";", "    if (status != 1) return status;"]
     else ["    if (!" ++ target ++ args ++ ") return false;"]
   let fits := if spec.output.bytes == 8 then [] else
-    ["    if (value > UINT" ++ toString (spec.output.bytes * 8) ++ "_MAX) return false;"]
+    [s!"    if (value > UINT64_C({2 ^ (spec.output.bytes * 8) - 1})) return false;"]
   String.intercalate "\n" <|
     ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
     ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input src ++ reload ++

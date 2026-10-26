@@ -6,6 +6,7 @@ namespace Vive.Values
 
 def ByteLayout.parse : String → Result ByteLayout
   | "u8" => .ok .u8 | "u16le" => .ok .u16le | "u16be" => .ok .u16be
+  | "u24le" => .ok .u24le | "u24be" => .ok .u24be
   | "u32le" => .ok .u32le | "u32be" => .ok .u32be
   | "u64le" => .ok .u64le | "u64be" => .ok .u64be
   | s => .error s!"unknown byte layout '{s}'"
@@ -31,14 +32,15 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
     ("plane", "plane", [slot "plane" .mutbytes true])
   else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
   let capacity := if spec.inPlace then [] else [
-    s!"bytes.len capacity {dst}", s!"shr count length {Nat.log2 spec.input.bytes}",
-    s!"shr capacity capacity {Nat.log2 spec.output.bytes}", "le count capacity else refused"]
+    s!"bytes.len capacity {dst}", s!"divmod capacity residue capacity {spec.output.bytes} else refused",
+    "le count capacity else refused"]
   -- A callee may update its word slot. Give each element its own copy.
   let invoke := if spec.capturesWord then
     ["set arg context", s!"call {spec.mapper} sample arg else refused"]
   else [s!"call {spec.mapper} sample else refused"]
   let blocks := [
-    ("", [s!"bytes.len length {src}", s!"and residue length {spec.input.bytes - 1}", "eq residue 0 else refused"] ++
+    ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
+      "eq residue 0 else refused"] ++
       capacity ++ ["set read 0", "set written 0"]),
     ("loop", ["lt read length -> element done"]),
     ("element", loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
@@ -52,8 +54,8 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
       body := body.push { location, words := line.splitOn " " }
   let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
   let names := inputs.map (·.name)
-  let locals := ["length", "residue", "read", "written", "sample", "byte"] ++
-    (if spec.inPlace then [] else ["capacity","count"]) ++ (if spec.capturesWord then ["arg"] else [])
+  let locals := ["length", "count", "residue", "read", "written", "sample", "byte"] ++
+    (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capturesWord then ["arg"] else [])
   return {
     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
     args := inputs ++ [slot "out" .word false],

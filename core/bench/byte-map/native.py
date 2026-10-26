@@ -8,7 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 MAX = (1 << 64) - 1
-LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 4, 8)
+LAYOUTS = [(f"u{8 * n}" + suffix, n, order) for n in (1, 2, 3, 4, 8)
            for suffix, order in ([("", "little")] if n == 1 else [("le", "little"), ("be", "big")])]
 MAPPER = """import storage
 private proc transform in x:word ok = err =
@@ -157,7 +157,7 @@ def main():
         subprocess.run(["lake", "env", "lean", "--run", HERE / "Compare.lean", source, expected],
                        cwd=CORE, check=True)
         units = []
-        for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary"):
+        for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary", "map_u24be_u24le"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([args.bin_dir / "nativeC", "export", source, name, "vive_" + name],

@@ -9,7 +9,9 @@ end
 map invert_samples u8 u16le invert
 ```
 
-`invert_samples` is an ordinary public procedure with `src:bytes`, `dst:mutbytes`, and a vacant word result. It reads each unsigned source element, calls `invert`, and writes the transformed value in the destination layout. All seven layouts are available in either position: `u8`, `u16le`, `u16be`, `u32le`, `u32be`, `u64le` and `u64be`.
+`invert_samples` is an ordinary public procedure with `src:bytes`, `dst:mutbytes`, and a vacant word result. It reads each unsigned source element, calls `invert`, and writes the transformed value in the destination layout. Use `u8` or a 16-, 24-, 32- or 64-bit width with an `le` or `be` suffix. `u24be` and `u24le` access exactly three bytes even when an element ends at the end of a page.
+
+`map scale inplace u16le multiply with word` gives `scale` one exclusive `plane:mutbytes`, a `context:word` and a vacant `out?:word`. The mapper receives the sample and a fresh copy of `context` on every call. The mapper can update its local copy. `with word` also works with separate source and destination views, and an in-place map may use a one-argument mapper.
 
 An incomplete source element or insufficient destination space refuses before any write. A mapper refusal, fault or out-of-range destination value leaves the current element untouched and retains the successfully written prefix. A successful call returns the number of destination bytes written. Both byte views remain with the caller on either normal exit. The C ABI checks mutable aliasing when the program enters the host boundary.
 

@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <string.h>
 
+bool vive_map_u24be_u24le(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+
 bool vive_exercise(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_partial_table(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
 bool vive_exercise_inplace(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
@@ -32,6 +34,13 @@ static const struct {
 };
 
 int main(void) {
+    /* Exact-size objects put an ASan redzone immediately after each three-byte cell. */
+    const uint8_t packed[3] = {1, 2, 3};
+    uint8_t little[3] = {0};
+    uint64_t length;
+    assert(vive_map_u24be_u24le(packed, sizeof packed, little, sizeof little, &length));
+    assert(length == 3 && little[0] == 4 && little[1] == 2 && little[2] == 1);
+
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         const struct map_case *c = &cases[i];
         _Alignas(uint64_t) uint8_t input[34], output[34];
