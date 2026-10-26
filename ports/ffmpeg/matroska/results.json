@@ -1,0 +1,180 @@
+{
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS 26.7.1 arm64",
+  "clang": "Apple clang 21.0.0",
+  "builds": [
+    "ordinary",
+    "ASan and UBSan; abort on violation"
+  ],
+  "comparison": "Both builds produced identical reports. Each input was also read on stdin.",
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "cases": {
+    "audio_first_eof": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 31,
+      "payload_bytes": 14278,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1209.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 267264,
+      "pcm_bytes": 10978
+    },
+    "video_first_eof": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 419.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "offset_audio": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        2,
+        1
+      ],
+      "packets": 16,
+      "payload_bytes": 26353,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 500.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 110592,
+      "pcm_bytes": 25094
+    },
+    "global-input": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 418.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unknown-input": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unselected-input": {
+      "tracks": [
+        1,
+        2,
+        3
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1254.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unknown_cluster_blockgroup": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 2,
+      "payload_bytes": 8398,
+      "scale_ns": 2000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "negative_absolute_referenced": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 2,
+      "payload_bytes": 8398,
+      "scale_ns": 2000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 1
+    }
+  },
+  "refusals": {
+    "zero_vint": "header",
+    "short_id": "header",
+    "wrong_document_type": "header",
+    "unsupported_read_version": "header",
+    "noncanonical_id": "header",
+    "length_escapes_segment": "header",
+    "zero_timescale": "header",
+    "nan_duration": "header",
+    "negative_duration": "header",
+    "missing_audio": "selection",
+    "duplicate_track_number": "selection",
+    "wrong_video_codec": "selection",
+    "fractional_sample_rate": "selection",
+    "content_encoding": "selection",
+    "laced_xiph": "packet",
+    "laced_fixed": "packet",
+    "laced_ebml": "packet",
+    "undeclared_track": "packet",
+    "missing_timestamp": "packet",
+    "duplicate_timestamp": "packet",
+    "odd_pcm_payload": "packet",
+    "double_block": "packet",
+    "missing_block": "packet",
+    "unknown_block_extent": "packet",
+    "overrun_cluster": "packet",
+    "late_bad_cluster": "packet"
+  },
+  "refusal_stages": {
+    "header": 9,
+    "selection": 5,
+    "packet": 12
+  }
+}
