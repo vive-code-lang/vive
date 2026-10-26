@@ -3,8 +3,8 @@
   "edition": "0.1-draft.3",
   "contract_revision": 3,
   "passed": true,
-  "git_base": "24de8595d04b40fcead75c07a6a1770cdd4b2daf",
-  "reviewed_core_revision": "e175bca5e48054faf07884c15918b841f8dfd3d3",
+  "git_base": "4b6d15f4d6f65081d2564d9a69516ae6bca4f68b",
+  "reviewed_core_revision": "73121b07bbf2f9758f909da1c0c7fe2ca1d6281c",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -37,7 +37,9 @@
     "core/spec/examples/nominal-phases.vive",
     "core/spec/examples/nominal-phases-mismatch.vive",
     "core/bench/storage-growth/grow.vive",
-    "core/bench/byte-windows/native.vive"
+    "core/bench/byte-windows/native.vive",
+    "core/bench/ordered/resident_key.vive",
+    "core/bench/optimizer/call-bounds/weave.vive"
   ],
   "fixtures": [
     {
@@ -231,6 +233,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "resident-key-read-grants",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "call-bounds-weave",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -287,6 +301,8 @@
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
+  "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",
+  "call_bounds": "3335 native calls and 200 interpreter calls match the independent model; the foreign symbol is callable when the specialized worker is absent",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
   "immutable_word_fallback": "5132 native calls and 272 interpreter calls match the partial-write model",
