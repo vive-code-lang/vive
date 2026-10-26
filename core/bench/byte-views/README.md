@@ -21,3 +21,7 @@ The C caller must supply live objects with at least the stated length and an ali
 From `core/`, run `python3 bench/byte-views/check.py` for the reference tests, source capability rejections, and native host ABI checks. Pass `--sanitize` to enable ASan/UBSan for the native tests. The reference tests also cover `shl`: as with `shr`, the word shift count is masked to the low six bits.
 
 Run `python3 bench/byte-views/packed-write.py --sanitize` from `core/` to compare exact-width stores against Python byte encoding, the Lean interpreter and both native and portable C byte-order paths.
+
+The host overlap check compares the second range’s last-byte offset with the combined width of the two ranges. An empty range has no overlap. If the combined width overflows, any two valid ranges of those lengths overlap. The Lean proof covers the full result and argument checks, including a pair visited before its second argument’s extent is checked. The C fixture compares high addresses, extreme sizes, adjacency, and ordinary random inputs with a 128-bit arithmetic oracle. [Admission proof](../../Vive/Values/ByteRanges.lean) · [Oracle](ranges.c)
+
+From `core/`, run `cc -O3 -std=c11 -Iruntime bench/byte-views/ranges.c -o /tmp/vive-range-oracle && /tmp/vive-range-oracle`.

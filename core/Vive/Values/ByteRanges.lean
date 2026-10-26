@@ -93,6 +93,80 @@ theorem no_overlap_iff (a b : View) :
           UInt64.toNat_sub_of_le _ _ back]
     omega
 
+/-- Inclusive final addresses avoid selecting a subtraction direction for each pair. -/
+def overlapLast (a b : View) : Bool :=
+  if a.size = 0 ∨ b.size = 0 then false
+  else decide (a.base ≤ b.base + (b.size - 1) ∧ b.base ≤ a.base + (a.size - 1))
+
+private theorem last_toNat (v : View) (fits : valid v = true) (nonempty : v.size ≠ 0) :
+    (v.base + (v.size - 1)).toNat = v.base.toNat + v.size.toNat - 1 := by
+  have positive : v.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using nonempty
+  have one : 1 ≤ v.size := UInt64.le_iff_toNat_le.mpr (by simp; omega)
+  have bound := ((valid_iff v).mp fits).resolve_left nonempty
+  have small : v.base.toNat + (v.size.toNat - 1) < 2^64 := by
+    simp [UInt64.size] at bound
+    omega
+  rw [UInt64.toNat_add, UInt64.toNat_sub_of_le _ _ one]
+  simp only [UInt64.toNat_one, Nat.mod_eq_of_lt small]
+  omega
+
+theorem overlapLast_eq (va : valid a = true) (vb : valid b = true) :
+    overlapLast a b = overlap a b := by
+  by_cases ha : a.size = 0
+  · simp [overlapLast, overlap, ha]
+  by_cases hb : b.size = 0
+  · simp [overlapLast, overlap, hb]
+  have na : a.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using ha
+  have nb : b.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hb
+  have equivalent : overlapLast a b = false ↔ overlap a b = false := by
+    rw [no_overlap_iff]
+    simp [overlapLast, ha, hb, UInt64.le_iff_toNat_le, last_toNat a va ha, last_toNat b vb hb,
+      View.loan, Span.disjoint]
+    omega
+  cases l : overlapLast a b <;> cases r : overlap a b <;> simp_all
+
+/-- The last byte of the second range falls within one unsigned interval starting
+    at the first base. If the interval's width overflows, any two valid ranges intersect. -/
+def overlapOffset (a b : View) : Bool :=
+  if a.size = 0 ∨ b.size = 0 then false else
+    let tail := b.size - 1
+    let width := a.size + tail
+    decide (width < a.size ∨ b.base + tail - a.base < width)
+
+private theorem mod_once {n u : Nat} (h : n < u + u) :
+    n % u = if n < u then n else n - u := by
+  split
+  · exact Nat.mod_eq_of_lt ‹_›
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+theorem overlapOffset_eq (va : valid a = true) (vb : valid b = true) :
+    overlapOffset a b = overlap a b := by
+  rw [← overlapLast_eq va vb]
+  by_cases ha : a.size = 0
+  · simp [overlapOffset, overlapLast, ha]
+  by_cases hb : b.size = 0
+  · simp [overlapOffset, overlapLast, hb]
+  have na : a.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using ha
+  have nb : b.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hb
+  have one : 1 ≤ b.size := UInt64.le_iff_toNat_le.mpr (by simp; omega)
+  have tail : (b.size - 1).toNat = b.size.toNat - 1 := by
+    rw [UInt64.toNat_sub_of_le _ _ one]; rfl
+  have aw := a.size.toNat_lt
+  have ab := a.base.toNat_lt
+  have bw := b.size.toNat_lt
+  have boundsA := ((valid_iff a).mp va).resolve_left ha
+  have boundsB := ((valid_iff b).mp vb).resolve_left hb
+  simp only [UInt64.size] at aw ab bw boundsA boundsB
+  have width := @mod_once (a.size.toNat + (b.size.toNat - 1)) (2^64) (by omega)
+  have dist := @mod_once (2^64 - a.base.toNat + (b.base.toNat + b.size.toNat - 1)) (2^64) (by omega)
+  simp only [overlapOffset, overlapLast, ha, hb, or_self, ite_false]
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq]
+  rw [UInt64.lt_iff_toNat_lt, UInt64.lt_iff_toNat_lt, UInt64.toNat_sub,
+      last_toNat b vb hb, UInt64.toNat_add, tail, UInt64.le_iff_toNat_le,
+      UInt64.le_iff_toNat_le, last_toNat a va ha, last_toNat b vb hb, width, dist]
+  split <;> split <;> omega
+
 def compatible (a b : View) : Bool :=
   (a.mode == .read && b.mode == .read) || !overlap a b
 
@@ -173,15 +247,49 @@ theorem export_guards_iff (view : α → View) (args : List α) (out : UInt64) :
   simp only [valid_iff, withResult, writerPair, List.forall_mem_cons, List.forall_mem_map,
              List.pairwise_cons, List.pairwise_map, forall_and, and_assoc]
 
+/-- Checks emitted for result/result, input/result and writer/input pairs. -/
+def ExportChecks (intersects : View → View → Bool) (view : α → View)
+    (args : List α) (outs : List UInt64) : Prop :=
+  ((∀ row ∈ guardRows (fun _ => true) outs,
+        valid (resultAt row.1) = true ∧ ∀ b ∈ row.2, intersects (resultAt row.1) (resultAt b) = false) ∧
+     ∀ row ∈ guardRows (fun a => (view a).mode == .write) args,
+        (valid (view row.1) = true ∧ ∀ out ∈ outs, intersects (view row.1) (resultAt out) = false) ∧
+        ∀ b ∈ row.2, intersects (view row.1) (view b) = false)
+
+/-- Every row validates its extent. Changing the overlap test on invalid extents
+    cannot change complete-call admission, even if a pair is visited first. -/
+private theorem exportChecks_transfer {test other : View → View → Bool}
+    (same : ∀ {a b}, valid a = true → valid b = true → test a b = other a b)
+    (ok : ExportChecks test view args outs) : ExportChecks other view args outs := by
+  unfold ExportChecks at ok ⊢
+  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
+       (fun a b => test (resultAt a) (resultAt b) = false) outs,
+      guardRows_iff (fun a => (view a).mode == .write)
+       (fun a => valid (view a) = true ∧ ∀ o ∈ outs, test (view a) (resultAt o) = false)
+       (fun a b => test (view a) (view b) = false) args] at ok
+  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
+       (fun a b => other (resultAt a) (resultAt b) = false) outs,
+      guardRows_iff (fun a => (view a).mode == .write)
+       (fun a => valid (view a) = true ∧ ∀ o ∈ outs, other (view a) (resultAt o) = false)
+       (fun a b => other (view a) (view b) = false) args]
+  simp only [forall_and] at ok ⊢
+  obtain ⟨⟨outFit, outPairs⟩, ⟨argFit, cross⟩, argPairs⟩ := ok
+  refine ⟨⟨outFit, outPairs.imp_of_mem ?_⟩, ⟨argFit, ?_⟩, argPairs.imp_of_mem ?_⟩
+  · intro a b ha hb holds active
+    rw [← same (outFit a ha) (outFit b hb)]
+    exact holds active
+  · intro a ha b hb
+    rw [← same (argFit a ha) (outFit b hb)]
+    exact cross a ha b hb
+  · intro a b ha hb holds active
+    rw [← same (argFit a ha) (argFit b hb)]
+    exact holds active
+
 /-- The multi-result wrapper checks the result rows, the view rows, and each
     result against each view. Together these admit exactly the compatible loans. -/
 theorem export_results_iff (view : α → View) (args : List α) (outs : List UInt64) :
-    ((∀ row ∈ guardRows (fun _ => true) outs,
-        valid (resultAt row.1) = true ∧ ∀ b ∈ row.2, overlap (resultAt row.1) (resultAt b) = false) ∧
-     ∀ row ∈ guardRows (fun a => (view a).mode == .write) args,
-        (valid (view row.1) = true ∧ ∀ out ∈ outs, overlap (view row.1) (resultAt out) = false) ∧
-        ∀ b ∈ row.2, overlap (view row.1) (view b) = false) ↔
-      admit (outs.map resultAt ++ args.map view) = true := by
+    ExportChecks overlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
+  unfold ExportChecks
   have pair (a b : UInt64) : overlap (resultAt a) (resultAt b) = false ↔
       (resultAt a).loan.compatible (resultAt b).loan := by
     simp [no_overlap_iff, Loan.compatible, resultAt, View.loan]
@@ -197,6 +305,13 @@ theorem export_results_iff (view : α → View) (args : List α) (outs : List UI
     exact ⟨⟨oa, va⟩, op, vp, fun o ho v hv => cross v hv o ho⟩
   · rintro ⟨⟨oa, va⟩, op, vp, cross⟩
     exact ⟨⟨oa, op⟩, ⟨va, fun v hv o ho => cross o ho v hv⟩, vp⟩
+
+/-- Unsigned offset comparisons admit the same inputs and outputs as the loan model. -/
+theorem export_offset_iff (view : α → View) (args : List α) (outs : List UInt64) :
+    ExportChecks overlapOffset view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
+  rw [← export_results_iff]
+  exact ⟨exportChecks_transfer (fun ha hb => overlapOffset_eq ha hb),
+         exportChecks_transfer (fun ha hb => (overlapOffset_eq ha hb).symm)⟩
 
 /-- Nested readers retain the parent's extent. Two such loans may coexist
     even when the original byte view was exclusive. -/

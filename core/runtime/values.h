@@ -64,11 +64,15 @@ static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t 
     return true;
 }
 
+/* Each view is validated before a call runs. For nonempty valid ranges, the
+   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
+   A width too large for uintptr_t makes overlap unavoidable. */
 static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
                                           const void *b, size_t m) {
     if (!n || !m) return false;
     uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
-    return x <= y ? y - x < n : x - y < m;
+    uintptr_t tail = m - 1, width = n + tail;
+    return width < n || y + tail - x < width;
 }
 
 static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
