@@ -1,0 +1,76 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-flac-encode encode default PCM16 mono/stereo FLAC frames with Vive [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2022,4 +2023,6 @@
+     libsmbclient
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_flac_encode"
+ 
+ EXTERNAL_LIBRARY_LIST="
+@@ -7325,4 +7328,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_flac_encode && { require libvive_flac_encode flac_encode_vive.h vive_flac_encode_frame -lvive_flac_encode;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_flac_encode_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavcodec/flacenc.c
++++ b/libavcodec/flacenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/channel_layout.h"
+@@ -120,4 +121,7 @@
+     FlacFrame frame;
+     CompressionOptions options;
++#if CONFIG_LIBVIVE_FLAC_ENCODE
++    int use_vive;
++#endif
+     AVCodecContext *avctx;
+     LPCContext lpc_ctx;
+@@ -131,4 +135,8 @@
+     int64_t next_pts;
+ } FlacEncodeContext;
++
++#if CONFIG_LIBVIVE_FLAC_ENCODE
++#include "flac_encode_adapter.h"
++#endif
+ 
+ 
+@@ -277,4 +285,7 @@
+ 
+     s->avctx = avctx;
++#if CONFIG_LIBVIVE_FLAC_ENCODE
++    s->use_vive = vive_flac_default_profile(s);
++#endif
+ 
+     switch (avctx->sample_fmt) {
+@@ -1655,4 +1666,12 @@
+ 
+     init_frame(s, frame->nb_samples);
++#if CONFIG_LIBVIVE_FLAC_ENCODE
++    if (s->use_vive) {
++        out_bytes = vive_flac_encode_packet(s, avpkt, frame);
++        if (out_bytes < 0)
++            return out_bytes;
++        goto frame_encoded;
++    }
++#endif
+ 
+     copy_samples(s, frame->data[0]);
+@@ -1680,4 +1699,7 @@
+     out_bytes = write_frame(s, avpkt);
+ 
++#if CONFIG_LIBVIVE_FLAC_ENCODE
++frame_encoded:
++#endif
+     s->frame_count++;
+     s->sample_count += frame->nb_samples;

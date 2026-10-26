@@ -1,0 +1,1786 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "fate": {
+    "stock": [
+      "fate-acodec-flac",
+      "fate-acodec-flac-exact-rice",
+      "fate-seek-acodec-flac",
+      "fate-flac-16-chmode-indep",
+      "fate-flac-16-chmode-left_side",
+      "fate-flac-16-chmode-mid_side",
+      "fate-flac-16-chmode-right_side",
+      "fate-flac-16-fixed",
+      "fate-flac-16-lpc-cholesky",
+      "fate-flac-16-lpc-levinson",
+      "fate-flac-rice-params",
+      "fate-flac-24-comp-8",
+      "fate-flac-32-wasted-bits"
+    ],
+    "vive": [
+      "fate-acodec-flac",
+      "fate-acodec-flac-exact-rice",
+      "fate-seek-acodec-flac",
+      "fate-flac-16-chmode-indep",
+      "fate-flac-16-chmode-left_side",
+      "fate-flac-16-chmode-mid_side",
+      "fate-flac-16-chmode-right_side",
+      "fate-flac-16-fixed",
+      "fate-flac-16-lpc-cholesky",
+      "fate-flac-16-lpc-levinson",
+      "fate-flac-rice-params",
+      "fate-flac-24-comp-8",
+      "fate-flac-32-wasted-bits"
+    ]
+  },
+  "flacenc_object_uses_checked_export": {
+    "stock": false,
+    "vive": true
+  },
+  "independent_decoder": "libsndfile 1.2.2 via soundfile 0.14.0",
+  "os": "Darwin 25.6.0",
+  "arch": "arm64",
+  "cpu": "Apple M5 Max",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "differential": [
+    {
+      "channels": 1,
+      "block_samples": 16,
+      "samples": 1,
+      "sample_rate": 12347,
+      "signal": "constant",
+      "pcm_bytes": 2,
+      "payload_bytes": {
+        "stock": 14,
+        "vive": 14
+      },
+      "stream_min_max_file": {
+        "stock": [
+          14,
+          14,
+          8302
+        ],
+        "vive": [
+          14,
+          14,
+          8302
+        ]
+      },
+      "packets": 1
+    },
+    {
+      "channels": 2,
+      "block_samples": 32,
+      "samples": 31,
+      "sample_rate": 44100,
+      "signal": "ramp",
+      "pcm_bytes": 124,
+      "payload_bytes": {
+        "stock": 135,
+        "vive": 22
+      },
+      "stream_min_max_file": {
+        "stock": [
+          135,
+          135,
+          8423
+        ],
+        "vive": [
+          22,
+          22,
+          8310
+        ]
+      },
+      "packets": 1
+    },
+    {
+      "channels": 2,
+      "block_samples": 16,
+      "samples": 2081,
+      "sample_rate": 48000,
+      "signal": "texture",
+      "pcm_bytes": 8324,
+      "payload_bytes": {
+        "stock": 10518,
+        "vive": 7580
+      },
+      "stream_min_max_file": {
+        "stock": [
+          16,
+          90,
+          18806
+        ],
+        "vive": [
+          16,
+          64,
+          15868
+        ]
+      },
+      "packets": 131
+    },
+    {
+      "channels": 1,
+      "block_samples": 256,
+      "samples": 2051,
+      "sample_rate": 44100,
+      "signal": "noise",
+      "pcm_bytes": 4102,
+      "payload_bytes": {
+        "stock": 4184,
+        "vive": 4192
+      },
+      "stream_min_max_file": {
+        "stock": [
+          16,
+          521,
+          12472
+        ],
+        "vive": [
+          16,
+          522,
+          12480
+        ]
+      },
+      "packets": 9
+    },
+    {
+      "channels": 2,
+      "block_samples": 256,
+      "samples": 2049,
+      "sample_rate": 44100,
+      "signal": "constant",
+      "pcm_bytes": 8196,
+      "payload_bytes": {
+        "stock": 127,
+        "vive": 135
+      },
+      "stream_min_max_file": {
+        "stock": [
+          14,
+          15,
+          8415
+        ],
+        "vive": [
+          15,
+          15,
+          8423
+        ]
+      },
+      "packets": 9
+    },
+    {
+      "channels": 1,
+      "block_samples": 4096,
+      "samples": 32768,
+      "sample_rate": 48000,
+      "signal": "ramp",
+      "pcm_bytes": 65536,
+      "payload_bytes": {
+        "stock": 32244,
+        "vive": 36174
+      },
+      "stream_min_max_file": {
+        "stock": [
+          3962,
+          4103,
+          40532
+        ],
+        "vive": [
+          4422,
+          4536,
+          44462
+        ]
+      },
+      "packets": 8
+    },
+    {
+      "channels": 2,
+      "block_samples": 4096,
+      "samples": 32768,
+      "sample_rate": 44100,
+      "signal": "texture",
+      "pcm_bytes": 131072,
+      "payload_bytes": {
+        "stock": 95047,
+        "vive": 91892
+      },
+      "stream_min_max_file": {
+        "stock": [
+          11866,
+          11901,
+          103335
+        ],
+        "vive": [
+          11482,
+          11490,
+          100180
+        ]
+      },
+      "packets": 8
+    },
+    {
+      "channels": 2,
+      "block_samples": 4096,
+      "samples": 32768,
+      "sample_rate": 44100,
+      "signal": "noise",
+      "pcm_bytes": 131072,
+      "payload_bytes": {
+        "stock": 133721,
+        "vive": 131168
+      },
+      "stream_min_max_file": {
+        "stock": [
+          16394,
+          16914,
+          142009
+        ],
+        "vive": [
+          16396,
+          16396,
+          139456
+        ]
+      },
+      "packets": 8
+    }
+  ],
+  "errors": {
+    "refuse": "INVALIDDATA",
+    "short": "EXTERNAL",
+    "zero": "EXTERNAL",
+    "tiny": "EXTERNAL",
+    "over": "EXTERNAL",
+    "wide-pcm": "EXTERNAL",
+    "host_packet_allocation": "ENOMEM from both AVCodec builds, zero packets issued"
+  },
+  "selected_paths": {
+    "empty_pipe_bytes": 8288,
+    "empty_file_audio_packets": 0,
+    "official_default_sample_reaches_vive": "chorusnoise_2ch_44kHz_s16.wav"
+  },
+  "stock_fallbacks": [
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-compression_level",
+        "0"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-compression_level",
+        "5"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-lpc_type",
+        "fixed"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-lpc_type",
+        "cholesky"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-ch_mode",
+        "left_side"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-exact_rice_parameters",
+        "1"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-prediction_order_method",
+        "log"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-min_partition_order",
+        "1",
+        "-max_partition_order",
+        "3"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-lpc_coeff_precision",
+        "13"
+      ]
+    },
+    {
+      "channels": 2,
+      "bits": 16,
+      "options": [
+        "-multi_dim_quant",
+        "1"
+      ]
+    },
+    {
+      "channels": 3,
+      "bits": 16,
+      "options": []
+    },
+    {
+      "channels": 2,
+      "bits": 24,
+      "options": []
+    }
+  ],
+  "sanitizers": {
+    "instrumented": [
+      "registered FFmpeg flacenc.o",
+      "checked flac_encode_frame.o",
+      "AVCodec client"
+    ],
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "cases": 4
+  },
+  "configurations": {
+    "stock": "--disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --cc=cc --enable-protocol='file,pipe' --enable-demuxer='flac,wav,pcm_s16le,pcm_s24le,pcm_s32le' --enable-muxer='flac,wav,pcm_s16le,pcm_s24le,pcm_s32le' --enable-decoder='flac,pcm_s16le,pcm_s24le,pcm_s32le' --enable-encoder='flac,pcm_s16le,pcm_s24le,pcm_s32le' --enable-parser=flac --enable-filter='aformat,aresample,anull'",
+    "vive": "--disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --cc=cc --enable-protocol='file,pipe' --enable-demuxer='flac,wav,pcm_s16le,pcm_s24le,pcm_s32le' --enable-muxer='flac,wav,pcm_s16le,pcm_s24le,pcm_s32le' --enable-decoder='flac,pcm_s16le,pcm_s24le,pcm_s32le' --enable-encoder='flac,pcm_s16le,pcm_s24le,pcm_s32le' --enable-parser=flac --enable-filter='aformat,aresample,anull' --enable-version3 --enable-libvive-flac-encode --extra-cflags=-I$BUILD/link/include --extra-ldflags=-L$BUILD/link"
+  },
+  "executable_bytes": {
+    "stock": 1784840,
+    "vive": 1784920
+  },
+  "profile": {
+    "pairs": 12,
+    "order_seed": 20261026,
+    "samples_per_channel_target": 131072,
+    "warmup_corpus_passes": 1,
+    "cycle_counter": "proc_pid_rusage RUSAGE_INFO_V4 ri_cycles on macOS",
+    "summary": [
+      {
+        "channels": 1,
+        "frame_samples": 256,
+        "median_vive_over_stock": 0.9053225349966255,
+        "median_paired_cpu_cycles": 0.9010233034264934,
+        "q25": 0.9008808213452227,
+        "q75": 0.9151094914051666,
+        "stock_ms": 1.5175,
+        "vive_ms": 1.3765,
+        "payload_vive_over_stock": 0.9799121155053359
+      },
+      {
+        "channels": 2,
+        "frame_samples": 256,
+        "median_vive_over_stock": 1.0733941173646562,
+        "median_paired_cpu_cycles": 1.066889090402878,
+        "q25": 1.0580364984737878,
+        "q75": 1.0916177567551926,
+        "stock_ms": 2.7475,
+        "vive_ms": 2.9445,
+        "payload_vive_over_stock": 0.9401584277549383
+      },
+      {
+        "channels": 1,
+        "frame_samples": 4096,
+        "median_vive_over_stock": 1.04702672314358,
+        "median_paired_cpu_cycles": 1.0508229009225434,
+        "q25": 1.0383735871245943,
+        "q75": 1.053550710458334,
+        "stock_ms": 1.242,
+        "vive_ms": 1.297,
+        "payload_vive_over_stock": 0.9853688352370401
+      },
+      {
+        "channels": 2,
+        "frame_samples": 4096,
+        "median_vive_over_stock": 1.1715215145192417,
+        "median_paired_cpu_cycles": 1.1620651081585949,
+        "q25": 1.1551237362320328,
+        "q75": 1.1828449006107722,
+        "stock_ms": 2.4845,
+        "vive_ms": 2.9025,
+        "payload_vive_over_stock": 0.9668058960303849
+      }
+    ],
+    "observations": [
+      {
+        "pair": 0,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2955000,
+          "stock": 2723000
+        },
+        "cpu_cycles": {
+          "vive": 12647239,
+          "stock": 11866121
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 0,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1253000,
+          "vive": 1329000
+        },
+        "cpu_cycles": {
+          "stock": 5312119,
+          "vive": 5610140
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 0,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2948000,
+          "stock": 2480000
+        },
+        "cpu_cycles": {
+          "vive": 12401225,
+          "stock": 10670016
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 0,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1536000,
+          "vive": 1480000
+        },
+        "cpu_cycles": {
+          "stock": 6568897,
+          "vive": 5949450
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 1,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1303000,
+          "stock": 1243000
+        },
+        "cpu_cycles": {
+          "vive": 5583815,
+          "stock": 5274024
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 1,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1392000,
+          "stock": 1555000
+        },
+        "cpu_cycles": {
+          "vive": 5929540,
+          "stock": 6639886
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 1,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2786000,
+          "vive": 2925000
+        },
+        "cpu_cycles": {
+          "stock": 11865029,
+          "vive": 12556471
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 1,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2486000,
+          "vive": 3020000
+        },
+        "cpu_cycles": {
+          "stock": 10704840,
+          "vive": 12718612
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 2,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2873000,
+          "stock": 2498000
+        },
+        "cpu_cycles": {
+          "vive": 12355014,
+          "stock": 10766852
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 2,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1231000,
+          "vive": 1300000
+        },
+        "cpu_cycles": {
+          "stock": 5300029,
+          "vive": 5605860
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 2,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2968000,
+          "stock": 2703000
+        },
+        "cpu_cycles": {
+          "vive": 12676922,
+          "stock": 11640167
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 2,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1525000,
+          "vive": 1378000
+        },
+        "cpu_cycles": {
+          "stock": 6572099,
+          "vive": 5952098
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 3,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2454000,
+          "vive": 2903000
+        },
+        "cpu_cycles": {
+          "stock": 10637230,
+          "vive": 12483213
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 3,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1383000,
+          "stock": 1515000
+        },
+        "cpu_cycles": {
+          "vive": 5919862,
+          "stock": 6521422
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 3,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2749000,
+          "vive": 2910000
+        },
+        "cpu_cycles": {
+          "stock": 11781082,
+          "vive": 12525403
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 3,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1292000,
+          "stock": 1241000
+        },
+        "cpu_cycles": {
+          "vive": 5601534,
+          "stock": 5354296
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 4,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1535000,
+          "vive": 1375000
+        },
+        "cpu_cycles": {
+          "stock": 6600230,
+          "vive": 5936156
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 4,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2870000,
+          "stock": 2481000
+        },
+        "cpu_cycles": {
+          "vive": 12261065,
+          "stock": 10767875
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 4,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2940000,
+          "stock": 2696000
+        },
+        "cpu_cycles": {
+          "vive": 12606332,
+          "stock": 11657970
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 4,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1228000,
+          "vive": 1305000
+        },
+        "cpu_cycles": {
+          "stock": 5297868,
+          "vive": 5629139
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 5,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2717000,
+          "vive": 2975000
+        },
+        "cpu_cycles": {
+          "stock": 11793843,
+          "vive": 12731722
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 5,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2623000,
+          "vive": 2891000
+        },
+        "cpu_cycles": {
+          "stock": 10933558,
+          "vive": 12377225
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 5,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1364000,
+          "stock": 1520000
+        },
+        "cpu_cycles": {
+          "vive": 5886897,
+          "stock": 6562021
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 5,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1289000,
+          "stock": 1235000
+        },
+        "cpu_cycles": {
+          "vive": 5588561,
+          "stock": 5304942
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 6,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2895000,
+          "stock": 2467000
+        },
+        "cpu_cycles": {
+          "vive": 12364144,
+          "stock": 10561096
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 6,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1514000,
+          "vive": 1367000
+        },
+        "cpu_cycles": {
+          "stock": 6529861,
+          "vive": 5883596
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 6,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2901000,
+          "stock": 2746000
+        },
+        "cpu_cycles": {
+          "vive": 12524912,
+          "stock": 11827815
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 6,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1267000,
+          "vive": 1290000
+        },
+        "cpu_cycles": {
+          "stock": 5417480,
+          "vive": 5586774
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 7,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1302000,
+          "stock": 1245000
+        },
+        "cpu_cycles": {
+          "vive": 5592428,
+          "stock": 5395649
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 7,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2766000,
+          "vive": 2921000
+        },
+        "cpu_cycles": {
+          "stock": 11807387,
+          "vive": 12548567
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 7,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1363000,
+          "stock": 1511000
+        },
+        "cpu_cycles": {
+          "vive": 5884931,
+          "stock": 6597620
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 7,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2489000,
+          "vive": 2944000
+        },
+        "cpu_cycles": {
+          "stock": 10669409,
+          "vive": 12506826
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 8,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1234000,
+          "vive": 1296000
+        },
+        "cpu_cycles": {
+          "stock": 5332200,
+          "vive": 5597550
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 8,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1508000,
+          "vive": 1370000
+        },
+        "cpu_cycles": {
+          "stock": 6564435,
+          "vive": 5904823
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 8,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2910000,
+          "stock": 2712000
+        },
+        "cpu_cycles": {
+          "vive": 12517809,
+          "stock": 11806616
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 8,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2884000,
+          "stock": 2457000
+        },
+        "cpu_cycles": {
+          "vive": 12360254,
+          "stock": 10615534
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 9,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1391000,
+          "stock": 1499000
+        },
+        "cpu_cycles": {
+          "vive": 5970292,
+          "stock": 6526683
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 9,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1298000,
+          "stock": 1233000
+        },
+        "cpu_cycles": {
+          "vive": 5584092,
+          "stock": 5324259
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 9,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2769000,
+          "vive": 2949000
+        },
+        "cpu_cycles": {
+          "stock": 11852610,
+          "vive": 12658002
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 9,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2483000,
+          "vive": 2904000
+        },
+        "cpu_cycles": {
+          "stock": 10684974,
+          "vive": 12414661
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 10,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2902000,
+          "stock": 2545000
+        },
+        "cpu_cycles": {
+          "vive": 12429678,
+          "stock": 10788860
+        },
+        "payload_bytes": {
+          "vive": 367568,
+          "stock": 380188
+        },
+        "sampled_crcs": {
+          "vive": 1036523,
+          "stock": 1105316
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 10,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 2969000,
+          "stock": 2765000
+        },
+        "cpu_cycles": {
+          "vive": 12661491,
+          "stock": 11834433
+        },
+        "payload_bytes": {
+          "vive": 375048,
+          "stock": 398920
+        },
+        "sampled_crcs": {
+          "vive": 16832773,
+          "stock": 17039260
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 10,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1535000,
+          "vive": 1415000
+        },
+        "cpu_cycles": {
+          "stock": 6604903,
+          "vive": 5951132
+        },
+        "payload_bytes": {
+          "stock": 216648,
+          "vive": 212296
+        },
+        "sampled_crcs": {
+          "stock": 16697702,
+          "vive": 16529133
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 10,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 1258000,
+          "vive": 1296000
+        },
+        "cpu_cycles": {
+          "stock": 5350070,
+          "vive": 5562754
+        },
+        "payload_bytes": {
+          "stock": 209416,
+          "vive": 206352
+        },
+        "sampled_crcs": {
+          "stock": 1059786,
+          "vive": 1231865
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 11,
+        "channels": 2,
+        "frame_samples": 4096,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2529000,
+          "vive": 2953000
+        },
+        "cpu_cycles": {
+          "stock": 10768219,
+          "vive": 12369152
+        },
+        "payload_bytes": {
+          "stock": 380188,
+          "vive": 367568
+        },
+        "sampled_crcs": {
+          "stock": 1105316,
+          "vive": 1036523
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 11,
+        "channels": 2,
+        "frame_samples": 256,
+        "order": [
+          "stock",
+          "vive"
+        ],
+        "nanoseconds": {
+          "stock": 2797000,
+          "vive": 3072000
+        },
+        "cpu_cycles": {
+          "stock": 11808796,
+          "vive": 12785869
+        },
+        "payload_bytes": {
+          "stock": 398920,
+          "vive": 375048
+        },
+        "sampled_crcs": {
+          "stock": 17039260,
+          "vive": 16832773
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 11,
+        "channels": 1,
+        "frame_samples": 256,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1366000,
+          "stock": 1506000
+        },
+        "cpu_cycles": {
+          "vive": 5899272,
+          "stock": 6510609
+        },
+        "payload_bytes": {
+          "vive": 212296,
+          "stock": 216648
+        },
+        "sampled_crcs": {
+          "vive": 16529133,
+          "stock": 16697702
+        },
+        "passes": 64,
+        "packets": 512,
+        "source_samples_per_channel": 131072
+      },
+      {
+        "pair": 11,
+        "channels": 1,
+        "frame_samples": 4096,
+        "order": [
+          "vive",
+          "stock"
+        ],
+        "nanoseconds": {
+          "vive": 1294000,
+          "stock": 1264000
+        },
+        "cpu_cycles": {
+          "vive": 5589651,
+          "stock": 5313952
+        },
+        "payload_bytes": {
+          "vive": 206352,
+          "stock": 209416
+        },
+        "sampled_crcs": {
+          "vive": 1231865,
+          "stock": 1059786
+        },
+        "passes": 4,
+        "packets": 32,
+        "source_samples_per_channel": 131072
+      }
+    ]
+  },
+  "vive_source": {
+    "commit": "c9dd996663799e97a09eec5ce938ba0c182aa668",
+    "frame": "ports/ffmpeg/flac_encode.vive",
+    "export": "nativeC export ... flac_encode_frame vive_flac_encode_frame",
+    "generated_c_bytes": 46374,
+    "replay": "A fresh git archive of that commit re-emitted the exact checked C linked and timed."
+  },
+  "release_replay": {
+    "registered_flacenc_object_byte_identical": true,
+    "checked_frame_object_byte_identical": true,
+    "fresh_public_patch_fate_and_interop_equal": true
+  }
+}
