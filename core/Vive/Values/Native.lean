@@ -38,6 +38,7 @@ private def cond (test : String) (yes no : Nat) :=
 private def binExpr (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
   | .xor => x ++ " ^ " ++ y | .shr => x ++ " >> (" ++ y ++ " & 63)" | .band => x ++ " & " ++ y
+  | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "

@@ -81,17 +81,7 @@ end
 
 # Three-way order: less = 0, equal = 1, greater = 2.
 proc compare_word in left:word right:word order:word ok = err =
-  lt left right -> less unequal
-unequal:
-  eq left right -> same greater
-less:
-  set order 0
-  return ok
-same:
-  set order 1
-  return ok
-greater:
-  set order 2
+  value.cmp order left right
   return ok
 end
 
@@ -115,19 +105,10 @@ next:
   add i i 1
   jump loop
 different:
-  lt a b -> less greater
+  value.cmp order a b
+  return ok
 length:
-  lt n m -> less compare_length
-compare_length:
-  eq n m -> same greater
-less:
-  set order 0
-  return ok
-same:
-  set order 1
-  return ok
-greater:
-  set order 2
+  value.cmp order n m
   return ok
 broken:
   fault

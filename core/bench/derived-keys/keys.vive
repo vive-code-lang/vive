@@ -164,3 +164,16 @@ held:
 failed:
   return err
 end
+
+resource Pending id:word
+
+# Comparing scalar priorities cannot dispose of an outstanding resource.
+proc pending_order in a:word b:word result?:word ok a b result err a b
+  locals pending:Pending mark:word
+  set mark 17
+  pack pending mark
+  value.cmp result a b
+  unpack pending mark
+  add result result mark
+  return ok
+end

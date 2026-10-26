@@ -234,7 +234,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     return .equal j (← typedSlot d b t)
   | ["value.cmp", out, a, b] =>
     let j ← i a; let t := (slotAt d j).ty; requireKey p d t
-    return .compareKeys (← dst out) j (← typedSlot d b t)
+    let k ← typedSlot d b t
+    if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
+    return .compareKeys (← dst out) j k
   | [fn, x, a, b] =>
     let some op := wordBin fn | malformed
     return .bin op (← dst x) (← w a) (← w b)
