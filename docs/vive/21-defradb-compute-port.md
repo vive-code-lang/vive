@@ -165,9 +165,10 @@ path or call an unchanged numerical library a completed kernel port.
 A pinned-source probe makes the arithmetic distinction concrete: for point
 `4097` and centroids `[4096, 4097]`, training's norm/dot expression chooses
 centroid 0, while `Centroids::nearest` chooses centroid 1. Preserve both
-expressions. For PQ, carry the book-shape invariant from training or the
+expressions. For PQ, carry the book-shape invariant from the built-in trainer or the
 persisted decoder: `k * dimensions <= values.len()`. `from_books` alone does
-not establish it. A foreign import needs a single shape check before a safe
+not establish it, nor does an arbitrary implementation of `Clusterer`. A foreign
+import needs a single shape check before a safe
 bulk view is exposed; repeated checks in each distance are unnecessary.
 The natural-number index lemma does not itself prove fixed-width arithmetic
 cannot overflow.

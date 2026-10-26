@@ -6,6 +6,14 @@ DefraDB's existing `OrderBy` and `IndexDescription`. The integration patch in
 the public Rust helper and its adapter. There is no packing, schema cache,
 allocation, foreign-function call or fallback to the original decision.
 
+The final fixed 61-round capture contains 7,320 actual-planner observations.
+All eight selected 16-field forward comparisons meet the working 5% slowdown
+margin under the predeclared one-sided, pointwise method; 78 of 80 comparisons
+meet it overall. Two smaller forward cases remain unresolved and three
+secondary cases show small slowdowns. This is a qualified component result,
+not a general speedup or simultaneous equivalence claim. Details and both
+statistical methods are retained below.
+
 The pinned DefraDB revision is
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. The measured decision source is
 `host.vive`, emitted from compiler checkpoint `9e6f36f`. Subsequent compiler
