@@ -11,6 +11,15 @@ private proc jpeg_store_block in state:owner block:owner dst:mutbytes base:word 
   owner.load width state at ?
   add at base 9
   owner.load height state at ?
+  eq base 380 -> fourth regular
+fourth:
+  owner.load at state 13 ?
+  eq at 1 -> coded_alpha regular
+coded_alpha:
+  # The stock resizer can expose storage from the full last decoded DCT block.
+  owner.load width state 0 ?
+  owner.load height state 1 ?
+regular:
   shl x0 bx 3
   shl y0 by 3
   lt x0 width -> check_y done
@@ -340,6 +349,7 @@ private proc jpeg_decode_method in src:bytes dst:mutbytes method:word written?:w
   eq tag 218 else release_block
   owner.load size state 4 else release_block
   le size cap else release_block
+  call jpeg_prepare_alpha state dst else release_block
   owner.load amount state 76 else release_block
   owner.new coeff amount else release_block
 scan:

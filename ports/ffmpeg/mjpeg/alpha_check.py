@@ -5,7 +5,8 @@ import struct
 import subprocess
 
 from adobe_check import relabel
-from jpeg_fixtures import make, segment
+from jpeg_fixtures import make
+from high_alpha_check import SMALL_K, fourth_scan, project_stock_alpha, geometry_sweep
 from lossless_fixtures import lossless
 from progressive_fixtures import make_progressive
 
@@ -13,7 +14,6 @@ LIBJPEG = "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
 FORMATS = {1:"yuvj444p",3:"yuvj420p",9:"abgr",15:"yuva444p",23:"yuva420p",24:"yuva444p16le",25:"yuva420p16le"}
 FULL=[(1,1)]*4
 FULL_K=[(2,2),(1,1),(1,1),(2,2)]
-SMALL_K=[(2,2),(1,1),(1,1),(1,1)]
 
 
 def expand(plane,w,h,cw,ch):
@@ -65,7 +65,12 @@ def fourth_oracle(c,stock,cli,historical,name,packet,bits,detail,ideal=None,suba
          "stock_pixels":{"samples":n//step,"different":0,"max_abs":0,"sum_abs":0}}
     if l in (15,23,24,25):
         alpha=samples(actual[-w*h*step:],bits)
-        assert min(alpha)<max(alpha) and (bits==8 or not any(a&15 for a in alpha))
+        narrow_wide_alpha = (l==25 and header["components"][3]["sampling"]==[1,1])
+        assert min(alpha)<max(alpha)
+        if bits==12 and narrow_wide_alpha:
+            row["alpha_storage_words_with_low_four_bits_set"]=sum(bool(value&15) for value in alpha)
+        elif bits==12:
+            assert not any(value&15 for value in alpha)
         row["fourth_channel_range"]=[min(alpha)>>(4 if bits>8 else 0),max(alpha)>>(4 if bits>8 else 0)]
     if ideal is not None:
         raw=samples(ideal,bits)
@@ -75,6 +80,11 @@ def fourth_oracle(c,stock,cli,historical,name,packet,bits,detail,ideal=None,suba
         equation,_=c.pixels(packet,n,method=1)
         eq=samples(equation,bits)
         assert len(eq)==len(raw)
+        if subalpha and bits==12:
+            # The stock fourth-plane result is a byte projection. The first
+            # three components still have a direct coefficient equation.
+            raw,eq=raw[:-w*h],eq[:-w*h]
+            row["known_component_equation_scope"]="Y, Cb, Cr"
         shift=4 if bits==12 else 0
         error=max(abs((a>>shift)-(b>>shift)) for a,b in zip(eq,raw))
         assert error<=1,(name,error)
@@ -106,20 +116,7 @@ def alpha_boundary(c,stock):
         packet,_,_=make(w,h,SMALL_K,precision=bits,sof=193 if bits==12 else 192,
                          scans=[[0],[1],[2],[3]],restart=2)
         cw,ch=(w+1)//2,(h+1)//2
-        header=bytearray(b"\xff\xd8")
-        pos=2
-        while packet[pos+1]!=218:
-            end=pos+2+int.from_bytes(packet[pos+2:pos+4],"big")
-            tag=packet[pos+1]
-            if tag in (196,219,221):
-                header.extend(packet[pos:end])
-            elif tag in (192,193):
-                component=packet[end-3:end]
-                header.extend(segment(tag,struct.pack(">BHHB",bits,ch,cw,1)+bytes((component[0],17,component[2]))))
-            pos=end
-        last=packet.rindex(b"\xff\xda")
-        assert packet[last+4:last+6]==bytes((1,4))
-        gray=bytes(header)+packet[last:]
+        gray=fourth_scan(packet,bits,cw,ch)
         source=stock.decode(gray,"gray16le" if bits==12 else "gray")
         target=stock.decode(packet,"yuva420p16le" if bits==12 else "yuva420p")
         assert source.returncode==target.returncode==0
@@ -133,15 +130,23 @@ def alpha_boundary(c,stock):
             "expanded_samples":w*h,"stock_different_from_component_interpolation":len(dif),
             "first_difference":None if first is None else {"x":first%w,"y":first//w,
                 "stock_storage_word":alpha[first],"interpolated_word":expected[first]}}
-        if bits==8:
-            assert c.pixels(packet,len(target.stdout))[0]==target.stdout
-        else:
-            c.metadata(packet,False)
-            c.pixels(packet,len(target.stdout),False)
+        checked,used=c.pixels(packet,len(target.stdout))
+        assert checked==target.stdout and used==len(packet)
+        rows[str(bits)]["checked_stock_raw_equal"]=True
+        if bits==12:
+            pw,ph=(cw+7)//8*8,(ch+7)//8*8
+            padded=stock.decode(fourth_scan(packet,bits,pw,ph),"gray16le")
+            assert not padded.returncode
+            # The padded JPEG and the tight gray JPEG have exactly the same blocks.
+            assert b"".join(padded.stdout[2*pw*y:2*(pw*y+cw)] for y in range(ch))==source.stdout
+            predicted=project_stock_alpha(padded.stdout,w,h,cw,ch)
+            assert predicted==target.stdout[-2*w*h:]==checked[-2*w*h:]
+            rows[str(bits)].update({"padded_gray":[pw,ph],"padded_gray_samples":pw*ph,
+                "independent_native_byte_projection_equal":True})
     return rows
 
 
-def cases(c,stock,cli,historical,build,cc,work):
+def cases(c,stock,cli,historical,build,cc,work,sample_dir):
     rows=[]
     def add(name,factors,encoding,labels,transform,bits,scans=None):
         if encoding=="progressive":
@@ -163,6 +168,9 @@ def cases(c,stock,cli,historical,build,cc,work):
     add("alpha-12-ycck-progressive",FULL,"progressive",b"\1\2\3\4",2,12)
     add("alpha-12-420-cmyk",FULL_K,"sequential",b"\1\2\3\4",0,12)
     add("alpha-12-420-progressive",FULL_K,"progressive",b"\x13\xa1\x79\xde",None,12)
+    add("alpha-12-small-k",SMALL_K,"sequential",b"\1\2\3\4",None,12)
+    add("alpha-12-small-k-cmyk",SMALL_K,"sequential",b"CMYK",0,12,[[0],[1],[2],[3]])
+    add("alpha-12-small-k-ycck",SMALL_K,"progressive",b"\1\2\3\4",2,12)
     # This tuple begins with R but does not spell RGB. Stock retains YCbCr.
     add("arbitrary-three-ids-beginning-R",[(1,1)]*3,"sequential",b"R\x05z",None,8)
     pkt,ideal,stats=lossless(21,17,FULL,precision=9,predictor=6,restart_rows=3)
@@ -180,4 +188,26 @@ def cases(c,stock,cli,historical,build,cc,work):
                     ["precision","YCCK","420","progressive","Adobe_marker"],"arguments":args}
             rows.append(fourth_oracle(c,stock,cli,historical,"libjpeg-four-"+ "".join(map(str,args)),
                                       packet,bits,detail))
-    return rows,alpha_boundary(c,stock)
+        if sample_dir and (sample_dir/"testorig.ppm").is_file():
+            # Build independent 12-bit C/M/Y/K content from four source pixels
+            # of the pinned photograph. Use separated horizontal bands for K.
+            ppm=(sample_dir/"testorig.ppm").read_bytes()
+            header=b"P6\n227 149\n255\n"
+            assert ppm.startswith(header)
+            photo=ppm[len(header):]
+            raw=array.array("H")
+            for y in range(31):
+                for x in range(37):
+                    at=3*(227*y+x)
+                    k=photo[3*(227*(y+47)+x+79)+1]
+                    raw.extend((v<<4 | v>>4) for v in (*photo[at:at+3],k))
+            for ycck,progressive in ((0,0),(1,1)):
+                args=(12,ycck,2,progressive,1)
+                packet=subprocess.check_output([fixture,*map(str,args)],input=raw.tobytes())
+                detail={"external_encoder":"libjpeg-turbo","source_revision":LIBJPEG,
+                    "photo":"testorig.ppm","fixture_arguments":args,"coded_fourth_sampling":"1x1"}
+                rows.append(fourth_oracle(c,stock,cli,historical,"libjpeg-photo-small-k-"+
+                            ("ycck" if ycck else "cmyk"),packet,12,detail))
+    boundary=alpha_boundary(c,stock)
+    boundary["wide_geometry_sweep"]=geometry_sweep(c,stock)
+    return rows,boundary

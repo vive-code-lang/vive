@@ -1,33 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG-4 header fields and Matroska metadata follow FFmpeg libavcodec/mpeg4videodec.c
 # and libavformat/matroskadec.c. See ../upstream/licenses/COPYING.LGPLv2.1.
-import ../matroska/ebml.vive
+import ../matroska/sections.vive
 import ../../../core/std/bit_reader.vive
 
-# Return a requested child and next cursor. An absent child returns a zero
-# body/end. All borrowed regions have already been bounded by their parent.
 proc probe_mkv_child in src:bytes cursor:word limit:word wanted:word next?:word body?:word stop?:word ok = next body stop err =
-  locals id:word a:word b:word open:word
-  set id 0
-  set a 0
-  set b 0
-  set open 0
-scan:
-  eq cursor limit -> absent element
-element:
-  call ebml_element src cursor limit id a b open ?
-  eq open 0 ?
-  set cursor b
-  eq id wanted -> found scan
-found:
-  set next b
-  set body a
-  set stop b
-  return ok
-absent:
-  set next limit
-  set body 0
-  set stop 0
+  call mkv_child src cursor limit wanted next body stop ?
   return ok
 end
 

@@ -1,0 +1,1695 @@
+{
+  "started_utc": "2026-10-26T22:24:09.360288+00:00",
+  "finished_utc": "2026-10-26T22:25:10.737475+00:00",
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cpu": 42,
+  "pairs": 12,
+  "target_ms": 160,
+  "repeats": {
+    "baseline": 18,
+    "high": 15,
+    "high10": 9,
+    "yuv422p10le-field": 146,
+    "phases-yuv420p": 280,
+    "phases-yuv420p14le": 121,
+    "complementary-yuv420p": 12070,
+    "complementary-yuv422p10le": 8185
+  },
+  "summary": {
+    "baseline": {
+      "fps": {
+        "stock": 5275.1522336467815,
+        "vive": 4655.071983664119,
+        "previous": 3613.5622152139867
+      },
+      "vive_over_stock": 1.1389022875655042,
+      "iqr": [
+        1.128672696248758,
+        1.1577092988283542
+      ],
+      "vive_over_previous": 0.778748037472826,
+      "iqr_previous": [
+        0.7739333844976904,
+        0.7815917766727261
+      ]
+    },
+    "high": {
+      "fps": {
+        "stock": 4414.739025174628,
+        "vive": 3765.961029180387,
+        "previous": 2872.2668390684667
+      },
+      "vive_over_stock": 1.1697248716217907,
+      "iqr": [
+        1.1583105297556482,
+        1.1810567576530715
+      ],
+      "vive_over_previous": 0.7565179386803824,
+      "iqr_previous": [
+        0.7451434401194734,
+        0.7694473484389225
+      ]
+    },
+    "high10": {
+      "fps": {
+        "stock": 2435.8073780357063,
+        "vive": 2189.556906023748,
+        "previous": 1802.136154023798
+      },
+      "vive_over_stock": 1.1106908331745862,
+      "iqr": [
+        1.103108043591533,
+        1.131241266334662
+      ],
+      "vive_over_previous": 0.8260126855004584,
+      "iqr_previous": [
+        0.8197324689001846,
+        0.836131203493898
+      ]
+    },
+    "yuv422p10le-field": {
+      "fps": {
+        "stock": 18585.529104138877,
+        "vive": 14134.321641474206,
+        "previous": 11338.615431769435
+      },
+      "vive_over_stock": 1.311297874722618,
+      "iqr": [
+        1.3024402896627947,
+        1.3322839026116027
+      ],
+      "vive_over_previous": 0.8032163137134951,
+      "iqr_previous": [
+        0.7914076880392118,
+        0.8084706424263899
+      ]
+    },
+    "phases-yuv420p": {
+      "fps": {
+        "stock": 42431.673430149924,
+        "vive": 26857.432320080057,
+        "previous": 26266.90520171843
+      },
+      "vive_over_stock": 1.5820912749856897,
+      "iqr": [
+        1.5478900024150455,
+        1.6026333971700832
+      ],
+      "vive_over_previous": 0.9847934258251787,
+      "iqr_previous": [
+        0.9757502513415313,
+        0.995941052485866
+      ]
+    },
+    "phases-yuv420p14le": {
+      "fps": {
+        "stock": 18474.902216893584,
+        "vive": 14747.800272785726,
+        "previous": 14373.168825836206
+      },
+      "vive_over_stock": 1.2399000187571385,
+      "iqr": [
+        1.2241105987282592,
+        1.2569567909024162
+      ],
+      "vive_over_previous": 0.9771232637891452,
+      "iqr_previous": [
+        0.9609074362340398,
+        0.9823148134708548
+      ]
+    },
+    "complementary-yuv420p": {
+      "fps": {
+        "stock": 75491.20993990455,
+        "vive": 53853.07808193842,
+        "previous": 53442.32156527562
+      },
+      "vive_over_stock": 1.4106566755407657,
+      "iqr": [
+        1.408055993004989,
+        1.4248146732079072
+      ],
+      "vive_over_previous": 1.0000451281530456,
+      "iqr_previous": [
+        0.9853883212434313,
+        1.0041030856962143
+      ]
+    },
+    "complementary-yuv422p10le": {
+      "fps": {
+        "stock": 49890.637358840715,
+        "vive": 34649.944825117986,
+        "previous": 34867.15554156944
+      },
+      "vive_over_stock": 1.4385516108532315,
+      "iqr": [
+        1.4182592665414988,
+        1.4627142503486836
+      ],
+      "vive_over_previous": 0.9961599899761266,
+      "iqr_previous": [
+        0.9767106089273173,
+        1.0072804783487879
+      ]
+    }
+  },
+  "rows": [
+    {
+      "pair": 0,
+      "case": "high10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "vive": 198293586,
+        "stock": 179695256,
+        "previous": 239639022
+      }
+    },
+    {
+      "pair": 0,
+      "case": "baseline",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "stock": 156593318,
+        "previous": 236604938,
+        "vive": 184895315
+      }
+    },
+    {
+      "pair": 0,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "stock": 160762483,
+        "vive": 238058725,
+        "previous": 234872144
+      }
+    },
+    {
+      "pair": 0,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "vive": 193281502,
+        "previous": 196899804,
+        "stock": 152933071
+      }
+    },
+    {
+      "pair": 0,
+      "case": "phases-yuv420p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "vive": 240741270,
+        "stock": 156992086,
+        "previous": 258100561
+      }
+    },
+    {
+      "pair": 0,
+      "case": "complementary-yuv420p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "stock": 159697714,
+        "previous": 224735911,
+        "vive": 220871790
+      }
+    },
+    {
+      "pair": 0,
+      "case": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "previous": 255969735,
+        "vive": 201768595,
+        "stock": 151986252
+      }
+    },
+    {
+      "pair": 0,
+      "case": "high",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "previous": 254190816,
+        "stock": 163252700,
+        "vive": 190954885
+      }
+    },
+    {
+      "pair": 1,
+      "case": "complementary-yuv420p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "stock": 156358949,
+        "vive": 225414489,
+        "previous": 228080139
+      }
+    },
+    {
+      "pair": 1,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "stock": 160580037,
+        "vive": 190559348,
+        "previous": 203802430
+      }
+    },
+    {
+      "pair": 1,
+      "case": "high",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "vive": 190793507,
+        "stock": 160997824,
+        "previous": 249106499
+      }
+    },
+    {
+      "pair": 1,
+      "case": "high10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "previous": 231953771,
+        "stock": 176868199,
+        "vive": 194897140
+      }
+    },
+    {
+      "pair": 1,
+      "case": "phases-yuv420p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "previous": 245660577,
+        "vive": 250903336,
+        "stock": 155004090
+      }
+    },
+    {
+      "pair": 1,
+      "case": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "stock": 157983115,
+        "previous": 256844299,
+        "vive": 206335038
+      }
+    },
+    {
+      "pair": 1,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "previous": 232673079,
+        "stock": 163957363,
+        "vive": 231497132
+      }
+    },
+    {
+      "pair": 1,
+      "case": "baseline",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "stock": 164031478,
+        "vive": 183285755,
+        "previous": 239757133
+      }
+    },
+    {
+      "pair": 2,
+      "case": "baseline",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "stock": 163542736,
+        "vive": 189042977,
+        "previous": 243037606
+      }
+    },
+    {
+      "pair": 2,
+      "case": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "stock": 153934297,
+        "previous": 259737456,
+        "vive": 206745368
+      }
+    },
+    {
+      "pair": 2,
+      "case": "phases-yuv420p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "previous": 257543153,
+        "vive": 253866181,
+        "stock": 158502173
+      }
+    },
+    {
+      "pair": 2,
+      "case": "complementary-yuv420p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "previous": 229050493,
+        "stock": 162812495,
+        "vive": 229781644
+      }
+    },
+    {
+      "pair": 2,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "stock": 161122322,
+        "vive": 200030354,
+        "previous": 201994471
+      }
+    },
+    {
+      "pair": 2,
+      "case": "high10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "vive": 198654383,
+        "previous": 237776515,
+        "stock": 175883598
+      }
+    },
+    {
+      "pair": 2,
+      "case": "high",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "stock": 165109453,
+        "vive": 186658220,
+        "previous": 250800645
+      }
+    },
+    {
+      "pair": 2,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "vive": 235869541,
+        "previous": 237912041,
+        "stock": 164356668
+      }
+    },
+    {
+      "pair": 3,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "stock": 165687230,
+        "previous": 234522049,
+        "vive": 235593105
+      }
+    },
+    {
+      "pair": 3,
+      "case": "complementary-yuv420p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "previous": 228113672,
+        "stock": 161413361,
+        "vive": 228890413
+      }
+    },
+    {
+      "pair": 3,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "stock": 161102944,
+        "previous": 204153404,
+        "vive": 199496790
+      }
+    },
+    {
+      "pair": 3,
+      "case": "phases-yuv420p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "stock": 161173305,
+        "vive": 249520623,
+        "previous": 254938653
+      }
+    },
+    {
+      "pair": 3,
+      "case": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "stock": 160497431,
+        "vive": 207538469,
+        "previous": 258213408
+      }
+    },
+    {
+      "pair": 3,
+      "case": "high10",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "previous": 240016944,
+        "stock": 171321605,
+        "vive": 194718964
+      }
+    },
+    {
+      "pair": 3,
+      "case": "high",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "stock": 166523174,
+        "previous": 250545662,
+        "vive": 193475129
+      }
+    },
+    {
+      "pair": 3,
+      "case": "baseline",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "previous": 240784939,
+        "vive": 187935212,
+        "stock": 165291209
+      }
+    },
+    {
+      "pair": 4,
+      "case": "baseline",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "vive": 181950938,
+        "stock": 160238106,
+        "previous": 238444959
+      }
+    },
+    {
+      "pair": 4,
+      "case": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "previous": 263737533,
+        "stock": 161547838,
+        "vive": 206295614
+      }
+    },
+    {
+      "pair": 4,
+      "case": "complementary-yuv420p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "stock": 160410909,
+        "previous": 229627455,
+        "vive": 226177218
+      }
+    },
+    {
+      "pair": 4,
+      "case": "high",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "stock": 166821351,
+        "vive": 191459011,
+        "previous": 256839765
+      }
+    },
+    {
+      "pair": 4,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "vive": 199706479,
+        "previous": 204396162,
+        "stock": 159314964
+      }
+    },
+    {
+      "pair": 4,
+      "case": "high10",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "vive": 194836250,
+        "previous": 242350966,
+        "stock": 179711518
+      }
+    },
+    {
+      "pair": 4,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "vive": 240184473,
+        "stock": 166563967,
+        "previous": 240816845
+      }
+    },
+    {
+      "pair": 4,
+      "case": "phases-yuv420p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "vive": 256092070,
+        "stock": 162741813,
+        "previous": 260552363
+      }
+    },
+    {
+      "pair": 5,
+      "case": "high10",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "vive": 199415965,
+        "stock": 179769747,
+        "previous": 242448500
+      }
+    },
+    {
+      "pair": 5,
+      "case": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "vive": 211083866,
+        "stock": 161396101,
+        "previous": 266365439
+      }
+    },
+    {
+      "pair": 5,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "previous": 205124831,
+        "vive": 199199476,
+        "stock": 162202151
+      }
+    },
+    {
+      "pair": 5,
+      "case": "phases-yuv420p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "previous": 260806896,
+        "stock": 163323421,
+        "vive": 248250143
+      }
+    },
+    {
+      "pair": 5,
+      "case": "complementary-yuv420p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "vive": 217927918,
+        "stock": 160075060,
+        "previous": 226977143
+      }
+    },
+    {
+      "pair": 5,
+      "case": "high",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "vive": 192313776,
+        "previous": 241896629,
+        "stock": 162927720
+      }
+    },
+    {
+      "pair": 5,
+      "case": "baseline",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "stock": 157757365,
+        "previous": 234803120,
+        "vive": 186318147
+      }
+    },
+    {
+      "pair": 5,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "vive": 240210585,
+        "stock": 163335634,
+        "previous": 232321694
+      }
+    },
+    {
+      "pair": 6,
+      "case": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "previous": 254932324,
+        "vive": 204732544,
+        "stock": 158868301
+      }
+    },
+    {
+      "pair": 6,
+      "case": "phases-yuv420p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "vive": 249163340,
+        "previous": 257730862,
+        "stock": 158242559
+      }
+    },
+    {
+      "pair": 6,
+      "case": "complementary-yuv420p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "vive": 217330183,
+        "previous": 220521970,
+        "stock": 154558120
+      }
+    },
+    {
+      "pair": 6,
+      "case": "high10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "stock": 174214971,
+        "previous": 229320555,
+        "vive": 187238330
+      }
+    },
+    {
+      "pair": 6,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "vive": 188753576,
+        "stock": 155716637,
+        "previous": 202091810
+      }
+    },
+    {
+      "pair": 6,
+      "case": "high",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "previous": 240583955,
+        "stock": 157899061,
+        "vive": 184894732
+      }
+    },
+    {
+      "pair": 6,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "previous": 232255590,
+        "stock": 162027457,
+        "vive": 236570925
+      }
+    },
+    {
+      "pair": 6,
+      "case": "baseline",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "previous": 241120459,
+        "vive": 188559143,
+        "stock": 165285321
+      }
+    },
+    {
+      "pair": 7,
+      "case": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "vive": 211213065,
+        "previous": 256613436,
+        "stock": 152264799
+      }
+    },
+    {
+      "pair": 7,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "vive": 222122423,
+        "previous": 234391900,
+        "stock": 165449485
+      }
+    },
+    {
+      "pair": 7,
+      "case": "high",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "previous": 252800599,
+        "vive": 192585859,
+        "stock": 162775285
+      }
+    },
+    {
+      "pair": 7,
+      "case": "phases-yuv420p",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "previous": 247007288,
+        "stock": 157081311,
+        "vive": 243021569
+      }
+    },
+    {
+      "pair": 7,
+      "case": "high10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "previous": 231304974,
+        "vive": 193862349,
+        "stock": 168057297
+      }
+    },
+    {
+      "pair": 7,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "previous": 200238542,
+        "stock": 155780494,
+        "vive": 198927604
+      }
+    },
+    {
+      "pair": 7,
+      "case": "complementary-yuv420p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "vive": 222856748,
+        "previous": 222351528,
+        "stock": 158200848
+      }
+    },
+    {
+      "pair": 7,
+      "case": "baseline",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "vive": 187289479,
+        "previous": 241501218,
+        "stock": 163459373
+      }
+    },
+    {
+      "pair": 8,
+      "case": "phases-yuv420p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "stock": 160650324,
+        "vive": 255466362,
+        "previous": 256603263
+      }
+    },
+    {
+      "pair": 8,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "stock": 159919175,
+        "previous": 243008793,
+        "vive": 237530689
+      }
+    },
+    {
+      "pair": 8,
+      "case": "baseline",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "vive": 183424319,
+        "stock": 164623612,
+        "previous": 235861644
+      }
+    },
+    {
+      "pair": 8,
+      "case": "yuv422p10le-field",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "previous": 255988584,
+        "stock": 155366586,
+        "vive": 206433522
+      }
+    },
+    {
+      "pair": 8,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "vive": 187191379,
+        "stock": 155362433,
+        "previous": 197742044
+      }
+    },
+    {
+      "pair": 8,
+      "case": "high10",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "stock": 172054541,
+        "previous": 239792061,
+        "vive": 196824375
+      }
+    },
+    {
+      "pair": 8,
+      "case": "high",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "vive": 189208460,
+        "stock": 166654779,
+        "previous": 254738538
+      }
+    },
+    {
+      "pair": 8,
+      "case": "complementary-yuv420p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "previous": 221047567,
+        "vive": 222417434,
+        "stock": 154431474
+      }
+    },
+    {
+      "pair": 9,
+      "case": "phases-yuv420p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "stock": 156745738,
+        "previous": 254354558,
+        "vive": 255691385
+      }
+    },
+    {
+      "pair": 9,
+      "case": "baseline",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "previous": 236025605,
+        "stock": 164448942,
+        "vive": 184020151
+      }
+    },
+    {
+      "pair": 9,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "previous": 205559727,
+        "stock": 154379988,
+        "vive": 198501179
+      }
+    },
+    {
+      "pair": 9,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "previous": 239322331,
+        "vive": 228578371,
+        "stock": 164160439
+      }
+    },
+    {
+      "pair": 9,
+      "case": "high",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "stock": 159856043,
+        "previous": 246874086,
+        "vive": 192410450
+      }
+    },
+    {
+      "pair": 9,
+      "case": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "vive": 211716577,
+        "stock": 156249412,
+        "previous": 259892339
+      }
+    },
+    {
+      "pair": 9,
+      "case": "high10",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "previous": 237809446,
+        "vive": 199485202,
+        "stock": 179965396
+      }
+    },
+    {
+      "pair": 9,
+      "case": "complementary-yuv420p",
+      "order": [
+        "vive",
+        "stock",
+        "previous"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "vive": 230578052,
+        "stock": 160808425,
+        "previous": 229147102
+      }
+    },
+    {
+      "pair": 10,
+      "case": "yuv422p10le-field",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "stock": 161734068,
+        "vive": 212637199,
+        "previous": 259638204
+      }
+    },
+    {
+      "pair": 10,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "previous": 239108557,
+        "vive": 240348304,
+        "stock": 169215591
+      }
+    },
+    {
+      "pair": 10,
+      "case": "high10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "stock": 179703499,
+        "vive": 199847581,
+        "previous": 241350135
+      }
+    },
+    {
+      "pair": 10,
+      "case": "baseline",
+      "order": [
+        "previous",
+        "stock",
+        "vive"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "previous": 242670020,
+        "stock": 164904224,
+        "vive": 186653988
+      }
+    },
+    {
+      "pair": 10,
+      "case": "phases-yuv420p",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "vive": 254320856,
+        "previous": 255071801,
+        "stock": 159988799
+      }
+    },
+    {
+      "pair": 10,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "stock": 158617542,
+        "previous": 198443583,
+        "vive": 195345549
+      }
+    },
+    {
+      "pair": 10,
+      "case": "high",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "vive": 191418194,
+        "previous": 257703395,
+        "stock": 164530326
+      }
+    },
+    {
+      "pair": 10,
+      "case": "complementary-yuv420p",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "previous": 220442939,
+        "vive": 219961952,
+        "stock": 154707013
+      }
+    },
+    {
+      "pair": 11,
+      "case": "phases-yuv420p14le",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 2904,
+      "sample": 661628,
+      "ns": {
+        "previous": 198780031,
+        "vive": 194542702,
+        "stock": 155055432
+      }
+    },
+    {
+      "pair": 11,
+      "case": "high10",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 432,
+      "sample": 103824,
+      "ns": {
+        "stock": 177842327,
+        "vive": 197778317,
+        "previous": 239859939
+      }
+    },
+    {
+      "pair": 11,
+      "case": "baseline",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 864,
+      "sample": 121932,
+      "ns": {
+        "vive": 180187854,
+        "previous": 227917401,
+        "stock": 154924990
+      }
+    },
+    {
+      "pair": 11,
+      "case": "yuv422p10le-field",
+      "order": [
+        "vive",
+        "previous",
+        "stock"
+      ],
+      "frames": 2920,
+      "sample": 226884,
+      "ns": {
+        "vive": 196832210,
+        "previous": 250795165,
+        "stock": 150765127
+      }
+    },
+    {
+      "pair": 11,
+      "case": "high",
+      "order": [
+        "previous",
+        "vive",
+        "stock"
+      ],
+      "frames": 720,
+      "sample": 100950,
+      "ns": {
+        "previous": 242905920,
+        "vive": 182428206,
+        "stock": 155953433
+      }
+    },
+    {
+      "pair": 11,
+      "case": "phases-yuv420p",
+      "order": [
+        "stock",
+        "previous",
+        "vive"
+      ],
+      "frames": 6720,
+      "sample": 1458240,
+      "ns": {
+        "stock": 154857601,
+        "previous": 250773288,
+        "vive": 248633377
+      }
+    },
+    {
+      "pair": 11,
+      "case": "complementary-yuv420p",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 12070,
+      "sample": 2679540,
+      "ns": {
+        "stock": 161855643,
+        "vive": 228087031,
+        "previous": 216947541
+      }
+    },
+    {
+      "pair": 11,
+      "case": "complementary-yuv422p10le",
+      "order": [
+        "stock",
+        "vive",
+        "previous"
+      ],
+      "frames": 8185,
+      "sample": 1817070,
+      "ns": {
+        "stock": 157582363,
+        "vive": 228634526,
+        "previous": 234624272
+      }
+    }
+  ]
+}

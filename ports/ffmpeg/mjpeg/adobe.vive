@@ -82,10 +82,111 @@ done:
   return ok
 end
 
+# A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
+# the stock 16-bit fourth-plane resizer can expose bytes from the coded block.
+proc jpeg_prepare_alpha in state:owner dst:mutbytes ok = err =
+  locals flag:word at:word end:word
+  owner.load flag state 13 ?
+  eq flag 0 -> done clear
+clear:
+  owner.load at state 387 ?
+  shl at at 1
+  owner.load end state 4 ?
+word:
+  bytes.write dst at u16le 0 ?
+  add at at 2
+  lt at end -> word done
+done:
+  return ok
+end
+
+# FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
+# averages only width bytes of each 2*width-byte row. Preserve that exact view.
+private proc jpeg_stock_wide_alpha in state:owner dst:mutbytes ok = err =
+  locals w:word h:word cw:word ch:word offset:word stride:word y:word x:word row:word left:word right:word at:word other:word value:word a:word b:word bottom:word
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  owner.load cw state 388 ?
+  owner.load ch state 389 ?
+  owner.load offset state 387 ?
+  shl offset offset 1
+  shl stride w 1
+  set y 0
+horizontal_row:
+  mul row y stride
+  add row row offset
+  set x w
+horizontal:
+  sub x x 1
+  shr left x 1
+  add right x 1
+  shr right right 1
+  lt right cw -> neighbors last
+last:
+  set right left
+neighbors:
+  shl at left 1
+  add at row at
+  bytes.read a dst at u16le ?
+  shl at right 1
+  add at row at
+  bytes.read b dst at u16le ?
+  add value a b
+  shr value value 1
+  shl at x 1
+  add at row at
+  bytes.write dst at u16le value ?
+  lt 0 x -> horizontal next_row
+next_row:
+  add y y 1
+  lt y ch -> horizontal_row vertical
+vertical:
+  sub bottom h 1
+  set y bottom
+  eq y 0 -> done vertical_row
+vertical_row:
+  shr left y 1
+  add right y 1
+  shr right right 1
+  eq y bottom -> bottom_row sources
+bottom_row:
+  set right left
+sources:
+  mul left left stride
+  add left left offset
+  mul right right stride
+  add right right offset
+  mul row y stride
+  add row row offset
+  set x 0
+octet:
+  add at left x
+  bytes.load a dst at ?
+  add other right x
+  bytes.load b dst other ?
+  add value a b
+  shr value value 1
+  add at row x
+  bytes.store dst at value ?
+  add x x 1
+  lt x w -> octet up
+up:
+  sub y y 1
+  lt 0 y -> vertical_row done
+done:
+  return ok
+end
+
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
 proc jpeg_adobe_output in state:owner dst:mutbytes ok = err =
   locals layout:word w:word h:word area:word i:word n:word at:word p:word q:word r:word g:word b:word k:word
+  owner.load at state 13 ?
+  eq at 1 -> wide_alpha layout
+wide_alpha:
+  call jpeg_stock_wide_alpha state dst ?
+  return ok
+layout:
   owner.load layout state 3 ?
   eq layout 12 -> rgb need_four
 rgb:

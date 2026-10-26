@@ -17,7 +17,8 @@ EXPORTS = {
     HERE.parent / "avutil/time/time.vive": ("av_rescale_rnd",),
     HERE / "wave.vive": ("probe_wave_meta", "probe_wave_tag", "probe_wave_duration"),
     HERE.parent / "wav_container.vive": ("wav_ffmpeg_info", "wav_ffmpeg_pipe_info"),
-    HERE.parent / "matroska/stream.vive": ("mkv_track_delay", "mkv_laced_frames", "mkv_lace_trim"),
+    HERE.parent / "opus/packet.vive": ("opus_packet",),
+    HERE.parent / "matroska/stream.vive": ("mkv_track_timing", "mkv_laced_frames", "mkv_lace_trim"),
     HERE.parent / "matroska/packet.vive": ("mkv_open", "mkv_open_prefix", "mkv_select", "mkv_track", "mkv_packet_detail", "mkv_m4v_picture"),
 }
 

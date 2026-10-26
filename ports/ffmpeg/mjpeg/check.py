@@ -400,7 +400,7 @@ def main():
         records.extend(lossless)
         records.extend(adobe_cases(c,stock,cli,historical,args.samples))
         records.extend(sampling_cases(c,stock,cli,historical,args.samples,args.cjpeg))
-        alpha,alpha_boundary = alpha_cases(c,stock,cli,historical,args.libjpeg_build,args.cc,work)
+        alpha,alpha_boundary = alpha_cases(c,stock,cli,historical,args.libjpeg_build,args.cc,work,args.samples)
         records.extend(alpha)
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,

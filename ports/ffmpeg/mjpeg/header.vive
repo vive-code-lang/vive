@@ -10,7 +10,8 @@ end
 
 # Frame state. 0..8: width, height, component count, layout, output bytes,
 # maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
-# 10 is the IDCT profile, 11 the sample precision, 12 an exact RGB tuple.
+# 10 is the IDCT profile, 11 the sample precision, 12 an exact RGB tuple,
+# and 13 marks the high-depth subsampled fourth component.
 # 86 latches the DCT color selection and 87 records the pre-SOF range comment.
 # At 16/20/24 are four source offsets per quantization/DC/AC table.
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
@@ -656,7 +657,10 @@ sampled_k:
   eq hf t ?
   owner.load t state 44 ?
   eq vf t ?
-  eq precision 8 ?  # High-depth alpha enlargement is not admitted.
+  eq precision 8 -> sampled padded_alpha
+padded_alpha:
+  owner.store state 13 1 ?  # Stock's high-depth subsampled fourth component.
+
 sampled:
   eq mode 3 -> color_four high420
 high420:

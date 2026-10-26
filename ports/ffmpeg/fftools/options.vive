@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import storage
+
+# OptionDef names match whole keys or the part preceding the first stream
+# specifier. A leading slash reads the value from a file when options are applied.
+proc ff_cli_key in key:bytes start?:word length?:word ok = start length err =
+  locals size:word pos:word byte:word from:word
+  bytes.len size key
+  set from 0
+  eq size 0 -> scan first
+first:
+  bytes.load byte key 0 ?
+  eq byte 47 -> slash scan
+slash: set from 1
+scan: set pos from
+next: eq pos size -> done read
+read: bytes.load byte key pos ?
+  eq byte 58 -> done advance
+advance: add pos pos 1
+  jump next
+done: set start from
+  sub length pos from
+  return ok
+end
+
+# The caller owns argv and its option registry. A lookup caches one OptionDef
+# or group index until the next token. Native leaves also retain libav's errors.
+private foreign trusted nounwind proc read_token c ffcli_read in host:word i:word a?:word b?:word c?:word ok = a b c err =
+private foreign trusted nounwind proc lookup c ffcli_lookup in host:word i:word role?:word ok = role err =
+private foreign trusted nounwind proc close_group c ffcli_group in host:word arg:word named:word why?:word ok = err = why
+private foreign trusted nounwind proc add_option c ffcli_add in host:word i:word value:word why?:word ok = err = why
+private foreign trusted nounwind proc av_option c ffcli_avopt in host:word i:word matched?:word why?:word ok = matched err = why
+private foreign trusted nounwind proc lookup_negative c ffcli_negative in host:word i:word found?:word ok = found err =
+private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:word missing:word why?:word ok = why err =
+
+# Roles: unknown, named group, flag, required argument, optional exit argument.
+# add_option's value selects the next argv entry (2), true (1) or false (0).
+private proc split_token in host:word argc:word i:word escaped:word out?:word literal?:word status?:word ok = out literal err = status
+  locals next:word a?:word b?:word c?:word role?:word flag:word matched?:word neg?:word
+  call read_token host i a b c else invalid
+  add next i 1
+  eq a 45 -> dash output
+dash:
+  eq b 45 -> double ordinary
+double:
+  eq c 0 -> marker ordinary
+marker:
+  set literal 1
+  set out next
+  return ok
+ordinary:
+  eq escaped 1 -> output single
+single:
+  eq b 0 -> output option
+output:
+  set flag 0
+  call close_group host i flag status else failed
+  jump one
+option:
+  call lookup host i role else invalid
+  eq role 0 -> fallback named
+named:
+  eq role 1 -> group_arg flag_option
+group_arg:
+  lt next argc -> group missing
+group:
+  set flag 1
+  call close_group host next flag status else failed
+  jump two
+flag_option:
+  eq role 2 -> enable required
+enable:
+  set flag 1
+  call add_option host i flag status else failed
+  jump one
+required:
+  eq role 3 -> need_arg arg
+need_arg:
+  lt next argc -> arg missing
+arg:
+  set flag 2
+  call add_option host i flag status else failed
+  jump two
+fallback:
+  lt next argc -> av negative
+av:
+  call av_option host i matched status else failed
+  eq matched 1 -> two negative
+negative:
+  eq b 110 -> maybe_no unknown
+maybe_no:
+  eq c 111 -> negated unknown
+negated:
+  call lookup_negative host i neg else invalid
+  eq neg 0 -> unknown disable
+disable:
+  set flag 0
+  call add_option host i flag status else failed
+  jump one
+missing: set flag 1
+  jump report
+unknown: set flag 0
+report: call diagnostic host i flag status else invalid
+failed: return err
+invalid: set status 22
+  return err
+two: add next next 1
+one: set out next
+  set literal 0
+  return ok
+end
+
+proc ff_cli_split in host:word argc:word status?:word ok = status err =
+  locals i:word escaped:word out?:word literal?:word why?:word
+  set i 1
+  set escaped 0
+token:
+  lt i argc -> read done
+read:
+  call split_token host argc i escaped out literal why else failed
+  set i out
+  set escaped literal
+  drop out
+  drop literal
+  jump token
+failed: set status why
+  return ok
+done: set status 0
+  return ok
+end

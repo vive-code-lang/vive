@@ -32,11 +32,16 @@ from reference import CACHE, REVISION, configure_args
 from pcm.build import MAPS as PCM_MAPS, PACKED, PLANAR, library as linear_pcm_library
 from pcm.special.build import DECODERS as SPECIAL_DECODERS, ENCODERS as SPECIAL_ENCODERS, ENTRIES as SPECIAL_ENTRIES, library as special_pcm_library
 from pcm.disc.build import EXPORTS as DISC_ENTRIES, library as disc_pcm_library
+from pcm.disc.framing.build import library as disc_framing_library
+from pcm.s302m.build import library as s302m_library
 from h264_entropy.build import archive as cavlc_archive
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library
 from transpose.build import library as transpose_library
 from mpaudio.build import library as mpaudio_library
+from ffv1.build import library as ffv1_library
+from ffv1.rows.build import library as ffv1_rows_library
+from fftools.build import library as fftools_library
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
@@ -44,15 +49,25 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
            "linear-pcm": "../pcm/linear-pcm", "h264-pred": "h264_pred", "h264-cavlc": "../h264_entropy/ffmpeg",
            "bsf": "../bsf/ffmpeg", "special-pcm": "../pcm/special/special-pcm",
            "disc-pcm": "../pcm/disc/disc-pcm", "swr": "../swresample/ffmpeg",
-           "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered"}
+           "transpose": "../transpose/transpose", "mpaudio": "../mpaudio/registered",
+           "disc-framing": "../pcm/disc/framing/disc-framing", "s302m": "../pcm/s302m/s302m", "ffv1-rice": "../ffv1/ffv1_rice",
+           "ffv1-rows": "../ffv1/rows/ffv1_rows", "fftools": "../fftools/ffmpeg"}
+PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("img2dec-local-close",)
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
+DISC_FRAMING = (("dvd_header", "dvd_receive", "dvd_preserve"), ("dvd_config", "dvd_send"),
+                ("bd_header",), ("bd_config", "bd_send"))
+MP3 = ("mpa_header", "mp3_side_info", "mp3_scalefactor_bits", "mp3_scalefactors", "mp3_huff_try", "mp3_exponents", "mp3_reorder")
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be",
                               *PCM_MAPS, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
-           **{"libavcodec/" + unit: (entry,) for unit, entry in zip(DISC_CALLERS, DISC_ENTRIES)},
+           **{"libavcodec/" + unit: (entry, *framing) for unit, entry, framing in zip(DISC_CALLERS, DISC_ENTRIES, DISC_FRAMING)},
+           "libavcodec/s302m": ("aes3_header", "aes3_unpack"), "libavcodec/s302menc": ("aes3_format", "aes3_pack", "aes3_packet_size"),
+           "libavcodec/ffv1dec": ("ffv1_rice_get", "ffv1_line_get", "ffv1_range_predict", "ffv1_range_restore",
+                                  "ffv1_slice_count", "ffv1_slice_tail", "ffv1_slice_crc"),
+           "libavcodec/ffv1enc": ("ffv1_rice_put", "ffv1_line_put", "ffv1_range_predict", "ffv1_range_difference", "ffv1_slice_seal"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",), "libavcodec/adpcm": ("decode_ima_wav_plane",),
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
@@ -62,10 +77,11 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
                *(("flac_pack24_le",) if sys.byteorder == "little" else ("flac_pack24_be", "flac_pack16_be", "flac_pack32_be"))),
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
-           "libavcodec/bsf/chomp": ("bsf_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_prefix", "bsf_prepend"),
-           "libavcodec/mpegaudiodec_fixed": ("mpa_header", "mp3_side_info", "mp3_reorder", "mp3_antialias_fixed"),
-           "libavcodec/mpegaudiodec_float": ("mpa_header", "mp3_side_info", "mp3_reorder"),
-           "libswresample/resample": ("swr_fir_s16",), "libavfilter/vf_transpose": ("transpose_slice",),
+           "libavcodec/bsf/chomp": ("bsf_filter_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_filter_dump",),
+           "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend"),
+           "libavcodec/mpegaudiodec_fixed": (*MP3, "mp3_antialias_fixed"),
+           "libavcodec/mpegaudiodec_float": MP3, "fftools/cmdutils": ("ff_cli_key", "ff_cli_split"),
+           "libswresample/resample": ("swr_fir_integer", "swr_point"), "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",)}
@@ -76,19 +92,25 @@ def run(*args, **kw):
 
 
 def apply_patches(stock, src, out):
-    # Every feature patch is based on the same upstream configure. Apply each to
-    # that common base, then merge the independent option/list/library additions.
+    # Each option describes a change relative to stock configure or its named
+    # prerequisite. Merge those changes without losing the other options.
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         directory = Path(tmp)
         base, merged = stock / "configure", directory / "combined"
         shutil.copyfile(base, merged)
-        for patch_name in PATCHES.values():
+        for feature, patch_name in PATCHES.items():
             patch = HERE / (patch_name + ".patch")
             variant = directory / "configure"
             shutil.copyfile(base, variant)
+            ancestor = base
+            if feature in PATCH_BASE:
+                prerequisite = HERE / (PATCHES[PATCH_BASE[feature]] + ".patch")
+                run("git", "apply", "--include=configure", prerequisite, cwd=directory, env=env)
+                ancestor = directory / "prerequisite"
+                shutil.copyfile(variant, ancestor)
             run("git", "apply", "--include=configure", patch, cwd=directory, env=env)
-            result = run("git", "merge-file", "-p", "--union", merged, base, variant, stdout=subprocess.PIPE)
+            result = run("git", "merge-file", "-p", "--union", merged, ancestor, variant, stdout=subprocess.PIPE)
             merged.write_bytes(result.stdout)
         shutil.copyfile(merged, src / "configure")
     for name in (*PATCHES.values(), *CODEC_PATCHES, *UPSTREAM_FIXES):
@@ -109,6 +131,11 @@ def libraries(out, compiler, cc):
                     nal_library, idct_library, pred_library, png_library, qtrle_library, bsf_library, mpaudio_library):
         library(link, compiler, cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
+    disc_framing_library(link, ROOT / "core", cc, native=compiler)
+    s302m_library(link, compiler, cc, ROOT / "core/runtime")
+    ffv1_library(link, compiler, cc, ROOT / "core/runtime")
+    ffv1_rows_library(link, compiler, cc, ROOT / "core/runtime")
+    fftools_library(link, compiler, cc, ROOT / "core/runtime")
     swr_library(link, compiler, ROOT / "core/runtime", cc)
     transpose_library(link, compiler, ROOT / "core/runtime", cc, PORT / "transpose/transpose.vive")
     cavlc_archive(compiler, ROOT / "core/runtime", cc, link)
@@ -138,6 +165,8 @@ def registered(exe):
         listing = subprocess.check_output([exe, "-hide_banner", "-" + kind], text=True)
         table = listing.split("--\n", 1)[1]
         inventory[kind] = sorted(line.split()[1] for line in table.splitlines() if line.strip())
+    bsfs = subprocess.check_output([exe, "-hide_banner", "-bsfs"], text=True).split("Bitstream filters:\n", 1)[1]
+    inventory["bsfs"] = sorted(line.strip() for line in bsfs.splitlines() if line.strip())
     return inventory
 
 
@@ -166,15 +195,16 @@ def build(args):
                      "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
                      "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim",
                      "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata",
-                     "--enable-demuxer=data,mp3", "--enable-muxer=data", "--enable-decoder=mp3,mp3float", "--enable-parser=mpegaudio"]
+                     "--enable-demuxer=data,mp3,mpegts,matroska", "--enable-muxer=data,mpegts,matroska", "--enable-decoder=mp3,mp3float,s302m,ffv1",
+                     "--enable-encoder=s302m,ffv1", "--enable-parser=mpegaudio"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         if mode == "vive":
             apply_patches(stock, src, out)
             link = libraries(out, args.native_c.resolve(), args.cc)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
-            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/special", "pcm/disc",
-                        "h264_entropy", "bsf", "swresample", "transpose"))]
+            includes = [link / "include", HERE, *(PORT / name for name in ("pcm", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
+                        "h264_entropy", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes),
                       f"--extra-ldflags=-L{link}"]

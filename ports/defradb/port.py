@@ -205,6 +205,8 @@ def main() -> None:
                         help="return HTTP 400 when a REST create matches a deleted document")
     parser.add_argument("--go-upsert", action="store_true",
                         help="record supplied upsert fields and filter the result of a zero-match create")
+    parser.add_argument("--go-operation-names", action="store_true",
+                        help="honor the selected mutation in explicit transactions and reject unknown operation names")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     parser.add_argument("--guard-ffi-delete", action="store_true",
@@ -243,6 +245,8 @@ def main() -> None:
     if args.go_upsert:
         subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch",
                         HERE / "upsert/go_variables.patch"], cwd=checkout, check=True)
+    if args.go_operation_names:
+        subprocess.run(["git", "apply", HERE / "operation_names/upstream.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:

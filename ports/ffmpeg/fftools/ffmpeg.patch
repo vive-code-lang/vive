@@ -1,0 +1,77 @@
+--- a/configure
++++ b/configure
+@@ -277,6 +277,7 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-fftools use checked Vive command-line option grouping [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_fftools
+     gmp
+     libaribb24
+     liblensfun
+@@ -7370,6 +7372,10 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_fftools   && { require libvive_fftools ffcli.h vive_ff_cli_key -lvive_fftools;
++                               ffmpeg_extralibs="$ffmpeg_extralibs libvive_fftools_extralibs";
++                               ffplay_extralibs="$ffplay_extralibs libvive_fftools_extralibs";
++                               ffprobe_extralibs="$ffprobe_extralibs libvive_fftools_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/fftools/cmdutils.c
++++ b/fftools/cmdutils.c
+@@ -787,13 +787,22 @@
+     uninit_opts();
+ }
+ 
++#if CONFIG_LIBVIVE_FFTOOLS
++#include "ffcli_adapter.h"
++#endif
++
+ int split_commandline(OptionParseContext *octx, int argc, char *argv[],
+                       const OptionDef *options,
+                       const OptionGroupDef *groups, int nb_groups)
+ {
+     int ret;
++#if CONFIG_LIBVIVE_FFTOOLS
++    uint64_t status;
++    FFCLIHost host = { .ctx = octx, .options = options, .groups = groups, .nb_groups = nb_groups };
++#else
+     int optindex = 1;
+     int dashdash = -2;
++#endif
+ 
+     /* perform system-dependent conversions for arguments list */
+     prepare_app_arguments(&argc, &argv);
+@@ -804,6 +813,13 @@
+ 
+     av_log(NULL, AV_LOG_DEBUG, "Splitting the commandline.\n");
+ 
++#if CONFIG_LIBVIVE_FFTOOLS
++    host.argv = argv;
++    if (!vive_ff_cli_split((uintptr_t)&host, argc, &status))
++        return AVERROR_BUG;
++    if (status)
++        return -(int)status;
++#else
+     while (optindex < argc) {
+         const char *opt = argv[optindex++], *arg;
+         const OptionDef *po;
+@@ -900,6 +916,8 @@
+         av_log(NULL, AV_LOG_ERROR, "Unrecognized option '%s'.\n", opt);
+         return AVERROR_OPTION_NOT_FOUND;
+     }
++
++#endif
+ 
+     if (octx->cur_group.nb_opts || codec_opts || format_opts)
+         av_log(NULL, AV_LOG_WARNING, "Trailing option(s) found in the "
