@@ -54,10 +54,11 @@ proc set_drop<K> in set:HashSet<K> ok - err -
   return ok
 end
 
-# On a hit, return the resident and the exact link that led to its slot.
+# On a hit, return its index and the exact link that led to its slot.
 # On a miss, pred names the zero link where a new entry can be appended.
-private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word old?:K ok cells meta mask item hash pred idx old err cells meta mask item hash pred
-  locals link:word i:word dirs:word
+private proc set_find<K:key> in cells:slots<K> meta:owner mask:word item:K hash:word pred?:word idx?:word ok cells meta mask item hash pred idx err cells meta mask item hash pred
+  locals link:word i:word dirs:word query:ref<K> resident:ref<K> matches:word
+  ref.local query item
   add dirs mask 1
   and pred hash mask
 probe:
@@ -65,20 +66,21 @@ probe:
   eq link 0 -> absent compare
 compare:
   sub i link 1
-  slots.take cells i old else broken
-  value.eq old item -> found skip
+  slots.borrow resident cells i else broken
+  ref.eq matches resident query
+  drop resident
+  eq matches 1 -> found skip
 skip:
-  slots.put cells i old else broken_old
   add pred dirs i
   jump probe
 found:
   set idx i
+  drop query
   return ok
 absent:
+  drop query
   return err
 broken:
-  fault
-broken_old:
   fault
 end
 
@@ -122,12 +124,11 @@ broken_key:
 end
 
 proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word
   unpack set cells meta mask top free
   value.hash hash query
-  call set_find<K> cells meta mask query hash pred i old -> present missing
+  call set_find<K> cells meta mask query hash pred i -> present missing
 present:
-  slots.put cells i old else broken
   set found 1
   jump done
 missing:
@@ -135,17 +136,14 @@ missing:
 done:
   pack set cells meta mask top free
   return ok
-broken:
-  fault
 end
 
 proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
-  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word old:K dirs:word cap:word link:word at:word follow:word
+  locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word dirs:word cap:word link:word at:word follow:word
   unpack set cells meta mask top free
   value.hash hash item
-  call set_find<K> cells meta mask item hash pred i old -> duplicate absent
+  call set_find<K> cells meta mask item hash pred i -> duplicate absent
 duplicate:
-  slots.put cells i old else broken_dup
   drop item
   set inserted 0
   jump done
@@ -183,8 +181,6 @@ done:
 refused:
   pack set cells meta mask top free
   return err
-broken_dup:
-  fault
 broken_item:
   fault
 end
@@ -194,13 +190,14 @@ proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err
   locals cells:slots<K> meta:owner mask:word top:word free:word hash:word pred:word i:word at:word follow:word
   unpack set cells meta mask top free
   value.hash hash query
-  call set_find<K> cells meta mask query hash pred i stored else absent
+  call set_find<K> cells meta mask query hash pred i else absent
   add at mask 1
   add at at i
   owner.load follow meta at else broken
   owner.store meta pred follow else broken
   owner.store meta at free else broken
   add free i 1
+  slots.take cells i stored else broken
   pack set cells meta mask top free
   return ok
 absent:
