@@ -1,0 +1,126 @@
+import ../../std/owned_vector.vive
+
+# The logical queue is reverse(front) followed by back.
+private record Fifo<T> front:Vector<T> back:Vector<T>
+
+proc fifo_init<T> in queue?:Fifo<T> capacity:word ok queue capacity err capacity
+  locals front:Vector<T> back:Vector<T>
+  buffer.init front capacity else refused
+  buffer.init back capacity else release_front
+  pack queue front back
+  return ok
+release_front:
+  buffer.release_empty front -> refused release_front
+refused:
+  return err
+end
+
+proc fifo_push<T> in queue:Fifo<T> item:T ok queue err queue item
+  locals front:Vector<T> back:Vector<T>
+  unpack queue front back
+  call vector_push<T> back item else refused
+  pack queue front back
+  return ok
+refused:
+  pack queue front back
+  return err
+end
+
+# status=0 means empty on the error edge; status=1 means reserve refused.
+# A failed refill allocation happens before moving any resident.
+proc fifo_pop<T> in queue:Fifo<T> item?:T status?:word ok queue item status err queue status
+  locals front:Vector<T> back:Vector<T> size:word carried:T
+  unpack queue front back
+  set status 0
+  buffer.len size front
+  eq size 0 -> refill take_front
+refill:
+  buffer.len size back
+  eq size 0 -> refused reserve
+reserve:
+  buffer.reserve front size else no_room
+move:
+  buffer.take back carried -> put_front take_front
+put_front:
+  buffer.put front carried -> move put_front
+take_front:
+  buffer.take front item -> found take_front
+found:
+  pack queue front back
+  return ok
+no_room:
+  set status 1
+refused:
+  pack queue front back
+  return err
+end
+
+proc fifo_empty<T> in queue:Fifo<T> empty?:word ok queue empty err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back
+  set empty 0
+  buffer.len size front
+  eq size 0 -> inspect done
+inspect:
+  buffer.len size back
+  eq size 0 -> vacant done
+vacant:
+  set empty 1
+done:
+  pack queue front back
+  return ok
+end
+
+# Preflight both lengths so refusal cannot consume one half of the queue.
+proc fifo_release_empty<T> in queue:Fifo<T> ok - err queue
+  locals front:Vector<T> back:Vector<T> size:word
+  unpack queue front back
+  buffer.len size front
+  eq size 0 -> inspect occupied
+inspect:
+  buffer.len size back
+  eq size 0 -> release_front occupied
+release_front:
+  buffer.release_empty front -> release_back release_front
+release_back:
+  buffer.release_empty back -> done release_back
+done:
+  return ok
+occupied:
+  pack queue front back
+  return err
+end
+
+# Explicit FIFO destruction avoids a refill allocation during cleanup.
+proc fifo_drop<T> in queue:Fifo<T> ok - err -
+  locals front:Vector<T> back:Vector<T> item:T left:word right:word
+  unpack queue front back
+front_next:
+  buffer.take front item -> front_one release_front
+front_one:
+  drop item
+  jump front_next
+release_front:
+  buffer.release_empty front -> reverse release_front
+reverse:
+  set left 0
+  buffer.len right back
+reverse_next:
+  lt left right else back_next
+  sub right right 1
+  lt left right else back_next
+swap:
+  buffer.swap back left right -> swapped swap
+swapped:
+  add left left 1
+  jump reverse_next
+back_next:
+  buffer.take back item -> back_one release_back
+back_one:
+  drop item
+  jump back_next
+release_back:
+  buffer.release_empty back -> done release_back
+done:
+  return ok
+end

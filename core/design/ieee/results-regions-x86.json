@@ -1,0 +1,14 @@
+{
+  "procedures": 26,
+  "atomic_cases": 29944,
+  "media_compositions": 512,
+  "total_per_backend": 30473,
+  "refusals": 7,
+  "quiet_nan_bit_differences_from_softfloat": {
+    "reference": 3015,
+    "clang": 183,
+    "gcc": 93
+  },
+  "negative_sources": 8,
+  "incompatible_environment_controls_per_native_compiler": 2
+}

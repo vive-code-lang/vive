@@ -9,20 +9,7 @@
 #ifdef USE_SOFTFLOAT
 #include "softfloat.h"
 #else
-#include <fenv.h>
-#include <float.h>
-#include <math.h>
-#if defined(__x86_64__)
-#include <xmmintrin.h>
-#endif
-#pragma STDC FENV_ACCESS ON
-#pragma STDC FP_CONTRACT OFF
-_Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
-               FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
-               DBL_MAX_EXP == 1024 && FLT_EVAL_METHOD == 0, "binary32/64 target");
-#ifdef __FAST_MATH__
-#error "exact scalar probe requires strict floating-point flags"
-#endif
+#include "native_env.h"
 #endif
 
 enum Op { BITS, NEG, ADD, SUB, MUL, DIV, FMA, U64, FROM32, FROM64 };
@@ -59,11 +46,6 @@ static uint64_t scalar64(enum Op op, uint64_t x, uint64_t y, uint64_t z)
     }
 }
 #else
-static float as32(uint32_t u) { float f; memcpy(&f,&u,sizeof(f)); return f; }
-static uint32_t bits32(float f) { uint32_t u; memcpy(&u,&f,sizeof(u)); return u; }
-static double as64(uint64_t u) { double f; memcpy(&f,&u,sizeof(f)); return f; }
-static uint64_t bits64(double f) { uint64_t u; memcpy(&u,&f,sizeof(u)); return u; }
-
 static uint64_t scalar32(enum Op op, uint64_t x, uint64_t y, uint64_t z)
 {
     float a = as32(x), b = as32(y), c = as32(z);
@@ -94,32 +76,20 @@ static uint64_t scalar64(enum Op op, uint64_t x, uint64_t y, uint64_t z)
     }
 }
 
-static int admitted(const char *control)
+static void force_control(const char *name)
 {
-    if (!strcmp(control,"upward") && fesetround(FE_UPWARD)) return 0;
-    if (fegetround() != FE_TONEAREST) return 0;
+    if (!strcmp(name,"upward")) { fesetround(FE_UPWARD); return; }
+    if (strcmp(name,"flush")) return;
 #if defined(__x86_64__)
-    unsigned csr = _mm_getcsr();
-    uint16_t cw;
-    __asm__ volatile("fnstcw %0" : "=m"(cw));
-    if (!strcmp(control,"flush")) { _mm_setcsr(csr | (1u<<15)); csr = _mm_getcsr(); }
-    fprintf(stderr,"x86_64 MXCSR=%#x x87CW=%#x, FE_TONEAREST\n",csr,cw);
-    return (csr & (0x8040u|0x6000u)) == 0 && (csr & 0x1f80u) == 0x1f80u &&
-           (cw & 0x0c3fu) == 0x003fu;
+    _mm_setcsr(_mm_getcsr() | (1u<<15));
 #elif defined(__aarch64__)
     uint64_t fpcr;
     __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
-    if (!strcmp(control,"flush")) {
-        fpcr |= UINT64_C(1)<<24;
-        __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(fpcr) : "memory");
-        __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
-    }
-    fprintf(stderr,"aarch64 FPCR=%#" PRIx64 ", FE_TONEAREST\n",fpcr);
-    return !(fpcr & ((UINT64_C(1)<<24)|(UINT64_C(3)<<22)|0x9f00u|3u));
-#else
-    return 0;
+    fpcr |= UINT64_C(1)<<24;
+    __asm__ volatile("msr fpcr, %0\n\tisb" :: "r"(fpcr) : "memory");
 #endif
 }
+
 #endif
 
 int main(int argc, char **argv)
@@ -128,7 +98,8 @@ int main(int argc, char **argv)
     softfloat_roundingMode = softfloat_round_near_even;
     softfloat_detectTininess = softfloat_tininess_afterRounding;
 #else
-    if (!admitted(argc == 2 ? argv[1] : "")) {
+    if (argc == 2) force_control(argv[1]);
+    if (!vive_fp_admitted(stderr)) {
         fputs("native floating-point environment refused\n",stderr);
         return 2;
     }

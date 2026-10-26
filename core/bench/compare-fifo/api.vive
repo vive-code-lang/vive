@@ -1,0 +1,26 @@
+import fifo.vive
+
+type Queue<T> = Fifo<T>
+proc q_init<T> in q?:Queue<T> cap:word ok q cap err cap
+  call fifo_init<T> q cap else refused
+  return ok
+refused:
+  return err
+end
+proc q_push<T> in q:Queue<T> item:T ok q err q item
+  call fifo_push<T> q item else refused
+  return ok
+refused:
+  return err
+end
+proc q_pop<T> in q:Queue<T> item?:T status?:word ok q item status err q status
+  call fifo_pop<T> q item status else refused
+  return ok
+refused:
+  return err
+end
+proc q_close<T> in q:Queue<T> ok - err -
+  call fifo_drop<T> q -> closed closed
+closed:
+  return ok
+end
