@@ -3,7 +3,8 @@
 
 extern bool vive_mp3_stream_tag(const uint8_t *,size_t,uint64_t,uint64_t,uint8_t *,size_t,uint64_t *);
 extern bool vive_mp3_present(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *);
-extern bool vive_mp3_clock(uint64_t,uint64_t,uint64_t *);
+extern bool vive_mp3_parser_clock(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
+                                  uint64_t *,uint64_t *,uint64_t *,uint64_t *);
 extern bool vive_mp3_prepare(const uint8_t *,size_t,const uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,
                              uint8_t *,size_t,uint64_t *,uint64_t *,uint64_t *);
 extern bool vive_mp3_entropy_rows(const uint8_t *,size_t,const uint8_t *,size_t,uint8_t *,size_t,
@@ -43,17 +44,19 @@ bool mp3_spectrum_next(struct Mp3SpectrumReader *r, struct Mp3Spectrum *frame)
         if (!vive_mp3_prepare(packet,bytes,r->history[r->history_bank],(size_t)r->history_size,
                 r->side,sizeof r->side,r->main,sizeof r->main,r->history[next],sizeof r->history[next],
                 &length,&kept,&missing)) break;
-        struct Mp3Spectrum f={.offset=pos,.bytes=bytes,.sample=r->sample,
+        struct Mp3Spectrum f={.offset=pos,.bytes=bytes,.sample=r->sample,.pts=r->clock,
             .channels=le32(r->raw.info+16),.rate=le32(r->raw.info+4)};
-        uint64_t count=le32(r->raw.info+12);
+        uint64_t count=le32(r->raw.info+12),shape,waiting,duration,next_clock;
         if (!vive_mp3_present(r->sample,count,r->leading,r->first_discard,r->last_discard,&f.first_sample,&f.samples) ||
-            !vive_mp3_clock(r->sample,f.rate,&f.pts) ||
+            !vive_mp3_parser_clock(packet,bytes,count,f.rate,r->shape,r->waiting,r->duration,r->clock,
+                                   &shape,&waiting,&duration,&next_clock) ||
             !vive_mp3_entropy_rows(packet,bytes,r->main,(size_t)length,r->side,sizeof r->side,
                 r->scales[0],sizeof r->scales[0],r->scales[1],sizeof r->scales[1],r->work,sizeof r->work,
                 r->staged,sizeof r->staged,r->published,sizeof r->published,missing,&f.rows,&f.concealed)) break;
         r->history_bank=next;
         r->history_size=kept;
         r->sample+=count;
+        r->shape=shape;r->waiting=waiting;r->duration=duration;r->clock=next_clock;
         f.coefficients=r->published;
         *frame=f;
         return true;

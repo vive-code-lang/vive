@@ -165,7 +165,7 @@ def compile_clients(root, out, cc, sanitize):
         if mode != "observed":
             commands[mode] = out/("command-" + mode)
             subprocess.run([*flags, "-I", HERE, "-I", build, "-I", (build/"src").resolve(), gc, command_main, common,
-                            HERE/"client.c", HERE/"command.c", *libs, "-L" + str(root/"link"), *extras,
+                            HERE/"client.c", HERE/"command_args.c", HERE/"command.c", *libs, "-L" + str(root/"link"), *extras,
                             "-o", commands[mode]], check=True)
     return bins, commands
 

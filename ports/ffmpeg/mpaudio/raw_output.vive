@@ -1,0 +1,67 @@
+import storage
+
+# FFmpeg's ordinary S16 matrix for a raw output locked to its first channel
+# layout. A mono center sent to both speakers is scaled by sqrt(1/2) in Q15;
+# a stereo pair sent to mono uses two half-weighted terms with one rounding.
+proc mp3_pcm_channels in src:bytes dst:mutbytes samples:word sourceChannels:word targetChannels:word written?:word ok = written err =
+  locals n:word inUnit:word outUnit:word need:word bytes:word pos:word at:word left:word right:word value:word second:word used:word
+  le 1 sourceChannels ?
+  le sourceChannels 2 ?
+  le 1 targetChannels ?
+  le targetChannels 2 ?
+  le samples 1152 ?
+  shl inUnit sourceChannels 1
+  shl outUnit targetChannels 1
+  mul need samples inUnit
+  bytes.len n src
+  le need n ?
+  mul bytes samples outUnit
+  bytes.len n dst
+  le bytes n ?
+  set pos 0
+  set at 0
+  set used 0
+next:
+  lt used samples -> read done
+read:
+  bytes.read left src pos u16le ?
+  eq sourceChannels targetChannels -> identity change
+identity:
+  bytes.write dst at u16le left ?
+  eq sourceChannels 1 -> advance copy_right
+copy_right:
+  add second pos 2
+  bytes.read right src second u16le ?
+  add second at 2
+  bytes.write dst second u16le right ?
+  jump advance
+change:
+  sext left left 16
+  eq sourceChannels 2 -> mono stereo
+mono:
+  add second pos 2
+  bytes.read right src second u16le ?
+  sext right right 16
+  add value left right
+  add value value 1
+  sar value value 1 64
+  and value value 65535
+  bytes.write dst at u16le value ?
+  jump advance
+stereo:
+  mul value left 23170
+  add value value 16384
+  sar value value 15 64
+  and value value 65535
+  bytes.write dst at u16le value ?
+  add second at 2
+  bytes.write dst second u16le value ?
+advance:
+  add pos pos inUnit
+  add at at outUnit
+  add used used 1
+  jump next
+done:
+  set written bytes
+  return ok
+end

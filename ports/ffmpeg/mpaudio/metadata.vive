@@ -180,3 +180,36 @@ proc mp3_clock in samples:word rate:word ticks?:word ok = ticks err =
   mul ticks samples ratio
   return ok
 end
+
+# The raw MPEG parser keeps its last public packet duration during a rate or
+# version transition. The fourth consecutive new header confirms the change.
+# PCM still carries its actual current rate. No packet payload is inspected.
+proc mp3_parser_clock in packet:bytes samples:word rate:word prior:word waiting:word duration:word tick:word shape?:word nextWait?:word active?:word following?:word ok = shape nextWait active following err =
+  locals raw:word header:word wait:word frame:word room:word clock:word
+  le waiting 3 ?
+  bytes.read raw packet 0 u32be ?
+  and header raw 0xfffe0c00
+  set wait waiting
+  set frame duration
+  eq prior 0 -> confirmed previously
+previously:
+  eq header prior -> stability changed
+changed:
+  set wait 3
+stability:
+  eq wait 0 -> confirmed hold
+hold:
+  sub wait wait 1
+  jump advance
+confirmed:
+  call mp3_clock samples rate clock ?
+  set frame clock
+advance:
+  sub room 0xffffffffffffffff tick
+  le frame room ?
+  set shape header
+  set nextWait wait
+  set active frame
+  add following tick frame
+  return ok
+end

@@ -1,0 +1,168 @@
+import frame.vive
+import fixed_granule.vive
+import stereo.vive
+import spectral.vive
+import imdct.vive
+import synthesis.vive
+
+# A concealed granule still advances IMDCT overlap. Its new spectrum is zero.
+private proc mp3_silent_spectrum in buf:mutbytes ok = err =
+  locals at:word
+  set at 0
+next:
+  bytes.write buf at u32le 0 ?
+  add at at 4
+  lt at 2304 -> next done
+done:
+  return ok
+end
+
+# Reorder and antialias admitted coefficients, then run the inverse hybrid
+# filterbank with the channel's previous overlap and the fixed MDCT window.
+private proc mp3_inverse in row:bytes buf:mutbytes overlap:mutbytes sb:mutbytes wins:bytes tmp:mutbytes rate:word concealed:word big:word ok = err =
+  locals block:word mixed:word n:word
+  bytes.load block row 8 ?
+  bytes.load mixed row 9 ?
+  eq concealed 0 -> reorder imdct
+reorder:
+  call mp3_reorder buf tmp rate block mixed n ?
+  drop n
+  call mp3_antialias_fixed buf block mixed big n ?
+  drop n
+imdct:
+  call mp3_imdct_fixed buf overlap sb wins tmp block mixed big n ?
+  return ok
+end
+
+# Consume one or two channel rows for each granule. All borrowed tables and
+# workspaces can be allocated once per stream. side and quant come from the
+# single authenticated entropy packet, with first/second scalefactor banks.
+proc mp3_hybrid_frame in packet:bytes quant:bytes side:bytes first:bytes second:bytes small:bytes shifts:bytes mantissas:bytes wins:bytes exps:mutbytes deq:mutbytes left:mutbytes right:mutbytes tmp:mutbytes overlapL:mutbytes overlapR:mutbytes sbL:mutbytes sbR:mutbytes concealedRows:word groups?:word ok = groups err =
+  locals raw:word layer:word rate:word lsf:word channels:word ext:word crc:word mode:word grs:word gr:word row:word sideAt:word quantAt:word sbAt:word n:word result:word big:word hidden:word
+  bytes.read raw packet 0 u32be ?
+  call mpa_codes raw layer rate lsf channels ext crc ?
+  eq layer 3 ?
+  shr mode raw 6
+  and mode mode 3
+  select.eq grs lsf 0 2 1
+  mul n grs channels
+  le concealedRows n ?
+  set big 0
+  set gr 0
+granule:
+  mul row gr channels
+  mul sideAt row 32
+  mul quantAt row 1152
+  mul sbAt gr 2304
+  select.lt hidden row concealedRows 1 0
+  eq hidden 0 -> real silent
+silent:
+  call mp3_silent_spectrum left ?
+  eq channels 1 -> inverse silent_right
+silent_right:
+  call mp3_silent_spectrum right ?
+  jump inverse
+real:
+  eq gr 0 -> first_gr second_gr
+first_gr:
+  call mp3_fixed_granule quant[quantAt,1152] side[sideAt,32] first[0,40] rate exps small shifts mantissas deq left big result ?
+  drop result
+  eq channels 1 -> inverse first_right
+first_right:
+  add sideAt sideAt 32
+  add quantAt quantAt 1152
+  call mp3_fixed_granule quant[quantAt,1152] side[sideAt,32] first[40,40] rate exps small shifts mantissas deq right big result ?
+  drop result
+  eq mode 1 -> first_stereo right_done
+first_stereo:
+  call mp3_joint side sideAt first[40,40] left right rate lsf ext big ?
+  jump right_done
+second_gr:
+  call mp3_fixed_granule quant[quantAt,1152] side[sideAt,32] second[0,40] rate exps small shifts mantissas deq left big result ?
+  drop result
+  eq channels 1 -> inverse second_right
+second_right:
+  add sideAt sideAt 32
+  add quantAt quantAt 1152
+  call mp3_fixed_granule quant[quantAt,1152] side[sideAt,32] second[40,40] rate exps small shifts mantissas deq right big result ?
+  drop result
+  eq mode 1 -> second_stereo right_done
+second_stereo:
+  call mp3_joint side sideAt second[40,40] left right rate lsf ext big ?
+right_done:
+  sub sideAt sideAt 32
+inverse:
+  call mp3_inverse side[sideAt,32] left overlapL sbL[sbAt,2304] wins tmp rate hidden big ?
+  eq channels 1 -> next inverse_right
+inverse_right:
+  add sideAt sideAt 32
+  call mp3_inverse side[sideAt,32] right overlapR sbR[sbAt,2304] wins tmp rate hidden big ?
+next:
+  add gr gr 1
+  lt gr grs -> granule done
+done:
+  set groups grs
+  return ok
+end
+
+private proc mp3_joint in side:bytes at:word rightSF:bytes left:mutbytes right:mutbytes rate:word lsf:word ext:word big:word ok = err =
+  locals i:word block:word mixed:word compression:word count:word
+  add i at 8
+  bytes.load block side i ?
+  add i i 1
+  bytes.load mixed side i ?
+  add i at 6
+  bytes.read compression side i u16le ?
+  call mp3_stereo_fixed left right rightSF rate block mixed lsf compression ext big count ?
+  return ok
+end
+
+# Fixed FFmpeg carries one shared dither residual across a complete channel
+# before synthesizing the next channel. Each channel has its own 512-phase
+# offset and mirrored 1,024-word ring.
+private proc mp3_synth_channel in bands:bytes ring:mutbytes tmp:mutbytes pcm:mutbytes slots:word channels:word ch:word offset:word dither:word big:word ok = err =
+  locals slot:word srcAt:word dstAt:word span:word next:word residual:word
+  mul span channels 31
+  add span span 1
+  shl span span 1
+  set slot 0
+next_slot:
+  shl srcAt slot 7
+  shl dstAt slot 5
+  mul dstAt dstAt channels
+  add dstAt dstAt ch
+  shl dstAt dstAt 1
+  call mp3_synth_fixed bands[srcAt,128] ring tmp pcm[dstAt,span] offset dither channels big next residual ?
+  set offset next
+  set dither residual
+  drop next
+  drop residual
+  add slot slot 1
+  lt slot slots -> next_slot done
+done:
+  return ok
+end
+
+proc mp3_pcm_frame in sbL:bytes sbR:bytes ringL:mutbytes ringR:mutbytes tmp:mutbytes pcm:mutbytes groups:word channels:word offsetL:word offsetR:word dither:word nextL?:word nextR?:word nextDither?:word ok = nextL nextR nextDither err =
+  locals slots:word ch:word big:word left:word right:word carry:word
+  le 1 groups ?
+  le groups 2 ?
+  le 1 channels ?
+  le channels 2 ?
+  mul slots groups 18
+  set ch 0
+  set big 0
+  set left offsetL
+  set right offsetR
+  set carry dither
+  call mp3_synth_channel sbL ringL tmp pcm slots channels ch left carry big ?
+  eq channels 1 -> done stereo
+stereo:
+  set ch 1
+  call mp3_synth_channel sbR ringR tmp pcm slots channels ch right carry big ?
+done:
+  set nextL left
+  set nextR right
+  set nextDither carry
+  return ok
+end

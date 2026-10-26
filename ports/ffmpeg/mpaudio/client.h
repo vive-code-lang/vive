@@ -6,12 +6,10 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include "formats.h"
 
 struct MpaClient;
 struct AVBufferRef;
-
-enum MpaDecoder { MPA_DEFAULT, MPA_FIXED, MPA_FLOAT };
-enum MpaOutput { MPA_S16LE, MPA_F32LE };
 
 struct MpaTimeline {
     int numerator, denominator;

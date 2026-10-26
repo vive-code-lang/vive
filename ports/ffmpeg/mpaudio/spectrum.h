@@ -6,7 +6,8 @@
 /* Caller-owned state for the freestanding Layer III entropy decoder. */
 struct Mp3SpectrumReader {
     struct MpaReader raw;
-    uint64_t file_size, sample, leading, first_discard, last_discard, history_size;
+    uint64_t shape, waiting, duration;
+    uint64_t file_size, sample, clock, leading, first_discard, last_discard, history_size;
     unsigned history_bank;
     bool seekable, identified, failed;
     uint8_t history[2][511], main[3392], side[128], scales[2][80];
