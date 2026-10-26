@@ -34,6 +34,8 @@ The host adapter must also attribute each completion to the operation that issue
 
 When two workers return, the caller may need each outcome to know which resource it holds. The existing fork gives one combined success bit. The join study proves when that bit recovers the exact return states, checks the real read-worker signatures and runs a two-bit alternative through the same native scheduler. [Fork outcomes](fork/README.md)
 
+A separate SQLite study checks a dependency between two native resources. Finishing a statement can return an error and still consume it. The checked library recovers the issuing connection and prevents a caller from closing it early. [Connections and statements](sqlite/README.md)
+
 ## Reproduce
 
 Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.

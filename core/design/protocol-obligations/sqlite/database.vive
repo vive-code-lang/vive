@@ -1,0 +1,99 @@
+import storage
+
+resource Database h:word
+resource Bottom
+resource Queries<T> outer:T statement:word
+
+private foreign trusted nounwind proc raw_db c vsql_open in tag:word db?:word ok tag db err tag
+private foreign trusted nounwind proc raw_prepare c vsql_prepare in db:word mode:word s?:word ok db mode s err db mode
+private foreign trusted nounwind proc raw_parent c vsql_parent in s:word db?:word ok s db err s
+private foreign trusted nounwind proc raw_row c vsql_row in s:word n?:word ok s n err s
+private foreign trusted nounwind proc raw_finalize c vsql_finalize in s:word ok - err -
+private foreign trusted nounwind proc raw_finish c vsql_finish in s:word db?:word ok db err db
+private foreign trusted nounwind proc raw_close c vsql_close in db:word ok - err db
+private foreign trusted nounwind proc raw_defer c vsql_defer in db:word ok - err -
+
+proc db_open in tag:word db?:Database ok tag db err tag
+  locals h:word
+  call raw_db tag h ?
+  pack db h
+  return ok
+end
+
+proc db_close in db:Database ok - err db
+  locals h:word
+  unpack db h
+  call raw_close h else busy
+  return ok
+busy: pack db h
+  return err
+end
+
+proc db_defer in db:Database ok - err -
+  locals h:word
+  unpack db h
+  call raw_defer h ?
+  return ok
+end
+
+proc query_first in db:Database mode:word qs?:Queries<Bottom> ok mode qs err db mode
+  locals h:word s:word bottom:Bottom
+  unpack db h
+  call raw_prepare h mode s else failed
+  pack bottom
+  pack qs bottom s
+  return ok
+failed: pack db h
+  return err
+end
+
+proc query_push<T> in qs:Queries<T> mode:word more?:Queries<Queries<T>> ok mode more err qs mode
+  locals outer:T s:word db:word next:word
+  unpack qs outer s
+  call raw_parent s db else failed
+  call raw_prepare db mode next else failed
+  pack qs outer s
+  pack more qs next
+  return ok
+failed: pack qs outer s
+  return err
+end
+
+proc query_row<T> in qs:Queries<T> n?:word ok qs n err qs
+  locals outer:T s:word
+  unpack qs outer s
+  call raw_row s n else no_row
+  pack qs outer s
+  return ok
+no_row: pack qs outer s
+  return err
+end
+
+# Both statements came from the same connection. Either can be finished first.
+proc query_swap<T> in more:Queries<Queries<T>> ok more err more
+  locals prior:Queries<T> outer:T older:word newer:word
+  unpack more prior newer
+  unpack prior outer older
+  pack prior outer newer
+  pack more prior older
+  return ok
+end
+
+# Finalize consumes its statement even when it reports a previous step error.
+proc query_pop<T> in more:Queries<Queries<T>> qs?:Queries<T> ok qs err qs
+  locals s:word
+  unpack more qs s
+  call raw_finalize s ?
+  return ok
+end
+
+proc query_finish in qs:Queries<Bottom> db?:Database ok db err db
+  locals bottom:Bottom s:word h:word
+  unpack qs bottom s
+  unpack bottom
+  call raw_finish s h else failed
+  pack db h
+  return ok
+failed: pack db h
+  return err
+end
