@@ -1,0 +1,40 @@
+import probe.vive
+
+proc cascade in data:owner result first second ok data:owner result:word err data:owner result:word
+  set result 19
+  restore result first -> seed next
+seed:
+  save second 83
+  jump next
+next:
+  restore result second -> observable read
+observable:
+  call poll with data result -> done failed
+read:
+  load result data 0 else done
+done:
+  return ok
+failed:
+  return err
+end
+
+proc seeded_cascade in data:owner result first second ok data:owner result:word err data:owner result:word
+  save first 7
+  tail cascade
+end
+
+proc main in data result first second ok result:word err -
+  alloc data 1 else failed
+  branch empty seeded
+empty:
+  call cascade -> done discard
+seeded:
+  call seeded_cascade -> done discard
+done:
+  release data
+  return ok
+discard:
+  cleanup
+failed:
+  return err
+end

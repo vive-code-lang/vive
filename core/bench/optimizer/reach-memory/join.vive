@@ -1,0 +1,41 @@
+import channel
+
+# The two live allocations have different extents but the same first cell.
+proc probe in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 0
+  branch small large
+small:
+  alloc scratch 1 else failed
+  store scratch 0 77 -> read impossible
+large:
+  alloc scratch 2 else failed
+  store scratch 0 77 -> read impossible
+read:
+  load result scratch 0 else impossible
+  release scratch
+  return ok
+impossible:
+  call poll -> drop drop
+drop:
+  release scratch
+failed:
+  return err
+end
+
+proc poll in data:owner result:word scratch:owner ok = err =
+  channel.peer-closed -> done done
+done:
+  return ok
+end
+
+proc main in data result scratch ok result:word err -
+  alloc data 0 else denied
+  call probe -> done bad
+done:
+  release data
+  return ok
+bad:
+  cleanup
+denied:
+  return err
+end

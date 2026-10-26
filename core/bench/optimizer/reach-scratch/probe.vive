@@ -1,0 +1,22 @@
+import channel
+
+proc probe in data:owner result ok data:owner result:word err data:owner result:word
+  set result 19
+  restore result data -> observed read
+observed:
+  tail poll
+read:
+  load result data 0 else done
+done:
+  return ok
+end
+
+proc poll in data:owner result:word ok = err =
+  channel.peer-closed -> closed open
+closed:
+  add result result 1
+  return ok
+open:
+  add result result 2
+  return ok
+end

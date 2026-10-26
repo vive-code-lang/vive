@@ -198,4 +198,20 @@ theorem empty_cleanup (r : System.Row) (empty : r.saved = []) :
     r.kill = {r with val := .vacant, receipts := r.val.liveEpochs ++ r.receipts} := by
   simp [System.Row.kill, empty]
 
+/-- A restore with no possible source for its saved words has only its failure edge. -/
+def emptyRestore (plan : Plan) (id : Nat) : Constants.Statement → Option Constants.Statement
+  | .prim (.inl (.system (.restore _ s))) _ no =>
+    if plan.mayHold id s then none else some (.jump no)
+  | _ => none
+
+theorem emptyRestore_sound (rowAt : x[s]? = some (r : System.Row))
+    (covered : r.saved ≠ [] → plan.mayHold proc s = true)
+    (selected : emptyRestore plan proc (.prim (.inl (.system (.restore d s))) yes no) = some stmt) :
+    stmt = .jump no ∧ System.exec (.restore d s) x env = some (false, x) := by
+  cases h : plan.mayHold proc s with
+  | true => simp [emptyRestore, h] at selected
+  | false =>
+    refine ⟨(by simpa [emptyRestore, h] using selected.symm), empty_restore rowAt ?_⟩
+    simpa [h] using covered
+
 end Vive.Optimize.Scratch

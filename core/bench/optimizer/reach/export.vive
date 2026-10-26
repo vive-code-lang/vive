@@ -30,3 +30,28 @@ closed:
 open:
   return err
 end
+
+# Save forwarding bypasses the restore and its failure edge.
+proc saved in data:owner result ok data:owner result:word err data:owner result:word
+  set result 0
+  save result 73
+  restore result result -> done peer
+done:
+  return ok
+peer:
+  tail poll
+end
+
+# A second predecessor can enter the same restore with an empty stack.
+proc shared_restore in data:owner result ok data:owner result:word err data:owner result:word
+  set result 0
+  branch push pop
+push:
+  save result 73
+pop:
+  restore result result -> done peer
+done:
+  return ok
+peer:
+  tail poll
+end

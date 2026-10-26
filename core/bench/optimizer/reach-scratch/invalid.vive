@@ -1,0 +1,8 @@
+proc invalid in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 0
+  restore result scratch -> malformed done
+malformed:
+  restore data scratch -> done done
+done:
+  return ok
+end

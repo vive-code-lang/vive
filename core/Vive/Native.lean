@@ -1,12 +1,9 @@
 import Vive.LowLevel
 import Vive.BufferExport
 import Vive.NativeViews
-import Vive.Optimize.Bounds
-import Vive.Optimize.Constants
 import Vive.Optimize.Copy
 import Vive.Optimize.Descriptors
-import Vive.Optimize.ForwardLoads
-import Vive.Optimize.Reach
+import Vive.Optimize.Plan
 import Vive.Optimize.ScalarFrame
 import Vive.Optimize.Scratch
 import Vive.Std.Native
@@ -108,8 +105,7 @@ private def systemOp (layout : Layout) (bounded : Bool) (ctx : Ctx) (yes no : Na
       (if release then [s!"vive_release(&r[{i}]);"] else []) ++
       (if layout.saved i then [s!"vive_forget_saved(&r[{i}]);"] else [])) ++ [jump yes]
   | .save slot v => [s!"vive_save(&r[{slot}], {word v});", jump yes]
-  | .restore dst slot => if layout.saved slot then decideEdge s!"vive_restore(&r[{slot}], &{reg dst})" yes no
-    else [jump no]
+  | .restore dst slot => decideEdge s!"vive_restore(&r[{slot}], &{reg dst})" yes no
   | .views slot body => NativeViews.emit slot yes no body
 
 /-- A procedure may keep the suffix it never passes to a callee in C locals.
@@ -156,22 +152,16 @@ private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Opt
     return forkCode libs entryReturns cut.1.1 left right yes no
 
 private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
-    (scratch : Optimize.Scratch.Plan) (promote : Bool) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut)
-    (code : Array (Option Optimize.Constants.Statement)) : Frontend.Result Code := do
+    (scratch : Optimize.Scratch.Plan) (promote : Bool) (proc : Optimize.Reach.Procedure) : Frontend.Result Code := do
+  let id := proc.id
+  let f := proc.source
   let shared := if promote then sharedPrefix id f else f.entry.1.1.length
   let layout : Layout := ⟨shared, scratch.mayHold id, Optimize.Descriptors.analyze f⟩
-  let bounded := if f.blocks.any (fun b => (Optimize.Bounds.access b.2).isSome) then Optimize.Bounds.analyze f else #[]
-  let forwarded := if f.blocks.any (fun b => match b.2 with
-      | .prim (.inl (.system (.load ..))) .. => true | _ => false) then Optimize.ForwardLoads.analyze f else #[]
   let locals := (f.entry.1.1.zipIdx.drop shared).map fun (kind, i) =>
     if kind == .word then s!"    uint64_t s{i} = w[{i}];" else s!"    uint64_t s{i};"
   let blocks ← f.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
-    let some stmt := code[pc]! | return []
-    let stmt := match stmt, (forwarded[pc]?).join with
-      | .prim (.inl (.system (.load dst ..))) yes no, some value =>
-        .prim (.inl (.system (.set dst value))) yes no
-      | stmt, _ => stmt
-    let body ← instruction libs entryReturns id layout (bounded[pc]?.getD false) ctx stmt
+    let some stmt := proc.code[pc]! | return []
+    let body ← instruction libs entryReturns id layout (proc.bounded[pc]?.getD false) ctx stmt
     return s!"b{pc}:;" :: body.map ("    " ++ ·)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
     locals ++ ((Optimize.Descriptors.declarations layout.descriptors).map ("    " ++ ·)) ++
@@ -182,8 +172,10 @@ private def wordMask (ctx : Ctx) : String :=
 
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
     (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
-  let procedures ← Optimize.Reach.plan p.core id
-  let scratch := Optimize.Scratch.analyze procedures
+  let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
+    | some (.ret ok) => some ok
+    | _ => none
+  let (procedures, scratch) ← Optimize.nativePlan p.core id entryReturns
   let ops := procedures.flatMap Optimize.Reach.Procedure.ops
   let libs := Std.Native.link grants ops
   let forget := (List.range grants.slots).filterMap fun i =>
@@ -194,12 +186,9 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
     let i := proc.id
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
-  let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
-    | some (.ret ok) => some ok
-    | _ => none
   let promoted := Optimize.ScalarFrame.analyze procedures scratch entryReturns
   let definitions ← procedures.mapM fun proc =>
-    procedure libs entryReturns scratch (promoted.contains proc.id) proc.id proc.source proc.code
+    procedure libs entryReturns scratch (promoted.contains proc.id) proc
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
 
 /-- Both the executable boundary and the instructions below come from the

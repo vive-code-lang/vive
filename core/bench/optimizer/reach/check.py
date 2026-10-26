@@ -30,17 +30,20 @@ def main():
 
         leaf = HERE / "export.vive"
         (work / "leaf.c").write_text(run([native, "export", leaf, "constant", "vive_leaf"]))
+        (work / "saved.c").write_text(run([native, "export", leaf, "saved", "vive_saved"]))
         (work / "driver.c").write_text(
             '#include "runtime.h"\n'
             'bool vive_leaf(const uint64_t *, size_t, uint64_t *);\n'
+            'bool vive_saved(const uint64_t *, size_t, uint64_t *);\n'
             'int main(void) { uint64_t x=395, y=0; return !vive_leaf(&x,1,&y) || y!=395'
-            ' || vive_leaf(NULL,0,&y) || y!=395; }\n')
+            ' || vive_leaf(NULL,0,&y) || y!=395 || !vive_saved(NULL,0,&y) || y!=73; }\n')
         run([cc, "-std=c11", "-O3", "-pthread", f"-I{CORE / 'runtime'}", work / "driver.c",
-             work / "leaf.c", CORE / "runtime/runtime.c", "-o", work / "check"])
+             work / "leaf.c", work / "saved.c", CORE / "runtime/runtime.c", "-o", work / "check"])
         run([work / "check"])
-        rejected = subprocess.run([native, "export", leaf, "runtime", "vive_leaf"],
-                                  capture_output=True, text=True)
-        assert rejected.returncode and "library operations (channel)" in rejected.stderr, rejected
+        for procedure in ("runtime", "shared_restore"):
+            rejected = subprocess.run([native, "export", leaf, procedure, "vive_leaf"],
+                                      capture_output=True, text=True)
+            assert rejected.returncode and "library operations (channel)" in rejected.stderr, rejected
         print("EAGAIN fallback matched Core; export preserved load failure and refused a live channel path.")
 
 
