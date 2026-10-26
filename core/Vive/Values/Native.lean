@@ -5,6 +5,7 @@ import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
+import Vive.Values.CallBounds
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -22,6 +23,9 @@ private structure Emitter where
   faulty : List String
   proc : CheckedProc
   valueWords : List Nat := []
+  direct : List Nat := []
+  specialized : Bool := false
+  stores : Option (Conserved.Plan proc) := none
 
 private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
 
@@ -151,7 +155,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return cond ("vv_owner_from(&" ++ r i ++ ", " ++ initial ++ ", " ++ toString words.length ++ ")") yes no
   | .store i idx val =>
     let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
-    return if ranges.admits hot pc i idx then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
+    return if ranges.admits hot pc i idx || e.stores.any (·.admits pc i idx) then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx | .byteLoad dst i idx .u8 =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
@@ -256,7 +260,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
         actuals := actuals.push ("&(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
       else actuals := actuals.push ("&" ++ parent)
     let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
-    let target := procName e.names name
+    let target := procName e.names name ++ (if e.direct.contains pc then "_full" else "")
     let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
     unless e.faulty.contains name do return check ++ cond invocation yes no
     return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
@@ -320,7 +324,7 @@ private def usesGeneratedSymbol (proc : CheckedProc) (base symbol : String) : Bo
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
 private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
-    (exported : String) : Result Unit := do
+    (exported : String) (sites : List CallBounds.Direct) : Result Unit := do
   let generated := p.procs.zip (names.map (procName names))
   let mut shapes : List (String × List Bool) := []
   for proc in p.procs do
@@ -328,7 +332,8 @@ private def checkForeignSymbols (p : Checked) (names : List String) (widths : Li
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if widths.any (fun width => signedName width == symbol) ||
-          generated.any (fun (q, base) => usesGeneratedSymbol q base symbol) then
+          generated.any (fun (q, base) => usesGeneratedSymbol q base symbol ||
+            (symbol == base ++ "_full" && sites.any (·.callee == q.decl.name))) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape := proc.decl.args.map (·.live)
       if let some prior := shapes.lookup symbol then
@@ -380,7 +385,12 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let fallback := {e with valueWords := WordInputs.select e.proc}
   let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
   let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
-  return String.intercalate "\n\n" [fast,checked,wrapper]
+  let mut bodies := [fast,checked,wrapper]
+  if e.specialized then
+    if let some proof := Conserved.select e.proc plan then
+      let specialized := {e with stores := some proof}
+      bodies := bodies ++ [← specialized.emitBody p code plans window plan true (e.prototype "_full")]
+  return String.intercalate "\n\n" bodies
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -443,19 +453,24 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let names := p.procs.map (·.decl.name)
   let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
     | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
-  Native.checkForeignSymbols p names widths symbol
+  let sites := CallBounds.select p
+  Native.checkForeignSymbols p names widths symbol sites
   let faulty ← p.faultingProcs
   let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
+  let emitters := p.procs.map fun proc =>
+    let direct := sites.filterMap fun site => if site.caller == proc.decl.name then some site.pc else none
+    ({ layout, names, faulty, proc, direct, specialized := sites.any (·.callee == proc.decl.name) } : Native.Emitter)
   let types ← layout.emit p
+  let declarations := emitters.flatMap fun e =>
+    [e.prototype ++ ";"] ++ (if e.specialized then [e.prototype "_full" ++ ";"] else [])
   let definitions ← emitters.mapM (·.emit p)
   let foreigns := (p.procs.filterMap fun f =>
     f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
   return String.intercalate "\n\n"
     (["#include \"values.h\"\n#include <string.h>", types] ++ widths.map Native.signedHelper ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
-     [String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++ definitions ++ [wrapper]) ++ "\n"
+     [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
 
 /-- Successful native export authorizes every foreign leaf in the reachable
     specialization by the leaf's own module identity. The host supplies the

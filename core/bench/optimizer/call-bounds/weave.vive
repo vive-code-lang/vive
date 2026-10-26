@@ -1,0 +1,91 @@
+import storage
+
+# Alternate elements from two adjacent runs by comparing the distance
+# traveled in each run. Drain whichever run still has elements.
+private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
+  locals left:word right:word out:word word:word left_pos:word right_pos:word
+  set right middle
+  set out first
+  set left first
+loop:
+  lt right stop -> right_live left_tail
+right_live:
+  lt left middle -> choose take_right
+choose:
+  sub left_pos left first
+  sub right_pos right middle
+  le left_pos right_pos -> take_left take_right
+left_tail:
+  lt left middle -> take_left done
+take_left:
+  owner.load word src left else refused
+  owner.store dst out word else refused
+  add left left 1
+  add out out 1
+  jump loop
+take_right:
+  owner.load word src right else refused
+  owner.store dst out word else refused
+  add out 1 out
+  add right 1 right
+  jump loop
+done:
+  return ok
+refused:
+  return err
+end
+
+proc run in n:word first:word left_width:word right_width:word capacity:word result?:word ok = result err =
+  locals src:owner dst:owner i:word word:word middle:word stop:word room:word poison:word
+  owner.new src n else refused
+  owner.new dst n else first_only
+  set i 0
+fill:
+  lt i n -> init start
+init:
+  add word i 17
+  owner.store src i word else broken
+  add i i 1
+  jump fill
+start:
+  set poison 0
+  lt first n -> cuts empty
+cuts:
+  sub room n first
+  select.lt middle left_width room left_width room
+  add middle first middle
+  sub room n middle
+  select.lt stop right_width room right_width room
+  add stop middle stop
+  call weave src dst first middle stop poison -> success failed
+empty:
+  set middle first
+success:
+  set result 1
+  jump inspect
+failed:
+  set result 0
+inspect:
+  mul result result 33
+  add result result middle
+  owner.len capacity dst
+  set i 0
+read:
+  lt i capacity -> fold done
+fold:
+  owner.load word dst i else broken
+  mul result result 33
+  add result result word
+  add i i 1
+  jump read
+done:
+  drop dst
+  drop src
+  return ok
+first_only:
+  drop src
+refused:
+  return err
+broken:
+  fault
+end
