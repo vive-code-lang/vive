@@ -22,8 +22,9 @@ def options():
     return p.parse_args()
 
 
-ARGS = options()
-sys.path.insert(0, str(ARGS.helpers.resolve()))
+if __name__ == "__main__":
+    ARGS = options()
+    sys.path.insert(0, str(ARGS.helpers.resolve()))
 from transcode.hflip_check import reflected
 from recode.stock_check import COLUMNS, WIDTH, HEIGHT, REVISION, RELEASE, media, make_source, command as stock_command, trace as stock_trace
 from recode.check import CASES, compare_file
@@ -188,6 +189,59 @@ def qualify(apps, stock, controls, work):
     return rows
 
 
+ALIAS_ERROR = "vive-ffmpeg: write Matroska header: Invalid argument"
+
+
+def check_alias_refusal(log, *, diagnostic=False):
+    errors = [line for line in log.splitlines() if line.startswith("vive-ffmpeg: ")]
+    same("alias header diagnostic", errors, [ALIAS_ERROR])
+    if diagnostic:
+        trace = filtered_trace(log, {}, False)
+        lifecycle = {key: trace[key] for key in ("header", "trailer", "cancelled", "workers")}
+        same("alias refused before output header", lifecycle,
+             {"header": 0, "trailer": 0, "cancelled": 1, "workers": {"decode": 0, "encode": 0}})
+        return lifecycle
+
+
+def check_write_refusal(log):
+    writes = []
+    packets = []
+    for line in log.splitlines():
+        row = line.split()
+        if row[:2] == ["VIVE_ENCODE_TS", "write"]:
+            writes.append(("attempt",))
+        elif row[:3] == ["VIVE_ENCODE", "reject", "write"]:
+            writes.append(("reject", int(row[4])))
+            packets.append(row[3])
+        elif row[:2] == ["VIVE_ENCODE", "write"]:
+            writes.append((row[2], int(row[4])))
+            if row[2] == "error":
+                packets.append(row[3])
+        elif row[:2] == ["VIVE_ENCODE", "flush"] or row[:3] in (
+                ["VIVE_ENCODE", "reject", "flush"], ["VIVE_ENCODE", "reject", "flush_again"]):
+            raise AssertionError("unexpected encoder flush in write-refusal trace")
+    same("failed third write", writes, [("attempt",), ("ok", 0), ("attempt",), ("ok", 0),
+                                        ("attempt",), ("reject", 3), ("error", -22)])
+    same("rejected packet reported EINVAL", packets[0], packets[1])
+    return writes
+
+
+def check_failure_trace(case, log):
+    t = filtered_trace(log, {}, False)
+    if case == "read8":
+        assert "VIVE_TRANSCODE reject read " in log
+        same("failed read preserves seven complete output pictures", t["accepted"], 7)
+    elif case == "write3":
+        check_write_refusal(log)
+        same("worker cancellation on failed write", t["cancelled"], 1)
+        assert t["transformed"], "no transformed picture before write refusal"
+    elif case == "cancel-full":
+        assert t["cancelled"] == 1 and t["dropped"] == 1 and t["refused"] == 1 and not t["transformed"]
+    else:
+        raise ValueError(case)
+    return t
+
+
 def failures(apps, stock, work):
     from encode.check import observe
     ffmpeg, ffprobe = stock / "ffmpeg", stock / "ffprobe"
@@ -204,6 +258,7 @@ def failures(apps, stock, work):
         folder = work / label
         folder.mkdir(exist_ok=True)
         alias_log = run(command(app, source, source, 4, filtered=True), folder / "alias.log", expected=1, env=TRACE)
+        check_alias_refusal(alias_log.stderr.decode(), diagnostic=label.startswith("diagnostic"))
         same("source alias leaves input intact", source.read_bytes(), original)
         row = {"alias": {"exit": alias_log.returncode, "input_unchanged": True}}
         if label.startswith("diagnostic"):
@@ -214,14 +269,10 @@ def failures(apps, stock, work):
                 p = run(command(app, source, dest, None, filtered=True), dest.with_suffix(".log"), expected=1,
                         env={**TRACE, **extra})
                 log = p.stderr.decode()
-                t = filtered_trace(log, {}, False)
+                t = check_failure_trace(case, log)
                 if case == "read8":
-                    assert "VIVE_TRANSCODE reject read " in log
-                    same("failed read preserves seven complete output pictures", t["accepted"], 7)
                     t["prefix"] = compare_file(ffmpeg, ffprobe, case, dest, prefix, prefix_content, 7)
                 elif case == "write3":
-                    assert "VIVE_ENCODE reject write " in log and "VIVE_ENCODE flush ok " not in log
-                    same("committed writes before refusal", log.count("VIVE_ENCODE write ok "), 2)
                     committed = observe(ffprobe, dest, nofill=True)["packets"]
                     same("first two packets survived a real Matroska write refusal", len(committed), 2)
                     for packet, stock_packet in zip(committed, full_ref["packets"]):
@@ -229,8 +280,6 @@ def failures(apps, stock, work):
                             same(f"retained prefix packet {field}", packet.get(field), stock_packet.get(field))
                     t["stored_packets"] = len(committed)
                     t["stored_mpeg4_bytes"] = sum(len(packet["data"]) for packet in committed)
-                else:
-                    assert t["cancelled"] == 1 and t["dropped"] == 1 and t["refused"] == 1 and not t["transformed"]
                 row[case] = dict(exit=p.returncode, **t)
         result[label] = row
     return result
