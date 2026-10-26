@@ -14,6 +14,18 @@ def ByteLayout.parse : String → Result ByteLayout
 def ByteLayout.shiftAt (layout : ByteLayout) (offset : Nat) :=
   8 * (if layout.bigEndian then layout.bytes - 1 - offset else offset)
 
+/-- Under the map's complete-range preflight, the reversed source element is
+    the forward index's mirror and all its bytes lie inside the input. -/
+theorem reverseElementBounds {i count width len : Nat} (inside : i < count)
+    (fits : count * width ≤ len) :
+    count - 1 - i + i + 1 = count ∧ (count - 1 - i) * width + width ≤ len := by
+  have h : count - 1 - i + 1 ≤ count := by omega
+  refine ⟨by omega, ?_⟩
+  calc
+    (count - 1 - i) * width + width = (count - 1 - i + 1) * width := by simp [Nat.add_mul]
+    _ ≤ count * width := Nat.mul_le_mul_right width h
+    _ ≤ len := fits
+
 private def loadElement (layout : ByteLayout) (view : String) : List String :=
   "set sample 0" :: (List.range layout.bytes).flatMap fun i =>
     [s!"bytes.load byte {view} read else refused", s!"shl byte byte {layout.shiftAt i}",
@@ -38,12 +50,16 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
   let invoke := if spec.capturesWord then
     ["set arg context", s!"call {spec.mapper} sample arg else refused"]
   else [s!"call {spec.mapper} sample else refused"]
+  -- Keep the destination cursor increasing. The source index changes by whole elements.
+  let (more, index) := if spec.reverseInput then
+    ("eq count 0 -> done element", ["sub count count 1", s!"mul read count {spec.input.bytes}"])
+  else ("lt read length -> element done", [])
   let blocks := [
     ("", [s!"bytes.len length {src}", s!"divmod count residue length {spec.input.bytes} else refused",
       "eq residue 0 else refused"] ++
       capacity ++ ["set read 0", "set written 0"]),
-    ("loop", ["lt read length -> element done"]),
-    ("element", loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
+    ("loop", [more]),
+    ("element", index ++ loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
     ("done", ["set out written", "return ok"]),
     ("refused", ["return err"])]
   let mut labels := []
@@ -65,6 +81,8 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
 /-- Only the scalar's interface is constrained. A mapper can allocate, refuse,
     or fault under ordinary checked call semantics. -/
 def MapSpec.checkMapper (spec : MapSpec) (p : Program) : Result Unit := do
+  if spec.reverseInput && spec.inPlace then
+    throw "reverse map requires a separate, disjoint destination"
   let some d := p.procs.find? (·.name == spec.mapper) | throw s!"unknown map procedure '{spec.mapper}'"
   let shape := if spec.capturesWord then "the element word and one captured word" else "one in-place word"
   unless d.args.length == (if spec.capturesWord then 2 else 1) do

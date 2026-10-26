@@ -1,0 +1,51 @@
+import storage
+
+private proc keep in x:word ok = err =
+  return ok
+end
+
+private proc pair in x:word ok = err =
+  xor x x 1
+  return ok
+end
+
+private proc alter in x:word arg:word ok = err =
+  locals held:owner
+  eq x 13 -> refused maybe_fault
+maybe_fault:
+  eq x 17 -> fatal normal
+fatal:
+  owner.from held x else refused
+  fault
+normal:
+  xor x x arg
+  set arg 0
+  return ok
+refused:
+  return err
+end
+
+map alternate reverse u8 u8 pair
+map wider reverse u8 u16be keep
+map narrow reverse u24be u8 keep
+map ordered reverse u8 u8 alter with word
+map inner reverse u8 u8 keep
+
+private proc child in src:bytes dst:mutbytes n:word out?:word ok = out err =
+  call inner src[1,n] dst[2,n] out ?
+  return ok
+end
+
+proc nested in src:bytes dst:mutbytes n:word out?:word ok = out err =
+  call child src[1,5] dst[2,5] n out ?
+  return ok
+end
+
+# Catch an ordinary refusal so the native harness can distinguish it from fault.
+proc observed in src:bytes dst:mutbytes arg:word out?:word ok = out err =
+  call ordered src dst arg out else refusal
+  return ok
+refusal:
+  set out 99
+  return ok
+end
