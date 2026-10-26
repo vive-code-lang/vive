@@ -78,3 +78,57 @@ proc hash_finish in result:word ok result err result
   xor result result shifted
   return ok
 end
+
+# Three-way order: less = 0, equal = 1, greater = 2.
+proc compare_word in left:word right:word order:word ok = err =
+  lt left right -> less unequal
+unequal:
+  eq left right -> same greater
+less:
+  set order 0
+  return ok
+same:
+  set order 1
+  return ok
+greater:
+  set order 2
+  return ok
+end
+
+proc compare_owner in left:owner right:owner order:word ok = err =
+  locals n:word m:word i:word a:word b:word end:word
+  owner.len n left
+  owner.len m right
+  set end n
+  lt m n -> shorter start
+shorter:
+  set end m
+start:
+  set i 0
+loop:
+  lt i end -> words length
+words:
+  owner.load a left i else broken
+  owner.load b right i else broken
+  eq a b -> next different
+next:
+  add i i 1
+  jump loop
+different:
+  lt a b -> less greater
+length:
+  lt n m -> less compare_length
+compare_length:
+  eq n m -> same greater
+less:
+  set order 0
+  return ok
+same:
+  set order 1
+  return ok
+greater:
+  set order 2
+  return ok
+broken:
+  fault
+end

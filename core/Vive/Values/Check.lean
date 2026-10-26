@@ -232,6 +232,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["value.eq", a, b] =>
     let j ← i a; let t := (slotAt d j).ty; requireKey p d t
     return .equal j (← typedSlot d b t)
+  | ["value.cmp", out, a, b] =>
+    let j ← i a; let t := (slotAt d j).ty; requireKey p d t
+    return .compareKeys (← dst out) j (← typedSlot d b t)
   | [fn, x, a, b] =>
     let some op := wordBin fn | malformed
     return .bin op (← dst x) (← w a) (← w b)
@@ -329,6 +332,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
   | .hash dst key => unchanged do need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
+  | .compareKeys dst a b => unchanged do need a; need b; pure (mark s dst true)
   | .call name _ args => do
     let callee ← findProc p name
     let mut yes := s

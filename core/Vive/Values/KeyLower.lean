@@ -39,7 +39,12 @@ private def freshPrefix (entry : String) : String := Id.run do
 
 private def kindName : Keys.Kind → String
   | .seed => "seed" | .finish => "finish"
-  | .fold => "fold" | .hash => "hash" | .equal => "equal"
+  | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare"
+
+private def snapshotName (slots : List Slot) : String := Id.run do
+  let mut temp := "key_snapshot"
+  while slots.any (·.name == temp) do temp := temp ++ "_"
+  return temp
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
@@ -71,8 +76,7 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
         | .hash dst key =>
           let t := (d.slots[key]!.ty).subst bindings
           if dst == key then
-            let mut temp := "key_snapshot"
-            while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
+            let temp := snapshotName (d.slots ++ locals)
             pure ([["set", temp, slot key], ["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
               some ({ name := temp, ty := .word } : Slot))
           else pure ([["set", slot dst, "0"], ["call", keyName .hash t, slot key, slot dst] ++ targets], none)
@@ -81,6 +85,18 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
           else
             let t := (d.slots[left]!.ty).subst bindings
             pure ([["call", keyName .equal t, slot left, slot right] ++ targets], none)
+        | .compareKeys dst left right =>
+          if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
+          else
+            let t := (d.slots[left]!.ty).subst bindings
+            let compare := keyName .compare t
+            if dst == left || dst == right then
+              let temp := snapshotName (d.slots ++ locals)
+              let input := fun i => if i == dst then temp else slot i
+              pure ([["set", temp, slot dst], ["set", slot dst, "1"],
+                ["call", compare, input left, input right, slot dst] ++ targets],
+                some ({ name := temp, ty := .word } : Slot))
+            else pure ([["set", slot dst, "1"], ["call", compare, slot left, slot right, slot dst] ++ targets], none)
         | _ =>
           let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
           pure (if op.mayFail then ([raw ++ targets], none)
@@ -107,6 +123,7 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
   let instanceName := fun (i : Instance) =>
     if i == ⟨entry, []⟩ then entry else stem ++ "proc_" ++ toString (all.idxOf i)
   let mut keys := []
+  let mut ordered := []
   for at_ in all do
     let proc ← procedure p at_.name
     let bindings := proc.decl.params.zip at_.types
@@ -115,10 +132,13 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
         match op with
         | .hash _ key | .equal key _ =>
           keys ← keyTypes p keys (proc.decl.slots[key]!.ty.subst bindings)
+        | .compareKeys _ key _ =>
+          ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
         | _ => pure ()
-  let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (keys.idxOf t)
+  let types := (keys ++ ordered).eraseDups
+  let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← all.mapM (clone p all · instanceName keyName)
-  let derived ← Keys.generate p.records keys keyName
+  let derived ← Keys.generate p.records keys ordered keyName
   let checked ← check { records := p.records, procs := procs ++ derived }
   let used ← instances checked ⟨entry, []⟩ []
   return { checked with procs := ← used.mapM (procedure checked ·.name) }

@@ -225,7 +225,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let oldTable := Value.indexed (srcCount-1) (src.set! i none)
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
-  | .hash .. | .equal .. => throw "reference: key derivation was not lowered"
+  | .hash .. | .equal .. | .compareKeys .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
 private structure Frame where

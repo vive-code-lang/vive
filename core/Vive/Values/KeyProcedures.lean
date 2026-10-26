@@ -5,7 +5,7 @@ import Vive.Values.Syntax
 namespace Vive.Values.Keys
 
 inductive Kind where
-  | seed | finish | fold | hash | equal
+  | seed | finish | fold | hash | equal | compare
   deriving BEq, Repr
 
 private abbrev Block := String × List (List String)
@@ -101,15 +101,36 @@ private def equal (library : Program) (records : List Record) (ty : Ty)
       ("different", restore ++ [["return", "err"]])]
   | _ => throw s!"not a structural key type: {ty.spelling}"
 
+private def compareKeys (library : Program) (records : List Record) (ty : Ty)
+    (name : Kind → Ty → String) : Result Proc := do
+  match ty with
+  | .word => return specialize (← template library "compare_word") .compare ty "" name
+  | .owner => return specialize (← template library "compare_owner") .compare ty "" name
+  | .named .. =>
+    let (origin, fields) ← record records ty
+    let args := [slot "left" ty true, slot "right" ty true, slot "order" .word true]
+    let left := fields.zipIdx.map fun (f,i) => slot s!"left{i}" f.ty
+    let right := fields.zipIdx.map fun (f,i) => slot s!"right{i}" f.ty
+    let leftNames := left.map (·.name)
+    let rightNames := right.map (·.name)
+    let mut body := [["unpack", "left"] ++ leftNames, ["unpack", "right"] ++ rightNames, ["set", "order", "1"]]
+    for ((f, a), b) in (fields.zip leftNames).zip rightNames do
+      body := body ++ [call (name .compare f.ty) [a, b, "order"] "fault", ["eq", "order", "1", "else", "done"]]
+    return procedure (name .compare ty) origin args (left ++ right) ["left", "right", "order"] [
+      ("entry", body), ("done", [["pack", "left"] ++ leftNames, ["pack", "right"] ++ rightNames, ["return", "ok"]]),
+      ("fault", [["fault"]])]
+  | _ => throw s!"not a structural key type: {ty.spelling}"
+
 /-- Generate the concrete key closure in its supplied dependency order. -/
-def generate (records : List Record) (types : List Ty) (name : Kind → Ty → String) :
+def generate (records : List Record) (types ordered : List Ty) (name : Kind → Ty → String) :
     Result (List Proc) := do
   let library ← library
   let groups ← types.mapM fun ty => do
     let folding ← fold library records ty name
     let equality ← equal library records ty name
     return [folding, hash folding.origin ty name, equality]
-  return groups.flatten ++
+  let comparisons ← ordered.mapM fun t => compareKeys library records t name
+  return groups.flatten ++ comparisons ++
     [specialize (← template library "hash_seed") .seed .word "" name,
      specialize (← template library "hash_finish") .finish .word "" name]
 

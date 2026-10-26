@@ -116,3 +116,51 @@ broken_left:
 broken:
   fault
 end
+
+# Prefix-equal nested records must compare their following field; differences
+# inside the payload must win first. Both original owners remain readable.
+proc packet_order in result?:word word:word tag:word ok result word tag err word tag
+  locals left:Packet right:Packet fixed:word marker:word a:word b:word
+  set fixed 8
+  set marker 13
+  call packet_new left fixed marker else failed
+  call packet_new right word tag else held
+  value.cmp result left right
+  call packet_read left a else broken
+  call packet_read right b else broken
+  mul result result 100
+  add result result a
+  add result result b
+  drop right
+  drop left
+  return ok
+broken:
+  fault
+held:
+  drop left
+failed:
+  return err
+end
+
+proc word_order in a:word b:word result?:word ok a b result err a b
+  locals key_snapshot:word
+  set result b
+  value.cmp result a result
+  value.cmp key_snapshot a a
+  add result result key_snapshot
+  return ok
+end
+
+proc owner_prefix in last:word result?:word ok last result err last
+  locals left:owner right:owner
+  owner.from left 5 last else failed
+  owner.from right 5 else held
+  value.cmp result left right
+  drop right
+  drop left
+  return ok
+held:
+  drop left
+failed:
+  return err
+end

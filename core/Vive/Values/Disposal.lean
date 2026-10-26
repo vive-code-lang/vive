@@ -6,7 +6,7 @@ namespace Vive.Values
     slots of the suspended caller will be destroyed during unwinding. -/
 def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat)
   | .fault | .step (.hash ..) .. => some []
-  | .step (.equal a b) .. => if a == b then none else some []
+  | .step (.equal a b) .. | .step (.compareKeys _ a b) .. => if a == b then none else some []
   | .step (.call name _ args) .. => if faulty.contains name then some args else none
   | _ => none
 

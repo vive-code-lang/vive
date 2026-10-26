@@ -31,6 +31,11 @@ CASES = [
     ("packet_equal", (9, 13), 89, 2, 0),
     ("packet_equal", (8, 14), 88, 2, 0),
     *(("self_equal", (word,), word, 1, 0) for word in (0, 8, MASK)),
+    *(("word_order", (a, b), 1 + (a > b) - (a < b) + 1, 0, 0)
+      for a, b in [(0, MASK), (MASK, 0), (MASK, MASK)]),
+    *(("packet_order", (word, tag), (1 + ((8, 13) > (word, tag)) - ((8, 13) < (word, tag))) * 100 + 8 + word, 2, 0)
+      for word, tag in [(7, 99), (9, 0), (8, 13), (8, 14)]),
+    ("owner_prefix", (0,), 2, 2, 0),
     ("phantom", (), digest([17]), 0, 0),
     ("empty_owners", (0,), (digest([0]) * 2 + 1) & MASK, 0, 2),
     ("empty_owners", (1,), (digest([0]) + digest([1, 0])) & MASK, 1, 1),

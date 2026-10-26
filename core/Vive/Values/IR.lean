@@ -133,7 +133,7 @@ inductive Op where
   | sput (table : Nat) (index : Arg) (elem : Nat)
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
-  | hash (dst key : Nat) | equal (a b : Nat)
+  | hash (dst key : Nat) | equal (a b : Nat) | compareKeys (dst a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat)
   deriving Repr, Inhabited
 
