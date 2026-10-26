@@ -21,9 +21,10 @@ def build(source_root, media_build, vive_build, source, output, hooks, sanitize)
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
     hosts = [port / file for file in ("main.c", "flac_output.c", "wav_stream.c", "png_file.c",
                                       "image.c", "video_stream.c", "transcode/command.c", "transcode/host.c")]
-    # These four generated objects already live in libvive_g711.a. The C control
-    # supplies the same public symbol as the omitted (checked) transcode.o.
-    skip = {"transcode", "decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw"}
+    # The C driver replaces transcode. Its raw-only host has no remux, filter or QOI packet writer.
+    # G.711's four entry points already come from libvive_g711.a.
+    skip = {"transcode", "remux", "hflip_row", "qoi_encode_frame",
+            "decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw"}
     objects = sorted(obj for obj in vive_build.glob("*.o") if obj.stem not in skip)
     if not (vive_build / "transcode.o").is_file():
         raise ValueError("supply a fresh matching FFmpeg-linked Vive build")
