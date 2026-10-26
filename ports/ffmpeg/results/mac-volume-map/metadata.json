@@ -31,5 +31,6 @@
   "implementation": "checked in-place u16le map with invariant gain word",
   "ordinary_source_revision": "adb1d5de43078e714498d20a03d00cf4151dbfae",
   "map_compiler_revision": "225e1f85f6d25ba5bf0e9874a0114ff3eb3bde8f",
-  "stock_archive": "same stock libavfilter and libavutil used by mac-volume-original"
+  "stock_archive": "same stock libavfilter and libavutil used by mac-volume-original",
+  "source_revision": "20ea3c0f0de6dcbbef9d59783f8d16520565b515"
 }

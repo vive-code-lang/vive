@@ -104,7 +104,7 @@ def api(exe, fmt, ch, size, shared, gain, cycles, src, dst=None):
     return ns, frames, samples
 
 
-def reference_model(work, lake, gains):
+def reference_model(work, lake, gains, volume_source, reference_core):
     # Read the independently decoded FFmpeg PCM instead of regenerating expected
     # samples in Lean; the checker and reference evaluator execute volume.vive.
     source = work / "volume_reference.lean"
@@ -129,8 +129,8 @@ def main (args : List String) : IO Unit := do
       offset := offset + block.size
   IO.println s!"Checked reference matched FFmpeg over {gains.length} complete S16 domains."
 ''')
-    subprocess.run([lake, "env", "lean", "--run", source, PORT / "volume.vive", work,
-                    *map(str, gains)], cwd=PORT.parents[1]/"core", check=True)
+    subprocess.run([lake, "env", "lean", "--run", source, volume_source, work,
+                    *map(str, gains)], cwd=reference_core, check=True)
 
 
 def negative_control(builds, work, cc, fallback):
@@ -164,6 +164,14 @@ def negative_control(builds, work, cc, fallback):
     return controls
 
 
+def big_endian_control(builds, work, cc):
+    exe = work / "volume-big-endian"
+    subprocess.run([*cc, "-std=c11", "-O2", "-I" + str(builds/"vive"),
+                    "-I" + str(builds/"src-vive"), "-I" + str(UP), UP/"volume_endian.c",
+                    builds/"link/libvive_volume.a", "-o", exe], check=True)
+    subprocess.run([exe], check=True)
+
+
 def fate_cases(builds):
     for mode in ("stock","vive"):
         cwd = builds / mode
@@ -173,7 +181,7 @@ def fate_cases(builds):
     return "fate-filter-volume"
 
 
-def check(builds, work, cc, lake):
+def check(builds, work, cc, lake, volume_source, reference_core):
     bins = api_binaries(builds, work, cc)
     ff = {name:builds/name/"ffmpeg" for name in bins}
     kernel = native_kernel(builds, work, cc)
@@ -193,7 +201,7 @@ def check(builds, work, cc, lake):
         compare_bytes(expr, output(cli(ff["vive"], DOMAIN, expr)), stock)
         compare_bytes(expr + " integer gain", stock, model(DOMAIN, gain))
     if lake:
-        reference_model(work, lake, GAINS)
+        reference_model(work, lake, GAINS, volume_source, reference_core)
     graph_cases = []
     for fmt, channels, packet, shared in itertools.product(("s16", "s16p"), (1, 2, 6), (17, 160, 4096), (0, 1)):
         src = work/"graph.pcm"; data=bench_input("s16le", packet*channels*7); src.write_bytes(data)
@@ -213,15 +221,18 @@ def check(builds, work, cc, lake):
                          precision=precision,replaygain=replay)) for exe in ff.values()]
         compare_bytes(f"upstream {precision}/{replay}/{fmt}",runs[1],runs[0])
     negatives = negative_control(builds,work,cc,fallback)
+    big_endian_control(builds,work,cc)
     return {"ffmpeg_commit":REVISION,"q8_gains":GAINS,"all_signed_inputs_per_gain":65536,
             "fractional_or_negative_factors":factors,"reference_checked":bool(lake),"graph_cases":graph_cases,
             "verified_frame_fields":["sample_fmt","ch_layout","sample_rate","nb_samples","pts","duration","metadata","buffer ownership","time_base"],
-            "native_fallback_cases":fallback,"negative_controls":negatives,"odd_bytes_and_invalid_gain_unchanged":True}
+            "native_fallback_cases":fallback,"negative_controls":negatives,"simulated_big_endian_planes":True,"odd_bytes_and_invalid_gain_unchanged":True}
 
 
-def bench(builds, work, out, cc, blocks, cycles):
+def bench(builds, work, out, cc, blocks, cycles, gain):
     if blocks < 2 or blocks % 2 or cycles < 1:
         raise ValueError("use an even positive number of paired blocks and positive cycles")
+    if not 0 < gain <= 0x7fffffff or gain == 256:
+        raise ValueError("timing requires a positive non-unity Q8 gain")
     bins=api_binaries(builds,work,cc)
     frames=math.lcm(65536,160,4096)
     src=work/"timing.pcm"; src.write_bytes(bench_input("s16le",frames*2))
@@ -229,7 +240,7 @@ def bench(builds, work, out, cc, blocks, cycles):
     for fmt,n,shared in cases:
         gate=[]
         for mode in bins:
-            o=work/(mode+"-gate.pcm"); api(bins[mode],fmt,2,n,shared,384,0,src,o);gate.append(o.read_bytes())
+            o=work/(mode+"-gate.pcm"); api(bins[mode],fmt,2,n,shared,gain,0,src,o);gate.append(o.read_bytes())
         compare_bytes(str((fmt,n,shared)),gate[1],gate[0]); assert len(gate[0])==src.stat().st_size
     rng=random.Random(811); pairs={case:[] for case in cases}
     with (out/"timings.tsv").open("w",newline="") as f:
@@ -240,8 +251,8 @@ def bench(builds, work, out, cc, blocks, cycles):
                 fmt,n,shared=case; names=list(bins); pair={}
                 if (block+cases.index(case))%2: names.reverse()
                 for order_i,mode in enumerate(names):
-                    ns,packets,samples=api(bins[mode],fmt,2,n,shared,384,cycles,src)
-                    raw.writerow([block,order_i+1,fmt,2,n,shared,384,mode,ns,packets,samples]);pair[mode]=ns
+                    ns,packets,samples=api(bins[mode],fmt,2,n,shared,gain,cycles,src)
+                    raw.writerow([block,order_i+1,fmt,2,n,shared,gain,mode,ns,packets,samples]);pair[mode]=ns
                 pairs[case].append(pair)
             f.flush()
     with (out/"summary.tsv").open("w",newline="") as f:
@@ -252,7 +263,7 @@ def bench(builds, work, out, cc, blocks, cycles):
             rows.writerow([fmt,2,n,shared,*[round(x,3) for x in [*rates,mid,q1,q3]]])
     meta={"ffmpeg_revision":REVISION,"platform":platform.platform(),"machine":platform.machine(),
           "compiler":subprocess.check_output([*cc,"--version"],text=True).splitlines()[0],
-          "blocks":blocks,"cycles":cycles,"frames_per_cycle":frames,"channels":2,"q8_gain":384,
+          "blocks":blocks,"cycles":cycles,"frames_per_cycle":frames,"channels":2,"q8_gain":gain,
           "clock":"monotonic around FFmpeg AVFilter send/receive; each input prepared once before timing; one warm corpus; metadata checked per frame",
           "binary_bytes":{k:{"harness":v.stat().st_size,"ffmpeg":(builds/k/"ffmpeg").stat().st_size} for k,v in bins.items()}}
     (out/"metadata.json").write_text(json.dumps(meta,indent=2)+"\n")
@@ -263,18 +274,24 @@ if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--builds",type=Path,default=BUILDS)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--volume-source", type=Path, default=PORT / "volume.vive",
+                   help="checked producer used to build the candidate")
+    p.add_argument("--reference-core", type=Path, default=PORT.parents[1] / "core",
+                   help="Lean project corresponding to the candidate compiler")
     p.add_argument("--lake",help="also run the complete signed domains in the checked Lean reference")
     p.add_argument("--bench",action="store_true",help="run the matched in-process filter timing instead of correctness")
     p.add_argument("--blocks",type=int,default=12)
     p.add_argument("--cycles",type=int,default=4)
+    p.add_argument("--gain-q8",type=int,default=384,help="fixed gain when timing, in units of 1/256")
     p.add_argument("--fate-builds",type=Path,help="also run FATE on a stock/hybrid pair configured with --fate")
     a=p.parse_args(); a.out.mkdir(parents=True,exist_ok=True); cc=shlex.split(os.environ.get("CC","cc"))
     with tempfile.TemporaryDirectory(prefix="vive-volume-check-") as tmp:
         work=Path(tmp)
         if a.bench:
-            bench(a.builds.resolve(),work,a.out.resolve(),cc,a.blocks,a.cycles)
+            bench(a.builds.resolve(),work,a.out.resolve(),cc,a.blocks,a.cycles,a.gain_q8)
         else:
-            results=check(a.builds.resolve(),work,cc,a.lake)
+            results=check(a.builds.resolve(), work, cc, a.lake,
+                          a.volume_source.resolve(), a.reference_core.resolve())
             if a.fate_builds:
                 results["upstream_fate"] = fate_cases(a.fate_builds.resolve())
             (a.out/"correctness.json").write_text(json.dumps(results,indent=2)+"\n")

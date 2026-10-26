@@ -326,5 +326,6 @@
     ]
   ],
   "odd_bytes_and_invalid_gain_unchanged": true,
-  "upstream_fate": "fate-filter-volume"
+  "upstream_fate": "fate-filter-volume",
+  "simulated_big_endian_planes": true
 }
