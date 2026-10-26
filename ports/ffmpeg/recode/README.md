@@ -36,3 +36,16 @@ python3 ports/ffmpeg/recode/check.py --stock-build "$STOCK" \
 ```
 
 The released command runs the two codecs sequentially. Stock can decode the next picture while encoding the previous one. On the M5 its two workers jointly used 1.69–1.70 CPU seconds per elapsed second in the four sampled large runs. [Acceptance on two hosts](../results/recode/checked/) · [Native ownership](../results/recode/native/) · [Authoring cost](../results/recode/authoring/) · [Whole-command timing](../results/recode/bench-runs/a096baa/) · [CPU and stage measurements](../results/recode/diagnostics/)
+
+## Two-worker build
+
+Build with `--parallel-recode` to run the same Matroska command with the checked decoder on a worker and the checked encoder on the calling thread. Use the same `-threads:v 1` options and media profile shown above.
+
+```sh
+python3 ports/ffmpeg/build.py --native-c "$NATIVE" --ffmpeg-build "$HYBRID" \
+  --parallel-recode --out "$OUT/parallel"
+```
+
+The decoder parks with its input open while the encoder borrows the selected stream to write the header. A capacity-one queue then passes each original `AVFrame` to the encoder. Each successful exchange gives the sender an empty descriptor to reuse. A refused offer leaves the picture with the decoder. Closing the receiver wakes both a sender waiting on a full queue and a decoder waiting for pipe input. Output failure still returns an error after both workers finish. The queue's spare frame is allocated before opening the destination, so a failure to acquire it preserves any existing output file.
+
+The Vive procedures own both codec loops, the frame limit, retries, drain and trailer. Native code starts and joins the one decoder thread, authenticates the endpoints, synchronizes the queue and implements cancellable I/O. Both checked worker exports require grants for the decoder bindings, encoder bindings and worker module. [Checked workers](parallel.vive) · [Native handoff](parallel.c) · [Move and refusal checks](parallel_custody_check.py) · [Generic mailbox and native frame witness](experiments/transfer/)

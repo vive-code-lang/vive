@@ -1,0 +1,60 @@
+import fixture.vive
+
+proc producer in mode:word sent?:word ok = sent err =
+  locals tx:TxFixture first:RecodePicture second:RecodePicture id:word wait:word n:word
+  call claim_tx tx ?
+  set id 7
+  set wait 0
+  call fixture_picture id first else fail_tx
+  call send_t tx first wait else fail_first
+  set id 18
+  call fixture_picture id second else fail_tx
+  call send_t tx second wait -> unexpected full
+full:
+  set wait 1
+  call send_t tx second wait -> both cancelled
+both: set n 2
+  jump finish
+cancelled:
+  call fixture_cancel second else fail_tx
+  set n 1
+finish:
+  call close_t tx ?
+  set sent n
+  return ok
+fail_first: call fixture_cancel first -> fail_tx fail_tx
+unexpected:
+fail_tx: call close_t tx -> failed failed
+failed: return err
+end
+
+proc consumer in mode:word received?:word ok = received err =
+  locals rx:RxFixture p:RecodePicture n:word sum:word
+  call claim_rx rx ?
+  eq mode 2 -> empty_cancel check_cancel
+check_cancel:
+  eq mode 1 -> cancel first
+empty_cancel:
+  call cancel_rx rx p -> unexpected empty
+empty: set received 0
+  return ok
+first:
+  call receive_t rx p else bad
+  call fixture_inspect_retire p n else bad
+  set sum n
+  drop n
+  call receive_t rx p else bad
+  call fixture_inspect_retire p n else bad
+  add sum sum n
+  call cancel_rx rx p -> unexpected ended
+cancel:
+  call cancel_rx rx p else failed
+  call fixture_inspect_retire p sum ?
+ended:
+  set received sum
+  return ok
+bad:
+  call cancel_rx rx p -> unexpected failed
+unexpected: call fixture_cancel p -> failed failed
+failed: return err
+end

@@ -1,0 +1,36 @@
+import storage
+
+# Two independent backing allocations stand in for native planes in the
+# custody check. The real media resource is separately instantiated unchanged.
+resource Picture y:owner u:owner
+
+proc fixture_picture in id:word picture?:Picture ok id picture err id
+  locals y:owner u:owner v:word
+  add v id 100
+  owner.from y id ?
+  owner.from u v else release_y
+  pack picture y u
+  return ok
+release_y: drop y
+  return err
+end
+
+proc fixture_inspect_retire in picture:Picture out?:word ok out err -
+  locals y:owner u:owner id:word buffered:word
+  unpack picture y u
+  owner.load id y 0 else failed
+  owner.load buffered u 0 else failed
+  add out id buffered
+  drop y
+  drop u
+  return ok
+failed: drop y
+  drop u
+  return err
+end
+
+proc fixture_cancel in picture:Picture ok - err -
+  locals ignored:word
+  call fixture_inspect_retire picture ignored ?
+  return ok
+end
