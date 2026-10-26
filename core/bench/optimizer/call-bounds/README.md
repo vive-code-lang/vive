@@ -30,3 +30,5 @@ The weave alternates two runs by comparing the distance traveled in each one. It
 The measured-input fixture passes an existing owner or a span with up to three skipped words into a nested caller. That caller reads its input length and allocates the destination. A second variant replaces the destination through a call before the clamp. The model checks the partial digest when that destination has only one word. [Measured fixtures and oracle](check_measured.py)
 
 [Native, compiler and reference measurements](RESULTS.md)
+
+[Incoming owner and span measurements](MEASURED.md)
