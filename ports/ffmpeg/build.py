@@ -20,6 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
+    parser.add_argument("--single-export", action="store_true", help="check each procedure separately for a compiler comparison")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
     parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decoding, encoding and Matroska copy")
@@ -42,16 +43,25 @@ def main():
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
+    native = args.native_c.resolve()
+    batch = not args.single_export and b"export-many" in subprocess.run([native], capture_output=True).stderr
+
     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
+        module_path = directory / (module + ".vive")
+        grants = [arg for trusted in trusted_modules for arg in ("--trust-foreign-module", trusted)]
+        names = [(name, (procedures or {}).get(name, name), "vive_" + name) for name in entries]
+        if batch:
+            pairs = [arg for name, procedure, symbol in names for arg in (procedure, symbol)]
+            subprocess.run([native, "export-many", module_path, out, *pairs, *grants], cwd=CORE, check=True)
         objects = []
-        for name in entries:
+        for name, procedure, symbol in names:
             source, obj = out / (name + ".c"), out / (name + ".o")
-            with source.open("w") as stream:
-                procedure = (procedures or {}).get(name, name)
-                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), procedure, "vive_" + name]
-                for trusted in trusted_modules:
-                    command += ["--trust-foreign-module", trusted]
-                subprocess.run(command, cwd=CORE, stdout=stream, check=True)
+            if batch:
+                (out / (symbol + ".c")).replace(source)
+            else:
+                with source.open("w") as stream:
+                    subprocess.run([native, "export", module_path, procedure, symbol, *grants],
+                                   cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
         return objects
