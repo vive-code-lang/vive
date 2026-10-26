@@ -87,7 +87,7 @@ def make(w, h, factors, scans=None, restart=0, seed=0, flat=False, sof=192, wide
     ids = list(range(1, n+1))
     quant = [[1 + (i*5 + t*7) % 9 for i in range(64)] for t in range(min(n, 2))]
     if wide:
-        quant[0][37] = 300
+        quant[0][ZIGZAG[6]] = 300
     qbody = b"".join(bytes((t + (16 if wide else 0),)) +
                      b"".join(vals[k].to_bytes(1+wide, "big") for k in ZIGZAG)
                      for t, vals in enumerate(quant))

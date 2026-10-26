@@ -6,6 +6,9 @@ import entropy.vive
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
 # offsets, DC predictor, plane offset, width and height. 64..66 give SOS order.
 # 67 is scan count, 68 its component mask, 69 the finished component mask.
+# SOF2 uses 70..72 for component coefficient offsets, 73..75 for block strides,
+# 76 for total coefficient words and 77..81 for Ss, Se, Ah, Al and EOBRUN.
+# 82..84 retain initial quantization offsets. 88+64*i+k records Al+1 or zero.
 proc jpeg_component in index:word base:word ok = err =
   mul base index 10
   add base base 32
@@ -155,6 +158,46 @@ done:
   return ok
 end
 
+private proc jpeg_progressive_sizes in state:owner ok = err =
+  locals w:word h:word mh:word mv:word nx:word ny:word rem:word i:word n:word base:word at:word hf:word vf:word cols:word amount:word total:word
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  owner.load mh state 5 ?
+  owner.load mv state 6 ?
+  shl mh mh 3
+  shl mv mv 3
+  add w w mh
+  sub w w 1
+  add h h mv
+  sub h h 1
+  divmod nx rem w mh ?
+  divmod ny rem h mv ?
+  owner.load n state 2 ?
+  set base 0
+  set i 0
+  set total 0
+plane:
+  call jpeg_component i base ?
+  add at base 1
+  owner.load hf state at ?
+  add at base 2
+  owner.load vf state at ?
+  mul cols nx hf
+  add at i 73
+  owner.store state at cols ?
+  add at i 70
+  owner.store state at total ?
+  mul amount ny vf
+  mul amount amount cols
+  shl amount amount 6
+  add total total amount
+  add i i 1
+  lt i n -> plane done
+done:
+  owner.store state 76 total ?
+  return ok
+end
+
 private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = err =
   locals w:word h:word n:word spec:word id:word first:word expected:word i:word base:word at:word x:word y:word units:word value:word
   owner.load value state 8 ?
@@ -229,21 +272,139 @@ store:
 geometry:
   le units 10 ?
   call jpeg_geometry state ?
+  eq tag 194 -> progressive done
+progressive:
+  call jpeg_progressive_sizes state ?
+done:
+  return ok
+end
+
+# A progressive band is introduced once, after its component DC scan. Each
+# refinement advances the same band's prior approximation by exactly one bit.
+private proc jpeg_progression in state:owner index:word ss:word se:word ah:word al:word ok = err =
+  locals start:word at:word k:word old:word want:word new:word
+  shl start index 6
+  add start start 88
+  eq ss 0 -> band dc_first
+dc_first:
+  owner.load old state start ?
+  lt 0 old ?
+band:
+  set want 0
+  eq ah 0 -> first refine
+refine:
+  add want ah 1
+first:
+  set k ss
+  add new al 1
+check:
+  add at start k
+  owner.load old state at ?
+  eq old want ?
+  owner.store state at new ?
+  add k k 1
+  le k se -> check done
+done:
+  return ok
+end
+
+private proc jpeg_select in src:bytes state:owner profile:word index:word base:word spec:word ss:word ah:word ok = err =
+  locals at:word id:word quant:word byte:word offset:word dc:word ac:word
+  add at base 3
+  owner.load id state at ?
+  add at id 16
+  owner.load quant state at ?
+  lt 0 quant ?
+  eq profile 192 -> baseline latch
+baseline:
+  sub at quant 1
+  bytes.load byte src at ?
+  lt byte 16 ?
+latch:
+  add at index 82
+  owner.load offset state at ?
+  eq offset 0 -> store_q selectors
+store_q:
+  owner.store state at quant ?
+selectors:
+  shr dc spec 4
+  and ac spec 15
+  le dc 3 ?
+  le ac 3 ?
+  eq profile 194 -> progressive dc_table
+progressive:
+  eq ss 0 -> dc_scan ac_scan
+dc_scan:
+  eq ac 0 ?
+  eq ah 0 -> dc_table done
+ac_scan:
+  eq dc 0 ?
+  jump ac_table
+dc_table:
+  add at dc 20
+  owner.load offset state at ?
+  lt 0 offset ?
+  add at base 4
+  owner.store state at offset ?
+  eq profile 194 -> done ac_table
+ac_table:
+  add at ac 24
+  owner.load offset state at ?
+  lt 0 offset ?
+  add at base 5
+  owner.store state at offset ?
+done:
   return ok
 end
 
 private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
-  locals n:word ns:word i:word id:word first:word index:word base:word at:word byte:word select:word
-  locals mask:word used:word bit:word offset:word tag:word
+  locals n:word ns:word i:word id:word first:word index:word base:word at:word byte:word spec:word
+  locals mask:word used:word bit:word tag:word ss:word se:word ah:word al:word
   owner.load n state 2 ?
+  owner.load tag state 8 ?
   bytes.load ns src pos ?
   lt 0 ns ?
   le ns n ?
   add pos pos 1
   mul at ns 2
   add at pos at
-  add at at 3
-  eq at end ?
+  add byte at 3
+  eq byte end ?
+  bytes.load ss src at ?
+  add at at 1
+  bytes.load se src at ?
+  add at at 1
+  bytes.load byte src at ?
+  shr ah byte 4
+  and al byte 15
+  eq tag 194 -> progressive sequential
+sequential:
+  eq ss 0 ?
+  eq se 63 ?
+  eq byte 0 ?
+  jump fields
+progressive:
+  le ss se ?
+  le se 63 ?
+  le al 13 ?
+  le ah 13 ?
+  eq ah 0 -> band step
+step:
+  add byte al 1
+  eq ah byte ?
+band:
+  eq ss 0 -> dc ac
+dc:
+  eq se 0 ?
+  jump fields
+ac:
+  eq ns 1 ?
+fields:
+  owner.store state 77 ss ?
+  owner.store state 78 se ?
+  owner.store state 79 ah ?
+  owner.store state 80 al ?
+  owner.store state 81 0 ?
   owner.load first state 32 ?
   owner.load used state 69 ?
   set mask 0
@@ -256,48 +417,27 @@ component:
   shl bit 1 index
   and at mask bit
   eq at 0 ?
+  eq tag 194 -> progression unique
+unique:
   and at used bit
   eq at 0 ?
+  jump select
+progression:
+  call jpeg_progression state index ss se ah al ?
+select:
   add mask mask bit
   add at i 64
   owner.store state at index ?
   call jpeg_component index base ?
   add at base 6
   owner.store state at 0 ?
-  add at base 3
-  owner.load select state at ?
-  add at select 16
-  owner.load offset state at ?
-  lt 0 offset ?
-  owner.load tag state 8 ?
-  eq tag 192 -> baseline select_tables
-baseline:
-  sub at offset 1
-  bytes.load byte src at ?
-  lt byte 16 ?
-select_tables:
   add pos pos 1
-  bytes.load byte src pos ?
+  bytes.load spec src pos ?
   add pos pos 1
-  shr select byte 4
-  le select 3 ?
-  add at select 20
-  owner.load offset state at ?
-  lt 0 offset ?
-  add at base 4
-  owner.store state at offset ?
-  and select byte 15
-  le select 3 ?
-  add at select 24
-  owner.load offset state at ?
-  lt 0 offset ?
-  add at base 5
-  owner.store state at offset ?
+  call jpeg_select src state tag index base spec ss ah ?
   add i i 1
-  lt i ns -> component spectral
-spectral:
-  bytes.read byte src pos u24be ?
-  eq byte 0x003f00 ?
+  lt i ns -> component finish
+finish:
   owner.store state 67 ns ?
   owner.store state 68 mask ?
   owner.load byte state 9 ?
@@ -305,7 +445,7 @@ spectral:
 adobe:
   eq byte 0 -> done transform
 transform:
-  eq byte 2 ?  # Adobe APP14 transform 1 denotes YCbCr.
+  eq byte 2 ?
 done:
   return ok
 end
@@ -358,7 +498,9 @@ dht:
 check_sof0:
   eq tag 192 -> sof check_sof1
 check_sof1:
-  eq tag 193 -> sof check_dri
+  eq tag 193 -> sof check_sof2
+check_sof2:
+  eq tag 194 -> sof check_dri
 sof:
   call jpeg_sof src state data end tag ?
   jump next

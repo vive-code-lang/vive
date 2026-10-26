@@ -11,7 +11,7 @@ end
 
 # Position points to the next physical byte. An entropy FF consumes its
 # stuffed zero; a real marker may only be taken between complete intervals.
-private proc jpeg_bit in src:bytes pos:word byte:word left:word bit:word ok = err =
+proc jpeg_bit in src:bytes pos:word byte:word left:word bit:word ok = err =
   locals stuffed:word
   eq left 0 -> refill take
 refill:
@@ -55,7 +55,7 @@ end
 
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
-private proc jpeg_huff in src:bytes table:word pos:word byte:word left:word symbol:word ok = err =
+proc jpeg_huff in src:bytes table:word pos:word byte:word left:word symbol:word ok = err =
   locals length:word code:word first:word symbols:word count:word bit:word at:word delta:word
   set length 0
   set code 0
@@ -83,7 +83,7 @@ found:
   return ok
 end
 
-private proc jpeg_extend in src:bytes width:word pos:word byte:word left:word value:word ok = err =
+proc jpeg_extend in src:bytes width:word pos:word byte:word left:word value:word ok = err =
   locals count:word bit:word threshold:word
   set count 0
   set bit 0
@@ -106,7 +106,7 @@ done:
   return ok
 end
 
-private proc jpeg_coefficient in src:bytes table:word k:word value:word block:owner ok = err =
+proc jpeg_coefficient in src:bytes table:word k:word value:word block:owner ok = err =
   locals at:word spec:word quant:word natural:word
   sub at table 1
   bytes.load spec src at ?

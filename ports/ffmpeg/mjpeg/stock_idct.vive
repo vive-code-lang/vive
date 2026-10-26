@@ -1,0 +1,141 @@
+import storage
+
+# The AArch64 simple-IDCT constants and narrowing/rounding rules come from
+# FFmpeg 8.1.1 simple_idct_template.c and aarch64/simple_idct_neon.S.
+# Copyright (c) 2001 Michael Niedermayer, 2008 Mans Rullgard,
+# and 2017 Matthieu Bouron. LGPL-2.1-or-later; see ../upstream/licenses/.
+
+# FFmpeg 8.1.1 simple 8-bit IDCT: the seven documented Q14 constants,
+# arrayed by output position. W4=16383 applies to both k=0 and k=4.
+private table jpeg_stock_basis u16
+  16383 22725 21407 19266 16383 12873 8867 4520
+  16383 19266 8867 61016 49153 42811 44129 52663
+  16383 12873 56669 42811 49153 4520 21407 19266
+  16383 4520 44129 52663 16383 19266 56669 42811
+  16383 61016 44129 12873 16383 46270 56669 22725
+  16383 52663 56669 22725 49153 61016 21407 46270
+  16383 46270 8867 4520 49153 22725 44129 12873
+  16383 42811 21407 46270 16383 52663 8867 61016
+end
+
+# In mode 0, AArch64's simple-IDCT widens each multiply, narrows the rounded row to an
+# int16, then uses the 32*W4 column bias and clips storage to an unsigned byte.
+# Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
+# MJPEG supplies its 128 sample offset as a +1024 DC term before the transform.
+proc jpeg_idct_stock in block:owner method:word ok = err =
+  locals x:word y:word k:word at:word i:word value:word basis:word sum:word first:word
+  owner.load value block 0 ?
+  add value value 1024
+  add at value 32768
+  lt at 65536 -> dc_valid dc_clip
+dc_clip:
+  lt value 0x8000000000000000 -> dc_high dc_low
+dc_high:
+  set value 32767
+  jump dc_valid
+dc_low:
+  set value 0xffffffffffff8000
+dc_valid:
+  owner.store block 0 value ?
+  set y 0
+row:
+  set x 0
+  eq method 2 -> sparse_check row_x
+sparse_check:
+  shl first y 3
+  set k 1
+test_ac:
+  add at first k
+  owner.load value block at ?
+  sext value value 16
+  eq value 0 -> sparse_next row_x
+sparse_next:
+  add k k 1
+  lt k 8 -> test_ac sparse_dc
+sparse_dc:
+  owner.load value block first ?
+  shl value value 3
+  sext value value 16
+  add first first 64
+sparse_copy:
+  add at first x
+  owner.store block at value ?
+  add x x 1
+  lt x 8 -> sparse_copy next_row
+row_x:
+  set k 0
+  set sum 1024
+row_k:
+  shl at y 3
+  add at at k
+  owner.load value block at ?
+  sext value value 16
+  shl basis x 3
+  add basis basis k
+  call jpeg_stock_basis basis ?
+  sext basis basis 16
+  mul value value basis
+  add sum sum value
+  add k k 1
+  lt k 8 -> row_k row_result
+row_result:
+  sar sum sum 11 32
+  sext sum sum 16
+  shl at y 3
+  add at at x
+  add at at 64
+  owner.store block at sum ?
+  add x x 1
+  lt x 8 -> row_x next_row
+next_row:
+  add y y 1
+  lt y 8 -> row columns
+columns:
+  set y 0
+column_y:
+  set x 0
+column_x:
+  set k 0
+  set sum 0
+column_k:
+  shl at k 3
+  add at at x
+  add at at 64
+  owner.load value block at ?
+  eq k 0 -> bias multiply
+bias:
+  add value value 32
+  eq method 2 -> multiply neon_lane
+neon_lane:
+  sext value value 16
+multiply:
+  shl basis y 3
+  add basis basis k
+  call jpeg_stock_basis basis ?
+  sext basis basis 16
+  mul value value basis
+  add sum sum value
+  add k k 1
+  lt k 8 -> column_k clip
+clip:
+  sar sum sum 20 32
+  lt sum 256 -> publish outside
+outside:
+  lt sum 0x8000000000000000 -> white black
+white:
+  set sum 255
+  jump publish
+black:
+  set sum 0
+publish:
+  shl i y 3
+  add i i x
+  owner.store block i sum ?
+  add x x 1
+  lt x 8 -> column_x cnext
+cnext:
+  add y y 1
+  lt y 8 -> column_y done
+done:
+  return ok
+end

@@ -30,7 +30,7 @@ end
 # Words 0..63 hold dequantized coefficients in natural order. The separable
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
-proc jpeg_idct in block:owner ac:word ok = err =
+proc jpeg_idct_equation in block:owner ac:word ok = err =
   locals row:word x:word k:word i:word at:word basis:word sum:word term:word
   eq ac 0 -> dc horizontal
 dc:

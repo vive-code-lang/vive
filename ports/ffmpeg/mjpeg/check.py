@@ -11,6 +11,8 @@ import urllib.request
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from cli_check import Cli
+from progressive_fixtures import CODES, make_progressive
 from jpeg_fixtures import AC_CODES, DC_CODES, flush, make, segment
 
 ROOT = HERE.parents[2]
@@ -22,6 +24,11 @@ EXTERNAL = {
     "testimgint.jpg": f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{LIBJPEG}/testimages/testimgint.jpg",
     "Landscape_5.jpg": f"https://raw.githubusercontent.com/recurser/exif-orientation-examples/{ORIENT}/Landscape_5.jpg",
 }
+GO = "6885bad7dd86880be6929c02085e5c7a67ff2887"
+for name in ("video-001.progressive.jpeg", "video-001.q50.420.progressive.jpeg",
+             "video-001.q50.422.progressive.jpeg", "video-001.q50.444.progressive.jpeg",
+             "video-001.separate.dc.progression.progressive.jpeg"):
+    EXTERNAL[name] = f"https://raw.githubusercontent.com/golang/go/{GO}/src/image/testdata/{name}"
 LAYOUT = ("gray", "yuvj444p", "yuvj422p", "yuvj420p")
 WORD = ct.c_uint64
 RESULT = ct.POINTER(WORD)
@@ -30,9 +37,9 @@ SENTINEL = 0xADC0FFEE
 
 
 class Codec:
-    def __init__(self, compiler, cc, build):
+    def __init__(self, compiler, cc, build, sanitize):
         sources = []
-        for op in ("info", "decode"):
+        for op in ("info", "decode", "decode_equation", "decode_scalar"):
             path = build / f"{op}.c"
             with path.open("wb") as out:
                 subprocess.run([compiler, "export", HERE/"mjpeg.vive", "mjpeg_"+op, "vive_mjpeg_"+op],
@@ -41,12 +48,21 @@ class Codec:
         library = build/"mjpeg.so"
         subprocess.run([cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", compiler.parents[3]/"runtime",
                         *sources, "-o", library], check=True)
+        self.probe = None
+        if sanitize:
+            self.probe = build/"sanitize-probe"
+            subprocess.run([cc, "-std=c11", "-O1", "-g", "-fno-omit-frame-pointer",
+                "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                "-I", compiler.parents[3]/"runtime", sources[1], HERE/"sanitize_probe.c",
+                "-o", self.probe], check=True)
         lib = ct.CDLL(str(library))
         self.info = lib.vive_mjpeg_info
-        self.decode = lib.vive_mjpeg_decode
+        self.decoders = [lib.vive_mjpeg_decode, lib.vive_mjpeg_decode_equation, lib.vive_mjpeg_decode_scalar]
         self.info.argtypes = VIEW + [RESULT]*4
-        self.decode.argtypes = VIEW*2 + [RESULT]*2
-        self.info.restype = self.decode.restype = ct.c_bool
+        self.info.restype = ct.c_bool
+        for fn in self.decoders:
+            fn.argtypes = VIEW*2 + [RESULT]*2
+            fn.restype = ct.c_bool
 
     def metadata(self, packet, valid=True):
         out = [WORD(SENTINEL) for _ in range(4)]
@@ -56,13 +72,22 @@ class Codec:
             assert result == (SENTINEL,)*4
         return result
 
-    def pixels(self, packet, cap, valid=True):
+    def pixels(self, packet, cap, valid=True, method=0):
         buf = (ct.c_uint8 * (cap+16))()
         ct.memset(buf, 0xA5, cap+16)
         written, used = WORD(SENTINEL), WORD(SENTINEL)
-        assert self.decode(packet, len(packet), ct.byref(buf, 8), cap,
+        assert self.decoders[method](packet, len(packet), ct.byref(buf, 8), cap,
                            ct.byref(written), ct.byref(used)) == valid
         assert bytes(buf[:8]) == bytes(buf[-8:]) == b"\xa5"*8
+        if self.probe and method == 0:
+            check = subprocess.run([self.probe, str(len(packet)), str(cap)], input=packet,
+                                   capture_output=True, timeout=30)
+            assert not check.stderr and check.returncode == (0 if valid else 1), check.stderr.decode()
+            if valid:
+                assert int.from_bytes(check.stdout[:8], sys.byteorder) == used.value
+                assert check.stdout[8:] == ct.string_at(ct.byref(buf, 8), written.value)
+            else:
+                assert not check.stdout
         if not valid:
             assert (written.value, used.value) == (SENTINEL, SENTINEL)
             return None
@@ -77,9 +102,10 @@ class Stock:
         assert self.version.startswith("ffmpeg version 8.1.1 ")
         self.image = work/"test.jpg"
 
-    def decode(self, packet, target):
+    def decode(self, packet, target, idct=None):
         self.image.write_bytes(packet)
-        return subprocess.run([self.ffmpeg, "-v", "error", "-xerror", "-noautorotate",
+        option = ["-idct", idct] if idct else []
+        return subprocess.run([self.ffmpeg, "-v", "error", "-xerror", *option, "-noautorotate",
             "-i", self.image, "-frames:v", "1", "-pix_fmt", target, "-f", "rawvideo", "pipe:1"],
             capture_output=True, timeout=30)
 
@@ -112,25 +138,77 @@ def distances(actual, reference):
             "max_abs": max(hist), "sum_abs": sum(d*n for d,n in hist.items())}
 
 
-def qualify(c, stock, name, packet, ideal=None, counts=None):
+def qualify(c, stock, cli, historical, name, packet, ideal=None, counts=None):
     w,h,layout,size = c.metadata(packet)
     planes = plane_shapes(layout, w, h)
     assert sum(x*y for x,y in planes) == size
     pixels, used = c.pixels(packet + b"\xff\xd8", size)
     assert used == len(packet) and pixels is not None
+    equation, eq_used = c.pixels(packet, size, method=1)
+    scalar, scalar_used = c.pixels(packet, size, method=2)
+    assert eq_used == scalar_used == used
+    portable = stock.decode(packet, LAYOUT[layout], "simple")
+    assert portable.returncode == 0, (name, portable.stderr.decode())
     ref = stock.decode(packet, LAYOUT[layout])
     assert ref.returncode == 0, (name, ref.stderr.decode())
     probe = stock.probe()
     assert (probe["width"], probe["height"], probe["pix_fmt"]) == (w, h, LAYOUT[layout])
     data = {"name": name, "stock_stream": probe, "bytes_consumed": used,
-            "stock_pixels": distances(pixels, ref.stdout)}
-    assert data["stock_pixels"]["max_abs"] <= 1, (name, data)
+            "stock_pixels": distances(pixels, ref.stdout),
+            "equation_vs_stock": distances(equation, ref.stdout),
+            "scalar_vs_stock_simple": distances(scalar, portable.stdout),
+            "stock_auto_vs_stock_simple": distances(ref.stdout, portable.stdout)}
+    assert data["stock_pixels"]["max_abs"] == 0, (name, data)
+    assert data["scalar_vs_stock_simple"]["max_abs"] == 0, (name, data)
+    if cli:
+        data["cli"] = cli.frames(packet, LAYOUT[layout], pixels)
+    if historical:
+        progressive = b"\xff\xc2" in packet[:packet.index(b"\xff\xda")]
+        data["historical_cli"] = historical.frames(packet, LAYOUT[layout], equation,
+                                                   valid=not progressive)
     if ideal is not None:
-        data["ideal_pixels"] = distances(pixels, ideal)
-        assert data["ideal_pixels"]["max_abs"] <= 1, (name, data)
+        data["equation_vs_ideal"] = distances(equation, ideal)
+        data["stock_vs_ideal"] = distances(pixels, ideal)
+        assert data["equation_vs_ideal"]["max_abs"] <= 1, (name, data)
         data["entropy"] = counts
     c.pixels(packet, size-1, valid=False)
     return data
+
+
+def progressive_refusals():
+    packet, _, _ = make_progressive(32, 8, [(1,1)])
+    starts = [i for i in range(len(packet)-1) if packet[i:i+2] == b"\xff\xda"]
+    # Each grayscale SOS uses a length-eight header including the length field.
+    def data(i):
+        return starts[i] + 10
+
+    def entropy(i, bits):
+        return packet[:data(i)] + flush(bits) + packet[starts[i+1]:]
+
+    ss, se, ahal = starts[1]+7, starts[1]+8, starts[1]+9
+    cases = {
+        "progressive-ac-before-dc": (packet[:starts[0]] + packet[starts[1]:], False),
+        "progressive-repeated-dc-first": (packet[:starts[1]] + packet[starts[0]:], True),
+        "progressive-ac-band-end": (packet[:se]+b"\x40"+packet[se+1:], True),
+        "progressive-reversed-band": (packet[:ss]+b"\x06"+packet[ss+1:], True),
+        "progressive-broken-approximation-step": (packet[:ahal]+b"\x42"+packet[ahal+1:], True),
+        "progressive-no-prior-ac-band": (packet[:ahal]+b"\x32"+packet[ahal+1:], True),
+        "progressive-zrl-beyond-band": (entropy(1, CODES[240]), True),
+        "progressive-eobrun-beyond-scan": (entropy(1, CODES[48] + "000"), True),
+        "progressive-refinement-size-two": (entropy(4, CODES[2] + "11"), True),
+    }
+    rst, _, _ = make_progressive(32, 8, [(1,1)], restart=2)
+    ac = rst.index(b"\xff\xda", rst.index(b"\xff\xda") + 2)
+    mark = rst.index(b"\xff\xd0", ac + 10)
+    cases["progressive-eobrun-across-restart"] = (
+        rst[:ac+10] + flush(CODES[32] + "00") + rst[mark:], True)
+    color,_,_ = make_progressive(8,8,[(1,1)]*3)
+    first = color.index(b"\xff\xda")
+    inter = first + 5 + 2*3
+    cases["progressive-interleaved-ac"] = color[:inter] + b"\x01\x3f" + color[inter+2:], False
+    dc_only = segment(218, b"\x01\x01\0\0\0\0") + flush(DC_CODES[0])
+    cases["progressive-no-chroma-dc"] = color[:first] + dc_only + b"\xff\xd9", True
+    return cases
 
 
 def corrupt(c):
@@ -166,13 +244,14 @@ def corrupt(c):
     color, _, _ = make(17, 17, [(2,2),(1,1),(1,1)])
     color = color[:2] + segment(238, b"Adobe\0\x64\0\0\0\0\0") + color[2:]
     cases["explicit-adobe-rgb"] = color, False
+    cases.update(progressive_refusals())
     for data, info_valid in cases.values():
         c.metadata(data, info_valid)
         c.pixels(data, 8192, False)
     return sorted(cases)
 
 
-def gate(c, stock, samples):
+def gate(c, stock, samples, cli=None, historical=None):
     independent = [
         ("gray-dc",1,1,[(1,1)],None,0,True,192,False),
         ("gray-ac",19,17,[(1,1)],None,0,False,192,False),
@@ -188,7 +267,7 @@ def gate(c, stock, samples):
     cases = []
     for name,w,h,factors,scans,r,flat,sof,wide in independent:
         packet,ideal,counts = make(w,h,factors,scans,restart=r,flat=flat,sof=sof,wide=wide)
-        cases.append(qualify(c, stock, name, packet, ideal, counts))
+        cases.append(qualify(c, stock, cli, historical, name, packet, ideal, counts))
     for layout in (1,2,3):
         for strategy in ("default", "optimal"):
             w,h = (31,33) if strategy == "default" else (57,39)
@@ -196,11 +275,19 @@ def gate(c, stock, samples):
                                  for y in range(ph) for x in range(pw))
                            for i,(pw,ph) in enumerate(plane_shapes(layout,w,h)))
             packet = stock.encode(LAYOUT[layout], w,h,raw,strategy)
-            cases.append(qualify(c, stock, f"stock-{LAYOUT[layout]}-{strategy}", packet))
+            cases.append(qualify(c, stock, cli, historical, f"stock-{LAYOUT[layout]}-{strategy}", packet))
+    for name,w,h,factors,r,stop,dc in [
+            ("progressive-gray",65,19,[(1,1)],0,None,False),
+            ("progressive-444-restarts",39,25,[(1,1)]*3,3,None,False),
+            ("progressive-420-restarts",47,33,[(2,2),(1,1),(1,1)],2,None,False),
+            ("progressive-dc-only",19,17,[(2,2),(1,1),(1,1)],0,None,True),
+            ("progressive-partial-spectral",19,17,[(2,2),(1,1),(1,1)],2,4,False)]:
+        packet,ideal,counts = make_progressive(w,h,factors,r,stop,dc)
+        cases.append(qualify(c,stock,cli,historical,name,packet,ideal,counts))
     if samples:
         for name,url in EXTERNAL.items():
             packet = (samples/name).read_bytes()
-            record = qualify(c, stock, name, packet)
+            record = qualify(c, stock, cli, historical, name, packet)
             record["source"] = url
             cases.append(record)
     return cases
@@ -212,8 +299,11 @@ def main():
     p.add_argument("--compiler-revision")
     p.add_argument("--stock-build", type=Path, required=True)
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
-    p.add_argument("--samples", type=Path, help="directory containing the three fixed external samples")
+    p.add_argument("--samples", type=Path, help="directory containing the fixed external source samples")
     p.add_argument("--fetch-samples", action="store_true", help="retrieve missing pinned samples")
+    p.add_argument("--cli", type=Path, help="current public executable with progressive and pinned IDCT")
+    p.add_argument("--historical-cli", type=Path, help="61d3df3 sequential equation-based executable")
+    p.add_argument("--sanitize", action="store_true", help="replay each public decode under ASan and UBSan")
     p.add_argument("--report", type=Path)
     args = p.parse_args()
     if args.fetch_samples:
@@ -226,13 +316,20 @@ def main():
     compiler = args.native_c.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        c, stock = Codec(compiler, args.cc, work), Stock(args.stock_build.resolve(), work)
-        records = gate(c, stock, args.samples)
+        c, stock = Codec(compiler, args.cc, work, args.sanitize), Stock(args.stock_build.resolve(), work)
+        cli = Cli(args.cli.resolve(), work) if args.cli else None
+        historical = Cli(args.historical_cli.resolve(), work) if args.historical_cli else None
+        records = gate(c, stock, args.samples, cli, historical)
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,
+                  "sanitized_public_decode": args.sanitize,
                   "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
                   "frames": records, "refused": refusals}
+        for label,client in (("cli",cli), ("historical_cli",historical)):
+            if client:
+                report[label] = {"program": os.path.relpath(client.binary, ROOT),
+                                 "refused": client.refusals(make(8,8,[(1,1)],flat=True)[0])}
         if args.report:
             args.report.write_text(json.dumps(report, indent=2)+"\n")
         print(f"{len(records)} JPEG frames, {len(refusals)} refusals, stock maximum sample difference "
