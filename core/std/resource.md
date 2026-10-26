@@ -39,6 +39,8 @@ The flag can be repeated. The CLI resolves canonical file paths. A grant to a cl
 
 A worker can own a file or socket after the foreign procedure that started it returns. The [pending-read library](../examples/resource/pending-read.vive) represents the caller's obligation to join as a `Reading` resource. An accepted cancellation request changes it to `Cancelling`. A refused request returns the original `Reading`. Neither state has an implicit disposer.
 
+`Reading` and `Cancelling` are aliases for `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>`. Both contain a single handle word. The phase parameter has no stored field. Core checks the full type, including its arguments nested in a record or buffer. A call expecting a reading job cannot consume a cancelling job. The defining module unpacks the old phase and issues the new one. [Type equality and call checking](../Vive/Values/Check.lean)
+
 | Operation | Success | Ordinary error |
 | --- | --- | --- |
 | `read_start` | Gives the caller a `Reading` | No job acquired |
