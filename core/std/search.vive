@@ -1,29 +1,29 @@
 import storage
 
-# First position whose value is >= key (or > key when upper is set).
+# Skip elements with order less than limit (1 for lower, 2 for upper).
 # Indices are relative to this sorted span, including when it is a subspan.
-private proc search_bound in data:span key:word upper:word pos?:word ok data key upper pos err data key upper
-  locals end:word mid:word value:word
+# At each probe, pos + size is within the span. Advancing pos by half
+# while shrinking size by half preserves that bound on both outcomes.
+private proc search_bound in data:span key:word limit:word pos?:word ok data key limit pos err data key limit
+  locals size:word half:word mid:word value:word order:word
   set pos 0
-  span.len end data
-again:
-  lt pos end -> probe done
+  span.len size data
+  eq size 0 -> done narrow
+narrow:
+  lt 1 size -> probe last
 probe:
-  sub mid end pos
-  shr mid mid 1
-  add mid pos mid
+  shr half size 1
+  add mid pos half
   span.load value data mid else broken
-  lt value key -> after decide
-decide:
-  eq upper 0 -> before equal
-equal:
-  eq value key -> after before
-after:
-  add pos mid 1
-  jump again
-before:
-  set end mid
-  jump again
+  value.cmp order value key
+  select.lt pos order limit mid pos
+  sub size size half
+  jump narrow
+last:
+  span.load value data pos else broken
+  value.cmp order value key
+  add mid pos 1
+  select.lt pos order limit mid pos
 done:
   return ok
 broken:
@@ -31,18 +31,18 @@ broken:
 end
 
 proc lower_bound in data:span key:word pos?:word ok data key pos err data key
-  locals upper:word
-  set upper 0
-  call search_bound data key upper pos else broken
+  locals limit:word
+  set limit 1
+  call search_bound data key limit pos else broken
   return ok
 broken:
   fault
 end
 
 proc upper_bound in data:span key:word pos?:word ok data key pos err data key
-  locals upper:word
-  set upper 1
-  call search_bound data key upper pos else broken
+  locals limit:word
+  set limit 2
+  call search_bound data key limit pos else broken
   return ok
 broken:
   fault

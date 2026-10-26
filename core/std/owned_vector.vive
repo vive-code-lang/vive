@@ -49,6 +49,22 @@ proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
   return ok
 end
 
+# Exchange one initialized element with the caller's live item. On refusal
+# the caller still holds its original item and the vector is unchanged.
+proc vector_exchange<T> in vec:Vector<T> i:word item:T ok = err =
+  buffer.exchange vec i item else absent
+  return ok
+absent:
+  return err
+end
+
+proc vector_swap<T> in vec:Vector<T> i:word j:word ok = err =
+  buffer.swap vec i j else absent
+  return ok
+absent:
+  return err
+end
+
 proc vector_release_empty<T> in vec:Vector<T> ok - err vec
   buffer.release_empty vec -> closed occupied
 closed:

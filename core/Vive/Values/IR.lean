@@ -113,6 +113,7 @@ inductive Op where
   | set (dst : Nat) (a : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
   | cmp (fn : Cmp) (a b : Arg)
+  | select (fn : Cmp) (dst : Nat) (a b yes no : Arg)
   | move (src dst : Nat)
   | drop (i : Nat)
   | pack (dst : Nat) (fields : List Nat)
@@ -126,6 +127,8 @@ inductive Op where
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
+  | exchange (buf : Nat) (index : Arg) (elem : Nat)
+  | swap (buf : Nat) (left right : Arg)
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
@@ -140,7 +143,7 @@ inductive Op where
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
   | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .openSpan .. | .init .. | .reserve ..
-  | .put .. | .take .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false
 

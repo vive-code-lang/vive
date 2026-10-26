@@ -14,6 +14,8 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 [Sorted word search](search.vive) supplies `lower_bound`, `upper_bound` and `binary_search` on a read-only span. Indices are relative to the span, including a nonzero-offset subspan. Binary search returns the first equal index on success and the insertion index on a miss. All three use O(log n) comparisons.
 
+[Vector range algorithms](rearrange.vive) reverse `[first,end)` or rotate it around `middle` without allocation. They accept move-only elements, including resources that require explicit settlement. Invalid bounds leave the original order intact. Both operations take O(n) time and constant auxiliary space.
+
 ## Word collections
 
 These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.

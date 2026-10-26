@@ -1,0 +1,123 @@
+import storage
+import ../../std/rearrange.vive
+
+# These items have no implicit disposer. Moving a Pending never settles it.
+resource Pending payload:owner
+
+private proc settle in item:Pending digest:word ok digest err digest
+  locals payload:owner value:word
+  unpack item payload
+  owner.load value payload 0 else empty
+  mul digest digest 131
+  add digest digest value
+empty:
+  drop payload
+  return ok
+end
+
+private proc drain in vec:Vector<Pending> digest:word ok digest err digest
+  locals item:Pending
+again:
+  buffer.take vec item else empty
+  call settle item digest else again
+  jump again
+empty:
+  buffer.release_empty vec else again
+  return ok
+end
+
+proc edit in op:word i:word j:word k:word result?:word ok op i j k result err op i j k
+  locals vec:Vector<Pending> item:Pending payload:owner x:word digest:word
+  buffer.init vec 6 else refused
+  set x 0
+fill:
+  lt x 5 else choose
+  owner.from payload x else clear
+  pack item payload
+  buffer.put vec item else clear_item
+  add x x 1
+  jump fill
+choose:
+  eq op 0 -> exchange choose_swap
+choose_swap:
+  eq op 1 -> swap choose_reverse
+choose_reverse:
+  eq op 2 -> reverse rotate
+exchange:
+  owner.from payload 77 else clear
+  pack item payload
+  call vector_exchange<Pending> vec i item -> exchanged kept
+exchanged:
+  set digest 1
+  jump settle_item
+kept:
+  set digest 0
+settle_item:
+  call settle item digest else report
+  jump report
+swap:
+  call vector_swap<Pending> vec i j -> changed unchanged
+reverse:
+  call vector_reverse<Pending> vec i j -> changed unchanged
+rotate:
+  call vector_rotate<Pending> vec i j k -> changed unchanged
+changed:
+  set digest 1
+  jump report
+unchanged:
+  set digest 0
+report:
+  call drain vec digest else done
+done:
+  set result digest
+  return ok
+clear_item:
+  set digest 0
+  call settle item digest else clear
+clear:
+  set digest 0
+  call drain vec digest else refused
+refused:
+  return err
+end
+
+# Both the index and the incoming value are the same word slot. Native
+# exchange must use its old value to choose the cell before returning it.
+proc alias in index:word result?:word ok index result err index
+  locals buf:buffer<word> x:word old:word
+  buffer.init buf 2 else refused
+  set x 8
+  buffer.put buf x else broken
+  set x 9
+  buffer.put buf x else broken
+  set old index
+  buffer.exchange buf old old else miss
+  buffer.take buf x else broken
+  mul result old 16
+  add result result x
+  drop buf
+  return ok
+miss:
+  drop buf
+refused:
+  return err
+broken:
+  fault
+end
+
+proc choose in op:word a:word b:word result?:word ok op a b result err op a b
+  eq op 0 -> equal choose_order
+choose_order:
+  eq op 1 -> less leq
+equal:
+  select.eq a a b 11 a
+  jump done
+less:
+  select.lt a a b b a
+  jump done
+leq:
+  select.le a a b 13 a
+done:
+  set result a
+  return ok
+end

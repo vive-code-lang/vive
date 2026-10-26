@@ -75,6 +75,8 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .set i x => return success (r i ++ " = " ++ a x ++ ";")
   | .bin f i x y => return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
   | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
+  | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
+      ", " ++ a t ++ ", " ++ a v ++ ");")
   | .move src dst => return success (r dst ++ " = " ++ r src ++ ";")
   | .drop i => return success (e.layout.drop (← e.typeAt i) (r i))
   | .pack dst fields =>
@@ -108,6 +110,17 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (r elem ++ " = " ++ place ++ ";")
+  | .exchange i idx elem =>
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i) (a idx)
+    return guarded (a idx ++ " < " ++ r i ++ ".len")
+      ("{ " ++ e.layout.ctype t ++ " old = " ++ cell ++ "; " ++ cell ++ " = " ++ r elem ++ "; " ++ r elem ++ " = old; }")
+  | .swap i left right =>
+    let t ← elemType e i
+    let cell := e.layout.typedCell t (r i)
+    let x := cell (a left); let y := cell (a right)
+    return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
+      ("{ " ++ e.layout.ctype t ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }")
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf _ => pure "vv_buffer_free"
