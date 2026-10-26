@@ -24,6 +24,12 @@ The build applies each component’s original patch to the pinned FFmpeg sources
 | FLAC → fixed-point volume → A-law and μ-law WAVE | Both WAVE files, independently modeled audio, packet timing, and CRC-damaged input |
 | Packed S24BE in MOV → S32LE | Packed bytes, signed PCM samples and MOV packet timing |
 | H.264 → YUV4MPEG2 → QOI | Three known YUV frames, their timestamps and first-frame RGBA pixels after the upstream color conversion |
+| H.264 with coded residuals → YUV4MPEG2 | Four I/P pictures, 6,144 decoded YUV bytes and packet timestamps from both writers and readers |
 | IMA WAV → fixed-point volume → FLAC | Both FLAC files, decoded PCM and timing |
+| MPEG-4 video and AAC audio in MP4 | Builtin profile only. Whole file, decoded audio/pixels, packet times and reordered video packets |
 
-Both writers’ six files matched byte-for-byte, and both readers decoded both versions to the expected audio or pixels. The H.264 path exercises Vive NAL extraction while upstream FFmpeg reconstructs slices and converts YUV to RGB. MOV multiplexing and WAVE muxing within the FFmpeg executable also remain upstream. The standalone checked WAVE muxer has its own file suite.
+Both profiles matched on seven complete files, and both readers decoded both writers’ files to the expected audio or pixels. The 32×32 H.264 residual stream produced one I and three P pictures. A private relink of the hybrid executable recorded 50 full transforms with nonzero AC coefficients and six DC-only transforms on that same decode-to-Y4M command. YUV-to-RGB color conversion, WAVE muxing and MOV multiplexing in the hybrid remain upstream. [Checked profile](../results/combined/checked-macos-pipelines.json)
+
+The builtin stock and hybrid executables both registered 480 decoders, 169 encoders, 359 demuxers, 181 muxers and 443 filters, with matching names. They produced an eighth byte-identical file, a 54,708-byte MP4 combining upstream MPEG-4 Part 2 video and AAC audio. Both readers agreed on all 60 packet timestamps, including five reordered video packets, and reproduced 55,296 YUV bytes and 192,512 PCM bytes. [Builtin profile](../results/combined/builtin-macos-pipelines.json)
+
+These macOS arm64 binaries use Vive `c44f848` and the acceptance driver at `739af72`. Each hybrid imports 27 distinct Vive functions from ten FFmpeg objects. Neither stock executable imports one. The builtin `ffmpeg` grew from 21,753,064 to 21,837,352 bytes. The small-profile executable grew from 5,476,168 to 5,543,896 bytes. These are executable file sizes with this compiler and configuration. [Builtin build](../results/combined/builtin-macos-build.json) · [Checked build](../results/combined/checked-macos-build.json)

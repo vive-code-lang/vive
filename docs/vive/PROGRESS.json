@@ -35,8 +35,8 @@
     "ffmpeg": {
       "entry": "ports/ffmpeg/README.md",
       "source_revision": "FFmpeg n8.1.1, 239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
-      "scope": "Checked G.711, QOI, 4-bit IMA WAV, progressive 8-bit YUV4MPEG2, PCM16 mono/stereo FLAC decoding and RIFF/WAVE profiles. Selected upstream AVCodec and AVFormat builds use real checked callbacks. The standalone host handles options, file I/O, allocation and native buffer adaptation.",
-      "checks": "ports/ffmpeg/results includes paired codec measurements, native callback evidence, complete FLAC packet and file comparisons, and explicitly scoped source token counts. See ports/ffmpeg/language.md for driving language changes and ports/ffmpeg/results/inventory.json for registered components and partial profiles.",
+      "scope": "The pinned FFmpeg executable calls checked Vive for G.711, QOI, 4-bit IMA WAV decode, progressive 8-bit YUV4MPEG2, PCM16 mono/stereo FLAC decode, fixed S16 volume, PCM24, H.264/HEVC NAL extraction, and two 8-bit H.264 4x4 inverse transform slots. The standalone command also implements RIFF/WAVE. FFmpeg owns scheduling, native allocation and other codec behavior.",
+      "checks": "ports/ffmpeg/upstream/media.md records both stock/hybrid build profiles at c44f848 and whole-file checks from 739af72. The builtin pair retained identical component names, including 480 decoders. See ports/ffmpeg/language.md for measured source-token, native-ABI and performance changes. Independent C11/Core authoring trials and complete submissions are in ports/ffmpeg/authoring/.",
       "remaining": "General CLI, most codecs and containers, broad filtering, network protocols and devices remain to be ported. Source-token measurements do not measure total agent work. Core execution and the native host boundary have separate assurance levels."
     },
     "rust_module_probe": {
