@@ -47,7 +47,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -108,7 +112,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -169,7 +177,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -231,7 +243,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -293,7 +309,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -355,7 +375,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -417,7 +441,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -479,7 +507,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -541,7 +573,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -602,7 +638,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -664,7 +704,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -709,7 +753,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -754,7 +802,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -799,7 +851,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -844,7 +900,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -889,7 +949,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -934,7 +998,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -979,7 +1047,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1024,7 +1096,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -1068,7 +1144,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1134,7 +1214,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1200,7 +1284,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1266,7 +1354,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1332,7 +1424,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1397,7 +1493,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1458,7 +1558,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1520,7 +1624,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1582,7 +1690,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1644,7 +1756,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1705,7 +1821,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1771,7 +1891,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1837,7 +1961,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -1883,7 +2011,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -1929,7 +2061,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -1975,7 +2111,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 0,
@@ -2021,7 +2161,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -2067,7 +2211,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -2113,7 +2261,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -2159,7 +2311,11 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
@@ -2205,13 +2361,1700 @@
       },
       "cli": {
         "forced_file_exit": 0,
-        "auto_pipe_exit": 0
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
       },
       "historical_cli": {
         "forced_file_exit": 1,
         "auto_pipe_exit": 1
       },
       "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.separate.dc.progression.progressive.jpeg"
+    },
+    {
+      "name": "lossless-gray-predictor-1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 1,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 2,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 3,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-4",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 4,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-5",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-6",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-predictor-7",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 752,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 7,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 22,
+        "stuffed": 7,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-2-pt0",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 2,
+      "bytes_consumed": 427,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "2"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 0,
+        "coded_precision": 2,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 0,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-4-pt1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 4,
+      "bytes_consumed": 481,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "4"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 1,
+        "coded_precision": 4,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 1,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-8-pt3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 560,
+      "raw_bytes": 437,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 3,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 0,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-10-pt1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 10,
+      "bytes_consumed": 768,
+      "raw_bytes": 874,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "10"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 1,
+        "coded_precision": 10,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 1,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-12-pt0",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 12,
+      "bytes_consumed": 942,
+      "raw_bytes": 874,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "12"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 0,
+        "coded_precision": 12,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 3,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-gray-16-pt0",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 16,
+      "bytes_consumed": 1058,
+      "raw_bytes": 874,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "16"
+      },
+      "entropy": {
+        "predictor": 6,
+        "point_transform": 0,
+        "coded_precision": 16,
+        "scans": 1,
+        "restarts": 7,
+        "stuffed": 1,
+        "category_16": 0,
+        "samples": 437
+      },
+      "stock_pixels": {
+        "samples": 437,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-planar-444-split",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 2051,
+      "raw_bytes": 1311,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 3,
+        "restarts": 33,
+        "stuffed": 6,
+        "category_16": 0,
+        "samples": 1311
+      },
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-planar-422",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 12,
+      "bytes_consumed": 1649,
+      "raw_bytes": 1794,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuv422p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 2,
+        "coded_precision": 12,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 0,
+        "category_16": 0,
+        "samples": 920
+      },
+      "stock_pixels": {
+        "samples": 897,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-planar-420",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 1086,
+      "raw_bytes": 677,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 5,
+        "stuffed": 1,
+        "category_16": 0,
+        "samples": 720
+      },
+      "stock_pixels": {
+        "samples": 677,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-bgr",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 1956,
+      "raw_bytes": 1311,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "bgr24",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 4,
+        "category_16": 0,
+        "samples": 1311
+      },
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-abgr",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 2360,
+      "raw_bytes": 1748,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "abgr",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 1,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 6,
+        "category_16": 0,
+        "samples": 1748
+      },
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-9bit-rct",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 1861,
+      "raw_bytes": 1311,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "bgr24",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 9,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 21,
+        "category_16": 0,
+        "samples": 1311
+      },
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-9bit-rct-alpha",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 2291,
+      "raw_bytes": 1748,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "abgr",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 1,
+        "coded_precision": 9,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 27,
+        "category_16": 0,
+        "samples": 1748
+      },
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-bgr48",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 10,
+      "bytes_consumed": 2139,
+      "raw_bytes": 2622,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "bgr48le",
+        "bits_per_raw_sample": "10"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 1,
+        "coded_precision": 10,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 4,
+        "category_16": 0,
+        "samples": 1311
+      },
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-rgba64",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 12,
+      "bytes_consumed": 3441,
+      "raw_bytes": 3496,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "rgba64le",
+        "bits_per_raw_sample": "12"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 0,
+        "coded_precision": 12,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 6,
+        "category_16": 0,
+        "samples": 1748
+      },
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-bgr48-16",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 16,
+      "bytes_consumed": 2626,
+      "raw_bytes": 2622,
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "bgr48le",
+        "bits_per_raw_sample": "16"
+      },
+      "entropy": {
+        "predictor": 5,
+        "point_transform": 1,
+        "coded_precision": 16,
+        "scans": 1,
+        "restarts": 11,
+        "stuffed": 3,
+        "category_16": 0,
+        "samples": 1311
+      },
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj444p-pred1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 6195,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 1,
+        "input_format": "yuvj444p"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj444p-pred2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 6022,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 2,
+        "input_format": "yuvj444p"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj444p-pred3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 6048,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 3,
+        "input_format": "yuvj444p"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj422p-pred1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 4121,
+      "raw_bytes": 2325,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 1,
+        "input_format": "yuvj422p"
+      },
+      "stock_pixels": {
+        "samples": 2325,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj422p-pred2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 4150,
+      "raw_bytes": 2325,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 2,
+        "input_format": "yuvj422p"
+      },
+      "stock_pixels": {
+        "samples": 2325,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj422p-pred3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 4147,
+      "raw_bytes": 2325,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 3,
+        "input_format": "yuvj422p"
+      },
+      "stock_pixels": {
+        "samples": 2325,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj420p-pred1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 3118,
+      "raw_bytes": 1755,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 1,
+        "input_format": "yuvj420p"
+      },
+      "stock_pixels": {
+        "samples": 1755,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj420p-pred2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 3134,
+      "raw_bytes": 1755,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 2,
+        "input_format": "yuvj420p"
+      },
+      "stock_pixels": {
+        "samples": 1755,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-yuvj420p-pred3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 3172,
+      "raw_bytes": 1755,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 3,
+        "input_format": "yuvj420p"
+      },
+      "stock_pixels": {
+        "samples": 1755,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgr24-pred1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 4590,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "bgr24",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 1,
+        "input_format": "bgr24"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgr24-pred2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 5022,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "bgr24",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 2,
+        "input_format": "bgr24"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgr24-pred3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 5010,
+      "raw_bytes": 3441,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "bgr24",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 3,
+        "input_format": "bgr24"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgra-pred1",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 6167,
+      "raw_bytes": 4588,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "abgr",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 1,
+        "input_format": "bgra"
+      },
+      "stock_pixels": {
+        "samples": 4588,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgra-pred2",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 6990,
+      "raw_bytes": 4588,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "abgr",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 2,
+        "input_format": "bgra"
+      },
+      "stock_pixels": {
+        "samples": 4588,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-bgra-pred3",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 9,
+      "bytes_consumed": 6968,
+      "raw_bytes": 4588,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "abgr",
+        "bits_per_raw_sample": "9"
+      },
+      "entropy": {
+        "stock_encoder": "ljpeg",
+        "encoder_pred": 3,
+        "input_format": "bgra"
+      },
+      "stock_pixels": {
+        "samples": 4588,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "pydicom-JPGLosslessP14SV1_1s_1f_8b.dcm",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 8,
+      "bytes_consumed": 212604,
+      "raw_bytes": 786432,
+      "stock_stream": {
+        "width": 1024,
+        "height": 768,
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
+      },
+      "entropy": {
+        "source": "https://raw.githubusercontent.com/pydicom/pydicom-data/abc42b90985fb6cf385aa4af766d2c9c94a257a4/data_store/data/JPGLosslessP14SV1_1s_1f_8b.dcm",
+        "fragment_bytes": [
+          212604
+        ],
+        "container_bytes": 215050,
+        "item_padding_hex": "",
+        "first_dc_category": 8,
+        "djpeg_reference": true
+      },
+      "stock_pixels": {
+        "samples": 786432,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "independent_samples": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    }
+  ],
+  "standard_stock_differences": [
+    {
+      "name": "pydicom-JPEG-LL.dcm",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 16,
+      "bytes_consumed": 116051,
+      "raw_bytes": 524288,
+      "stock_stream": {
+        "width": 256,
+        "height": 1024,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "16"
+      },
+      "entropy": {
+        "source": "https://raw.githubusercontent.com/pydicom/pydicom-data/abc42b90985fb6cf385aa4af766d2c9c94a257a4/data_store/data/JPEG-LL.dcm",
+        "fragment_bytes": [
+          65536,
+          50516
+        ],
+        "container_bytes": 118986,
+        "item_padding_hex": "ff",
+        "first_dc_category": 16,
+        "djpeg_reference": true
+      },
+      "stock_pixels": {
+        "samples": 262144,
+        "different": 262129,
+        "max_abs": 33166,
+        "sum_abs": 8629235862
+      },
+      "independent_samples": true,
+      "reason": "This 16-bit image begins with implicit category 16; stock later reports entropy exhaustion.",
+      "stock_simple_pixels": {
+        "samples": 262144,
+        "different": 262129,
+        "max_abs": 33166,
+        "sum_abs": 8629235862
+      },
+      "stock_decode_messages": [
+        "bitstream end in yuv_scan"
+      ],
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "lossless-category16-implicit32768",
+      "process": "SOF3 lossless Huffman",
+      "sample_precision": 16,
+      "bytes_consumed": 66,
+      "raw_bytes": 2,
+      "stock_stream": {
+        "width": 1,
+        "height": 1,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "16"
+      },
+      "entropy": {
+        "predictor": 1,
+        "point_transform": 0,
+        "coded_precision": 16,
+        "scans": 1,
+        "restarts": 0,
+        "stuffed": 0,
+        "category_16": 1,
+        "samples": 1,
+        "djpeg_reference": true
+      },
+      "stock_pixels": {
+        "samples": 1,
+        "different": 1,
+        "max_abs": 24576,
+        "sum_abs": 24576
+      },
+      "independent_samples": true,
+      "reason": "T.81 Annex H category 16 carries no additional bits.",
+      "stock_simple_pixels": {
+        "samples": 1,
+        "different": 1,
+        "max_abs": 24576,
+        "sum_abs": 24576
+      },
+      "stock_decode_messages": [],
+      "expected_hex": "0000",
+      "stock_hex": "0060",
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
     }
   ],
   "refused": [
@@ -2220,6 +4063,16 @@
     "explicit-adobe-rgb",
     "impossible-frame-size",
     "invalid-padding",
+    "lossless-ac-selector",
+    "lossless-ah",
+    "lossless-missing-explicit-high-depth-dc",
+    "lossless-ordered-restart",
+    "lossless-point-transform",
+    "lossless-predictor-eight",
+    "lossless-predictor-zero",
+    "lossless-quant-selector",
+    "lossless-restart-not-whole-rows",
+    "lossless-se",
     "marker-inside-data-unit",
     "missing-12bit-huffman",
     "missing-dqt",
@@ -2252,14 +4105,26 @@
     "zero-height",
     "zero-quantizer"
   ],
+  "independent_djpeg": {
+    "program": ".research-cache/ffmpeg/mjpeg-qa/libjpeg-build/djpeg-static",
+    "version": "libjpeg-turbo version 3.1.2 (build 20261026)",
+    "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
+  },
   "cli": {
-    "program": ".research-cache/ffmpeg/mjpeg-qa/extended-cli/vive-ffmpeg",
+    "program": ".research-cache/ffmpeg/mjpeg-qa/lossless-cli/vive-ffmpeg",
     "refused": {
       "jpeg-forced-png": 1,
       "pgm-forced-mjpeg": 1,
       "jpeg-to-rgb24": 1,
-      "missing-eoi": 1
-    }
+      "missing-eoi": 1,
+      "asan_ubsan": {
+        "jpeg-forced-png": 1,
+        "pgm-forced-mjpeg": 1,
+        "jpeg-to-rgb24": 1,
+        "missing-eoi": 1
+      }
+    },
+    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/lossless-cli-sanitized/vive-ffmpeg"
   },
   "historical_cli": {
     "program": ".research-cache/ffmpeg/full-jpeg-client/vive-ffmpeg",

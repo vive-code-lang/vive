@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cli_check import Cli
 from jpeg_target import jpeg_decoder_for_cc
+from lossless_check import PYDICOM, lossless_cases, lossless_refusals
 from progressive_fixtures import CODES, make_progressive
 from jpeg_fixtures import AC_CODES, DC_CODES, flush, make, segment
 
@@ -265,6 +266,7 @@ def corrupt(c):
     high,_,_ = make(16,8,[(1,1)],precision=12,sof=193)
     cases["missing-12bit-huffman"] = omit_huffman(high,{0,16}), False
     cases.update(progressive_refusals())
+    cases.update(lossless_refusals())
     for data, info_valid in cases.values():
         c.metadata(data, info_valid)
         c.pixels(data, 8192, False)
@@ -361,10 +363,12 @@ def main():
     p.add_argument("--native-c", type=Path, default=ROOT/"core/.lake/build/bin/nativeC")
     p.add_argument("--compiler-revision")
     p.add_argument("--stock-build", type=Path, required=True)
+    p.add_argument("--djpeg",type=Path,help="independent libjpeg-turbo decoder for the 16-bit DICOM and category 16")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("--samples", type=Path, help="directory containing the fixed external source samples")
     p.add_argument("--fetch-samples", action="store_true", help="retrieve missing pinned samples")
     p.add_argument("--cli", type=Path, help="current public executable with progressive and pinned IDCT")
+    p.add_argument("--sanitized-cli",type=Path,help="ASan/UBSan build of the current public command")
     p.add_argument("--historical-cli", type=Path, help="61d3df3 sequential equation-based executable")
     p.add_argument("--sanitize", action="store_true", help="replay each public decode under ASan and UBSan")
     p.add_argument("--report", type=Path)
@@ -373,16 +377,20 @@ def main():
         if not args.samples:
             p.error("--fetch-samples requires --samples")
         args.samples.mkdir(parents=True, exist_ok=True)
-        for name,url in EXTERNAL.items():
+        for name,url in {**EXTERNAL, **PYDICOM}.items():
             if not (args.samples/name).exists():
                 urllib.request.urlretrieve(url, args.samples/name)
     compiler = args.native_c.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         c, stock = Codec(compiler, args.cc, work, args.sanitize), Stock(args.stock_build.resolve(), work)
-        cli = Cli(args.cli.resolve(), work) if args.cli else None
+        if args.sanitized_cli and not args.cli:
+            p.error("--sanitized-cli requires --cli")
+        cli = Cli(args.cli.resolve(),work,args.sanitized_cli.resolve() if args.sanitized_cli else None) if args.cli else None
         historical = Cli(args.historical_cli.resolve(), work) if args.historical_cli else None
         records = gate(c, stock, args.samples, cli, historical)
+        lossless,standard = lossless_cases(c,stock,cli,historical,args.samples,args.djpeg)
+        records.extend(lossless)
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,
@@ -390,11 +398,17 @@ def main():
                   "cc_target": c.target, "public_checked_procedure": c.source,
                   "sanitized_public_decode": args.sanitize,
                   "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
-                  "frames": records, "refused": refusals}
+                  "frames": records, "standard_stock_differences":standard, "refused": refusals}
+        if args.djpeg:
+            report["independent_djpeg"] = {"program":os.path.relpath(args.djpeg.resolve(),ROOT),
+                "version":subprocess.run([args.djpeg,"-version"],capture_output=True,text=True,check=True).stderr.strip(),
+                "source_revision":LIBJPEG}
         for label,client in (("cli",cli), ("historical_cli",historical)):
             if client:
                 report[label] = {"program": os.path.relpath(client.binary, ROOT),
                                  "refused": client.refusals(make(8,8,[(1,1)],flat=True)[0])}
+        if args.sanitized_cli:
+            report["cli"]["asan_ubsan_program"] = os.path.relpath(args.sanitized_cli.resolve(), ROOT)
         if args.report:
             args.report.write_text(json.dumps(report, indent=2)+"\n")
         print(f"{len(records)} JPEG frames, {len(refusals)} refusals, stock maximum sample difference "

@@ -3,7 +3,8 @@ import subprocess
 
 
 class Cli:
-    def __init__(self, binary, work):
+    def __init__(self, binary, work, sanitized=None):
+        self.sanitized = Cli(sanitized,work) if sanitized else None
         self.binary = binary
         self.input = work/"cli-input.jpg"
         self.output = work/"cli-output.raw"
@@ -17,12 +18,17 @@ class Cli:
         auto = subprocess.run([self.binary, "-v", "error", "-f", "image2pipe", "-i", "pipe:0",
             "-pix_fmt", target, "-f", "rawvideo", "pipe:1"], input=packet,
             capture_output=True, timeout=30)
+        for run in (forced,auto):
+            assert all(mark not in run.stderr for mark in (b"AddressSanitizer",b"UndefinedBehaviorSanitizer",b"runtime error:")), run.stderr
         if valid:
             assert forced.returncode == auto.returncode == 0, (forced.stderr, auto.stderr)
             assert self.output.read_bytes() == auto.stdout == expected
         else:
             assert forced.returncode and auto.returncode and not self.output.exists() and not auto.stdout
-        return {"forced_file_exit": forced.returncode, "auto_pipe_exit": auto.returncode}
+        receipt = {"forced_file_exit": forced.returncode, "auto_pipe_exit": auto.returncode}
+        if self.sanitized:
+            receipt["asan_ubsan"] = self.sanitized.frames(packet,target,expected,valid)
+        return receipt
 
     def refusals(self, jpeg):
         pgm = b"P5\n1 1\n255\n#"
@@ -34,6 +40,9 @@ class Cli:
         for name, data, forced, pixel in cases:
             result = subprocess.run([self.binary, "-v", "error", "-f", "image2pipe", "-c:v", forced,
                 "-i", "-", "-pix_fmt", pixel, "-f", "rawvideo", "-"], input=data, capture_output=True)
+            assert all(mark not in result.stderr for mark in (b"AddressSanitizer",b"UndefinedBehaviorSanitizer",b"runtime error:")), result.stderr
             assert result.returncode and not result.stdout, name
             rows[name] = result.returncode
+        if self.sanitized:
+            rows["asan_ubsan"] = self.sanitized.refusals(jpeg)
         return rows
