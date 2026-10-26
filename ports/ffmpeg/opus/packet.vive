@@ -1,0 +1,165 @@
+import storage
+
+# RFC 7845 §5.1. The input rate is informational. All Opus durations and
+# pre-skip counts use the 48 kHz clock. This profile accepts version 1 and
+# the single-stream mono/stereo channel mapping family (family zero).
+proc opus_head in src:bytes at:word size:word channels?:word preSkip?:word inputRate?:word gain?:word ok = channels preSkip inputRate gain err =
+  locals n:word available:word p:word value:word ch:word skip:word rate:word volume:word
+  bytes.len n src
+  le at n ?
+  sub available n at
+  eq size 19 ?
+  le size available ?
+  bytes.read value src at u64be ?
+  eq value 0x4f70757348656164 ?
+  add p at 8
+  bytes.load value src p ?
+  eq value 1 ?
+  add p p 1
+  bytes.load ch src p ?
+  lt 0 ch ?
+  le ch 2 ?
+  add p p 1
+  bytes.read skip src p u16le ?
+  add p p 2
+  bytes.read rate src p u32le ?
+  add p p 4
+  bytes.read volume src p u16le ?
+  sar volume volume 0 16
+  add p p 2
+  bytes.load value src p ?
+  eq value 0 ?
+  set channels ch
+  set preSkip skip
+  set inputRate rate
+  set gain volume
+  return ok
+end
+
+# RFC 6716 §3.1, configuration numbers 0..31, in 48 kHz samples.
+private table opus_frame_samples u16
+  480 960 1920 2880 480 960 1920 2880 480 960 1920 2880
+  480 960 480 960 120 240 480 960 120 240 480 960
+  120 240 480 960 120 240 480 960
+end
+
+# Decode the TOC byte and the optional count byte. Container packet timing can
+# inspect this prefix without asserting that the compressed frames are valid.
+private proc opus_prefix in src:bytes at:word size:word pos:word end:word code:word count:word flags:word samples:word ok = err =
+  locals n:word room:word toc:word config:word
+  bytes.len n src
+  le at n ?
+  sub room n at
+  le size room ?
+  lt 0 size ?
+  add end at size
+  bytes.load toc src at ?
+  add pos at 1
+  shr config toc 3
+  call opus_frame_samples config ?
+  and code toc 3
+  set flags 0
+  eq code 0 -> single other
+single:
+  set count 1
+  jump clock
+other:
+  eq code 3 -> multiple pair
+pair:
+  set count 2
+  jump clock
+multiple:
+  lt pos end ?
+  bytes.load flags src pos ?
+  add pos pos 1
+  and count flags 63
+clock:
+  mul samples config count
+  return ok
+end
+
+# The Ogg demuxer can report coded time from this prefix even if the optional
+# padding or frame lengths would be refused by a full packet parser.
+proc opus_toc in src:bytes at:word size:word samples?:word ok = samples err =
+  locals pos:word end:word code:word count:word flags:word duration:word
+  set pos 0
+  set end 0
+  set code 0
+  set count 0
+  set flags 0
+  set duration 0
+  call opus_prefix src at size pos end code count flags duration ?
+  set samples duration
+  return ok
+end
+
+# Validate explicit and implied frame lengths before publishing their coded
+# duration. Empty frame payloads are legal discontinuous transmission.
+proc opus_packet in src:bytes at:word size:word samples?:word ok = samples err =
+  locals room:word pos:word end:word code:word count:word flags:word value:word width:word sum:word explicit:word duration:word residue:word
+  set pos 0
+  set end 0
+  set code 0
+  set count 0
+  set flags 0
+  set duration 0
+  call opus_prefix src at size pos end code count flags duration ?
+  lt 0 count ?
+  le duration 5760 ?
+  lt code 2 -> cbr variable
+variable:
+  eq code 2 -> vbr multiple
+multiple:
+  and value flags 64
+  eq value 0 -> mode padding
+padding:
+  lt pos end ?
+  bytes.load value src pos ?
+  add pos pos 1
+  set width value
+  eq value 255 -> continued remove
+continued:
+  set width 254
+remove:
+  sub room end pos
+  le width room ?
+  sub end end width
+  eq value 255 -> padding mode
+mode:
+  and value flags 128
+  eq value 0 -> cbr vbr
+cbr:
+  sub room end pos
+  divmod width residue room count ?
+  eq residue 0 ?
+  le width 1275 ?
+  jump publish
+vbr:
+  set sum 0
+  sub explicit count 1
+next:
+  eq explicit 0 -> implicit length
+length:
+  lt pos end ?
+  bytes.load width src pos ?
+  add pos pos 1
+  lt width 252 -> add_length long_length
+long_length:
+  lt pos end ?
+  bytes.load value src pos ?
+  add pos pos 1
+  shl value value 2
+  add width width value
+add_length:
+  add sum sum width
+  sub explicit explicit 1
+  jump next
+implicit:
+  sub room end pos
+  le sum room ?
+  sub width room sum
+  le width 1275 ?
+publish:
+  set samples duration
+  return ok
+end
