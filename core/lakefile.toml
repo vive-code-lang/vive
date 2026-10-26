@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "kernelC", "scanC", "pipelineC", "hostC", "vive", "nativeC"]
+defaultTargets = ["Vive", "kernelC", "scanC", "pipelineC", "hostC", "vive", "nativeC", "nativeRust"]
 
 [[lean_lib]]
 name = "Vive"
@@ -28,3 +28,7 @@ root = "FrontendMain"
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
+
+[[lean_exe]]
+name = "nativeRust"
+root = "RustHostMain"

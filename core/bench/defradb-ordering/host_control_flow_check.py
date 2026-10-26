@@ -1,4 +1,4 @@
-"""Small deterministic differential test for HostLeaf control-flow lowering."""
+"""Small deterministic differential test for Rust host control-flow lowering."""
 from pathlib import Path
 import json
 import random
@@ -34,10 +34,11 @@ def main():
             path.write_text('\n'.join(source)+'\n')
             cases.append((path, ops))
         driver = work / 'Review.lean'
-        driver.write_text((CORE / 'bench/defradb-ordering/HostLeaf.lean').read_text().split('\ndef main (args : List String)')[0] + '''
+        driver.write_text('''import Vive.RustHost
+
 def main (args : List String) : IO UInt32 := do
   for name in args do
-    match HostLeaf.compile (← IO.FS.readFile name) "review" with
+    match Vive.RustHost.compile (← IO.FS.readFile name) "review" with
     | .ok code => IO.FS.writeFile (name ++ ".rs") code
     | .error err => IO.eprintln s!"{name}: {err}"
   return 0

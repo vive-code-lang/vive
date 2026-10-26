@@ -123,7 +123,7 @@ first-call cost and pinned Linux timing remain required.
 
 ## Direct Rust host data
 
-`HostLeaf.lean` is the experimental direct-host compiler entry point. It uses
+`Vive.RustHost` implements the direct-host Rust backend. It uses
 Core's existing source parser, control-flow elaborator and checked instruction
 table with a read-only host type rule. `host.vive` declares record projections,
 then performs the ordering decision in Vive. Its input stays in the original
@@ -141,12 +141,18 @@ associated-type lifetime bounds. Host accessors are trusted to implement their
 declared read-only projections; Rust checks their memory safety and lifetimes.
 There is no new Lean proof of native correspondence or general Rust ABI layout.
 
-From `core/`, generate an embeddable Rust module:
+From `core/`, build and use the compiler entry point:
 
 ```sh
-lake env lean --run bench/defradb-ordering/HostLeaf.lean \
+lake build nativeRust
+.lake/build/bin/nativeRust export \
   bench/defradb-ordering/host.vive ordering_host > generated.rs
 ```
+
+If the pinned Lean distribution's bundled linker produces an executable that
+macOS rejects, build with `LEAN_CC=/usr/bin/clang` and put the Lean
+distribution's `lib` directory on `LIBRARY_PATH`. This uses the system linker;
+it does not change the generated Rust or its runtime dependencies.
 
 Implement its `Host` trait for the existing Rust types and call
 `evaluate::<YourHost>(order, index)`. The returned pair is execution success

@@ -28,7 +28,7 @@ end
         for label,body,diagnostic in cases:
             path.write_text(body)
             proc='escaped' if label=='borrow escape' else 'ordering_host'
-            result=subprocess.run(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(path),proc],cwd=CORE,capture_output=True,text=True)
+            result=subprocess.run([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),proc],cwd=CORE,capture_output=True,text=True)
             assert result.returncode!=0, label
             assert diagnostic in result.stdout+result.stderr,(label,result.stdout,result.stderr)
         records=[('type',['field']),('Host-Record',['some-field']),('A',['value','b_value']),
@@ -44,7 +44,7 @@ end
                 body += [f'  field temp x{i} {name}.{field}','  mul result result 10','  add result result temp']
         body+=['  return ok','end']
         path.write_text('\n'.join(body)+'\n')
-        generated=subprocess.check_output(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(path),'names'],cwd=CORE,text=True)
+        generated=subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(path),'names'],cwd=CORE,text=True)
         types=re.findall(r'^type (\w+);$',generated,re.M)
         methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::(\w+)\) -> u64;$',generated,re.M)
         implementation=['struct Binding;','impl Host for Binding {']
