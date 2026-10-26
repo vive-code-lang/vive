@@ -1,4 +1,3 @@
-import sparse_gap.vive
 import storage
 
 # Occupied slots form a ring starting at head. A nonempty backing store has
@@ -27,10 +26,11 @@ refused:
   return err
 end
 
-# A full ring is a suffix followed by a prefix. When head is nonzero,
-# insert the new vacancies before that suffix and advance head past them.
+# A full ring is a suffix followed by a prefix. Double first, then move the
+# shorter segment into the new slots. A moved prefix immediately follows the
+# old suffix; a moved suffix ends at the new capacity and wraps to the prefix.
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok cells head cap err cells head cap
-  locals next:word
+  locals next:word pos:word limit:word dest:word suffix:word
   eq cap 0 -> first double
 first:
   set next 4
@@ -38,13 +38,27 @@ first:
 double:
   le cap 9223372036854775807 else refused
   add next cap cap
-  eq head 0 -> extend wrapped
 extend:
   slots.reserve cells next else refused
-  jump done
-wrapped:
-  call reserve_gap<T> cells next head else refused
+  eq head 0 -> done choose
+choose:
+  sub suffix cap head
+  le head suffix -> prefix tail
+prefix:
+  set pos 0
+  set limit head
+  jump shift
+tail:
+  set pos head
+  set limit cap
   add head head cap
+shift:
+  lt pos limit else done
+  add dest pos cap
+  slots.move cells pos cells dest -> advance advance
+advance:
+  add pos pos 1
+  jump shift
 done:
   set cap next
   return ok

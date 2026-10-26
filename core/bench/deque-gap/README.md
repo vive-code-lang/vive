@@ -2,6 +2,8 @@
 
 The checked `reserve_gap<T>` procedure inserts vacancies at a cut when sparse storage grows. A cut past capacity or an allocation refusal leaves the original slots and their owners intact. A valid request within capacity succeeds without allocation. The source reserves storage and moves the suffix backward. The Lean model proves that these individual moves insert a gap without changing resident order. The native compiler lowers its checked instructions normally. The earlier whole-procedure C bulk-shift replacement has been removed; its historical timings do not describe this implementation. [Library source](../../std/sparse_gap.vive) · [Storage model](../../Vive/OwnedSlots.lean)
 
+A full deque doubles its storage before moving any resident. If the prefix is shorter, it moves the prefix to the start of the new half and keeps the old head. Otherwise it moves the suffix to the end of the new half and advances the head. Ties move the prefix. An unwrapped ring moves no cells. The two ring theorems establish logical order for the individual `slots.move` operations on disjoint segments. [Deque growth](../../std/owned_deque.vive) · [`growRingPrefix` and `growRingSuffix`](../../Vive/OwnedSlots.lean)
+
 The sparse client exercises every occupancy mask for zero through six cells. Cases include cuts at both ends and in the middle, invalid cuts, capacity overflow and refusal of each physical allocation. The ring client rotates a full deque before pushing at either end. Its elements require explicit settlement. A refused push can retry with the original item or settle it. The native allocator forces successful resizes to move, and records every original payload by address, size and contents when released. [Sparse client](sparse.vive) · [Deque client](pending.vive)
 
 From `core/`, run the public checker, interpreter and generated C with the native address and undefined-behavior sanitizers.
@@ -10,9 +12,11 @@ From `core/`, run the public checker, interpreter and generated C with the nativ
 CC=gcc python3 bench/deque-gap/check.py --sanitize
 ```
 
-The suite checks 40,356 sparse histories, 4,080 wrapped-deque histories and 48 lookalike histories that stop on an empty source after moving part of the suffix. It runs 150 of these histories in the reference interpreter. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
+The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 lookalike histories that stop on an empty source after moving part of the suffix. It runs 150 of these histories in the reference interpreter. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
 
 ## Native workloads
+
+[Ordinary source-loop baseline](source-loops/README.md)
 
 [Original growth timings and allocation counts](RESULTS.md) · [Checked library and previous opcode](CHECKED-GROWTH.md)
 
