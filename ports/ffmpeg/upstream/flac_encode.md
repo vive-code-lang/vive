@@ -15,7 +15,7 @@ python3 ports/ffmpeg/upstream/flac_encode_build.py
 python3 ports/ffmpeg/upstream/flac_encode_check.py --samples "$FATE_SAMPLES" --sanitize --profile
 ```
 
-The recorded codec source is `c9dd996663799e97a09eec5ce938ba0c182aa668`. A fresh archive reproduced the 46,374-byte generated C linked for timing. A separate build from the final patch produced identical FFmpeg encoder and checked object files and passed the same checks.
+The initial registered benchmark used codec source `c9dd996663799e97a09eec5ce938ba0c182aa668`. A fresh archive reproduced the 46,374-byte generated C linked for timing. A separate build from the final patch produced identical FFmpeg encoder and checked object files and passed the same checks.
 
 The output defaults to `.research-cache/ffmpeg/vive-flac-encode/`. `--out` selects an independent directory. `--vive-root` selects the codec sources and runtime and `--native-c` selects the compiler. The FATE tree needs the same four files listed in the [decoder notes](flac.md). Without `--samples`, the runner executes the three self-contained codec and seek targets.
 
@@ -25,9 +25,13 @@ Stock and checked builds each passed 13 official FATE targets. A probe at the re
 
 Pinned stock FFmpeg and independent libsndfile 1.2.2 decoded every output, including seekable and live streams, to the exact original PCM samples. A public AVCodec client checked PTS and duration for every packet, verified the final flush timestamp and STREAMINFO, and used padded packet buffers to check writes stayed within the host allocation. A separately linked real encoder rejected refusal, truncated or full-width wrong PCM counts, and zero, undersized or excessive encoded lengths. A denied host packet allocation returned ENOMEM, and every rejection published zero packets. ASan/UBSan covered the registered FFmpeg encoder, the checked export and the public client on four full/short-frame cases. [Native AVCodec and FATE results](../results/flac-encode/upstream.json) · [Checked frame vectors and refusal checks](../results/flac-encode/frames.json)
 
-## Compression and timing
+## Selected frame planner
 
-These are 12 paired observations per case on an Apple M5 Max. Each observation warmed its persistent encoder with eight input frames, then measured 131,072 samples per channel through `avcodec_send_frame` and `avcodec_receive_packet`. Both encoders used normal FFmpeg packet allocation. Stock used its usual size prediction and Vive requested FFmpeg's verbatim upper bound before shrinking the output to its checked length. Input construction, process startup and final STREAMINFO flushing were outside the interval. Wall time uses `CLOCK_MONOTONIC` and process CPU cycles use macOS `proc_pid_rusage`.
+The current planner uses lower and upper encoded-size bounds to avoid exact Rice sizing when those bounds already determine which stereo form wins. A separate 16-pair comparison on Apple M5 Max measured 0.825× and 0.941× stock wall time for mono/stereo at 256 samples, and 0.980× and 1.043× at 4,096. The selected and original encoders emitted byte-identical frames for the measured inputs. The selected registered build repeated all 13 FATE targets per binary, the fallback/refusal/sanitizer suite, and 32 file/pipe decodes using Xiph's reference `flac` executable. [Planner and method](../results/flac-encode/planner.md) · [Paired observations](../results/flac-encode/planner.json) · [Selected interoperability checks](../results/flac-encode/upstream-selected.json)
+
+## Initial encoder compression and timing
+
+The initial registered benchmark used 12 paired observations per case on an Apple M5 Max. Each observation warmed its persistent encoder with eight input frames, then measured 131,072 samples per channel through `avcodec_send_frame` and `avcodec_receive_packet`. Both encoders used normal FFmpeg packet allocation. Stock used its usual size prediction and Vive requested FFmpeg's verbatim upper bound before shrinking the output to its checked length. Input construction, process startup and final STREAMINFO flushing were outside the interval. Wall time uses `CLOCK_MONOTONIC` and process CPU cycles use macOS `proc_pid_rusage`.
 
 | Channels | Samples per frame | Vive/stock time | Paired IQR | Vive/stock CPU cycles | Vive/stock payload |
 |---:|---:|---:|---:|---:|---:|

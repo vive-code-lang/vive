@@ -159,10 +159,10 @@ end
 # packed S16LE consumed and FLAC bytes produced. Preflight reads PCM and plans
 # both subframes before the first destination write; no heap scratch is needed.
 proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
-  locals stride:word needed:word n:word modeA:word widthA:word kindA:word riceA:word bitsA:word
-  locals modeB:word widthB:word kindB:word riceB:word bitsB:word kind:word rice:word bits:word assignment:word
+  locals stride:word needed:word n:word modeA:word widthA:word kindA:word riceA:word lowA:word bitsA:word
+  locals modeB:word widthB:word kindB:word riceB:word lowB:word bitsB:word kind:word rice:word low:word bits:word assignment:word
   locals rateCode:word rateWidth:word rateArg:word blockWidth:word numberWidth:word header:word total:word pos:word
-  locals start:word footer:word crc:word pad:word zero:word
+  locals start:word footer:word crc:word pad:word zero:word tried:word rightMode:word rightWidth:word
   le 1 channels else refused
   le channels 2 else refused
   le 1 rate else refused
@@ -182,31 +182,47 @@ proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:w
   add header header rateWidth
   set modeA 0
   set widthA 16
-  call flac_encode_plan pcm stride modeA count widthA kindA riceA bitsA else refused
+  call flac_encode_plan pcm stride modeA count widthA kindA riceA lowA bitsA else refused
   set modeB 1
   set widthB 16
   set kindB 0
   set riceB 0
   set bitsB 0
+  set lowB 0
   set assignment 0
   eq channels 1 -> measured stereo
 stereo:
-  call flac_encode_plan pcm stride modeB count widthB kind rice bits else refused
+  call flac_encode_plan pcm stride modeB count widthB kind rice low bits else refused
   set kindB kind
   set riceB rice
   set bitsB bits
+  set lowB low
+  drop low
   drop kind
   drop rice
   drop bits
   set modeB 2
   set widthB 17
-  call flac_encode_plan pcm stride modeB count widthB kind rice bits else refused
+  call flac_encode_plan pcm stride modeB count widthB kind rice low bits else refused
+  # Choose from the intervals when they are disjoint. The original tie
+  # rule keeps the independent right channel on equal exact sizes.
+  lt bits lowB -> side cannot_prove_side
+cannot_prove_side:
+  le bitsB low -> independent resolve_right
+resolve_right:
+  set rightMode 1
+  set rightWidth 16
+  call flac_encode_resolve pcm stride rightMode count rightWidth kindB riceB lowB bitsB else refused
+  le bitsB low -> independent resolve_side
+resolve_side:
+  call flac_encode_resolve pcm stride modeB count widthB kind rice low bits else refused
   lt bits bitsB -> side independent
 side:
   set assignment 8
   set kindB kind
   set riceB rice
   set bitsB bits
+  set lowB low
   jump measured
 independent:
   set assignment 1
@@ -214,13 +230,26 @@ independent:
   set widthB 16
 measured:
   shl pos header 3
+  set tried 0
+  bytes.len n dst
+preflight:
   add total pos bitsA
   add total total bitsB
   add footer total 7
   shr footer footer 3
   add total footer 2
-  bytes.len n dst
-  le total n else refused
+  le total n -> emit tight
+tight:
+  # A bound already fits the usual worst-case output buffer. A tight
+  # destination must accommodate the true count, including final padding.
+  eq tried 0 else refused
+  set tried 1
+  call flac_encode_resolve pcm stride modeA count widthA kindA riceA lowA bitsA else refused
+  eq channels 1 -> preflight second_size
+second_size:
+  call flac_encode_resolve pcm stride modeB count widthB kindB riceB lowB bitsB else refused
+  jump preflight
+emit:
   call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment else refused
   call flac_encode_subframe pcm dst pos stride modeA count widthA kindA riceA else refused
   eq channels 1 -> finish second
@@ -231,6 +260,8 @@ finish:
   and pad pad 7
   set zero 0
   call bits_write dst pos pad zero else refused
+  shr footer pos 3
+  add total footer 2
   set start 0
   call flac_crc16 dst start footer zero crc else refused
   set n footer
