@@ -36,7 +36,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--compiler', type=Path, default=CORE/'.lake/build/bin/nativeC')
     p.add_argument('--sanitize', action='store_true')
-    p.add_argument('--reference', action='store_true', help='run the checked interpreter on the same inputs')
+    p.add_argument('--reference', action='store_true', help='run the checked interpreter over the corresponding cases')
     args = p.parse_args()
     with TemporaryDirectory() as scratch:
         tmp = Path(scratch)
