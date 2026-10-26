@@ -14,7 +14,7 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
   match t with
   | .word | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .buf e | .slots e | .ref e => return (← visitType p seen e) ++ [t]
+  | .buf e | .slots e | .compact e | .ref e => return (← visitType p seen e) ++ [t]
   | .named .. =>
     return (← (← concreteFields p t).foldlM (fun s f => visitType p s f.ty) seen) ++ [t]
 
@@ -31,6 +31,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .bytes => "vv_bytes"
   | .mutbytes => "vv_mutbytes"
   | .buf _ => "vv_buffer"
+  | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
   | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
   | t => "vv_type_" ++ toString (l.types.idxOf t)
@@ -65,6 +66,11 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | .buf e =>
       let d := l.drop e (l.typedCell e "(*p)" "--p->len")
       pure <| (if d.isEmpty then [] else ["while (p->len) { " ++ d ++ " }"]) ++ ["vv_buffer_free(p);"]
+    | .compact e =>
+      let d := l.drop e (l.typedCell e "p->storage" "i")
+      pure <| (if d.isEmpty then [] else
+        ["for (size_t i = p->storage.len; i-- > p->read;) { " ++ d ++ " }",
+         "for (size_t i = p->kept; i-- > 0;) { " ++ d ++ " }"]) ++ ["vv_buffer_free(&p->storage);"]
     | .slots e =>
       let d := l.drop e (l.typedCell e "(*p)" "i")
       pure <| (if d.isEmpty then [] else ["for (size_t i = p->cap; i-- > 0;) if (p->used[i]) { " ++ d ++ " }"]) ++
@@ -79,7 +85,7 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
     | _ => return none
   -- All field and element dependencies precede their referring concrete type.
   let drops ← (l.types.filter fun t => match t with
-    | .named .. | .buf _ | .slots _ => (t.dropParams p.records).isSome
+    | .named .. | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome
     | _ => false).mapM (emitDrop p l)
   return String.intercalate "\n" (declarations ++ drops)
 

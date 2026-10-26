@@ -1,0 +1,166 @@
+import ../../std/owned_vector.vive
+
+resource Pending data:owner
+
+private proc make in i:word item?:Pending ok i item err i
+  locals data:owner tail:word
+  xor tail i 90
+  owner.from data i tail else refused
+  pack item data
+  return ok
+refused:
+  return err
+end
+
+private proc settle in item:Pending h:word ok h err h
+  locals data:owner id:word tail:word
+  unpack item data
+  owner.load id data 0 else release
+  owner.load tail data 1 else release
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+release:
+  drop data
+  return ok
+end
+
+private proc drain in vec:Vector<Pending> h:word ok h err h
+  locals item:Pending
+next:
+  buffer.take vec item else empty
+  call settle item h else next
+  jump next
+empty:
+  buffer.release_empty vec else next
+  return ok
+end
+
+# Stop early and compact an overlapping suffix. Try replacing a consumed
+# element with an independent owner, and refusing a keep before any take.
+proc compact_probe in n:word mask:word steps:word mode:word result?:word ok = result err =
+  locals vec:Vector<Pending> cur:compact<Pending> item:Pending extra:Pending i:word bit:word h:word cap:word ref:ref<Pending> data:ref<owner> val:word id:word
+  add cap n 2
+  buffer.init vec cap else refused
+  set h 0
+  set i 0
+fill:
+  lt i n else start
+  call make i item else clear
+  buffer.put vec item else held_vec
+  add i i 1
+  jump fill
+start:
+  compact.open cur vec
+  set i 0
+  eq mode 1 else scan
+  set id 99
+  call make id extra else close
+  compact.keep cur extra -> unexpected retained
+retained:
+  call settle extra h else scan
+scan:
+  lt i steps else close
+  compact.next cur item else exhausted
+  eq mode 2 -> replace choose
+replace:
+  add id i 32
+  call make id extra else skip
+  call settle item h else keep_extra
+keep_extra:
+  compact.keep cur extra else held_extra
+  jump advance
+choose:
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> skip keep
+skip:
+  call settle item h else advance
+  jump advance
+keep:
+  compact.keep cur item else held_cur
+advance:
+  compact.last ref cur else next
+  ref.field data ref data
+  ref.load val data 0 else release_views
+  mul h h 33
+  add h h val
+release_views:
+  drop data
+  drop ref
+next:
+  add i i 1
+  jump scan
+exhausted:
+  compact.next cur item -> held_cur close
+unexpected:
+  set h 999
+close:
+  compact.finish vec cur
+  call drain vec h else refused
+  set result h
+  return ok
+held_extra:
+  call settle extra h else close
+  jump close
+held_cur:
+  call settle item h else close
+  jump close
+held_vec:
+  call settle item h else clear
+clear:
+  call drain vec h else refused
+refused:
+  return err
+end
+
+# Disposable payloads also exercise destruction and exceptional cleanup with
+# kept, vacant and unread slots all present.
+proc abandon in n:word mask:word steps:word mode:word result?:word ok = result err =
+  locals vec:Vector<owner> cur:compact<owner> item:owner i:word t:word bit:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else start
+  xor t i 90
+  owner.from item i t else clear
+  buffer.put vec item else held
+  add i i 1
+  jump fill
+start:
+  compact.open cur vec
+  set i 0
+next:
+  lt i steps else finish
+  compact.next cur item else finish
+  shr bit mask i
+  and bit bit 1
+  eq bit 0 -> discard keep
+keep:
+  compact.keep cur item else held_cur
+  jump advance
+discard:
+  drop item
+advance:
+  add i i 1
+  jump next
+finish:
+  eq mode 0 -> close exceptional
+close:
+  drop cur
+  set result i
+  return ok
+exceptional:
+  fault
+held_cur:
+  drop item
+  drop cur
+  return err
+held:
+  drop item
+clear:
+  drop vec
+refused:
+  return err
+end

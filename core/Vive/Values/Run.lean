@@ -1,5 +1,6 @@
 import Vive.Values.KeyLower
 import Vive.Values.Span
+import Vive.Values.Compaction
 import Vive.Values.IndexedBuffer
 
 /-! Reference execution for checked value procedures. Unlike native code, the
@@ -59,6 +60,7 @@ inductive Value where
   | reference (target : Value)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
+  | compact (capacity : Nat) (state : Compaction Value)
   | indexed (count : Nat) (cells : Array (Option Value))
   deriving Inhabited
 
@@ -76,6 +78,10 @@ def readArg (slots : Slots) : Arg → Result UInt64
 private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   let .buffer cap live ← liveAt slots i | throw "reference: expected buffer"
   return (cap, live)
+
+private def readCompact (slots : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
+  let .compact cap state ← liveAt slots i | throw "reference: expected compaction cursor"
+  return (cap, state)
 
 def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   match ← liveAt slots i with
@@ -127,6 +133,7 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
+  | .compact cap c => c.contents.foldr release { mem with held := mem.held - cap }
   | .indexed _ cells =>
     cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
 
@@ -218,6 +225,24 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! dst (.some (.span view)), mem⟩
   | .borrowLocal dst source => do
     return ⟨true, slots.set! dst (.some (.reference (← liveAt slots source))), mem⟩
+  | .compactOpen dst src => do
+    let (cap, cells) ← readBuffer slots src
+    return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.start cells))), mem⟩
+  | .compactFinish dst src => do
+    let (cap, c) ← readCompact slots src
+    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap c.finish)), mem⟩
+  | .compactNext cursor dst => do
+    let (cap, c) ← readCompact slots cursor
+    let some (v, updated) := c.next | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! dst (some v), mem⟩
+  | .compactKeep cursor src => do
+    let (cap, c) ← readCompact slots cursor
+    let some updated := c.keep (← liveAt slots src) | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! cursor (some (.compact cap updated))).set! src none, mem⟩
+  | .compactLast dst cursor => do
+    let (_, c) ← readCompact slots cursor
+    let some last := c.kept.back? | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (some (.reference last)), mem⟩
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with

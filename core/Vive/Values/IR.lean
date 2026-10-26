@@ -8,7 +8,7 @@ abbrev Result := Except String
 
 inductive Ty where
   | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
-  | buf (elem : Ty) | slots (elem : Ty)
+  | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty)
   deriving Repr, Inhabited
 
@@ -20,7 +20,7 @@ mutual
     | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
-    | .buf x, .buf y | .slots x, .slots y | .ref x, .ref y => beq x y
+    | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y => beq x y
     | _, _ => false
   def beqArgs : List Ty → List Ty → Bool
     | [], [] => true
@@ -49,6 +49,7 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .buf e => .buf (e.subst bindings)
   | .slots e => .slots (e.subst bindings)
+  | .compact e => .compact (e.subst bindings)
   | .ref e => .ref (e.subst bindings)
   | s => s
 
@@ -59,6 +60,7 @@ partial def Ty.spelling : Ty → String
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
+  | .compact e => "compact<" ++ e.spelling ++ ">"
   | .ref e => "ref<" ++ e.spelling ++ ">"
 
 /-- Byte views borrow external storage for the duration of their call. -/
@@ -102,7 +104,7 @@ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
 partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
   | .word | .owner | .span | .bytes | .mutbytes | .ref _ => some []
   | .var n => some [n]
-  | .buf elem | .slots elem => elem.dropParams rs
+  | .buf elem | .slots elem | .compact elem => elem.dropParams rs
   | .named name args => do
     let r ← rs.find? (·.name == name)
     if r.isResource then none else
@@ -301,6 +303,8 @@ inductive Op where
   | remove (buf : Nat) (index : Arg) (elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
+  | compactOpen (dst buf : Nat) | compactFinish (dst cursor : Nat)
+  | compactNext (cursor dst : Nat) | compactKeep (cursor elem : Nat) | compactLast (dst cursor : Nat)
   | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
@@ -317,7 +321,7 @@ def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .borrowCell .. | .init .. | .reserve ..
   | .put .. | .take .. | .insert .. | .remove .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .smove .. | .equal .. | .call .. => true
+  | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false
 
 /-- A reflexive key comparison lowers directly to its success edge. The

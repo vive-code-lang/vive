@@ -35,12 +35,12 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
     let r ← findRecord p n
     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
     args.forM (validTy p params)
-  | .buf e | .slots e => validTy p params e
+  | .buf e | .slots e | .compact e => validTy p params e
 
 private partial def recordDeps : Ty → List String
   | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
-  | .buf e | .slots e | .ref e => recordDeps e
+  | .buf e | .slots e | .compact e | .ref e => recordDeps e
 
 /-- Reject cycles even through storage: a dynamically sized field has a fixed
     descriptor, but its element specialization and destructor must also be finite.
@@ -69,7 +69,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
     Definitions have already been checked for cycles and applications for arity. -/
 private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
   | .word | .owner => true
-  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .ref _ => false
+  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
@@ -150,6 +150,10 @@ private def bufferElem (d : Proc) (i : Nat) : Result Ty := do
   let slot := slotAt d i
   let .buf elem := slot.ty | throw s!"'{slot.name}' is not a buffer"
   return elem
+
+private def compactElem (d : Proc) (i : Nat) : Result Ty := do
+  let .compact t := (slotAt d i).ty | throw "expected a compaction cursor"
+  return t
 
 private def slotsElem (d : Proc) (i : Nat) : Result Ty := do
   let slot := slotAt d i
@@ -362,6 +366,19 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
   | ["buffer.borrow", a, b, index] =>
     let src ← buffer b; return .borrowCell (← localRef d a (← bufferElem d src)) src (← w index)
+  | ["compact.open", dst, src] =>
+    let b ← buffer src
+    return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b
+  | ["compact.finish", dst, src] =>
+    let c ← i src
+    return .compactFinish (← typedSlot d dst (.buf (← compactElem d c))) c
+  | [op@"compact.next", src, item] | [op@"compact.keep", src, item] =>
+    let c ← i src
+    let j ← typedSlot d item (← compactElem d c)
+    return if op == "compact.next" then .compactNext c j else .compactKeep c j
+  | ["compact.last", dst, src] =>
+    let c ← i src
+    return .compactLast (← localRef d dst (← compactElem d c)) c
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
   | ["buffer.insert", a, index, value] =>
@@ -493,7 +510,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .lookup index _ => unchanged do need index; pure s
   | .select _ dst a b yes no => unchanged do
     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
-  | .move src dst => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+  | .move src dst | .compactOpen dst src | .compactFinish dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
     fresh dst; fields.forM need
@@ -512,6 +529,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     pure (s.set! dst (.borrowed src))
   | .borrowLocal dst src | .borrowField dst src _ => unchanged do
     fresh dst; read src; pure (s.set! dst (.borrowed src))
+  | .compactLast dst src => unchanged do
+    fresh dst; read src; pure (s.set! dst (.borrowed src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (.borrowed src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
@@ -519,8 +538,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .reserve buf n => unchanged do need buf; word n; pure s
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
-  | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
-  | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
+  | .take buf elem | .compactNext buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
