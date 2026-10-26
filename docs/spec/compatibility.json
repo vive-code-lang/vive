@@ -174,7 +174,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves",
+      "core_status": "read-only Rust-host export; typed C named results, read-only word spans, byte views and host-authorized word-only foreign leaves",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",

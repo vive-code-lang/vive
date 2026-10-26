@@ -1,0 +1,47 @@
+host Byte value:word
+
+# A nil-bearing index key includes the document ID. Other keys share one slot.
+# After reading a shared slot, only its exact owner (or an empty slot) may release it.
+proc unique_delete in observed:bool has_nil:bool stored:slice.Byte owner:slice.Byte action flag size width i byte left right ok action:word err action:word
+  set i 0
+  set left 0
+  set right 0
+  set size 0
+  set width 0
+  bool-word flag observed
+  eq flag 0 -> key slot
+key:
+  bool-word flag has_nil
+  eq flag 0 -> read remove
+slot:
+  len size stored
+  eq size 0 -> remove length
+length:
+  len width owner
+  eq size width -> next keep
+next:
+  eq i size -> remove compare
+compare:
+  get byte stored i else failed
+  field left byte Byte.value
+  clear byte
+  get byte owner i else failed
+  field right byte Byte.value
+  clear byte
+  eq left right -> advance keep
+advance:
+  add i i 1
+  jump next
+read:
+  set action 0
+  return ok
+remove:
+  set action 1
+  return ok
+keep:
+  set action 2
+  return ok
+failed:
+  set action 0
+  return err
+end
