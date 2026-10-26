@@ -35,6 +35,8 @@ The `f9e378b` Core change adds a final standalone `?` to fallible typed-storage 
 
 The `7124ab6` Surface change adds `emit-core-export`, which lowers the existing scalar-0 language to Core's direct-word callable entry. Runtime inputs preserve domain guards, and scalar traps return false without publishing the result. Both references and VC-013 now identify this bounded connector; resources, borrowed host views and traversal remain pending. Core's implementation, host ABI, contract revision 2 and the Surface source grammar are unchanged. The callable test is included in the existing Core/Surface CI job.
 
+The `6ca1966` Core refactor shares exit occupancy between checking and emission and proves which initially vacant formal indices are written, in declaration order without duplicate indices. The emitter uses that list; provider initialization and physical pointer aliasing remain outside the proof. Existing source behavior, host ABI, Surface connector coverage and contract revision 2 are unchanged. The mixed true/false provider fixture is included in shared native conformance.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -70,3 +72,5 @@ Interface review at `8b17054568884c59327fb4783a243229bf1a2937`: Reviewed 8b17054
 Interface review at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`: Reconciled scalar-0 with Core 22ab1d4: retained packed reads/writes, signed words and host-authorized foreign boundaries; reviewed the additive pending-read library without changing the host ABI.
 
 Interface review at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`: Reviewed f9e378b ordinary refusal expansion and ownership/source-location checks; System grammar, runtime IR, native ABI and candidate Surface Result cleanup remain unchanged.
+
+Interface review at `2f0c2e781b2e74c36832da5cae25713644d934a9`: Reviewed6ca1966 shared exit occupancy and proved foreign write indices; original formal positions/order, provider initialization, physical aliasing and Surface connector boundaries remain distinct.

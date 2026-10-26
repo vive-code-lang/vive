@@ -338,6 +338,14 @@ def conformance(lake=None):
         foreign_c = temporary / 'foreign.c'
         foreign_c.write_text(run(foreign_export + ['--trust-foreign-module', foreign_provider]))
         run([compiler, '-std=c11', '-O2', '-Iruntime', '-c', foreign_c, '-o', temporary / 'foreign.o'])
+        mixed_source = core / 'bench/foreign/writebacks.vive'
+        mixed_c = temporary / 'mixed-outputs.c'
+        mixed_c.write_text(run([binaries['nativeC'], 'export', mixed_source, 'ordinary_outputs',
+                               'vive_ordinary_outputs', '--trust-foreign-module', mixed_source]))
+        mixed_exe = temporary / 'mixed-outputs'
+        run([compiler, '-std=c11', '-O2', '-Iruntime', mixed_c,
+             core / 'bench/foreign/writebacks.c', '-o', mixed_exe])
+        run([mixed_exe])
         run([binaries['nativeC'], 'reference', foreign_client, 'walk_pair', 0, 2, 1, 2], 1,
             'reference execution does not support trusted foreign leaf')
         versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
@@ -355,6 +363,7 @@ def conformance(lake=None):
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
+              'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
