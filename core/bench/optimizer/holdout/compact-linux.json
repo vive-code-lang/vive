@@ -1,0 +1,294 @@
+{
+  "cpu": 68,
+  "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections",
+    "-fPIC",
+    "-std=c11"
+  ],
+  "rustflags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Cpanic=abort",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Ccodegen-units=1",
+    "-Crelocation-model=pic"
+  ],
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "observed": false,
+  "scope": "Measure the full copied-buffer compaction ABI with matched, runtime-generated inputs.",
+  "baseline_revision": "7eaff4039244eaad4af2e3fb33541e0ab83dee79",
+  "candidate_revision": "6360df0ebb48f350af2dd63adc6a6b0876227030",
+  "cppflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections",
+    "-fPIC",
+    "-std=c++20",
+    "-fno-exceptions",
+    "-fno-rtti"
+  ],
+  "link_flags": [
+    "-Wl,--gc-sections",
+    "-pthread",
+    "-lm",
+    "-ldl"
+  ],
+  "edge_calls": {
+    "baseline": 64,
+    "candidate": 64,
+    "rust": 64,
+    "cpp": 64
+  },
+  "abi_symbol_bytes": {
+    "baseline": 377,
+    "candidate": 295,
+    "rust": 747,
+    "cpp": 323
+  },
+  "size_scope": "Entry symbol only, excluding separately compiled helpers and the runtime.",
+  "cases": {
+    "unique-4096": [
+      "unique",
+      4096
+    ],
+    "mixed-4096": [
+      "mixed",
+      4096
+    ],
+    "long-4096": [
+      "long",
+      4096
+    ],
+    "unique-131072": [
+      "unique",
+      131072
+    ],
+    "mixed-131072": [
+      "mixed",
+      131072
+    ],
+    "long-131072": [
+      "long",
+      131072
+    ]
+  },
+  "calls_per_input_size": {
+    "4096": 256,
+    "131072": 8
+  },
+  "seeds": [
+    17,
+    831,
+    11400714819323198485,
+    15111065706836454659
+  ],
+  "cycles": 6,
+  "summary": {
+    "unique-4096": {
+      "median_ns": {
+        "baseline": 8062.64453125,
+        "candidate": 7674.95703125,
+        "rust": 6370.341796875,
+        "cpp": 7418.1328125
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9455371773704071,
+        "candidate": 1.0,
+        "rust": 1.2107805543394599,
+        "cpp": 1.0298923841987864
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9123041604616994,
+          0.9771648972134145
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.1787021997067584,
+          1.2496326615624007
+        ],
+        "cpp": [
+          1.0078755915427893,
+          1.0960728734522516
+        ]
+      }
+    },
+    "mixed-4096": {
+      "median_ns": {
+        "baseline": 5583.57421875,
+        "candidate": 5346.716796875,
+        "rust": 3865.837890625,
+        "cpp": 7520.181640625
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9443420696999888,
+        "candidate": 1.0,
+        "rust": 1.376799641833997,
+        "cpp": 0.7220506647389091
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.912086292473276,
+          0.9776177500608382
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.3281652859970512,
+          1.440421701185465
+        ],
+        "cpp": [
+          0.6841117679058022,
+          0.7446518414434524
+        ]
+      }
+    },
+    "long-4096": {
+      "median_ns": {
+        "baseline": 4121.322265625,
+        "candidate": 3927.703125,
+        "rust": 2183.57421875,
+        "cpp": 3188.75390625
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.959595920859108,
+        "candidate": 1.0,
+        "rust": 1.8508139191596529,
+        "cpp": 1.230018987196803
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.923952996481013,
+          0.9749297946864592
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.7510556946309064,
+          1.9123997192361755
+        ],
+        "cpp": [
+          1.1771671138172621,
+          1.2619963391287226
+        ]
+      }
+    },
+    "unique-131072": {
+      "median_ns": {
+        "baseline": 328408.875,
+        "candidate": 312455.4375,
+        "rust": 292675.0,
+        "cpp": 326431.8125
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9623051272798667,
+        "candidate": 1.0,
+        "rust": 1.120697934008129,
+        "cpp": 1.015606819958005
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.947612063943253,
+          0.9995614744070718
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.0500698736219012,
+          1.16257890141486
+        ],
+        "cpp": [
+          0.9662197640492145,
+          1.0306322741119271
+        ]
+      }
+    },
+    "mixed-131072": {
+      "median_ns": {
+        "baseline": 533621.9375,
+        "candidate": 500787.125,
+        "rust": 438282.625,
+        "cpp": 427859.8125
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9301065825147405,
+        "candidate": 1.0,
+        "rust": 1.124381859549842,
+        "cpp": 1.147077098721071
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.8831762019877399,
+          0.9751692285202611
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.0637775214242553,
+          1.1664490846735327
+        ],
+        "cpp": [
+          1.1373863325112987,
+          1.1891859298646943
+        ]
+      }
+    },
+    "long-131072": {
+      "median_ns": {
+        "baseline": 240601.8125,
+        "candidate": 218906.3125,
+        "rust": 172644.5,
+        "cpp": 194247.0625
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9180480254876171,
+        "candidate": 1.0,
+        "rust": 1.2762178369273953,
+        "cpp": 1.1366633730165798
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.886346810355862,
+          0.9502064796969625
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.2548701205327442,
+          1.3099965234740532
+        ],
+        "cpp": [
+          1.0752069483275282,
+          1.157408018454444
+        ]
+      }
+    }
+  },
+  "raw_samples": "compact-linux.tsv"
+}
