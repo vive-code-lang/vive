@@ -62,11 +62,12 @@ def main():
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
+    formats += export("flac_stream", ["flac_stream_start", "flac_stream_block", "flac_stream_layout", "flac_stream_packet"])
     formats += export("flac_encode", ["flac_encode_frame", "flac_encode_frame_bits"])
     formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",

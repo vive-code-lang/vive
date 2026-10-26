@@ -21,20 +21,17 @@ done:
   return ok
 end
 
-# This entry reads STREAMINFO and validates metadata block boundaries.
-# The optional WAVE speaker layout is read separately by flac_channel_mask.
-proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
-  locals n:word p:word width:word raw:word header:word kind:word len:word minBlock:word maxBlock:word minFrame:word maxFrame:word
-  locals rate:word channels:word bps:word at:word room:word last:word
-  bytes.len n info
-  le 16 n ?
+# Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
+proc flac_stream_fields in src:bytes channels?:word rate?:word bps?:word maxBlock?:word header?:word ok = channels rate bps maxBlock header err =
+  locals n:word p:word width:word at:word raw:word firstHeader:word kind:word len:word minBlock:word bound:word minFrame:word maxFrame:word
+  locals hz:word ch:word bits:word
   bytes.len n src
   le 42 n ?
   set at 0
   call read_le32 src at raw ?
   eq raw 0x43614c66 ?
-  bytes.load header src 4 ?
-  and kind header 127
+  bytes.load firstHeader src 4 ?
+  and kind firstHeader 127
   eq kind 0 ?
   set p 5
   set width 3
@@ -45,9 +42,9 @@ proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
   set p 64
   set width 16
   call bits_read src p width minBlock ?
-  call bits_read src p width maxBlock ?
+  call bits_read src p width bound ?
   le 16 minBlock ?
-  le minBlock maxBlock ?
+  le minBlock bound ?
   set width 24
   call bits_read src p width minFrame ?
   call bits_read src p width maxFrame ?
@@ -56,15 +53,30 @@ frame_bounds:
   le minFrame maxFrame ?
 fields:
   set width 20
-  call bits_read src p width rate ?
-  lt 0 rate ?
+  call bits_read src p width hz ?
+  lt 0 hz ?
   set width 3
-  call bits_read src p width channels ?
-  add channels channels 1
+  call bits_read src p width ch ?
+  add ch ch 1
   set width 5
-  call bits_read src p width bps ?
-  add bps bps 1
-  le 4 bps ?
+  call bits_read src p width bits ?
+  add bits bits 1
+  le 4 bits ?
+  set channels ch
+  set rate hz
+  set bps bits
+  set maxBlock bound
+  set header firstHeader
+  return ok
+end
+
+# This entry checks all metadata boundaries before publishing the four words.
+proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
+  locals n:word p:word width:word header:word kind:word len:word maxBlock:word rate:word channels:word bps:word at:word room:word last:word
+  bytes.len n info
+  le 16 n ?
+  call flac_stream_fields src channels rate bps maxBlock header ?
+  bytes.len n src
   set p 42
 metadata:
   and last header 128

@@ -1,0 +1,323 @@
+import flac_framing.vive
+
+# Native FLAC begins with fLaC and one 34-byte STREAMINFO. The remaining
+# metadata blocks have independent 24-bit byte counts; only Vorbis comments
+# need to be retained for WAVE speaker layout.
+proc flac_stream_start in src:bytes channels?:word rate?:word bps?:word maxBlock?:word declared?:word mask?:word last?:word ok = channels rate bps maxBlock declared mask last err =
+  locals ch:word hz:word bits:word block:word header:word samples:word layout:word
+  call flac_stream_fields src ch hz bits block header ?
+  call flac_total_samples src samples ?
+  set layout ch
+  call flac_layout_default layout ?
+  set channels ch
+  set rate hz
+  set bps bits
+  set maxBlock block
+  set declared samples
+  set mask layout
+  shr last header 7
+  return ok
+end
+
+proc flac_stream_block in src:bytes kind?:word length?:word last?:word ok = kind length last err =
+  locals header:word tag:word size:word
+  bytes.load header src 0 ?
+  and tag header 127
+  lt 0 tag ?
+  lt tag 127 ?
+  bytes.read size src 1 u24be else invalid
+  set kind tag
+  set length size
+  shr last header 7
+  return ok
+invalid:
+  return err
+end
+
+# src is a cumulative prefix starting at the sync code. Set the 128-byte
+# state to zero for each new frame. An incomplete frame commits its cursor
+# and gives a safe absolute lower bound for the next read. A complete frame
+# publishes its exact extent only after validating padding and the CRC.
+proc flac_stream_packet in src:bytes state:mutbytes channels:word rate:word bps:word maxBlock:word used?:word needed?:word ok = used needed err =
+  locals stage:word pos:word block:word mode:word plane:word depth:word kind:word order:word
+  locals paramBits:word parts:word partSize:word part:word remaining:word param:word zeros:word
+  locals n:word start:word field:word value:word work:word target:word cap:word ready:word
+  locals strategy:word number:word first:word firstBlock:word firstMode:word endPos:word consumed:word
+  bytes.len n state
+  le 128 n ?
+  bytes.len n src
+  le n 0x1fffffffffffffff ?
+  bytes.read stage state 0 u64le else invalid
+  bytes.read pos state 8 u64le else invalid
+  bytes.read block state 16 u64le else invalid
+  bytes.read mode state 24 u64le else invalid
+  bytes.read plane state 32 u64le else invalid
+  bytes.read depth state 40 u64le else invalid
+  bytes.read kind state 48 u64le else invalid
+  bytes.read order state 56 u64le else invalid
+  bytes.read paramBits state 64 u64le else invalid
+  bytes.read parts state 72 u64le else invalid
+  bytes.read partSize state 80 u64le else invalid
+  bytes.read part state 88 u64le else invalid
+  bytes.read remaining state 96 u64le else invalid
+  bytes.read param state 104 u64le else invalid
+  bytes.read zeros state 112 u64le else invalid
+  set start 0
+  eq stage 0 -> header resume
+resume:
+  # These are the RFC maxima of a reachable checkpoint. Bound externally
+  # supplied state before using its counts or shifts.
+  le 1 channels ?
+  le channels 8 ?
+  le 4 bps ?
+  le bps 32 ?
+  le 1 block ?
+  le block maxBlock ?
+  le maxBlock 65535 ?
+  le plane channels ?
+  le mode 10 ?
+  le depth 33 ?
+  le order 32 ?
+  le paramBits 5 ?
+  le parts block ?
+  le part parts ?
+  le partSize block ?
+  le remaining block ?
+  le param 31 ?
+  le zeros 0xfffffffe ?
+  le pos 0x3fffffffffffffff ?
+  eq stage 1 -> subheader was_wasted
+was_wasted:
+  eq stage 2 -> wasted was_lpc
+was_lpc:
+  eq stage 3 -> lpc was_method
+was_method:
+  eq stage 4 -> method was_partition
+was_partition:
+  eq stage 5 -> partition was_escape
+was_escape:
+  eq stage 6 -> escape was_quotient
+was_quotient:
+  eq stage 7 -> quotient was_remainder
+was_remainder:
+  eq stage 8 -> remainder was_footer
+was_footer:
+  eq stage 9 ?
+  jump footer
+header:
+  call flac_parse_frame_header src start channels rate bps maxBlock firstBlock firstMode strategy number first -> header_ok header_short
+header_short:
+  # Even the largest coded number and block/rate extras fit a 16-byte header.
+  lt n 16 ?
+  add target n 1
+  jump save
+header_ok:
+  set block firstBlock
+  set mode firstMode
+  shl pos first 3
+  set plane 0
+next_plane:
+  set stage 1
+subheader:
+  set field 8
+  add target pos field
+  call bits_read src pos field value else need_bits
+  lt value 128 ?
+  shr kind value 1
+  set depth bps
+  eq mode 9 -> check_first check_second
+check_first:
+  eq plane 0 -> side subflags
+check_second:
+  eq plane 1 -> check_mode subflags
+check_mode:
+  eq mode 8 -> side check_mid
+check_mid:
+  eq mode 10 -> side subflags
+side:
+  add depth depth 1
+subflags:
+  and work value 1
+  drop value
+  eq work 0 -> subbody start_wasted
+start_wasted:
+  set stage 2
+  set zeros 0
+wasted:
+  le 2 depth ?
+  sub cap depth 2
+  call bits_unary_continue src pos cap zeros ready ?
+  eq ready 0 -> need_prefix trim
+trim:
+  drop ready
+  sub depth depth zeros
+  sub depth depth 1
+subbody:
+  eq kind 0 -> constant check_verbatim
+constant:
+  add pos pos depth
+  jump finish_plane
+check_verbatim:
+  eq kind 1 -> verbatim is_fixed
+verbatim:
+  mul work block depth
+  add pos pos work
+  jump finish_plane
+is_fixed:
+  le 8 kind ?
+  le kind 12 -> fixed is_lpc
+fixed:
+  sub order kind 8
+  le order block ?
+  mul work order depth
+  add pos pos work
+  jump start_method
+is_lpc:
+  le 32 kind ?
+  sub order kind 31
+  le order block ?
+  mul work order depth
+  add pos pos work
+  set stage 3
+lpc:
+  set field 9
+  add target pos field
+  call bits_read src pos field value else need_bits
+  and work value 31
+  le work 15 ?
+  shr work value 5
+  lt work 15 ?
+  add work work 1
+  mul work work order
+  add pos pos work
+  drop value
+start_method:
+  set stage 4
+method:
+  set field 6
+  add target pos field
+  call bits_read src pos field value else need_bits
+  shr work value 4
+  le work 1 ?
+  add paramBits work 4
+  and work value 15
+  shl parts 1 work
+  sub field parts 1
+  and field block field
+  eq field 0 ?
+  shr partSize block work
+  le order partSize ?
+  set part 0
+  drop value
+start_partition:
+  set stage 5
+partition:
+  lt part parts -> parameter finish_plane
+parameter:
+  add target pos paramBits
+  call bits_read src pos paramBits value else need_bits
+  set param value
+  drop value
+  set remaining partSize
+  eq part 0 -> warmups coding
+warmups:
+  sub remaining remaining order
+coding:
+  shl work 1 paramBits
+  sub work work 1
+  eq param work -> start_escape symbol
+start_escape:
+  set stage 6
+escape:
+  set field 5
+  add target pos field
+  call bits_read src pos field value else need_bits
+  mul work value remaining
+  add pos pos work
+  drop value
+  jump next_partition
+symbol:
+  eq remaining 0 -> next_partition start_quotient
+start_quotient:
+  set zeros 0
+  set stage 7
+quotient:
+  lt 0 remaining ?
+  le param 30 ?
+  shr cap 0xfffffffe param
+  call bits_unary_continue src pos cap zeros ready ?
+  eq ready 0 -> need_rice begin_remainder
+begin_remainder:
+  drop ready
+  set stage 8
+remainder:
+  lt 0 remaining ?
+  le param 30 ?
+  add target pos param
+  call bits_read src pos param value else need_rice
+  shl work zeros param
+  add work work value
+  le work 0xfffffffe ?
+  drop value
+  sub remaining remaining 1
+  jump symbol
+next_partition:
+  add part part 1
+  jump start_partition
+finish_plane:
+  add plane plane 1
+  lt plane channels -> next_plane start_footer
+start_footer:
+  set stage 9
+footer:
+  add endPos pos 7
+  shr endPos endPos 3
+  add target endPos 2
+  le target n -> verify save
+verify:
+  sub field 0 pos
+  and field field 7
+  call bits_read src pos field value ?
+  eq value 0 ?
+  call flac_frame_footer src start endPos consumed ?
+  set used consumed
+  set needed 0
+  return ok
+need_prefix:
+  add target pos 1
+  jump need_bits
+need_rice:
+  # The unfinished partition requires at least a unary stop bit and param
+  # remainder bits for each remaining symbol, in addition to the frame CRC.
+  add work param 1
+  mul work work remaining
+  add target pos work
+  eq stage 7 -> need_bits after_unary
+after_unary:
+  sub target target 1
+need_bits:
+  add target target 7
+  shr target target 3
+  add target target 2
+save:
+  bytes.write state 0 u64le stage else invalid
+  bytes.write state 8 u64le pos else invalid
+  bytes.write state 16 u64le block else invalid
+  bytes.write state 24 u64le mode else invalid
+  bytes.write state 32 u64le plane else invalid
+  bytes.write state 40 u64le depth else invalid
+  bytes.write state 48 u64le kind else invalid
+  bytes.write state 56 u64le order else invalid
+  bytes.write state 64 u64le paramBits else invalid
+  bytes.write state 72 u64le parts else invalid
+  bytes.write state 80 u64le partSize else invalid
+  bytes.write state 88 u64le part else invalid
+  bytes.write state 96 u64le remaining else invalid
+  bytes.write state 104 u64le param else invalid
+  bytes.write state 112 u64le zeros else invalid
+  set used 0
+  set needed target
+  return ok
+invalid:
+  return err
+end
