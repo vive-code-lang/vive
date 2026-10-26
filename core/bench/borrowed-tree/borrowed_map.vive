@@ -1,4 +1,5 @@
-import workload.vive
+import ../../std/btree_set.vive
+import ../borrowed_lookup/inputs.vive
 
 private proc probe_map in view:ref<BTreeMap<owner,owner>> key:owner pair_mode:word h:word ok view pair_mode h err view pair_mode h
   locals needle:ref<owner> binding:ref<KeyValue<owner,owner>> data:ref<owner> resident:ref<owner>

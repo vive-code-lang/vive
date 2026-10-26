@@ -1,4 +1,5 @@
-import workload.vive
+import ../../std/btree_set.vive
+import ../borrowed_lookup/inputs.vive
 
 private proc probe_set in view:ref<BTreeSet<owner>> key:owner h:word ok view h err view h
   locals needle:ref<owner> resident:ref<owner>
