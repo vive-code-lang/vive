@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.4",
+  "edition": "0.1-draft.5",
   "contract_revision": 4,
   "passed": true,
-  "git_base": "6ce35bb5c2fc510c49438710ac50897a11f8e7c4",
-  "reviewed_core_revision": "6ce35bb5c2fc510c49438710ac50897a11f8e7c4",
+  "git_base": "50eb90f609a68ffbf41ed2f42198386feb3e454d",
+  "reviewed_core_revision": "3461392f658eb9c13a073c65d6c3a49db9bb3f07",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -290,9 +290,9 @@
     "u64::MAX"
   ],
   "toolchains": {
-    "lean": "Lean (version 4.19.0, arm64-apple-darwin23.6.0, commit 6caaee842e94, Release)",
-    "c": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
-    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25)"
+    "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "storage_boundary_cases": {
     "scalar": 1,
