@@ -153,6 +153,15 @@ private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst si
   let v := Value.owner mem.owners (← initial ())
   return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
 
+private def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLayout) :
+    UInt64 := Id.run do
+  let data := mem.regions[view.region]!
+  let start := view.start + i
+  let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
+  for lane in [1:layout.bytes] do
+    value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+  return value
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
   | .bin fn dst a b => do
@@ -205,12 +214,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let view ← readByteView slots source
     let i := (← readArg slots index).toNat
     if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
-    let data := mem.regions[view.region]!
-    let start := view.start + i
-    let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
-    for lane in [1:layout.bytes] do
-      value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
-    return ⟨true, slots.set! dst (.some (.word value)), mem⟩
+    return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -360,6 +364,39 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+theorem literalByteLoad (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset : UInt64) :
+    ∃ value : UInt64, runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) =
+      if offset.toNat + layout.bytes ≤ view.length then
+        .ok ⟨true, slots.set! dst (.some (.word value)), mem⟩ else .ok ⟨false, slots, mem⟩ := by
+  refine ⟨view.wordAt mem offset.toNat layout, ?_⟩
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  by_cases fits : offset.toNat + layout.bytes ≤ view.length
+  · simp [runOp, source, readArg, fits, Nat.not_lt_of_ge fits, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, source, readArg, fits, Nat.lt_of_not_ge fits, bind, Except.bind, pure, Except.pure]
+
+/-- A failed constant extent takes the ordinary refusal with the incoming
+    slots and memory. In particular, an earlier write remains observable. -/
+theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset len : UInt64) (length : view.length = len.toNat)
+    (short : ¬ ∃ stop, layout.literalEnd? offset = some stop ∧ stop ≤ len) :
+    runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) = .ok ⟨false, slots, mem⟩ ∧
+    ∀ arg value, readArg slots arg = .ok value →
+      runOp policy slots mem (.byteStore pos (.lit offset) arg layout) = .ok ⟨false, slots, mem⟩ := by
+  have past : view.length < offset.toNat + layout.bytes := by
+    rw [length]
+    exact Nat.lt_of_not_ge (fun fits => short ((layout.literalEnd?_fits offset len).2 fits))
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  have index : readArg slots (.lit offset) = .ok offset := rfl
+  constructor
+  · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
+  · intro arg value read
+    simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
 
 /-- A call moves its arguments out of the caller, then restores exactly those
     slots on either ordinary return. The callee can change every passed slot. -/
