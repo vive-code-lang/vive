@@ -10,6 +10,8 @@ The compiler checks three properties before selecting a worker at a particular c
 
 The caller then calls a private specialized worker directly. Its checks for the proved accesses disappear. Other sites call the ordinary worker and still observe source-order failures and any preceding writes. Every exported signature stays the same.
 
+Each callee's range and store analyses run once per export. The compiler reuses the resulting tables to select call sites, to reserve generated symbols and to emit the worker. It groups eligible calls by procedure name, so ordinary procedures skip the store analysis entirely.
+
 [Call-site proof](../../../Vive/Values/CallBounds.lean) · [Unsigned endpoints](../../../Vive/Values/Clamped.lean) · [Owner capacities](../../../Vive/Values/OwnerCapacity.lean) · [Output stores](../../../Vive/Values/ConservedReference.lean) · [Interpreter histories](../../../Vive/Values/ReferenceHistory.lean)
 
 ## Reproduce

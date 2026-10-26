@@ -24,7 +24,7 @@ private structure Emitter where
   proc : CheckedProc
   valueWords : List Nat := []
   direct : List Nat := []
-  specialized : Bool := false
+  ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
 
 private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
@@ -312,28 +312,26 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
       "  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
-private def usesGeneratedSymbol (proc : CheckedProc) (base symbol : String) : Bool := Id.run do
+private def usesGeneratedSymbol (w : CallBounds.Worker) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
+  if symbol == base ++ "_full" then return w.stores.isSome
   let fast := symbol == base ++ "_range"
   let fallback := symbol == base ++ "_checked"
-  if !(fast || fallback) || proc.decl.foreignSymbol.isSome || proc.decl.byteMap.isSome then return false
-  let plan := Range.select proc
-  return !plan.guarded.isEmpty && (fast || Range.outlinesFallback plan.guards)
+  return (fast || fallback) && !w.ranges.guarded.isEmpty && (fast || Range.outlinesFallback w.ranges.guards)
 
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
 private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
-    (exported : String) (sites : List CallBounds.Direct) : Result Unit := do
-  let generated := p.procs.zip (names.map (procName names))
+    (exported : String) (workers : List CallBounds.Worker) : Result Unit := do
+  let generated := workers.zip (names.map (procName names))
   let mut shapes : List (String × List Bool) := []
   for proc in p.procs do
     if let some symbol := proc.decl.foreignSymbol then
       if symbol == exported then
         throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
       if widths.any (fun width => signedName width == symbol) ||
-          generated.any (fun (q, base) => usesGeneratedSymbol q base symbol ||
-            (symbol == base ++ "_full" && sites.any (·.callee == q.decl.name))) then
+          generated.any (fun (w, base) => usesGeneratedSymbol w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape := proc.decl.args.map (·.live)
       if let some prior := shapes.lookup symbol then
@@ -368,9 +366,10 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc
-  let plan := Range.select e.proc
-  if plan.guarded.isEmpty then return ← e.emitBody p code plans window plan false e.prototype
-  let fast ← e.emitBody p code plans window plan true (e.prototype "_range")
+  let plan := e.ranges
+  let ordinary := {e with stores := none}
+  if plan.guarded.isEmpty then return ← ordinary.emitBody p code plans window plan false e.prototype
+  let fast ← ordinary.emitBody p code plans window plan true (e.prototype "_range")
   let guards := plan.guards
   let gate := String.intercalate " && " <| guards.map fun (owner,n) =>
     e.place n ++ " <= " ++ e.place owner ++ ".len"
@@ -380,16 +379,14 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
     procName e.names e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " args ++ ")"
   let dispatch := "  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"
   if !Range.outlinesFallback guards then
-    let body ← e.emitBody p code plans window plan false e.prototype [dispatch]
+    let body ← ordinary.emitBody p code plans window plan false e.prototype [dispatch]
     return String.intercalate "\n\n" [fast,body]
-  let fallback := {e with valueWords := WordInputs.select e.proc}
+  let fallback := {ordinary with valueWords := WordInputs.select e.proc}
   let checked ← fallback.emitBody p code plans window plan false (fallback.prototype "_checked" true)
   let wrapper := e.prototype ++ " {\n" ++ dispatch ++ "\n  return " ++ call "_checked" fallback.valueWords ++ ";\n}"
   let mut bodies := [fast,checked,wrapper]
-  if e.specialized then
-    if let some proof := Conserved.select e.proc plan then
-      let specialized := {e with stores := some proof}
-      bodies := bodies ++ [← specialized.emitBody p code plans window plan true (e.prototype "_full")]
+  if e.stores.isSome then
+    bodies := bodies ++ [← e.emitBody p code plans window plan true (e.prototype "_full")]
   return String.intercalate "\n\n" bodies
 
 private def isSymbol (s : String) : Bool :=
@@ -453,17 +450,18 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let names := p.procs.map (·.decl.name)
   let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
     | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
-  let sites := CallBounds.select p
-  Native.checkForeignSymbols p names widths symbol sites
+  let workers := CallBounds.plan p
+  Native.checkForeignSymbols p names widths symbol workers
   let faulty ← p.faultingProcs
   let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let emitters := p.procs.map fun proc =>
-    let direct := sites.filterMap fun site => if site.caller == proc.decl.name then some site.pc else none
-    ({ layout, names, faulty, proc, direct, specialized := sites.any (·.callee == proc.decl.name) } : Native.Emitter)
+  let direct := CallBounds.directCalls workers
+  let emitters := workers.map fun w =>
+    ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,
+       direct := direct.getD w.proc.decl.name [] } : Native.Emitter)
   let types ← layout.emit p
   let declarations := emitters.flatMap fun e =>
-    [e.prototype ++ ";"] ++ (if e.specialized then [e.prototype "_full" ++ ";"] else [])
+    [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
   let definitions ← emitters.mapM (·.emit p)
   let foreigns := (p.procs.filterMap fun f =>
     f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
