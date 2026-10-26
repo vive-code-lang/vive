@@ -66,6 +66,9 @@ def Ty.isByteView : Ty → Bool
   | .bytes | .mutbytes => true
   | _ => false
 
+/-- Public input views have a fixed-width element representation at the C boundary. -/
+def Ty.isHostView (t : Ty) : Bool := t == .span || t.isByteView
+
 def Ty.isBorrowed : Ty → Bool
   | .span | .bytes | .mutbytes | .ref _ => true
   | _ => false
@@ -216,8 +219,8 @@ def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
     on success, in parameter declaration order. -/
 def Proc.hostEntryResults (d : Proc) : Result (List (Slot × Nat)) := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
-  unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isByteView && a.live)) do
-    throw "value entry needs a non-generic procedure with word or borrowed byte arguments"
+  unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isHostView && a.live)) do
+    throw "value entry needs a non-generic procedure with word or borrowed word/byte views"
   let outputs := vacantParams d.args.zipIdx
   if outputs.isEmpty then throw "value entry needs at least one vacant word result"
   for (output, _) in outputs do

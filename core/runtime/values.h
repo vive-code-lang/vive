@@ -56,6 +56,14 @@ static inline bool vv_byte_range_valid(const void *data, size_t len) {
     return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
 }
 
+/* Word spans use element counts internally and byte extents for host alias checks. */
+static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
+    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
+        return false;
+    *bytes = count * sizeof *data;
+    return true;
+}
+
 static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
                                           const void *b, size_t m) {
     if (!n || !m) return false;
