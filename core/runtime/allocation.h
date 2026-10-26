@@ -3,7 +3,7 @@
 
 /* Allocation refusal is observable even when the value is immediately dropped.
    Preserve the real allocator result without a call or hardware memory fence. */
-static inline void *vive_allocation_result(void *p) {
+static inline void *vv_allocation_result(void *p) {
 #if defined(__clang__) || defined(__GNUC__)
     __asm__ __volatile__("" : "+r"(p));
     return p;
