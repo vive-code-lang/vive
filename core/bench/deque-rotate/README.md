@@ -13,3 +13,5 @@ python3 bench/deque-rotate/measure.py --out /tmp/deque-rotate \
 ```
 
 Small inputs also run in the interpreter. Every native run checks the ordered result. Allocation audits run separately from the 24 paired timing blocks at 4,096 and 65,536 elements. [Resource ownership and wrap checks](../deque-gap/check_rotate.py)
+
+[Timing results](RESULTS.md)
