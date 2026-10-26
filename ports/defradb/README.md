@@ -15,6 +15,8 @@ The modules borrow the actual Rust slices. The port generator calls the existing
 
 The same [limit procedure](limit/limit.vive) also compiles through checked Core to native C. Its [native entry](limit/native.vive) reads the bounded flag, limit, offset, row index and returned count from the caller's copied word buffer. A successful call returns action 0 (stop), 1 (skip) or 2 (emit). A short frame fails and leaves the output untouched. The Rust database owns polling and document access.
 
+The [backward cursor decision](cursor/backward_next.vive) also runs through [native C](cursor/native.vive). It reads four words (buffer populated, cursor state, index seek enabled, buffered count) and returns an action to fill from an index (0), fill by scanning (1), emit (2), or drain (3). A populated backward cursor in the forward-only skip state is invalid. Both this error and a short frame return false without writing an output. The runtime can also return false when it cannot allocate the input copy. Callers read the output only on success. The Rust node owns the deque, awaits the child and retains its error and cancellation behavior.
+
 ## Run
 
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the Vive repository root, run:
@@ -24,11 +26,12 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the 
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
-To exercise the standalone limit policy, build the C emitter and run its ABI probe with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
+Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
 
 ```sh
 (cd core && lake build nativeC)
 python3 ports/defradb/tests/native_limit.py core
+python3 ports/defradb/tests/native_cursor.py core
 ```
 
 The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.

@@ -1,0 +1,28 @@
+import backward_next.vive
+
+proc backward_next_export in data:owner result indexed count action held ok data:owner result:word err data:owner result:word
+  move data held
+  set data 0
+  set result 0
+  set indexed 0
+  set count 0
+  load data held 0 else short
+  load result held 1 else short
+  load indexed held 2 else short
+  load count held 3 else short
+  call backward_next -> done failed
+done:
+  move action result
+  move held data
+  return ok
+failed:
+  move action result
+  move held data
+  return err
+short:
+  clear data
+  clear indexed
+  clear count
+  move held data
+  return err
+end

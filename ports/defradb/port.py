@@ -38,7 +38,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("uvarint/encode.vive", "encode_uvarint", keys / "vive_uvarint_encode.rs"),
         ("uvarint/read.vive", "read_uvarint", keys / "vive_uvarint_read.rs"),
         ("cursor/forward.vive", "cursor_forward", plan / "vive_cursor_forward.rs"),
-        ("cursor/backward.vive", "backward_next", plan / "vive_cursor_backward_next.rs"),
+        ("cursor/backward_next.vive", "backward_next", plan / "vive_cursor_backward_next.rs"),
         ("cursor/backward.vive", "backward_row", plan / "vive_cursor_backward_row.rs"),
         ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
