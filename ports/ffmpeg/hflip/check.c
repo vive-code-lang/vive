@@ -2,6 +2,7 @@
 #ifndef __APPLE__
 #define _GNU_SOURCE
 #endif
+#undef NDEBUG
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>

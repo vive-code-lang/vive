@@ -1,15 +1,22 @@
 #ifdef __linux__
 #define _GNU_SOURCE
 #endif
+/* These calls and canary checks must run even in a release-mode compiler. */
+#undef NDEBUG
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
 #ifndef MAP_ANONYMOUS
 #define MAP_ANONYMOUS MAP_ANON
+#endif
 #endif
 
 bool vive_projected(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
@@ -23,11 +30,22 @@ void *window_malloc(size_t bytes) { void *p = malloc(bytes); acquired += p != NU
 void window_free(void *p) { released += p != NULL; free(p); }
 
 int main(void) {
+#ifdef _WIN32
+    SYSTEM_INFO info;
+    GetSystemInfo(&info);
+    const size_t page = info.dwPageSize;
+    uint8_t *mapping = VirtualAlloc(NULL, 4 * page, MEM_RESERVE | MEM_COMMIT, PAGE_NOACCESS);
+    assert(mapping);
+    DWORD old;
+    assert(VirtualProtect(mapping, page, PAGE_READWRITE, &old));
+    assert(VirtualProtect(mapping + 2*page, page, PAGE_READWRITE, &old));
+#else
     const size_t page = (size_t)sysconf(_SC_PAGESIZE);
     uint8_t *mapping = mmap(NULL, 4 * page, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     assert(mapping != MAP_FAILED);
     assert(!mprotect(mapping, page, PROT_READ | PROT_WRITE));
     assert(!mprotect(mapping + 2*page, page, PROT_READ | PROT_WRITE));
+#endif
     uint8_t *src = mapping + page - 6, *dst = mapping + 3*page - 8;
     memcpy(src, (uint8_t[]){11,22,33,44,55,66}, 6);
     const uint64_t sentinel = UINT64_C(0xdeadbeef);
@@ -50,6 +68,10 @@ int main(void) {
     assert(!vive_measure(src,6,dst,8,7,0,8,0,&out) && out == sentinel);
     assert(!vive_measure(src,6,dst,8,UINT64_MAX,2,0,0,&out) && out == sentinel);
     assert(!vive_measure(src,6,dst,8,1,UINT64_MAX,0,0,&out) && out == sentinel);
+    /* Reject before narrowing either word to a 32-bit host size_t. */
+    const uint64_t past_u32 = UINT64_C(1) << 32;
+    assert(!vive_measure(src,6,dst,8,past_u32,0,0,0,&out) && out == sentinel);
+    assert(!vive_measure(src,6,dst,8,1,past_u32,0,0,&out) && out == sentinel);
     assert(!vive_measure(NULL,0,NULL,0,1,0,0,0,&out) && out == sentinel);
     dst[0]=4;dst[1]=9;dst[2]=16;
     assert(vive_shared(dst,8,&out) && out == 13 && dst[0] == 13);
@@ -63,5 +85,9 @@ int main(void) {
         assert(dst[1] == (mode ? 90 : 17));
         assert(acquired == mode+1 && released == acquired);
     }
+#ifdef _WIN32
+    assert(VirtualFree(mapping, 0, MEM_RELEASE));
+#else
     assert(!munmap(mapping,4*page));
+#endif
 }

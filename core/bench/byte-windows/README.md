@@ -20,3 +20,5 @@ python3 bench/byte-windows/native.py --sanitize
 ```
 
 Pass the path to `ports/ffmpeg/png.vive` as a trailing argument to the Lean reference driver to check the five PNG filter modes on offset windows and truncation before output. The native driver exercises protected pages, transitive narrowing, zero and overflowing ranges, refusal and fault, and checked owner release. `Vive.Values.ByteWindows` proves containment, representable nonempty child addresses and preservation of compatible loans in the Lean range model. The C emitter and foreign memory remain trusted.
+
+The guard-page host ran on macOS arm64 and Linux x86-64 and i386. It tests word offsets above 32-bit `size_t` before host narrowing. The same fixture cross-linked for x86-64, ARM64 and i386 Windows with the Windows virtual-memory APIs. Execution on Windows remains unverified.
