@@ -20,7 +20,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "3461392f658eb9c13a073c65d6c3a49db9bb3f07",
+  "reviewed_core_revision": "6b277ab05bb84193172d09226f59c34032da5198",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Richer typed-storage values, Rust-host views and traversal connectors remain pending; no general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
