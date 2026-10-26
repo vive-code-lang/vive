@@ -12,3 +12,17 @@ CC=gcc python3 bench/vector-shifts/check.py --sanitize
 ```
 
 The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. The reference interpreter executes 68 of the same cases. Five scalar cases exercise using a word as both insertion index and incoming element, and five invalid programs exercise the checker.
+
+
+## Native controls
+
+The matched programs reserve a contiguous vector, fill it with records containing two independently allocated word pairs and a scalar tag, perform up to 64 edits, and fold every word in the final order while draining. Ordered edits remove an element and reinsert it at a second position. Swap edits remove an element by moving the tail into its place and push it back. Each runs at the front or at permuted positions on both vector sizes. The Python oracle computes the expected sequence independently. [Vive workload](workload.vive) · [Rust control](controls.rs) · [C++ control](controls.cpp)
+
+The dual-owner fixture separately checks 480 allocation histories, including refusal at each allocation, partial construction, ordered and swap removal, and the release of both original pointers in each surviving record. Twenty-six cases also run in the reference interpreter.
+
+```sh
+CC=clang python3 bench/vector-shifts/check_wide.py
+CC=gcc python3 bench/vector-shifts/check_wide.py --sanitize
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/vector-shifts/measure.py \
+  --out /tmp/vive-vector-shifts --source-revision "$(git rev-parse HEAD)" --cpu 30
+```

@@ -1,0 +1,10 @@
+import workload.vive
+
+proc ordered_edits_run in n:word mode:word result?:word ok = result err =
+  locals unordered:word
+  set unordered 0
+  call edit_vector n mode unordered result else refused
+  return ok
+refused:
+  return err
+end

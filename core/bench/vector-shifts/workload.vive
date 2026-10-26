@@ -1,0 +1,107 @@
+import ../../std/owned_vector.vive
+
+# Two independent allocations and a scalar distinguish whole-record moves.
+record ShiftRecord first:owner tag:word second:owner
+
+private proc make_record in id:word item?:ShiftRecord ok id item err id
+  locals first:owner second:owner tag:word high:word check:word
+  xor check id 90
+  owner.from first id check else refused
+  add high id 71
+  xor check high 90
+  owner.from second high check else partial
+  xor tag id 165
+  pack item first tag second
+  return ok
+partial:
+  drop first
+refused:
+  return err
+end
+
+private proc fold_owner in data:owner h:word ok h err h
+  locals a:word b:word
+  owner.load a data 0 else invalid
+  owner.load b data 1 else invalid
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  drop data
+  return ok
+invalid:
+  drop data
+  return err
+end
+
+private proc fold_record in item:ShiftRecord h:word ok h err h
+  locals first:owner second:owner tag:word
+  unpack item first tag second
+  call fold_owner first h else invalid
+  mul h h 33
+  add h h tag
+  call fold_owner second h else refused
+  return ok
+invalid:
+  drop second
+refused:
+  return err
+end
+
+proc edit_vector in n:word mode:word unordered:word result?:word ok = result err =
+  locals vec:Vector<ShiftRecord> item:ShiftRecord i:word count:word mask:word from:word to:word h:word
+  call vector_init<ShiftRecord> vec n else refused
+  set i 0
+fill:
+  lt i n else filled
+  call make_record i item else clear
+  call vector_push<ShiftRecord> vec item else held
+  add i i 1
+  jump fill
+filled:
+  select.lt count n 64 n 64
+  sub mask n 1
+  set i 0
+edit:
+  lt i count else observe
+  eq mode 0 -> front permuted
+front:
+  set from 0
+  set to mask
+  jump choose
+permuted:
+  mul from i 2654435761
+  add from from 109
+  and from from mask
+  mul to i 2246822507
+  add to to 24690
+  and to to mask
+choose:
+  eq unordered 0 -> ordered swap
+ordered:
+  call vector_remove<ShiftRecord> vec from item else clear
+  call vector_insert<ShiftRecord> vec to item else held
+  jump next
+swap:
+  call vector_swap_remove<ShiftRecord> vec from item else clear
+  call vector_push<ShiftRecord> vec item else held
+next:
+  add i i 1
+  jump edit
+observe:
+  set h 0
+drain:
+  call vector_pop<ShiftRecord> vec item else empty
+  call fold_record item h else clear
+  jump drain
+empty:
+  call vector_release_empty<ShiftRecord> vec else clear
+  set result h
+  return ok
+held:
+  drop item
+clear:
+  drop vec
+refused:
+  return err
+end
