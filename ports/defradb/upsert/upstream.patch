@@ -1,0 +1,56 @@
+--- a/crates/query/src/plan/mutation/upsert.rs
++++ b/crates/query/src/plan/mutation/upsert.rs
+@@ -20,6 +20,9 @@
+ use crate::error::{QueryError, Result};
+ use crate::mutator::DocMutator;
+ use crate::planner::{Doc, PlanNode};
++
++#[path = "vive_upsert.rs"]
++mod vive_upsert;
+ 
+ use super::create::CreateInput;
+ use super::create_conversions::{json_to_normal_value_with_kind_and_time, normal_value_to_json};
+@@ -469,35 +472,14 @@
+             });
+ 
+             // Go DefraDB upsert semantics (with create_input and update_input)
+-            if self.create_input.is_some() || self.update_input.is_some() {
+-                // Clone doc_ids to avoid borrow conflict
+-                let doc_ids_clone = self.doc_ids.clone();
+-                match doc_ids_clone {
+-                    Some(ref doc_ids) if doc_ids.len() > 1 => {
+-                        // Go returns error when filter matches multiple documents
+-                        return Err(QueryError::execution(
+-                            "cannot upsert multiple matching documents",
+-                        ));
+-                    }
+-                    Some(ref doc_ids) if doc_ids.len() == 1 => {
+-                        // Exactly one match - UPDATE with update_input
+-                        let update_input = self.update_input.clone().ok_or_else(|| {
+-                            QueryError::execution(
+-                                "upsert matched existing document but no 'update' input was provided",
+-                            )
+-                        })?;
+-                        let doc_id = doc_ids[0].clone();
+-                        self.upsert_by_id(&doc_id, &update_input, utc_now).await?;
+-                    }
+-                    _ => {
+-                        // No matches - CREATE with create_input
+-                        let create_input = self.create_input.clone().ok_or_else(|| {
+-                            QueryError::execution(
+-                                "upsert filter matched no documents but no 'create' input was provided",
+-                            )
+-                        })?;
+-                        self.create_new(&create_input).await?;
+-                    }
++            if let Some(action) = vive_upsert::select(
++                self.doc_ids.as_deref().unwrap_or_default(),
++                self.create_input.as_ref(),
++                self.update_input.as_ref(),
++            )? {
++                match action {
++                    vive_upsert::Action::Create(input) => self.create_new(&input).await?,
++                    vive_upsert::Action::Update(id, input) => self.upsert_by_id(&id, &input, utc_now).await?,
+                 }
+             }
+             // Legacy behavior (single_input for both create and update)

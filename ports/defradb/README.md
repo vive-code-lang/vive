@@ -17,6 +17,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Unique-index conflicts](unique_index/compare.vive) (native Core build) | Compare the two public document IDs byte by byte to decide which one keeps a conflicting unique index entry. | Rust resolves the stored holder to its public ID, maintains the index, keeps both live documents and publishes the conflict event. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 | [Document-create admission](create_admission/admission.vive) | Order the public-ID and deleted-marker reads after the short-ID lookup, then admit creation or reject a live or tombstoned collision. | Rust reads the transaction’s mappings, formats the errors, and registers the admitted document and its owner. |
+| [Upsert action](upsert/action.vive) | Select create, update, or multiple-match rejection from the number of permitted matches and the input arguments present. | Rust resolves the filter, reads the chosen document, applies prepared writes, and keeps the legacy input iteration. |
 
 The RustHost procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
@@ -100,6 +101,7 @@ python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/p
 python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/create_admission.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/upsert.py /path/to/ported/defra --reader /path/to/original/defra
 python3 ports/defradb/tests/indexed_like.py /path/to/original/defra /path/to/ported/defra
 ```
 
