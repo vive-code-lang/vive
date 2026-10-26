@@ -1,6 +1,7 @@
 """Build the pinned stock and optional checked PCM16 FLAC decoder executables."""
 import argparse
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -11,19 +12,23 @@ REPO = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import CACHE, prepare
 
-OUT = CACHE / "vive-flac-substitution"
+OUT = CACHE / "vive-flac-substitution-counts"
 FORMATS = "flac,wav,pcm_s16le,pcm_s24le,pcm_s32le"
 CODECS = "flac,pcm_s16le,pcm_s24le,pcm_s32le"
 
 
 def library(directory, native, cc, vive_root):
     directory.mkdir(exist_ok=True)
+    include = directory / "include"
+    include.mkdir(exist_ok=True)
+    for header in ("flac_vive.h", "flac_frame.h"):
+        shutil.copyfile(HERE / header, include / header)
     source, obj = directory / "flac_frame.c", directory / "flac_frame.o"
     with source.open("w") as f:
         subprocess.run([native, "export", vive_root / "ports/ffmpeg/flac.vive", "flac_frame", "vive_flac_frame"],
                        stdout=f, check=True)
     subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
-                    "-c", source, "-o", obj], check=True)
+                    "-include", include / "flac_vive.h", "-c", source, "-o", obj], check=True)
     subprocess.run(["ar", "rcs", directory / "libvive_flac.a", obj], check=True)
 
 
@@ -48,7 +53,7 @@ def build(out, archive, mode, native, cc, jobs, vive_root):
                           env=env, capture_output=True).returncode:
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
         (src / "libavcodec/flacdec.c").touch()
-        flags += ["--enable-version3", "--enable-libvive-flac", f"--extra-cflags=-I{HERE}",
+        flags += ["--enable-version3", "--enable-libvive-flac", f"--extra-cflags=-I{link / 'include'}",
                   f"--extra-ldflags=-L{link}"]
     subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
     subprocess.run(["make", f"-j{jobs}", "ffmpeg", "ffprobe"], cwd=target, env=env, check=True)

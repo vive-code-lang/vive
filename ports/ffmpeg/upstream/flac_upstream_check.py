@@ -1,5 +1,6 @@
 """Exercise FFmpeg n8.1.1's registered FLAC decoder with its normal and checked backends."""
 import argparse
+import ctypes as C
 from dataclasses import dataclass
 import json
 import os
@@ -170,6 +171,50 @@ def valid_matrix(root, clients, temp, fixtures):
     return rows
 
 
+def named_results(root, cc, temp, item):
+    # Directly test the same checked object linked by FFmpeg, including its
+    # transactional host-result pointers before the AVCodec consumes them.
+    library = temp / "libflac-counts.so"
+    run(cc, "-shared", root / "link/flac_frame.o", "-o", library)
+    word = C.c_uint64
+    pointer = C.POINTER(word)
+    call = C.CDLL(str(library)).vive_flac_frame
+    call.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t,
+                     word, word, word, word, pointer, pointer]
+    call.restype = C.c_bool
+    packet = item.frames[0]
+    source = packet + item.frames[1]
+    pcm = item.pcm[:item.channels * item.block * 2]
+    sentinels = (0xdecaf00011223344, 0xc0ffee9988776655)
+    modes = ("valid", "bad-crc", "short-pcm", "aliased-results", "result-in-pcm",
+             "null-pcm-result", "null-consumed-result")
+    for mode in modes:
+        data = (packet[:-1] + bytes([packet[-1] ^ 1]) if mode == "bad-crc" else source)
+        encoded = C.create_string_buffer(data)
+        buffer = (C.c_uint8 * (len(pcm) + 16))(*([0xa5] * (len(pcm) + 16)))
+        first, second = word(sentinels[0]), word(sentinels[1])
+        p = C.pointer(first)
+        q = C.pointer(second)
+        if mode == "aliased-results":
+            q = p
+        if mode == "result-in-pcm":
+            q = C.cast(buffer, pointer)
+        if mode == "null-pcm-result":
+            p = None
+        if mode == "null-consumed-result":
+            q = None
+        capacity = len(pcm) - (mode == "short-pcm")
+        ok = call(encoded, len(data), buffer, capacity, item.channels, 44100, 16,
+                  item.block, p, q)
+        assert ok == (mode == "valid"), mode
+        if ok:
+            assert (first.value, second.value) == (len(pcm), len(packet))
+            assert bytes(buffer) == pcm + b"\xa5" * 16
+        else:
+            assert (first.value, second.value) == sentinels and bytes(buffer) == b"\xa5" * len(buffer), mode
+    return dict(order=["pcmBytes", "consumedBytes"], success=[len(pcm), len(packet)], cases=list(modes))
+
+
 def strict_and_refusal(root, clients, temp):
     target = temp / "error.pcm"
     packet, _ = raw_frame(1, 256, [[-3000], [1400]])
@@ -180,11 +225,12 @@ def strict_and_refusal(root, clients, temp):
     packets = batch(temp / "known.frames", [packet])
     errors = {}
     for mode, message in (("refuse", "Invalid data found"), ("short", "external"),
-                          ("zero", "external"), ("over", "external")):
+                          ("zero", "external"), ("over", "external"),
+                          ("wide-pcm", "external"), ("wide-consumed", "external")):
         err = rejected(api(clients["probe"], packets, info, "s16", target, VIVE_FLAC_PROBE=mode),
                        target, f"Vive FLAC {mode} ch=2 max=256")
         assert message.lower() in err.lower()
-        errors[mode] = "invalid data" if mode == "refuse" else "external library receipt error"
+        errors[mode] = "invalid data" if mode == "refuse" else "invalid returned byte count"
     fakefile = temp / "known.flac"
     fakefile.write_bytes(stream_for(packet, 256, 2))
     cli = decode(clients["ffmpeg-probe"], fakefile, env={"VIVE_FLAC_PROBE": "refuse"})
@@ -400,6 +446,7 @@ def main():
                       fate=records, flacdec_object_uses_checked_export=syms,
                       differential=valid_matrix(root, clients, temp, fixtures),
                       errors=strict_and_refusal(root, clients, temp),
+                      named_outputs=named_results(root, args.cc, temp, fixtures[1]),
                       retained_stock_paths=fallback(root, clients, temp))
         if args.sanitize:
             report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve())

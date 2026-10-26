@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, BLOCK = 32768 };
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE, BLOCK = 32768 };
 
 struct Audio {
     unsigned tag, channels, rate;
@@ -55,6 +55,8 @@ bool map_input(struct Input *in) {
 
 static unsigned format(const char *s) {
     if (!strcmp(s, "s16le") || !strcmp(s, "pcm_s16le")) return PCM;
+    if (!strcmp(s, "s24be") || !strcmp(s, "pcm_s24be")) return S24BE;
+    if (!strcmp(s, "s32le") || !strcmp(s, "pcm_s32le")) return S32LE;
     if (!strcmp(s, "alaw") || !strcmp(s, "pcm_alaw")) return ALAW;
     if (!strcmp(s, "mulaw") || !strcmp(s, "pcm_mulaw")) return MULAW;
     if (!strcmp(s, "flac")) return FLAC;
@@ -132,14 +134,13 @@ static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned
     FILE *payload = outfmt == WAV ? tmpfile() : output;
     bool ok = payload != NULL;
     for (size_t pos = (size_t)first; ok && pos < in->size;) {
-        uint64_t result;
+        uint64_t produced, consumed;
         ok = vive_flac_frame(in->base + pos, in->size - pos, pcm, capacity, spec.channels,
-                             spec.rate, bps, max_block, &result);
+                             spec.rate, bps, max_block, &produced, &consumed);
         if (!ok) break;
-        size_t consumed = (size_t)(result >> 32), produced = (uint32_t)result;
-        pos += consumed;
+        pos += (size_t)consumed;
         samples += produced / (2 * spec.channels);
-        ok = (!declared || samples <= declared) && pcm_blocks(payload, to, pcm, produced);
+        ok = (!declared || samples <= declared) && pcm_blocks(payload, to, pcm, (size_t)produced);
     }
     free(pcm);
     ok = ok && (!declared || samples == declared);
@@ -155,7 +156,21 @@ static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned
     return ok;
 }
 
+static bool pcm24_audio(FILE *input, FILE *output, struct Audio spec) {
+    uint8_t src[4 * 4096], dst[4 * 4096];
+    unsigned width = spec.tag == S24BE ? 3 : 4;
+    Transform *convert = spec.tag == S24BE ? vive_decode_s24be : vive_encode_s24be;
+    size_t n;
+    while ((n = fread(src, 1, width * 4096, input))) {
+        uint64_t written;
+        if (n % (width * spec.channels) || !convert(src, n, dst, sizeof dst, &written) ||
+            !write_bytes(output, dst, (size_t)written)) return false;
+    }
+    return !ferror(input);
+}
+
 static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+    if (spec.tag == S24BE || spec.tag == S32LE) return pcm24_audio(in->file, output, spec);
     if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to);
     size_t len = 0, start = 0;
     bool mapped = spec.tag == WAV || outfmt == WAV;
@@ -212,8 +227,8 @@ static unsigned number(const char *s) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|s16le|alaw|mulaw [-ar RATE] [-ac 1|2] -i INPUT "
-                    "-f wav|s16le|alaw|mulaw [-c:a pcm_s16le|pcm_alaw|pcm_mulaw] OUTPUT\n");
+    fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|s16le|alaw|mulaw|s24be|s32le [-ar RATE] [-ac 1|2] -i INPUT "
+                    "-f wav|s16le|alaw|mulaw|s24be|s32le [-c:a CODEC] OUTPUT\n");
     return 2;
 }
 
@@ -249,6 +264,8 @@ int main(int argc, char **argv) {
     if (!source || !dest || !outfmt || !in.rate || (in.channels != 1 && in.channels != 2)) return usage();
     unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
     if (outfmt != WAV && to != outfmt) return usage();
+    if ((in.tag == S24BE || in.tag == S32LE || to == S24BE || to == S32LE) &&
+        !((in.tag == S24BE && outfmt == S32LE) || (in.tag == S32LE && outfmt == S24BE))) return usage();
     struct Input input = { .file = !strcmp(source, "-") ? stdin : fopen(source, "rb") };
     if (!input.file) { perror(source); return 1; }
     FILE *output = open_output(input.file, dest, overwrite);

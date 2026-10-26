@@ -16,13 +16,9 @@ aligned:
   shr footer pos 3
   set start 0
   call flac_frame_footer src start footer consumed else refused
-  le consumed 0xffffffff -> done too_large
-too_large:
-  drop consumed
+  return ok
 refused:
   return err
-done:
-  return ok
 end
 
 # The owner holds signed samples as two's-complement words. Biasing by 32768
@@ -111,10 +107,10 @@ refused:
   return err
 end
 
-# Decode one frame from the start of src. On success the high 32 bits report
-# source bytes consumed and the low 32 bits report interleaved S16LE bytes.
-# Invalid input, a short destination, and failed allocations leave dst alone.
-proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word out?:word ok = out err =
+# Decode one frame from src, returning interleaved S16LE bytes written to dst
+# and source bytes consumed. Invalid input, a short dst, or allocation failure
+# leaves the destination and both host result words untouched.
+proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcmBytes?:word consumedBytes?:word ok = pcmBytes consumedBytes err =
   locals start:word block:word assignment:word strategy:word number:word first:word pos:word
   locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word a:owner b:owner
   eq bps 16 else refused
@@ -162,8 +158,8 @@ stereo:
   drop b
 finish:
   drop a
-  shl out consumed 32
-  add out out pcm
+  set pcmBytes pcm
+  set consumedBytes consumed
   return ok
 drop_b:
   drop b

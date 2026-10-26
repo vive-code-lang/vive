@@ -2,10 +2,21 @@
   "ffmpeg_release": "8.1.1",
   "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "profile": "Native FLAC, 16-bit mono or stereo, interleaved S16LE output",
-  "frame_success_word": {
-    "high_32": "source bytes consumed",
-    "low_32": "output PCM bytes"
-  },
+  "frame_result_words": [
+    {
+      "name": "pcmBytes",
+      "value": "output PCM bytes"
+    },
+    {
+      "name": "consumedBytes",
+      "value": "source bytes consumed"
+    }
+  ],
+  "refused_frame_preserves": [
+    "destination bytes",
+    "pcmBytes sentinel",
+    "consumedBytes sentinel"
+  ],
   "raw_frame_vectors": [
     {
       "name": "rfc-9639-d1",
@@ -254,5 +265,18 @@
       3,
       4
     ]
+  },
+  "standalone_sanitizers": [
+    "address",
+    "undefined"
+  ],
+  "lean_reference": {
+    "calls": 126,
+    "admitted": 85,
+    "refused": 41,
+    "allocator_denials": 14,
+    "named_results_match": true,
+    "destination_matches": true,
+    "owners_released": true
   }
 }

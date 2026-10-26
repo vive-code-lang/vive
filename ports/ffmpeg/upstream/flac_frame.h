@@ -21,7 +21,7 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
     int wide = av_get_bytes_per_sample(fmt) == 4;
     int direct = !HAVE_BIGENDIAN && !wide && (!planar || channels == 1);
     size_t expected = (size_t)s->blocksize * channels * 2;
-    uint64_t receipt;
+    uint64_t pcm_bytes, consumed_bytes;
     uint8_t *packed;
     int ret;
 
@@ -34,9 +34,10 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
        samples per channel. Packed S16 on little-endian hosts needs no copy. */
     packed = direct ? frame->extended_data[0] : s->decoded_buffer;
     if (!vive_flac_frame(packet->data, packet->size, packed, expected, channels,
-                         s->stream_info.samplerate, s->stream_info.bps, s->vive_max_block, &receipt))
+                         s->stream_info.samplerate, s->stream_info.bps, s->vive_max_block,
+                         &pcm_bytes, &consumed_bytes))
         return AVERROR_INVALIDDATA;
-    if ((uint32_t)receipt != expected || !(receipt >> 32) || (receipt >> 32) > packet->size)
+    if (pcm_bytes != expected || !consumed_bytes || consumed_bytes > (uint64_t)packet->size)
         return AVERROR_EXTERNAL;
 
     if (!direct) {
@@ -53,7 +54,7 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
             }
         }
     }
-    return (int)(receipt >> 32);
+    return (int)consumed_bytes;
 }
 
 #endif

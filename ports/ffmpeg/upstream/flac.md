@@ -2,13 +2,13 @@
 
 The opt-in FFmpeg n8.1.1 build calls Vive from its registered FLAC decoder for PCM16 mono and stereo streams with a valid STREAMINFO block-size range. The normal FFmpeg executable still opens the input, schedules packets, allocates frames and selects the audio sample layout. Vive checks and decodes each full compressed frame, including its header and footer CRCs. [Pinned FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/flacdec.c) · [Checked decoder](../flac.vive)
 
-The decoder obtains the bound from demuxer extradata or an inline STREAMINFO packet. If it has only a headerless frame, FFmpeg's usual inferred maximum cannot select Vive. Other bit depths, channel counts above two and FFmpeg's legacy LPC option use the original decoder. The checked callback returns an error for a rejected eligible frame. It uses the reported compressed byte count to advance through packets containing multiple frames.
+The decoder obtains the bound from demuxer extradata or an inline STREAMINFO packet. If it has only a headerless frame, FFmpeg's usual inferred maximum cannot select Vive. Other bit depths, channel counts above two and FFmpeg's legacy LPC option use the original decoder. The checked callback returns an error for a rejected eligible frame. It publishes two independent 64-bit counts, `pcmBytes` then `consumedBytes`. FFmpeg checks the PCM size against its AVFrame and advances the packet by the compressed byte count. A refused call publishes neither count.
 
 On little-endian hosts, packed S16 and mono S16P decode directly into the allocated AVFrame. For stereo planar output, wide samples and big-endian hosts, FFmpeg's decoder scratch holds the checked interleaved S16LE output until it can be written to the requested planes in native byte order. S32 and S32P retain FFmpeg's left alignment. The tests exercised S16, S16P, S32 and S32P on little-endian Apple arm64.
 
 ## Reproduce
 
-Build Core's `nativeC` and fetch the pinned release as described in the [reference build](../reference.py). The following commands run from the Vive root. `--samples` takes an official FATE sample tree containing the four files below. Without it, the checker runs the three self-contained codec and seek targets. [FATE sample directory](https://fate-suite.ffmpeg.org/audio-reference/)
+Build Core's `nativeC` and fetch the pinned release as described in the [reference build](../reference.py). The following commands run from the Vive root. The default output directory is `.research-cache/ffmpeg/vive-flac-substitution-counts/`. `--samples` takes an official FATE sample tree containing the four files below. Without it, the checker runs the three self-contained codec and seek targets. [FATE sample directory](https://fate-suite.ffmpeg.org/audio-reference/)
 
 ```sh
 python3 ports/ffmpeg/upstream/flac_build.py
@@ -21,23 +21,28 @@ The remaining targets need `chorusnoise_2ch_44kHz_s16.wav`, `luckynight_2ch_44kH
 
 Both stock and patched FFmpeg passed 13 official FATE targets. They cover all four stereo decorrelation modes, fixed and LPC predictors, exact and ordinary Rice coding, seeks, 24-bit samples and 32-bit samples with wasted bits. A public AVCodec client decoded 32 upstream-encoded packets of 256 or 4,096 samples, in mono and stereo. All four sample layouts matched byte-for-byte with their independently allocated plane padding intact. Combining two frames per packet preserved both frames. An explicit one-sample final frame succeeded, while a frame larger than STREAMINFO allowed was rejected.
 
-A separately linked FFmpeg CLI calls a refusing replacement and emits no PCM. The AVCodec also rejects a short PCM count, zero bytes consumed or consumption beyond the packet. Denying the host frame allocation returns ENOMEM. Denying each of two real Vive sample allocations returned a decoding error, released any previous owner and published no samples. An instrumented replay compiled the real FFmpeg decoder, checked entry and AVCodec client with AddressSanitizer and UndefinedBehaviorSanitizer. Sixteen layout cases and eight corrupt packets passed.
+A separately linked FFmpeg CLI calls a refusing replacement and emits no PCM. The AVCodec rejects a short PCM count, zero bytes consumed and consumption beyond the packet. Its two-output version also rejects values above 32 bits even when the low word alone would pass. Denying the host frame allocation returns ENOMEM. Denying each of two real Vive sample allocations returned a decoding error, released any previous owner and published no samples. An instrumented replay compiled the real FFmpeg decoder, checked entry and AVCodec client with AddressSanitizer and UndefinedBehaviorSanitizer. Sixteen layout cases and eight corrupt packets passed.
 
 Both decoders reject bad header CRCs, a bad footer CRC and a truncated packet when stock uses `AV_EF_CRCCHECK | AV_EF_EXPLODE`. Default stock accepts the tested bad footer and emits the original samples. Vive rejects it in both modes. With the substitute set to refuse every call, 24-bit stereo, 16-bit three-channel audio, missing STREAMINFO, an invalid declared minimum, and the legacy LPC option all still decoded through FFmpeg. A default-off configure of the patched source compiled the ordinary FLAC decoder without a Vive symbol.
+
+The two-output reports independently replay these gates on the [bounded reader](../results/flac/upstream-counts.json) and the [optimized reader and CRC](../results/flac/upstream-counts-compact.json). Each recorded seven direct ABI cases. With two frames in its input, the export reported 1,024 PCM bytes and 777 compressed bytes for just the first frame. A bad CRC, a short output, aliased results, a result in the PCM destination or either null result left both sentinels and the destination unchanged. Both binaries used Core's `f64a225` multi-result support. The optimized candidate differed only in `flac_subframe.vive` and `flac_framing.vive`.
 
 ## Original callback timings
 
 The first paired measurement linked the checked source immediately before commit `55dce98` bounded its two unary reads. The [source delta](flac-baseline-source.patch) applied to that commit reproduces the timed native C byte-for-byte. The [original report](../results/flac/upstream.json) includes the source description, all raw times and the checked/stock output receipts. The [commit replay](../results/flac/upstream-bounded.json) records the independent FATE, API and sanitizer results for the unmodified `55dce98` export. The timing table below uses the original source.
 
-To recreate the original source independently, archive the indicated files from the pinned Vive commit and apply the small source delta in the extracted tree. The same commands without the patch build the committed decoder.
+The original profile uses the old packed-result ABI. To reproduce it, retrieve the matching adapter and checker from `705dce7`, and the codec from `55dce98`. Omitting the source patch reproduces the committed packed-output decoder. The current adapter expects two pointers.
 
 ```sh
 REPLAY=$(mktemp -d)
+git archive 705dce7886d374f2de9b1aadee488014af83e498 core ports/ffmpeg | tar -x -C "$REPLAY"
 git archive 55dce98ac1d82f038bd700472768542fc25f92a1 core/std core/runtime \
     ports/ffmpeg/flac.vive ports/ffmpeg/flac_framing.vive ports/ffmpeg/flac_subframe.vive | tar -x -C "$REPLAY"
-patch -d "$REPLAY" -p1 < ports/ffmpeg/upstream/flac-baseline-source.patch
-python3 ports/ffmpeg/upstream/flac_build.py --vive-root "$REPLAY" --out "$REPLAY/build"
-python3 ports/ffmpeg/upstream/flac_upstream_check.py --vive-root "$REPLAY" --out "$REPLAY/build" \
+patch -d "$REPLAY" -p1 < "$REPLAY/ports/ffmpeg/upstream/flac-baseline-source.patch"
+(cd "$REPLAY/core" && lake build nativeC)
+python3 "$REPLAY/ports/ffmpeg/upstream/flac_build.py" --vive-root "$REPLAY" --out "$REPLAY/build" \
+    --native-c "$REPLAY/core/.lake/build/bin/nativeC" --archive "$PWD/.research-cache/ffmpeg/n8.1.1.tar.gz"
+python3 "$REPLAY/ports/ffmpeg/upstream/flac_upstream_check.py" --vive-root "$REPLAY" --out "$REPLAY/build" \
     --samples "$FATE_SAMPLES" --sanitize --profile --source-label pre-bounded-unary
 ```
 
