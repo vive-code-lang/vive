@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "b401691e777d188fecba9a6071633e2fc7c6bdf8",
-  "reviewed_core_revision": "0c0cdc66b5924646aefc5bfbabba20766f7b03c0",
+  "git_base": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+  "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -21,7 +21,10 @@
     "core/std/structural_keys.vive",
     "core/examples/service-retry.vive",
     "core/bench/byte-views/native.vive",
-    "core/spec/examples/byte-reborrow-mixed.vive"
+    "core/spec/examples/byte-reborrow-mixed.vive",
+    "core/spec/examples/literal-divmod.vive",
+    "core/spec/examples/literal-refusal.vive",
+    "core/spec/examples/map-invalid-mapper.vive"
   ],
   "fixtures": [
     {
@@ -116,6 +119,24 @@
     },
     {
       "id": "byte-reborrow-mixed",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "literal-divmod",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "literal-refusal",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "map-invalid-mapper",
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"

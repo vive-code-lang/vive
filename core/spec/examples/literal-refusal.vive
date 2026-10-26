@@ -1,0 +1,15 @@
+import storage
+
+private table values u8
+  7 8
+end
+
+proc main in out?:word ok out err -
+  locals index:word
+  set index 2
+  call values index else outside
+  return err
+outside:
+  set out index
+  return ok
+end

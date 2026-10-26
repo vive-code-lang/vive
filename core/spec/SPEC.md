@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -206,6 +206,8 @@ Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slo
 
 Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64`. Hexadecimal literals require at least one digit and do not permit underscores. This does not extend the separate ordinary System operand or exit grammar.
 
+`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
+
 ```ebnf
 storage-type = "word" | "owner" | "span" | "bytes" | "mutbytes"
              | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
@@ -220,13 +222,19 @@ storage-proc = [ "private" ], "proc", GENERIC-NAME, "in", TYPED-SLOTS,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
+table-width = "u8" | "u16" | "u32" | "u64" ;
+table-row = WORD-LITERAL, { WORD-LITERAL }, NL ;
+storage-table = [ "private" ], "table", NAME, table-width, NL,
+                { table-row }, "end", NL ;
+byte-layout = "u8" | "u16le" | "u16be" | "u32le" | "u32be" | "u64le" | "u64be" ;
+storage-map = [ "private" ], "map", NAME, byte-layout, byte-layout, NAME, NL ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Recursive declaration dependencies, including cycles through storage, and expanding generic instantiations are rejected. The parser accepts bare `resource`, not `private resource`; its representation is automatically private to the defining module.
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Recursive declaration dependencies, including cycles through storage, and expanding generic instantiations are rejected. The parser accepts bare `resource`, not `private resource`; its representation is automatically private to the defining module.
 
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
-| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges |
+| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges. `divmod` has two word results and a zero-divisor refusal edge. |
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
@@ -379,6 +387,10 @@ The typed-storage emitter can omit an interior word-span probe when a closed for
 
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
+`[private] table name width` followed by literal rows and `end` instead supplies 1..65,536 immutable words directly. Rows use whitespace-separated decimal or hexadecimal word literals and ordinary `#` comments; each value must fit the declared width. The declaration defines a nongeneric, in-place word procedure: `call name index else outside` replaces an in-range index with its table value, while refusal leaves the index unchanged. The index cannot be overwritten through a live read loan. Public tables can be called across imports; `private` retains ordinary module privacy. Native code emits a read-only array and a bounds check. Unlike `tabulate`, an out-of-range literal-table call refuses rather than running a fallback body. `table.lookup` is internal checked metadata, not an additional source instruction.
+
+`[private] map name input-layout output-layout mapper` defines a nongeneric procedure with `src:bytes`, `dst:mutbytes` and a vacant word result. The named mapper must be nongeneric and retain one live in-place word on both normal exits; it may allocate, refuse or fault. The map reads unsigned elements in the declared byte order and writes the mapped values in the output layout. Incomplete input elements or insufficient output capacity refuse before any write. A mapper refusal, fault or value wider than the output element leaves that element untouched and preserves the completed output prefix. Success returns the number of bytes written; an unused output suffix is unchanged. Empty input succeeds with zero without calling the mapper. Both borrowed views remain live on normal returns, and host interval admission still requires the writable range to be disjoint from the input. Core checks a canonical scalar loop for this declaration. Native lowering uses a preflight and unaligned-safe loads/stores; it is not a new ownership ABI or a general loop-equivalence theorem.
+
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
 
 The language does not promise a particular optimization, instruction count or benchmark ratio. A missing optional analysis retains the operation/check. `cold` changes placement advice without changing type checking or interpretation. Theorems for an analysis/model do not automatically prove its C rendering, compiler flags, runtime adapter or hardware implementation.
@@ -439,7 +451,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export and separate typed C word/byte-view admission | pending |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses and bounded pure-word tabulation; backend trust boundaries retained | pending |
+| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal and pure-word tables, checked byte-map lowering; backend trust boundaries retained | pending |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
 | [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |
@@ -505,6 +517,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/CLI.lean](../Vive/Values/CLI.lean) |
 | [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) |
 | [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
+| [core/Vive/Values/ByteMap.lean](../Vive/Values/ByteMap.lean) |
+| [core/Vive/Values/CByteMap.lean](../Vive/Values/CByteMap.lean) |
+| [core/Vive/Values/LiteralTable.lean](../Vive/Values/LiteralTable.lean) |
 | [core/Vive/Values/WindowFacts.lean](../Vive/Values/WindowFacts.lean) |
 | [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
 | [core/Vive/Values/WindowBounds.lean](../Vive/Values/WindowBounds.lean) |
