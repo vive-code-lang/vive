@@ -1,0 +1,15 @@
+import transaction
+
+# Rejected: the first submit may have applied despite losing its acknowledgment.
+proc main in @txn:fresh ok @txn:settled err @txn:settled
+  transaction.submit -> applied uncertain
+uncertain:
+  transaction.submit -> applied unapplied
+applied:
+  transaction.finish-applied
+  return ok
+unapplied:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+end

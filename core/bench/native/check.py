@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "bench/native"
 EXAMPLES = ROOT / "examples"
+DEFRA = EXAMPLES / "defradb"
 
 
 def run(command, timeout=None):
@@ -113,6 +114,8 @@ def library_cases():
     applied = {"applied": 1, "receipts": [{"id": 17, "action": "finish"}]}
     aborted = {"applied": 0, "receipts": [{"id": 17, "action": "abort"}]}
     txn = HERE / "transaction.vive"
+    defra_txn = DEFRA / "transaction.vive"
+    pending_cancel = DEFRA / "transaction-pending-cancel.vive"
     relay = EXAMPLES / "relay.vive"
     service = EXAMPLES / "service.vive"
     vector_channel = HERE / "vector-channel.vive"
@@ -134,6 +137,12 @@ def library_cases():
         Case(txn, ("--lost-ack",), "ok", {0: 1, 1: 0}, {}, libraries={"transaction": applied}),
         Case(txn, ("--undelivered",), "err", {0: 1, 1: 0}, {}, libraries={"transaction": aborted}),
         Case(txn, ("--lost-ack", "--cancel"), "ok", {0: 1, 1: 1}, {}, libraries={"transaction": applied}),
+        Case(defra_txn, (), "ok", {}, {}, libraries={"transaction": applied}),
+        Case(defra_txn, ("--lost-ack",), "ok", {}, {}, libraries={"transaction": applied}),
+        Case(defra_txn, ("--undelivered",), "err", {}, {}, libraries={"transaction": aborted}),
+        Case(defra_txn, ("--cancel",), "err", {}, {}, libraries={"transaction": aborted}),
+        Case(pending_cancel, ("--lost-ack", "--cancel"), "err", {}, {}, libraries={"transaction": applied}),
+        Case(pending_cancel, ("--undelivered", "--cancel"), "err", {}, {}, libraries={"transaction": aborted}),
         Case(service, (), "ok", {0: 713, 1: 713}, {2: 1}, libraries={
             "channel": delivered, "publication": 29, "transaction": applied}),
         Case(service, ("--lost-ack",), "ok", {0: 713, 1: 713}, {2: 1}, libraries={
@@ -173,10 +182,17 @@ def check_rejections(backend, work):
     live.write_text("import transaction\nproc main in @txn:fresh ok @txn:fresh err @txn:fresh\n  return ok\nend\n")
     sources = [EXAMPLES / (name + ".vive") for name in (
         "double-release", "owner-result", "relay-overwrite", "service-retry")]
-    for source in sources + [missing, unowned, live]:
-        result = subprocess.run([backend, source], cwd=ROOT, capture_output=True, timeout=10)
+    diagnostics = {
+        DEFRA / "transaction-retry.vive": ("main/uncertain: transaction.submit", "permissions"),
+        DEFRA / "transaction-drop-pending.vive": ("main/uncertain: return err", "do not match this exit"),
+    }
+    sources.extend([missing, unowned, live, *diagnostics])
+    for source in sources:
+        result = subprocess.run([backend, source], cwd=ROOT, capture_output=True, text=True, timeout=10)
         assert result.returncode == 1 and not result.stdout, source
-    return len(sources) + 3
+        for fragment in diagnostics.get(source, ()):
+            assert fragment in result.stderr, (source, result.stderr)
+    return len(sources)
 
 
 def main():
@@ -187,8 +203,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-native-") as tmp:
         rejected = check_rejections(backend, Path(tmp))
         programs = {}
-        for source in sorted({case.source for case in corpus}):
-            c_file = Path(tmp) / f"{source.stem}.c"
+        for index, source in enumerate(sorted({case.source for case in corpus})):
+            c_file = Path(tmp) / f"{index}-{source.stem}.c"
             exe = c_file.with_suffix("")
             c_file.write_text(run([backend, source]))
             run([compiler, "-O2", "-std=c11", "-pthread",

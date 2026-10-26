@@ -1,0 +1,11 @@
+import transaction
+
+# Rejected: returning failure cannot discard an unresolved transaction.
+proc main in @txn:fresh ok @txn:settled err @txn:settled
+  transaction.submit -> applied uncertain
+applied:
+  transaction.finish-applied
+  return ok
+uncertain:
+  return err
+end

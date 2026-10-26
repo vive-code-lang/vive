@@ -47,3 +47,4 @@ import Vive.StandardFrontend
 import Vive.StandardHistory
 import Vive.ReleaseLimit
 import Vive.WordHash
+import Vive.TxnCursor

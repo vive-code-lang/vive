@@ -1,0 +1,30 @@
+import transaction
+
+# Observe cancellation after submission, when rollback is no longer implied.
+proc main in @txn:fresh ok @txn:settled err @txn:settled
+  transaction.submit -> applied pending
+applied:
+  transaction.finish-applied
+  return ok
+pending:
+  transaction.poll-cancel -> recover cancelled
+recover:
+  call resolve with @txn:left -> done failed
+cancelled:
+  call resolve with @txn:left -> failed failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc resolve in @txn:uncertain ok @txn:settled err @txn:settled
+  transaction.reconcile -> applied unapplied
+applied:
+  transaction.finish-applied
+  return ok
+unapplied:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+end
