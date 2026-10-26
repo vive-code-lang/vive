@@ -32,3 +32,17 @@ lake exe nativeC export examples/resource/read-cursors.vive walk_pair vive_walk_
 ```
 
 The flag can be repeated. The CLI resolves canonical file paths. A grant to a client does not extend to its imports. A host that supplies a `Program` directly must authenticate the module identities it provides. [Native admission theorem](../Vive/Values/Native.lean) · [Real-file replay](../bench/foreign/check.py)
+
+### Joining an outstanding read
+
+A worker can own a file or socket after the foreign procedure that started it returns. The [pending-read library](../examples/resource/pending-read.vive) represents the caller's obligation to join as a `Reading` resource. An accepted cancellation request changes it to `Cancelling`. A refused request returns the original `Reading`. Neither state has an implicit disposer.
+
+| Operation | Success | Ordinary error |
+| --- | --- | --- |
+| `read_start` | Gives the caller a `Reading` | No job acquired |
+| `read_cancel` | Transfers the job into `Cancelling` | Returns the same `Reading` |
+| `read_join` or `read_join_cancelling` | Consumes the job and returns the worker's result | Consumes the job after the worker has ended |
+
+The [two-job client](../examples/resource/read-jobs.vive) joins any surviving sibling when a start or another join fails. It publishes all four result words together. The adapter returns kind 0 for a byte, 1 for cancellation that won before the read was selected, and 2 for EOF. A selected read can still return its byte or an I/O error after the caller receives a cancellation acknowledgment.
+
+The [Linux adapter](../bench/foreign/workers.rs) moves the descriptor into a Rust thread. One test selects a Unix socket read, acknowledges cancellation while no byte is available, and supplies the byte during join. The compiler checks which resource the Vive caller holds. The adapter supplies the thread synchronization and must wait for the worker to exit even on a join error. Run `python3 bench/foreign/check.py` from `core/` to exercise the file and socket schedules.

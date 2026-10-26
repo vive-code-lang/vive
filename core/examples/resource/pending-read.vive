@@ -1,0 +1,44 @@
+import storage
+
+private foreign trusted nounwind proc worker_start c vw_start in job:word handle?:word ok job handle err job
+private foreign trusted nounwind proc worker_cancel c vw_cancel in handle:word ok handle err handle
+private foreign trusted nounwind proc worker_join c vw_join in handle:word kind?:word value?:word ok kind value err -
+
+resource Reading handle:word
+resource Cancelling handle:word
+
+proc read_start in job:word reading?:Reading ok job reading err job
+  locals handle:word
+  call worker_start job handle else refused
+  pack reading handle
+  return ok
+refused: return err
+end
+
+# Acknowledgement changes the protocol state. Only join consumes the work.
+proc read_cancel in reading:Reading cancelling?:Cancelling ok cancelling err reading
+  locals handle:word
+  unpack reading handle
+  call worker_cancel handle else refused
+  pack cancelling handle
+  return ok
+refused:
+  pack reading handle
+  return err
+end
+
+proc read_join in reading:Reading kind?:word value?:word ok kind value err -
+  locals handle:word
+  unpack reading handle
+  call worker_join handle kind value else refused
+  return ok
+refused: return err
+end
+
+proc read_join_cancelling in cancelling:Cancelling kind?:word value?:word ok kind value err -
+  locals handle:word
+  unpack cancelling handle
+  call worker_join handle kind value else refused
+  return ok
+refused: return err
+end

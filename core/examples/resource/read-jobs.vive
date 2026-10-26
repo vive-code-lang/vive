@@ -1,0 +1,31 @@
+import pending-read.vive
+
+# Both outcomes from requesting cancellation still owe one join.
+private proc cancel_and_join in reading:Reading kind?:word value?:word ok kind value err -
+  locals cancelling:Cancelling
+  call read_cancel reading cancelling else already_finished
+  call read_join_cancelling cancelling kind value else failed
+  return ok
+already_finished:
+  call read_join reading kind value else failed
+  return ok
+failed: return err
+end
+
+# A sibling can survive a failed start or a failed join. Settle it before returning.
+proc read_jobs in first:word second:word kind?:word value?:word other_kind?:word other_value?:word ok = kind value other_kind other_value err =
+  locals first_job:Reading second_job:Reading saved_kind:word saved_value:word
+  call read_start first first_job else failed
+  call read_start second second_job else settle_first
+  call cancel_and_join first_job saved_kind saved_value else settle_second
+  call read_join second_job other_kind other_value else failed
+  set kind saved_kind
+  set value saved_value
+  return ok
+settle_first:
+  call cancel_and_join first_job saved_kind saved_value -> failed failed
+settle_second:
+  call read_join second_job saved_kind saved_value -> failed failed
+failed:
+  return err
+end

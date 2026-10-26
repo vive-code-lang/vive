@@ -30,6 +30,15 @@ retry:
 refused: return err
 end
 """
+CANCEL = """import pending-read.vive
+proc invalid in reading:Reading ok - err reading
+  locals cancelling:Cancelling again:Cancelling
+  call read_cancel reading cancelling else refused
+  {action}
+  return ok
+refused: return err
+end
+"""
 
 
 def emit(source, proc, modules):
@@ -39,8 +48,24 @@ def emit(source, proc, modules):
     return subprocess.run(args, capture_output=True, text=True)
 
 
-def main():
+def run_adapter(temp, provider, client, entries, driver, data):
     cc = os.environ.get("CC", "cc")
+    objects = []
+    for entry in entries:
+        result = emit(client, entry, [provider])
+        result.check_returncode()
+        c, obj = temp / (entry + ".c"), temp / (entry + ".o")
+        c.write_text(result.stdout)
+        subprocess.run([cc, "-std=c11", "-O2", "-I", CORE / "runtime", "-c", c, "-o", obj], check=True)
+        objects.append(obj)
+    subprocess.run(["ar", "rcs", temp / f"lib{driver}.a", *objects], check=True)
+    exe = temp / driver
+    subprocess.run(["rustc", "--edition=2021", "-C", "panic=abort", HERE / f"{driver}.rs", "-L", f"native={temp}",
+                    "-l", f"static={driver}", "-o", exe], check=True)
+    subprocess.run([exe, data], check=True, timeout=30)
+
+
+def main():
     with TemporaryDirectory() as directory:
         temp = Path(directory)
         provider = EXAMPLE / "cursor.vive"
@@ -64,21 +89,18 @@ def main():
             r = emit(src, proc, modules)
             assert r.returncode == 1 and not r.stdout, r
             assert f"requires host trust for declaring module '{denied}'" in r.stderr, r.stderr
-        objects = []
-        for proc in ("walk_pair", "retry_close"):
-            r = emit(client, proc, [provider])
-            r.check_returncode()
-            c, obj = temp / (proc + ".c"), temp / (proc + ".o")
-            c.write_text(r.stdout)
-            subprocess.run([cc, "-std=c11", "-O2", "-I", CORE / "runtime", "-c", c, "-o", obj], check=True)
-            objects.append(obj)
-        subprocess.run(["ar", "rcs", temp / "libvivecursor.a", *objects], check=True)
-        exe = temp / "files"
-        subprocess.run(["rustc", "--edition=2021", "-C", "panic=abort", HERE / "files.rs", "-L", f"native={temp}",
-                        "-l", "static=vivecursor", "-o", exe], check=True)
+        pending = EXAMPLE / "pending-read.vive"
+        shutil.copyfile(pending, temp / pending.name)
+        invalid = temp / "invalid.vive"
+        for action, diagnostic in (("drop cancelling", "'Cancelling' has no implicit disposer"),
+                                   ("call read_cancel cancelling again else refused", "expected Reading, found Cancelling")):
+            invalid.write_text(CANCEL.format(action=action))
+            r = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True, text=True)
+            assert r.returncode == 1 and diagnostic in r.stderr, r
         data = temp / "bytes"
         data.write_bytes(bytes([11, 23, 37, 49]))
-        subprocess.run([exe, data], check=True)
+        run_adapter(temp, provider, client, ("walk_pair", "retry_close"), "files", data)
+        run_adapter(temp, pending, EXAMPLE / "read-jobs.vive", ("read_jobs",), "workers", data)
 
 
 if __name__ == "__main__":

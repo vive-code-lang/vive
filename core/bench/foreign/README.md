@@ -1,0 +1,34 @@
+# Native resource adapters
+
+From `core/`, run `CC=gcc python3 bench/foreign/check.py` or set `CC=clang-18`. The driver compiles real Core clients to C, links them with Rust, and checks the resulting file, socket and thread effects on Linux.
+
+The cursor cases distinguish consuming and retaining close errors. The two-job client exercises cancellation before selection, selection before cancellation and cancellation after completion. It also attempts two submissions with the same request key and handles failures while a sibling is still live. The socket case holds the peer open without bytes until join. Rust owns the worker and its descriptor, and Core owns the obligation to join. [Library](../../examples/resource/pending-read.vive) · [Client](../../examples/resource/read-jobs.vive) · [Worker and schedule controls](workers.rs)
+
+## Code size
+
+The generated two-job client and the [hand-written C control](read-jobs-control.c) use the same three external functions, four-output address checks and output publication rules. Both passed the same ten host schedules under Clang and GCC. The table sums the machine text of the public entry and every local procedure in its object file on x86-64-v3. It excludes the shared Rust host, thread implementation and other ELF sections.
+
+| Compiler | Option | Vive bytes | C bytes |
+| --- | --- | ---: | ---: |
+| Clang 18.1.3 | `-O3` | 540 | 400 |
+| GCC 13.3.0 | `-O3` | 743 | 723 |
+| Clang 18.1.3 | `-Os` | 554 | 401 |
+| GCC 13.3.0 | `-Os` | 848 | 519 |
+
+At `-O3`, Clang emits a 321-byte public entry and a 219-byte local helper for Vive. GCC inlines the entire entry. These are code-size measurements. Worker latency was not timed.
+
+```sh
+out=$(mktemp -d)
+.lake/build/bin/nativeC export examples/resource/read-jobs.vive read_jobs vive_read_jobs \
+  --trust-foreign-module examples/resource/pending-read.vive > "$out/jobs.c"
+for cc in clang-18 gcc-13; do
+  for opt in -O3 -Os; do
+    for source in "$out/jobs.c" bench/foreign/read-jobs-control.c; do
+      echo "$cc $opt $source"
+      "$cc" -std=c11 "$opt" -march=x86-64-v3 -fPIC -ffunction-sections -Iruntime \
+        -c "$source" -o "$out/entry.o"
+      nm -S --size-sort --radix=d "$out/entry.o" | awk '$3 == "T" || $3 == "t" {print; bytes += $2} END {print "total", bytes}'
+    done
+  done
+done
+```
