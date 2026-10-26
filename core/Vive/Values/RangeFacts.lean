@@ -3,8 +3,8 @@ import Vive.Optimize.Flow
 
 namespace Vive.Values.Range
 
-/-- One candidate relation between a cursor, its exclusive limit and the
-    length of a word storage slot. Slots can have different roles in other rules. -/
+/-- One candidate relation between a cursor, its exclusive limit and a storage
+    length in elements. Slots can have different roles in other rules. -/
 structure Rule where
   storage : Nat
   index : Nat
@@ -91,6 +91,8 @@ def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}
   match op with
   | .store .. => { base with sameLength := true }
+  | .byteStore .. => r.writes []
+  | .byteLoad dst .. => r.writes (if ok then [dst] else [])
   | .cmp fn a b => { base with compared := r.comparison fn a b ok }
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base

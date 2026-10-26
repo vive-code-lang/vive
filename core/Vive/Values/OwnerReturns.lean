@@ -15,12 +15,6 @@ theorem Reference.History.toRaw (path : History p policy proc start pc s) :
 
 namespace OwnerHeaders
 
-private def tag : Option Value → Option (Option Nat × Nat)
-  | some (.owner id cells) => some (some id,cells.size)
-  | some (.span cells) => some (none,cells.size)
-  | some (.reference (.owner _ cells)) => some (none,cells.size)
-  | _ => none
-
 private theorem get_slot (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
   by_cases h : i < s.size
   · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
@@ -30,9 +24,7 @@ private theorem get_slot (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
 private theorem header_get (s : Slots) (i : Nat) : header s i = tag s[i]! := by
   rw [get_slot]
   unfold header liveAt
-  cases s[i]?.join with
-  | none => rfl
-  | some v => cases v <;> rfl
+  cases s[i]?.join <;> rfl
 
 private theorem assigned {s : Slots} {d : Nat} {value : Option Value} (present : header (s.set! d value) d = some h) :
     tag value = some h := by
@@ -54,7 +46,7 @@ theorem moved_header {s : Slots} (raw : runOp policy s m (.move src dst) = .ok o
     simp [runOp,read,bind,Except.bind,pure,Except.pure] at raw
     subst out
     have moved := assigned present
-    simp only [header,read,Except.toOption]
+    simp only [header,tag,read,Except.toOption]
     cases value <;> exact moved
 
 theorem entry_slot {i j : Nat} {s : Slots} {callee : CheckedProc} {args : List Nat} (pair : (i,j) ∈ args.zipIdx) :
@@ -135,7 +127,7 @@ theorem on_return {args : List Nat} {s returned : Slots}
         induction ps generalizing s with
         | nil => rfl
         | cons p rest ih => simpa [Array.set!_eq_setIfInBounds] using ih (s.set! p.1 returned[p.2]!)
-      simp [header,liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt fit),
+      simp [header,tag,liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt fit),
         Array.getElem?_eq_none (by omega : (restoreArgs (moveArgs s args) args returned).size ≤ i)]
   · rw [header_get,header_get,get_slot,get_slot,Range.call_other s returned args i passed]
 

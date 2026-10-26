@@ -3,25 +3,11 @@ import Vive.Values.RangeReference
 namespace Vive.Values.OwnerHeaders
 open Reference
 
-/-- Allocation identity and physical word count. Stores may change every cell. -/
-def header (s : Slots) (i : Nat) : Option (Option Nat × Nat) :=
-  match (liveAt s i).toOption with
-  | some (.owner id cells) => some (some id,cells.size)
-  | some (.span cells) => some (none,cells.size)
-  | some (.reference (.owner _ cells)) => some (none,cells.size)
-  | _ => none
-
 theorem header_extent (s : Slots) (i : Nat) :
-    Range.extent s i = ((header s i).map Prod.snd).getD (2^64) := by
-  unfold Range.extent header readWords
-  cases found : liveAt s i with
-  | error => simp [found,bind,Except.bind,Except.toOption]
-  | ok v =>
-    cases v <;> simp [found,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size]
-    case reference v => cases v <;> simp [bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size]
+    Range.extent s i = ((header s i).map Prod.snd).getD (2^64) := rfl
 
 private theorem header_eq (same : t[i]? = s[i]?) : header t i = header s i := by
-  simp [header,liveAt,same]
+  simp [header,tag,liveAt,same]
 
 private theorem store_header {s : Slots} (raw : runOp policy s m (.store d idx value) = .ok out) :
     header out.slots i = header s i := by
@@ -41,7 +27,7 @@ private theorem store_header {s : Slots} (raw : runOp policy s m (.store d idx v
         have updated : liveAt (s.set! d (some (.owner id (cells.set! pos.toNat w)))) d =
             .ok (.owner id (cells.set! pos.toNat w)) := by
           simp [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
-        simp only [header,stored,updated,Except.toOption]
+        simp only [header,tag,stored,updated,Except.toOption]
         simp [Array.set!_eq_setIfInBounds]
       · exact header_eq (by simp [Array.set!_eq_setIfInBounds,Ne.symm hit])
 

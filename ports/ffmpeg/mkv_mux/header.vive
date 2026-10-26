@@ -1,0 +1,233 @@
+import ebml.vive
+
+private proc mkv_document in dst:mutbytes cursor:word ok = err =
+  locals id:word field:word mark:word width:word zero:word spare:word text:word
+  set id 0x1a45dfa3       # EBML
+  set width 1
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x4286           # EBMLVersion
+  set field 1
+  call ebml_put_uint dst cursor id field ?
+  set id 0x42f7           # EBMLReadVersion
+  call ebml_put_uint dst cursor id field ?
+  set id 0x42f2           # EBMLMaxIDLength
+  set field 4
+  call ebml_put_uint dst cursor id field ?
+  set id 0x42f3           # EBMLMaxSizeLength
+  set field 8
+  call ebml_put_uint dst cursor id field ?
+  set id 0x4282           # DocType = matroska
+  set text 0x6d6174726f736b61
+  set zero 0
+  set spare 0
+  call ebml_put_text dst cursor id field text zero spare ?
+  set id 0x4287           # DocTypeVersion
+  set field 4
+  call ebml_put_uint dst cursor id field ?
+  set id 0x4285           # DocTypeReadVersion
+  set field 2
+  call ebml_put_uint dst cursor id field ?
+  call ebml_end dst cursor width mark ?
+  return ok
+end
+
+private proc mkv_info in dst:mutbytes cursor:word uid:bytes known:word ticks:word seekable:word patch:word ok = err =
+  locals mark:word width:word id:word value:word zero:word spare:word uidlen:word high:word low:word
+  set id 0x1549a966       # Info
+  set width 1
+  set mark 0
+  set zero 0
+  set spare 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x2ad7b1         # TimestampScale, nanoseconds
+  set value 1000000
+  call ebml_put_uint dst cursor id value ?
+  set width 4
+  set value 0x56697665    # Vive
+  set id 0x4d80           # MuxingApp
+  call ebml_put_text dst cursor id width value zero spare ?
+  set id 0x5741           # WritingApp
+  call ebml_put_text dst cursor id width value zero spare ?
+  bytes.len uidlen uid
+  eq uidlen 0 -> duration with_uid
+with_uid:
+  eq uidlen 16 ?
+  bytes.read high uid 0 u64be ?
+  eq high 0 -> low_uuid emit_uuid
+low_uuid:
+  bytes.read low uid 8 u64be ?
+  lt 0 low ?
+emit_uuid:
+  set id 0x73a4           # SegmentUUID
+  call ebml_put_blob dst cursor id uid ?
+duration:
+  set patch cursor
+  eq known 1 -> hint no_hint
+hint:
+  set id 0x4489           # Duration in TimestampScale ticks
+  call ebml_put_float dst cursor id ticks ?
+  jump close
+no_hint:
+  eq seekable 1 -> reserve absent
+reserve:
+  # Eleven bytes occupy exactly the space of a Duration element at finish.
+  set id 0xec
+  set value 9
+  call ebml_put_header dst cursor id value ?
+  set width 8
+  call ebml_put_be dst cursor width zero ?
+  set width 1
+  call ebml_put_be dst cursor width zero ?
+  jump close
+absent:
+  set patch 0xffffffffffffffff
+close:
+  set width 1
+  call ebml_end dst cursor width mark ?
+  return ok
+end
+
+private proc mkv_track_common in dst:mutbytes cursor:word number:word kind:word lacing:word ok = err =
+  locals id:word value:word n:word zero:word spare:word
+  set zero 0
+  set spare 0
+  set id 0xd7             # TrackNumber
+  call ebml_put_uint dst cursor id number ?
+  set id 0x73c5           # TrackUID, unique in this Segment
+  call ebml_put_uint dst cursor id number ?
+  set id 0x9c             # FlagLacing
+  call ebml_put_uint dst cursor id lacing ?
+  set id 0x22b59c         # Language
+  set n 3
+  set value 0x756e64      # und
+  call ebml_put_text dst cursor id n value zero spare ?
+  set id 0x88             # FlagDefault
+  call ebml_put_uint dst cursor id zero ?
+  set id 0x83             # TrackType
+  call ebml_put_uint dst cursor id kind ?
+  return ok
+end
+
+private proc mkv_video_track in dst:mutbytes cursor:word width:word height:word fps_num:word fps_den:word codec_private:bytes ok = err =
+  locals id:word n:word m:word first:word second:word mark:word video:word colour:word extent:word field:word zero:word dur:word rem:word
+  set id 0xae             # TrackEntry
+  set extent 8
+  set mark 0
+  call ebml_begin dst cursor id extent mark ?
+  set n 1
+  set m 1
+  set zero 0
+  call mkv_track_common dst cursor n m zero ?
+  set id 0x86             # V_MPEG4/ISO/ASP
+  set n 8
+  set first 0x565f4d504547342f
+  set m 7
+  set second 0x49534f2f415350
+  call ebml_put_text dst cursor id n first m second ?
+  set id 0x23e383         # DefaultDuration is in nanoseconds, truncated
+  mul dur 1000000000 fps_den
+  divmod dur rem dur fps_num ?
+  call ebml_put_uint dst cursor id dur ?
+  set id 0xe0             # Video
+  set extent 1
+  set video 0
+  call ebml_begin dst cursor id extent video ?
+  set id 0xb0
+  call ebml_put_uint dst cursor id width ?
+  set id 0xba
+  call ebml_put_uint dst cursor id height ?
+  set id 0x9a             # progressive
+  set field 2
+  call ebml_put_uint dst cursor id field ?
+  set id 0x55b0           # Colour
+  set colour 0
+  call ebml_begin dst cursor id extent colour ?
+  set id 0x55b9           # broadcast range
+  set field 1
+  call ebml_put_uint dst cursor id field ?
+  set id 0x55b7           # chroma siting, left
+  call ebml_put_uint dst cursor id field ?
+  set id 0x55b8           # chroma siting, vertically centered
+  set field 2
+  call ebml_put_uint dst cursor id field ?
+  call ebml_end dst cursor extent colour ?
+  call ebml_end dst cursor extent video ?
+  bytes.len n codec_private
+  eq n 0 -> close private_data
+private_data:
+  set id 0x63a2           # MPEG-4 visual object / VOL
+  call ebml_put_blob dst cursor id codec_private ?
+close:
+  set extent 8
+  call ebml_end dst cursor extent mark ?
+  return ok
+end
+
+private proc mkv_pcm_track in dst:mutbytes cursor:word lacing:word ok = err =
+  locals id:word n:word m:word first:word second:word mark:word audio:word extent:word field:word
+  set id 0xae
+  set extent 1
+  set mark 0
+  call ebml_begin dst cursor id extent mark ?
+  set n 2
+  set m 2
+  call mkv_track_common dst cursor n m lacing ?
+  set id 0x86             # A_PCM/INT/LIT
+  set n 8
+  set first 0x415f50434d2f494e
+  set m 5
+  set second 0x542f4c4954
+  call ebml_put_text dst cursor id n first m second ?
+  set id 0xe1             # Audio
+  set audio 0
+  call ebml_begin dst cursor id extent audio ?
+  set id 0x9f
+  set field 1
+  call ebml_put_uint dst cursor id field ?
+  set id 0xb5
+  set field 48000
+  call ebml_put_float dst cursor id field ?
+  set id 0x6264
+  set field 16
+  call ebml_put_uint dst cursor id field ?
+  call ebml_end dst cursor extent audio ?
+  call ebml_end dst cursor extent mark ?
+  return ok
+end
+
+# The host publishes the staging span only on success. The returned offsets
+# are the Segment size field and the eleven-byte Duration reservation.
+proc mkv_header in dst:mutbytes uid:bytes codec_private:bytes width:word height:word fps_num:word fps_den:word known:word ticks:word seekable:word lacing:word written?:word segment_size?:word duration_pos?:word ok = written segment_size duration_pos err =
+  locals cursor:word id:word extent:word segment:word duration:word tracks:word
+  le 1 width ?
+  le width 2147483647 ?
+  le 1 height ?
+  le height 2147483647 ?
+  le 1 fps_num ?
+  le fps_num 2147483647 ?
+  le 1 fps_den ?
+  le fps_den 2147483647 ?
+  le known 1 ?
+  le seekable 1 ?
+  le lacing 1 ?
+  set cursor 0
+  call mkv_document dst cursor ?
+  set id 0x18538067       # Segment
+  call ebml_put_id dst cursor id ?
+  set segment cursor
+  set extent 8
+  call ebml_put_unknown dst cursor extent ?
+  set duration 0
+  call mkv_info dst cursor uid known ticks seekable duration ?
+  set id 0x1654ae6b       # Tracks
+  set tracks 0
+  call ebml_begin dst cursor id extent tracks ?
+  call mkv_video_track dst cursor width height fps_num fps_den codec_private ?
+  call mkv_pcm_track dst cursor lacing ?
+  call ebml_end dst cursor extent tracks ?
+  set written cursor
+  set segment_size segment
+  set duration_pos duration
+  return ok
+end

@@ -110,8 +110,14 @@ def main():
         grants = (transcode / "media.vive", encode / "codec.vive")
         if args.parallel_recode:
             formats += export("parallel", ["parallel_decode", "parallel_encode"], recode, *grants, recode / "parallel.vive")
-            host += [recode / "parallel.c", recode / "pipe_reader.c"]
-            flags += ["-DVIVE_PARALLEL_RECODE", "-pthread"]
+            mkv = PORT / "mkv_mux"
+            formats += export("header", ["mkv_header"], mkv)
+            formats += export("tags", ["mkv_tags", "mkv_duration_tag"], mkv)
+            formats += export("policy", ["mkv_clock", "mkv_duration_hint", "mkv_cluster", "mkv_block_prefix",
+                                         "mkv_segment_patch", "mkv_duration_patch"], mkv)
+            formats += export("session", ["mkv_drain", "mkv_finish"], mkv, mkv / "session.vive")
+            host += [recode / "parallel.c", recode / "pipe_reader.c", mkv / "adapter.c"]
+            flags += ["-DVIVE_PARALLEL_RECODE", "-DVIVE_MKV_MUX", "-pthread"]
         else:
             formats += export("driver", ["recode_mpeg4"], recode, *grants)
         formats += export("range", ["range_luma", "range_chroma"], encode)

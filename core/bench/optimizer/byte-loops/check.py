@@ -1,0 +1,114 @@
+"""Compare compiled byte loops and the Core machine on identical inputs."""
+import argparse
+import ctypes as ct
+import mmap
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+WORD = (1 << 64) - 1
+NAMES = ("fill_range", "sum_range", "chase_range")
+
+
+def expected(name, initial, index, stop, value):
+    data = bytearray(initial)
+    total, remaining = 0, 3
+    while index < stop:
+        if index >= len(data):
+            return None, bytes(data)
+        if name == "fill_range":
+            if value > 255:
+                return None, bytes(data)
+            data[index] = value
+        elif name == "sum_range":
+            total += data[index]
+        else:
+            index = data[index]
+            if index >= len(data):
+                return None, bytes(data)
+            total = data[index]
+            remaining -= 1
+            if remaining == 0:
+                break
+        index += 1
+    return (index if name == "fill_range" else total), bytes(data)
+
+
+def cases():
+    for n in (0, 1, 2, 3, 8, 17):
+        offsets = sorted({0, 1, 2, n, n + 1, WORD})
+        patterns = {bytes(range(n)), bytes((7 * i + 1) % 256 for i in range(n)), bytes([255]) * n}
+        for data in sorted(patterns):
+            for start in offsets:
+                for stop in offsets:
+                    for name in NAMES:
+                        for value in ((0, 255, 256, WORD) if name == "fill_range" else (0,)):
+                            result, after = expected(name, data, start, stop, value)
+                            yield name, data, start, stop, value, result, after
+
+
+def octets(data):
+    return ",".join(map(str, data)) or "-"
+
+
+def reference(core, work, inputs):
+    path = work / "cases.txt"
+    with path.open("w") as f:
+        for name, data, start, stop, value, result, after in inputs:
+            print(name, octets(data), start, stop, value, "-" if result is None else result, octets(after), file=f)
+    subprocess.run(["lake", "env", "lean", "--run", HERE / "reference.lean", HERE / "loops.vive", path],
+                   cwd=core, check=True)
+
+
+def native(core, compiler, cc, work, inputs):
+    units = []
+    for name in NAMES:
+        unit = work / f"{name}.c"
+        with unit.open("w") as f:
+            subprocess.run([compiler, "export", HERE / "loops.vive", name, "vive_" + name], stdout=f, check=True)
+        units.append(unit)
+    library = work / "loops.so"
+    subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-shared", "-I", core / "runtime", *units, "-o", library], check=True)
+    image = ct.CDLL(str(library))
+    functions = {}
+    for name in NAMES:
+        fn = getattr(image, "vive_" + name)
+        fn.argtypes = [ct.c_void_p, ct.c_size_t] + [ct.c_uint64] * (3 if name == "fill_range" else 2) + [ct.POINTER(ct.c_uint64)]
+        fn.restype = ct.c_bool
+        functions[name] = fn
+    page = mmap.PAGESIZE
+    protect = ct.CDLL(None, use_errno=True).mprotect
+    protect.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_int]
+    with mmap.mmap(-1, 3 * page) as region:
+        base = ct.addressof(ct.c_char.from_buffer(region))
+        for guard in (base, base + 2 * page):
+            if protect(guard, page, 0):
+                raise OSError(ct.get_errno(), "mprotect")
+        for name, data, start, stop, value, result, after in inputs:
+            for ptr in (base + page, base + 2 * page - len(data)):
+                ct.memmove(ptr, data, len(data))
+                output = ct.c_uint64(4567)
+                args = [ptr, len(data), start, stop] + ([value] if name == "fill_range" else [])
+                ok = functions[name](*args, ct.byref(output))
+                observed = ok, output.value, ct.string_at(ptr, len(data))
+                wanted = result is not None, 4567 if result is None else result, after
+                if observed != wanted:
+                    raise ValueError((name, data, start, stop, value, observed, wanted))
+    print(f"{cc} matched {2 * len(inputs)} guarded calls")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core", type=Path, default=HERE.parents[2])
+    parser.add_argument("--compiler", type=Path)
+    parser.add_argument("--cc", default="cc")
+    parser.add_argument("--native-only", action="store_true")
+    args = parser.parse_args()
+    core = args.core.resolve()
+    inputs = list(cases())
+    with tempfile.TemporaryDirectory(prefix="vive-byte-loops-") as temp:
+        work = Path(temp)
+        if not args.native_only:
+            reference(core, work, inputs)
+        native(core, args.compiler or core / ".lake/build/bin/nativeC", args.cc, work, inputs)

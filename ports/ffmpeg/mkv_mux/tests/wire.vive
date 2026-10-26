@@ -1,0 +1,26 @@
+import ../ebml.vive
+
+proc mkv_wire_probe in dst:mutbytes kind:word value:word width:word written?:word ok = written err =
+  locals cursor:word
+  set cursor 0
+  eq kind 0 -> size numeric
+size:
+  call ebml_put_size dst cursor value ?
+  jump done
+numeric:
+  eq kind 1 -> vint unknown
+vint:
+  call ebml_put_vint dst cursor width value ?
+  jump done
+unknown:
+  eq kind 2 -> ones id
+ones:
+  call ebml_put_unknown dst cursor width ?
+  jump done
+id:
+  eq kind 3 ?
+  call ebml_put_id dst cursor value ?
+done:
+  set written cursor
+  return ok
+end

@@ -466,3 +466,73 @@ proc map_get_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes value?:ref<
 absent:
   return err
 end
+
+# A read scan can return several simultaneous views into the same map.
+# Start at bucket zero and retain the updated position between calls.
+proc map_scan_next<K,V> in map:ref<HashMap<K,V>> next:word key?:ref<K>@map value?:ref<V>@map ok = key value err =
+  locals cells:ref<slots<HmBucket<K,V>>> bound:ref<word> mask:word pos:word bucket:ref<HmBucket<K,V>>
+  ref.field cells map cells
+  ref.field bound map mask
+  ref.word mask bound
+  drop bound
+scan:
+  le next mask else exhausted
+  set pos next
+  add next next 1
+  slots.borrow bucket cells pos else scan
+  ref.field key bucket key
+  ref.field value bucket value
+  drop bucket
+  drop cells
+  return ok
+exhausted:
+  drop cells
+  return err
+end
+
+# Consuming iteration removes buckets without backshifting. The caller owns
+# each yielded key/value, and the iterator owns all unvisited buckets.
+private record HashMapIntoIter<K,V> cells:slots<HmBucket<K,V>> next:word
+
+proc map_into_iter<K,V> in map:HashMap<K,V> iter?:HashMapIntoIter<K,V> ok iter err map
+  locals cells:slots<HmBucket<K,V>> mask:word next:word
+  unpack map cells mask
+  set next 0
+  pack iter cells next
+  return ok
+end
+
+proc map_into_next<K,V> in iter:HashMapIntoIter<K,V> key?:K value?:V ok iter key value err iter
+  locals cells:slots<HmBucket<K,V>> next:word count:word pos:word bucket:HmBucket<K,V> hash:word
+  unpack iter cells next
+  slots.len count cells
+  eq count 0 -> exhausted scan
+scan:
+  set pos next
+  add next next 1
+  slots.take cells pos bucket else scan
+  unpack bucket hash key value
+  pack iter cells next
+  return ok
+exhausted:
+  pack iter cells next
+  return err
+end
+
+proc map_into_len<K,V> in iter:HashMapIntoIter<K,V> count?:word ok iter count err iter
+  locals cells:slots<HmBucket<K,V>> next:word
+  unpack iter cells next
+  slots.len count cells
+  pack iter cells next
+  return ok
+end
+
+proc map_into_release_empty<K,V> in iter:HashMapIntoIter<K,V> ok - err iter
+  locals cells:slots<HmBucket<K,V>> next:word
+  unpack iter cells next
+  slots.release_empty cells else occupied
+  return ok
+occupied:
+  pack iter cells next
+  return err
+end

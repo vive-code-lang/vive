@@ -1,0 +1,220 @@
+import ebml.vive
+
+# The timestamp in a Block is a signed 16-bit difference from the unsigned
+# Cluster Timestamp. Word inputs carry signed PTS in two's complement.
+proc mkv_relative in pts:word base:word out?:word ok = out err =
+  locals magnitude:word room:word delta:word
+  le base 0x7fffffffffffffff ?
+  le pts 0x7fffffffffffffff -> nonnegative before_zero
+before_zero:
+  sub magnitude 0 pts
+  le magnitude 32768 ?
+  sub room 32768 magnitude
+  le base room ?
+  jump encode
+nonnegative:
+  lt pts base -> before after
+before:
+  sub magnitude base pts
+  le magnitude 32768 ?
+  jump encode
+after:
+  sub magnitude pts base
+  le magnitude 32767 ?
+encode:
+  sub delta pts base
+  and out delta 65535
+  return ok
+end
+
+# The same size bits as a size VINT, but the all-ones payload is usable.
+private proc mkv_number_width in value:word width:word ok = err =
+  locals n:word cap:word
+  set n 1
+  set cap 127
+again:
+  le value cap -> done more
+more:
+  lt n 8 ?
+  add n n 1
+  shl cap cap 7
+  xor cap cap 127
+  jump again
+done:
+  set width n
+  return ok
+end
+
+# A signed lace VINT has a width-dependent bias: a one-byte delta fits
+# -63 through +64. The last frame is inferred from the Block payload size.
+private proc mkv_lace_delta in prev:word current:word width:word encoded:word ok = err =
+  locals n:word bias:word mag:word cap:word
+  set n 1
+  set bias 63
+loop:
+  lt current prev -> negative positive
+negative:
+  sub mag prev current
+  le mag bias -> neg_done wider
+positive:
+  sub mag current prev
+  add cap bias 1
+  le mag cap -> pos_done wider
+wider:
+  lt n 8 ?
+  add n n 1
+  shl bias bias 7
+  xor bias bias 127
+  jump loop
+neg_done:
+  sub encoded bias mag
+  set width n
+  return ok
+pos_done:
+  add encoded bias mag
+  set width n
+  return ok
+end
+
+# mode bits follow the SimpleBlock encoding: 0 single, 1 Xiph, 2 fixed,
+# 3 EBML. A dry pass counts the lace table before its parent size is written.
+private proc mkv_lace_table in dst:mutbytes cursor:word sizes:span mode:word emit:word total:word ok = err =
+  locals count:word last:word i:word size:word prev:word width:word value:word chunks:word remainder:word room:word octet:word cap:word
+  span.len count sizes
+  le 1 count ?
+  le count 256 ?
+  le mode 3 ?
+  set total 0
+  set i 0
+  set width 0
+  set value 0
+  set prev 0
+  eq mode 0 -> single laced
+single:
+  eq count 1 ?
+  jump loop
+laced:
+  lt 1 count ?
+  sub last count 1
+  eq emit 0 -> count_octet put_count
+put_count:
+  bytes.store dst cursor last ?
+count_octet:
+  add cursor cursor 1
+loop:
+  lt i count -> read done
+read:
+  span.load size sizes i ?
+  sub room 0xfffffffffffffe total
+  le size room ?
+  add total total size
+  eq mode 2 -> fixed descriptors
+fixed:
+  eq i 0 -> next same_size
+same_size:
+  eq size prev ?
+  jump next
+descriptors:
+  add last i 1
+  eq last count -> next choose
+choose:
+  eq mode 1 -> xiph ebml
+xiph:
+  divmod chunks remainder size 255 ?
+  eq emit 0 -> count_xiph write_xiph
+count_xiph:
+  add cursor cursor chunks
+  add cursor cursor 1
+  jump next
+write_xiph:
+  bytes.len cap dst
+  le cursor cap ?
+  sub room cap cursor
+  lt chunks room ?
+  set octet 255
+run:
+  eq chunks 0 -> xiph_tail xiph_octet
+xiph_octet:
+  bytes.store dst cursor octet ?
+  add cursor cursor 1
+  sub chunks chunks 1
+  jump run
+xiph_tail:
+  bytes.store dst cursor remainder ?
+  add cursor cursor 1
+  jump next
+ebml:
+  eq i 0 -> first delta
+first:
+  set value size
+  call mkv_number_width value width ?
+  jump encoded
+delta:
+  call mkv_lace_delta prev size width value ?
+encoded:
+  eq emit 0 -> count_vint write_vint
+count_vint:
+  add cursor cursor width
+  jump next
+write_vint:
+  call ebml_put_vint dst cursor width value ?
+next:
+  set prev size
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+# Produce the prefix; packet payloads follow verbatim without being copied
+# into this staging array. Only key frames receive the keyframe bit.
+proc mkv_block_prefix in dst:mutbytes sizes:span track:word pts:word base:word key:word mode:word written?:word ok = written err =
+  locals cursor:word relative:word width:word table:word emit:word total:word body:word room:word id:word flags:word octets:word
+  le 1 track ?
+  le key 1 ?
+  call mkv_relative pts base relative ?
+  set width 0
+  call mkv_number_width track width ?
+  set table 0
+  set emit 0
+  set total 0
+  call mkv_lace_table dst table sizes mode emit total ?
+  add body width 3
+  add body body table
+  sub room 0xfffffffffffffe total
+  le body room ?
+  add body body total
+  set cursor 0
+  set id 0xa3
+  call ebml_put_header dst cursor id body ?
+  call ebml_put_vint dst cursor width track ?
+  set octets 2
+  call ebml_put_be dst cursor octets relative ?
+  shl flags key 7
+  shl octets mode 1
+  xor flags flags octets
+  bytes.store dst cursor flags ?
+  add cursor cursor 1
+  set emit 1
+  call mkv_lace_table dst cursor sizes mode emit total ?
+  set written cursor
+  return ok
+end
+
+# Streaming Clusters retain the unknown length. A seekable sink replaces the
+# same eight bytes once it knows where the next Cluster or trailer begins.
+proc mkv_cluster in dst:mutbytes base:word written?:word size_at?:word ok = written size_at err =
+  locals id:word width:word cursor:word mark:word
+  le base 0x7fffffffffffffff ?
+  set cursor 0
+  set id 0x1f43b675
+  call ebml_put_id dst cursor id ?
+  set mark cursor
+  set width 8
+  call ebml_put_unknown dst cursor width ?
+  set id 0xe7
+  call ebml_put_uint dst cursor id base ?
+  set written cursor
+  set size_at mark
+  return ok
+end
