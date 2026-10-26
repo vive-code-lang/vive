@@ -37,16 +37,17 @@ lake env lean --run bench/defradb-slices/Emit.lean
 python3 bench/defradb-slices/check.py
 python3 bench/defradb-slices/cost.py --output word-cost.json
 python3 bench/defradb-slices/integration.py --rust-repo "$DEFRADB_REPO" \
-    --bench --db-tests --output kmeans.json
+    --bench --upstream-cases --output kmeans.json
 ```
 
 `DEFRADB_REPO` is a Git checkout containing the pin above. The runner exports
 that revision to a temporary directory and uses its locked dependencies and
-Rust toolchain. It compiles the complete original and substituted K-means
+Rust toolchain. It compiles the original, substituted and cutoff-first Rust
 modules into one release binary linked to the actual `defra-core` crate.
-`--db-tests` additionally replaces the helper in the `db` crate and runs its
-upstream K-means vector tests. `--cpus` selects the Linux CPUs available to
-the benchmark.
+`--upstream-cases` runs the pinned K-means test module and its corpus fixture
+against the substitution in isolation. Use `--db-tests` to build the `db`
+crate and run its vector test target. `--cpus` selects the Linux CPUs
+available to the benchmark.
 
 Correctness checks use an independent nearest-centroid oracle, tie cases,
 an uneven final chunk and lengths on both sides of 4,096. Complete fits
@@ -55,3 +56,46 @@ forces refusal at the root and after one worker has started, and checks all
 8,195 callback indices in each run. Two negative Rust clients exercise a
 visitor that retains its element reference and one that captures a non-shareable
 `Rc`.
+
+## Measurements
+
+On a Linux Xeon Platinum 8573C, the short-input improvement came chiefly
+from checking the cutoff before asking the OS for a worker count. The
+control changes only that decision in the upstream Rust helper. All three
+implementations ran the complete original assignment routine, including
+norm allocation, distance arithmetic and any worker startup/join.
+
+| Points | Available CPUs | Pinned Rust (µs) | Rust, cutoff first (µs) | Vive traversal (µs) |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 1 | 19.69 | 8.05 | 7.43 |
+| 4,095 | 1 | 246.97 | 237.64 | 206.93 |
+| 4,096 | 4 | 184.27 | 179.50 | 196.60 |
+| 4,097 | 4 | 188.40 | 180.34 | 195.99 |
+| 16,385 | 4 | 535.14 | 535.47 | 502.59 |
+
+Each entry is the median of six elapsed times divided by 32 complete calls.
+The three implementations ran in all six orders on CPU 80 or CPUs
+80/82/84/86. Data preparation was outside the timed region. The parallel
+comparison varied across runs. At 4,096 points, the median paired Vive/Rust
+time ratios were 1.003 and 0.844 in the two-way runs and 1.032 in the
+three-way run. These timings concern assignment on these inputs. They do
+not measure query throughput or full database latency. The Rust workspace
+used its release profile and compiler 1.99.1 with default target flags.
+[All assignment samples](results/assign.tsv).
+
+The separate word-update control compares the generated traversal with
+direct Rust and C++ loops, built at `-O3` for x86-64-v3 and timed on CPU 20.
+At 16 words the medians were 4.66, 3.77 and 3.62 ns per call respectively.
+At 4,095 words they were 649.60, 650.24 and 649.48 ns. The Vive fast path
+has one cutoff branch and a vector loop with no per-slot call. The entry
+symbols were 514, 400 and 230 bytes respectively, excluding callees.
+This test used rustc 1.95.0 and clang++ 18.1.3.
+[All word-update samples](results/word-update.tsv).
+
+On both affinity sets, the 24 assignments agreed with the independent
+oracle, eight traversal lengths visited each slot exactly once, and three
+complete fits agreed bit for bit. All eight unchanged upstream K-means
+tests passed in the isolated module build. The full `db` test binary
+could not build from the locked dependencies here. The registry lacked
+`cranelift-assembler-x64-meta 0.136.4` for the default build and
+`noq-proto 1.4.0` for the native-only build.

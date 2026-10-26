@@ -30,8 +30,12 @@ renderers and adapters require their own correspondence evidence. This gives
 each team a clear obligation without attributing the whole pipeline to one
 checker.
 
-The inspected Surface tree records this boundary. The root numeric-domain
-prototype and Core frontend remain independent implementations. Core accepts
+The [Surface plan](../../surface/PLAN.md) calls for an independent
+semantic-contract corpus at S1, followed by one runnable connector at S2.
+Its [Core interface](../../surface/CORE_INTERFACE.md) specifies how to check
+emitted source and what the typed host prototype can accept. The root
+numeric-domain prototype and Core frontend are independent implementations.
+Core accepts
 `.vive` procedures or a resolved named procedure table through
 `LowLevel.compileSource`. Both routes infer block contexts and check the graph.
 The standalone `checkExecutable` entry additionally checks that both exits
@@ -59,6 +63,12 @@ its selected arm. Generic wrappers preserve their arguments' dependencies and
 terminal policies. A local task observation can depend on a live scope without
 borrowing its memory. An index witness additionally depends on the relevant
 storage fact remaining valid.
+
+Vive's [owned-vector library](../../core/std/owned-vector.md) already expresses
+one such outcome. On a successful `vector_push<T>`, the vector owns the item.
+If growth fails, the caller still owns it. That typed storage subset has its
+own checker. Lending one of its elements to a scoped task requires further
+compiler work.
 
 The proposed memory baseline uses unique ownership, lexical borrowing and
 explicit shared owners. Resource completion has its own rules. Reclaiming a
@@ -255,7 +265,8 @@ The broader phases remain proposed. The
 [port contract](research/defradb-2026-10-25/first-port-contract.md) defines the
 required null/missing, numeric, residual-filter and pagination distinctions.
 
-The next joint handoff is concrete:
+Use the ordering and traversal cases in the S1 corpus, then exercise this
+handoff during S2.
 
 1. Surface emits one ordering procedure through the admitted `HostLeaf` path,
    preserving input ownership, result codes and the error exit. Core and

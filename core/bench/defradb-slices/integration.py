@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import tempfile
 
@@ -13,6 +14,14 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 KMEANS = "crates/db/src/index/vector/quantize/kmeans.rs"
+CUTOFF_ORIGINAL = """    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    if threads == 1 || slots.len() < PARALLEL_MIN {"""
+CUTOFF_FIRST = """    let threads = if slots.len() < PARALLEL_MIN {
+        1
+    } else {
+        std::thread::available_parallelism().map_or(1, |n| n.get())
+    };
+    if threads == 1 {"""
 
 
 def output(command, cwd):
@@ -35,11 +44,13 @@ def build(rust_repo, scratch, cargo, target):
 
     package = tree / "crates/defra-core/src/bin/vive_kmeans"
     package.mkdir(parents=True)
-    # Both modules get the same test-only adapter to reach private assign().
+    # All modules get the same test-only adapter to reach private assign().
     # The baseline retains every line of the pinned module.
     source = (tree / KMEANS).read_text()
     candidate = replace_helper(source, "use crate::generated::for_each_parallel;")
-    for name, body in [("original", source), ("substituted", candidate)]:
+    start = source.index(CUTOFF_ORIGINAL)
+    cutoff_first = source[:start] + CUTOFF_FIRST + source[start + len(CUTOFF_ORIGINAL):]
+    for name, body in [("original", source), ("cutoff_first", cutoff_first), ("substituted", candidate)]:
         (package / f"{name}.rs").write_text(body + "\nexpose_to_driver!();\n")
     (package / "main.rs").write_text((HERE / "harness.rs").read_text())
     rendered = output(["lake", "env", "lean", "--run", HERE / "Emit.lean"], CORE)
@@ -55,6 +66,30 @@ def test_database(tree, rendered, cargo, target):
     module.write_text(replace_helper(module.read_text(), rendered))
     return output([*cargo, "test", "--locked", "--profile", "super-dev", "--target-dir", target,
                    "-p", "db", "--test", "vector", "quantize_kmeans::"], tree)
+
+
+def test_upstream_cases(tree, rendered, cargo, target):
+    """Run the upstream test module without building the rest of db."""
+    package = tree / "crates/defra-core/src/bin/vive_kmeans_cases"
+    package.mkdir(parents=True)
+    (package / "kmeans.rs").write_text(replace_helper((tree / KMEANS).read_text(), rendered))
+    tests = tree / "crates/db/tests/vector"
+    shutil.copyfile(tests / "quantize_kmeans.rs", package / "upstream.rs")
+    support = (tests / "support/mod.rs").read_text()
+    (package / "support.rs").write_text(support[support.index("pub struct Corpus {"):
+                                                support.index("/// Seeds are named")])
+    # Provide the module path imported by the unchanged tests. Corpus is the
+    # only fixture they use; the other support functions depend on the full DB.
+    (package / "main.rs").write_text("""#![allow(dead_code)]
+extern crate self as db;
+mod kmeans;
+mod support;
+mod upstream;
+pub mod index { pub mod vector { pub mod quantize { pub use crate::kmeans::{Clusterer, KMeans}; } } }
+""")
+    subprocess.run([*cargo, "rustc", "--locked", "--release", "--target-dir", target,
+                    "-p", "defra-core", "--bin", "vive_kmeans_cases", "--", "--test"], check=True, cwd=tree)
+    return output([target / "release/vive_kmeans_cases", "upstream::"], tree)
 
 
 def affinities(spec):
@@ -73,6 +108,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--bench", action="store_true", help="also time complete assign calls")
     parser.add_argument("--db-tests", action="store_true", help="also run the pinned db crate's upstream K-means tests")
+    parser.add_argument("--upstream-cases", action="store_true",
+                        help="run the pinned K-means test module and Corpus fixture in isolation")
     parser.add_argument("--cpus", help="Linux CPU IDs, comma separated (default: one CPU, then up to four)")
     parser.add_argument("--cargo-config", action="append", default=[],
                         help="additional Cargo --config key=value or config path")
@@ -98,10 +135,14 @@ def main():
                       cargo_profile="DefraDB workspace release, --locked",
                       rustflags=os.environ.get("RUSTFLAGS", ""),
                       host=platform.platform(), machine=platform.machine(),
-                      scope="Complete upstream assign calls in the original and substituted K-means modules. "
+                      rust_cutoff_first_edit=dict(before=CUTOFF_ORIGINAL, after=CUTOFF_FIRST),
+                      scope="Complete upstream assign calls in the original, Rust cutoff-first and substituted modules. "
                             "Point and centroid construction is outside timing. Norm allocation, computation, "
                             "worker creation and joining are included. No database IO is timed.",
                       runs=runs)
+        if args.upstream_cases:
+            report["upstream_module_cases"] = test_upstream_cases(tree, rendered, cargo, target)
+            print(report["upstream_module_cases"])
         if args.db_tests:
             report["db_tests"] = test_database(tree, rendered, cargo, target)
             print(report["db_tests"])
