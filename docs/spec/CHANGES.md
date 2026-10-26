@@ -1,5 +1,13 @@
 # Specification changes
 
+## 0.1-draft.2 - contract revision 2
+
+The Core target now documents typed word and byte views, explicit resources and recursive disposal requirements, scoped read references, indexed moves, structural ordering, stable sorting by a key with an independent payload, and bounded pure-word native tabulation. Typed hexadecimal operands and additive exit lists remain separate from the ordinary System grammar. The byte-view C entry has explicit interval admission, partial-write and host-lifetime boundaries; typed references do not cross that ABI.
+
+Surface grammar and semantic contracts are unchanged. Its host-target description identifies the separate Core C route, while automatic Surface lowering remains unimplemented. All VC/SF/RP identifiers and the SSH worked example are retained. A sealed library receipt does not close the generic same-shape protocol gap. Native and library optimizations retain their own proof and measurement boundaries.
+
+Source review records now use Git revisions and reviewed file paths instead of custom source hashes. The spec and browser runners no longer hash source or assets. Generated-document parity, grammar/link checks and functional fixtures remain. Historical measurement reports retain their original provenance; no old run is represented as a new conformance run.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.

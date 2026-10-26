@@ -1,35 +1,26 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.1",
-  "contract_revision": 1,
+  "edition": "0.1-draft.2",
+  "contract_revision": 2,
   "passed": true,
-  "git_base": "53a13955a1a7b807971545ec61e10f88496dbc81",
-  "spec_hashes": {
-    "surface": "71740d08326b4d42d40793d8d8b20ee2e12fb792c25c18dc7f7c1079aac85ac9",
-    "core": "79a8207b834e758d836d17bdf070fba57adaa9274e1909959f5637c78d634acc"
-  },
-  "compatibility_sha256": "2cfdf1cb2604d7669e076c4062fe1a2b6a508d26b170d44c4d812d89b67a6e9e",
-  "source_lock_sha256": "2af668360ab31d29bd23fb892e695aea3d1f1769d015a8d7590f5f23e44d6b9b",
-  "harness_sha256": {
-    "specs.py": "4f0c5f3b0d4288fa0ad4225cbde11d696f27c255aa15b7e9bd6c011f7bea765d",
-    "spec_grammar.py": "9f980152f7c8c6c52afcd3259b282e880232d062ecdba66bcdc73034a8e46dd9"
-  },
-  "fixture_sha256": {
-    "core/spec/examples/sum.vive": "7f0e57b26abfbf987d53b58c00c83349ee3d061d301c84a3ff25fe6dd7c78fbc",
-    "core/spec/examples/owner-abandon.vive": "385b85a74eb1f92459a00b1ef632c769da788a34f1d0bfb763c4f223794edd66",
-    "core/spec/examples/wide-word.vive": "cb9e5864098b8701f5ca00d37292f11d870296c83e902551f98cd74d4b777041",
-    "core/examples/split-view.vive": "b86b692926fd8e3e8af926cbf58114b510358eecad0e128323ad3ca682c73519",
-    "core/examples/double-release.vive": "077aab78d8df9b088ce479934cd3b531041d43d069d5a1f9ba45fdc8b255e818",
-    "core/examples/service.vive": "d6a6bd11077e8136bbeabbf565d870926ca5d1adb5950a28f4319fb9b03bb63b",
-    "core/examples/owned-records.vive": "3303131c501cd55fd70006d0eb1a89af91c5297ec42266f85b482a643b278290",
-    "core/examples/owned-collections.vive": "b7e9f7b26a3b723ec4b7aeb323b3dcc7cccbdee1a8994dd2e00352b9a94d9fd3",
-    "core/spec/examples/host.vive": "12a1a29a6b146bea3ecd7b4eabc1cdae742d04061ee64ae559b5882d69978f82",
-    "core/spec/examples/host-escape.vive": "9603d6c8ba415e5ebbfe647340dbd64c1a8cfc96e8e19a76fe27c5970163cf25",
-    "core/spec/examples/host-duplicate-exit.vive": "1dbd085976cdf0832e84e9a1f7c7929c0a0a5e34c776c355e7379376d000ecdd",
-    "core/design/protocol-obligations/client.vive": "a702746aee2b9dc5c6ae38a68ba1498a222d7e493267870f58ff3a2390b5c344",
-    "core/std/structural_keys.vive": "0b48cd172791fef8cce21b486c9b76e72120200b829387e47ed5558f40bc1be6",
-    "core/examples/service-retry.vive": "49b5c84c4ea110dac31473808f16afa97500328979344197ed05efa0bde038d6"
-  },
+  "git_base": "37b7edcd413f262835f9a454ede30243829a26ee",
+  "reviewed_core_revision": "37b7edcd413f262835f9a454ede30243829a26ee",
+  "fixture_paths": [
+    "core/spec/examples/sum.vive",
+    "core/spec/examples/owner-abandon.vive",
+    "core/spec/examples/wide-word.vive",
+    "core/examples/split-view.vive",
+    "core/examples/double-release.vive",
+    "core/examples/service.vive",
+    "core/examples/owned-records.vive",
+    "core/examples/owned-collections.vive",
+    "core/spec/examples/host.vive",
+    "core/spec/examples/host-escape.vive",
+    "core/spec/examples/host-duplicate-exit.vive",
+    "core/design/protocol-obligations/client.vive",
+    "core/std/structural_keys.vive",
+    "core/examples/service-retry.vive"
+  ],
   "fixtures": [
     {
       "id": "sum",
@@ -156,8 +147,8 @@
   ],
   "toolchains": {
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
-    "c": "clang version 18.1.8",
-    "rust": "rustc 1.87.0 (17067e9ac 2025-05-09)"
+    "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
   },
   "limitations": [
     "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
+const {execFileSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const playwright = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..');
@@ -89,9 +89,8 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
     await disk.close();
     assert.deepEqual(errors,[]);assert.deepEqual([...origins],[new URL(origin).origin]);
     const report={tool:'Chromium through Chrome DevTools Protocol and Playwright',version:browser.version(),matrix,errors,requestOrigins:[...origins],
-      harness_sha256:crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex'),
-      canonical_sha256:Object.fromEntries(['surface','core'].map(layer=>[layer,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,layer,'spec/SPEC.html'))).digest('hex')])),
-      reader_asset_sha256:Object.fromEntries(['spec.css','spec.js'].map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/spec',file))).digest('hex')])),
+      git_base:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
+      reviewed_core_revision:JSON.parse(fs.readFileSync(path.join(root,'docs/spec/compatibility.json'),'utf8')).core_reviewed_commit,
       checks:['Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight','Both specs in both themes at four viewport widths','Local fonts/assets, static diagrams and no duplicate IDs','Chapter/body search, keyboard shortcut, theme control and cross-layer rule navigation','Clipboard copy and explicit GIF play/pause','Reduced motion, print, no-JavaScript reading and file URLs'],
       limitation:'Selected browser/geometry checks, not a complete accessibility audit. Other engines recorded separately.'};
     fs.mkdirSync(path.join(root,'docs/spec/results'),{recursive:true});

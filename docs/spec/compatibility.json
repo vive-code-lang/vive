@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.1",
+  "edition": "0.1-draft.2",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 1,
-  "core_reviewed_commit": "53a13955a1a7b807971545ec61e10f88496dbc81",
+  "contract_revision": 2,
+  "core_reviewed_commit": "37b7edcd413f262835f9a454ede30243829a26ee",
   "surface_implementation": "not-started",
   "automatic_surface_lowering": "not-implemented",
   "contracts": [
@@ -67,11 +67,12 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions and scoped views; wider loans are named APIs",
+      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs",
       "connector_status": "pending",
       "profiles": [
         "system",
-        "traversal"
+        "traversal",
+        "storage"
       ],
       "surface": "surface/spec/SPEC.md#vc-005",
       "core": "core/spec/SPEC.md#vc-005"
@@ -92,7 +93,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage is separate from concurrent System programs",
+      "core_status": "generic typed storage, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs",
       "connector_status": "pending",
       "profiles": [
         "storage"
@@ -157,7 +158,7 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "specified-candidate",
-      "core_status": "source private frames/names; raw IR has no source visibility",
+      "core_status": "module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -170,7 +171,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "specified-candidate",
-      "core_status": "public read-only Rust-host export; separate C export admission",
+      "core_status": "read-only Rust-host export and separate typed C word/byte-view admission",
       "connector_status": "pending",
       "profiles": [
         "rust-host",
@@ -211,7 +212,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "specified-candidate",
-      "core_status": "ordinary native analyses implemented; backend boundaries retained",
+      "core_status": "native analyses and bounded pure-word tabulation; backend trust boundaries retained",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -253,7 +254,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "specified-candidate",
-      "core_status": "current inference/generic checks; production parallel checking pending",
+      "core_status": "bounded inference, generic checks and table evaluation; production parallel checking pending",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -266,7 +267,7 @@
       "id": "VC-020",
       "title": "Both layers evolve under one contract",
       "surface_status": "specified-candidate",
-      "core_status": "paired specs, source lock and versioned conformance records",
+      "core_status": "paired specs, reviewed Git source inventory and executable conformance records",
       "connector_status": "pending",
       "profiles": [
         "all"
@@ -428,7 +429,7 @@
       "id": "storage",
       "entry": "Vive.Values / import storage",
       "status": "implemented-separate-slice",
-      "excludes": "common concurrent-resource mixing, raw borrowed elements, custom destructors"
+      "excludes": "common concurrent-resource mixing, mutable or escaping references, custom destructors and ref host exports"
     },
     {
       "id": "rust-host",
@@ -627,6 +628,5 @@
         "VC-011"
       ]
     }
-  ],
-  "ssh_example_sha256": "f4d52478f935915b4ff8cafff47659a6b5abf532af8e449e3aa4691b5814a97a"
+  ]
 }
