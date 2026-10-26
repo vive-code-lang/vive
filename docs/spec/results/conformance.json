@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "8b17054568884c59327fb4783a243229bf1a2937",
-  "reviewed_core_revision": "8b17054568884c59327fb4783a243229bf1a2937",
+  "git_base": "0f7d2b2506bf68492f5f751087ebc8b68a7fa49d",
+  "reviewed_core_revision": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -232,7 +232,7 @@
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "limitations": [
-    "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",
+    "Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",
     "Traversal Plan API and foreign provider runtime behavior are not exercised by this harness."
   ]

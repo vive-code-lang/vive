@@ -265,8 +265,8 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "awaiting-integrated-validation",
-    "base_commit": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
+    "status": "verified-checkpoint",
+    "base_commit": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
     "canonical_scalar_commit": "0aef7a728433c27b89af3a0007a163f1d06dfc4a",
     "owner": "Jeff/Vive Sync f89",
     "scope": [
@@ -274,7 +274,7 @@
       "source-map and test provenance",
       "integrated validation"
     ],
-    "step": "Normal merge preserves both published histories. Source/oracle units pass; full scalar, Core and browser runs on this merged source remain pending.",
+    "step": "Normal merge and artifact fixes verified through independent scalar/Core/native checks, paired browser checks and atlas links.",
     "resume_commands": [
       "git status --short",
       "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v",
@@ -282,14 +282,20 @@
       ".venv/bin/python scripts/specs.py --check --conformance"
     ],
     "verified_this_checkpoint": [
-      "Seven source/oracle test groups"
+      "Seven source/oracle test groups; semantic frontend and independent corpus unchanged from canonical 0aef7a7",
+      "341 independent input cases through public Core admission/reference and native -O0/-O2 on 5320efe; source/cosmetic edits, both mutations and public CLI controls passed",
+      "Retained per-case Core/source-map/C/native witnesses and nine distinct control directories",
+      "Core regression at 0f7d2b2: 24 fixtures including one explicit known gap, 23 oracle inputs, storage/host, packed read/write and signed-word suites, foreign admission boundaries",
+      "Paired specs: 20 contracts, 42 retained features, 24 resource profiles, 62 reviewed sources and five grammar examples",
+      "Chromium 139 at e3c0af2: 16 theme/viewport cases plus keyboard, reader, motion, clipboard, offline and local-file flows; unchanged paired HTML in later fixes",
+      "Atlas at 5320efe: 181 HTML pages and 30,671 local links checked"
     ],
     "remaining": [
-      "Fresh 341-case scalar/Core/native integration and CLI/edit/mutation controls",
-      "Current Core conformance",
-      "Paired reader and atlas checks"
+      "Broader Surface resource/concurrency/value coverage",
+      "Rust-host and traversal Surface connectors",
+      "Held-out authoring/token study and deployment comparisons"
     ],
-    "publication_tracking": "Integration checkpoint remains local until the declared gates pass; use Git history and bridge main for publication state."
+    "publication_tracking": "Use Git history and the bridge/canonical ref receipts for publication state; retained evidence does not by itself claim canonical delivery."
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -332,6 +338,11 @@
       "Deployment-size or performance superiority",
       "Full application parity"
     ],
-    "integrated_run_status": "pending; retained scalar report is the canonical pre-merge run"
+    "integrated_run_status": "passed",
+    "source_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
+    "core_report_revision": "0f7d2b2506bf68492f5f751087ebc8b68a7fa49d",
+    "browser_report_revision": "e3c0af2b80543868e334df7b8ab1b76d5f9b7069",
+    "atlas_report_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
+    "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff."
   }
 }
