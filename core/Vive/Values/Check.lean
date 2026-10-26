@@ -441,6 +441,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     let src ← indexed source; let dst ← indexed target
     expectTy d dst (slotAt d src).ty
     return .smove src (← w srcIndex) dst (← w dstIndex)
+  | ["ref.hash", a, b] =>
+    let src ← i b; requireKey p d (← refElem d src)
+    return .hashRef (← dst a) src
   | ["value.hash", a, b] =>
     let j ← i b; requireKey p d (slotAt d j).ty
     return .hash (← dst a) j
@@ -591,6 +594,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .remove cells idx elem | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
+  | .hashRef dst key => unchanged do fresh dst; read key; pure (mark s dst true)
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
   | .compareKeys dst a b => unchanged do fresh dst; need a; need b; pure (mark s dst true)

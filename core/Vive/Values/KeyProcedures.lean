@@ -5,7 +5,7 @@ import Vive.Values.Syntax
 namespace Vive.Values.Keys
 
 inductive Kind where
-  | seed | finish | fold | hash | equal | compare | compareRef | equalRef
+  | seed | finish | fold | hash | foldRef | hashRef | equal | compare | compareRef | equalRef
   deriving BEq, Repr
 
 def Kind.ofRef : RefRelation → Kind
@@ -81,6 +81,34 @@ private def hash (origin : String) (ty : Ty) (name : Kind → Ty → String) : P
         call (name .finish .word) ["result"] "fault", ["return", "ok"]]),
       ("fault", [["fault"]])]
 
+private def foldRef (library : Program) (records : List Record) (ty : Ty)
+    (name : Kind → Ty → String) : Result Proc := do
+  match ty with
+  | .word => return specialize (← template library "fold_ref_word") .foldRef ty "" name
+  | .owner => return specialize (← template library "fold_ref_owner") .foldRef ty "" name
+  | .named .. =>
+    let (origin, fields) ← record records ty
+    let mut locals := []
+    let mut blocks := []
+    for (f, i) in fields.zipIdx do
+      let field := s!"field{i}"
+      let release := s!"release{i}"
+      locals := locals ++ [slot field (.ref f.ty)]
+      blocks := blocks ++ [(s!"read{i}", [["ref.field", field, "key", f.name],
+        ["call", name .foldRef f.ty, field, "state", "->", release, release]]),
+        (release, [["drop", field]])]
+    return procedure (name .foldRef ty) origin [slot "key" (.ref ty) true, slot "state" .word true]
+      locals ["key", "state"] (blocks ++ [("done", [["return", "ok"]])])
+  | _ => throw s!"not a structural key type: {ty.spelling}"
+
+private def hashRef (origin : String) (ty : Ty) (name : Kind → Ty → String) : Proc :=
+  procedure (name .hashRef ty) origin [slot "key" (.ref ty) true, slot "result" .word true]
+    [] ["key", "result"] [
+      ("seed", [["call", name .seed .word, "result", "->", "fold", "fold"]]),
+      ("fold", [["call", name .foldRef ty, "key", "result", "->", "finish", "finish"]]),
+      ("finish", [["call", name .finish .word, "result", "->", "done", "done"]]),
+      ("done", [["return", "ok"]])]
+
 private def equal (library : Program) (records : List Record) (ty : Ty)
     (name : Kind → Ty → String) : Result Proc := do
   let args := [slot "left" ty true, slot "right" ty true]
@@ -149,7 +177,7 @@ private def relateRefs (library : Program) (records : List Record) (relation : R
 
 /-- Generate the concrete key closure in its supplied dependency order. -/
 def generate (records : List Record) (types ordered : List Ty)
-    (borrowed : List (RefRelation × Ty)) (name : Kind → Ty → String) :
+    (borrowed : List (RefRelation × Ty)) (readHashes : List Ty) (name : Kind → Ty → String) :
     Result (List Proc) := do
   let library ← library
   let groups ← types.mapM fun ty => do
@@ -158,7 +186,10 @@ def generate (records : List Record) (types ordered : List Ty)
     return [folding, hash folding.origin ty name, equality]
   let comparisons ← ordered.mapM fun t => compareKeys library records t name
   let readOnly ← borrowed.mapM fun (relation, t) => relateRefs library records relation t name
-  return groups.flatten ++ comparisons ++ readOnly ++
+  let hashes ← readHashes.mapM fun t => do
+    let folding ← foldRef library records t name
+    return [folding, hashRef folding.origin t name]
+  return groups.flatten ++ comparisons ++ readOnly ++ hashes.flatten ++
     [specialize (← template library "hash_seed") .seed .word "" name,
      specialize (← template library "hash_finish") .finish .word "" name]
 

@@ -1,0 +1,62 @@
+import storage
+
+record HashInner lane:word words:owner
+record HashOuter tag:word inner:HashInner end:word
+resource HashPending ticket:word
+
+proc hash_views in n:word salt:word result?:word ok n salt result err n salt
+  locals data:owner inner:HashInner item:HashOuter root:ref<HashOuter> middle:ref<HashInner> words:ref<owner> lane_view:ref<word> span_view:span pending:HashPending i:word x:word tag:word lane:word tail:word old:word whole:word part:word payload:word scalar:word token:word
+  owner.new data n else refused
+  set i 0
+fill:
+  lt i n else record
+  mul x i 17
+  add x x salt
+  owner.store data i x else not_ready
+  add i i 1
+  jump fill
+record:
+  and tag salt 7
+  xor lane salt 231
+  xor tail n 90
+  pack inner lane data
+  pack item tag inner tail
+  value.hash old item
+  ref.local root item
+  ref.field middle root inner
+  ref.field words middle words
+  ref.field lane_view middle lane
+  span.open span_view words 0 n else bad_span
+  set token 17
+  pack pending token
+  ref.hash whole root
+  ref.hash part middle
+  ref.hash payload words
+  ref.hash scalar lane_view
+  unpack pending token
+  drop span_view
+  drop lane_view
+  drop words
+  drop middle
+  drop root
+  drop item
+  eq whole old else refused
+  mul result whole 33
+  add result result part
+  mul result result 33
+  add result result payload
+  mul result result 33
+  add result result scalar
+  return ok
+bad_span:
+  drop lane_view
+  drop words
+  drop middle
+  drop root
+  drop item
+  return err
+not_ready:
+  drop data
+refused:
+  return err
+end
