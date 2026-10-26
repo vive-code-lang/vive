@@ -1049,3 +1049,170 @@ done:
 failed:
   return err
 end
+
+# Lossless vertical/horizontal residuals accumulate along a column/row. The
+# implicit conversion to FFmpeg's pixel type wraps at 8 or 16 storage bits.
+private proc pred_add_pixels in plane:mutbytes block:mutbytes origin:word stride:word unit:word side:word mode:word filtered:word ok = err =
+  locals cb:word mask:word inner:word outer:word cinc:word cstep:word first:word dest:word seed:word base:word cp:word x:word y:word v:word delta:word
+  mul cb unit 2
+  select.eq mask unit 1 255 65535
+  select.eq inner mode 0 stride unit
+  select.eq outer mode 0 unit stride
+  mul cstep side cb
+  select.eq cinc mode 0 cstep cb
+  select.eq cstep mode 0 cb cstep
+  set first origin
+  set base 0
+  set x 0
+next:
+  sub seed first inner
+  select.eq seed filtered 0 seed first
+  call pred_read plane seed unit v ?
+  set cp base
+  set dest first
+  set y 0
+along:
+  eq cb 2 -> load16 load32
+load16:
+  bytes.read delta block cp u16le ?
+  bytes.write block cp u16le 0 ?
+  jump add_pixel
+load32:
+  bytes.read delta block cp u32le ?
+  bytes.write block cp u32le 0 ?
+add_pixel:
+  add v v delta
+  and v v mask
+  call pred_write plane dest unit v ?
+  drop delta
+  add dest dest inner
+  add cp cp cinc
+  add y y 1
+  lt y side -> along advance
+advance:
+  drop v
+  add first first outer
+  add base base cstep
+  add x x 1
+  lt x side -> next done
+done:
+  return ok
+end
+
+# When the filter is enabled, h264_pred_luma8 snapshots all boundary samples.
+# The first pixel of each resulting row/column supplies its lossless seed.
+proc h264_pred_add in plane:mutbytes block:mutbytes scratch:mutbytes origin:word stride:word depth:word side:word mode:word filtered:word tl:word tr:word out?:word ok = out err =
+  locals edges:word unit:word top:word left:word size:word n:word samples:word first:word
+  lt 1 mode -> failed shape
+shape:
+  eq side 4 -> small large
+small:
+  eq filtered 0 -> geometry failed
+large:
+  eq side 8 -> kind failed
+kind:
+  le filtered 1 -> geometry failed
+geometry:
+  select.eq edges mode 0 1 2
+  call pred_layout plane origin stride depth side edges unit top left ?
+  mul samples side side
+  mul size samples unit
+  mul size size 2
+  bytes.len n block
+  lt n size -> failed apply
+apply:
+  eq filtered 0 -> residual predict
+predict:
+  call h264_pred_luma8 plane scratch origin stride depth mode tl tr first ?
+residual:
+  call pred_add_pixels plane block origin stride unit side mode filtered ?
+  set out samples
+  return ok
+failed:
+  return err
+end
+
+# FFmpeg's offsets are signed native 32-bit byte displacements from a plane
+# origin. Its 4:2:2 form skips four offsets between the two chroma halves.
+private proc pred_add_offset in offsets:bytes plane:bytes origin:word index:word count:word start?:word ok = start err =
+  locals i:word at:word delta:word n:word
+  set i index
+  eq count 8 -> chroma coordinate
+chroma:
+  lt i 4 -> coordinate lower
+lower:
+  add i i 4
+coordinate:
+  mul at i 4
+  bytes.read delta offsets at u32le ?
+  sext delta delta 32
+  lt delta 0x8000000000000000 -> positive negative
+negative:
+  sub n 0 delta
+  lt origin n -> failed from_left
+from_left:
+  sub start origin n
+  return ok
+positive:
+  bytes.len n plane
+  lt n origin -> failed room
+room:
+  sub n n origin
+  lt n delta -> failed from_right
+from_right:
+  add start origin delta
+  return ok
+failed:
+  return err
+end
+
+# Validate the entire group before updating any tile. Groups of 4/8 chroma
+# or 16 luma coefficients are applied in the reference's dependency order.
+proc h264_pred_add_group in plane:mutbytes block:mutbytes offsets:bytes origin:word stride:word depth:word count:word mode:word out?:word ok = out err =
+  locals edges:word i:word base:word span:word n:word at:word off:word side:word unit:word top:word left:word size:word plain:word
+  lt 1 mode -> failed origin_check
+origin_check:
+  bytes.len n plane
+  lt n origin -> failed count4
+count4:
+  eq count 4 -> begin count8
+count8:
+  eq count 8 -> begin count16
+count16:
+  eq count 16 -> begin failed
+begin:
+  select.eq edges mode 0 1 2
+  select.eq span depth 8 32 64
+  mul size count span
+  bytes.len n block
+  lt n size -> failed preflight
+preflight:
+  set side 4
+  set i 0
+bounds:
+  call pred_add_offset offsets plane origin i count at ?
+  call pred_layout plane at stride depth side edges unit top left ?
+  drop at
+  drop unit
+  drop top
+  drop left
+  add i i 1
+  lt i count -> bounds initialize
+initialize:
+  select.eq unit depth 8 1 2
+  set plain 0
+  set i 0
+  set base 0
+tile:
+  call pred_add_offset offsets plane origin i count off ?
+  call pred_add_pixels plane block[base,span] off stride unit side mode plain ?
+  drop off
+  add base base span
+  add i i 1
+  lt i count -> tile done
+done:
+  mul out count 16
+  return ok
+failed:
+  return err
+end

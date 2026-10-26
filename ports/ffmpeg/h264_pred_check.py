@@ -14,6 +14,7 @@ UP = HERE / "upstream"
 sys.path[:0] = [str(UP), str(HERE)]
 from build import PIN, REPO
 from h264_idct_check import decode, link_line, run
+from h264_pred_streams.generate_lossless import FIXTURES, FRAMES, WIDTH, HEIGHT, source_pixels
 from h264_pred_build import ENTRIES, OUT
 
 MODES = ("vertical", "horizontal", "dc", "plane", "left_dc", "top_dc", "midpoint",
@@ -25,9 +26,12 @@ CHROMA_MODES = (*MODES[:7], "left0_top", "left1_top", "left0", "left1")
 
 def guard(tmp, stock, build, cc):
     obj = tmp / "guard.o"
-    objects = []
+    ref = tmp / "reference.o"
+    objects = [str(ref)]
     exe = tmp / "guard"
     flags = ["-std=c11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+    run(cc, *flags, "-DHAVE_AV_CONFIG_H", "-I", stock, "-I", stock / "src",
+        "-c", stock / "src/libavcodec/h264pred.c", "-o", ref)
     run(cc, *flags, "-I", stock, "-I", stock / "src", "-I", UP,
         "-c", UP / "h264_pred_guard.c", "-o", obj)
     for name in ENTRIES:
@@ -92,6 +96,8 @@ def generated(encoder, tmp, depth):
 
 def compare(tmp, stock, checked, traced, stream, fmt, frames, frame_bytes, evidence):
     target = decode(stock / "ffmpeg", stream, fmt)
+    if stream.stem in dict(FIXTURES):
+        assert target == source_pixels(fmt), stream
     actual = decode(checked / "ffmpeg", stream, fmt)
     path = tmp / (stream.stem + ".records")
     path.write_bytes(b"")
@@ -99,11 +105,15 @@ def compare(tmp, stock, checked, traced, stream, fmt, frames, frame_bytes, evide
     assert actual == target == instrumented and len(target) == frames * frame_bytes, stream
     counts = collections.Counter()
     for depth, side, mode in struct.iter_unpack("3B", path.read_bytes()):
-        assert 8 <= depth <= 14 and side in (4, 8, 16, 40, 48)
+        assert 8 <= depth <= 14 and side in (4, 8, 16, 40, 48, 68, 72, 80, 100, 104, 112)
         if side < 32:
             counts[f"{side}x{side}/{MODES[mode]}"] += 1
-        else:
+        elif side < 64:
             counts[f"chroma8x{side-32}/{CHROMA_MODES[mode]}"] += 1
+        else:
+            group = {68:"add4",72:"add8",80:"filter_add8",100:"chroma_add8x8",
+                     104:"chroma_add8x16",112:"add16"}[side]
+            counts[f"{group}/{MODES[mode]}"] += 1
     if evidence:
         (evidence / stream.name).write_bytes(stream.read_bytes())
         (evidence / path.name).write_bytes(path.read_bytes())
@@ -150,6 +160,9 @@ def main():
                                       ("422", "yuv422p10le", 160 * 128 * 4)):
             streams.extend((path, fmt, 3, frame_bytes) for path in
                            sorted((HERE / "h264_pred_streams").glob(f"mbaff{tag}-*.h264")))
+        for name, fmt in FIXTURES:
+            n = WIDTH * HEIGHT * (3 if fmt == "yuv420p" else 4) // 2
+            streams.append((HERE / "h264_pred_streams" / (name + ".h264"), fmt, FRAMES, n))
         for stream, fmt, frames, frame_bytes in streams:
             result["streams"][stream.stem] = compare(tmp, stock, checked, traced, stream, fmt,
                                                      frames, frame_bytes, args.evidence)
@@ -160,6 +173,9 @@ def main():
             expected.update(f"4x4/{m}" for m in MODES if m != "plane")
             if args.extended:
                 expected.update(f"8x8/{m}" for m in MODES if m != "plane")
+        expected.update(f"{key}/{mode}" for key in
+                        ("add4","add8","filter_add8","add16","chroma_add8x8","chroma_add8x16")
+                        for mode in MODES[:2])
         assert expected <= counts, expected - counts
         data = json.dumps(result, indent=2) + "\n"
         if args.json:

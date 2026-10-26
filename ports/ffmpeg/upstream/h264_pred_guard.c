@@ -200,6 +200,132 @@ static int filter_refusals(void)
     return 7;
 }
 
+/* Keep reference signed additions representable while exercising both signs
+ * and many wraps at pixel width. FFmpeg stores high-depth coefficients in i32. */
+static void add_coefficients(uint8_t *b, int len, int depth)
+{
+    if (depth == 8) {
+        for (int i=0; i<len; ++i) b[i]=(uint8_t)rnd();
+    } else {
+        for (int i=0; i<len; i+=4) {
+            int32_t v=(int32_t)(rnd() & 0x3fffffffU) - INT32_C(0x20000000);
+            memcpy(b+i,&v,sizeof(v));
+        }
+    }
+}
+
+static void test_add(H264PredContext *stock, H264PredContext *vive, int depth, int dim,
+                     int mode, int stride, int filtered, int tl, int tr)
+{
+    int u=1+(depth>8), w=dim*u, lo=0, hi=w;
+    for(int y=0;y<dim;++y) {
+        lo=FFMIN(lo,y*stride-(mode==1?u:0));
+        hi=FFMAX(hi,y*stride+w);
+    }
+    if(!mode) {
+        lo=FFMIN(lo,-stride);
+        hi=FFMAX(hi,-stride+w+(filtered&&tr?u:0));
+    }
+    if(filtered && tl) {
+        lo=FFMIN(lo,-stride-u);
+        hi=FFMAX(hi,-stride);
+    }
+    int nb=dim*dim*2*u;
+    uint8_t *raw=malloc(hi-lo+64), *expect=raw-lo, *ours=malloc(hi-lo);
+    uint8_t *b0=malloc(nb), *b1=malloc(nb);
+    while((uintptr_t)expect&31) ++expect;
+    for(int i=lo;i<hi;++i) expect[i]=rnd();
+    add_coefficients(b0,nb,depth);
+    memcpy(ours,expect+lo,hi-lo); memcpy(b1,b0,nb);
+    int slot=mode?HOR_PRED:VERT_PRED;
+    if(filtered) {
+        stock->pred8x8l_filter_add[slot](expect,(int16_t *)b0,tl,tr,stride);
+        vive->pred8x8l_filter_add[slot](ours-lo,(int16_t *)b1,tl,tr,stride);
+    } else if(dim==4) {
+        stock->pred4x4_add[slot](expect,(int16_t *)b0,stride);
+        vive->pred4x4_add[slot](ours-lo,(int16_t *)b1,stride);
+    } else {
+        stock->pred8x8l_add[slot](expect,(int16_t *)b0,stride);
+        vive->pred8x8l_add[slot](ours-lo,(int16_t *)b1,stride);
+    }
+    if(memcmp(ours,expect+lo,hi-lo) || memcmp(b1,b0,nb)) {
+        fprintf(stderr,"lossless tile mismatch depth%d size%d mode%d stride%d filter%d tl%d tr%d\n",
+                depth,dim,mode,stride,filtered,tl,tr);
+        abort();
+    }
+    free(b1);free(b0);free(ours);free(raw);
+}
+
+static void test_add_group(H264PredContext *stock,H264PredContext *vive,int d,int count,int mode,int stride)
+{
+    int u=1+(d>8),off[16],lo=0,hi=0;
+    /* A 2x2 quartet followed by adjacent quadrants in H.264's block order. */
+    for(int i=0;i<16;++i) off[i]=0x7fffffff;
+    for(int i=0;i<count;++i) {
+        int x=(i&1)*4, y=((i>>1)&1)*4;
+        if(count==16) x+=((i>>2)&1)*8;
+        if(count==16) y+=(i>>3)*8;
+        if(count==8) y+=(i>>2)*8;
+        off[i+(count==8 && i>=4 ? 4:0)]=x*u+y*stride;
+        for(int yy=0;yy<4;yy++) {
+            lo=FFMIN(lo,(y+yy)*stride+x*u-(mode==1?u:0));
+            hi=FFMAX(hi,(y+yy)*stride+(x+4)*u);
+        }
+        if(!mode) {
+            lo=FFMIN(lo,(y-1)*stride+x*u);
+            hi=FFMAX(hi,(y-1)*stride+(x+4)*u);
+        }
+    }
+    int nb=count*16*2*u, entry=mode?HOR_PRED8x8:VERT_PRED8x8;
+    uint8_t *raw=malloc(hi-lo+64),*dst=raw-lo,*ours=malloc(hi-lo);
+    while((uintptr_t)dst&31) ++dst;
+    uint8_t *b0=malloc(nb), *b1=malloc(nb);
+    for(int i=lo;i<hi;++i) dst[i]=rnd();
+    add_coefficients(b0,nb,d);
+    memcpy(ours,dst+lo,hi-lo); memcpy(b1,b0,nb);
+    if(count==16) {
+        stock->pred16x16_add[entry](dst,off,(int16_t *)b0,stride);
+        vive->pred16x16_add[entry](ours-lo,off,(int16_t *)b1,stride);
+    } else {
+        stock->pred8x8_add[entry](dst,off,(int16_t *)b0,stride);
+        vive->pred8x8_add[entry](ours-lo,off,(int16_t *)b1,stride);
+    }
+    av_assert0(!memcmp(ours,dst+lo,hi-lo) && !memcmp(b1,b0,nb));
+    free(b1); free(b0); free(ours); free(raw);
+}
+
+static int add_refusals(void)
+{
+    uint8_t p[600],b[256],scratch[50],p0[600],b0[256],s0[50];
+    uint64_t out=2718;
+    int offsets[4]={0,4,64,68};
+    for(int i=0;i<600;i++) p[i]=rnd();
+    for(int i=0;i<256;i++) b[i]=rnd();
+    for(int i=0;i<50;i++) scratch[i]=rnd();
+    memcpy(p0,p,sizeof(p));memcpy(b0,b,sizeof(b));memcpy(s0,scratch,sizeof(scratch));
+#define CLEAN() av_assert0(out==2718 && !memcmp(p0,p,sizeof(p)) && !memcmp(b0,b,sizeof(b)) && !memcmp(s0,scratch,sizeof(scratch)))
+    av_assert0(!vive_h264_pred_add(p,600,b,127,scratch,50,96,16,8,8,0,1,1,1,&out));
+    CLEAN();
+    av_assert0(!vive_h264_pred_add(p,600,b,128,scratch,49,96,16,8,8,0,1,1,1,&out));
+    CLEAN();
+    av_assert0(!vive_h264_pred_add(p,600,p+1,128,scratch,50,96,16,8,8,0,0,0,0,&out));
+    CLEAN();
+    av_assert0(!vive_h264_pred_add(p,600,b,128,scratch,50,96,16,8,4,0,1,0,0,&out));
+    CLEAN();
+    av_assert0(!vive_h264_pred_add_group(p,600,b,127,(uint8_t *)offsets,sizeof(offsets),96,16,8,4,0,&out));
+    CLEAN();
+    offsets[3]=1000;
+    av_assert0(!vive_h264_pred_add_group(p,600,b,128,(uint8_t *)offsets,sizeof(offsets),96,16,8,4,0,&out));
+    CLEAN();
+    offsets[3]=-1000;
+    av_assert0(!vive_h264_pred_add_group(p,600,b,128,(uint8_t *)offsets,sizeof(offsets),96,16,8,4,1,&out));
+    CLEAN();
+    av_assert0(!vive_h264_pred_add_group(p,600,b,128,(uint8_t *)offsets,15,96,16,8,4,1,&out));
+    CLEAN();
+#undef CLEAN
+    return 8;
+}
+
 static int refusals(void)
 {
     uint8_t p[576], saved[576]; uint64_t out = UINT64_C(0xfeed);
@@ -287,5 +413,32 @@ int main(void)
                         }
         }
     }
-    printf("%d independent predictor comparisons and %d untouched refusals\n", comparisons, refusals()+filter_refusals());
+    for(int di=0;di<5;++di) {
+        int d=depths[di],u=1+(d>8);
+        H264PredContext c={0}, v={0};
+        ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,1);
+        vive_h264_pred_init(&v,d,1);
+        for(int mode=0;mode<2;mode++)
+            for(int st=-1;st<=1;st+=2)
+                for(int pitch=8;pitch<=32;pitch*=2)
+                    for(int rep=0;rep<8;rep++) {
+                        test_add(&c,&v,d,4,mode,st*pitch*u,0,0,0);
+                        test_add(&c,&v,d,8,mode,st*pitch*u,0,0,0);
+                        for(int f=0;f<4;++f)
+                            test_add(&c,&v,d,8,mode,st*pitch*u,1,f&1?0x8000:0,f&2?0x4000:0);
+                        comparisons+=6;
+                    }
+        for(int count=4;count<=16;count*=2) {
+            ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,count==8?2:1);
+            vive_h264_pred_init(&v,d,count==8?2:1);
+            for(int mode=0;mode<2;mode++)
+                for(int st=-1;st<=1;st+=2)
+                    for(int pitch=16;pitch<=64;pitch*=2)
+                        for(int rep=0;rep<8;rep++) {
+                            test_add_group(&c,&v,d,count,mode,st*pitch*u);
+                            ++comparisons;
+                        }
+        }
+    }
+    printf("%d independent predictor comparisons and %d untouched refusals\n", comparisons, refusals()+filter_refusals()+add_refusals());
 }

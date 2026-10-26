@@ -1,8 +1,30 @@
 # H.264 spatial intra prediction
 
-The opt-in decoder installs all 42 ordinary H.264 spatial prediction callbacks for 4×4, filtered 8×8 and 16×16 luma and both chroma geometries on little-endian hosts. The ten special lossless predictor-add callbacks and inter prediction still run in FFmpeg. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+The opt-in decoder installs all 52 H.264 intra prediction callbacks in FFmpeg 8.1.1 on little-endian hosts. It covers luma, chroma and lossless predictor-add callbacks. This experiment isolates intra prediction within an otherwise stock decoder. Inter prediction, deblocking, parsing, entropy decoding and frame scheduling remain FFmpeg code in the measured builds. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
 
-## Filtered 8×8 luma
+## Lossless prediction and residuals
+
+The final ten callbacks implement directional lossless reconstruction at 4×4 and 8×8, filtered 8×8, and groups of 4×4 blocks for 16×16 luma or 8×8/8×16 chroma. They accumulate each coefficient into the prior sample along a row or column and clear the consumed coefficient block. Arithmetic wraps at the native pixel storage width. Grouped blocks validate the signed offset table, plane and all coefficient storage before writing, then follow FFmpeg's block order. The 8×16 chroma table skips four offsets between upper and lower halves. [Ordinary source](../h264_pred.vive)
+
+On macOS arm64 and Linux x86-64, the unmodified stock, checked release and test-instrumented decoders matched on 20 streams, 384 frames and 24,456,192 decoded bytes. The two host reports agreed on all 126,047 checked predictor calls. All 65 supported size/mode combinations executed, including 8,631 lossless calls. Two independently regenerable eight-frame streams checked against original synthetic pixels exercise both the historical unfiltered 8×8 treatment (x264 core 142) and current filtered treatment (core 164), along with both chroma geometries. [Per-stream results](h264_pred_lossless_results.json) · [Fixtures and source provenance](../h264_pred_streams/README.md)
+
+Core `9791ff06a823d48a2da45a1c500b3bc279f325f6` emitted the six C units used on both hosts. The Mac build used that compiler tree's `values.h` (8,447 bytes) and `allocation.h` (442 bytes). The original Linux build used its separately staged copies of `values.h` (8,117 bytes) and `allocation.h` (531 bytes), which match Git `bd01da5f38a3a80228766e9cd4baabfb79b5a61e` byte for byte. The Linux release and timed objects used Clang 18.1.3. The Linux guard and test-trace checked objects used GCC 13.3.
+
+The direct guard completed 37,440 calls against FFmpeg's portable reference function pointers and 30 failure cases. It checked both the plane and the cleared coefficient arrays, unsigned sample-width wrapping, negative strides, all legal depths, and group failure on a final out-of-range offset with both buffers and the result untouched. The guard instrumented both the emitted C and FFmpeg's corresponding portable reference code with ASan/UBSan. High-depth trial coefficients stayed within the signed range of the reference addition while exercising both signs and pixel-width wrapping. Real decoder tests ran the ordinary optimized builds. Bounded plane construction, the C compiler and FFmpeg callback allocation guarantees remain trusted.
+
+Using the same CPU and balanced three-arm method as the previous checkpoint, the lossless inputs took 1.019–1.064× stock decoder time. Adding the ten callbacks to the previous 42 took 1.024–1.047× as long on those inputs. The 12 rounds used the original pinned 8/10-bit reconstruction streams plus the new legacy/current lossless streams. Stock, previous 42 and new 52 were each timed in the same round. Of 252 intervals, 144 were shorter than 100 ms. The functional traces attribute all 8,631 lossless calls to those four lossless inputs. The three ordinary controls made no calls to the added predictors. The 8,631 new traced callbacks exercised 8- and 10-bit pictures. A group event counts one public group call, which can reconstruct several internal tiles. The traces come from separate functional runs. [Raw observations, interquartile ranges and per-arm throughput](h264_pred_lossless_f89.json)
+
+| Stream | All 52 / stock | All 52 / previous 42 |
+| --- | ---: | ---: |
+| Baseline 8-bit | 1.102 | 0.988 |
+| High 8-bit | 1.109 | 0.997 |
+| High 10 | 1.047 | 0.998 |
+| 4:2:0, 8-bit lossless | 1.034 | 1.045 |
+| 4:4:4, 10-bit lossless | 1.019 | 1.024 |
+| Legacy x264 142, 4:2:0 lossless | 1.064 | 1.047 |
+| Current x264 164, 4:2:2 lossless | 1.043 | 1.037 |
+
+## Earlier forty-two-entry filtered 8×8 luma registration
 
 The twelve high-profile luma predictors use a filtered top/left boundary. The adapter supplies the native plane, the actual neighbor availability flags, and 50 bytes of disjoint stack workspace. Checked code captures the filtered neighboring samples before writing the destination and applies each directional interpolation. Top-right samples replicate the last top sample when unavailable. Bounds checks admit only the neighbors used by the selected mode, and return failure before storing into an inadmissible picture. [Checked predictor and interpolation](../h264_pred.vive)
 
