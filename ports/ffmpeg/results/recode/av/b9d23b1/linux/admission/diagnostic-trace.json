@@ -1,0 +1,36 @@
+{
+  "candidate_revision": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+  "candidate": "$HOOKS",
+  "stock": "$STOCK",
+  "helper": "$FIXTURE_HELPER",
+  "started_utc": "2026-10-26T18:15:07.103907+00:00",
+  "retained_stock_gate": "$STOCK_REPORT",
+  "workloads": {
+    "short": {
+      "passed": true,
+      "pictures": 9,
+      "pcm_samples": 18000,
+      "input_audio_index": 1,
+      "candidate_output_bytes": 50355,
+      "premux_checked": true
+    },
+    "medium": {
+      "passed": true,
+      "pictures": 96,
+      "pcm_samples": 144017,
+      "input_audio_index": 0,
+      "candidate_output_bytes": 4859478,
+      "premux_checked": true
+    },
+    "large": {
+      "passed": true,
+      "pictures": 72,
+      "pcm_samples": 159991,
+      "input_audio_index": 1,
+      "candidate_output_bytes": 13257227,
+      "premux_checked": true
+    }
+  },
+  "finished_utc": "2026-10-26T18:15:14.160800+00:00",
+  "passed": true
+}

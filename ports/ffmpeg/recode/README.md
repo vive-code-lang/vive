@@ -57,3 +57,7 @@ Add `-vf hflip` after `-i INPUT` in the two-worker command to flip the progressi
 The filtered checker compares the public FFmpeg command with a second encoder fed independently reversed Y/U/V rows. It checks the complete packet payload, display and pre-mux clocks, and decoded output for natural and capped streams. The native frame test holds actual decoder references across a forced picture allocation refusal, continues decoding on the same decoder, and checks an odd-sized frame with negative stride. [Filtered media replay](hflip_check.py) · [Retained decoder frames](hflip_frame_check.c)
 
 At 320×192 and 640×360 the complete filtered command took 1.038× and 1.041× stock time on the M5, and 0.949× and 0.990× on the two-core Xeon. The timings include process startup and all codec and container work. [Both-host measurements, ownership probes and source costs](../results/recode/hflip/)
+
+### A video stream and an audio stream
+
+With `--parallel-recode`, `-map 0:v:0 -map 0:a:0 -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 -c:a copy` re-encodes the video and copies the first mono 48 kHz PCM16 track to the same Matroska output. Each stream runs to its own EOF. The supplied cases cover audio ending first, video ending first, and a delayed audio track. [Complete command and accepted profile](av/README.md) · [Two-stream results](../results/recode/av/)

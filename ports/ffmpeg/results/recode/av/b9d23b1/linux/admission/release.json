@@ -1,0 +1,88 @@
+{
+  "application": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+  "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "source_tree": "git archive of ports/ffmpeg core/std core/runtime from exact application revision",
+  "profiles": {
+    "public": {
+      "build": {
+        "count": 92,
+        "exit": {
+          "0": 92
+        }
+      },
+      "media": {
+        "count": 56,
+        "exit": {
+          "0": 54,
+          "1": 2
+        }
+      }
+    },
+    "diagnostic": {
+      "build": {
+        "count": 92,
+        "exit": {
+          "0": 92
+        }
+      },
+      "media": {
+        "count": 56,
+        "exit": {
+          "0": 54,
+          "1": 2
+        }
+      },
+      "traces": {
+        "count": 12,
+        "exit": {
+          "0": 6,
+          "1": 6
+        }
+      }
+    },
+    "public-sanitized": {
+      "build": {
+        "count": 92,
+        "exit": {
+          "0": 92
+        }
+      },
+      "media": {
+        "count": 56,
+        "exit": {
+          "0": 54,
+          "1": 2
+        }
+      }
+    },
+    "diagnostic-sanitized": {
+      "build": {
+        "count": 92,
+        "exit": {
+          "0": 92
+        }
+      },
+      "media": {
+        "count": 56,
+        "exit": {
+          "0": 54,
+          "1": 2
+        }
+      },
+      "traces": {
+        "count": 12,
+        "exit": {
+          "0": 6,
+          "1": 6
+        }
+      }
+    }
+  },
+  "stock": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "toolchain": "Ubuntu clang 18.1.3; client instrumentation only",
+  "regressions": {
+    "video": 12,
+    "hflip": 12,
+    "profiles": 4
+  }
+}
