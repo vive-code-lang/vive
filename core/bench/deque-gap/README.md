@@ -14,7 +14,7 @@ The suite checks 40,356 sparse histories, 4,080 wrapped-deque histories and 48 l
 
 ## Native workloads
 
-[Release timings and allocation counts](RESULTS.md)
+[Original growth timings and allocation counts](RESULTS.md) · [Checked library and previous opcode](CHECKED-GROWTH.md)
 
 The wrapped clients reserve `n` entries, fill them, rotate by zero, one quarter, one half or three quarters of the length, then push one more element and drain from alternating ends. One client stores words directly. The other allocates a separate two-word owner per element. Rust uses `VecDeque` with the same initial capacity. C++ uses `std::deque`, which has no reserve operation. All three run the same element operations.
 
