@@ -2,7 +2,7 @@
 
 `vector_select_nth<T:key>` places the element of the requested rank at its index. All entries to its left compare less than or equal to it; all entries to its right compare greater than or equal to it. An out-of-range index refuses before the first move. `vector_sort_unstable<T:key>` orders the entire vector. Both operations borrow live elements for comparison and move them using checked swaps. Neither allocates scratch storage. Equal keys may change their relative order. [Library source](../../std/order_statistics.vive)
 
-The algorithms share insertion sorting for short ranges and a three-way partition around a pivot that remains in a fixed slot. Selection budgets the total number of elements scanned by sampled partitions. When that budget is exhausted, medians of groups of five supply a deterministic pivot, giving O(n) worst-case comparison work. Unstable sorting samples up to twice the initial logarithmic depth, recurses on the shorter partition, and uses heapsort if the depth budget runs out. This bounds comparisons by O(n log n) and call-stack depth by O(log n). Structural comparison also depends on the size of the keys.
+The algorithms share insertion sorting for short ranges and a three-way partition around a pivot that remains in a fixed slot. Selection gives sampled partitions a total budget of eight times the initial length, saturated to the largest word. When that budget is exhausted, medians of groups of five supply a deterministic pivot, giving O(n) worst-case comparison work. Unstable sorting scans for one monotone run before partitioning. An increasing or all-equal run is already sorted, and a decreasing run is reversed in place. On mixed input it samples up to twice the initial logarithmic depth, recurses on the shorter partition, and uses heapsort if the depth budget runs out. This bounds comparisons by O(n log n) and call-stack depth by O(log n). Structural comparison also depends on the size of the keys.
 
 Run from `core/` after building its tools, with Lake on PATH.
 
@@ -23,3 +23,5 @@ CC=clang CXX=clang++ RUSTC=rustc python3 bench/order-statistics/measure.py \
 ```
 
 Timing includes construction, ordering or median selection, observation and destruction. At each of 4,096 and 65,536 entries, 24 blocks use all six arm orders four times. Each sample contains four complete lifecycles. The untimed audits count all allocations and frees separately.
+
+[Matched release timings](RESULTS.md)
