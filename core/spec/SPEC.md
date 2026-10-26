@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.1 / contract 1.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `53a13955a1a7b807971545ec61e10f88496dbc81`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -21,7 +21,7 @@ The reference separates source syntax, validation, execution, libraries and impl
 | Profile | Entry | Values and current boundary |
 | --- | --- | --- |
 | System and linked resources | `vive check`, `LowLevel.compileDocument`, `LowLevel.compileSource` | Vacant/word/owner slots plus imported channel/publication/transaction capabilities; ordinary interpreter and C emitter |
-| Typed storage | A root or dependency importing `storage`; `Vive.Values` | Nominal records, aliases, generic procedures, owned word arrays, initialized-prefix buffers and sparse slots; separate checker/interpreter/C emitter |
+| Typed storage | A root or dependency importing `storage`; `Vive.Values` | Nominal records/resources, generics, owned arrays, buffers/slots, scoped word/byte views and typed read references; separate checker/interpreter/C emitter |
 | Read-only Rust host | `nativeRust export FILE PROCEDURE`; `Vive.RustHost.compile` | Call-scoped record, slice and string views, words/booleans, scalar-only results; custom rules and safe Rust rendering |
 | Scoped traversal | `Vive.ScopedTraversal` Plan API | Admitted chunk/index/loan traversal and a Rust adapter; not produced by the ordinary source parser |
 | Additional formal studies | Named Lean APIs/models | Retained references, sockets, reactor/device states, queue pools and other models; availability is per API, not implied ordinary source syntax |
@@ -166,6 +166,14 @@ Every allocation identity in the modeled history has one live holder or a releas
 
 In a view program, `read start length` grants shared read access and `write start length` grants exclusive access relative to the given region. Concurrent overlapping writers or read/write conflicts are rejected by the admitted partition. Distinct addresses or handles do not establish distinct backing. Structurally admissible literal regions can still fail against a shorter actual buffer.
 
+The separate typed-storage profile supplies read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`; the range must fit the source. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
+
+`bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len` and checked `bytes.load`; only `mutbytes` supports `bytes.store`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. An actual may fill several parameters only when every receiving parameter is `bytes`; any writable occurrence requires the actual to occur just once, regardless of argument order. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+
+`ref<T>` grants immutable access to one live typed value; `T` must itself be an admitted stored type. `ref.local view value` borrows a slot; `buffer.borrow view buffer index else missing` and `slots.borrow view cells index else missing` borrow initialized/occupied residents. Failure leaves the new reference vacant and the source unchanged. `ref.field child parent field` projects a declared field while preserving module privacy. `ref.word` copies a referenced word; `ref.len` and checked `ref.load` read a referenced owned word sequence.
+
+Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Borrowed parameters remain live on both returns and cannot be rebound or dropped; newly created local references must be closed before returning. References cannot be stored, used as generic type arguments, exported as new results or retained asynchronously. The `BorrowPath.protects_root` lemma covers the modeled per-frame loan test, not complete checker/native or pointer-lifetime refinement.
+
 ## Validity and references
 
 <a id="vc-006"></a>
@@ -180,7 +188,7 @@ These are named model/API guarantees. Ordinary `word` is not automatically a che
 <a id="vc-007"></a>
 ### VC-007 - Values compose their duties
 
-An exact `import storage` in a root file or linked dependency selects the typed-storage route. Its grammar/checker is separate. It supports public/private nominal records, transparent type aliases, multiple generic parameters, generic procedure calls, initialized-prefix `buffer<T>` and sparse `slots<T>`. Raw borrowed element references, custom destructors and mixing this route with the common concurrent-resource program remain unsupported.
+An exact `import storage` in a root file or linked dependency selects the typed-storage route. Its grammar/checker is separate. It supports public/private nominal records, opaque resources, transparent type aliases, generics, initialized-prefix `buffer<T>`, sparse `slots<T>` and the scoped views/references in VC-005. Mutable or escaping references, custom destructors and mixing this route with the common concurrent-resource program remain unsupported.
 
 ```vive
 import storage
@@ -194,38 +202,53 @@ proc forward<T> in item:T output?:T ok output err -
 end
 ```
 
-Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types; `=` retains the live inputs. `locals name:Type ...` precedes instructions/labels and declares vacant locals. Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits the admitted key operations. Calls spell explicit type arguments and physical arguments: `call vector_push<Reading> vec item -> yes no`.
+Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals. Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits the admitted key operations. Calls spell explicit type arguments and physical arguments: `call vector_push<Reading> vec item -> yes no`.
+
+Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64`. Hexadecimal literals require at least one digit and do not permit underscores. This does not extend the separate ordinary System operand or exit grammar.
 
 ```ebnf
-storage-type = "word" | "owner" | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
-             | "buffer<", storage-type, ">" | "slots<", storage-type, ">" ;
+storage-type = "word" | "owner" | "span" | "bytes" | "mutbytes"
+             | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
+             | "buffer<", storage-type, ">" | "slots<", storage-type, ">"
+             | "ref<", storage-type, ">" ;
 typed-slot = NAME, [ "?" ], ":", storage-type ;
 storage-record = [ "private" ], "record", GENERIC-NAME, { typed-slot }, NL ;
+storage-resource = "resource", GENERIC-NAME, { typed-slot }, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-proc = [ "private" ], "proc", GENERIC-NAME, "in", TYPED-SLOTS,
                "ok", LIVE-NAMES, "err", LIVE-NAMES, NL,
-               { "locals", TYPED-SLOTS, NL }, { STORAGE-LINE }, "end", NL ;
+               { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-directive = "locals", TYPED-SLOTS, NL
+                  | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=`. Type/application arity, bound satisfaction, imports, nominal privacy and uniqueness are checked. Recursive declaration dependencies, including cycles through storage, and expanding generic instantiations are rejected.
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Recursive declaration dependencies, including cycles through storage, and expanding generic instantiations are rejected. The parser accepts bare `resource`, not `private resource`; its representation is automatically private to the defining module.
 
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
-| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shr`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges |
+| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges |
+| Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
-| Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take` |
-| Sparse owned slots | `slots.init`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move` |
-| Keys | `value.hash dst key`, `value.eq a b`; key-bound content semantics, never descriptor/address identity |
+| Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.release_empty` |
+| Sparse owned slots | `slots.init`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.release_empty` |
+| Scoped access | `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.store`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
+| Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
 | Calls/control | `call f<T> args...`, `jump`, `return ok/err`, explicit `fault`; no ordinary fork/resource capability syntax in this route |
 
-Each fallible typed operation requires explicit success/failure successors. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `drop` disposes fields in reverse declaration order and initialized elements from the end. Explicit `fault` destroys live owned values in active frames and stops; a scalar native export returns false without writing its output. This route's fault-unwind policy is not a universal promise for all native/foreign traps.
+Each fallible typed operation requires explicit success/failure successors. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
-Words, owned word arrays by contents, and records recursively composed of admitted key types satisfy the built-in key contract. Buffers/sparse storage do not. Equality and hashing observe contents, with records in declaration order. The current deterministic hash is not a keyed hostile-input hashing guarantee and offers no user-defined equality hook.
+`drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.
 
-`value.hash` and `value.eq` derive ordinary Vive procedures before interpretation/native emission. Record traversal is derived over the resolved concrete layout; word/owner algorithms, seed and finalizer come from `std/structural_keys.vive`. The derived bodies pass the ordinary typed checker and restore original owned fields on both equality outcomes. The interpreter charges their actual instructions, including array traversal. Lake tracks the embedded library text so a source-only algorithm edit invalidates the dependent compiler modules. This does not establish a derivation-pass or native correctness theorem.
+Words, owned word arrays by contents, and ordinary records recursively composed of admitted key types satisfy the built-in key contract. Resources, borrowed views/references and buffers/sparse storage do not. `value.cmp` returns 0, 1 or 2 for less, equal or greater: unsigned words, lexicographic owned word sequences and records in declaration order. Equality, hashing and ordering observe contents even for key-admitted private ordinary records. Privacy controls representation access, not confidentiality against these key operations. The deterministic hash is not a keyed hostile-input hashing guarantee; there is no user-defined equality/comparator hook.
+
+Key operations derive ordinary checked Vive procedures before interpretation/native emission. Record traversal uses the resolved concrete layout; word/owner algorithms, seed and finalizer come from `std/structural_keys.vive`. Normal returns restore owned fields, including both equality outcomes; an explicit fault follows disposal instead. `ref.cmp` compares referenced keys without moving them, and its derived expansion must be non-faulting. A library can project and compare the key of an entry with an unsettled payload without making that payload a key or disposable. The interpreter charges the derived instructions, including traversal. Lake tracks the embedded library text. None of this is a derivation-pass or native correctness theorem.
 
 The source libraries provide `Vector<T>`, `Deque<T>`, `HashMap<K,V>` and `HashSet<K>`. A map/deque open operation moves an item out while a private ticket owns the temporarily inaccessible container state. Close restores it without a raw borrowed reference. Failed growth preserves custody. The [vector](../std/owned-vector.md) and [collection](../std/owned-collections.md) APIs define their concrete signatures and outcome policies. The owned-storage/slots Lean models prove ownership properties separately; checker/native refinement is not proved by those models.
+
+The library also provides word-span search, checked vector reversal/rotation, a full-key maximum heap and `vector_stable_sort_by_key<K:key,V>` over `KeyValue<K,V>`. Stable sorting compares only `K`, preserves the input order of equal keys and moves complete entries without requiring a key or disposer for `V`. Empty, singleton and already sorted vectors allocate no scratch. Otherwise both scratch allocations precede payload rearrangement; refusal of either preserves original order and ownership. A private index permutation is applied with checked resident swaps. This is not recovery from arbitrary corrupted internal state.
+
+The heap stores residents in a dense buffer and ends read loans before swaps or backing growth. Failed growth retains the heap and incoming item; equal-key extraction order is unspecified. Its full-key and fault/disposal requirements remain, so it does not admit arbitrary nondisposable payloads merely because stable sorting does. These APIs retain separate source, runtime and performance evidence.
 
 ## Scoped work and observations
 
@@ -275,6 +298,8 @@ The socket model distinguishes descriptor ownership, duplex streams, write-half 
 
 **Known source gap:** ordinary named-frame state labels expand to their live physical fields. Two protocol phases with identical live fields are not thereby distinct checked states. The [published obligation study](../design/protocol-obligations/README.md) demonstrates a client accepted after discarding a pending phase or calling a ready-only finalizer without the required transition. Allocation receipts alone do not establish protocol completion. Built-in transaction phases are real checked context facts and are not subject to that particular erasure. Separate Lean custody/two-instance experiments model stronger obligations for statically identified instances, but their generic source/frontend/native integration remains pending.
 
+A specific ordinary library can prevent the demonstrated bypass by requiring an opaque sealed receipt issued by its checked transition. That repair does not turn all same-shaped frame phases into distinct Core states. Keep the historical source gap separate from the repaired library's public contract.
+
 ## Visibility and named frames
 
 <a id="vc-012"></a>
@@ -285,6 +310,8 @@ Named frames are elaboration-time storage descriptions. `frame Name fields...` d
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.
 
 `LowLevel.compileSource` accepts resolved named procedures with physical contexts but no source frame-visibility metadata. A Surface direct-IR connector must enforce its own nominal/private boundary before using it. A public API fingerprint from the separate numeric control does not constitute an implemented Core incremental module system.
+
+Typed private records and resources use their own defining-module boundary. Foreign callers cannot directly pack, unpack or project their hidden representation. An ordinary private record admitted as a key still exposes derived content operations under VC-007; resources are excluded from that key contract.
 
 ## Rust-host leaves and callable exports
 
@@ -307,7 +334,11 @@ The emitter checks the exact host entry, declared types and equal success/failur
 
 Generated safe Rust exposes a `Host` trait and a call-lifetime evaluator. It requires a 64-bit target. Host accessors must implement their declared projections and lifetimes. Rust checking and integration evidence validate specific uses; a separate preservation proof for these host operations remains open. The ordinary System owned-buffer correspondence theorem does not apply to this different rule table.
 
-`nativeC export FILE PROCEDURE C_SYMBOL` is another boundary. Ordinary System exports undergo `BufferExport.check` and may include owned buffer copying. Typed-storage exports have their own admission and scalar entry restrictions. They are not interchangeable zero-copy ABIs. A native export is not a closed executable `main`.
+`nativeC export FILE PROCEDURE C_SYMBOL` is another boundary. Ordinary System exports undergo `BufferExport.check` and may copy owned buffers. Typed exports require a public nongeneric entry with word arguments, zero or more live byte-view arguments, and exactly one vacant word result made live on success. Word spans, typed references, owned storage and borrowed results do not cross this entry. It is not a closed executable `main`.
+
+Each byte view crosses as a pointer and byte length. Read-only views may overlap each other; a nonempty writable view must be disjoint from every other active view. Every view must also be disjoint from the eight-byte scalar result. For signatures containing byte views, entry admission rejects null nonempty ranges, address wrap, invalid result ranges and forbidden overlap before executing the body. Empty views need no backing storage. The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment.
+
+Entry refusal leaves supplied buffers and the result unchanged. Admitted stores take effect in program order; a later refusal or explicit fault may leave earlier writes visible. `bytes.store` refuses an out-of-range index or a value above 255. The scalar result is published only on successful return. Scalar-only exports retain their existing host obligations and do not acquire the byte-signature entry checks by analogy. These views remain synchronous and never escape to asynchronous work.
 
 ## Scoped traversal API
 
@@ -342,6 +373,12 @@ For accepted common programs, represented entry states, a valid initial world an
 
 The native C path can simplify constants, promote scalar frames and use admitted reachability, bounds, owner-access, descriptor, forwarding and saved-word analyses. Native lowering/export admission must agree on the final reachable graph. Any removed check or native assumption must concern the exact justified subject and be invalidated by interfering changes.
 
+Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. Optional optimizations do not change those outcomes.
+
+The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
+
+A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
+
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
 
 The language does not promise a particular optimization, instruction count or benchmark ratio. A missing optional analysis retains the operation/check. `cold` changes placement advice without changing type checking or interpretation. Theorems for an analysis/model do not automatically prove its C rendering, compiler flags, runtime adapter or hardware implementation.
@@ -373,7 +410,7 @@ The common reference JSON reports status and physical rows, with optional import
 
 Common context inference and typed generic checking must terminate or report an implementation limit. Arbitrary program safety and eventual resource release are not decidable by one complete effective checker. Required evidence can be supplied by admitted library laws and supported dynamic checks; unsupported programs may be rejected conservatively.
 
-Parallel deterministic compiler checking is a Surface/compiler design objective, not an implemented scale claim for these entrypoints. Runtime parallelism has separate behavior. A future connector must record source, Core/toolchain versions, target, flags, selected profile and public interface/contract hashes.
+Parallel deterministic compiler checking is a Surface/compiler design objective, not an implemented scale claim for these entrypoints. Runtime parallelism has separate behavior. A future connector must record source and reviewed Git revisions, Core/toolchain versions, target, flags and selected profile.
 
 ## Editions and cross-layer compatibility
 
@@ -382,7 +419,7 @@ Parallel deterministic compiler checking is a Surface/compiler design objective,
 
 The paired specs and shared manifest describe one reviewed contract revision. Any change to observable semantics, input/output contexts, capabilities, private visibility, host transport or supported admission paths requires a paired review and conformance update. Pure placement/performance changes may preserve the contract but must not inherit unrelated new proof claims.
 
-A version match checks editorial alignment, not compiler refinement. Source-lock checks detect unreviewed interface drift. Executable fixtures detect named regressions; they do not prove an unimplemented Surface connector. The maintenance guide requires source/spec updates in the same logical change and identifies which checks to run.
+A version match checks editorial alignment, not compiler refinement. The source-review record names inspected paths at a Git revision; it does not compute custom source hashes or certify uncommitted edits. Review the Git changes when updating it. Executable fixtures detect named regressions; they do not prove an unimplemented Surface connector. The maintenance guide requires source/spec updates in the same logical change and identifies which checks to run.
 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
@@ -391,22 +428,22 @@ A version match checks editorial alignment, not compiler refinement. Source-lock
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
-| [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions and scoped views; wider loans are named APIs | pending |
+| [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage is separate from concurrent System programs | pending |
+| [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs | pending |
 | [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
-| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | source private frames/names; raw IR has no source visibility | pending |
-| [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | public read-only Rust-host export; separate C export admission | pending |
+| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
+| [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export and separate typed C word/byte-view admission | pending |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | ordinary native analyses implemented; backend boundaries retained | pending |
+| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses and bounded pure-word tabulation; backend trust boundaries retained | pending |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
-| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | current inference/generic checks; production parallel checking pending | pending |
-| [VC-020](../../surface/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, source lock and versioned conformance records | pending |
+| [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |
+| [VC-020](../../surface/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, reviewed Git source inventory and executable conformance records | pending |
 <!-- compatibility:end -->
 
 ## Running the reference tools
@@ -435,48 +472,62 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
-The following source inventory is generated from the reviewed lock. Hashes detect drift; links identify the implementation associated with this edition. They are not a substitute for behavioral conformance.
+The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
 
 <!-- sources:start -->
-| Reviewed interface source | SHA-256 |
-| --- | --- |
-| [core/lean-toolchain](../lean-toolchain) | `55e97be96000b5e9e290c9e74482e5e317861499a5540353ce845471bded8cea` |
-| [core/lakefile.toml](../lakefile.toml) | `a354c28b0095ef0377da704c1f6cf2f3cc94d2fd5cbf8e7384ce3ada5581870e` |
-| [core/FrontendMain.lean](../FrontendMain.lean) | `dfdd7a8cb6a35d7024f4f3a1896298276298008aa3ec97d20a9eb9c1fe383ec7` |
-| [core/NativeMain.lean](../NativeMain.lean) | `1d756833ce73e4e52869c87a5114f98b6fc3d74107e9aa49d2377ed346ef23f1` |
-| [core/RustHostMain.lean](../RustHostMain.lean) | `918664c2d595a5afe06ba37c53583dca99e7b360872744fa6a0dcaf31a4989dd` |
-| [core/Vive/Frontend.lean](../Vive/Frontend.lean) | `784dd530a6cf3c886cf5ab9d0ff4d8a333db08c68a48675456e10dd7723d6cc4` |
-| [core/Vive/SourceSlots.lean](../Vive/SourceSlots.lean) | `ffe054c840b1ad10a37e1629649dc1af559037b7a0f7053840ce90e7e35eb51c` |
-| [core/Vive/SourceFiles.lean](../Vive/SourceFiles.lean) | `1ae81c54fec4f267db11c7654e6b68653f1be23c3df65548bdd38d8074ee5f02` |
-| [core/Vive/FrameSyntax.lean](../Vive/FrameSyntax.lean) | `11ccdaca99c3be6a1feec8896ccf3fa1998491b7920d694f5d29e8ac79213361` |
-| [core/Vive/FrameCalls.lean](../Vive/FrameCalls.lean) | `ee564c24a1526a9d1940ba4b539b2ae5ae7b7ecac3b0478e3551be3d97c72391` |
-| [core/Vive/SystemOps.lean](../Vive/SystemOps.lean) | `d8c611b1bb316239853225b6b38dc2de8b0b731bc10f694fe693f67f312a7f86` |
-| [core/Vive/Language.lean](../Vive/Language.lean) | `39dc9785936a8240a4094751d8f33aa93fe6c41d936510c49f76b6859287e631` |
-| [core/Vive/LowLevel.lean](../Vive/LowLevel.lean) | `5a19665d56a2fbe88a109b635123af129fe602051bc587eabaa8ec0ac5270490` |
-| [core/Vive/LowLevelRun.lean](../Vive/LowLevelRun.lean) | `3567836b6d6b9d41d780d4b099c5bdf8e32f943e4ffb2ba87f5cbe57f0a92d94` |
-| [core/Vive/BufferExport.lean](../Vive/BufferExport.lean) | `b34fe8e650ba174183b1217ba190cdf9a20cf60975bd1f9db4a4097425f9b7aa` |
-| [core/Vive/Std/Manifest.lean](../Vive/Std/Manifest.lean) | `823f0ae25ab023f1ec7dc9748f6a0e481d0eb90c5693035766768aeaaf94734d` |
-| [core/Vive/Std/Primitives.lean](../Vive/Std/Primitives.lean) | `0d726967405d0e772cdf0c0e7bafa07e03cf866ea9342b524389c606d1e28000` |
-| [core/Vive/RustHost.lean](../Vive/RustHost.lean) | `85f5d327d492d343c4fa9916968a50c34dec0abda21e6406017e415d249bc21c` |
-| [core/Vive/ScopedTraversal.lean](../Vive/ScopedTraversal.lean) | `814ed9f4cf19b6047e3ccd4c2487eb19e529297734ffc78bd334c41a335bed6c` |
-| [core/Vive/ScopedTraversalRust.lean](../Vive/ScopedTraversalRust.lean) | `f24ed6c9da3860e91519880e34f4b33fdeb39563fff2d62d4295c1aa4de8605a` |
-| [core/Vive/Values/IR.lean](../Vive/Values/IR.lean) | `e3aa1e47564647a0b75b560aaef51b1dbde06fee73d2222a2905a20c5625159a` |
-| [core/Vive/Values/Syntax.lean](../Vive/Values/Syntax.lean) | `ed1030796dedd317df969045aa8d7f4347fe39bb22f8683a5002284cfe7c0207` |
-| [core/Vive/Values/Aliases.lean](../Vive/Values/Aliases.lean) | `5efb1b67933939fce8c953b3b16651bb60e480680aff05b5e0e6b247b7331430` |
-| [core/Vive/Values/Check.lean](../Vive/Values/Check.lean) | `49edbf3019812245c4a27c8be712213ff0023765b772ebc2a7eda7bdffd3f4ef` |
-| [core/Vive/Values/Instantiation.lean](../Vive/Values/Instantiation.lean) | `7bdb3201abbfe15317b6d2ce3d21c96b29a177981dbcce6c89f6e07e2c759945` |
-| [core/Vive/Values/CLI.lean](../Vive/Values/CLI.lean) | `b3dec08560176aca889754c27ff6aea86aa588dc782d593e2833b62d24aca6e0` |
-| [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) | `13ad57905b68e357e945479a2a15fe219933b254df38fbebe6daf7de568bc2ae` |
-| [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) | `6ce9c2fa15d2023ed5307a527595be07f1a48ef1a4ebd2e6ec62eaa5784667d7` |
-| [core/std/owned-vector.md](../std/owned-vector.md) | `f05236343d7058577f519b0ffd452f881a9c99d7966fd1caab84960f4dc4dd15` |
-| [core/std/owned-collections.md](../std/owned-collections.md) | `4b32e82c87379bdbd1c785c78b838f38e16c8eea188067636de059796f584833` |
-| [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) | `de94da1875018da61cf7c7d441d73d483bace3abb12959078598665187e1f8fb` |
-| [core/Vive/Values/KeyProcedures.lean](../Vive/Values/KeyProcedures.lean) | `8991551e88e6e95e5e7e0699455ccdad49a946986bdb3293f733dc88081a6227` |
-| [core/std/structural_keys.vive](../std/structural_keys.vive) | `0b48cd172791fef8cce21b486c9b76e72120200b829387e47ed5558f40bc1be6` |
-| [core/runtime/allocation.h](../runtime/allocation.h) | `66c51b2457d976b24dbadc9f43c2390d06c3feb0fdd657b470468a534f07c0c8` |
-| [core/runtime/runtime.c](../runtime/runtime.c) | `b73c04ac0c7a08c4acfca15d2d165a0cbb425e1a8040347db74cbcd26ee0a488` |
-| [core/runtime/values.h](../runtime/values.h) | `64b6b0b9e73f3c81dca287ff3d45bc810520b731a8ebca2b0618728a886d9bc0` |
-| [core/design/protocol-obligations/README.md](../design/protocol-obligations/README.md) | `00512438fb19b5ed9b4c58493ed8e21f2e7bf6afe77029bc7b1a6634e6eff515` |
-| [core/design/protocol-obligations/Custody.lean](../design/protocol-obligations/Custody.lean) | `3bf05220f3cc7f9a2857e743ccefd0e79f294da87e54538c57bf0277052904a1` |
-| [core/design/protocol-obligations/Instances.lean](../design/protocol-obligations/Instances.lean) | `a7c04b8be71e6d11cfe490dcfce7ed39540e1657f07b1575ec752079cf4f7429` |
+| Reviewed interface source |
+| --- |
+| [core/lean-toolchain](../lean-toolchain) |
+| [core/lakefile.toml](../lakefile.toml) |
+| [core/FrontendMain.lean](../FrontendMain.lean) |
+| [core/NativeMain.lean](../NativeMain.lean) |
+| [core/RustHostMain.lean](../RustHostMain.lean) |
+| [core/Vive/Frontend.lean](../Vive/Frontend.lean) |
+| [core/Vive/SourceSlots.lean](../Vive/SourceSlots.lean) |
+| [core/Vive/SourceFiles.lean](../Vive/SourceFiles.lean) |
+| [core/Vive/FrameSyntax.lean](../Vive/FrameSyntax.lean) |
+| [core/Vive/FrameCalls.lean](../Vive/FrameCalls.lean) |
+| [core/Vive/SystemOps.lean](../Vive/SystemOps.lean) |
+| [core/Vive/Language.lean](../Vive/Language.lean) |
+| [core/Vive/LowLevel.lean](../Vive/LowLevel.lean) |
+| [core/Vive/LowLevelRun.lean](../Vive/LowLevelRun.lean) |
+| [core/Vive/BufferExport.lean](../Vive/BufferExport.lean) |
+| [core/Vive/Std/Manifest.lean](../Vive/Std/Manifest.lean) |
+| [core/Vive/Std/Primitives.lean](../Vive/Std/Primitives.lean) |
+| [core/Vive/RustHost.lean](../Vive/RustHost.lean) |
+| [core/Vive/ScopedTraversal.lean](../Vive/ScopedTraversal.lean) |
+| [core/Vive/ScopedTraversalRust.lean](../Vive/ScopedTraversalRust.lean) |
+| [core/Vive/Values/IR.lean](../Vive/Values/IR.lean) |
+| [core/Vive/Values/Syntax.lean](../Vive/Values/Syntax.lean) |
+| [core/Vive/Values/Aliases.lean](../Vive/Values/Aliases.lean) |
+| [core/Vive/Values/Check.lean](../Vive/Values/Check.lean) |
+| [core/Vive/Values/Instantiation.lean](../Vive/Values/Instantiation.lean) |
+| [core/Vive/Values/CLI.lean](../Vive/Values/CLI.lean) |
+| [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) |
+| [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
+| [core/Vive/Values/WindowFacts.lean](../Vive/Values/WindowFacts.lean) |
+| [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
+| [core/Vive/Values/WindowBounds.lean](../Vive/Values/WindowBounds.lean) |
+| [core/Vive/Values/WindowReference.lean](../Vive/Values/WindowReference.lean) |
+| [core/std/owned-vector.md](../std/owned-vector.md) |
+| [core/std/owned-collections.md](../std/owned-collections.md) |
+| [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) |
+| [core/Vive/Values/KeyProcedures.lean](../Vive/Values/KeyProcedures.lean) |
+| [core/std/structural_keys.vive](../std/structural_keys.vive) |
+| [core/runtime/allocation.h](../runtime/allocation.h) |
+| [core/runtime/runtime.c](../runtime/runtime.c) |
+| [core/runtime/values.h](../runtime/values.h) |
+| [core/design/protocol-obligations/README.md](../design/protocol-obligations/README.md) |
+| [core/design/protocol-obligations/Custody.lean](../design/protocol-obligations/Custody.lean) |
+| [core/design/protocol-obligations/Instances.lean](../design/protocol-obligations/Instances.lean) |
+| [core/Vive/Values/CLayout.lean](../Vive/Values/CLayout.lean) |
+| [core/Vive/Values/Disposal.lean](../Vive/Values/Disposal.lean) |
+| [core/Vive/Values/ByteRanges.lean](../Vive/Values/ByteRanges.lean) |
+| [core/Vive/Values/IndexedBuffer.lean](../Vive/Values/IndexedBuffer.lean) |
+| [core/Vive/Values/TableCheck.lean](../Vive/Values/TableCheck.lean) |
+| [core/Vive/Values/Loans.lean](../Vive/Values/Loans.lean) |
+| [core/std/stable_sort.vive](../std/stable_sort.vive) |
+| [core/std/binary_heap.vive](../std/binary_heap.vive) |
+| [core/std/search.vive](../std/search.vive) |
+| [core/std/rearrange.vive](../std/rearrange.vive) |
 <!-- sources:end -->

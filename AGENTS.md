@@ -39,7 +39,7 @@ The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with c
 
 Any semantic, grammar, custody, access, outcome, capability, visibility, ABI or admission change must review both specs and the shared `docs/spec/compatibility.json` contracts. Update both where affected; record why the companion remains compatible when only one side changes. Preserve stable VC/SF/RP IDs, feature guarantees and the SSH example. Never equate editorial parity with a working connector or a proof of native correctness.
 
-Run `.venv/bin/python scripts/specs.py --write`, then `--check` and the affected `--conformance` cases. Relevant Core interface changes require deliberate review before `--refresh-lock --reason ...`. Rebuild both HTML editions rather than editing them directly. Run `scripts/spec_browser_check.cjs` for reader changes and normal atlas checks for navigation. The CI spec gate rejects stale generated documents, unreviewed interface drift and missing compatibility mappings. Preserve independent correctness fixtures; do not weaken them to accept a new implementation.
+Run `.venv/bin/python scripts/specs.py --write`, then `--check` and the affected `--conformance` cases. Relevant Core interface changes require deliberate Git/source review before `--refresh-lock --reason ...`; the record stores the reviewed Git revision and paths without custom source hashes. Rebuild both HTML editions rather than editing them directly. Run `scripts/spec_browser_check.cjs` for reader changes and normal atlas checks for navigation. The CI spec gate rejects stale generated documents, inconsistent review metadata and missing compatibility mappings. Preserve independent correctness fixtures; do not weaken them to accept a new implementation.
 
 ## Development commands
 
@@ -87,7 +87,7 @@ Use the Claude `/makeover` workflow and relevant skills without runtime dependen
 
 ## Verification and reporting
 
-The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standard library only. Run `make proof` with Lean/Lake available; `scripts/check_lean.py` also recognizes the ignored local toolchain cache. The checker builds all proofs, audits 13 transitive axiom reports and hashes the source into `docs/vive/results/lean-core.json`. The checked footprint currently uses only `propext`; do not add proof holes, custom axioms or compiler-trusting decision shortcuts.
+The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standard library only. Run `make proof` with Lean/Lake available; `scripts/check_lean.py` also recognizes the ignored local toolchain cache. The checker builds all proofs, audits 13 transitive axiom reports and records the Git base revision and source paths in `docs/vive/results/lean-core.json`, without custom source hashes. This provenance does not certify uncommitted contents. The checked footprint currently uses only `propext`; do not add proof holes, custom axioms or compiler-trusting decision shortcuts.
 
 Read `docs/vive/19-lean-core.md` before merging incoming development. The formal two-stack core uniformly simulates every finite binary Turing machine and preserves halting/nontermination. This is NOT a Turing-completeness proof for the current fixed-width frontend, nor an end-to-end compiler/type/resource proof. The unbounded-list implementation and source/IR/backend bridges remain open. Lean is a proof-only development dependency. Keep the README concise; put proof details in the dedicated docs.
 

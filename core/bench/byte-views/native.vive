@@ -42,3 +42,14 @@ copy:
 fail:
   return err
 end
+
+# The two readers share one backing region. The caller may write again on return.
+proc reborrow in dst:mutbytes index:word out?:word ok = out err =
+  call read_pair dst dst index out else refused
+  bytes.store dst index 42 else discard
+  return ok
+discard:
+  drop out
+refused:
+  return err
+end

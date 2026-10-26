@@ -1,7 +1,7 @@
 import Vive.Values.CLayout
 import Vive.Values.CByteMap
 import Vive.Values.ByteRanges
-import Vive.Values.Run
+import Vive.Values.WindowReference
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -87,7 +87,8 @@ private def tableDeclaration (words : Array UInt64) (width : TableWidth) : Strin
   return "static const uint" ++ toString width.bits ++ "_t table[] = {\n" ++
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
-private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
+private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
+    (window : Option (Window.Plan e.proc)) : Result String := do
   let r := e.place
   let a := e.arg
   let success := fun stmt => stmt ++ " " ++ go yes
@@ -123,8 +124,11 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
       (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
   | .load dst i idx | .byteLoad dst i idx =>
     let src ← e.contents i
-    return guarded (a idx ++ " < " ++ src ++ ".len")
-      (r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];")
+    let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
+    let bounded : Bool := match op with
+      | .load .. => window.any (·.admits pc i idx)
+      | _ => false
+    return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteStore i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
@@ -190,8 +194,14 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args =>
+    let callee ← lookupProc p name
+    let actuals ← (args.zip callee.decl.args).mapM fun (i, formal) => do
+      let arg := r i
+      if (← e.typeAt i).reborrowsAs formal.ty then
+        return "&(vv_bytes){ " ++ arg ++ ".data, " ++ arg ++ ".len }"
+      return "&" ++ arg
     let target := procName e.names name
-    let invocation := target ++ "(" ++ String.intercalate ", " (args.map (fun i => "&" ++ r i)) ++ ")"
+    let invocation := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
     unless e.faulty.contains name do return cond invocation yes no
     return "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
@@ -217,12 +227,13 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let code ← e.proc.reachable
   let plans ← e.cleanups code
+  let window := Window.select e.proc
   let body ← code.mapM fun (ins,i) => do
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
-      | .step op yes no => emitOp e plans i op yes no
+      | .step op yes no => emitOp p e plans i op yes no window
     pure (label i ++ ": " ++ stmt)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)

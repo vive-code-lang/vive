@@ -38,6 +38,10 @@ def main : IO Unit := do
     !r.ok && r.fault.isSome && same buffers #[bytes [42, 8, 9]] && r.ownersReleased.isEmpty
   verify "read-only host value is not writable" <|
     match runHostObserved p "rejected" [.bytes dst] with | .error _ => true | .ok _ => false
+  let loans ← IO.ofExcept <| check (← readProgram "bench/byte-views/native.vive")
+  let (r, buffers) ← IO.ofExcept <| runHostObserved loans "reborrow" [.mutbytes src, .word 1]
+  verify "two readers of one writable argument followed by a write" <|
+    r.ok && r.word == some 256 && same buffers #[bytes [120, 42, 0]]
   for (a, n, want) in ([(1, 63, 0x8000000000000000), (3, 64, 3), (5, 65, 10),
                          (0x8000000000000000, 1, 0)] : List (UInt64 × UInt64 × UInt64)) do
     let (ok, result) ← IO.ofExcept <| runWords p "left_shift" [a, n]

@@ -1,6 +1,6 @@
 # Surface-to-Core interface
 
-Interface sources inspected at Core `53a1395`, including the ordinary admission baseline at `0938e25435db0ca7982573eacf480481ece80029`, host compiler introduced at `9e6f36f` and public export merged at `2a9bd21`, scoped traversal and typed owned-value follow-ups. This guide records interface source/record review. The paired spec conformance report separately records fresh selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+Interface sources inspected through Core `37b7edc`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 
@@ -67,7 +67,7 @@ The [retained actual-query integration](../core/bench/defradb-ordering/integrati
 
 `Vive.ScopedTraversal` admits mutable traversal plans; its model connects chunk splits and indexed single-cell write loans to the memory model. Completed traversals preserve original logical indices and exact visitation under stated conditions. The Rust adapter adds scoped execution, serial thresholds and spawn-refusal recovery, with separate host/panic/compiler boundaries. The ordinary `.vive` parser does not yet produce this traversal. Surface should map a high-level slice operation and callback contract into the admitted Plan rather than invent unchecked pointer splitting. See the [recovered traversal section](../docs/vive/20-vive-2-design.md#implemented-scoped-slice-traversal) and [K-means integration](../core/bench/defradb-slices/README.md).
 
-The new [owned-record vector slice](../core/std/owned-vector.md) uses typed storage, nominal records, moves and structural destruction. A failed push returns the original item; the model accounts for owned fields and the initialized prefix. Its current source/native checker path is a separate slice with multiple generic parameters, finite specialization and source-defined deques/maps/sets; borrowed element views, custom destructors and mixing it with concurrent resource programs remain outside that slice. Its model does not prove checker or C-renderer refinement. Preserve this evidence and its limits when planning compositional Surface values.
+The [owned-record vector slice](../core/std/owned-vector.md) uses separate typed storage with nominal records/resources, finite generic specialization, deques/maps/sets and scoped read references. A failed push returns the original item. Word spans and call-scoped byte views have distinct admission rules; the separate typed C export does not carry `ref<T>` values. Stable key sorting admits an independent nondisposable payload, while the full-key heap retains its own disposal requirements. Custom destructors, escaping/mutable references and common concurrent-resource mixing remain unsupported. These source/runtime results do not prove checker or C-renderer refinement. Preserve their limits when planning compositional Surface values.
 
 The [feature ledger](FEATURES.md) records these guarantees alongside session/network progress, task observations, cancellation/quiescence and other resource contracts. An interface extension must preserve the corresponding SF acceptance cases.
 
@@ -80,7 +80,7 @@ The [feature ledger](FEATURES.md) records these guarantees alongside session/net
 | Errors | Keep recoverable error results distinct from traps and malformed foreign representations |
 | Frame visibility | Resolve public interfaces and private storage correctly; direct raw IR cannot substitute for Surface visibility checking |
 | Host admission | Validate capabilities, entry widths and the exact exported/closed entry; retain the checked certificate relationship |
-| Reproducibility | Record compiler/toolchain/Core revisions, flags, source/interface hashes and generated Core artifacts |
+| Reproducibility | Record reviewed Git and compiler/toolchain/Core revisions, flags and generated Core artifacts |
 | Diagnostics | Map Core failures back to the originating Surface spans and semantic operations |
 
 ## Proof and target boundaries

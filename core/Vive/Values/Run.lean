@@ -33,7 +33,9 @@ def RunReport.returned (r : RunReport) : Result (Bool × Option UInt64) := do
   if let some message := r.fault then throw message
   return (r.ok, r.word)
 
-private inductive Value where
+namespace Reference
+
+inductive Value where
   | word (n : UInt64)
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
@@ -44,12 +46,12 @@ private inductive Value where
   | indexed (count : Nat) (cells : Array (Option Value))
   deriving Inhabited
 
-private abbrev Slots := Array (Option Value)
+abbrev Slots := Array (Option Value)
 
-private def liveAt (slots : Slots) (i : Nat) : Result Value :=
+def liveAt (slots : Slots) (i : Nat) : Result Value :=
   (slots[i]?.join).elim (.error s!"reference: vacant slot {i}") .ok
 
-private def readArg (slots : Slots) : Arg → Result UInt64
+def readArg (slots : Slots) : Arg → Result UInt64
   | .lit n => pure n
   | .reg i => do
     let .word n ← liveAt slots i | throw "reference: expected word"
@@ -59,7 +61,7 @@ private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) :
   let .buffer cap live ← liveAt slots i | throw "reference: expected buffer"
   return (cap, live)
 
-private def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
+def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   match ← liveAt slots i with
   | .owner _ cells => return cells.toSubarray
   | .span cells => return cells
@@ -70,12 +72,20 @@ private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option
   let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
   return (n, cells)
 
-private structure Memory where
+structure Memory where
   attempts : Nat := 0
   owners : Nat := 0
   released : Array Nat := #[]
   held : Nat := 0
   regions : Array ByteArray := #[]
+
+def readLength (slots : Slots) (mem : Memory) (i : Nat) : Result Nat := do
+  match ← liveAt slots i with
+  | .owner _ cells | .reference (.owner _ cells) => return cells.size
+  | .span cells => return cells.size
+  | .byteView region => return mem.regions[region]!.size
+  | .buffer _ cells => return cells.size
+  | _ => throw "reference: expected owned storage"
 
 private def readByteView (slots : Slots) (mem : Memory) (i : Nat) : Result (Nat × ByteArray) := do
   let .byteView region ← liveAt slots i | throw "reference: expected a byte view"
@@ -98,15 +108,7 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
   | .indexed _ cells =>
     cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
 
-private def runBin (f : Bin) (a b : UInt64) : UInt64 := match f with
-  | .add => a + b | .sub => a - b | .mul => a * b
-  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
-  | .order => if a < b then 0 else if a == b then 1 else 2
-
-private def runCmp (f : Cmp) (a b : UInt64) : Bool := match f with
-  | .eq => a == b | .lt => a < b | .le => a ≤ b
-
-private structure Effect where
+structure Effect where
   ok : Bool
   slots : Slots
   mem : Memory
@@ -118,23 +120,23 @@ private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst si
   let v := Value.owner mem.owners (← initial ())
   return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
 
-private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
   | .bin fn dst a b => do
-    let v := runBin fn (← readArg slots a) (← readArg slots b)
+    let v := fn.eval (← readArg slots a) (← readArg slots b)
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .divmod q r a b => do
     let n ← readArg slots a
     let d ← readArg slots b
     if d == 0 then return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
-  | .cmp fn a b => do return ⟨runCmp fn (← readArg slots a) (← readArg slots b), slots, mem⟩
+  | .cmp fn a b => do return ⟨fn.eval (← readArg slots a) (← readArg slots b), slots, mem⟩
   | .lookup index table => do
     let i := (← readArg slots (.reg index)).toNat
     let some value := table.words[i]? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! index (.some (.word value)), mem⟩
   | .select fn dst a b yes no => do
-    let arg := if runCmp fn (← readArg slots a) (← readArg slots b) then yes else no
+    let arg := if fn.eval (← readArg slots a) (← readArg slots b) then yes else no
     return ⟨true, slots.set! dst (.some (.word (← readArg slots arg))), mem⟩
   | .move src dst => do
     let v ← liveAt slots src
@@ -214,13 +216,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer n live)), mem⟩
   | .len dst buf => do
-    let size ← match ← liveAt slots buf with
-      | .owner _ cells => pure cells.size
-      | .reference (.owner _ cells) => pure cells.size
-      | .span cells => pure cells.size
-      | .byteView region => pure mem.regions[region]!.size
-      | .buffer _ cells => pure cells.size
-      | _ => throw "reference: expected owned storage"
+    let size ← readLength slots mem buf
     return ⟨true, slots.set! dst (.some (.word size.toUInt64)), mem⟩
   | .capacity dst buf => do
     let (cap, _) ← readBuffer slots buf
@@ -294,6 +290,10 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+end Reference
+
+open Reference
 
 private structure Frame where
   proc : CheckedProc

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.1 / contract 1.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `53a13955a1a7b807971545ec61e10f88496dbc81`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -190,6 +190,8 @@ A loan identifies its root, footprint, access mode and lifetime. Compatible read
 
 A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.
 
+The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; any writable parameter still requires exclusive use of that actual. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
+
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity
 
@@ -317,7 +319,7 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
-The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Ordinary `LowLevel.compileSource` does not admit those host values. General host mutation, retaining views, arbitrary calls and mixing the current profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
+The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core also has a separate typed C entry for words and call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Automatic Surface connectors remain unimplemented. Retaining views, arbitrary foreign calls and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
 
 ## Traversal and parallel work
 
@@ -405,22 +407,22 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions and scoped views; wider loans are named APIs | pending |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage is separate from concurrent System programs | pending |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | source private frames/names; raw IR has no source visibility | pending |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | public read-only Rust-host export; separate C export admission | pending |
+| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export and separate typed C word/byte-view admission | pending |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | ordinary native analyses implemented; backend boundaries retained | pending |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses and bounded pure-word tabulation; backend trust boundaries retained | pending |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
-| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | current inference/generic checks; production parallel checking pending | pending |
-| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, source lock and versioned conformance records | pending |
+| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |
+| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, reviewed Git source inventory and executable conformance records | pending |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix

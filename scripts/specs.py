@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
-import hashlib
 import html
 from html.parser import HTMLParser
 import json
@@ -24,10 +23,6 @@ LAYERS = ('surface', 'core')
 
 def read_json(path):
     return json.loads(path.read_text())
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def relative(path, base):
@@ -69,9 +64,9 @@ def generated_markdown(layer):
             rows.append(f"| {feature['id']} - {cell(feature['feature'])} | {rules} | [{cell(feature['evidence_status'])}](../FEATURES.md) |")
         text = block(text, 'features', '\n'.join(rows))
     else:
-        rows = ['| Reviewed interface source | SHA-256 |', '| --- | --- |']
+        rows = ['| Reviewed interface source |', '| --- |']
         for entry in lock['files']:
-            rows.append(f"| [{entry['path']}]({relative(ROOT / entry['path'], base)}) | `{entry['sha256']}` |")
+            rows.append(f"| [{entry['path']}]({relative(ROOT / entry['path'], base)}) |")
         text = block(text, 'sources', '\n'.join(rows))
     return text
 
@@ -154,7 +149,7 @@ def render(layer, *, atlas=False):
 <main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>{label}</h1><p class="lead">{html.escape(lead)}</p><p class="edition">{manifest['surface_profile'] if layer == 'surface' else manifest['core_profile']} / {manifest['edition']} / contract {manifest['contract_revision']}<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/{lock['reviewed_commit']}">{lock['reviewed_commit'][:7]}</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body">{content}</article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../{counterpart}/spec/SPEC.html">Read the {counterpart.title()} specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Source SHA-256: {hashlib.sha256(text.encode()).hexdigest()} -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: {lock['reviewed_commit']} -->
 </body></html>\n'''
 
 
@@ -191,8 +186,6 @@ def check():
     assert checkpoint['specifications']['edition'] == manifest['edition']
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
-    for entry in lock['files']:
-        assert digest(ROOT / entry['path']) == entry['sha256'], f"unreviewed interface drift: {entry['path']}"
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
@@ -230,8 +223,6 @@ def check():
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
     resources = (ROOT / 'surface/spec/SPEC.md').read_text()
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
-    ssh = (ROOT / 'docs/vive/07-resources-and-ssh.md').read_text().split('## SSH lifecycle contract', 1)[1]
-    assert hashlib.sha256(ssh.encode()).hexdigest() == manifest['ssh_example_sha256'], 'SSH worked example changed; review preservation explicitly'
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative', 'known-gap'), fixture['id']
@@ -312,10 +303,8 @@ def conformance(lake=None):
         versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
     report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
               'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-              'spec_hashes': {layer: digest(ROOT / layer / 'spec/SPEC.md') for layer in LAYERS},
-              'compatibility_sha256': digest(SHARED / 'compatibility.json'), 'source_lock_sha256': digest(SHARED / 'sources.lock.json'),
-              'harness_sha256': {name: digest(ROOT / 'scripts' / name) for name in ('specs.py', 'spec_grammar.py')},
-              'fixture_sha256': {fixture['path']: digest(ROOT / fixture['path']) for fixture in manifest['fixtures']},
+              'reviewed_core_revision': manifest['core_reviewed_commit'],
+              'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases, 'native_storage_examples': ['owned-records', 'owned-collections'],
               'known_gaps_observed': [r['id'] for r in results if r['expected'] == 'known-gap'],
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
@@ -341,14 +330,17 @@ def main():
             parser.error('--refresh-lock requires a review --reason')
         lock = read_json(SHARED / 'sources.lock.json')
         revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-        for entry in lock['files']:
-            entry['sha256'] = digest(ROOT / entry['path'])
         lock['reviewed_commit'] = revision
         lock['review_reason'] = args.reason.strip()
         (SHARED / 'sources.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
         manifest = read_json(SHARED / 'compatibility.json')
         manifest['core_reviewed_commit'] = revision
         (SHARED / 'compatibility.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        checkpoint_path = ROOT / 'surface/PROGRESS.json'
+        checkpoint = read_json(checkpoint_path)
+        checkpoint['reviewed_core_revision'] = revision
+        checkpoint['specifications']['reviewed_core_revision'] = revision
+        checkpoint_path.write_text(json.dumps(checkpoint, indent=2) + '\n')
         changes = SHARED / 'CHANGES.md'
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')

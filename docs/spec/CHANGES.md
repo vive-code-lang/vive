@@ -1,5 +1,17 @@
 # Specification changes
 
+## 0.1-draft.2 - contract revision 2
+
+The Core target now documents typed word and byte views, explicit resources and recursive disposal requirements, scoped read references, indexed moves, structural ordering, stable sorting by a key with an independent payload, and bounded pure-word native tabulation. Typed hexadecimal operands and additive exit lists remain separate from the ordinary System grammar. The byte-view C entry has explicit interval admission, partial-write and host-lifetime boundaries; typed references do not cross that ABI.
+
+Surface grammar and semantic contracts are unchanged. Its host-target description identifies the separate Core C route, while automatic Surface lowering remains unimplemented. All VC/SF/RP identifiers and the SSH worked example are retained. A sealed library receipt does not close the generic same-shape protocol gap. Native and library optimizations retain their own proof and measurement boundaries.
+
+Source review records now use Git revisions and reviewed file paths instead of custom source hashes. The spec and browser runners no longer hash source or assets. Generated-document parity, grammar/link checks and functional fixtures remain. Historical measurement reports retain their original provenance; no old run is represented as a new conformance run.
+
+The subsequent `86c2fde` review adds the implemented synchronous `mutbytes`-to-`bytes` call admission to VC-005. Repeated actuals require exclusively read-only formals; normal success or refusal restores the caller's original access without a backing copy. The existing shared-read/exclusive-edit contract, host ABI and Surface grammar are unchanged, so edition and contract revision remain the same. The independent replay covers eight Rust-owned buffer cases with Clang and GCC (16 native calls), including refusal, prior writes, result canaries and post-return access. The full conformance/browser reports retain their earlier `37b7edc` attribution; they are not new runs of this change.
+
+The `9dcc5f5` review documents the bounded shrinking-window analysis and its reference-interpreter theorem in VC-016. Source, grammar, outcomes, ABI and Surface obligations are unchanged, so no companion semantic change or contract revision is needed. Independent source/emission mapping carries 7,320 native and 80 reference invalidation observations to that commit; those checks are distinct from the earlier full spec conformance run and from performance measurements.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -13,3 +25,7 @@ Initial paired Surface S0 and Core C0 reference, reviewed against published Core
 Compatibility impact: this edition introduces documentation and acceptance fixtures. It does not change Core semantics, its implementation, the root numeric frontend or public CLI routing. Earlier syntax research remains available as controls; S0 does not silently replace it in an executable.
 
 Interface review at `53a13955a1a7b807971545ec61e10f88496dbc81`: Reviewed derived checked key procedures and template invalidation, allocator-refusal preservation, and the generic same-shape protocol phase/instance source gap at 53a1395; both specs retain their distinct implementation/proof limits.
+
+Interface review at `491013d565a2f0d0748383d7e9bf9839ec1ea008`: Reviewed the only Core interface delta since 37b7edc: 86c2fde synchronous readonly byte reborrows in Check, Native and ByteRanges, with independent admission/source review and 16 Rust-host calls. Surface lowering remains pending; earlier full conformance and browser reports retain their original revision.
+
+Interface review at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`: Reviewed 9dcc5f5 shrinking-window selection, invalidation and original-interpreter load theorem, with independent final-source/emission mapping for 7320 native and 80 reference observations. Added its four proof modules to the source inventory. Semantics, Surface lowering and ABI remain unchanged; performance and full spec conformance retain separate evidence.

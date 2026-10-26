@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Check the pinned Lean model and audit transitive theorem axioms."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,8 +34,9 @@ def main():
     forbidden=re.compile(r'\b(?:sorry|admit|axiom|native_decide|unsafe)\b')
     for source in [PROJECT/'ViveProofs.lean',*(PROJECT/'ViveProofs').glob('*.lean')]:
         if forbidden.search(source.read_text()):raise SystemExit('Unsupported proof shortcut in '+str(source.relative_to(ROOT)))
-    sources={str(path.relative_to(ROOT)):hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(PROJECT.rglob('*.lean')) if '.lake' not in path.parts}
-    report=dict(status='kernel-checked',toolchain=version,theorems=declarations,transitive_axioms=sorted(used),axiom_audit=audit,source_sha256=sources,
+    sources=[str(path.relative_to(ROOT)) for path in sorted(PROJECT.rglob('*.lean')) if '.lake' not in path.parts]
+    git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    report=dict(status='kernel-checked',toolchain=version,theorems=declarations,transitive_axioms=sorted(used),axiom_audit=audit,git_base=git_base,source_paths=sources,
                 scope='Mathematical domain checks and uniform finite binary-TM simulation by an idealized two-stack while core',
                 not_proved=['Current Python frontend accepts this core','Current fixed-width frontend is Turing complete','Parser, inference, C/Clang or Wasm compiler correctness','Full language type/resource/effect soundness'])
     (ROOT/'docs/vive/results/lean-core.json').write_text(json.dumps(report,indent=2)+'\n')

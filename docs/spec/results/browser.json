@@ -1,6 +1,6 @@
 {
   "tool": "Chromium through Chrome DevTools Protocol and Playwright",
-  "version": "149.0.7827.55",
+  "version": "139.0.7258.5",
   "matrix": [
     {
       "route": "/surface/spec/SPEC.html",
@@ -309,17 +309,10 @@
   ],
   "errors": [],
   "requestOrigins": [
-    "http://127.0.0.1:8787"
+    "http://127.0.0.1:27878"
   ],
-  "harness_sha256": "12f3367bf002c0a3fce641e0a9dcb8bf82d14ffd82604e9620cc911c9403a6dd",
-  "canonical_sha256": {
-    "surface": "671b2fd1eff83874a2fc1b55ed98a2642914b3332227bfeea6153e9b8ae20365",
-    "core": "3cbee202b9b4d4fb9dbe1217a136fc2038157752ad4cf8807a5d60553b756355"
-  },
-  "reader_asset_sha256": {
-    "spec.css": "ae6499bfb6c553f3bf973ea8a48a6055e9ff92e6a5e4aab03d97539d6be7552a",
-    "spec.js": "711880668b14cfd09079bcf85d2454d47b02d7e2335b41d0500f53054c7ca2e1"
-  },
+  "git_base": "37b7edcd413f262835f9a454ede30243829a26ee",
+  "reviewed_core_revision": "37b7edcd413f262835f9a454ede30243829a26ee",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
     "Both specs in both themes at four viewport widths",

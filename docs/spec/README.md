@@ -1,6 +1,6 @@
 # Maintaining the Vive specifications
 
-Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, reviewed interface hashes and executable fixtures keep the references aligned.
+Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, a reviewed Git revision and executable fixtures keep the references aligned.
 
 The pair is a living draft. Surface S0 specifies a concrete source candidate; Core C0 describes implemented profiles and explicitly separate models/APIs. There is no automatic Surface compiler yet. Matching editions or passing document checks must never be reported as end-to-end compiler compatibility.
 
@@ -12,7 +12,7 @@ The pair is a living draft. Surface S0 specifies a concrete source candidate; Co
 | `surface/spec/grammar.ebnf` | Canonical grammar included in the Surface reference |
 | `core/spec/SPEC.md` | Actual source profiles, operations, admission, modeled execution and native/host boundaries |
 | `docs/spec/compatibility.json` | One edition/revision, 20 shared VC contracts, target profiles, all 42 recovered-feature mappings and conformance fixtures |
-| `docs/spec/sources.lock.json` | Reviewed Core interface files and hashes; source drift requires review |
+| `docs/spec/sources.lock.json` | Reviewed Core Git revision, interface paths and review reason |
 | `docs/spec/CHANGES.md` | Edition changes, compatibility impact and migration notes |
 | `assets/spec/` | Shared reader CSS/JS, diagrams, conceptual GIF and static alternatives |
 | `scripts/specs.py` | Deterministic generation, parity/source/link checks and executable Core conformance |
@@ -38,7 +38,7 @@ From the repository root:
 
 The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html`. The committed HTML files also open directly from disk, with local styles, fonts, diagrams and reader controls. Optional research/source links remain ordinary references; the reader needs no CDN, account or network service.
 
-`--check` rejects stale generated Markdown blocks/HTML, mismatched editions or rule sets, missing evidence/feature/resource mappings, unreviewed interface source changes, grammar defects, broken local links and lost SSH worked examples. It does not claim that a Surface program has been semantically checked.
+`--check` rejects stale generated Markdown blocks/HTML, mismatched editions or rule sets, missing evidence/feature/resource mappings, grammar defects and broken local links. Git records source identity; the review record identifies the inspected revision and paths without computing source hashes. Review interface changes and preserve the SSH worked example when updating that record. Document checks do not establish source equivalence or claim that a Surface program has been semantically checked.
 
 `--conformance` additionally uses the public Core executables for positive/rejection fixtures, bounded numeric oracle cases, storage examples, host export rejection and native Rust host execution. It needs Core's pinned Lean toolchain and the relevant native toolchain. It fails clearly if those tools are unavailable; it never turns a skipped run into a pass. The JSON report states which profiles were exercised and which connectors remain pending.
 
@@ -67,7 +67,7 @@ After reviewing interface changes, refresh the lock deliberately:
 .venv/bin/python scripts/specs.py --check --conformance
 ```
 
-Refresh records the exact current revision, hashes and reason. It does not repair semantics or replace fixture review. Compiler placement/optimization internals outside the locked public boundary may change without a spec rule change; relevant behavior still must conform.
+Refresh records the current Git revision and review reason in the source inventory, manifest and Surface checkpoint. It does not compute source hashes, inspect uncommitted work, repair semantics or replace fixture review. Compare the intended Git revisions before recording a review, and keep the source-path inventory current. Compiler placement/optimization internals outside the public boundary may change without a spec rule change; relevant behavior still must conform.
 
 The manifest's edition identifies the paired reference. `contract_revision` increases when shared observable contracts change. A breaking source/API/behavior change also advances the edition and includes migration notes. Editorial corrections with unchanged contracts may retain the revision. Stable IDs are retained; superseded IDs need a redirect/disposition rather than silent reuse.
 
