@@ -1,0 +1,73 @@
+import ../../../core/std/bit_reader.vive
+
+# The last byte of an RBSP can contain padding after the logical bit limit.
+proc h264_bit_window in src:bytes pos:word limit:word ok = err =
+  locals n:word whole:word tail:word
+  le pos limit ?
+  bytes.len n src
+  shr whole limit 3
+  and tail limit 7
+  eq tail 0 -> aligned partial
+aligned:
+  le whole n ?
+  return ok
+partial:
+  lt whole n ?
+  return ok
+end
+
+proc h264_field in src:bytes pos:word limit:word width:word value?:word ok = value err =
+  locals room:word
+  le pos limit ?
+  sub room limit pos
+  le width room ?
+  call bits_read src pos width value ?
+  return ok
+end
+
+proc h264_prefix in src:bytes pos:word limit:word cap:word zeros?:word ok = zeros err =
+  locals room:word maximum:word
+  lt pos limit ?
+  sub room limit pos
+  sub room room 1
+  select.lt maximum room cap room cap
+  call bits_unary_bounded src pos maximum zeros ?
+  return ok
+end
+
+private proc h264_code_num in src:bytes pos:word limit:word value?:word ok = value err =
+  locals cap:word zeros:word suffix:word base:word
+  set cap 63
+  call h264_prefix src pos limit cap zeros ?
+  call h264_field src pos limit zeros suffix ?
+  shl base 1 zeros
+  sub base base 1
+  add value base suffix
+  return ok
+end
+
+# Exported values are written little-endian; next is the first unread bit.
+proc h264_ue in src:bytes start:word limit:word out:mutbytes next?:word ok = next err =
+  locals pos:word value:word
+  call h264_bit_window src start limit ?
+  set pos start
+  call h264_code_num src pos limit value ?
+  bytes.write out 0 u64le value ?
+  set next pos
+  return ok
+end
+
+proc h264_se in src:bytes start:word limit:word out:mutbytes next?:word ok = next err =
+  locals pos:word code:word odd:word val:word plus:word minus:word
+  call h264_bit_window src start limit ?
+  set pos start
+  call h264_code_num src pos limit code ?
+  and odd code 1
+  shr val code 1
+  add plus val 1
+  sub minus 0 val
+  select.eq val odd 1 plus minus
+  bytes.write out 0 u64le val ?
+  set next pos
+  return ok
+end
