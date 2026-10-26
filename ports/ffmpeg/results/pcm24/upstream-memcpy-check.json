@@ -1,0 +1,275 @@
+{
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "compile_flags": [
+    "-std=c11",
+    "-O3",
+    "-fPIC",
+    "-I$VIVE_ROOT/core/runtime"
+  ],
+  "only_generated_change": "one memcpy call per emitted source becomes (memcpy)(...), preserving bounds, alias, divisibility and result checks",
+  "vectorizer_diagnostics": {
+    "decode_s24be": [
+      "the cost-model indicates that interleaving is not beneficial [-Rpass-analysis=loop-vectorize]",
+      "vectorized loop (vectorization width: 16, interleaved count: 1) [-Rpass=loop-vectorize]"
+    ],
+    "encode_s24be": [
+      "the cost-model indicates that interleaving is not beneficial [-Rpass-analysis=loop-vectorize]",
+      "vectorized loop (vectorization width: 16, interleaved count: 1) [-Rpass=loop-vectorize]"
+    ]
+  },
+  "text_bytes": {
+    "decode_s24be.o": 780,
+    "encode_s24be.o": 636
+  },
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "full_domain": {
+    "channels": 1,
+    "unique_codes_per_direction": 16777216,
+    "s24be_bytes": 50331648,
+    "s32le_bytes": 67108864,
+    "encoder_low_byte_values": 256
+  },
+  "partial_pipe_cases": {
+    "channels": [
+      1,
+      2,
+      6
+    ],
+    "interleaved_sample_values_per_layout": 3072,
+    "boundary_codes": [
+      0,
+      1,
+      8388606,
+      8388607,
+      8388608,
+      8388609,
+      16777214,
+      16777215,
+      1193046,
+      11259375,
+      1267611,
+      2386092
+    ],
+    "low_bytes_per_code": 256,
+    "partial_packets": [
+      {
+        "channels": 1,
+        "input_bytes": 2,
+        "xerror": false,
+        "exit": 69,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 1,
+        "input_bytes": 2,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 1,
+        "input_bytes": 3,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 1,
+        "input_bytes": 3,
+        "xerror": true,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 1,
+        "input_bytes": 4,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 1,
+        "input_bytes": 4,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 1,
+        "input_bytes": 5,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 1,
+        "input_bytes": 5,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 4
+      },
+      {
+        "channels": 2,
+        "input_bytes": 5,
+        "xerror": false,
+        "exit": 69,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 2,
+        "input_bytes": 5,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 2,
+        "input_bytes": 6,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 2,
+        "input_bytes": 6,
+        "xerror": true,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 2,
+        "input_bytes": 7,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 2,
+        "input_bytes": 7,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 2,
+        "input_bytes": 11,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 2,
+        "input_bytes": 11,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 8
+      },
+      {
+        "channels": 6,
+        "input_bytes": 17,
+        "xerror": false,
+        "exit": 69,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 6,
+        "input_bytes": 17,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 0
+      },
+      {
+        "channels": 6,
+        "input_bytes": 18,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 24
+      },
+      {
+        "channels": 6,
+        "input_bytes": 18,
+        "xerror": true,
+        "exit": 0,
+        "invalid_packet_reported": false,
+        "s32le_output_bytes": 24
+      },
+      {
+        "channels": 6,
+        "input_bytes": 19,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 24
+      },
+      {
+        "channels": 6,
+        "input_bytes": 19,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 24
+      },
+      {
+        "channels": 6,
+        "input_bytes": 35,
+        "xerror": false,
+        "exit": 0,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 24
+      },
+      {
+        "channels": 6,
+        "input_bytes": 35,
+        "xerror": true,
+        "exit": 183,
+        "invalid_packet_reported": true,
+        "s32le_output_bytes": 24
+      }
+    ]
+  },
+  "checked_refusals": [
+    [
+      "decode_s24be",
+      "partial sample"
+    ],
+    [
+      "decode_s24be",
+      "short destination"
+    ],
+    [
+      "decode_s24be",
+      "aliased input/output"
+    ],
+    [
+      "encode_s24be",
+      "partial sample"
+    ],
+    [
+      "encode_s24be",
+      "short destination"
+    ],
+    [
+      "encode_s24be",
+      "aliased input/output"
+    ]
+  ]
+}

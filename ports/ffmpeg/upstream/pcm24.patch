@@ -1,0 +1,59 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-pcm24   use checked Vive for signed big-endian 24-bit PCM [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2015,4 +2016,5 @@
+     libopencore_amrwb
+     libvo_amrwbenc
++    libvive_pcm24
+     mbedtls
+     rkmpp
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_pcm24     && { require libvive_pcm24 pcm24_vive.h "vive_decode_s24be vive_encode_s24be" -lvive_pcm24;
++                               avcodec_extralibs="$avcodec_extralibs libvive_pcm24_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavcodec/pcm.c
++++ b/libavcodec/pcm.c
+@@ -32,4 +32,7 @@
+ #include "libavutil/reverse.h"
+ #include "libavutil/thread.h"
++#if CONFIG_LIBVIVE_PCM24
++#include "pcm24_frame.h"
++#endif
+ #include "avcodec.h"
+ #include "bytestream.h"
+@@ -140,5 +143,13 @@
+         break;
+     case AV_CODEC_ID_PCM_S24BE:
++#if CONFIG_LIBVIVE_PCM24
++        if ((ret = vive_pcm24_encode(frame->data[0], dst, n)) < 0) {
++            av_packet_unref(avpkt);
++            *got_packet_ptr = 0;
++            return ret;
++        }
++#else
+         ENCODE(int32_t, be24, samples, dst, n, 8, 0)
++#endif
+         break;
+     case AV_CODEC_ID_PCM_U24LE:
+@@ -464,5 +475,13 @@
+         break;
+     case AV_CODEC_ID_PCM_S24BE:
++#if CONFIG_LIBVIVE_PCM24
++        if ((ret = vive_pcm24_decode(src, samples, n)) < 0) {
++            av_frame_unref(frame);
++            *got_frame_ptr = 0;
++            return ret;
++        }
++#else
+         DECODE(32, be24, src, samples, n, 8, 0)
++#endif
+         break;
+     case AV_CODEC_ID_PCM_U24LE:
