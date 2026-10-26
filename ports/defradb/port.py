@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 
 HERE = Path(__file__).resolve().parent
@@ -41,6 +42,27 @@ def install_native_query(checkout: Path, core: Path) -> None:
     shutil.copyfile(HERE / "native_query/binding.rs", plan / "vive_query_native.rs")
     with (plan / "mod.rs").open("a") as module:
         module.write("\nmod vive_query_native;\n")
+
+
+def install_surface_array(checkout: Path, core: Path, surface: Path) -> None:
+    db = checkout / "crates/db"
+    native = db / "vive-native"
+    native.mkdir()
+    generated = native / "array_compatible.vive"
+    subprocess.run([sys.executable, surface / "vive", "emit-core-export",
+                    HERE / "surface/array_compatible.vive", "--entry", "array_compatible",
+                    "--output", generated], check=True)
+    source = native / "array_compatible.c"
+    with source.open("w") as output:
+        subprocess.run([core / ".lake/build/bin/nativeC", "export", generated,
+                        "surface_export", "vive_array_compatible"], stdout=output, check=True)
+    obj = native / "array_compatible.o"
+    subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
+                    "-c", source, "-o", obj], check=True)
+    subprocess.run(["ar", "rcs", native / "libvive_array.a", obj], check=True)
+    shutil.copyfile(HERE / "surface/build.rs", db / "build.rs")
+    shutil.copyfile(HERE / "surface/binding.rs",
+                    db / "src/collection/vive_field_validation_array.rs")
 
 
 def install(checkout: Path, compiler: Path) -> None:
@@ -137,9 +159,13 @@ def main() -> None:
                         default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
     parser.add_argument("--native-core", type=Path,
                         help="Core directory with built nativeC; statically link the host limit and backward cursor decisions")
+    parser.add_argument("--surface", type=Path,
+                        help="Surface directory with vive; use its direct scalar array policy (requires --native-core)")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     args = parser.parse_args()
+    if args.surface and not args.native_core:
+        parser.error("--surface requires --native-core")
     checkout = args.output.resolve()
     subprocess.run(["git", "clone", "--no-checkout", args.upstream.resolve(), checkout], check=True)
     subprocess.run(
@@ -158,6 +184,8 @@ def main() -> None:
     install(checkout, args.native_rust.resolve())
     if args.native_core:
         install_native_query(checkout, args.native_core.resolve())
+    if args.surface:
+        install_surface_array(checkout, args.native_core.resolve(), args.surface.resolve())
     if args.check:
         test(checkout, args.check, ported=True)
     print(f"Ported DefraDB checkout: {checkout}")

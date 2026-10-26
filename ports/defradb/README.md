@@ -36,6 +36,12 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --
 (cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
 ```
 
+To use [Surface](surface/array_compatible.vive) for scalar-array compatibility, add `--surface surface` (requires `--native-core`). Only that compatibility decision moves to Surface; value and schema classification remain in Rust. The db crate receives a one-object archive without `runtime.c`; the existing query archive is unchanged. This option makes no speed or size claim.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-surface --native-core core --surface surface --check db
+```
+
 Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
 
 ```sh
