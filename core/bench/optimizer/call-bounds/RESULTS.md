@@ -2,14 +2,14 @@
 
 The caller-proved worker reduced median paired time for mixed stable sort by 3.5% at 4,096 records and 3.8% at 65,536. The sorted 4,096-record case took 2.3% longer. At 65,536 mixed records, Vive took 4.405 ms, Rust took 3.220 ms, and C++ took 4.559 ms.
 
-All measurements compare compiler `73121b0` against its parent `7e19701`. The parent and the independently built `3708a18` have identical Core trees. The process ran on CPU 68 of a Xeon Platinum 8573C with its sibling idle, Clang 18.1.3 and Rust 1.88.0, targeting x86-64-v3. Each native cell contains 24 balanced blocks. Times are median microseconds per complete export. Ratios are the medians of within-block candidate/parent time, with inclusive quartiles. An allocation audit ran separately.
+All measurements compare compiler `73121b0` against its parent `7e19701`. The parent and the independently built `3708a18` have identical Core trees. The process ran on CPU 68 of a Xeon Platinum 8573C with sibling CPU 69 reserved for the run, Clang 18.1.3 and Rust 1.88.0, targeting x86-64-v3. Each native cell contains 24 balanced blocks. Times are median microseconds per complete export. Ratios are the medians of within-block candidate/parent time, with inclusive quartiles. An allocation audit ran separately.
 
 | Complete export | Parent µs | Candidate µs | Rust µs | C++ µs | Paired ratio [Q1, Q3] | Lower blocks |
 |---|---:|---:|---:|---:|---:|---:|
 | Sort, 4,096 mixed | 207.40 | 199.04 | 171.08 | 233.17 | 0.965 [0.952, 0.978] | 23/24 |
 | Sort, 4,096 sorted | 112.25 | 116.01 | 118.92 | 195.60 | 1.023 [1.002, 1.057] | 4/24 |
 | Sort, 65,536 mixed | 4,562.89 | 4,404.75 | 3,220.18 | 4,559.04 | 0.962 [0.946, 0.989] | 20/24 |
-| Sort, 65,536 sorted | 1,905.64 | 1,902.03 | 1,925.40 | 3,633.77 | 1.010 [0.986, 1.027] | 10/24 |
+| Sort, 65,536 sorted | 1,905.64 | 1,902.04 | 1,925.40 | 3,633.77 | 1.010 [0.986, 1.027] | 10/24 |
 | Weave, 4,096 balanced | 8.36 | 7.94 | 6.64 | 6.94 | 0.934 [0.910, 0.963] | 21/24 |
 | Weave, 4,096 short left | 8.03 | 7.83 | 5.79 | 6.51 | 0.938 [0.924, 1.006] | 17/24 |
 | Weave, 65,536 balanced | 332.89 | 336.45 | 310.91 | 376.89 | 0.990 [0.962, 1.036] | 13/24 |
