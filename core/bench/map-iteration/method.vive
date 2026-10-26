@@ -1,0 +1,36 @@
+import fold.vive
+
+proc iter_read<T:key> in map:ref<HashMap<word,T>> n:word h:word ok = err =
+  locals pos:word k:ref<word> v:ref<T>
+  set pos 0
+scan:
+  call map_scan_next<word,T> map pos k v else done
+  call iter_fold<T> k v h -> release release
+release:
+  drop k
+  drop v
+  jump scan
+done:
+  return ok
+end
+
+proc iter_consume<T:key> in map:HashMap<word,T> n:word h:word ok n h err n h
+  locals iter:HashMapIntoIter<word,T> key:word value:T k:ref<word> v:ref<T>
+start:
+  call map_into_iter<word,T> map iter -> scan start
+scan:
+  call map_into_next<word,T> iter key value else exhausted
+  ref.local k key
+  ref.local v value
+  call iter_fold<T> k v h -> release release
+release:
+  drop k
+  drop v
+  drop key
+  drop value
+  jump scan
+exhausted:
+  call map_into_release_empty<word,T> iter -> done exhausted
+done:
+  return ok
+end

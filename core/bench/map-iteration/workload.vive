@@ -1,0 +1,39 @@
+import method.vive
+
+proc iter_init<T> in map?:HashMap<word,T> n:word mode:word ok = map err =
+  locals reserve:word
+  lt mode 2 -> dense sparse
+dense:
+  set reserve n
+  jump alloc
+sparse:
+  mul reserve n 8
+alloc:
+  call map_init<word,T> map reserve else refused
+  return ok
+refused:
+  return err
+end
+
+proc iter_run<T:key> in map:HashMap<word,T> n:word mode:word h:word ok n mode h err n mode h
+  locals flag:word view:ref<HashMap<word,T>>
+  and flag mode 1
+  eq flag 0 -> read consume
+read:
+  ref.local view map
+  call iter_read<T> view n h -> release read_failed
+release:
+  drop view
+  drop map
+  return ok
+read_failed:
+  drop view
+  drop map
+  return err
+consume:
+  call iter_consume<T> map n h -> done failed
+done:
+  return ok
+failed:
+  return err
+end
