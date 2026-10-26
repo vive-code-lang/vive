@@ -15,6 +15,12 @@ def project (src : Subarray α) (start count : Nat) : Option (Subarray α) :=
              omega }
   else none
 
+/-- The recursive value machine stores a generic slice as its backing array
+    and the two projected endpoints. Restoring it recovers the same view. -/
+theorem restore_endpoints (s : Subarray α) : s.array.toSubarray s.start s.stop = s := by
+  rcases s with ⟨cells, first, last, within, bound⟩
+  simp [Array.toSubarray, within, bound]
+
 /-- The subtraction guard in the native code accepts exactly the same
     intervals as the reference machine, including empty intervals. -/
 theorem guard_agrees (start count capacity : UInt64) :

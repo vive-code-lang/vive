@@ -87,7 +87,7 @@ private def cmpExpr (op : Cmp) := match op with
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .buf t | .slots t | .compact t | .ref (.buf t) => return t
+  | .buf t | .slots t | .compact t | .ref (.buf t) | .slice t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -183,16 +183,21 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
       a start ++ ", " ++ a count ++ ")") yes no
+  | .openSlice dst src start count =>
+    let store ← e.contents src
+    let elem := e.layout.ctype (← elemType e dst)
+    return cond ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len, " ++
+      a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
   | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
   | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
   | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let test ← match ← e.typeAt i with
-      | .buf _ | .ref (.buf _) => pure (a idx ++ " < " ++ store ++ ".len")
+      | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ => pure ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
-    let cell := e.layout.typedCell (← elemType e i) store (a idx)
+    let cell := e.layout.typedCell (← elemType e i) store (a idx) true
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src =>
     return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")

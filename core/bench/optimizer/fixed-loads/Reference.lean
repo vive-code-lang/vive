@@ -14,7 +14,7 @@ private def observe (words : Subarray UInt64) (middle : Bool) : UInt64 := Id.run
 def main (args : List String) : IO Unit := do
   let source := args.head?.getD "bench/optimizer/fixed-loads/reads.vive"
   let p ← IO.ofExcept (check (← readProgram source))
-  let data := ((List.range 24).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*i)).toArray
+  let data := ((List.range 24).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*(24-i))).toArray
   let mut calls := 0
   for n in [:22] do
     let words := data.toSubarray (24-n) 24
@@ -57,7 +57,7 @@ def main (args : List String) : IO Unit := do
     calls := calls+1
   if let some longSource := (args[1]? : Option String) then
     let long ← IO.ofExcept (check (← readProgram longSource))
-    let values := ((List.range 80).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*i)).toArray
+    let values := ((List.range 80).map fun i => (0xffffffffffffffff : UInt64) - UInt64.ofNat (31*(80-i))).toArray
     for n in [:72] do
       let words := values.toSubarray (80-n) 80
       for (first,mode) in ([2,17,18,64,65,66,67,68] : List Nat).zipIdx do

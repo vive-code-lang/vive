@@ -1,0 +1,21 @@
+--- a/crates/db/src/index/manager/unique.rs
++++ b/crates/db/src/index/manager/unique.rs
+@@ -9,6 +9,9 @@
+ 
+ use super::{IndexManager, IndexType};
+ use crate::index::error::{Error, Result};
++
++#[path = "vive_doc_id_order.rs"]
++mod doc_id_order;
+ 
+ impl IndexManager {
+     /// Save an index entry, healing stale unique conflicts (#1111/#700).
+@@ -109,7 +112,7 @@
+                 let Some(holder_doc_id) = holder_public_doc_id(systemstore, holder).await? else {
+                     return Err(storage::corekv::Error::UniqueConstraintViolation);
+                 };
+-                if doc_id < holder_doc_id.as_str() {
++                if doc_id_order::incoming_precedes_holder(doc_id, &holder_doc_id) {
+                     unique.save_blind(datastore, doc_short_id, values).await?;
+                     tracing::error!(
+                         collection_id = %self.collection_id,

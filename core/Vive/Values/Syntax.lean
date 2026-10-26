@@ -111,7 +111,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       readNext := true
     else
       let s ← slot resolve r.params r.location token
-      if s.loanFrom.isSome then throw "only reference results can declare a borrow source"
+      if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
       fields := fields.push s.toField
       if readNext then readable := readable.push s.name

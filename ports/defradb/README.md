@@ -13,6 +13,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Document field validation](field_validation/) | Skip the reserved ID, distinguish missing, null, incompatible and wrong-sized values, and validate scalar-array element kinds and storage representations. | Rust iterates schema fields in order, checks scalar and relation compatibility, and constructs the original errors. |
 | [Ascending unsigned storage keys](uvarint/) | Select the canonical prefix and payload for each `u64`, and read the width and value from a borrowed byte slice. | Rust appends to the caller's `Vec<u8>`, returns the original suffix, and supplies the public error messages and signed wrappers. |
 | [Block-head priorities](head_priority/decode.vive) | Decode the height stored in a legacy block-head value. | Rust promotes the result into document and collection head sets on open and owns the iterator and migration transaction. |
+| [Unique-index conflicts](unique_index/compare.vive) (native Core build) | Compare the two public document IDs byte by byte to decide which one keeps a conflicting unique index entry. | Rust resolves the stored holder to its public ID, maintains the index, keeps both live documents and publishes the conflict event. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 
 The RustHost procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
@@ -32,7 +33,9 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
-To use native C for the limit and backward cursor decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build a host-specific static archive with the Core runtime. Cargo then links it into the query crate and its consumers. If an export returns false, the adapter evaluates the same checked RustHost procedure.
+To use native C for limit, backward cursor and unique-index decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build static archives for the query and DB crates. On a refused query call the adapter evaluates the same checked RustHost procedure.
+
+When concurrent live documents claim the same unique value, pinned Rust assigns the index entry to the smaller public document ID. The DB passes both UTF-8 strings directly to the native comparison. Equality keeps the current holder. A refused native call uses Rust’s original string comparison. Ordinary local duplicate writes still return a unique-constraint error.
 
 ```sh
 (cd core && lake build nativeRust nativeC)

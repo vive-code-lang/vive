@@ -53,9 +53,9 @@ def rejected(tmp):
                           'call vector_get<word> b i out else miss\n  return ok\nmiss:\n  return err', 'must derive from'),
         'unknown': ('proc bad in a:ref<word> out?:ref<word>@other ok a out err a', 'fault', 'unknown borrow source'),
         'owned': ('proc bad in a:owner out?:ref<word>@a ok a out err a', 'fault', 'must be an incoming reference'),
-        'incoming': ('proc bad in a:ref<word> out:ref<word>@a ok a out err a out', 'fault', 'vacant reference result'),
+        'incoming': ('proc bad in a:ref<word> out:ref<word>@a ok a out err a out', 'fault', 'vacant borrowed result'),
         'local_annotation': ('proc bad in a:ref<word> ok a err a', 'locals r:ref<word>@a\n  fault',
-                             'only reference results'),
+                             'only borrowed results'),
         'drop_view': ('proc bad in vec:Vector<word> i:word ok = err =',
                       'locals view:ref<Vector<word>> item:ref<word>\n  ref.local view vec\n'
                       '  call vector_get<word> view i item else no\n  drop view\n  fault\nno:\n  fault',
