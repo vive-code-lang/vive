@@ -39,12 +39,13 @@ def main():
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
-    def export(module, entries, directory=PORT, *trusted_modules):
+    def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
         objects = []
         for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
             with source.open("w") as stream:
-                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), name, "vive_" + name]
+                procedure = (procedures or {}).get(name, name)
+                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), procedure, "vive_" + name]
                 for trusted in trusted_modules:
                     command += ["--trust-foreign-module", trusted]
                 subprocess.run(command, cwd=CORE, stdout=stream, check=True)
@@ -78,10 +79,20 @@ def main():
                                      "mkv_m4v_copy", "mkv_data_copy"], PORT / "matroska")
         host += [PORT / "matroska/command.c", PORT / "matroska/reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
+        formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
+                                     "pnm_packet_recover", "pnm_packet_cadence"], PORT / "pnm")
+        host.append(PORT / "pnm/stream.c")
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
+        from mjpeg.jpeg_target import jpeg_decoder_for_cc
+        _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
+        formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
+        formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
+        host.append(PORT / "swscale/image_buffer.c")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
-        host.append(PORT / "png_file.c")
+        formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
+                                        "png_encode_row", "png_encode_chunk"])
+        host += [PORT / "png_file.c", PORT / "png_output.c"]
         libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]
