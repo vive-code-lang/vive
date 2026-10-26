@@ -3,11 +3,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
-#define VV_MALLOC(n) (abort(), (void *)0)
-#define VV_CALLOC(n,s) (abort(), (void *)0)
-#define VV_REALLOC(p,n) (abort(), (void *)0)
-#define VV_FREE(p) abort()
-#include "fir.c"
+#include "vive_swr.h"
 
 int main(void)
 {
@@ -42,4 +38,14 @@ int main(void)
     assert(used == 4 && !phase && !fraction && !memcmp(src, dst, sizeof src));
     assert(vive_swr_fir_s16(NULL, 0, NULL, 0, NULL, 0, 0, 1, 1, 2, 1, 7, 8, 1, 0, 0, 0, &used, &phase, &fraction));
     assert(!used && phase == 1 && fraction == 7);
+    uint64_t produced = 0x3456;
+    memcpy(dst, untouched, sizeof dst);
+    assert(!vive_swr_point(src, 8, dst, 7, 4, 4, 2, 0, 0, 1, 1, &produced, &used, &phase, &fraction));
+    assert(!memcmp(dst, untouched, sizeof dst) && produced == 0x3456);
+    assert(!vive_swr_point(src, 8, dst, 8, 4, 4, 2, 3, 0, 1, 1, &produced, &used, &phase, &fraction));
+    assert(!memcmp(dst, untouched, sizeof dst));
+    assert(vive_swr_point(src, 8, dst, 8, 4, 4, 2, 0, 0, 1, 1, &produced, &used, &phase, &fraction));
+    assert(produced == 4 && used == 4 && !memcmp(src, dst, sizeof src));
+    assert(!vive_swr_fir_integer(src, 8, bank, 4, dst, 8, 1, 1, INT32_MAX, INT32_MAX, 0, 0, 1, 1, 0, 1, 0, 4, 0,
+                                 &used, &phase, &fraction));
 }

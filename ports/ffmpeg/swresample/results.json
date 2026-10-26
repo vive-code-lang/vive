@@ -8,8 +8,20 @@
   },
   "kernel": {
     "seed": 189621,
-    "kernel_cases": 512,
-    "kernel_samples": 6305,
+    "direct": {
+      "s16": {
+        "banks": 512,
+        "samples": 6305
+      },
+      "s32": {
+        "banks": 512,
+        "samples": 6516
+      },
+      "point": {
+        "windows": 384,
+        "samples": 77037
+      }
+    },
     "byte_orders": [
       "little",
       "big"
@@ -35,13 +47,15 @@
           "calls": 15,
           "common": 15,
           "linear": 0,
-          "plane_frames": 18557
+          "plane_frames": 18557,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 15,
           "common": 15,
           "linear": 0,
-          "plane_frames": 18557
+          "plane_frames": 18557,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -64,13 +78,15 @@
           "calls": 54,
           "common": 54,
           "linear": 0,
-          "plane_frames": 8248
+          "plane_frames": 8248,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 54,
           "common": 54,
           "linear": 0,
-          "plane_frames": 8248
+          "plane_frames": 8248,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -93,13 +109,15 @@
           "calls": 18,
           "common": 18,
           "linear": 0,
-          "plane_frames": 13466
+          "plane_frames": 13466,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 18,
           "common": 18,
           "linear": 0,
-          "plane_frames": 13466
+          "plane_frames": 13466,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -122,13 +140,15 @@
           "calls": 18,
           "common": 0,
           "linear": 18,
-          "plane_frames": 11366
+          "plane_frames": 11366,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 18,
           "common": 0,
           "linear": 18,
-          "plane_frames": 11366
+          "plane_frames": 11366,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -151,13 +171,15 @@
           "calls": 54,
           "common": 54,
           "linear": 0,
-          "plane_frames": 8977
+          "plane_frames": 8977,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 54,
           "common": 54,
           "linear": 0,
-          "plane_frames": 8977
+          "plane_frames": 8977,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -180,13 +202,15 @@
           "calls": 5,
           "common": 5,
           "linear": 0,
-          "plane_frames": 6186
+          "plane_frames": 6186,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 5,
           "common": 5,
           "linear": 0,
-          "plane_frames": 6186
+          "plane_frames": 6186,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -209,13 +233,15 @@
           "calls": 30,
           "common": 30,
           "linear": 0,
-          "plane_frames": 24742
+          "plane_frames": 24742,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 30,
           "common": 30,
           "linear": 0,
-          "plane_frames": 24742
+          "plane_frames": 24742,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -238,24 +264,26 @@
           "calls": 0,
           "common": 0,
           "linear": 0,
-          "plane_frames": 0
+          "plane_frames": 0,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 0,
           "common": 0,
           "linear": 0,
-          "plane_frames": 0
+          "plane_frames": 0,
+          "logical_excess_calls": 0
         }
       }
     },
     {
-      "name": "stock-point",
+      "name": "point-s16",
       "input_hz": 24000,
       "output_hz": 48000,
       "channels": 2,
       "source_bytes_per_sample": 2,
       "options": "tsf=s16p:filter_size=0:phase_shift=0",
-      "branch": "stock",
+      "branch": "point",
       "input_frames": 12371,
       "output_frames": 24742,
       "packets": 7,
@@ -264,16 +292,181 @@
       "max_interior_tone_error_s16": 162.19,
       "trace": {
         "file": {
-          "calls": 0,
-          "common": 0,
-          "linear": 0,
-          "plane_frames": 0
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            2
+          ]
         },
         "pipe": {
-          "calls": 0,
-          "common": 0,
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "point-s32",
+      "input_hz": 24000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s32p:filter_size=0:phase_shift=0",
+      "branch": "point",
+      "input_frames": 12371,
+      "output_frames": 24742,
+      "packets": 7,
+      "pcm_bytes": 98968,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 162.19,
+      "trace": {
+        "file": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            4
+          ]
+        },
+        "pipe": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "point-flt",
+      "input_hz": 24000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=fltp:filter_size=0:phase_shift=0",
+      "branch": "point",
+      "input_frames": 12371,
+      "output_frames": 24742,
+      "packets": 7,
+      "pcm_bytes": 98968,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 162.19,
+      "trace": {
+        "file": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            4
+          ]
+        },
+        "pipe": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            4
+          ]
+        }
+      }
+    },
+    {
+      "name": "point-dbl",
+      "input_hz": 24000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=dblp:filter_size=0:phase_shift=0",
+      "branch": "point",
+      "input_frames": 12371,
+      "output_frames": 24742,
+      "packets": 7,
+      "pcm_bytes": 98968,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 162.19,
+      "trace": {
+        "file": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            8
+          ]
+        },
+        "pipe": {
+          "calls": 14,
+          "plane_frames": 24742,
+          "logical_excess_calls": 0,
+          "widths": [
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "fixed-s32",
+      "input_hz": 44100,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s32p",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 13466,
+      "packets": 5,
+      "pcm_bytes": 53864,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 1.695,
+      "trace": {
+        "file": {
+          "calls": 18,
+          "common": 18,
           "linear": 0,
-          "plane_frames": 0
+          "plane_frames": 13466,
+          "logical_excess_calls": 0
+        },
+        "pipe": {
+          "calls": 18,
+          "common": 18,
+          "linear": 0,
+          "plane_frames": 13466,
+          "logical_excess_calls": 0
+        }
+      }
+    },
+    {
+      "name": "fractional-s32",
+      "input_hz": 48000,
+      "output_hz": 44100,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s32p:phase_shift=2:exact_rational=0",
+      "branch": "linear",
+      "input_frames": 12371,
+      "output_frames": 11366,
+      "packets": 5,
+      "pcm_bytes": 45464,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 1.706,
+      "trace": {
+        "file": {
+          "calls": 18,
+          "common": 0,
+          "linear": 18,
+          "plane_frames": 11366,
+          "logical_excess_calls": 0
+        },
+        "pipe": {
+          "calls": 18,
+          "common": 0,
+          "linear": 18,
+          "plane_frames": 11366,
+          "logical_excess_calls": 0
         }
       }
     },
@@ -296,28 +489,64 @@
           "calls": 0,
           "common": 0,
           "linear": 0,
-          "plane_frames": 0
+          "plane_frames": 0,
+          "logical_excess_calls": 0
         },
         "pipe": {
           "calls": 0,
           "common": 0,
           "linear": 0,
-          "plane_frames": 0
+          "plane_frames": 0,
+          "logical_excess_calls": 0
         }
       }
     }
   ],
-  "one_tap_control": {
-    "input_hz": 48000,
-    "output_hz": 11025,
-    "options": "tsf=s16p:filter_size=0:phase_shift=2:exact_rational=0",
-    "stock_output_bytes": 1920,
-    "checked_calls": 0
-  },
+  "one_tap_control": [
+    {
+      "input_hz": 48000,
+      "output_hz": 11025,
+      "options": "tsf=s16p:filter_size=0:phase_shift=2:exact_rational=0",
+      "stock_output_bytes": 1920,
+      "trace": {
+        "calls": 4,
+        "common": 0,
+        "linear": 4,
+        "plane_frames": 2842,
+        "logical_excess_calls": 2
+      }
+    },
+    {
+      "input_hz": 48000,
+      "output_hz": 11025,
+      "options": "tsf=s16p:filter_size=0:phase_shift=0:exact_rational=0",
+      "stock_output_bytes": 1920,
+      "trace": {
+        "calls": 4,
+        "plane_frames": 2842,
+        "logical_excess_calls": 2,
+        "widths": [
+          2
+        ]
+      }
+    },
+    {
+      "input_hz": 48000,
+      "output_hz": 8000,
+      "options": "tsf=s16p:filter_size=0:phase_shift=0:exact_rational=0",
+      "stock_output_bytes": 0,
+      "trace": {
+        "calls": 4,
+        "plane_frames": 2063,
+        "logical_excess_calls": 4,
+        "widths": [
+          2
+        ]
+      }
+    }
+  ],
   "public_api": {
     "input_samples_per_channel": 8193,
-    "output_samples_per_channel": 7535,
-    "convert_calls_per_layout": 177,
     "layouts": [
       "planar to packed",
       "packed to planar"
@@ -326,31 +555,184 @@
       "delta": 7,
       "distance": 109
     },
-    "allocation_failure": "all three av_max_alloc(128) runs returned AVERROR(ENOMEM), preserved output, retried same context successfully",
+    "allocation_failure": "both internal paths preserved buffers and retried after AVERROR(ENOMEM)",
     "observed": {
-      "0": {
-        "calls": 460,
-        "common": 0,
-        "linear": 460,
-        "plane_frames": 11282
+      "fir": {
+        "0": {
+          "callbacks": {
+            "calls": 314,
+            "common": 0,
+            "linear": 314,
+            "plane_frames": 11282,
+            "logical_excess_calls": 0
+          },
+          "frames": 7535,
+          "public_calls": 181,
+          "held_input_calls": 30
+        },
+        "1": {
+          "callbacks": {
+            "calls": 314,
+            "common": 0,
+            "linear": 314,
+            "plane_frames": 11282,
+            "logical_excess_calls": 0
+          },
+          "frames": 7535,
+          "public_calls": 181,
+          "held_input_calls": 30
+        }
       },
-      "1": {
-        "calls": 460,
-        "common": 0,
-        "linear": 460,
-        "plane_frames": 11282
+      "point": {
+        "0": {
+          "callbacks": {
+            "calls": 352,
+            "plane_frames": 13022,
+            "logical_excess_calls": 0,
+            "widths": [
+              2
+            ]
+          },
+          "frames": 8926,
+          "public_calls": 201,
+          "held_input_calls": 30
+        },
+        "1": {
+          "callbacks": {
+            "calls": 352,
+            "plane_frames": 13022,
+            "logical_excess_calls": 0,
+            "widths": [
+              2
+            ]
+          },
+          "frames": 8926,
+          "public_calls": 201,
+          "held_input_calls": 30
+        }
       }
+    },
+    "overshoot_input_count_return_delay_pts": {
+      "11025/phase_shift=0": [
+        [
+          4096,
+          941,
+          -1,
+          45168000
+        ],
+        [
+          4096,
+          -22,
+          -1,
+          45168000
+        ],
+        [
+          4096,
+          -22,
+          -1,
+          45168000
+        ],
+        [
+          83,
+          19,
+          0,
+          46080000
+        ],
+        [
+          0,
+          0,
+          0,
+          46080000
+        ]
+      ],
+      "11025/phase_shift=2": [
+        [
+          4096,
+          941,
+          -1,
+          45168000
+        ],
+        [
+          4096,
+          -22,
+          -1,
+          45168000
+        ],
+        [
+          4096,
+          -22,
+          -1,
+          45168000
+        ],
+        [
+          83,
+          19,
+          0,
+          46080000
+        ],
+        [
+          0,
+          0,
+          0,
+          46080000
+        ]
+      ],
+      "8000/phase_shift=0": [
+        [
+          4096,
+          -22,
+          0,
+          0
+        ],
+        [
+          4096,
+          -22,
+          0,
+          0
+        ],
+        [
+          4096,
+          -22,
+          0,
+          0
+        ],
+        [
+          83,
+          -22,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
     }
   },
-  "refusal": {
-    "case": "fractional-stereo",
-    "shortened_call": 10,
-    "returncode": 187,
-    "output_prefix_bytes": 30040,
-    "complete_bytes": 45464,
-    "diagnostic": [
-      "Error while filtering: Generic error in an external library",
-      "Task finished with error code: -542398533 (Generic error in an external library)"
-    ]
-  }
+  "refusal": [
+    {
+      "case": "fractional-stereo",
+      "shortened_call": 10,
+      "returncode": 187,
+      "output_prefix_bytes": 30040,
+      "complete_bytes": 45464,
+      "diagnostic": [
+        "Error while filtering: Generic error in an external library",
+        "Task finished with error code: -542398533 (Generic error in an external library)"
+      ]
+    },
+    {
+      "case": "point-s16",
+      "shortened_call": 8,
+      "returncode": 187,
+      "output_prefix_bytes": 49152,
+      "complete_bytes": 98968,
+      "diagnostic": [
+        "Error while filtering: Generic error in an external library",
+        "Task finished with error code: -542398533 (Generic error in an external library)"
+      ]
+    }
+  ]
 }
