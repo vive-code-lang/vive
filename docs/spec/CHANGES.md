@@ -6,6 +6,8 @@ Core source admission now rejects two explicit states of one frame that select t
 
 The former `same-shape-protocol-gap` fixture is superseded by `duplicate-frame-state-layout`, an exact-diagnostic negative using the original library. `structural-frame-cleanup` is a positive control that performs raw cleanup, reacquires a value and calls an implicit-full finalizer without a transition; its saved marker must be 73. Historical accepted runs remain evidence for their recorded revisions. The separate `051e391` nominal equality/admission proofs retain their original scope.
 
+The `81a08fc` review adds typed `owner.grow` and `slots.reserve` under the existing reserve/outcome/loan contract. Old values and sparse occupancy survive growth, added cells are zero or vacant, and refusal retains storage. Existing source behavior, public ABI and Surface syntax/connector coverage are unchanged, so the edition and contract remain draft.3/3. The shared gate includes the committed 27-case relocation/refusal/active-loan suite. The `3241bcf` fork-outcome study is separately linked: its exact-state recovery result and two-bit native prototype introduce no production fork instruction or ABI.
+
 ## 0.1-draft.2 - contract revision 2
 
 The Core target now documents typed word and byte views, explicit resources and recursive disposal requirements, scoped read references, indexed moves, structural ordering, stable sorting by a key with an independent payload, and bounded pure-word native tabulation. Typed hexadecimal operands and additive exit lists remain separate from the ordinary System grammar. The byte-view C entry has explicit interval admission, partial-write and host-lifetime boundaries; typed references do not cross that ABI.
@@ -90,3 +92,5 @@ Interface review at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`: Reviewed 2d2beff
 Interface review at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`: Reviewed 051e391 recursive nominal equality, resolver-list correspondence and exact-one named argument theorem; typed phantom phases, family-wide disposal, provider behavior and the ordinary System frame gap remain distinct.
 
 Interface review at `6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e`: Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct.
+
+Interface review at `81a08fc8ff42e8685a3df69457408d98a47f12b6`: Reviewed 81a08fc typed owner/sparse growth preservation, no-op/refusal and active-loan admission; mapped 3241bcf fork-outcome study separately from production behavior and ABI.

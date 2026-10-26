@@ -1,0 +1,141 @@
+# The test runner appends this probe to an isolated copy of the B-tree module.
+# It serializes the private representation only for independent invariant tests.
+private proc shape_emit in out:mutbytes offset:word value:word ok = err =
+  locals i:word b:word v:word
+  set i 0
+  set v value
+again:
+  lt i 4 else done
+  and b v 255
+  bytes.store out offset b else invalid
+  shr v v 8
+  add offset offset 1
+  add i i 1
+  jump again
+done:
+  return ok
+invalid:
+  return err
+end
+
+private proc shape_step in tree:BTreeMap<word,word> op:word key:word value:word status:word observed:word resident:word ok = err =
+  locals k:word v:word pair:KeyValue<word,word>
+  set status 0
+  set observed 4294967295
+  set resident 4294967295
+  eq op 0 -> insert choose
+choose:
+  eq op 1 -> remove read
+insert:
+  set k key
+  set v value
+  call btree_try_insert<word,word> tree k v -> inserted duplicate
+inserted:
+  set status 1
+  return ok
+duplicate:
+  set observed v
+  set resident k
+  return ok
+remove:
+  call btree_take<word,word> tree key pair else done
+  unpack pair resident observed
+  set status 1
+  return ok
+read:
+  call btree_get_word<word> tree key v else done
+  set status 1
+  set observed v
+done:
+  return ok
+end
+
+proc shape_trace in ops:bytes out:mutbytes result?:word ok ops out result err ops out
+  locals tree:BTreeMap<word,word> nodes:owner entries:slots<KeyValue<word,word>> links:owner root:word top_node:word free_node:word top:word free:word i:word size:word pos:word op:word k:word hi:word v:word status:word obs:word stored:word n:word pair:ref<KeyValue<word,word>> field:ref<word> cap:word
+  set cap 0
+  call btree_init<word,word> tree cap else refused
+  bytes.len size ops
+  set i 0
+  set pos 0
+  set status 0
+  set obs 0
+  set stored 0
+next:
+  lt i size else inspect
+  bytes.load op ops i else broken
+  add i i 1
+  bytes.load k ops i else broken
+  add i i 1
+  bytes.load hi ops i else broken
+  add i i 1
+  shl hi hi 8
+  add k k hi
+  bytes.load v ops i else broken
+  add i i 1
+  call shape_step tree op k v status obs stored else broken
+  call btree_len<word,word> tree n else broken
+  call shape_emit out pos status else broken
+  call shape_emit out pos obs else broken
+  call shape_emit out pos stored else broken
+  call shape_emit out pos n else broken
+  drop n
+  jump next
+inspect:
+  unpack tree nodes entries links root top_node free_node top free
+  call shape_emit out pos root else invalid
+  call shape_emit out pos top_node else invalid
+  call shape_emit out pos free_node else invalid
+  call shape_emit out pos top else invalid
+  call shape_emit out pos free else invalid
+  set i 0
+node_words:
+  lt i top_node else links_begin
+  owner.load v nodes i else invalid
+  call shape_emit out pos v else invalid
+  add i i 1
+  jump node_words
+links_begin:
+  set i 0
+links_words:
+  lt i top else items_begin
+  owner.load v links i else invalid
+  call shape_emit out pos v else invalid
+  add i i 1
+  jump links_words
+items_begin:
+  set i 0
+items:
+  lt i top else done
+  slots.borrow pair entries i else missing
+  ref.field field pair key
+  ref.word k field
+  drop field
+  ref.field field pair value
+  ref.word v field
+  drop field
+  drop pair
+  set status 1
+  jump output
+missing:
+  set k 0
+  set v 0
+  set status 0
+output:
+  call shape_emit out pos status else invalid
+  call shape_emit out pos k else invalid
+  call shape_emit out pos v else invalid
+  add i i 1
+  jump items
+done:
+  set result pos
+  drop links
+  drop entries
+  drop nodes
+  return ok
+invalid:
+  fault
+broken:
+  drop tree
+refused:
+  return err
+end

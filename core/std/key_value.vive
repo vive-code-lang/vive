@@ -1,0 +1,3 @@
+import storage
+
+record KeyValue<K,V> key:K value:V

@@ -1,0 +1,121 @@
+import ../../std/btree.vive
+
+resource OrderedPending data:owner
+
+private proc make_pending in rank:word id:word key?:owner payload?:OrderedPending ok rank id key payload err rank id
+  locals data:owner check:word
+  owner.from key rank else refused
+  xor check id 90
+  owner.from data id check else clear
+  pack payload data
+  return ok
+clear:
+  drop key
+refused:
+  return err
+end
+
+private proc settle_pair in pair:KeyValue<owner,OrderedPending> h:word ok h err h
+  locals key:owner payload:OrderedPending data:owner rank:word id:word check:word
+  unpack pair key payload
+  unpack payload data
+  owner.load rank key 0 else release
+  owner.load id data 0 else release
+  owner.load check data 1 else release
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+release:
+  drop data
+  drop key
+  return ok
+end
+
+private proc empty_tree in tree:BTreeMap<owner,OrderedPending> h:word ok h err h
+  locals pair:KeyValue<owner,OrderedPending>
+again:
+  call btree_pop_last<owner,OrderedPending> tree pair else empty
+  call settle_pair pair h else again
+  jump again
+empty:
+  call btree_release_empty<owner,OrderedPending> tree else again
+  return ok
+end
+
+# On an allocation refusal, observe the exact key/payload and old occupancy
+# before retrying. On a duplicate, settle the incoming pair independently.
+proc custody in mode:word result?:word ok mode result err mode
+  locals tree:BTreeMap<owner,OrderedPending> key:owner payload:OrderedPending pair:KeyValue<owner,OrderedPending> cap:word i:word rank:word id:word h:word n:word found:word check:word query:owner cur:BTreeCursor<owner,OrderedPending> visit:BTreeVisit<owner,OrderedPending> held:OrderedPending
+  set cap 4
+  call btree_init<owner,OrderedPending> tree cap else refused
+  set h 0
+  set i 0
+fill:
+  lt i 4 else full
+  add id i 10
+  call make_pending i id key payload else clear
+  call btree_try_insert<owner,OrderedPending> tree key payload else clear_incoming
+  add i i 1
+  jump fill
+full:
+  call btree_release_empty<owner,OrderedPending> tree -> refused incoming
+incoming:
+  select.eq rank mode 0 4 2
+  set id 14
+  call make_pending rank id key payload else clear
+  call btree_try_insert<owner,OrderedPending> tree key payload -> inserted retained
+inserted:
+  set h 1
+  jump traverse
+retained:
+  call btree_len<owner,OrderedPending> tree n else clear_incoming
+  eq n 4 else clear_incoming
+  owner.load check key 0 else clear_incoming
+  eq check rank else clear_incoming
+  call btree_contains<owner,OrderedPending> tree key found else clear_incoming
+  eq mode 0 -> retry duplicate
+retry:
+  eq found 0 else clear_incoming
+  set h 2
+  call btree_try_insert<owner,OrderedPending> tree key payload else clear_incoming
+  jump traverse
+duplicate:
+  eq found 1 else clear_incoming
+  set h 3
+  pack pair key payload
+  call settle_pair pair h else clear
+traverse:
+  call btree_cursor_start<owner,OrderedPending> tree cur -> first failed_path
+failed_path:
+  mul h h 33
+  add h h 7
+  call btree_cursor_start<owner,OrderedPending> tree cur else clear
+first:
+  call btree_cursor_next<owner,OrderedPending> cur visit held else close
+restore:
+  call btree_visit_close<owner,OrderedPending> visit held cur else restore
+close:
+  call btree_cursor_close<owner,OrderedPending> cur tree else close
+  owner.from query 1 else clear
+  call btree_take<owner,OrderedPending> tree query pair else drop_query
+  drop query
+  call settle_pair pair h else clear
+  call btree_pop_first<owner,OrderedPending> tree pair else clear
+  call settle_pair pair h else clear
+  call empty_tree tree h else refused
+  set result h
+  return ok
+drop_query:
+  drop query
+  jump clear
+clear_incoming:
+  pack pair key payload
+  call settle_pair pair h else clear
+clear:
+  call empty_tree tree h else refused
+refused:
+  return err
+end

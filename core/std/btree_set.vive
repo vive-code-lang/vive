@@ -1,0 +1,88 @@
+import btree.vive
+
+# The same balanced tree owns one key per member. Its value field is private.
+private record BTreeSet<K> map:BTreeMap<K,word>
+
+proc btree_set_init<K> in set?:BTreeSet<K> reserve:word ok set reserve err reserve
+  locals map:BTreeMap<K,word>
+  call btree_init<K,word> map reserve else refused
+  pack set map
+  return ok
+refused:
+  return err
+end
+
+proc btree_set_len<K> in set:BTreeSet<K> n?:word ok set n err set
+  locals map:BTreeMap<K,word>
+  unpack set map
+  call btree_len<K,word> map n else unavailable
+  pack set map
+  return ok
+unavailable:
+  pack set map
+  return err
+end
+
+proc btree_set_try_insert<K:key> in set:BTreeSet<K> key:K ok set err set key
+  locals map:BTreeMap<K,word> unit:word
+  unpack set map
+  set unit 0
+  call btree_try_insert<K,word> map key unit else retained
+  pack set map
+  return ok
+retained:
+  pack set map
+  return err
+end
+
+proc btree_set_contains<K:key> in set:BTreeSet<K> query:K found?:word ok set query found err set query
+  locals map:BTreeMap<K,word>
+  unpack set map
+  call btree_contains<K,word> map query found else unavailable
+  pack set map
+  return ok
+unavailable:
+  pack set map
+  return err
+end
+
+proc btree_set_take<K:key> in set:BTreeSet<K> query:K stored?:K ok set query stored err set query
+  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
+  unpack set map
+  call btree_take<K,word> map query pair else absent
+  unpack pair stored unit
+  pack set map
+  return ok
+absent:
+  pack set map
+  return err
+end
+
+proc btree_set_pop_first<K> in set:BTreeSet<K> key?:K ok set key err set
+  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
+  unpack set map
+  call btree_pop_first<K,word> map pair else empty
+  unpack pair key unit
+  pack set map
+  return ok
+empty:
+  pack set map
+  return err
+end
+
+proc btree_set_pop_last<K> in set:BTreeSet<K> key?:K ok set key err set
+  locals map:BTreeMap<K,word> pair:KeyValue<K,word> unit:word
+  unpack set map
+  call btree_pop_last<K,word> map pair else empty
+  unpack pair key unit
+  pack set map
+  return ok
+empty:
+  pack set map
+  return err
+end
+
+proc btree_set_drop<K> in set:BTreeSet<K> ok - err -
+  drop set
+  return ok
+end

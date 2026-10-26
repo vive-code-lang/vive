@@ -1,0 +1,872 @@
+import key_value.vive
+import word_ranges.vive
+
+# Degree five. Each node holds at most nine entry indices and ten children.
+# A node handle is its word offset; zero denotes a missing child. Entry
+# indices are stable across every split and merge. Only indices move in nodes.
+private record BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+
+private proc tree_words in cap:word words:word ok = err =
+  # Every non-root node has at least four entries. Include the root and
+  # sentinel and leave room for a transient split during insertion.
+  shr words cap 2
+  add words words 3
+  le words 922337203685477580 else refused
+  mul words words 20
+  return ok
+refused:
+  return err
+end
+
+proc btree_init<K,V> in tree?:BTreeMap<K,V> reserve:word ok tree reserve err reserve
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word cap:word words:word
+  select.lt cap reserve 4 4 reserve
+  set words 0
+  call tree_words cap words else refused
+  owner.new nodes words else refused
+  owner.new links cap else drop_nodes
+  slots.init entries cap else drop_links
+  set root 20
+  set top_node 40
+  set free_node 0
+  set top 0
+  set free 0
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+drop_links:
+  drop links
+drop_nodes:
+  drop nodes
+refused:
+  return err
+end
+
+proc btree_len<K,V> in tree:BTreeMap<K,V> size?:word ok tree size err tree
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack tree nodes entries links root top_node free_node top free
+  slots.len size entries
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+end
+
+proc btree_drop<K,V> in tree:BTreeMap<K,V> ok - err -
+  drop tree
+  return ok
+end
+
+# On a miss, pos is the child to descend into, or a leaf insertion point.
+private proc tree_scan<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> node:word pos:word hit:word ok = err =
+  locals count:word at:word order:word pair:ref<KeyValue<K,V>> key:ref<K>
+  set pos 0
+  owner.load count nodes node else absent
+again:
+  lt pos count else absent
+  add at node 1
+  add at at pos
+  owner.load hit nodes at else absent
+  slots.borrow pair entries hit else absent
+  ref.field key pair key
+  ref.cmp order key needle
+  drop key
+  drop pair
+  eq order 1 -> found step
+step:
+  eq order 0 else absent
+  add pos pos 1
+  jump again
+found:
+  return ok
+absent:
+  return err
+end
+
+private proc tree_find<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word node:word pos:word hit:word ok = err =
+  locals at:word child:word
+  set node root
+again:
+  call tree_scan<K,V> nodes entries needle node pos hit -> found descend
+descend:
+  add at node 10
+  owner.load child nodes at else absent
+  eq child 0 -> absent branch
+branch:
+  add at at pos
+  owner.load child nodes at else absent
+  eq child 0 -> absent next
+next:
+  set node child
+  jump again
+found:
+  return ok
+absent:
+  return err
+end
+
+proc btree_contains<K:key,V> in tree:BTreeMap<K,V> query:K found?:word ok tree query found err tree query
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word
+  unpack tree nodes entries links root top_node free_node top free
+  set node 0
+  set pos 0
+  set slot 0
+  ref.local needle query
+  call tree_find<K,V> nodes entries needle root node pos slot -> present missing
+present:
+  set found 1
+  jump done
+missing:
+  set found 0
+done:
+  drop needle
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+end
+
+private proc tree_grow<K,V> in nodes:owner links:owner entries:slots<KeyValue<K,V>> cap:word ok = err =
+  locals next:word words:word
+  le cap 9223372036854775807 else refused
+  add next cap cap
+  set words 0
+  call tree_words next words else refused
+  owner.grow nodes words else refused
+  owner.grow links next else refused
+  slots.reserve entries next else refused
+  return ok
+refused:
+  return err
+end
+
+# A deleted node uses its first word for the free list. Set the child-zero
+# link explicitly so a recycled leaf never inherits children from an old node.
+private proc tree_new_node in nodes:owner top_node:word free_node:word node:word ok = err =
+  locals at:word size:word room:word
+  eq free_node 0 -> fresh reuse
+fresh:
+  owner.len size nodes
+  le top_node size else invalid
+  sub room size top_node
+  le 20 room else invalid
+  set node top_node
+  add top_node top_node 20
+  jump initialize
+reuse:
+  set node free_node
+  owner.load free_node nodes node else invalid
+initialize:
+  owner.store nodes node 0 else invalid
+  add at node 10
+  owner.store nodes at 0 else invalid
+  return ok
+invalid:
+  return err
+end
+
+# Split a full child of a non-full parent, promoting its middle entry.
+private proc tree_split in nodes:owner top_node:word free_node:word parent:word pos:word child:word ok = err =
+  locals right:word src:word dst:word n:word count:word median:word a:word
+  set right 0
+  call tree_new_node nodes top_node free_node right else invalid
+  add src child 6
+  add dst right 1
+  set n 4
+  call word_copy_within nodes src dst n else invalid
+  add src child 10
+  owner.load a nodes src else invalid
+  eq a 0 -> promote children
+children:
+  add src child 15
+  add dst right 10
+  set n 5
+  call word_copy_within nodes src dst n else invalid
+promote:
+  owner.load count nodes parent else invalid
+  sub n count pos
+  add src parent 1
+  add src src pos
+  add dst src 1
+  call word_copy_within nodes src dst n else invalid
+  add a child 5
+  owner.load median nodes a else invalid
+  owner.store nodes src median else invalid
+  add src parent 11
+  add src src pos
+  add dst src 1
+  call word_copy_within nodes src dst n else invalid
+  owner.store nodes src right else invalid
+  owner.store nodes child 4 else invalid
+  owner.store nodes right 4 else invalid
+  add count count 1
+  owner.store nodes parent count else invalid
+  return ok
+invalid:
+  return err
+end
+
+# Descend through non-full nodes, splitting a full child before entry.
+# On success node/pos identify a leaf with room for this absent key.
+private proc tree_leaf<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word top_node:word free_node:word node:word pos:word ok = err =
+  locals count:word child:word at:word hit:word parent:word zero:word
+  set hit 0
+  owner.load count nodes root else invalid
+  eq count 9 -> split_root start
+split_root:
+  set parent 0
+  call tree_new_node nodes top_node free_node parent else invalid
+  add at parent 10
+  owner.store nodes at root else invalid
+  set zero 0
+  call tree_split nodes top_node free_node parent zero root else invalid
+  set root parent
+start:
+  set node root
+scan:
+  call tree_scan<K,V> nodes entries needle node pos hit -> invalid descend
+descend:
+  add at node 10
+  owner.load child nodes at else invalid
+  eq child 0 -> done branch
+branch:
+  add at at pos
+  owner.load child nodes at else invalid
+  owner.load count nodes child else invalid
+  eq count 9 -> split next
+split:
+  call tree_split nodes top_node free_node node pos child else invalid
+  jump scan
+next:
+  set node child
+  jump scan
+done:
+  return ok
+invalid:
+  return err
+end
+
+# On duplicate or refused growth, the caller retains both incoming values.
+proc btree_try_insert<K:key,V> in tree:BTreeMap<K,V> key:K value:V ok tree err tree key value
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word cap:word count:word src:word dst:word length:word pair:KeyValue<K,V>
+  unpack tree nodes entries links root top_node free_node top free
+  set node 0
+  set pos 0
+  set slot 0
+  ref.local needle key
+  # Only probe separately when a new element would require allocation.
+  # At capacity, detect a duplicate before requesting any storage.
+  eq free 0 -> capacity locate
+capacity:
+  slots.capacity cap entries
+  lt top cap -> locate check_duplicate
+check_duplicate:
+  call tree_find<K,V> nodes entries needle root node pos slot -> refused_loan grow
+grow:
+  call tree_grow<K,V> nodes links entries cap else refused_loan
+locate:
+  call tree_leaf<K,V> nodes entries needle root top_node free_node node pos else refused_loan
+  drop needle
+  eq free 0 -> fresh reuse
+fresh:
+  set slot top
+  add top top 1
+  jump shift
+reuse:
+  sub slot free 1
+  owner.load free links slot else refused
+shift:
+  owner.load count nodes node else refused
+  add src node 1
+  add src src pos
+  add dst src 1
+  sub length count pos
+  call word_copy_within nodes src dst length else refused
+  owner.store nodes src slot else refused
+  add count count 1
+  owner.store nodes node count else refused
+  pack pair key value
+  slots.put entries slot pair else refuse_pair
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+refuse_pair:
+  unpack pair key value
+  jump refused
+refused_loan:
+  drop needle
+refused:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+# Fast read of a word-valued mapping. The resident key never leaves its slot.
+proc btree_get_word<K:key> in tree:BTreeMap<K,word> query:K value?:word ok tree query value err tree query
+  locals nodes:owner entries:slots<KeyValue<K,word>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:ref<KeyValue<K,word>> v:ref<word>
+  unpack tree nodes entries links root top_node free_node top free
+  set node 0
+  set pos 0
+  set slot 0
+  ref.local needle query
+  call tree_find<K,word> nodes entries needle root node pos slot else missing
+  slots.borrow pair entries slot else missing
+  ref.field v pair value
+  ref.word value v
+  drop v
+  drop pair
+  drop needle
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+missing:
+  drop needle
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+# Remove the first/last/internal slot in a leaf without moving any payload.
+private proc tree_leaf_erase in nodes:owner node:word pos:word removed:word ok = err =
+  locals count:word a:word b:word length:word
+  owner.load count nodes node else invalid
+  add a node 1
+  add a a pos
+  owner.load removed nodes a else invalid
+  add b a 1
+  sub count count 1
+  sub length count pos
+  call word_copy_within nodes b a length else invalid
+  owner.store nodes node count else invalid
+  return ok
+invalid:
+  return err
+end
+
+# Append the separator and all of right to left, remove one parent key/edge,
+# and recycle the empty right node. The two children have four entries each.
+private proc tree_merge in nodes:owner parent:word pos:word left:word right:word free_node:word ok = err =
+  locals a:word b:word length:word count:word value:word
+  add a parent 1
+  add a a pos
+  owner.load value nodes a else invalid
+  add b left 5
+  owner.store nodes b value else invalid
+  add a right 1
+  add b left 6
+  set length 4
+  call word_copy_within nodes a b length else invalid
+  add a right 10
+  owner.load value nodes a else invalid
+  eq value 0 -> parent_keys children
+children:
+  add b left 15
+  set length 5
+  call word_copy_within nodes a b length else invalid
+parent_keys:
+  owner.store nodes left 9 else invalid
+  owner.load count nodes parent else invalid
+  sub count count 1
+  sub length count pos
+  add b parent 1
+  add b b pos
+  add a b 1
+  call word_copy_within nodes a b length else invalid
+  add b parent 11
+  add b b pos
+  add a b 1
+  call word_copy_within nodes a b length else invalid
+  owner.store nodes parent count else invalid
+  owner.store nodes right free_node else invalid
+  set free_node right
+  return ok
+invalid:
+  return err
+end
+
+# Move the parent's separating key down and the left sibling's last key up.
+private proc tree_lend_left in nodes:owner parent:word pos:word child:word sibling:word ok = err =
+  locals a:word b:word n:word length:word key:word at:word child0:word
+  add a child 1
+  add b a 1
+  set length 4
+  call word_copy_within nodes a b length else invalid
+  add at parent pos
+  owner.load key nodes at else invalid
+  owner.store nodes a key else invalid
+  owner.load n nodes sibling else invalid
+  add a sibling n
+  owner.load key nodes a else invalid
+  owner.store nodes at key else invalid
+  add a child 10
+  owner.load child0 nodes a else invalid
+  eq child0 0 -> counts children
+children:
+  add b a 1
+  set length 5
+  call word_copy_within nodes a b length else invalid
+  add b sibling 10
+  add b b n
+  owner.load child0 nodes b else invalid
+  owner.store nodes a child0 else invalid
+counts:
+  sub n n 1
+  owner.store nodes sibling n else invalid
+  owner.store nodes child 5 else invalid
+  return ok
+invalid:
+  return err
+end
+
+# Symmetric rotation from the right sibling.
+private proc tree_lend_right in nodes:owner parent:word pos:word child:word sibling:word ok = err =
+  locals a:word b:word n:word length:word key:word at:word child0:word
+  add at parent 1
+  add at at pos
+  owner.load key nodes at else invalid
+  add b child 5
+  owner.store nodes b key else invalid
+  add b sibling 1
+  owner.load key nodes b else invalid
+  owner.store nodes at key else invalid
+  owner.load n nodes sibling else invalid
+  sub length n 1
+  add a b 1
+  call word_copy_within nodes a b length else invalid
+  add b sibling 10
+  owner.load child0 nodes b else invalid
+  eq child0 0 -> counts children
+children:
+  add a child 15
+  owner.store nodes a child0 else invalid
+  add a b 1
+  call word_copy_within nodes a b n else invalid
+counts:
+  owner.store nodes sibling length else invalid
+  owner.store nodes child 5 else invalid
+  return ok
+invalid:
+  return err
+end
+
+# Before descending, make sure the selected child has at least five keys.
+# This allows a leaf removal without propagating an underflow on the return.
+private proc tree_prepare in nodes:owner parent:word pos:word free_node:word child:word ok = err =
+  locals count:word a:word base:word left:word right:word n:word sep:word
+  add base parent 10
+  add base base pos
+  owner.load child nodes base else invalid
+  owner.load n nodes child else invalid
+  lt 4 n -> done try_left
+try_left:
+  eq pos 0 -> try_right left_index
+left_index:
+  sub a base 1
+  owner.load left nodes a else invalid
+  owner.load n nodes left else invalid
+  lt 4 n -> lend_left try_right
+lend_left:
+  call tree_lend_left nodes parent pos child left else invalid
+  return ok
+try_right:
+  owner.load count nodes parent else invalid
+  lt pos count -> right_index merge_left
+right_index:
+  add a base 1
+  owner.load right nodes a else invalid
+  owner.load n nodes right else invalid
+  lt 4 n -> lend_right merge_right
+lend_right:
+  call tree_lend_right nodes parent pos child right else invalid
+  return ok
+merge_right:
+  call tree_merge nodes parent pos child right free_node else invalid
+  return ok
+merge_left:
+  sub sep pos 1
+  sub a base 1
+  owner.load left nodes a else invalid
+  call tree_merge nodes parent sep left child free_node else invalid
+  set child left
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Extract one extreme entry handle from a subtree with at least five keys.
+private proc tree_extreme in nodes:owner start:word last:word free_node:word removed:word ok = err =
+  locals node:word pos:word child:word at:word count:word
+  set node start
+  set child 0
+next:
+  owner.load count nodes node else invalid
+  add at node 10
+  owner.load child nodes at else invalid
+  eq child 0 -> leaf descend
+descend:
+  select.eq pos last 0 0 count
+  call tree_prepare nodes node pos free_node child else invalid
+  set node child
+  jump next
+leaf:
+  sub pos count 1
+  select.eq pos last 0 0 pos
+  call tree_leaf_erase nodes node pos removed else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc tree_delete<K:key,V> in nodes:owner entries:slots<KeyValue<K,V>> needle:ref<K> root:word free_node:word removed:word ok = err =
+  locals node:word pos:word left:word right:word at:word count:word replacement:word direction:word
+  set node root
+  set pos 0
+  set left 0
+  set replacement 0
+next:
+  call tree_scan<K,V> nodes entries needle node pos removed -> found descend
+descend:
+  add at node 10
+  owner.load left nodes at else absent
+  eq left 0 -> absent prepare
+prepare:
+  call tree_prepare nodes node pos free_node left else absent
+  set node left
+  jump next
+found:
+  add at node 10
+  owner.load left nodes at else absent
+  eq left 0 -> leaf internal
+leaf:
+  call tree_leaf_erase nodes node pos removed else absent
+  return ok
+internal:
+  add at at pos
+  owner.load left nodes at else absent
+  add at at 1
+  owner.load right nodes at else absent
+  owner.load count nodes left else absent
+  lt 4 count -> predecessor check_right
+check_right:
+  owner.load count nodes right else absent
+  lt 4 count -> successor merge
+predecessor:
+  set direction 1
+  call tree_extreme nodes left direction free_node replacement else absent
+  jump replace
+successor:
+  set direction 0
+  call tree_extreme nodes right direction free_node replacement else absent
+replace:
+  add at node 1
+  add at at pos
+  owner.store nodes at replacement else absent
+  return ok
+merge:
+  call tree_merge nodes node pos left right free_node else absent
+  set node left
+  jump next
+absent:
+  return err
+end
+
+# A deletion can empty an internal root even when its search misses. Its
+# only child becomes the next root, and the old root rejoins the free list.
+private proc tree_shrink_root in nodes:owner root:word free_node:word ok = err =
+  locals n:word at:word child:word
+  owner.load n nodes root else invalid
+  eq n 0 -> maybe done
+maybe:
+  add at root 10
+  owner.load child nodes at else invalid
+  eq child 0 -> done shrink
+shrink:
+  owner.store nodes root free_node else invalid
+  set free_node root
+  set root child
+done:
+  return ok
+invalid:
+  return err
+end
+
+proc btree_take<K:key,V> in tree:BTreeMap<K,V> query:K item?:KeyValue<K,V> ok tree query item err tree query
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> slot:word found:word
+  unpack tree nodes entries links root top_node free_node top free
+  set slot 0
+  ref.local needle query
+  call tree_delete<K,V> nodes entries needle root free_node slot -> hit miss
+hit:
+  set found 1
+  jump close
+miss:
+  set found 0
+close:
+  drop needle
+  call tree_shrink_root nodes root free_node else absent
+  eq found 0 -> absent take
+take:
+  owner.store links slot free else absent
+  add free slot 1
+  slots.take entries slot item else absent
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+absent:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+proc btree_release_empty<K,V> in tree:BTreeMap<K,V> ok - err tree
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word
+  unpack tree nodes entries links root top_node free_node top free
+  slots.release_empty entries else occupied
+  drop links
+  drop nodes
+  return ok
+occupied:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+private proc btree_pop_end<K,V> in tree:BTreeMap<K,V> last:word item?:KeyValue<K,V> ok tree last item err tree last
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word n:word slot:word
+  unpack tree nodes entries links root top_node free_node top free
+  slots.len n entries
+  eq n 0 -> absent remove
+remove:
+  set slot 0
+  call tree_extreme nodes root last free_node slot else absent
+  call tree_shrink_root nodes root free_node else absent
+  owner.store links slot free else absent
+  add free slot 1
+  slots.take entries slot item else absent
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+absent:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+proc btree_pop_first<K,V> in tree:BTreeMap<K,V> item?:KeyValue<K,V> ok tree item err tree
+  locals last:word
+  set last 0
+  call btree_pop_end<K,V> tree last item -> found absent
+found:
+  return ok
+absent:
+  return err
+end
+
+proc btree_pop_last<K,V> in tree:BTreeMap<K,V> item?:KeyValue<K,V> ok tree item err tree
+  locals last:word
+  set last 1
+  call btree_pop_end<K,V> tree last item -> found absent
+found:
+  return ok
+absent:
+  return err
+end
+
+# A cursor owns the tree while it holds node positions. A visit keeps its
+# resident key private while the caller holds the corresponding mutable value.
+private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word
+private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word key:K
+
+private proc tree_path in nodes:owner root:word path?:owner ok nodes root path err nodes root
+  locals node:word words:word at:word count:word
+  set node root
+  set words 0
+level:
+  owner.load count nodes node else refused
+  eq count 0 -> allocate frame
+frame:
+  add words words 2
+  add at node 10
+  owner.load node nodes at else refused
+  eq node 0 -> allocate level
+allocate:
+  owner.new path words else refused
+  return ok
+refused:
+  return err
+end
+
+private proc tree_push_path in path:owner depth:word node:word pos:word ok = err =
+  owner.store path depth node else invalid
+  add depth depth 1
+  owner.store path depth pos else invalid
+  add depth depth 1
+  return ok
+invalid:
+  return err
+end
+
+# Push the left spine. The top frame identifies the next unvisited entry.
+private proc tree_left_spine in nodes:owner path:owner depth:word start:word ok = err =
+  locals node:word pos:word count:word at:word
+  set pos 0
+  set node start
+level:
+  eq node 0 -> done frame
+frame:
+  owner.load count nodes node else invalid
+  eq count 0 -> done push
+push:
+  call tree_push_path path depth node pos else invalid
+  add at node 10
+  owner.load node nodes at else invalid
+  jump level
+done:
+  return ok
+invalid:
+  return err
+end
+
+proc btree_cursor_start<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word
+  unpack tree nodes entries links root top_node free_node top free
+  call tree_path nodes root path else refused
+  set depth 0
+  call tree_left_spine nodes path depth root else clear
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  return ok
+clear:
+  drop path
+refused:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+# Position at the first key >= query; a nonzero exclusive flag skips equality.
+# The cursor is valid and empty when the query exceeds the greatest key.
+proc btree_cursor_seek<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err tree query exclusive
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word
+  unpack tree nodes entries links root top_node free_node top free
+  call tree_path nodes root path else refused
+  ref.local needle query
+  set depth 0
+  set node root
+  set pos 0
+  set slot 0
+scan:
+  call tree_scan<K,V> nodes entries needle node pos slot -> equal candidate
+equal:
+  eq exclusive 0 -> match after
+match:
+  call tree_push_path path depth node pos else clear
+  jump ready
+after:
+  add pos pos 1
+candidate:
+  owner.load count nodes node else clear
+  lt pos count -> remember descend
+remember:
+  call tree_push_path path depth node pos else clear
+descend:
+  add at node 10
+  owner.load child nodes at else clear
+  eq child 0 -> ready branch
+branch:
+  add at at pos
+  owner.load node nodes at else clear
+  jump scan
+ready:
+  drop needle
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  return ok
+clear:
+  drop needle
+  drop path
+refused:
+  pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+private proc tree_advance in nodes:owner path:owner depth:word slot:word ok = err =
+  locals at:word node:word pos:word count:word child:word
+  eq depth 0 -> empty frame
+frame:
+  sub at depth 2
+  owner.load node path at else empty
+  add at at 1
+  owner.load pos path at else empty
+  set depth at
+  sub depth depth 1
+  add at node 1
+  add at at pos
+  owner.load slot nodes at else empty
+  add pos pos 1
+  owner.load count nodes node else empty
+  lt pos count -> keep descend
+keep:
+  call tree_push_path path depth node pos else empty
+descend:
+  add at node 10
+  owner.load child nodes at else empty
+  eq child 0 -> done branch
+branch:
+  add at at pos
+  owner.load child nodes at else empty
+  call tree_left_spine nodes path depth child else empty
+done:
+  return ok
+empty:
+  return err
+end
+
+proc btree_cursor_next<K,V> in cur:BTreeCursor<K,V> visit?:BTreeVisit<K,V> value?:V ok visit value err cur
+  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word slot:word item:KeyValue<K,V> key:K
+  unpack cur tree path depth
+  unpack tree nodes entries links root top_node free_node top free
+  set slot 0
+  call tree_advance nodes path depth slot else empty
+  slots.take entries slot item else empty
+  unpack item key value
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  pack visit cur slot key
+  return ok
+empty:
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  return err
+end
+
+proc btree_visit_key_word<V> in visit:BTreeVisit<word,V> result?:word ok visit result err visit
+  locals cur:BTreeCursor<word,V> slot:word key:word
+  unpack visit cur slot key
+  set result key
+  pack visit cur slot key
+  return ok
+end
+
+proc btree_visit_cmp<K:key,V> in visit:BTreeVisit<K,V> query:K order?:word ok visit query order err visit query
+  locals cur:BTreeCursor<K,V> slot:word key:K a:ref<K> b:ref<K>
+  unpack visit cur slot key
+  ref.local a key
+  ref.local b query
+  ref.cmp order a b
+  drop b
+  drop a
+  pack visit cur slot key
+  return ok
+end
+
+proc btree_visit_close<K,V> in visit:BTreeVisit<K,V> value:V cur?:BTreeCursor<K,V> ok cur err visit value
+  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word slot:word item:KeyValue<K,V> key:K
+  unpack visit cur slot key
+  unpack cur tree path depth
+  unpack tree nodes entries links root top_node free_node top free
+  pack item key value
+  slots.put entries slot item else retained
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  return ok
+retained:
+  unpack item key value
+  pack tree nodes entries links root top_node free_node top free
+  pack cur tree path depth
+  pack visit cur slot key
+  return err
+end
+
+proc btree_cursor_close<K,V> in cur:BTreeCursor<K,V> tree?:BTreeMap<K,V> ok tree err cur
+  locals path:owner depth:word
+  unpack cur tree path depth
+  drop path
+  return ok
+end

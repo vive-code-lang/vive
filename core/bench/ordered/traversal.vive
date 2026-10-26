@@ -1,0 +1,213 @@
+import ../../std/btree_set.vive
+
+# Generate every key in [0,n) in ascending, descending, or even/odd order.
+private proc ordered_key in n:word mode:word i:word key:word ok = err =
+  locals even:word odd:word
+  eq mode 0 -> ascending mixed
+mixed:
+  eq mode 1 -> descending alternate
+ascending:
+  set key i
+  return ok
+descending:
+  sub key n i
+  sub key key 1
+  return ok
+alternate:
+  shr even n 1
+  and odd n 1
+  add even even odd
+  lt i even -> even_key odd_key
+even_key:
+  add key i i
+  return ok
+odd_key:
+  sub key i even
+  add key key key
+  add key key 1
+  return ok
+end
+
+# Use sparse even keys so searches encounter both present and absent bounds.
+proc traverse in n:word query:word mode:word limit:word result?:word ok n query mode limit result err n query mode limit
+  locals tree:BTreeMap<word,word> cur:BTreeCursor<word,word> visit:BTreeVisit<word,word> pair:KeyValue<word,word> i:word key:word value:word order:word seq:word cap:word seen:word h:word at:word size:word
+  set cap 0
+  call btree_init<word,word> tree cap else refused
+  set i 0
+  set seq 2
+fill:
+  lt i n else edit
+  set key 0
+  call ordered_key n seq i key else bad
+  add key key key
+  xor value key 90
+  call btree_try_insert<word,word> tree key value else bad
+  add i i 1
+  jump fill
+edit:
+  eq n 0 -> open prune
+prune:
+  # Remove one existing key, introduce an odd one, then traverse.
+  call btree_take<word,word> tree cap pair else bad
+  unpack pair key value
+  set key 1
+  call btree_try_insert<word,word> tree key value else bad
+open:
+  eq mode 2 -> start seek
+start:
+  call btree_cursor_start<word,word> tree cur else bad
+  jump iterate
+seek:
+  call btree_cursor_seek<word,word> tree query mode cur else bad
+iterate:
+  set seen 0
+  set h 7
+next:
+  lt seen limit else close
+  call btree_cursor_next<word,word> cur visit value else close
+  call btree_visit_key_word<word> visit key else bad_visit
+  call btree_visit_cmp<word,word> visit query order else bad_visit
+  mul h h 257
+  add h h key
+  mul h h 257
+  add h h value
+  mul h h 257
+  add h h order
+  drop order
+  drop key
+  add value value 19
+  call btree_visit_close<word,word> visit value cur else bad_visit
+  add seen seen 1
+  jump next
+close:
+  call btree_cursor_close<word,word> cur tree else bad_cursor
+  call btree_len<word,word> tree size else bad
+  mul h h 257
+  add h h size
+  set at 0
+verify:
+  lt at size else done
+  add key at at
+  select.eq key at 0 1 key
+  call btree_get_word<word> tree key value else bad
+  mul h h 257
+  add h h value
+  drop value
+  add at at 1
+  jump verify
+done:
+  set result h
+  drop tree
+  return ok
+bad_visit:
+  drop visit
+  return err
+bad_cursor:
+  drop cur
+  return err
+bad:
+  drop tree
+refused:
+  return err
+end
+
+proc set_trace in n:word mode:word result?:word ok n mode result err n mode
+  locals set:BTreeSet<word> cap:word i:word seq:word key:word probe:word stored:word found:word h:word size:word parity:word
+  set cap 0
+  call btree_set_init<word> set cap else refused
+  set i 0
+  set seq mode
+fill:
+  lt i n else membership
+  set key 0
+  call ordered_key n seq i key else bad
+  add key key key
+  call btree_set_try_insert<word> set key else bad
+  add i i 1
+  jump fill
+membership:
+  set h 3
+  set i 0
+query:
+  lt i n else drain
+  add probe i i
+  set key probe
+  call btree_set_try_insert<word> set key -> bad duplicate
+duplicate:
+  eq key probe else bad
+  call btree_set_contains<word> set probe found else bad
+  eq found 1 else bad
+  drop found
+  add probe probe 1
+  call btree_set_contains<word> set probe found else bad
+  eq found 0 else bad
+  drop found
+  and parity i 3
+  eq parity 1 -> remove step
+remove:
+  sub probe probe 1
+  call btree_set_take<word> set probe stored else bad
+  mul h h 257
+  add h h stored
+  drop stored
+step:
+  add i i 1
+  jump query
+drain:
+  call btree_set_len<word> set size else bad
+  mul h h 257
+  add h h size
+  drop size
+  set i 0
+pop:
+  and parity i 1
+  eq parity 0 -> first last
+first:
+  call btree_set_pop_first<word> set stored -> observe done
+last:
+  call btree_set_pop_last<word> set stored -> observe done
+observe:
+  mul h h 257
+  add h h stored
+  drop stored
+  add i i 1
+  jump pop
+done:
+  call btree_set_len<word> set size else bad
+  eq size 0 else bad
+  call btree_set_drop<word> set else refused
+  set result h
+  return ok
+bad:
+  drop set
+refused:
+  return err
+end
+
+proc copy_trace in src:word dst:word count:word result?:word ok src dst count result err src dst count
+  locals data:owner i:word value:word h:word
+  owner.from data 5 6 7 8 9 10 11 else refused
+  call word_copy_within data src dst count -> copied retained
+copied:
+  set h 1
+  jump inspect
+retained:
+  set h 0
+inspect:
+  set i 0
+next:
+  lt i 7 else done
+  owner.load value data i else bad
+  mul h h 31
+  add h h value
+  add i i 1
+  jump next
+done:
+  set result h
+  drop data
+  return ok
+bad:
+  drop data
+refused:
+  return err
+end

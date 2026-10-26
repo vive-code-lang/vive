@@ -1,0 +1,42 @@
+import storage
+
+# Copy count words within one owner. Both complete ranges are checked before
+# the first store. Overlap is allowed in either direction, including equality.
+proc word_copy_within in data:owner src:word dst:word count:word ok = err =
+  locals n:word room:word i:word a:word b:word value:word
+  owner.len n data
+  le src n else invalid
+  sub room n src
+  le count room else invalid
+  le dst n else invalid
+  sub room n dst
+  le count room else invalid
+  eq src dst -> done choose
+choose:
+  lt src dst -> backward forward
+backward:
+  set i count
+back:
+  eq i 0 -> done back_one
+back_one:
+  sub i i 1
+  add a src i
+  add b dst i
+  owner.load value data a else invalid
+  owner.store data b value else invalid
+  jump back
+forward:
+  set i 0
+front:
+  lt i count else done
+  add a src i
+  add b dst i
+  owner.load value data a else invalid
+  owner.store data b value else invalid
+  add i i 1
+  jump front
+done:
+  return ok
+invalid:
+  return err
+end

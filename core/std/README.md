@@ -12,6 +12,8 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 [Deque<T>, HashMap<K,V>, and HashSet<K>](owned-collections.md) use checked moves for owned elements, keys, and values. Deques support both ends and indexed edits; maps and sets compare keys by content. Failed growth preserves the inputs, and removal transfers the original resident value. [Example](../examples/owned-collections.vive) · [C++ and Rust comparison](../bench/owned-collections/README.md).
 
+Ordered maps and sets use a degree-five B-tree. Insertion preserves both incoming owners on duplicate or refused growth, and extraction transfers the original resident. A map cursor can seek to an inclusive or exclusive bound and visit or replace values in key order. [Map, set and cursor operations](btree.md)
+
 [BinaryHeap<T>](binary_heap.vive) stores its elements in a dense vector. It borrows residents for each comparison and swaps complete values to restore heap order. `heap_push` preserves the incoming item on allocation refusal. `heap_pop` returns the largest original item and fails on an empty heap. Push and pop take O(log n) comparisons.
 
 [Sorted word search](search.vive) supplies `lower_bound`, `upper_bound` and `binary_search` on a read-only span. Indices are relative to the span, including a nonzero-offset subspan. Binary search returns the first equal index on success and the insertion index on a miss. All three use O(log n) comparisons.
