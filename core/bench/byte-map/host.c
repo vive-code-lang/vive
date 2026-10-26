@@ -6,6 +6,9 @@
 
 bool vive_exercise(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_partial_table(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_exercise_inplace(uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+bool vive_captured_output(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_inplace_unary(uint8_t *, size_t, uint64_t *);
 
 struct map_case {
     uint64_t mode;
@@ -15,6 +18,17 @@ struct map_case {
 };
 static const struct map_case cases[] = {
 #include "cases.inc"
+};
+
+static const struct {
+    uint64_t mode;
+    size_t len;
+    uint64_t context;
+    uint8_t src[32], expected[32];
+    bool ok;
+    uint64_t result;
+} inplace[] = {
+#include "inplace.inc"
 };
 
 int main(void) {
@@ -39,4 +53,22 @@ int main(void) {
     uint64_t result = 17;
     assert(!vive_partial_table(source, sizeof source, destination, sizeof destination, &result));
     assert(result == 17 && destination[0] == 3 && destination[1] == 231 && destination[2] == 231);
+    for (size_t i = 0; i < sizeof inplace / sizeof inplace[0]; ++i) {
+        _Alignas(uint64_t) uint8_t buf[34];
+        memset(buf, 231, sizeof buf);
+        memcpy(buf + 1, inplace[i].src, inplace[i].len);
+        result = UINT64_MAX;
+        bool ok = vive_exercise_inplace(inplace[i].len ? buf + 1 : NULL, inplace[i].len,
+                                        inplace[i].mode, inplace[i].context, &result);
+        assert(ok == inplace[i].ok && result == inplace[i].result);
+        assert(!memcmp(buf + 1, inplace[i].expected, inplace[i].len));
+        assert(buf[0] == 231 && buf[inplace[i].len + 1] == 231);
+    }
+    uint8_t data[] = {1, 2}, wide[4], expected[] = {0, 6, 0, 7};
+    assert(vive_captured_output(data, 2, wide, sizeof wide, 5, &result));
+    assert(result == 4 && !memcmp(wide, expected, 4));
+    assert(vive_inplace_unary(wide, sizeof wide, &result));
+    assert(result == 4 && wide[1] == 7 && wide[3] == 8);
+    uint64_t shared = 1;
+    assert(!vive_inplace_unary((uint8_t *)&shared, sizeof shared, &shared) && shared == 1);
 }

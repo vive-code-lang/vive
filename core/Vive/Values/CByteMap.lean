@@ -16,43 +16,49 @@ private def nativeOrder (layout : ByteLayout) (native portable : List String) : 
 
 private def wordType (layout : ByteLayout) := "uint" ++ toString (layout.bytes * 8) ++ "_t"
 
-private def readElement (layout : ByteLayout) : List String :=
+private def readElement (layout : ByteLayout) (ptr : String) : List String :=
   let lanes := (List.range layout.bytes).map fun lane =>
-    let b := "(uint64_t)" ++ cell "input" layout lane
+    let b := "(uint64_t)" ++ cell ptr layout lane
     let shift := layout.shiftAt lane
     if shift == 0 then b else "(" ++ b ++ " << " ++ toString shift ++ ")"
   nativeOrder layout ["    " ++ wordType layout ++ " in_element;",
-    "    memcpy(&in_element, input + i * " ++ toString layout.bytes ++ ", sizeof in_element);",
+    "    memcpy(&in_element, " ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", sizeof in_element);",
     "    uint64_t value = in_element;"]
     ["    uint64_t value = " ++ String.intercalate " | " lanes ++ ";"]
 
-private def writeElement (layout : ByteLayout) : List String :=
+private def writeElement (layout : ByteLayout) (ptr : String) : List String :=
   let lanes := (List.range layout.bytes).map fun lane =>
     let shift := layout.shiftAt lane
     let byte := if shift == 0 then "value" else "(value >> " ++ toString shift ++ ")"
-    "    " ++ cell "output" layout lane ++ " = (uint8_t)" ++ byte ++ ";"
+    "    " ++ cell ptr layout lane ++ " = (uint8_t)" ++ byte ++ ";"
   nativeOrder layout ["    " ++ wordType layout ++ " out_element = (" ++ wordType layout ++ ")value;",
-    "    memcpy(output + i * " ++ toString layout.bytes ++ ", &out_element, sizeof out_element);"] lanes
+    "    memcpy(" ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", &out_element, sizeof out_element);"] lanes
 
-/-- The two caller-owned ranges are disjoint. Every access is within an
-    already validated complete element; byte assembly also permits unaligned
-    buffers and specifies the same order on little- and big-endian hosts. -/
+/-- An in-place map uses one writable pointer. A map with a separate
+    destination receives two disjoint ranges. Every access is inside a
+    complete element, including when the buffer is unaligned. -/
 def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
   let a := toString spec.input.bytes
   let b := toString spec.output.bytes
-  let misaligned := if spec.input.bytes == 1 then "" else "a0->len % " ++ a ++ " || "
-  let call := if mayFault then
-    ["    int status = " ++ target ++ "(&value);", "    if (status != 1) return status;"]
-  else ["    if (!" ++ target ++ "(&value)) return false;"]
+  let checks := (if spec.input.bytes == 1 then [] else ["a0->len % " ++ a]) ++
+    (if spec.inPlace then [] else ["count > a1->len / " ++ b])
+  let guard := if checks.isEmpty then [] else ["  if (" ++ String.intercalate " || " checks ++ ") return false;"]
+  let (src, dst, pointers, viewCount) := if spec.inPlace then
+    ("plane", "plane", ["  uint8_t *restrict plane = a0->data;"], 1)
+  else ("input", "output", ["  const uint8_t *restrict input = a0->data;",
+    "  uint8_t *restrict output = a1->data;"], 2)
+  let capture := if spec.capturesWord then ["  const uint64_t context = *a" ++ toString viewCount ++ ";"] else []
+  let reload := if spec.capturesWord then ["    uint64_t arg = context;"] else []
+  let args := if spec.capturesWord then "(&value, &arg)" else "(&value)"
+  let call := if mayFault then ["    int status = " ++ target ++ args ++ ";", "    if (status != 1) return status;"]
+    else ["    if (!" ++ target ++ args ++ ") return false;"]
   let fits := if spec.output.bytes == 8 then [] else
     ["    if (value > UINT" ++ toString (spec.output.bytes * 8) ++ "_MAX) return false;"]
   String.intercalate "\n" <|
-    ["  const size_t count = a0->len / " ++ a ++ ";",
-     "  if (" ++ misaligned ++ "count > a1->len / " ++ b ++ ") return false;",
-     "  const uint8_t *restrict input = a0->data;",
-     "  uint8_t *restrict output = a1->data;",
-     "  for (size_t i = 0; i < count; ++i) {"] ++
-    readElement spec.input ++ call ++ fits ++ writeElement spec.output ++
-    ["  }", "  *a2 = count * " ++ b ++ ";", "  return true;"]
+    ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
+    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input src ++ reload ++
+    call ++ fits ++ writeElement spec.output dst ++
+    ["  }", "  *a" ++ toString (viewCount + (if spec.capturesWord then 1 else 0)) ++
+      " = count * " ++ b ++ ";", "  return true;"]
 
 end Vive.Values.Native

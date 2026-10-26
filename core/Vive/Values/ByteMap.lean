@@ -13,27 +13,35 @@ def ByteLayout.parse : String → Result ByteLayout
 def ByteLayout.shiftAt (layout : ByteLayout) (offset : Nat) :=
   8 * (if layout.bigEndian then layout.bytes - 1 - offset else offset)
 
-private def loadElement (layout : ByteLayout) : List String :=
+private def loadElement (layout : ByteLayout) (view : String) : List String :=
   "set sample 0" :: (List.range layout.bytes).flatMap fun i =>
-    ["bytes.load byte src read else refused", s!"shl byte byte {layout.shiftAt i}",
+    [s!"bytes.load byte {view} read else refused", s!"shl byte byte {layout.shiftAt i}",
      "xor sample sample byte", "add read read 1"]
 
-private def storeElement (layout : ByteLayout) : List String :=
+private def storeElement (layout : ByteLayout) (view : String) : List String :=
   let fits := if layout.bytes == 8 then [] else [s!"le sample {2 ^ (8 * layout.bytes) - 1} else refused"]
   fits ++ (List.range layout.bytes).flatMap fun i =>
     [s!"shr byte sample {layout.shiftAt i}", "and byte byte 255",
-     "bytes.store dst written byte else refused", "add written written 1"]
+     s!"bytes.store {view} written byte else refused", "add written written 1"]
 
 def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivate : Bool) : Proc := Id.run do
+  let slot := fun (name : String) (ty : Ty) (live : Bool) =>
+    ({ name, ty, live, location := some location } : Slot)
+  let (src, dst, views) := if spec.inPlace then
+    ("plane", "plane", [slot "plane" .mutbytes true])
+  else ("src", "dst", [slot "src" .bytes true, slot "dst" .mutbytes true])
+  let capacity := if spec.inPlace then [] else [
+    s!"bytes.len capacity {dst}", s!"shr count length {Nat.log2 spec.input.bytes}",
+    s!"shr capacity capacity {Nat.log2 spec.output.bytes}", "le count capacity else refused"]
+  -- A callee may update its word slot. Give each element its own copy.
+  let invoke := if spec.capturesWord then
+    ["set arg context", s!"call {spec.mapper} sample arg else refused"]
+  else [s!"call {spec.mapper} sample else refused"]
   let blocks := [
-    ("", ["bytes.len length src", "bytes.len capacity dst",
-          s!"and residue length {spec.input.bytes - 1}", "eq residue 0 else refused",
-          s!"shr count length {Nat.log2 spec.input.bytes}",
-          s!"shr capacity capacity {Nat.log2 spec.output.bytes}", "le count capacity else refused",
-          "set read 0", "set written 0"]),
+    ("", [s!"bytes.len length {src}", s!"and residue length {spec.input.bytes - 1}", "eq residue 0 else refused"] ++
+      capacity ++ ["set read 0", "set written 0"]),
     ("loop", ["lt read length -> element done"]),
-    ("element", loadElement spec.input ++ [s!"call {spec.mapper} sample else refused"] ++
-                storeElement spec.output ++ ["jump loop"]),
+    ("element", loadElement spec.input src ++ invoke ++ storeElement spec.output dst ++ ["jump loop"]),
     ("done", ["set out written", "return ok"]),
     ("refused", ["return err"])]
   let mut labels := []
@@ -42,21 +50,25 @@ def MapSpec.elaborate (spec : MapSpec) (name origin location : String) (isPrivat
     if !label.isEmpty then labels := (label, body.size) :: labels
     for line in lines do
       body := body.push { location, words := line.splitOn " " }
-  let slot := fun (name : String) (ty : Ty) (live : Bool) =>
-    ({ name, ty, live, location := some location } : Slot)
-  let locals := ["length", "capacity", "residue", "count", "read", "written", "sample", "byte"]
+  let inputs := views ++ (if spec.capturesWord then [slot "context" .word true] else [])
+  let names := inputs.map (·.name)
+  let locals := ["length", "residue", "read", "written", "sample", "byte"] ++
+    (if spec.inPlace then [] else ["capacity","count"]) ++ (if spec.capturesWord then ["arg"] else [])
   return {
     name, origin, location, isPrivate, params := [], labels := labels.reverse, body,
-    args := [slot "src" .bytes true, slot "dst" .mutbytes true, slot "out" .word false],
-    locals := locals.map (fun n => slot n .word false), yes := ["src", "dst", "out"], no := ["src", "dst"],
+    args := inputs ++ [slot "out" .word false],
+    locals := locals.map (fun n => slot n .word false), yes := names ++ ["out"], no := names,
     byteMap := some spec }
 
 /-- Only the scalar's interface is constrained. A mapper can allocate, refuse,
     or fault under ordinary checked call semantics. -/
 def MapSpec.checkMapper (spec : MapSpec) (p : Program) : Result Unit := do
   let some d := p.procs.find? (·.name == spec.mapper) | throw s!"unknown map procedure '{spec.mapper}'"
-  let [x] := d.args | throw s!"map procedure '{d.name}' must accept one in-place word"
-  unless d.params.isEmpty && x.ty == .word && x.live && d.yes == [x.name] && d.no == [x.name] do
-    throw s!"map procedure '{d.name}' must retain one in-place word on both exits"
+  let shape := if spec.capturesWord then "the element word and one captured word" else "one in-place word"
+  unless d.args.length == (if spec.capturesWord then 2 else 1) do
+    throw s!"map procedure '{d.name}' must accept {shape}"
+  unless d.params.isEmpty && d.args.all (fun x => x.ty == .word && x.live &&
+      d.yes.contains x.name && d.no.contains x.name) do
+    throw s!"map procedure '{d.name}' must retain {shape} on both exits"
 
 end Vive.Values

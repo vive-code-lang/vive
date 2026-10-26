@@ -150,9 +150,13 @@ private structure RawProc where
   deriving Inhabited
 
 private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
-  let [name, src, dst, mapper] := args | throw "expected 'map name input-layout output-layout procedure'"
-  let spec := { input := ← ByteLayout.parse src, output := ← ByteLayout.parse dst,
-                mapper := ← identifier mapper : MapSpec }
+  let name :: src :: dst :: mapper :: opts := args |
+    throw "expected 'map name input-layout output-layout procedure' or 'map name inplace layout procedure'"
+  let capturesWord ← match opts with
+    | [] => pure false | ["with", "word"] => pure true | _ => throw "expected map option 'with word'"
+  let input ← ByteLayout.parse (if src == "inplace" then dst else src)
+  let separateOutput ← if src == "inplace" then pure none else some <$> ByteLayout.parse dst
+  let spec := { input, separateOutput, mapper := ← identifier mapper, capturesWord : MapSpec }
   return { header := ln, name := ← identifier name, sig := [], isPrivate, body := #[], byteMap := some spec }
 
 private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do

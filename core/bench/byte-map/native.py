@@ -37,6 +37,28 @@ end
 map partial_table u16le u8 cached
 """
 
+CAPTURE = """
+private proc captured in x:word arg:word ok = err =
+  locals held:owner
+  eq x 13 -> refused possible_fault
+possible_fault:
+  eq x 17 -> fatal apply
+fatal:
+  owner.new held 1 else refused
+  fault
+apply:
+  add x x arg
+  set arg 0
+  return ok
+refused:
+  set x 21
+  set arg 0
+  return err
+end
+map captured_output u8 u16be captured with word
+map inplace_unary inplace u16be transform
+"""
+
 
 def source_and_cases():
     maps, branches, cases = [], [], []
@@ -72,6 +94,36 @@ def source_and_cases():
     return program, cases
 
 
+def inplace_source_and_cases():
+    maps, branches, cases = [], [], []
+    for mode, (layout, width, order) in enumerate(LAYOUTS):
+        name = f"update_{layout}"
+        maps.append(f"map {name} inplace {layout} captured with word")
+        branches.append(f"  eq mode {mode} -> use_{mode} next_{mode}\nuse_{mode}:\n"
+                        f"  call {name} plane context out -> done refused\nnext_{mode}:")
+        limit = 1 << (8 * width)
+        for words, trim, context in [
+            ([], 0, 5), ([2, 3, 4], 0, 5), ([2, 7], int(width != 1), 5),
+            ([2, 13, 9], 0, 5), ([2, 17, 9], 0, 5), ([2, limit - 1, 1], 0, 5),
+            ([1, 2, 3], 0, MAX), ([int.from_bytes(bytes(range(1, width + 1)), order)], 0, 5),
+        ]:
+            src = b"".join(x.to_bytes(width, order) for x in words)
+            src = src[:len(src) - trim]
+            expected = bytearray(src)
+            status = "err" if trim else str(len(src))
+            if not trim:
+                for i, x in enumerate(words):
+                    value = (x + context) & MAX
+                    if x in (13, 17) or value >= limit:
+                        status = "fault" if x == 17 else "err"
+                        break
+                    expected[i*width:(i+1)*width] = value.to_bytes(width, order)
+            cases.append((name, mode, src, expected, context, status))
+    program = CAPTURE + "\n".join(maps) + "\nproc exercise_inplace in plane:mutbytes mode:word context:word out?:word ok = out err =\n"
+    program += "\n".join(branches) + "\nrefused:\n  set out context\ndone:\n  return ok\nend\n"
+    return program, cases
+
+
 def cbytes(bs):
     return "{" + (",".join(map(str, bs)) or "0") + "}"
 
@@ -86,22 +138,26 @@ def main():
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     program, cases = source_and_cases()
+    updates, inplace = inplace_source_and_cases()
     with tempfile.TemporaryDirectory() as folder:
         temp = Path(folder)
         source = temp / "maps.vive"
-        source.write_text(program)
+        source.write_text(program + updates)
         rows = []
         for mode, src, dst, result in cases:
             layouts = (LAYOUTS[mode // len(LAYOUTS)][0], LAYOUTS[mode % len(LAYOUTS)][0])
             status = {MAX: "fault", MAX - 1: "err"}.get(result, str(result))
             rows.append(f"map_{layouts[0]}_{layouts[1]} {csv(src)} {csv(dst)} {status}")
         rows.append("partial_table 3,0,4,0 3,231,231 err")
+        rows.extend(f"{name} {csv(src)} {csv(dst)} {status} {context}"
+                    for name, _, src, dst, context, status in inplace)
+        rows += ["captured_output 1,2 0,6,0,7 4 5", "inplace_unary 0,1,0,2 0,2,0,3 4"]
         expected = temp / "reference.txt"
         expected.write_text("\n".join(rows))
         subprocess.run(["lake", "env", "lean", "--run", HERE / "Compare.lean", source, expected],
                        cwd=CORE, check=True)
         units = []
-        for name in ("exercise", "partial_table"):
+        for name in ("exercise", "partial_table", "exercise_inplace", "captured_output", "inplace_unary"):
             unit = temp / f"{name}.c"
             with unit.open("w") as stream:
                 subprocess.run([args.bin_dir / "nativeC", "export", source, name, "vive_" + name],
@@ -110,13 +166,18 @@ def main():
         (temp / "cases.inc").write_text("\n".join(
             f"{{{mode},{len(src)},{len(dst)},{cbytes(src)},{cbytes(dst)},UINT64_C({result})}},"
             for mode, src, dst, result in cases))
+        (temp / "inplace.inc").write_text("\n".join(
+            f"{{{mode},{len(src)},UINT64_C({context}),{cbytes(src)},{cbytes(dst)},"
+            f"{int(status != 'fault')},UINT64_C({MAX if status == 'fault' else context if status == 'err' else status})}},"
+            for _, mode, src, dst, context, status in inplace))
         flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
         for extra in ([], ["-U__BYTE_ORDER__"]):
             exe = temp / "verify"
             subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, *extra, "-I", CORE / "runtime",
                             "-I", temp, *units, HERE / "host.c", "-o", exe], check=True)
             subprocess.run([exe], check=True)
-    print(f"native/reference: {len(cases)} cases matched across 49 layout pairs, with native and portable byte order")
+    print(f"native/reference: {len(cases)} two-view and {len(inplace)} captured in-place cases matched, "
+          "with native and portable byte order")
 
 
 if __name__ == "__main__":

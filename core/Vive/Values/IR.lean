@@ -123,9 +123,14 @@ def ByteLayout.bigEndian : ByteLayout → Bool
 
 structure MapSpec where
   input : ByteLayout
-  output : ByteLayout
+  /-- Without a separate output view, update each input element in place. -/
+  separateOutput : Option ByteLayout
   mapper : String
+  capturesWord : Bool := false
   deriving Repr, Inhabited
+
+def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input
+def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
 structure Proc where
   name : String
