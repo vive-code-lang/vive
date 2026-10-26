@@ -86,7 +86,7 @@ def negatives(tmp):
 def main(sanitize):
     total=references=0
     with tempfile.TemporaryDirectory() as folder:
-        tmp=Path(folder)
+        tmp=Path(folder).resolve()
         for name,filename,is_map in [('lookup_custody','custody.vive',True),('set_lookup','set_lookup.vive',False)]:
             src=HERE/filename
             (tmp/'unit.c').write_bytes(subprocess.check_output([BINS/'nativeC','export',src,name,'vive_lookup']))

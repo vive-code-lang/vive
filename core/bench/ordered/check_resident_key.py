@@ -59,7 +59,7 @@ def rejected(tmp):
 def main(sanitize):
     cases = list(traces())
     with tempfile.TemporaryDirectory() as t:
-        tmp=Path(t)
+        tmp=Path(t).resolve()
         c=tmp/'unit.c'
         c.write_bytes(subprocess.check_output([BINS/'nativeC','export',SOURCE,'resident_keys','vive_keys']))
         driver=tmp/'driver.c'
