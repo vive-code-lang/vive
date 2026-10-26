@@ -1,0 +1,264 @@
+import lines.vive
+
+# Version 0 gray/Rice/context-model 0 has one fixed key header and one delta
+# header. The 18 key bytes encode the profile and five quantization tables.
+# Their bytes are independently re-derived with FFmpeg's unmodified range
+# encoder in the oracle. Geometry always comes from the container.
+private proc ffv1_gray_header in dst:mutbytes key:word bits?:word ok = bits err =
+  locals n:word
+  bytes.len n dst
+  eq key 0 -> delta full
+full:
+  eq key 1 ?
+  le 18 n ?
+  bytes.write dst 0 u64be 0xf2fc16c606e5c3a2 ?
+  bytes.write dst 8 u64be 0x2afa57dd82667c34 ?
+  bytes.write dst 16 u16be 0xcd9a ?
+  set bits 144
+  return ok
+delta:
+  bytes.store dst 0 0 ?
+  set bits 8
+  return ok
+end
+
+proc ffv1_gray_kind in src:bytes key?:word bits?:word ok = key bits err =
+  locals v:word
+  bytes.load v src 0 ?
+  eq v 0 -> delta full
+full:
+  bytes.read v src 0 u64be ?
+  eq v 0xf2fc16c606e5c3a2 ?
+  bytes.read v src 8 u64be ?
+  eq v 0x2afa57dd82667c34 ?
+  bytes.read v src 16 u16be ?
+  eq v 0xcd9a ?
+  set key 1
+  set bits 144
+  return ok
+delta:
+  set key 0
+  set bits 8
+  return ok
+end
+
+private proc ffv1_gray_init in q:mutbytes bank:mutbytes row:mutbytes top:mutbytes older:mutbytes w:word key:word ok = err =
+  locals n:word i:word ix:word v:word signed:word mul:word off:word cell:word end:word
+  bytes.len n q
+  le 2560 n ?
+  bytes.len n bank
+  le 5328 n ?
+  add end w 2
+  shl end end 1
+  bytes.len n row
+  le end n ?
+  bytes.len n top
+  le end n ?
+  sub n end 4
+  bytes.len off older
+  le n off ?
+  set i 0
+clear_rows:
+  eq i end -> prep zero
+zero:
+  bytes.write row i u16le 0 ?
+  bytes.write top i u16le 0 ?
+  lt i n -> zero_old advance
+zero_old:
+  bytes.write older i u16le 0 ?
+advance:
+  add i i 2
+  jump clear_rows
+prep:
+  eq key 0 -> done full
+full:
+  eq key 1 ?
+  set i 0
+quant:
+  eq i 1280 -> states index
+index:
+  and ix i 255
+  lt ix 128 -> positive negative
+negative:
+  sub ix 256 ix
+  set signed 1
+  jump scale
+positive:
+  set signed 0
+scale:
+  set v 5
+  select.le v ix 34 4 v
+  select.le v ix 11 3 v
+  select.le v ix 4 2 v
+  select.le v ix 1 1 v
+  select.eq v ix 0 0 v
+  eq signed 0 -> group negate
+negate:
+  sub v 0 v
+group:
+  shr ix i 8
+  set mul 0
+  select.eq mul ix 0 1 mul
+  select.eq mul ix 1 11 mul
+  select.eq mul ix 2 121 mul
+  mul v v mul
+  and v v 65535
+  shl off i 1
+  bytes.write q off u16le v ?
+  add i i 1
+  jump quant
+states:
+  set i 0
+init_bank:
+  eq i 5328 -> done entry
+entry:
+  bytes.write bank i u64le 0x0100000000000004 ?
+  add i i 8
+  jump init_bank
+done:
+  return ok
+end
+
+private proc ffv1_gray_edges in row:mutbytes top:mutbytes w:word ok = err =
+  locals off:word v:word
+  bytes.read v top 2 u16le ?
+  bytes.write row 2 u16le v ?
+  shl off w 1
+  bytes.read v top off u16le ?
+  add off off 2
+  bytes.write top off u16le v ?
+  return ok
+end
+
+private proc ffv1_gray_top in row:bytes top:mutbytes w:word ok = err =
+  locals off:word at:word end:word v:word
+  set off 0
+  add end w 1
+  shl end end 1
+loop:
+  eq off end -> done copy
+copy:
+  add at off 2
+  bytes.read v row at u16le ?
+  bytes.write top off u16le v ?
+  add off off 2
+  jump loop
+done:
+  return ok
+end
+
+proc ffv1_gray_encode in src:bytes dst:mutbytes row:mutbytes top:mutbytes older:mutbytes q:mutbytes bank:mutbytes w:word h:word key:word used?:word ok = used err =
+  locals n:word need:word y:word x:word input:word offset:word pos:word run:word v:word cell:word big:word bits:word end:word next:word symbols:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x7fffffff ?
+  le h 0x7fffffff ?
+  mul need w h
+  bytes.len n src
+  eq need n ?
+  call ffv1_gray_init q bank row top older w key ?
+  call ffv1_gray_header dst key pos ?
+  set y 0
+  set input 0
+  set run 0
+  set cell 2
+  set big 0
+  set bits 8
+line:
+  eq y h -> done edges
+edges:
+  call ffv1_gray_edges row top w ?
+  set x 0
+load:
+  eq x w -> encode pixel
+pixel:
+  bytes.load v src input ?
+  add offset x 2
+  shl offset offset 1
+  bytes.write row offset u16le v ?
+  add x x 1
+  add input input 1
+  jump load
+encode:
+  call ffv1_line_put row top older q bank dst w cell big bits pos run end next symbols ?
+  set pos end
+  set run next
+  drop end
+  drop next
+  drop symbols
+  call ffv1_gray_top row top w ?
+  add y y 1
+  jump line
+done:
+  shr used pos 3
+  and n pos 7
+  select.eq n n 0 0 1
+  add used used n
+  return ok
+end
+
+proc ffv1_gray_decode in src:bytes dst:mutbytes row:mutbytes top:mutbytes older:mutbytes q:mutbytes bank:mutbytes w:word h:word has_previous:word key?:word ok = key err =
+  locals n:word need:word y:word x:word output:word offset:word pos:word stop:word run:word v:word kind:word cell:word big:word bits:word end:word next:word symbols:word unused:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x7fffffff ?
+  le h 0x7fffffff ?
+  mul need w h
+  bytes.len n dst
+  eq need n ?
+  bytes.len n src
+  le n 0x1fffffffffffffff ?
+  shl stop n 3
+  call ffv1_gray_kind src kind pos ?
+  eq kind 1 -> setup previous
+previous:
+  eq has_previous 1 ?
+setup:
+  call ffv1_gray_init q bank row top older w kind ?
+  set y 0
+  set output 0
+  set run 0
+  set cell 2
+  set big 0
+  set bits 8
+line:
+  eq y h -> tail decode
+decode:
+  call ffv1_gray_edges row top w ?
+  call ffv1_line_get row top q bank src w cell big bits pos stop run end next symbols ?
+  set pos end
+  set run next
+  drop end
+  drop next
+  drop symbols
+  set x 0
+store:
+  eq x w -> advance pixel
+pixel:
+  add offset x 2
+  shl offset offset 1
+  bytes.read v row offset u16le ?
+  bytes.store dst output v ?
+  add x x 1
+  add output output 1
+  jump store
+advance:
+  call ffv1_gray_top row top w ?
+  add y y 1
+  jump line
+tail:
+  sub unused stop pos
+  lt unused 8 ?
+  eq unused 0 -> done padding
+padding:
+  sub n n 1
+  bytes.load v src n ?
+  set need 1
+  shl need need unused
+  sub need need 1
+  and v v need
+  eq v 0 ?
+done:
+  set key kind
+  return ok
+end

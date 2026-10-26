@@ -1,0 +1,56 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "rows": {
+    "rows": 380,
+    "pixels": 30932,
+    "signalled_residuals": 8532,
+    "pure_run_rows": 76,
+    "stock_reader_widerow_edges": [
+      {
+        "width": 19,
+        "test": 5,
+        "endian": 0,
+        "stock_consumed": 2012,
+        "checked_consumed": 2604
+      },
+      {
+        "width": 19,
+        "test": 5,
+        "endian": 1,
+        "stock_consumed": 2012,
+        "checked_consumed": 2604
+      }
+    ]
+  },
+  "footers": {
+    "compared_footers": 150,
+    "preserving_short_sinks": 144,
+    "backward_chains": 12
+  },
+  "controls": {
+    "canonical_gray0_header_hex": {
+      "0": "00",
+      "1": "f2fc16c606e5c3a22afa57dd82667c34cd9a"
+    },
+    "width19_non_byte_aligned": {
+      "bytes_hex": "1e007cc680078983",
+      "start_bit": 7,
+      "state_hex": "03fefffe00011d3a",
+      "authored": 179396,
+      "stock": -179401,
+      "checked": 179396,
+      "stock_and_checked_bits": 26,
+      "last_code_bit_cleared": {
+        "bytes_hex": "1e007cc600078983",
+        "stock": -179401,
+        "checked": -179401
+      }
+    }
+  },
+  "asan_ubsan_exact_spans": {
+    "frames": 18,
+    "short_physical_packets": 2066,
+    "short_work_views": 54,
+    "exact_footers": 96
+  }
+}
