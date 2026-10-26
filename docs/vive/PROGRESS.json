@@ -40,6 +40,13 @@
       "remaining": "Direct typed access to original Rust host data, first-call overhead removal, pinned Linux comparison and Rust parity remain in progress."
     },
     "word_collections": "Checked Core libraries: word vector, ring deque, hash map and set. Their storage, public word fields, construction states and private helpers are declared in Vive. Named frames erase to checked slots. Source conformance, model traces and native timings are in core/bench/collections/.",
+    "owned_vector": {
+      "source": "core/std/owned_vector.vive; core/std/owned-vector.md; core/examples/owned-records.vive",
+      "scope": "Generic, contiguous vector of words, owners or client-defined records. Storage primitives and structural drops are checked in Vive.Values; capacity policy, push, pop and vector destruction are ordinary Vive procedures. This subset is separate from the concurrent Core machine.",
+      "checks": "Native and interpreted source agree. Forced growth failure preserves the caller's input, successful relocation preserves child allocation addresses, destruction releases popped and retained owned fields once, and invalid move/return paths are rejected. The separate Lean initialized-prefix model proves conservation; no refinement proof of the checker or C backend is claimed.",
+      "measurements": "core/bench/owned-vector/README.md; 288 pinned Linux measurements. At 65,536 records the median paired Vive/Rust time ratios were 1.027 growing and 1.065 reserved; Vive/C++ ratios were 0.844 and 0.963.",
+      "remaining": "Other collections are word-specific. Container type arguments, borrowed indexing and a formal connection between the value checker, its execution model and native lowering remain open."
+    },
     "source_frames": {
       "scope": "Core source-file visibility and nominal slot routing; no runtime tags or new collection primitives. Raw machine IR remains outside the source privacy boundary.",
       "checks": "14 invalid source clients, 4 host boundary rejections, independent C wrapper, and identical generated C for raw and framed programs.",

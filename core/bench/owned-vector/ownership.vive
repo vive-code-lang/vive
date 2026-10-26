@@ -1,0 +1,176 @@
+import storage
+import ../../std/owned_vector.vive
+
+record Entry tag:word payload:owner
+record Pair left:owner right:owner
+
+proc make_entry in seed:word item?:Entry ok item err -
+  locals child:owner
+  owner.new child 2 else no_child
+  owner.store child 1 seed else bad_owner
+  pack item seed child
+  return ok
+bad_owner:
+  drop child
+no_child:
+  drop seed
+  return err
+end
+
+proc read_entry in item:Entry result?:word ok result err -
+  locals tag:word child:owner
+  unpack item tag child
+  owner.load result child 1 else bad_owner
+  add result result tag
+  drop child
+  return ok
+bad_owner:
+  drop child
+  return err
+end
+
+# The second push must grow. A refused push returns the original record
+# and leaves the first in the vector; read both on that path.
+proc probe_entry in result?:word ok result err -
+  locals vec:Vector<Entry> item:Entry cap:word seed:word returned:word
+  set cap 1
+  call vector_init<Entry> vec cap else failed
+  set seed 3
+  call make_entry seed item else discard
+  call vector_push<Entry> vec item else discard_item
+  set seed 7
+  call make_entry seed item else discard
+  call vector_push<Entry> vec item -> pushed refused
+pushed:
+  call vector_pop<Entry> vec item else discard
+  call read_entry item result else discard
+  call vector_drop<Entry> vec -> done drop_error
+refused:
+  call read_entry item returned else discard
+  call vector_pop<Entry> vec item else discard
+  call read_entry item result else discard
+  add result result returned
+  add result result 1000
+  call vector_drop<Entry> vec -> done drop_error
+done:
+  return ok
+drop_error:
+  drop result
+  return err
+discard_item:
+  drop item
+discard:
+  call vector_drop<Entry> vec -> failed failed
+failed:
+  return err
+end
+
+# No Pair exists yet if the second allocation fails; the first owner is
+# still the constructor's responsibility.
+proc make_pair in item?:Pair ok item err -
+  locals left:owner right:owner
+  owner.new left 2 else failed
+  owner.store left 1 31 else left_only
+  owner.new right 3 else left_only
+  owner.store right 2 47 else both
+  pack item left right
+  return ok
+both:
+  drop right
+left_only:
+  drop left
+failed:
+  return err
+end
+
+proc probe_pair in result?:word ok result err -
+  locals vec:Vector<Pair> item:Pair left:owner right:owner cap:word a:word b:word
+  set cap 1
+  call vector_init<Pair> vec cap else failed
+  call make_pair item else discard
+  call vector_push<Pair> vec item else item_only
+  call vector_pop<Pair> vec item else discard
+  unpack item left right
+  owner.load a left 1 else both
+  owner.load b right 2 else both
+  drop left
+  drop right
+  add result a b
+  call vector_drop<Pair> vec -> done drop_error
+done:
+  return ok
+drop_error:
+  drop result
+  return err
+both:
+  drop right
+  drop left
+  jump discard
+item_only:
+  drop item
+discard:
+  call vector_drop<Pair> vec -> failed failed
+failed:
+  return err
+end
+
+# Neither child is popped manually. Vector disposal drops the inline record.
+proc probe_pair_drop in result?:word ok result err -
+  locals vec:Vector<Pair> item:Pair cap:word
+  set cap 1
+  call vector_init<Pair> vec cap else failed
+  call make_pair item else discard
+  call vector_push<Pair> vec item else refused
+  call vector_drop<Pair> vec -> done failed
+done:
+  set result 1
+  return ok
+refused:
+  drop item
+discard:
+  call vector_drop<Pair> vec -> failed failed
+failed:
+  return err
+end
+
+proc probe_empty in result?:word ok result err -
+  locals vec:Vector<Pair> item:Pair cap:word
+  set cap 0
+  call vector_init<Pair> vec cap else failed
+  call vector_pop<Pair> vec item -> unexpected empty
+unexpected:
+  drop item
+  call vector_drop<Pair> vec -> failed failed
+empty:
+  set result 23
+  call vector_drop<Pair> vec -> done drop_error
+done:
+  return ok
+drop_error:
+  drop result
+  return err
+failed:
+  return err
+end
+
+# All three element layouts must coexist in a single native translation unit.
+proc probe_mixed in result?:word ok result err -
+  locals first:word second:word total:word vec:Vector<word> cap:word
+  call probe_entry first else failed
+  call probe_pair second else failed
+  set cap 1
+  call vector_init<word> vec cap else failed
+  add total first second
+  call vector_push<word> vec total else discard
+  call vector_pop<word> vec result else discard
+  call vector_drop<word> vec -> done drop_error
+done:
+  return ok
+drop_error:
+  drop result
+  return err
+discard:
+  call vector_drop<word> vec -> failed failed
+failed:
+  return err
+end

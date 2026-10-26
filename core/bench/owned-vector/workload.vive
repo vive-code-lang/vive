@@ -1,0 +1,73 @@
+import storage
+import ../../std/owned_vector.vive
+
+record Entry tag:word payload:owner
+
+# Each Entry owns its own two-word allocation, including while the vector grows.
+proc owned_run in n:word reserved:word result?:word ok n reserved result err n reserved
+  locals vec:Vector<Entry> entry:Entry payload:owner tag:word lo:word hi:word i:word cap:word limit:word
+  set result 0
+  set cap 4
+  eq reserved 0 -> init choose
+choose:
+  lt cap n -> use_n init
+use_n:
+  set cap n
+init:
+  call vector_init<Entry> vec cap -> start failed
+start:
+  set i 0
+push_loop:
+  lt i n -> allocate pop_init
+allocate:
+  owner.new payload 2 -> fill failed_vec
+fill:
+  xor lo i 90
+  add hi i 17
+  owner.store payload 0 lo -> fill_hi failed_payload
+fill_hi:
+  owner.store payload 1 hi -> make failed_payload
+make:
+  set tag i
+  pack entry tag payload
+  call vector_push<Entry> vec entry -> pushed failed_entry
+pushed:
+  add i i 1
+  jump push_loop
+pop_init:
+  shr limit n 1
+  set i 0
+pop_loop:
+  lt i limit -> pop finish
+pop:
+  call vector_pop<Entry> vec entry -> unpacked failed_vec
+unpacked:
+  unpack entry tag payload
+  owner.load lo payload 0 -> read_hi failed_payload
+read_hi:
+  owner.load hi payload 1 -> fold failed_payload
+fold:
+  mul result result 33
+  add result result tag
+  mul result result 33
+  add result result lo
+  mul result result 33
+  add result result hi
+  drop payload
+  add i i 1
+  jump pop_loop
+finish:
+  call vector_drop<Entry> vec -> done failed
+done:
+  return ok
+failed_entry:
+  drop entry
+  jump failed_vec
+failed_payload:
+  drop payload
+failed_vec:
+  drop vec
+failed:
+  drop result
+  return err
+end

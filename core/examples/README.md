@@ -1,5 +1,7 @@
 # Writing a .vive program
 
+[owned-records.vive](owned-records.vive) demonstrates the typed storage subset: it transfers a record with an owned payload into and out of a generic vector. See the [stdlib guide](../std/owned-vector.md) for its signatures, compiler support, and proof scope.
+
 From `core/`, run `lake exe vive check examples/handoff.vive` or
 `lake exe vive run examples/handoff.vive`. The latter interprets the program on
 the core machine. For this example, `--allocation-fails` exercises its first

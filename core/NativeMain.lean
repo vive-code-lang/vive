@@ -1,6 +1,7 @@
 import Vive.SourceFiles
 import Vive.Native
 import Vive.LowLevelRun
+import Vive.Values.CLI
 
 open Vive
 
@@ -13,9 +14,13 @@ private def process (path : String) (action : LowLevel.Checked → Frontend.Resu
   | .error err => IO.eprintln s!"{path}: {err}"; return 1
 
 def main : List String → IO UInt32
-  | [path] => process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
-  | "reference" :: path :: flags =>
+  | [path] => do
+    if ← Values.CLI.usesFile path then return ← Values.CLI.native path
+    process path fun p => do Native.emit p (← LowLevel.checkExecutable p)
+  | "reference" :: path :: flags => do
+    if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
     process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
-  | ["export", path, proc, symbol] =>
+  | ["export", path, proc, symbol] => do
+    if ← Values.CLI.usesFile path then return ← Values.CLI.exportEntry path proc symbol
     process path fun p => do Native.emitExport p (← BufferExport.check p proc) symbol
   | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL"; return 2

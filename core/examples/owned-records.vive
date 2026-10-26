@@ -1,0 +1,42 @@
+import ../std/owned_vector.vive
+
+record Reading sensor:word samples:owner
+
+# The same vector library works for this client-defined record. On success,
+# pushing moves the record into the vector; popping gives it back to the caller.
+proc main in result?:word ok result err -
+  locals readings:Vector<Reading> entry:Reading samples:owner sensor:word cap:word
+  set cap 0
+  call vector_init<Reading> readings cap -> allocate failed
+allocate:
+  owner.new samples 1 -> write drop_vector
+write:
+  owner.store samples 0 35 -> make drop_samples
+make:
+  set sensor 7
+  pack entry sensor samples
+  call vector_push<Reading> readings entry -> pop drop_entry
+pop:
+  call vector_pop<Reading> readings entry -> read drop_vector
+read:
+  unpack entry sensor samples
+  owner.load result samples 0 -> finish drop_samples
+finish:
+  add result result sensor
+  drop samples
+  call vector_drop<Reading> readings -> done drop_result
+done:
+  return ok
+drop_result:
+  drop result
+  return err
+drop_entry:
+  drop entry
+  jump drop_vector
+drop_samples:
+  drop samples
+drop_vector:
+  drop readings
+failed:
+  return err
+end

@@ -1,0 +1,31 @@
+# Moving owned records through a vector
+
+Import [owned_vector.vive](owned_vector.vive), declare your record, and use the same vector procedures for each concrete element type. The [runnable example](../examples/owned-records.vive) stores a `Reading` with a sensor ID and an owned allocation of samples. It pushes the reading, pops it, and returns `42`. Run it with `lake exe vive run examples/owned-records.vive` from `core/`.
+
+```vive
+record Reading sensor:word samples:owner
+```
+
+The signature of push tells you who holds the record on **both** exits:
+
+```vive
+proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
+```
+
+| Operation | Success | Failure |
+| --- | --- | --- |
+| `vector_init<T> vec cap` | Creates an empty vector with the requested capacity. | `vec` stays vacant. |
+| `vector_push<T> vec item` | `vec` owns the item; the input slot is vacant. | The caller still owns the original item and the vector keeps its previous contents. |
+| `vector_pop<T> vec item` | Moves the last item into the vacant output slot. | The vector was empty; the output stays vacant. |
+| `vector_len<T> vec size` | Writes the length into a vacant word argument. | No failure for a live vector. |
+| `vector_drop<T> vec` | Destroys the remaining items, then releases the backing allocation. | No failure for a live vector. |
+
+A procedure declares live and vacant inputs (`item:T` and `item?:T`), and which arguments are live at each return. `pack` moves fields into a nominal record; `unpack` moves them back out. The checker checks generic bodies with `T` abstract, follows both edges of each fallible instruction, and rejects reusing a moved value, duplicating ownership through an aliased call, mismatched record types, or returning with an undisposed owned local. Two records with the same fields are still distinct types. An explicit `drop` destroys record fields in reverse declaration order and buffer elements from back to front.
+
+**Where the code lives.** `Vector<T>` is a source alias for `buffer<T>`. The alias is transparent; a client can also use the checked buffer primitives directly. The library implements growth from zero to four, doubling, overflow refusal, insertion, removal, and destruction. The language supplies typed storage for an initialized prefix, bounds checks, moves, and structural destruction. Only the reachable concrete procedures are emitted as C. Records are stored inline; when the outer allocation grows, moving a record transfers its owned pointer and length without copying the payload. Push is amortized O(1); pop is O(1) before the caller drops the returned value.
+
+**Current scope.** The Core CLI selects the typed value checker for a module importing `storage`, directly or through this library. This subset supports one type parameter per procedure. Its argument can be a word, an owner, a declared record, or the enclosing procedure's parameter. Record fields can be words, owners, or other nonrecursive records. Container type arguments, borrowed element views, custom destructors, and mixing these procedures with Core's concurrent resource programs are outside this slice. The existing word deque, map, and set still use their original implementation.
+
+The [Lean model](../Vive/OwnedStorage.lean) proves that push and pop conserve every owned field and that disposal accounts for the initialized prefix. It does not prove that the checker or generated C refines that model. [Public CLI and native tests](../bench/owned-vector/check.py) separately exercise invalid source, failed growth, payload address stability and exactly-once destruction.
+
+For `vive run`, the reference interpreter defaults to 100,000 instructions across all calls and 1,048,576 live owner words plus buffer slots. `--fuel N` changes the instruction limit; exhausting it reports an interpreter error. `--max-elements N` changes the memory budget; exceeding it takes the program’s ordinary allocation-failure edge. `--deny-allocation N` forces that edge at a particular nonempty allocation or growth, counted from zero. For example, `lake exe vive run examples/owned-records.vive --deny-allocation 0` returns `{"status":"err","result":null}`. Native executables use the real allocator and have neither reference limit.

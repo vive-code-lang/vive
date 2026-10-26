@@ -1,5 +1,6 @@
 import Vive.SourceFiles
 import Vive.LowLevelRun
+import Vive.Values.CLI
 
 open Vive
 
@@ -14,6 +15,7 @@ def main (args : List String) : IO UInt32 := do
   let cmd :: path :: flags := args | IO.eprintln "usage: vive (check | check-exe | run) FILE [flags]"; return 2
   unless cmd == "run" || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) do
     IO.eprintln "usage: vive (check | check-exe | run) FILE [flags]"; return 2
+  if ← Values.CLI.usesFile path then return ← Values.CLI.front cmd path flags
   match execute (← Vive.readSource path) cmd flags with
   | .error err => IO.eprintln s!"{path}: {err}"; return 1
   | .ok result => IO.println result; return 0

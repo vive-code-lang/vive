@@ -10,6 +10,8 @@ Surface targets one Core language. It can emit `.vive` source or supply named pr
 
 Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms and private storage layouts are declared in Vive; clients use named frames such as `%Map` without naming the underlying buffer or scratch slots. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
+The [generic vector](std/owned-vector.md) also stores client-defined records with owned fields. Its growth and cleanup code is Vive source. A successful push transfers ownership; failed growth returns the original record and vector. [Runnable record example](examples/owned-records.vive) · [Native comparison](bench/owned-vector/README.md)
+
 ## Try it
 
 Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.

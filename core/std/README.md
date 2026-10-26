@@ -2,6 +2,10 @@
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 
+## Generic vector
+
+[owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).
+
 ## Word collections
 
 These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
@@ -66,4 +70,4 @@ Only the defining file can name `count` in an operation or call one of its `priv
 
 Map operations take expected O(1) under a well-distributed hash and O(n) in the worst case. The table groups eight key/value pairs with two metadata words: eight fingerprint bytes and a count of entries displaced beyond the group. One word operation tests all eight fingerprints; a full key comparison resolves matches. Lookup stops when the overflow count is zero or it has traversed every group. Erase decrements the counts on the removed key's probe path, so deletions leave no tombstones. Capacity doubles at a 3/4 load factor. The table stores a reversible 64-bit mix instead of the original key, so rehashing reuses the mixed key; [Lean proves that distinct keys have distinct encodings](../Vive/WordHash.lean). Occupancy is separate from keys and values, so zero and all other 64-bit words are usable. This fixed hash is for trusted inputs; it has no secret seed.
 
-All elements are unsigned 64-bit words. The Core source frontend checks named frames and field access, then erases them to ordinary slots. The underlying Core machine checks ownership and memory bounds. Borrowed element references, generic element destruction and a proof of the full collection algorithm remain open. The [model tests](../bench/collections/check.py) compare behavior with independent lists, dictionaries and expected set membership. The [native benchmarks](../bench/collections/RESULTS.md) record the same workloads in C++ and Rust.
+These frame-based collections hold unsigned 64-bit words. The Core source frontend checks named frames and field access, then erases them to ordinary slots. The underlying Core machine checks ownership and memory bounds. Borrowed element references and a proof of the full collection algorithms remain open. The [model tests](../bench/collections/check.py) compare behavior with independent lists, dictionaries and expected set membership. The [native benchmarks](../bench/collections/RESULTS.md) record the same workloads in C++ and Rust.

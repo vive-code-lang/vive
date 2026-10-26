@@ -1,0 +1,62 @@
+import storage
+
+# The backing buffer knows which prefix is initialized. This library chooses
+# the public operations and growth policy; moving an item never copies its payload.
+type Vector<T> = buffer<T>
+
+proc vector_init<T> in vec?:Vector<T> cap:word ok vec cap err cap
+  buffer.init vec cap -> ready refused
+ready:
+  return ok
+refused:
+  return err
+end
+
+proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
+  locals len:word cap:word next:word
+  buffer.len len vec
+  buffer.capacity cap vec
+  lt len cap -> place full
+full:
+  eq cap 0 -> first double
+first:
+  set next 4
+  jump reserve
+double:
+  le cap 9223372036854775807 -> size refused
+size:
+  add next cap cap
+reserve:
+  buffer.reserve vec next -> place refused
+place:
+  buffer.put vec item -> appended refused
+appended:
+  return ok
+refused:
+  return err
+end
+
+proc vector_pop<T> in vec:Vector<T> item?:T ok vec item err vec
+  buffer.take vec item -> found empty
+found:
+  return ok
+empty:
+  return err
+end
+
+proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
+  buffer.len size vec
+  return ok
+end
+
+proc vector_drop<T> in vec:Vector<T> ok - err -
+  locals item:T
+next:
+  buffer.take vec item -> one empty
+one:
+  drop item
+  jump next
+empty:
+  drop vec
+  return ok
+end
