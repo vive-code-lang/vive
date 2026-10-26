@@ -178,6 +178,7 @@ structure MapSpec where
   separateOutput : Option ByteLayout
   mapper : String
   capturesWord : Bool := false
+  reverseInput : Bool := false
   deriving Repr, Inhabited
 
 def MapSpec.output (s : MapSpec) := s.separateOutput.getD s.input

@@ -56,9 +56,10 @@ def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
   let call := if mayFault then ["    int status = " ++ target ++ args ++ ";", "    if (status != 1) return status;"]
     else ["    if (!" ++ target ++ args ++ ") return false;"]
   let fits := (oversizedElement spec.output).toList.map fun test => "    if (" ++ test ++ ") return false;"
+  let index := if spec.reverseInput then "(count - 1 - i)" else "i"
   String.intercalate "\n" <|
     ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
-    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input (src ++ " + i * " ++ a) ++ reload ++
+    ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input (src ++ " + " ++ index ++ " * " ++ a) ++ reload ++
     call ++ fits ++ writeElement spec.output (dst ++ " + i * " ++ b) ++
     ["  }", "  *a" ++ toString (viewCount + (if spec.capturesWord then 1 else 0)) ++
       " = count * " ++ b ++ ";", "  return true;"]

@@ -13,6 +13,14 @@ map invert_samples u8 u16le invert
 
 `map scale inplace u16le multiply with word` gives `scale` one exclusive `plane:mutbytes`, a `context:word` and a vacant `out?:word`. The mapper receives the sample and a fresh copy of `context` on every call. The mapper can update its local copy. `with word` also works with separate source and destination views, and an in-place map may use a one-argument mapper.
 
+A separate-output map may read its input elements in reverse order. For example,
+`map flip reverse u24be u24le word_identity` writes the final source element
+first and preserves the byte order declared for each element. The destination
+cursor always advances. Captured words follow the ordinary map rule and can be
+used with reverse traversal. Reverse maps require distinct input and output
+views; an in-place reverse is rejected. A checked caller can pass an exact
+window to reverse only the active part of a larger buffer.
+
 An incomplete source element or insufficient destination space refuses before any write. A mapper refusal, fault or out-of-range destination value leaves the current element untouched and retains the successfully written prefix. A successful call returns the number of destination bytes written. Both byte views remain with the caller on either normal exit. The C ABI checks mutable aliasing when the program enters the host boundary.
 
 Core constructs and checks a reference loop from the declaration. Native emission can use one preflight and an unaligned-safe loop because it only replaces the canonical checked body. Run the reference and native comparisons from `core/`:
@@ -20,4 +28,5 @@ Core constructs and checks a reference loop from the declaration. Native emissio
 ```sh
 lake env lean --run bench/byte-map/Reference.lean
 python3 bench/byte-map/native.py --sanitize
+python3 bench/byte-map/reverse.py
 ```
