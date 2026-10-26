@@ -1,6 +1,7 @@
 import Vive.Arena
 import Vive.Builder
 import Vive.OwnedStorage
+import Vive.OwnedSlots
 import Vive.Callback
 import Vive.Capture
 import Vive.Cleanup

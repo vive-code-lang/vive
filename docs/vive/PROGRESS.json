@@ -45,7 +45,14 @@
       "scope": "Generic, contiguous vector of words, owners or client-defined records. Storage primitives and structural drops are checked in Vive.Values; capacity policy, push, pop and vector destruction are ordinary Vive procedures. This subset is separate from the concurrent Core machine.",
       "checks": "Native and interpreted source agree. Forced growth failure preserves the caller's input, successful relocation preserves child allocation addresses, destruction releases popped and retained owned fields once, and invalid move/return paths are rejected. The separate Lean initialized-prefix model proves conservation; no refinement proof of the checker or C backend is claimed.",
       "measurements": "core/bench/owned-vector/README.md; 288 pinned Linux measurements. At 65,536 records the median paired Vive/Rust time ratios were 1.027 growing and 1.065 reserved; Vive/C++ ratios were 0.844 and 0.963.",
-      "remaining": "Other collections are word-specific. Container type arguments, borrowed indexing and a formal connection between the value checker, its execution model and native lowering remain open."
+      "remaining": "Public raw borrows and a formal connection between the value checker, its execution model and native lowering remain open. See owned_collections for the generic deque, map and set."
+    },
+    "owned_collections": {
+      "source": "core/std/owned-collections.md; core/std/owned_deque.vive; core/std/owned_hash_map.vive; core/std/owned_hash_set.vive; core/examples/owned-collections.vive",
+      "scope": "Ordinary Vive procedures implement a ring deque, an open-addressed map, and a set sharing the map. Private generic records, multiple type parameters, independently occupied slots, structural key comparison, and ownership transfer support them. Entry tickets allow indexed/keyed edits without escaping a reference.",
+      "checks": "Public interpreter/native sanitizer tests exercise full-hash collisions, wrapped ring growth, duplicate disposal, replacement and extraction of original allocations, refused growth at every backing allocation, invalid moves, and unwinding faults across callers. The Lean sparse-storage model proves conservation independently of the native compiler.",
+      "measurements": "core/bench/owned-collections/README.md, timings.tsv, allocations.tsv and environment.json: matched full record lifetimes in Vive and standard C++/Rust collections, on one pinned Linux CPU.",
+      "remaining": "The model does not prove the full ring or hash-table algorithms or native lowering. Key hashing is deterministic for trusted inputs; user-defined hash/equality and raw borrowed references are outside this slice."
     },
     "source_frames": {
       "scope": "Core source-file visibility and nominal slot routing; no runtime tags or new collection primitives. Raw machine IR remains outside the source privacy boundary.",

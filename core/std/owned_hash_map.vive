@@ -1,0 +1,312 @@
+import storage
+
+# Occupied keys and values occupy the same bucket. A cached full hash lets
+# growth and backward-shift deletion move an owned key without reading its
+# payload again. Capacity is a power of two; at most 3/4 of its buckets are live.
+# Broken table invariants fault; allocation refusal returns the original owners.
+private record HashMap<K,V> keys:slots<K> values:slots<V> hashes:owner mask:word
+private record MapEntry<K,V> map:HashMap<K,V> bucket:word
+
+# reserve is the number of entries, not the number of buckets.
+proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
+  locals keys:slots<K> values:slots<V> hashes:owner cap:word mask:word limit:word
+  set cap 8
+choose:
+  shr limit cap 2
+  sub limit cap limit
+  le reserve limit -> allocate more
+more:
+  le cap 9223372036854775807 -> double refused
+double:
+  add cap cap cap
+  jump choose
+allocate:
+  slots.init keys cap else refused
+  slots.init values cap else only_keys
+  owner.new hashes cap else both_arrays
+  sub mask cap 1
+  pack map keys values hashes mask
+  return ok
+both_arrays:
+  drop values
+only_keys:
+  drop keys
+refused:
+  return err
+end
+
+proc map_len<K,V> in map:HashMap<K,V> size?:word ok map size err map
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word
+  unpack map keys values hashes mask
+  slots.len size keys
+  pack map keys values hashes mask
+  return ok
+end
+
+proc map_drop<K,V> in map:HashMap<K,V> ok - err -
+  drop map
+  return ok
+end
+
+# Return the matching bucket on success, or the first vacant bucket on miss.
+# Distinct keys with identical full hashes are compared by their contents.
+private proc hm_probe<K:key> in keys:slots<K> hashes:owner mask:word key:K hash:word pos?:word ok keys hashes mask key hash pos err keys hashes mask key hash pos
+  locals resident:word
+  and pos hash mask
+probe:
+  slots.has keys pos -> occupied absent
+occupied:
+  owner.load resident hashes pos else broken
+  eq resident hash -> compare advance
+compare:
+  slots.eq keys pos key -> found advance
+advance:
+  add pos pos 1
+  and pos pos mask
+  jump probe
+found:
+  return ok
+absent:
+  return err
+broken:
+  fault
+end
+
+# The new table has spare capacity and the caller already established absence.
+private proc hm_gap<K> in keys:slots<K> mask:word hash:word pos?:word ok keys mask hash pos err keys mask hash pos
+  and pos hash mask
+probe:
+  slots.has keys pos -> occupied vacant
+occupied:
+  add pos pos 1
+  and pos pos mask
+  jump probe
+vacant:
+  return ok
+end
+
+# Allocate *all* replacement storage before moving any entry. After this
+# point migration only moves occupied source buckets into known vacant ones;
+# all three arrays have the same capacity. Those transfers cannot allocate.
+private proc hm_grow<K,V> in keys:slots<K> values:slots<V> hashes:owner mask:word ok = err =
+  locals next_keys:slots<K> next_values:slots<V> next_hashes:owner cap:word next:word next_mask:word pos:word dest:word hash:word
+  add cap mask 1
+  le cap 9223372036854775807 -> allocate refused
+allocate:
+  add next cap cap
+  slots.init next_keys next else refused
+  slots.init next_values next else only_keys
+  owner.new next_hashes next else both_arrays
+  sub next_mask next 1
+  set pos 0
+scan:
+  lt pos cap -> bucket migrated
+bucket:
+  slots.has keys pos -> resident advance
+resident:
+  owner.load hash hashes pos else broken
+  call hm_gap<K> next_keys next_mask hash dest else broken
+  slots.move keys pos next_keys dest else broken
+  slots.move values pos next_values dest else broken
+  owner.store next_hashes dest hash else broken
+  drop dest
+advance:
+  add pos pos 1
+  jump scan
+migrated:
+  drop keys
+  drop values
+  drop hashes
+  move next_keys keys
+  move next_values values
+  move next_hashes hashes
+  set mask next_mask
+  return ok
+both_arrays:
+  drop next_values
+only_keys:
+  drop next_keys
+refused:
+  return err
+broken:
+  fault
+end
+
+proc map_contains<K:key,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word hash:word pos:word
+  unpack map keys values hashes mask
+  value.hash hash key
+  call hm_probe<K> keys hashes mask key hash pos -> present missing
+present:
+  set found 1
+  jump done
+missing:
+  set found 0
+done:
+  pack map keys values hashes mask
+  return ok
+end
+
+# Opening an entry moves its value out and puts the entire map in a cursor.
+# The caller can inspect or edit the value, but cannot mutate or search the map
+# until it restores that value. Dropping the cursor drops the remaining entries.
+proc map_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word hash:word pos:word
+  unpack map keys values hashes mask
+  value.hash hash query
+  call hm_probe<K> keys hashes mask query hash pos else missing
+  slots.take values pos value else broken
+  pack map keys values hashes mask
+  pack entry map pos
+  return ok
+missing:
+  pack map keys values hashes mask
+  return err
+broken:
+  fault
+end
+
+proc map_close<K,V> in entry:MapEntry<K,V> value:V map?:HashMap<K,V> ok map err entry value
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word pos:word
+  unpack entry map pos
+  unpack map keys values hashes mask
+  slots.put values pos value else refused
+  pack map keys values hashes mask
+  return ok
+refused:
+  pack map keys values hashes mask
+  pack entry map pos
+  return err
+end
+
+# Duplicate insertion preserves the resident pair. Replacement preserves
+# its original key and drops its old value. In both cases the incoming
+# key/value are consumed; a refused insertion returns both to the caller.
+private proc hm_write<K:key,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err map key value replace
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word hash:word pos:word n:word cap:word limit:word old:V
+  unpack map keys values hashes mask
+  value.hash hash key
+  call hm_probe<K> keys hashes mask key hash pos -> existing absent
+existing:
+  eq replace 0 -> duplicate replace_value
+duplicate:
+  drop value
+  jump keep_key
+replace_value:
+  slots.take values pos old else broken
+  slots.put values pos value else broken_with_old
+  drop old
+keep_key:
+  drop key
+  set inserted 0
+  jump done
+absent:
+  slots.len n keys
+  add cap mask 1
+  shr limit cap 2
+  sub limit cap limit
+  lt n limit -> insert grow
+grow:
+  call hm_grow<K,V> keys values hashes mask else refused
+  drop pos
+  call hm_gap<K> keys mask hash pos else broken
+insert:
+  owner.store hashes pos hash else broken
+  slots.put keys pos key else broken
+  slots.put values pos value else broken_with_stored_key
+  set inserted 1
+done:
+  pack map keys values hashes mask
+  return ok
+refused:
+  pack map keys values hashes mask
+  return err
+broken:
+  fault
+broken_with_old:
+  fault
+broken_with_stored_key:
+  fault
+end
+
+proc map_put<K:key,V> in map:HashMap<K,V> key:K value:V ok map err map key value
+  locals replace:word inserted:word
+  set replace 1
+  call hm_write<K,V> map key value replace inserted -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc map_insert<K:key,V> in map:HashMap<K,V> key:K value:V inserted?:word ok map inserted err map key value
+  locals replace:word
+  set replace 0
+  call hm_write<K,V> map key value replace inserted -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+# Walk the cluster after a deletion. Move an entry into the hole only when
+# the hole lies between its home and its current position, including wrap.
+private proc hm_close<K,V> in keys:slots<K> values:slots<V> hashes:owner mask:word hole:word ok = err =
+  locals pos:word hash:word home:word gap_dist:word pos_dist:word
+  set pos hole
+next:
+  add pos pos 1
+  and pos pos mask
+  slots.has keys pos -> resident done
+resident:
+  owner.load hash hashes pos else broken
+  and home hash mask
+  sub gap_dist hole home
+  and gap_dist gap_dist mask
+  sub pos_dist pos home
+  and pos_dist pos_dist mask
+  lt gap_dist pos_dist -> shift_key next
+shift_key:
+  slots.move keys pos keys hole else broken
+  slots.move values pos values hole else broken
+  owner.store hashes hole hash else broken
+  set hole pos
+  jump next
+done:
+  return ok
+broken:
+  fault
+end
+
+# The query is borrowed, never substituted for the stored key. A set uses
+# this operation to transfer the original key back to its caller.
+proc map_take_entry<K:key,V> in map:HashMap<K,V> key:K stored?:K out?:V ok map key stored out err map key
+  locals keys:slots<K> values:slots<V> hashes:owner mask:word hash:word pos:word
+  unpack map keys values hashes mask
+  value.hash hash key
+  call hm_probe<K> keys hashes mask key hash pos else missing
+  slots.take values pos out else broken
+  slots.take keys pos stored else broken_with_value
+  call hm_close<K,V> keys values hashes mask pos else broken_with_pair
+  pack map keys values hashes mask
+  return ok
+missing:
+  pack map keys values hashes mask
+  return err
+broken:
+  fault
+broken_with_value:
+  fault
+broken_with_pair:
+  fault
+end
+
+proc map_remove<K:key,V> in map:HashMap<K,V> key:K out?:V ok map key out err map key
+  locals stored:K
+  call map_take_entry<K,V> map key stored out -> found missing
+found:
+  drop stored
+  return ok
+missing:
+  return err
+end

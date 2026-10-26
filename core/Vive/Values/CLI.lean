@@ -35,8 +35,9 @@ private def runEntry (p : Checked) (flags : List String) : Result String := do
   let report ← match limits.lookup "--fuel" with
     | some fuel => runWordsObserved p name inputs fuel policy
     | none => runWordsObserved p name inputs (policy := policy)
-  if report.ok then
-    let some n := report.word | throw "successful word entry returned no result"
+  let (ok, word) ← report.returned
+  if ok then
+    let some n := word | throw "successful word entry returned no result"
     return "{\"status\":\"ok\",\"result\":" ++ toString n ++ "}"
   return "{\"status\":\"err\",\"result\":null}"
 

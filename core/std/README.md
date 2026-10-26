@@ -2,9 +2,11 @@
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 
-## Generic vector
+## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).
+
+[Deque<T>, HashMap<K,V>, and HashSet<K>](owned-collections.md) use checked moves for owned elements, keys, and values. Deques support both ends and indexed edits; maps and sets compare keys by content. Failed growth preserves the inputs, and removal transfers the original resident value. [Example](../examples/owned-collections.vive) · [C++ and Rust comparison](../bench/owned-collections/README.md).
 
 ## Word collections
 

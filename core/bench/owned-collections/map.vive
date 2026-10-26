@@ -1,0 +1,112 @@
+import storage
+import records.vive
+import ../../std/owned_hash_map.vive
+
+private proc put_value in map:HashMap<Key,Value> i:word rev:word ok map i rev err map i rev
+  locals key:Key value:Value
+  call make_key key i -> make_item failed
+make_item:
+  call make_value value i rev -> insert failed_key
+insert:
+  call map_put<Key,Value> map key value -> done failed_pair
+done:
+  return ok
+failed_pair:
+  drop value
+failed_key:
+  drop key
+failed:
+  return err
+end
+
+private proc probe_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
+  locals key:Key found:word
+  call make_key key i -> probe failed
+probe:
+  call map_contains<Key,Value> map key found -> fold failed_key
+fold:
+  drop key
+  mul digest digest 33
+  add digest digest found
+  return ok
+failed_key:
+  drop key
+failed:
+  return err
+end
+
+private proc extract_value in map:HashMap<Key,Value> i:word digest:word ok map i digest err map i digest
+  locals key:Key value:Value
+  call make_key key i -> remove failed
+remove:
+  call map_remove<Key,Value> map key value -> fold failed_key
+fold:
+  drop key
+  call fold_value digest value -> done failed
+done:
+  return ok
+failed_key:
+  drop key
+failed:
+  return err
+end
+
+proc map_run in n:word reserved:word result?:word ok n reserved result err n reserved
+  locals map:HashMap<Key,Value> i:word rev:word cap:word
+  set result 0
+  set cap 0
+  eq reserved 0 -> init reserve_n
+reserve_n:
+  set cap n
+init:
+  call map_init<Key,Value> map cap -> start refused
+start:
+  set i 0
+  set rev 0
+unique_loop:
+  lt i n -> put_unique duplicates
+put_unique:
+  call put_value map i rev -> next_unique failed
+next_unique:
+  add i i 1
+  jump unique_loop
+duplicates:
+  set i 0
+  set rev 1
+replace_loop:
+  lt i n -> replace probes
+replace:
+  call put_value map i rev -> next_replace failed
+next_replace:
+  add i i 2
+  jump replace_loop
+probes:
+  set i 0
+probe_loop:
+  lt i n -> probe miss
+probe:
+  call probe_value map i result -> next_probe failed
+next_probe:
+  add i i 1
+  jump probe_loop
+miss:
+  call probe_value map n result -> removals failed
+removals:
+  set i 0
+remove_loop:
+  lt i n -> extract finish
+extract:
+  call extract_value map i result -> next_remove failed
+next_remove:
+  add i i 2
+  jump remove_loop
+finish:
+  call map_drop<Key,Value> map -> done refused
+done:
+  return ok
+failed:
+  call map_drop<Key,Value> map -> refused refused
+refused:
+  drop result
+  return err
+end

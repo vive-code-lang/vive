@@ -7,17 +7,25 @@ namespace Vive.Values
 abbrev Result := Except String
 
 inductive Ty where
-  | word | owner | var (name : String) | named (name : String) | buf (elem : Ty)
-  deriving DecidableEq, BEq, Repr, Inhabited
+  | word | owner | var (name : String) | named (name : String) (args : List Ty)
+  | buf (elem : Ty) | slots (elem : Ty)
+  deriving BEq, Repr, Inhabited
 
-def Ty.subst (t : Ty) (arg : Option Ty) : Ty := match t with
-  | .var _ => arg.getD t
-  | .buf e => .buf (e.subst arg)
+/-- Substitute parameter names simultaneously; a caller's arguments are already
+    in its own scope. Do not substitute into an inserted argument again. -/
+partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
+  | .var n => (bindings.lookup n).getD t
+  | .named n args => .named n (args.map (fun a => a.subst bindings))
+  | .buf e => .buf (e.subst bindings)
+  | .slots e => .slots (e.subst bindings)
   | s => s
 
-def Ty.spelling : Ty → String
-  | .word => "word" | .owner => "owner" | .var n | .named n => n
+partial def Ty.spelling : Ty → String
+  | .word => "word" | .owner => "owner" | .var n => n
+  | .named n [] => n
+  | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
+  | .slots e => "slots<" ++ e.spelling ++ ">"
 
 structure Field where
   name : String
@@ -26,17 +34,27 @@ structure Field where
 structure Record where
   name : String
   fields : List Field
+  params : List String := []
+  origin : String := ""
+  isPrivate : Bool := false
   deriving Repr, Inhabited
+
+def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
+  r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+
 structure Slot extends Field where
   live : Bool := false
   deriving Repr, Inhabited
 structure Line where
   location : String
   words : List String
+  /-- Call arguments resolved in their lexical source scope, before a nominal
+      record and a procedure parameter can collapse to the same spelling. -/
+  resolvedCall : Option (List Ty) := none
   deriving Repr, Inhabited
 structure Proc where
   name : String
-  param : Option String
+  params : List String
   args : List Slot
   locals : List Slot
   yes : List String
@@ -46,6 +64,7 @@ structure Proc where
   location : String
   origin : String := ""
   isPrivate : Bool := false
+  keyParams : List String := []
   deriving Repr, Inhabited
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
@@ -54,7 +73,7 @@ def Proc.slots (p : Proc) := p.args ++ p.locals
     argument order and return the single output word only on success. -/
 def Proc.wordEntryResult (d : Proc) : Result Nat := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
-  unless d.param.isNone && d.args.all (·.ty == .word) do
+  unless d.params.isEmpty && d.args.all (·.ty == .word) do
     throw "value entry needs a non-generic procedure with only word arguments"
   let [(output,i)] := d.args.zipIdx.filter (fun (s,_) => !s.live) |
     throw "value entry needs exactly one vacant word result"
@@ -68,7 +87,7 @@ structure Program where
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
   deriving Repr, Inhabited
-inductive Bin where | add | sub | mul | xor | shr
+inductive Bin where | add | sub | mul | xor | shr | band
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
   deriving Repr, Inhabited
@@ -81,27 +100,40 @@ inductive Op where
   | pack (dst : Nat) (fields : List Nat)
   | unpack (src : Nat) (fields : List Nat)
   | alloc (dst : Nat) (size : Arg)
+  | fromWords (dst : Nat) (values : List Arg)
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
-  | call (name : String) (typeArg : Option Ty) (args : List Nat)
+  | sinit (dst : Nat) (capacity : Arg)
+  | slen (dst table : Nat) | scap (dst table : Nat)
+  | shas (table : Nat) (index : Arg)
+  | sput (table : Nat) (index : Arg) (elem : Nat)
+  | stake (table : Nat) (index : Arg) (elem : Nat)
+  | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
+  | seqAt (table : Nat) (index : Arg) (key : Nat)
+  | hash (dst key : Nat) | equal (a b : Nat)
+  | call (name : String) (types : List Ty) (args : List Nat)
   deriving Repr, Inhabited
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
-  | .cmp .. | .alloc .. | .store .. | .load .. | .init .. | .reserve ..
-  | .put .. | .take .. | .call .. => true
+  | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .init .. | .reserve ..
+  | .put .. | .take .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .smove .. | .seqAt .. | .equal .. | .call .. => true
   | _ => false
 
 inductive Instr where
-  | step (op : Op) (yes no : Nat) | jump (pc : Nat) | ret (ok : Bool)
+  | step (op : Op) (yes no : Nat) | jump (pc : Nat) | ret (ok : Bool) | fault
   deriving Repr, Inhabited
 structure CheckedProc where
   decl : Proc
   code : Array Instr
+  /-- Live owning slots before each instruction; an exceptional call releases
+      only the caller's unpassed slots because its callee owns the rest. -/
+  unwind : Array (List Nat) := #[]
   deriving Repr, Inhabited
 structure Checked where
   records : List Record

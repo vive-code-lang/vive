@@ -1,0 +1,106 @@
+import storage
+import records.vive
+import ../../std/owned_hash_set.vive
+
+private proc add_key in set:HashSet<Key> i:word ok set i err set i
+  locals key:Key inserted:word
+  call make_key key i -> insert failed
+insert:
+  call set_insert<Key> set key inserted -> done failed_key
+done:
+  return ok
+failed_key:
+  drop key
+failed:
+  return err
+end
+
+private proc probe_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
+  locals key:Key found:word
+  call make_key key i -> probe failed
+probe:
+  call set_contains<Key> set key found -> fold failed_key
+fold:
+  drop key
+  mul digest digest 33
+  add digest digest found
+  return ok
+failed_key:
+  drop key
+failed:
+  return err
+end
+
+private proc take_key in set:HashSet<Key> i:word digest:word ok set i digest err set i digest
+  locals query:Key stored:Key
+  call make_key query i -> take failed
+take:
+  call set_take<Key> set query stored -> fold failed_query
+fold:
+  drop query
+  call fold_key digest stored -> done failed
+done:
+  return ok
+failed_query:
+  drop query
+failed:
+  return err
+end
+
+proc set_run in n:word reserved:word result?:word ok n reserved result err n reserved
+  locals set:HashSet<Key> i:word cap:word
+  set result 0
+  set cap 0
+  eq reserved 0 -> init reserve_n
+reserve_n:
+  set cap n
+init:
+  call set_init<Key> set cap -> start refused
+start:
+  set i 0
+unique_loop:
+  lt i n -> add_unique duplicates
+add_unique:
+  call add_key set i -> next_unique failed
+next_unique:
+  add i i 1
+  jump unique_loop
+duplicates:
+  set i 0
+duplicate_loop:
+  lt i n -> add_duplicate probes
+add_duplicate:
+  call add_key set i -> next_duplicate failed
+next_duplicate:
+  add i i 2
+  jump duplicate_loop
+probes:
+  set i 0
+probe_loop:
+  lt i n -> probe miss
+probe:
+  call probe_key set i result -> next_probe failed
+next_probe:
+  add i i 1
+  jump probe_loop
+miss:
+  call probe_key set n result -> removals failed
+removals:
+  set i 0
+remove_loop:
+  lt i n -> take finish
+take:
+  call take_key set i result -> next_remove failed
+next_remove:
+  add i i 2
+  jump remove_loop
+finish:
+  call set_drop<Key> set -> done refused
+done:
+  return ok
+failed:
+  call set_drop<Key> set -> refused refused
+refused:
+  drop result
+  return err
+end

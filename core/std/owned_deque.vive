@@ -1,0 +1,211 @@
+import storage
+
+# Occupied slots form a ring starting at head. A nonempty backing store has
+# power-of-two capacity; the number of occupied slots is the logical length.
+private record Deque<T> cells:slots<T> head:word
+private record DequeEntry<T> deq:Deque<T> bucket:word
+
+proc deque_init<T> in deq?:Deque<T> cap:word ok deq cap err cap
+  locals cells:slots<T> head:word size:word
+  set head 0
+  set size 0
+  eq cap 0 -> allocate first
+first:
+  set size 1
+round:
+  le cap size -> allocate double
+double:
+  le size 9223372036854775807 else refused
+  add size size size
+  jump round
+allocate:
+  slots.init cells size else refused
+  pack deq cells head
+  return ok
+refused:
+  return err
+end
+
+# Linearize a full ring in a fresh store. Only allocation can refuse for
+# a valid ring. On any failed transfer, undo the prefix already moved.
+private proc deque_grow<T> in cells:slots<T> head:word cap:word ok cells head cap err cells head cap
+  locals fresh:slots<T> next:word mask:word i:word pos:word
+  eq cap 0 -> first double
+first:
+  set next 4
+  jump reserve
+double:
+  le cap 9223372036854775807 else refused
+  add next cap cap
+reserve:
+  slots.init fresh next else refused
+  sub mask cap 1
+  set i 0
+copy:
+  lt i cap -> one install
+one:
+  add pos head i
+  and pos pos mask
+  slots.move cells pos fresh i else undo
+  add i i 1
+  jump copy
+install:
+  drop cells
+  move fresh cells
+  set head 0
+  set cap next
+  return ok
+undo:
+  eq i 0 -> cancel previous
+previous:
+  sub i i 1
+  add pos head i
+  and pos pos mask
+  # The forward move filled fresh[i] and vacated cells[pos]; neither has
+  # been touched since. Failure here contradicts that completed transfer.
+  slots.move fresh i cells pos -> undo broken
+broken:
+  fault
+cancel:
+  drop fresh
+refused:
+  return err
+end
+
+private proc deque_push_end<T> in deq:Deque<T> item:T front:word ok deq front err deq item front
+  locals cells:slots<T> head:word len:word cap:word mask:word pos:word
+  unpack deq cells head
+  slots.len len cells
+  slots.capacity cap cells
+  lt len cap -> position grow
+grow:
+  call deque_grow<T> cells head cap else refused
+position:
+  sub mask cap 1
+  eq front 0 -> back first
+first:
+  sub pos head 1
+  and pos pos mask
+  slots.put cells pos item else refused
+  set head pos
+  jump done
+back:
+  add pos head len
+  and pos pos mask
+  slots.put cells pos item else refused
+done:
+  pack deq cells head
+  return ok
+refused:
+  pack deq cells head
+  return err
+end
+
+proc deque_push_front<T> in deq:Deque<T> item:T ok deq err deq item
+  locals front:word
+  set front 1
+  call deque_push_end<T> deq item front else refused
+  return ok
+refused:
+  return err
+end
+
+proc deque_push_back<T> in deq:Deque<T> item:T ok deq err deq item
+  locals front:word
+  set front 0
+  call deque_push_end<T> deq item front else refused
+  return ok
+refused:
+  return err
+end
+
+private proc deque_pop_end<T> in deq:Deque<T> item?:T front:word ok deq item front err deq front
+  locals cells:slots<T> head:word len:word cap:word mask:word pos:word
+  unpack deq cells head
+  slots.len len cells
+  eq len 0 -> empty position
+position:
+  slots.capacity cap cells
+  sub mask cap 1
+  eq front 0 -> back first
+first:
+  slots.take cells head item else empty
+  add head head 1
+  and head head mask
+  jump done
+back:
+  sub len len 1
+  add pos head len
+  and pos pos mask
+  slots.take cells pos item else empty
+done:
+  pack deq cells head
+  return ok
+empty:
+  pack deq cells head
+  return err
+end
+
+proc deque_pop_front<T> in deq:Deque<T> item?:T ok deq item err deq
+  locals front:word
+  set front 1
+  call deque_pop_end<T> deq item front else empty
+  return ok
+empty:
+  return err
+end
+
+proc deque_pop_back<T> in deq:Deque<T> item?:T ok deq item err deq
+  locals front:word
+  set front 0
+  call deque_pop_end<T> deq item front else empty
+  return ok
+empty:
+  return err
+end
+
+proc deque_len<T> in deq:Deque<T> size?:word ok deq size err deq
+  locals cells:slots<T> head:word
+  unpack deq cells head
+  slots.len size cells
+  pack deq cells head
+  return ok
+end
+
+# Move out an indexed item, keeping the sole deque in a ticket until the
+# slot is filled again. Dropping the ticket destroys the remaining items.
+proc deque_open<T> in deq:Deque<T> index:word entry?:DequeEntry<T> item?:T ok index entry item err deq index
+  locals cells:slots<T> head:word len:word cap:word mask:word bucket:word
+  unpack deq cells head
+  slots.len len cells
+  lt index len else missing
+  slots.capacity cap cells
+  sub mask cap 1
+  add bucket head index
+  and bucket bucket mask
+  slots.take cells bucket item else missing
+  pack deq cells head
+  pack entry deq bucket
+  return ok
+missing:
+  pack deq cells head
+  return err
+end
+
+proc deque_close<T> in entry:DequeEntry<T> item:T deq?:Deque<T> ok deq err entry item
+  locals cells:slots<T> head:word bucket:word
+  unpack entry deq bucket
+  unpack deq cells head
+  slots.put cells bucket item else refused
+  pack deq cells head
+  return ok
+refused:
+  pack deq cells head
+  pack entry deq bucket
+  return err
+end
+
+proc deque_drop<T> in deq:Deque<T> ok - err -
+  drop deq
+  return ok
+end

@@ -1,11 +1,12 @@
 import Vive.Values.IR
+import Vive.WordHash
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
 namespace Vive.Values
 
 /-- Reference allocator policy. maxElements bounds all live owner words plus
-    buffer capacity. Attempt zero is the first nonempty allocation or growth.
+    buffer and indexed capacity. Attempt zero is the first nonempty allocation or growth.
     A denied operation takes its normal failure edge. -/
 structure RunPolicy where
   maxElements : Nat := 1048576
@@ -18,13 +19,21 @@ structure RunReport where
   ownersCreated : Nat
   ownersReleased : Array Nat
   elementsHeld : Nat
+  fault : Option String := none
   deriving Repr
+
+/-- An ordinary refusal returns to the caller; a fault has already unwound
+    the entire value program and is reported to its host. -/
+def RunReport.returned (r : RunReport) : Result (Bool × Option UInt64) := do
+  if let some message := r.fault then throw message
+  return (r.ok, r.word)
 
 private inductive Value where
   | word (n : UInt64)
   | owner (id : Nat) (cells : Array UInt64)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
+  | indexed (count : Nat) (cells : Array (Option Value))
   deriving Inhabited
 
 private abbrev Slots := Array (Option Value)
@@ -41,6 +50,10 @@ private def readArg (slots : Slots) : Arg → Result UInt64
 private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   let .buffer cap live ← liveAt slots i | throw "reference: expected buffer"
   return (cap, live)
+
+private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
+  let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
+  return (n, cells)
 
 private structure Memory where
   attempts : Nat := 0
@@ -62,10 +75,35 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
+  | .indexed _ cells =>
+    cells.foldr (fun cell m => cell.elim m (fun v => release v m)) { mem with held := mem.held - cells.size }
+
+private def hashToken (h v : UInt64) : UInt64 := (h ^^^ v) * 1099511628211
+
+/-- Feed logical fields in declaration order. Neither allocation identities
+    nor the native representation of a record participate in its hash. -/
+private partial def hashFields (h : UInt64) (v : Value) : Result UInt64 := do
+  match v with
+  | .word n => return hashToken h n
+  | .owner _ cells => return cells.foldl hashToken (hashToken h cells.size.toUInt64)
+  | .record fields => fields.foldlM hashFields h
+  | _ => throw "reference: expected a structural key"
+
+private def hashValue (v : Value) : Result UInt64 := do
+  return Collections.mixKey (← hashFields 14695981039346656037 v)
+
+private partial def sameValue (a b : Value) : Result Bool := do
+  match a, b with
+  | .word x, .word y => return x == y
+  | .owner _ xs, .owner _ ys => return xs == ys
+  | .record xs, .record ys =>
+    if xs.length != ys.length then return false
+    (xs.zip ys).allM fun (x,y) => sameValue x y
+  | _, _ => throw "reference: expected structural keys of the same type"
 
 private def runBin (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
-  | .xor => a ^^^ b | .shr => a >>> (b % 64)
+  | .xor => a ^^^ b | .shr => a >>> (b % 64) | .band => a &&& b
 
 private def runCmp (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b
@@ -74,6 +112,13 @@ private structure Effect where
   ok : Bool
   slots : Slots
   mem : Memory
+
+private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst size : Nat)
+    (initial : Unit → Result (Array UInt64)) : Result Effect := do
+  let (allowed, mem) := request policy mem size
+  if !allowed then return ⟨false, slots, mem⟩
+  let v := Value.owner mem.owners (← initial ())
+  return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
 
 private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
@@ -97,10 +142,9 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     return ⟨true, moved, mem⟩
   | .alloc dst size => do
     let n := (← readArg slots size).toNat
-    let (allowed, mem) := request policy mem n
-    if !allowed then return ⟨false, slots, mem⟩
-    let v := Value.owner mem.owners (Array.replicate n 0)
-    return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
+    newOwner policy slots mem dst n fun _ => pure (Array.replicate n 0)
+  | .fromWords dst words =>
+    newOwner policy slots mem dst words.length fun _ => words.toArray.mapM (readArg slots)
   | .store owner index val => do
     let .owner id cells ← liveAt slots owner | throw "reference: expected owner"
     let i := (← readArg slots index).toNat
@@ -139,6 +183,57 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+  | .sinit dst capacity => do
+    let cap := (← readArg slots capacity).toNat
+    let (allowed, mem) := request policy mem cap
+    if !allowed then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.indexed 0 (Array.replicate cap none))), mem⟩
+  | .scap dst arr => do
+    let (_, cells) ← readIndexed slots arr
+    return ⟨true, slots.set! dst (.some (.word cells.size.toUInt64)), mem⟩
+  | .slen dst arr => do
+    let (n, _) ← readIndexed slots arr
+    return ⟨true, slots.set! dst (.some (.word n.toUInt64)), mem⟩
+  | .shas arr index => do
+    let (_, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    return ⟨cells[i]?.join.isSome, slots, mem⟩
+  | .sput arr index elem => do
+    let (n, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some none := cells[i]? | return ⟨false, slots, mem⟩
+    let v ← liveAt slots elem
+    let table := Value.indexed (n+1) (cells.set! i v)
+    return ⟨true, (slots.set! elem none).set! arr table, mem⟩
+  | .stake arr index elem => do
+    let (n, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some v := cells[i]?.join | return ⟨false, slots, mem⟩
+    let table := Value.indexed (n-1) (cells.set! i none)
+    return ⟨true, (slots.set! arr table).set! elem v, mem⟩
+  | .smove source fromIndex target toIndex => do
+    let (srcCount, src) ← readIndexed slots source
+    let (dstCount, dst) ← readIndexed slots target
+    let i := (← readArg slots fromIndex).toNat
+    let j := (← readArg slots toIndex).toNat
+    let some v := src[i]?.join | return ⟨false, slots, mem⟩
+    let some none := dst[j]? | return ⟨false, slots, mem⟩
+    if source == target then
+      let table := Value.indexed srcCount ((src.set! i none).set! j v)
+      return ⟨true, slots.set! source table, mem⟩
+    let oldTable := Value.indexed (srcCount-1) (src.set! i none)
+    let newTable := Value.indexed (dstCount+1) (dst.set! j v)
+    return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
+  | .seqAt arr index key => do
+    let (_, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some v := cells[i]?.join | return ⟨false, slots, mem⟩
+    return ⟨← sameValue v (← liveAt slots key), slots, mem⟩
+  | .hash dst key => do
+    let n ← hashValue (← liveAt slots key)
+    return ⟨true, slots.set! dst (.some (.word n)), mem⟩
+  | .equal a b => do
+    return ⟨← sameValue (← liveAt slots a) (← liveAt slots b), slots, mem⟩
   | .call .. => throw "reference: call requires a continuation"
 
 private structure Frame where
@@ -158,18 +253,30 @@ private def findProc (p : Checked) (name : String) : Result CheckedProc :=
 private def frame (p : CheckedProc) (args : Slots) : Frame :=
   ⟨p, 0, args ++ Array.replicate p.decl.locals.length none⟩
 
+private inductive Stop where
+  | returned (ok : Bool) (slots : Slots)
+  | fault (message : String)
+
+private def releaseFrame (f : Frame) (mem : Memory) :=
+  f.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) mem
+
 /-- A single instruction budget covers all calls and backwards jumps. A call
     moves its actual slots into the callee, then restores their exit state on
-    either edge; slots outside that argument list stay in the caller. -/
+    either edge; slots outside that argument list stay in the caller. A fault
+    instead drops each live frame from the innermost to the outermost. -/
 private def exec (p : Checked) (policy : RunPolicy) :
-    Nat → Frame → List Continuation → Memory → Result (Bool × Slots × Memory)
+    Nat → Frame → List Continuation → Memory → Result (Stop × Memory)
   | 0, _, _, _ => throw "value execution exhausted its instruction fuel"
   | fuel+1, f, stack, mem => do
     let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
     match instr with
+    | .fault =>
+      let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
+      let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
+      return (.fault s!"{loc}: fault in value procedure '{f.proc.decl.name}'", mem)
     | .ret ok =>
       match stack with
-      | [] => return (ok, f.slots, mem)
+      | [] => return (.returned ok f.slots, mem)
       | k :: rest =>
         let slots := k.args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i f.slots[j]!) k.caller.slots
         exec p policy fuel { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
@@ -201,13 +308,15 @@ def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)
       args := args.push (.some (.word remaining.head!))
       remaining := remaining.tail!
     else args := args.push none
-  let (ok, slots, mem) ← exec p policy fuel (frame proc args) [] {}
-  let word ← if ok then some <$> readArg slots (.reg result) else pure none
-  return ⟨ok, word, mem.attempts, mem.owners, mem.released, mem.held⟩
+  let (stop, mem) ← exec p policy fuel (frame proc args) [] {}
+  let (ok, word, fault) ← match stop with
+    | .returned true slots => pure (true, some (← readArg slots (.reg result)), none)
+    | .returned false _ => pure (false, none, none)
+    | .fault message => pure (false, none, some message)
+  return ⟨ok, word, mem.attempts, mem.owners, mem.released, mem.held, fault⟩
 
 def runWords (p : Checked) (name : String) (inputs : List UInt64) (fuel : Nat := 100000) :
     Result (Bool × Option UInt64) := do
-  let r ← runWordsObserved p name inputs fuel
-  return (r.ok, r.word)
+  (← runWordsObserved p name inputs fuel).returned
 
 end Vive.Values

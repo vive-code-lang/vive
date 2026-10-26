@@ -1,4 +1,5 @@
 import Vive.Values.Syntax
+import Vive.Values.Instantiation
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -17,43 +18,70 @@ private def findRecord (p : Program) (name : String) : Result Record :=
 private def findProc (p : Program) (name : String) : Result Proc :=
   (p.procs.find? (·.name == name)).elim (.error s!"unknown procedure '{name}'") .ok
 
-private def validTy (p : Program) (param : Option String) : Ty → Result Unit
-  | .word | .owner => pure ()
-  | .var n => unless param == some n do throw s!"unknown type parameter '{n}'"
-  | .named n => do let _ ← findRecord p n; pure ()
-  | .buf e => validTy p param e
+private def builtinTypes := ["word", "owner", "buffer", "slots"]
 
-/-- Return declaration order within each dependency layer, so by-value C fields
-    have a complete type when their enclosing records are emitted. -/
+private def checkParams (params : List String) : Result Unit := do
+  unique "type parameter" params
+  for name in params do
+    if builtinTypes.contains name then throw s!"reserved type parameter '{name}'"
+
+private partial def validTy (p : Program) (params : List String) : Ty → Result Unit
+  | .word | .owner => pure ()
+  | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
+  | .named n args => do
+    let r ← findRecord p n
+    unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
+    args.forM (validTy p params)
+  | .buf e | .slots e => validTy p params e
+
+private partial def recordDeps : Ty → List String
+  | .word | .owner | .var _ => []
+  | .named n args => n :: args.flatMap recordDeps
+  | .buf e | .slots e => recordDeps e
+
+/-- Reject cycles even through storage: a dynamically sized field has a fixed
+    descriptor, but its element specialization and destructor must also be finite.
+    Repeated concrete applications such as Box<Box<word>> need no recursive declaration. -/
 private def checkRecords (p : Program) : Result (List Record) := do
   unique "record name" (p.records.map (·.name))
   for r in p.records do
-    if ["word", "owner", "buffer"].contains r.name then throw s!"reserved record name '{r.name}'"
+    if builtinTypes.contains r.name then throw s!"reserved record name '{r.name}'"
+    checkParams r.params
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
-    for f in r.fields do
-      match f.ty with
-      | .word | .owner => pure ()
-      | .named n => let _ ← findRecord p n; pure ()
-      | _ => throw s!"{r.name}.{f.name}: record fields must be word, owner or a concrete record"
+    for f in r.fields do atSource s!"{r.name}.{f.name}" (validTy p r.params f.ty)
   let mut sorted : List Record := []
   let mut pending := p.records
   for _ in [:p.records.length] do
     if pending.isEmpty then break
-    let (ready, rest) := pending.partition fun r => r.fields.all fun f =>
-      match f.ty with
-      | .named n => sorted.any (·.name == n)
-      | _ => true
+    let names := sorted.map (·.name)
+    let (ready, rest) := pending.partition fun r =>
+      r.fields.all fun f => (recordDeps f.ty).all names.contains
     if ready.isEmpty then throw s!"cyclic record layout: {String.intercalate ", " (pending.map (·.name))}"
     sorted := sorted ++ ready
     pending := rest
   return sorted
 
+/-- Equality and hashing observe contents, never storage descriptors or addresses.
+    Definitions have already been checked for cycles and applications for arity. -/
+private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
+  | .word | .owner => true
+  | .buf _ | .slots _ => false
+  | .var n => bounded.contains n
+  | .named n args =>
+    match p.records.find? (·.name == n) with
+    | none => false
+    | some r => (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
+
+private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
+  unless keyEligible p d.keyParams t do throw s!"'{t.spelling}' does not satisfy the key bound"
+
 private def checkDecl (p : Program) (d : Proc) : Result Unit := do
-  if let some name := d.param then
-    if ["word", "owner", "buffer"].contains name || p.records.any (·.name == name) then
-      throw s!"type parameter '{name}' shadows a concrete type"
+  checkParams d.params
+  unique "key constraint" d.keyParams
+  for n in d.keyParams do
+    unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
-  for s in d.slots do validTy p d.param s.ty
+  for s in d.slots do validTy p d.params s.ty
   for s in d.locals do if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
     unique "argument in return signature" names
@@ -69,9 +97,19 @@ private def slotIndex (d : Proc) (name : String) : Result Nat :=
 
 private def slotAt (d : Proc) (i : Nat) : Slot := d.slots[i]!
 
+private partial def scopedTy : Ty → String
+  | .var n => "parameter " ++ n
+  | .named n [] => "record " ++ n
+  | .named n args => n ++ "<" ++ String.intercalate "," (args.map scopedTy) ++ ">"
+  | .buf t => "buffer<" ++ scopedTy t ++ ">"
+  | .slots t => "slots<" ++ scopedTy t ++ ">"
+  | t => t.spelling
+
 private def expectTy (d : Proc) (i : Nat) (ty : Ty) : Result Unit := do
   let slot := slotAt d i
-  unless slot.ty == ty do throw s!"'{slot.name}': expected {ty.spelling}, found {slot.ty.spelling}"
+  unless slot.ty == ty do
+    let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
+    throw s!"'{slot.name}': expected {showTy ty}, found {showTy slot.ty}"
 
 private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
   let i ← slotIndex d name
@@ -89,71 +127,104 @@ private def bufferElem (d : Proc) (i : Nat) : Result Ty := do
   let .buf elem := slot.ty | throw s!"'{slot.name}' is not a buffer"
   return elem
 
+private def slotsElem (d : Proc) (i : Nat) : Result Ty := do
+  let slot := slotAt d i
+  let .slots elem := slot.ty | throw s!"'{slot.name}' is not indexed storage"
+  return elem
+
 private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := slotAt d record
-  let .named name := slot.ty | throw s!"'{slot.name}' is not a record"
+  let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
+  if r.isPrivate && r.origin != d.origin then throw s!"record '{name}' is private to its module"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
   unique "slot in record transfer" (record :: fields)
-  for (i, f) in fields.zip r.fields do expectTy d i f.ty
+  for (i, f) in fields.zip (r.fieldsAt args) do expectTy d i f.ty
   return fields
 
-private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String) : Result Op := do
-  let (name, spelling) ← nameArg spec
+private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
+    (resolved : Option (List Ty)) : Result Op := do
+  let (name, spellings) ← nameArg spec
   let callee ← findProc p name
   if callee.isPrivate && callee.origin != d.origin then throw s!"procedure '{name}' is private to its module"
-  unless callee.param.isSome == spelling.isSome do throw s!"wrong number of type arguments for '{name}'"
-  let arg ← spelling.mapM fun s => do
-    let t ← parseTy d.param s
-    if let .buf _ := t then throw "a buffer is not a supported generic type argument"
-    validTy p d.param t
-    pure t
+  -- Keep nominal identities chosen inside aliases; a caller may bind the very
+  -- same spelling as a type parameter. Hand-built lines have only raw syntax.
+  let types ← match resolved with
+    | some ts => pure ts
+    | none => spellings.mapM (parseTy d.params)
+  unless callee.params.length == types.length do throw s!"'{name}' expects {callee.params.length} type arguments"
+  let bindings := callee.params.zip types
+  for (param, t) in bindings do
+    validTy p d.params t
+    if callee.keyParams.contains param then requireKey p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let indices ← names.mapM (slotIndex d)
   unique "slot in call" indices
-  for (i, formal) in indices.zip callee.args do expectTy d i (formal.ty.subst arg)
-  return .call name arg indices
+  for (i, formal) in indices.zip callee.args do expectTy d i (formal.ty.subst bindings)
+  return .call name types indices
 
-private def resolveOp (p : Program) (d : Proc) (words : List String) : Result Op := do
+private def wordBin : String → Option Bin
+  | "add" => some .add | "sub" => some .sub | "mul" => some .mul
+  | "xor" => some .xor | "shr" => some .shr | "and" => some .band | _ => none
+
+private def wordCmp : String → Option Cmp
+  | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
+
+private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
+  let buffer := fun n => do let j ← i n; let _ ← bufferElem d j; pure j
+  let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
+  let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
-  | [fn, x, a, b] =>
-    let op : Option Bin := match fn with
-      | "add" => some .add | "sub" => some .sub | "mul" => some .mul
-      | "xor" => some .xor | "shr" => some .shr | _ => none
-    if let some op := op then return .bin op (← dst x) (← w a) (← w b)
-    if fn == "owner.store" then return .store (← typedSlot d x .owner) (← w a) (← w b)
-    if fn == "owner.load" then return .load (← dst x) (← typedSlot d a .owner) (← w b)
-  | [fn, a, b] =>
-    let cmp : Option Cmp := match fn with
-      | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
-    if let some cmp := cmp then return .cmp cmp (← w a) (← w b)
-    if fn == "move" then
-      let src ← i a; let target ← i b
-      if src == target then throw "a move needs distinct slots"
-      expectTy d target (slotAt d src).ty
-      return .move src target
-    if fn == "owner.new" then return .alloc (← typedSlot d a .owner) (← w b)
-    if ["buffer.init", "buffer.reserve"].contains fn then
-      let buf ← i a; let _ ← bufferElem d buf; let cap ← w b
-      return if fn == "buffer.init" then .init buf cap else .reserve buf cap
-    if ["buffer.len", "buffer.capacity"].contains fn then
-      let buf ← i b; let _ ← bufferElem d buf; let target ← dst a
-      return if fn == "buffer.len" then .len target buf else .capacity target buf
-    if ["buffer.put", "buffer.take"].contains fn then
-      let buf ← i a; let elem ← typedSlot d b (← bufferElem d buf)
-      return if fn == "buffer.put" then .put buf elem else .take buf elem
-  | _ => pure ()
-  match words with
+  | ["move", a, b] =>
+    let src ← i a; let target ← i b
+    if src == target then throw "a move needs distinct slots"
+    expectTy d target (slotAt d src).ty
+    return .move src target
   | ["drop", name] => return .drop (← i name)
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | "call" :: spec :: names => resolveCall p d spec names
-  | _ => throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
+  | "call" :: spec :: names => resolveCall p d spec names callTypes
+  | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
+  | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
+  | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
+  | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
+  | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
+  | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
+  | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
+  | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
+  | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
+  | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
+  | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
+  | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
+  | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
+  | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
+  | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
+  | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
+  | ["slots.move", source, srcIndex, target, dstIndex] =>
+    let src ← indexed source; let dst ← indexed target
+    expectTy d dst (slotAt d src).ty
+    return .smove src (← w srcIndex) dst (← w dstIndex)
+  | ["slots.eq", a, b, c] =>
+    let j ← i a; let t ← slotsElem d j; requireKey p d t
+    return .seqAt j (← w b) (← typedSlot d c t)
+  | ["value.hash", a, b] =>
+    let j ← i b; requireKey p d (slotAt d j).ty
+    return .hash (← dst a) j
+  | ["value.eq", a, b] =>
+    let j ← i a; let t := (slotAt d j).ty; requireKey p d t
+    return .equal j (← typedSlot d b t)
+  | [fn, x, a, b] =>
+    let some op := wordBin fn | malformed
+    return .bin op (← dst x) (← w a) (← w b)
+  | [fn, a, b] =>
+    let some op := wordCmp fn | malformed
+    return .cmp op (← w a) (← w b)
+  | _ => malformed
 
 private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
@@ -162,10 +233,11 @@ private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Resu
   match line.words with
   | ["return", "ok"] => return .ret true
   | ["return", "err"] => return .ret false
+  | ["fault"] => return .fault
   | ["jump", target] => return .jump (← label target)
   | ws =>
     let (words, suffix) := ws.span (fun s => s != "->" && s != "else")
-    let op ← resolveOp p d words
+    let op ← resolveOp p d words line.resolvedCall
     match suffix with
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"
@@ -214,13 +286,22 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .unpack src fields => unchanged do
     need src; fields.forM fresh
     pure (fields.foldl (fun a i => mark a i true) (mark s src false))
-  | .alloc dst n | .init dst n => unchanged do fresh dst; word n; pure (mark s dst true)
+  | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
+  | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
   | .load dst owner idx => unchanged do need owner; word idx; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
-  | .len dst buf | .capacity dst buf => unchanged do need buf; pure (mark s dst true)
+  | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do need buf; pure (mark s dst true)
   | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .shas cells idx => unchanged do need cells; word idx; pure s
+  | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
+  | .stake cells idx elem => unchanged do
+    need cells; word idx; requireState d s elem false; pure (mark s elem true)
+  | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
+  | .seqAt cells idx key => unchanged do need cells; word idx; need key; pure s
+  | .hash dst key => unchanged do need key; pure (mark s dst true)
+  | .equal a b => unchanged do need a; need b; pure s
   | .call name _ args => do
     let callee ← findProc p name
     let mut yes := s
@@ -247,7 +328,7 @@ private def joinLive (d : Proc) (old incoming : Live) : Result Live := do
 
 /-- Each new visit either reaches an instruction for the first time or removes at
     least one definite word fact. Affine facts must agree immediately. -/
-private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result Unit := do
+private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Result (Array (List Nat)) := do
   let entry : Live := d.slots.toArray.map fun slot => some slot.live
   let mut seen : Array (Option Live) := Array.replicate code.size none
   let mut work := [(0, entry)]
@@ -262,12 +343,19 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     seen := seen.set! pc (some s)
     match code[pc]! with
     | .ret ok => atSource loc (checkReturn d s ok)
+    | .fault => pure ()
     | .jump dst => work := (dst, s) :: work
     | .step op yes no =>
       let (onYes, onNo) ← atSource loc (effect p d s op)
       work := (yes, onYes) :: work
       if op.mayFail then work := (no, onNo) :: work
-  return ()
+  -- At a fault, registers that were moved are vacant and must not be dropped.
+  -- At a faulting call, the callee handles the transferred arguments itself.
+  let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
+    if slot.ty == .word then none else some i
+  return seen.map fun state => match state with
+    | none => []
+    | some live => owners.filter (fun i => live[i]! == some true)
 
 /-- Check source programs before native specialization. The only trusted inputs
     here are the primitive operations' stated move and failure semantics. -/
@@ -279,8 +367,10 @@ def check (p : Program) : Result Checked := do
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
       code := code.push (← atSource line.location (resolveLine p d pc line))
-    checkFlow p d code
-    pure { decl := d, code := code : CheckedProc }
-  return { records, procs }
+    let unwind ← checkFlow p d code
+    pure { decl := d, code := code, unwind : CheckedProc }
+  let checked : Checked := { records, procs }
+  finiteNativeInstantiations checked
+  return checked
 
 end Vive.Values

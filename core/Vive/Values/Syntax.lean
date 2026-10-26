@@ -6,40 +6,22 @@ namespace Vive.Values
 
 open Vive.SourceSlots (identifier)
 
-/-- A type is an atom wrapped in zero or more `buffer<…>` constructors. -/
-def parseTy (param : Option String) (source : String) : Result Ty := do
-  let leaf :: wrappers := (source.splitOn "<").reverse | throw "expected a type"
-  let closing := String.mk (List.replicate wrappers.length '>')
-  unless wrappers.all (· == "buffer") && leaf.endsWith closing do
-    throw s!"malformed type '{source}'; expected a name or buffer<type>"
-  let atom ← identifier (leaf.dropRight wrappers.length)
-  let base ← match atom with
-    | "word" => pure Ty.word
-    | "owner" => pure Ty.owner
-    | "buffer" => throw "expected buffer<type>"
-    | n => pure (if param == some n then .var n else .named n)
-  return wrappers.foldl (fun ty _ => .buf ty) base
+private abbrev Resolve := List String → String → Result Ty
 
-private def splitName (source : String) : Result (String × Option String) := do
-  match source.splitOn "<" with
-  | [name] => return (← identifier name, none)
-  | name :: args =>
-    let tail := String.intercalate "<" args
-    unless tail.endsWith ">" do throw s!"unterminated type argument in '{source}'"
-    let arg := tail.dropRight 1
-    return (← identifier name, some arg)
-  | [] => throw "expected a procedure name"
-
-/-- Separate a procedure name from its single optional type argument. -/
-def nameArg (source : String) : Result (String × Option String) := do
-  let (name, arg) ← splitName source
-  if let some ty := arg then discard <| parseTy none ty
-  return (name, arg)
-
-private abbrev Resolve := Option String → String → Result Ty
-
-private def tokens (s : String) : List String :=
-  (((s.splitOn "#").headD "").split Char.isWhitespace).filter (· != "")
+private def tokens (s : String) : List String := Id.run do
+  let mut words := #[]
+  let mut word := ""
+  let mut depth := 0
+  for c in ((s.splitOn "#").headD "").toList do
+    if c.isWhitespace && depth == 0 then
+      if !word.isEmpty then words := words.push word
+      word := ""
+    else
+      if c == '<' then depth := depth + 1
+      if c == '>' then depth := depth - 1
+      word := word.push c
+  if !word.isEmpty then words := words.push word
+  return words.toList
 
 /-- Opt in only for an actual import line; comments and substrings do not count. -/
 def usesStorage (source : String) : Bool :=
@@ -48,11 +30,11 @@ def usesStorage (source : String) : Bool :=
 private def problemAt (loc : String) (r : Result α) : Result α :=
   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
-private def slot (resolve : Resolve) (param : Option String) (token : String) : Result Slot := do
+private def slot (resolve : Resolve) (params : List String) (token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
   let vacant := name.endsWith "?"
   let name ← identifier (if vacant then name.dropRight 1 else name)
-  return { name, ty := ← resolve param spelling, live := !vacant }
+  return { name, ty := ← resolve params spelling, live := !vacant }
 
 private def distinct (kind : String) (names : List String) : Result Unit := do
   unless names.Nodup do throw s!"duplicate {kind}"
@@ -69,7 +51,7 @@ private def clause (marker : String) (words : List String) : Result (List String
 
 private def typeName (name : String) : Result String := do
   let name ← identifier name
-  if ["word", "owner", "buffer"].contains name then throw s!"reserved type name '{name}'"
+  if ["word", "owner", "buffer", "slots"].contains name then throw s!"reserved type name '{name}'"
   return name
 
 private def exitNames (args : List Slot) (words : List String) : Result (List String) := do
@@ -81,32 +63,46 @@ private def exitNames (args : List Slot) (words : List String) : Result (List St
   return names
 
 private def header (resolve : Resolve) (loc origin name : String) (isPrivate : Bool) (sig : List String) : Result Proc := do
-  let (name, param) ← nameArg name
-  let param ← param.mapM typeName
+  let (name, params, keyParams) ← declaredProc name
   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← clause "ok" sig
   let (yes, no) ← clause "err" rest
-  let args ← (← listOrDash entry).mapM (slot resolve param)
+  let args ← (← listOrDash entry).mapM (slot resolve params)
   distinct "argument name" (args.map (·.name))
   let yes ← exitNames args yes
   let no ← exitNames args no
-  return { name, param, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate }
+  return { name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
+           origin, isPrivate, keyParams }
 
-private def recordDecl (resolve : Resolve) (name : String) (fields : List String) : Result Record := do
-  let fields ← fields.mapM fun token => do
-    let s ← slot resolve none token
+private structure RecordSource where
+  location : String
+  origin : String
+  name : String
+  params : List String
+  fields : List String
+  isPrivate : Bool
+
+private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
+  let (isPrivate, words) := match ln.words with
+    | "private" :: ws => (true, ws)
+    | ws => (false, ws)
+  let "record" :: raw :: fields := words | throw "expected 'record Name field:type …'"
+  let (name, params) ← declaredName raw
+  discard <| typeName name
+  return ⟨ln.location, origin, name, params, fields, isPrivate⟩
+
+private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+  let fields ← r.fields.mapM fun token => do
+    let s ← slot resolve r.params token
     unless s.live do throw s!"record field '{s.name}' cannot be vacant"
     pure s.toField
   distinct "record field" (fields.map (·.name))
-  return ⟨name, fields⟩
+  return { name := r.name, params := r.params, fields, origin := r.origin, isPrivate := r.isPrivate }
 
-private def instruction (resolve : Resolve) (param : Option String) (ln : Line) : Result Line := do
-  if let "call" :: target :: args := ln.words then
-    let (name, arg) ← splitName target
-    if let some ty := arg then
-      let ty ← resolve param ty
-      return { ln with words := "call" :: (name ++ "<" ++ ty.spelling ++ ">") :: args }
+private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
+  if let "call" :: target :: _ := ln.words then
+    let (_, spellings) ← nameArg target
+    return { ln with resolvedCall := some (← spellings.mapM (resolve params)) }
   return ln
 
 private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
@@ -114,7 +110,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
   | "locals" :: ws =>
     unless p.body.isEmpty && p.labels.isEmpty do throw "locals must precede instructions and labels"
     let extra ← (← listOrDash ws).mapM fun token => do
-      let s ← slot resolve p.param token
+      let s ← slot resolve p.params token
       return { s with live := false }
     distinct "slot name" ((p.slots ++ extra).map (·.name))
     return { p with locals := p.locals ++ extra }
@@ -124,9 +120,9 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       if p.labels.any (fun l => l.1 == label) then throw s!"duplicate label '{label}' in {p.name}"
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
-      return { p with body := p.body.push (← instruction resolve p.param { ln with words := rest }) }
+      return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
     if ["end", "import", "proc", "record"].contains first then throw s!"unexpected '{first}' in {p.name}"
-    return { p with body := p.body.push (← instruction resolve p.param ln) }
+    return { p with body := p.body.push (← instruction resolve p.params ln) }
   | [] => return p
 
 private structure RawProc where
@@ -151,7 +147,7 @@ private def parseFile (path : String) (source : String) : Result Source := do
     let words := tokens line
     if words.isEmpty then continue
     let loc := s!"{path}:{number}"
-    let ln : Line := ⟨loc, words⟩
+    let ln : Line := { location := loc, words }
     if let some p := current then
       if words == ["end"] then
         if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
@@ -166,6 +162,7 @@ private def parseFile (path : String) (source : String) : Result Source := do
         unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
           throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
       | "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
+      | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "proc" :: name :: sig => current := some ⟨ln, name, sig, false, #[]⟩
       | "private" :: "proc" :: name :: sig => current := some ⟨ln, name, sig, true, #[]⟩
@@ -211,18 +208,17 @@ def readProgram (path : System.FilePath) : IO Program := do
     let files ← sources.mapM fun (path, source) => parseFile path.toString source
     let aliases ← (files.flatMap (·.aliases)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
-    let rawRecords ← (files.flatMap (·.records)).mapM fun ln => do
-      let "record" :: name :: fields := ln.words | throw s!"{ln.location}: expected 'record Name field:type …'"
-      return (ln.location, ← problemAt ln.location (typeName name), fields)
-    let names := rawRecords.map fun (_, name, _) => name
-    validateAliases aliases names
-    let resolve := resolveType aliases names
+    let rawRecords ← files.flatMapM fun f => f.records.mapM fun ln =>
+      problemAt ln.location (recordHeader f.path ln)
+    let arities := rawRecords.map fun r => (r.name, r.params.length)
+    validateAliases aliases arities
+    let resolve := resolveType aliases arities
     let mut declared := []
     let mut records := []
-    for (loc, name, fields) in rawRecords do
-      if declared.contains name then throw s!"{loc}: duplicate record '{name}'"
-      declared := name :: declared
-      records := records ++ [← problemAt loc (recordDecl resolve name fields)]
+    for r in rawRecords do
+      if declared.contains r.name then throw s!"{r.location}: duplicate record '{r.name}'"
+      declared := r.name :: declared
+      records := records ++ [← problemAt r.location (recordDecl resolve r)]
     let procs ← files.flatMapM fun f => f.procs.mapM (procedure resolve f.path)
     let mut procNames := []
     for p in procs do

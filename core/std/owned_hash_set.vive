@@ -1,0 +1,95 @@
+import owned_hash_map.vive
+
+private record SetUnit
+
+# Membership uses the map's key storage and probing. A set needs no value
+# fields, so each map entry pairs its key with an empty record.
+private record HashSet<K> table:HashMap<K,SetUnit>
+
+proc set_init<K> in set?:HashSet<K> cap:word ok set cap err cap
+  locals table:HashMap<K,SetUnit>
+  call map_init<K,SetUnit> table cap -> initialized refused
+initialized:
+  pack set table
+  return ok
+refused:
+  return err
+end
+
+proc set_len<K> in set:HashSet<K> n?:word ok set n err set
+  locals table:HashMap<K,SetUnit>
+  unpack set table
+  call map_len<K,SetUnit> table n -> found failed
+found:
+  pack set table
+  return ok
+failed:
+  pack set table
+  return err
+end
+
+# An equal incoming item is dropped; the original stays in the set. A
+# storage refusal returns the incoming item to its caller.
+proc set_insert<K:key> in set:HashSet<K> item:K inserted?:word ok set inserted err set item
+  locals table:HashMap<K,SetUnit> unit:SetUnit
+  unpack set table
+  pack unit
+  call map_insert<K,SetUnit> table item unit inserted -> accepted refused
+accepted:
+  pack set table
+  return ok
+refused:
+  drop unit
+  pack set table
+  return err
+end
+
+proc set_contains<K:key> in set:HashSet<K> query:K found?:word ok set query found err set query
+  locals table:HashMap<K,SetUnit>
+  unpack set table
+  call map_contains<K,SetUnit> table query found -> done failed
+done:
+  pack set table
+  return ok
+failed:
+  pack set table
+  return err
+end
+
+# Preserve the query on both exits. A successful take transfers the original
+# resident item, which may own different allocations from an equal query.
+proc set_take<K:key> in set:HashSet<K> query:K stored?:K ok set query stored err set query
+  locals table:HashMap<K,SetUnit> unit:SetUnit
+  unpack set table
+  call map_take_entry<K,SetUnit> table query stored unit -> taken missing
+taken:
+  drop unit
+  pack set table
+  return ok
+missing:
+  pack set table
+  return err
+end
+
+proc set_erase<K:key> in set:HashSet<K> query:K ok set query err set query
+  locals table:HashMap<K,SetUnit> unit:SetUnit
+  unpack set table
+  call map_remove<K,SetUnit> table query unit -> removed missing
+removed:
+  drop unit
+  pack set table
+  return ok
+missing:
+  pack set table
+  return err
+end
+
+proc set_drop<K> in set:HashSet<K> ok - err -
+  locals table:HashMap<K,SetUnit>
+  unpack set table
+  call map_drop<K,SetUnit> table -> done failed
+done:
+  return ok
+failed:
+  return err
+end

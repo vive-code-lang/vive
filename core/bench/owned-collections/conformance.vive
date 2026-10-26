@@ -1,0 +1,441 @@
+import storage
+import ../../std/owned_hash_set.vive
+import ../../std/owned_deque.vive
+
+# Equal queries have independently allocated buffers. The C allocator records
+# the addresses of three-word Ticket and five-word Parcel payloads.
+record Ticket payload:owner
+record Parcel payload:owner
+
+private proc ticket in item?:Ticket id:word ok item id err id
+  locals data:owner
+  owner.new data 3 else failed
+  owner.store data 0 id else owned
+  pack item data
+  return ok
+owned:
+  drop data
+failed:
+  return err
+end
+
+private proc parcel in item?:Parcel id:word ok item id err id
+  locals data:owner
+  owner.new data 5 else failed
+  owner.store data 0 id else owned
+  pack item data
+  return ok
+owned:
+  drop data
+failed:
+  return err
+end
+
+private proc read_ticket in item:Ticket id?:word ok id err -
+  locals data:owner
+  unpack item data
+  owner.load id data 0 else failed
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
+
+private proc read_parcel in item:Parcel id?:word ok id err -
+  locals data:owner
+  unpack item data
+  owner.load id data 0 else failed
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
+
+proc identity in result?:word ok result err -
+  locals set:HashSet<Ticket> item:Ticket stored:Ticket n:word id:word outcome:word equal:word
+  set n 0
+  call set_init<Ticket> set n else failed
+  set id 73
+  call ticket item id else discard
+  call set_insert<Ticket> set item outcome else with_item
+  eq outcome 1 else discard
+  call ticket item id else discard
+  drop outcome
+  call set_insert<Ticket> set item outcome else with_item
+  eq outcome 0 else discard
+  call ticket item id else discard
+  drop outcome
+  call set_contains<Ticket> set item outcome else with_item
+  eq outcome 1 else with_item
+  call set_take<Ticket> set item stored else with_item
+  call read_ticket stored equal else with_item
+  eq equal id else with_item
+  drop item
+  call ticket item id else discard
+  drop outcome
+  call set_contains<Ticket> set item outcome else with_item
+  eq outcome 0 else with_item
+  call set_take<Ticket> set item stored -> unexpected missing
+unexpected:
+  drop stored
+  jump with_item
+missing:
+  drop item
+  drop n
+  call set_len<Ticket> set n else discard
+  eq n 0 else discard
+  call set_drop<Ticket> set -> done failed
+done:
+  set result equal
+  return ok
+with_item:
+  drop item
+discard:
+  call set_drop<Ticket> set -> failed failed
+failed:
+  return err
+end
+
+# A replacement preserves the resident key but drops its old value. Taking
+# the entry returns that key, the replacement value, and the caller's query.
+proc replacement in result?:word ok result err -
+  locals map:HashMap<Ticket,Parcel> k:Ticket v:Parcel stored:Ticket n:word id:word a:word b:word
+  set n 0
+  call map_init<Ticket,Parcel> map n else failed
+  set id 41
+  call ticket k id else discard
+  set n 11
+  call parcel v n else with_key
+  call map_put<Ticket,Parcel> map k v else with_pair
+  call ticket k id else discard
+  set n 29
+  call parcel v n else with_key
+  call map_put<Ticket,Parcel> map k v else with_pair
+  call ticket k id else discard
+  call map_take_entry<Ticket,Parcel> map k stored v else with_key
+  call read_ticket stored a else with_pair
+  call read_parcel v b else with_key
+  drop k
+  call map_drop<Ticket,Parcel> map -> done failed
+done:
+  mul result a 100
+  add result result b
+  return ok
+with_pair:
+  drop v
+with_key:
+  drop k
+discard:
+  call map_drop<Ticket,Parcel> map -> failed failed
+failed:
+  return err
+end
+
+# Select unequal records mapping to the last slot of an eight-slot table.
+# This exercises both hash collisions and a probe chain that wraps at zero.
+private proc collide in id:word item?:Ticket ok id item err id
+  locals h:word
+next:
+  add id id 1
+  call ticket item id else failed
+  value.hash h item
+  and h h 7
+  eq h 7 -> found again
+again:
+  drop item
+  jump next
+found:
+  return ok
+failed:
+  return err
+end
+
+# These two three-word strings collide even before the final hash mixer:
+# the second word cancels the difference introduced by the first FNV step.
+private proc collision_ticket in item?:Ticket variant:word ok item variant err variant
+  locals data:owner
+  owner.new data 3 else failed
+  eq variant 0 -> packed different
+different:
+  owner.store data 0 1 else owned
+  owner.store data 1 1099511629791 else owned
+packed:
+  pack item data
+  return ok
+owned:
+  drop data
+failed:
+  return err
+end
+
+proc full_collision in result?:word ok result err -
+  locals set:HashSet<Ticket> a:Ticket b:Ticket saved:Ticket zero:word one:word left:word right:word
+  locals added:word actual:word
+  set zero 0
+  set one 1
+  call set_init<Ticket> set zero else failed
+  call collision_ticket a zero else discard
+  call collision_ticket b one else a_only
+  value.hash left a
+  value.hash right b
+  eq left right else both
+  call set_insert<Ticket> set a added else both
+  eq added 1 else b_only
+  drop added
+  call set_insert<Ticket> set b added else b_only
+  eq added 1 else discard
+  call collision_ticket a zero else discard
+  call set_erase<Ticket> set a else a_only
+  drop a
+  call collision_ticket b one else discard
+  call set_take<Ticket> set b saved else b_only
+  call read_ticket saved actual else b_only
+  drop b
+  call set_drop<Ticket> set -> done failed
+done:
+  set result actual
+  return ok
+both:
+  drop b
+a_only:
+  drop a
+  jump discard
+b_only:
+  drop b
+discard:
+  call set_drop<Ticket> set -> failed failed
+failed:
+  return err
+end
+
+proc cluster in result?:word ok result err -
+  locals set:HashSet<Ticket> item:Ticket resident:Ticket n:word pos:word first:word second:word
+  locals added:word count:word actual:word
+  set n 0
+  set pos 0
+  set first 0
+  set second 0
+  set count 0
+  call set_init<Ticket> set n else failed
+loop:
+  lt count 6 -> fill seventh
+fill:
+  call collide pos item else discard
+  eq count 0 -> save_first next_key
+save_first:
+  set first pos
+  jump insert
+next_key:
+  eq count 1 -> save_second insert
+save_second:
+  set second pos
+insert:
+  call set_insert<Ticket> set item added else with_item
+  eq added 1 else discard
+  drop added
+  add count count 1
+  jump loop
+seventh:
+  call collide pos item else discard
+  call set_insert<Ticket> set item added -> grown refused
+grown:
+  eq added 1 else discard
+  drop added
+  drop n
+  call set_len<Ticket> set n else discard
+  eq n 7 else discard
+  call ticket item first else discard
+  call set_erase<Ticket> set item else with_item
+  call set_insert<Ticket> set item added else with_item
+  eq added 1 else discard
+  call ticket item second else discard
+  call set_take<Ticket> set item resident else with_item
+  call read_ticket resident actual else with_item
+  eq actual second else with_item
+  drop item
+  drop n
+  call set_len<Ticket> set n else discard
+  eq n 6 else discard
+  call set_drop<Ticket> set -> ok_grown failed
+ok_grown:
+  add result 7000 n
+  return ok
+refused:
+  call read_ticket item actual else discard
+  eq actual pos else discard
+  set pos 0
+  set count 0
+verify_old:
+  lt count 6 -> check_old all_present
+check_old:
+  call collide pos item else discard
+  call set_contains<Ticket> set item added else with_item
+  eq added 1 else with_item
+  drop item
+  drop added
+  add count count 1
+  jump verify_old
+all_present:
+  drop n
+  call set_len<Ticket> set n else discard
+  eq n 6 else discard
+  call set_drop<Ticket> set -> ok_refused failed
+ok_refused:
+  add result 6000 n
+  return ok
+with_item:
+  drop item
+discard:
+  call set_drop<Ticket> set -> failed failed
+failed:
+  return err
+end
+
+private proc push_back in q:Deque<Ticket> id:word ok q id err q id
+  locals item:Ticket
+  call ticket item id else refused
+  call deque_push_back<Ticket> q item -> done returned
+done:
+  return ok
+returned:
+  drop item
+refused:
+  return err
+end
+
+proc ring in result?:word ok result err -
+  locals q:Deque<Ticket> item:Ticket cap:word id:word first:word front:word back:word returned:word
+  set cap 2
+  call deque_init<Ticket> q cap else failed
+  call deque_pop_back<Ticket> q item -> with_item empty
+empty:
+  set id 1
+  call push_back q id else discard
+  set id 2
+  call push_back q id else discard
+  call deque_pop_front<Ticket> q item else discard
+  call read_ticket item first else discard
+  set id 3
+  call push_back q id else discard
+  set id 4
+  call ticket item id else discard
+  call deque_push_front<Ticket> q item -> grown refused
+grown:
+  call deque_pop_back<Ticket> q item else discard
+  call read_ticket item back else discard
+  call deque_pop_front<Ticket> q item else discard
+  call read_ticket item front else discard
+  call deque_drop<Ticket> q -> ok_grown failed
+ok_grown:
+  mul result first 1000
+  mul back back 10
+  add result result back
+  add result result front
+  return ok
+refused:
+  call read_ticket item returned else discard
+  call deque_pop_front<Ticket> q item else discard
+  call read_ticket item front else discard
+  call deque_pop_back<Ticket> q item else discard
+  call read_ticket item back else discard
+  call deque_drop<Ticket> q -> ok_refused failed
+ok_refused:
+  mul result first 1000
+  mul returned returned 100
+  mul front front 10
+  add result result returned
+  add result result front
+  add result result back
+  return ok
+with_item:
+  drop item
+discard:
+  call deque_drop<Ticket> q -> failed failed
+failed:
+  return err
+end
+
+# Opening a missing entry leaves the container available. Dropping a live
+# ticket destroys the remainder, but the removed value stays with this caller.
+proc abandon in result?:word ok result err -
+  locals q:Deque<Ticket> qt:DequeEntry<Ticket> map:HashMap<word,Ticket> mt:MapEntry<word,Ticket>
+  locals item:Ticket cap:word id:word
+  set cap 2
+  call deque_init<Ticket> q cap else failed
+  set id 31
+  call push_back q id else drop_queue
+  set id 47
+  call push_back q id else drop_queue
+  set id 8
+  call deque_open<Ticket> q id qt item -> unexpected_queue queue_miss
+unexpected_queue:
+  drop qt
+  drop item
+  return err
+queue_miss:
+  set id 1
+  call deque_open<Ticket> q id qt item else drop_queue
+  drop qt
+  call map_init<word,Ticket> map cap else drop_item
+  call map_put<word,Ticket> map id item else map_and_item
+  set id 83
+  call ticket item id else drop_map
+  set id 2
+  call map_put<word,Ticket> map id item else map_and_item
+  set id 8
+  call map_open<word,Ticket> map id mt item -> unexpected_map map_miss
+unexpected_map:
+  drop mt
+  drop item
+  return err
+map_miss:
+  set id 2
+  call map_open<word,Ticket> map id mt item else drop_map
+  drop mt
+  call read_ticket item result -> done failed
+done:
+  return ok
+drop_queue:
+  drop q
+  return err
+map_and_item:
+  drop item
+drop_map:
+  drop map
+  return err
+drop_item:
+  drop item
+failed:
+  return err
+end
+
+# This is an exceptional exit, distinct from the procedure's ordinary error
+# arm. The helper owns two payloads and its suspended caller owns a third.
+private proc fail_inside in arg:Ticket ok - err -
+  locals another:Ticket id:word
+  set id 63
+  call ticket another id else refused
+  fault
+refused:
+  drop arg
+  return err
+end
+
+proc fault_probe in result?:word ok result err -
+  locals caller:Ticket arg:Ticket id:word
+  set id 61
+  call ticket caller id else failed
+  set id 62
+  call ticket arg id else caller_only
+  call fail_inside arg -> ordinary ordinary
+ordinary:
+  drop caller
+  set result 999
+  return ok
+caller_only:
+  drop caller
+failed:
+  return err
+end

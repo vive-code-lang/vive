@@ -5,8 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
+#include "values_hash.h"
 
 /* Untimed tests can supply allocators with the same signatures as libc. */
+#ifndef VV_MALLOC
+#define VV_MALLOC malloc
+#endif
 #ifndef VV_CALLOC
 #define VV_CALLOC calloc
 #endif
@@ -34,6 +39,21 @@ static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
     if (words && !data) return false;
     out->data = data;
     out->len = (size_t)words;
+    return true;
+}
+
+/* Copy all initializer words before publishing the owner. */
+static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
+    uint64_t *data = NULL;
+    if (count) {
+        if (count > SIZE_MAX / sizeof(*data)) return false;
+        size_t bytes = count * sizeof(*data);
+        data = (uint64_t *)VV_MALLOC(bytes);
+        if (!data) return false;
+        memcpy(data, words, bytes);
+    }
+    out->data = data;
+    out->len = count;
     return true;
 }
 
@@ -67,6 +87,56 @@ static inline void vv_buffer_free(vv_buffer *buf) {
     VV_FREE(buf->data);
     buf->data = NULL;
     buf->len = buf->cap = 0;
+}
+
+typedef struct vv_slots {
+    void *data;
+    unsigned char *used;
+    size_t len, cap;
+} vv_slots;
+
+/* Only the flags need initialization. The element array comes first so it
+   keeps the allocator's alignment; the byte flags need no extra padding. */
+static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
+    vv_slots slots = {NULL, NULL, 0, 0};
+    if (count) {
+        if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
+        size_t n = (size_t)count;
+        slots.data = VV_REALLOC(NULL, n * (elem_size + 1));
+        if (!slots.data) return false;
+        slots.used = (unsigned char *)slots.data + n * elem_size;
+        memset(slots.used, 0, n);
+        slots.cap = n;
+    }
+    *out = slots;
+    return true;
+}
+
+static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+    return i < s->cap && s->used[i];
+}
+
+static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+    return i < s->cap && !s->used[i];
+}
+
+/* Generated typed moves call these after checking the source or destination. */
+static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+    s->used[i] = 1;
+    ++s->len;
+}
+
+static inline void vv_slots_vacate(vv_slots *s, size_t i) {
+    s->used[i] = 0;
+    --s->len;
+}
+
+/* The caller has already dropped every occupied element. */
+static inline void vv_slots_free(vv_slots *s) {
+    VV_FREE(s->data);
+    s->data = NULL;
+    s->used = NULL;
+    s->len = s->cap = 0;
 }
 
 #endif

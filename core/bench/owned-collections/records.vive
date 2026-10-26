@@ -1,0 +1,84 @@
+import storage
+
+# Eight different keys share each group; four share each (group, first word).
+# Equal queries are independently allocated, so only content can identify keys.
+record Key group:word payload:owner
+record Value tag:word payload:owner
+
+private proc make_payload in data?:owner lo:word hi:word ok data lo hi err lo hi
+  owner.from data lo hi else refused
+  return ok
+refused:
+  return err
+end
+
+proc make_key in key?:Key i:word ok key i err i
+  locals data:owner group:word lo:word hi:word
+  shr group i 3
+  and lo i 1
+  shr hi i 1
+  and hi hi 3
+  call make_payload data lo hi -> pack_key refused
+pack_key:
+  pack key group data
+  return ok
+refused:
+  return err
+end
+
+proc make_value in value?:Value i:word revision:word ok value i revision err i revision
+  locals data:owner tag:word salt:word lo:word hi:word
+  add salt revision 90
+  xor lo i salt
+  add hi i 17
+  add hi hi revision
+  add tag i 1000
+  add tag tag revision
+  call make_payload data lo hi -> pack_value refused
+pack_value:
+  pack value tag data
+  return ok
+refused:
+  return err
+end
+
+# Fold all the fields from a removed record; teardown of the other records is
+# timed too, but it does not expose implementation-specific iteration order.
+private proc fold_fields in digest:word tag:word data:owner ok digest tag err digest tag
+  locals lo:word hi:word
+  owner.load lo data 0 -> second failed
+second:
+  owner.load hi data 1 -> fold failed
+fold:
+  mul digest digest 33
+  add digest digest tag
+  mul digest digest 33
+  add digest digest lo
+  mul digest digest 33
+  add digest digest hi
+  drop data
+  return ok
+failed:
+  drop data
+  return err
+end
+
+proc fold_key in digest:word key:Key ok digest err digest
+  locals group:word data:owner
+  unpack key group data
+  call fold_fields digest group data -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc fold_value in digest:word value:Value ok digest err digest
+  locals tag:word data:owner
+  unpack value tag data
+  call fold_fields digest tag data -> done failed
+done:
+  return ok
+failed:
+  return err
+end

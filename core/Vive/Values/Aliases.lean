@@ -5,69 +5,139 @@ namespace Vive.Values
 
 structure Alias where
   name : String
-  param : String
+  params : List String
   rhs : String
   location : String
   deriving Repr, Inhabited
 
 private inductive TypeExpr where
-  | atom (name : String)
-  | app (name : String) (arg : TypeExpr)
+  | app (name : String) (args : List TypeExpr)
   deriving Inhabited
+
+/-- Commas separate arguments only in the current pair of angle brackets. -/
+private def arguments (source : String) : Result (List String) := do
+  let mut args := #[]
+  let mut part := ""
+  let mut depth := 0
+  for c in source.toList do
+    if c == ',' && depth == 0 then
+      if part.trim.isEmpty then throw "expected a type argument before ','"
+      args := args.push part.trim
+      part := ""
+    else
+      if c == '<' then depth := depth + 1
+      if c == '>' then
+        if depth == 0 then throw "unexpected '>' in type arguments"
+        depth := depth - 1
+      part := part.push c
+  unless depth == 0 do throw "unterminated type argument"
+  if part.trim.isEmpty then throw "expected a type argument"
+  return (args.push part.trim).toList
+
+private def application (source : String) : Result (String × List String) := do
+  let s := source.trim
+  let head := s.takeWhile (· != '<')
+  let name ← SourceSlots.identifier head.trim
+  if head == s then return (name, [])
+  unless s.endsWith ">" do throw s!"expected '>' in type '{s}'"
+  return (name, ← arguments ((s.drop (head.length + 1)).dropRight 1))
 
 private def parseExpr : Nat → String → Result TypeExpr
   | 0, _ => throw "invalid type expression"
-  | fuel + 1, s => do
-    let head := s.takeWhile (· != '<')
-    let name ← SourceSlots.identifier head
-    if head == s then return .atom name
-    unless s.endsWith ">" do throw s!"expected '>' in type '{s}'"
-    let arg := (s.drop (head.length + 1)).dropRight 1
-    return .app name (← parseExpr fuel arg)
+  | fuel + 1, source => do
+    let (name, args) ← application source
+    return .app name (← args.mapM (parseExpr fuel))
 
 private def expr (s : String) := parseExpr (s.length + 1) s
 
+private partial def TypeExpr.render : TypeExpr → String
+  | .app n [] => n
+  | .app n args => n ++ "<" ++ String.intercalate "," (args.map TypeExpr.render) ++ ">"
+
+/-- Name and canonical argument spellings of a call, including nested types. -/
+def nameArg (source : String) : Result (String × List String) := do
+  let .app name args ← expr source
+  return (name, args.map TypeExpr.render)
+
+private def reserved (name : String) := ["word", "owner", "buffer", "slots"].contains name
+
+/-- A procedure can declare `K:key`; records and aliases need only names. -/
+def declaredProc (source : String) : Result (String × List String × List String) := do
+  let (name, args) ← application source
+  let binds ← args.mapM fun arg => do
+    let (param, key) ← match (arg.splitOn ":").map String.trim with
+      | [n] => pure (n, false)
+      | [n, "key"] => pure (n, true)
+      | _ => throw s!"expected a type parameter name or 'name:key', got '{arg}'"
+    let n ← SourceSlots.identifier param
+    if reserved n then throw s!"reserved type name '{n}'"
+    return (n, key)
+  let params := binds.map Prod.fst
+  unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
+  return (name, params, (binds.filter Prod.snd).map Prod.fst)
+
+def declaredName (source : String) : Result (String × List String) := do
+  let (name, params, keys) ← declaredProc source
+  unless keys.isEmpty do throw "key constraints belong in procedure declarations"
+  return (name, params)
+
 def parseAlias (location : String) (words : List String) : Result Alias := do
-  let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<T> = Type'"
-  let .app name (.atom param) ← expr lhs | throw s!"{location}: expected one alias parameter"
-  if ["word", "owner", "buffer"].contains name then throw s!"{location}: reserved type name '{name}'"
-  if ["word", "owner", "buffer"].contains param then throw s!"{location}: reserved type name '{param}'"
+  let ["type", lhs, "=", rhs] := words | throw s!"{location}: expected 'type Name<parameters> = Type'"
+  let (name, params) ← declaredName lhs
+  if reserved name then throw s!"{location}: reserved type name '{name}'"
   discard <| expr rhs
-  return ⟨name, param, rhs, location⟩
+  return ⟨name, params, rhs, location⟩
 
-/-- Resolve each argument in its caller's scope before substituting it, even
-    when the alias does not use its parameter. An alias body sees only its
-    own parameter and the program's declared types. -/
-private partial def resolve (aliases : List Alias) (records path : List String)
-    (bound : Option (String × Ty)) : TypeExpr → Result Ty
-  | .atom n => do
-    if let some (name, a) := bound then
-      if name == n then return a
-    if n == "word" then return .word
-    if n == "owner" then return .owner
-    if n == "buffer" then throw "expected buffer<type>"
-    if aliases.any (·.name == n) then throw s!"alias '{n}' requires a type argument"
-    if records.contains n then return .named n
-    throw s!"unknown record '{n}'"
-  | .app n a => do
-    let arg ← resolve aliases records path bound a
-    if n == "buffer" then return .buf arg
-    let some decl := aliases.find? (·.name == n) | throw s!"unknown type constructor '{n}'"
-    if path.contains n then throw s!"{decl.location}: cyclic type alias '{n}'"
-    resolve aliases records (n :: path) (some (decl.param, arg)) (← expr decl.rhs)
+abbrev RecordArities := List (String × Nat)
 
-def resolveType (aliases : List Alias) (records : List String) (param : Option String) (source : String) : Result Ty := do
-  resolve aliases records [] (param.map (fun n => (n, .var n))) (← expr source)
+private def arity (name : String) (expected actual : Nat) : Result Unit := do
+  unless actual == expected do throw s!"'{name}' expects {expected} type arguments, got {actual}"
 
-def validateAliases (aliases : List Alias) (records : List String) : Result Unit := do
+/-- Resolve every argument in the caller's scope before entering an alias body,
+    even when an alias does not use all its parameters. The source linker passes
+    a record catalog; the checker can parse normalized names and check their
+    declarations against the checked program separately. -/
+private partial def resolve (aliases : List Alias) (records : Option RecordArities) (path : List String)
+    (bound : List (String × Ty)) : TypeExpr → Result Ty
+  | .app n args => do
+    let ts ← args.mapM (resolve aliases records path bound)
+    if let some t := bound.lookup n then
+      arity n 0 ts.length
+      return t
+    if n == "word" || n == "owner" then
+      arity n 0 ts.length
+      return if n == "word" then .word else .owner
+    if n == "buffer" || n == "slots" then
+      let [t] := ts | throw s!"expected {n}<type>"
+      return if n == "buffer" then .buf t else .slots t
+    if let some a := aliases.find? (·.name == n) then
+      arity n a.params.length ts.length
+      if path.contains n then throw s!"{a.location}: cyclic type alias '{n}'"
+      return ← resolve aliases records (n :: path) (a.params.zip ts) (← expr a.rhs)
+    if let some known := records then
+      let some count := known.lookup n |
+        if ts.isEmpty then throw s!"unknown record '{n}'" else throw s!"unknown type constructor '{n}'"
+      arity n count ts.length
+    return .named n ts
+
+private def variables (params : List String) : List (String × Ty) :=
+  params.map fun n => (n, .var n)
+
+def parseTy (params : List String) (source : String) : Result Ty := do
+  resolve [] none [] (variables params) (← expr source)
+
+def resolveType (aliases : List Alias) (records : RecordArities) (params : List String) (source : String) : Result Ty := do
+  resolve aliases (some records) [] (variables params) (← expr source)
+
+def validateAliases (aliases : List Alias) (records : RecordArities) : Result Unit := do
   let mut seen := []
   for a in aliases do
     if seen.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
-    if records.contains a.name then throw s!"{a.location}: '{a.name}' names both a record and an alias"
+    if (records.lookup a.name).isSome then throw s!"{a.location}: '{a.name}' names both a record and an alias"
     seen := a.name :: seen
   for a in aliases do
     let rhs ← expr a.rhs
-    let r := resolve aliases records [a.name] (some (a.param, .var a.param)) rhs
+    let r := resolve aliases (some records) [a.name] (variables a.params) rhs
     discard <| r.mapError (fun msg => if msg.startsWith (a.location ++ ":") then msg else s!"{a.location}: {msg}")
 
 end Vive.Values

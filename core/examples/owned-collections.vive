@@ -1,0 +1,96 @@
+import ../std/owned_deque.vive
+import ../std/owned_hash_map.vive
+import ../std/owned_hash_set.vive
+
+record Packet id:word data:owner
+
+# Open the first element without copying its payload. While the ticket is live
+# the deque cannot be used. Closing reinstalls the element in the same slot.
+private proc queue_edit in packet:Packet ok packet err -
+  locals queue:Deque<Packet> ticket:DequeEntry<Packet> cap:word i:word id:word data:owner n:word
+  set cap 0
+  call deque_init<Packet> queue cap else lose_packet
+  call deque_push_back<Packet> queue packet else lose_both
+  set i 0
+  call deque_open<Packet> queue i ticket packet else lose_queue
+  unpack packet id data
+  owner.load n data 0 else lose_fields
+  add n n id
+  owner.store data 0 n else lose_fields
+  pack packet id data
+  call deque_close<Packet> ticket packet queue else lose_ticket
+  call deque_pop_front<Packet> queue packet else lose_queue
+  drop queue
+  return ok
+lose_fields:
+  drop data
+  drop ticket
+  return err
+lose_ticket:
+  drop ticket
+  drop packet
+  return err
+lose_queue:
+  drop queue
+  return err
+lose_both:
+  drop queue
+lose_packet:
+  drop packet
+  return err
+end
+
+# A map lookup transfers the resident value into a slot and the map into an
+# opaque ticket. Reading the value and closing the ticket preserves membership.
+private proc lookup in map:HashMap<word,Packet> key:word result?:word ok map key result err key
+  locals ticket:MapEntry<word,Packet> packet:Packet id:word data:owner
+  call map_open<word,Packet> map key ticket packet else missing
+  unpack packet id data
+  owner.load result data 0 else bad_data
+  pack packet id data
+  call map_close<word,Packet> ticket packet map else bad_close
+  return ok
+missing:
+  drop map
+  return err
+bad_data:
+  drop data
+  drop ticket
+  return err
+bad_close:
+  drop packet
+  drop ticket
+  drop result
+  return err
+end
+
+proc main in result?:word ok result err -
+  locals map:HashMap<word,Packet> seen:HashSet<word> packet:Packet data:owner id:word cap:word first:word
+  owner.from data 35 else failed
+  set id 7
+  pack packet id data
+  call queue_edit packet else failed
+  set cap 1
+  call map_init<word,Packet> map cap else lose_packet
+  set id 7
+  call map_put<word,Packet> map id packet else lose_both
+  call set_init<word> seen cap else lose_map
+  set id 7
+  call set_insert<word> seen id first else lose_set
+  drop seen
+  set id 7
+  call lookup map id result else failed
+  drop map
+  return ok
+lose_set:
+  drop seen
+lose_map:
+  drop map
+  return err
+lose_both:
+  drop map
+lose_packet:
+  drop packet
+failed:
+  return err
+end

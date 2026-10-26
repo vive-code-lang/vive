@@ -1,0 +1,81 @@
+import storage
+import records.vive
+import ../../std/owned_deque.vive
+
+# std::deque has no reserve operation. All three use this same growing trace.
+proc deque_run in n:word reserved:word result?:word ok n reserved result err n reserved
+  locals queue:Deque<Value> item:Value cap:word i:word id:word rev:word side:word half:word
+  set result 0
+  set cap 4
+  set rev 0
+  call deque_init<Value> queue cap -> start refused
+start:
+  set i 0
+back_loop:
+  lt i n -> make_back first_pop
+make_back:
+  call make_value item i rev -> place_back failed
+place_back:
+  call deque_push_back<Value> queue item -> next_back failed_item
+next_back:
+  add i i 1
+  jump back_loop
+first_pop:
+  shr half n 1
+  set i 0
+front_loop:
+  lt i half -> from_front refill
+from_front:
+  call deque_pop_front<Value> queue item -> fold_front failed
+fold_front:
+  call fold_value result item -> next_front failed
+next_front:
+  add i i 1
+  jump front_loop
+refill:
+  set side 0
+  set i 0
+push_loop:
+  lt i n -> make_next drain
+make_next:
+  add id n i
+  call make_value item id rev -> choose_end failed
+choose_end:
+  eq side 0 -> push_front push_back
+push_front:
+  call deque_push_front<Value> queue item -> pushed failed_item
+push_back:
+  call deque_push_back<Value> queue item -> pushed failed_item
+pushed:
+  xor side side 1
+  add i i 1
+  jump push_loop
+drain:
+  set side 0
+  set i 0
+pop_loop:
+  lt i n -> choose_pop finish
+choose_pop:
+  eq side 0 -> pop_back pop_front
+pop_back:
+  call deque_pop_back<Value> queue item -> fold_next failed
+pop_front:
+  call deque_pop_front<Value> queue item -> fold_next failed
+fold_next:
+  call fold_value result item -> popped failed
+popped:
+  xor side side 1
+  add i i 1
+  jump pop_loop
+finish:
+  call deque_drop<Value> queue -> done refused
+done:
+  return ok
+failed_item:
+  drop item
+failed:
+  call deque_drop<Value> queue -> refused refused
+refused:
+  drop result
+  return err
+end
