@@ -19,7 +19,8 @@ inductive HostInput where
 
 structure RunReport where
   ok : Bool
-  word : Option UInt64
+  /-- All named scalar results in formal order on success, empty otherwise. -/
+  outputs : List (String × UInt64)
   allocationsAttempted : Nat
   ownersCreated : Nat
   ownersReleased : Array Nat
@@ -27,10 +28,14 @@ structure RunReport where
   fault : Option String := none
   deriving Repr
 
+def RunReport.word (r : RunReport) : Option UInt64 :=
+  match r.outputs with | [(_, w)] => some w | _ => none
+
 /-- An ordinary refusal returns to the caller; a fault has already unwound
     the entire value program and is reported to its host. -/
 def RunReport.returned (r : RunReport) : Result (Bool × Option UInt64) := do
   if let some message := r.fault then throw message
+  if r.ok && r.word.isNone then throw "expected a single word result"
   return (r.ok, r.word)
 
 namespace Reference
@@ -358,7 +363,7 @@ def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
   let p ← lowerKeys p name
   let proc ← findProc p name
   let d := proc.decl
-  let result ← d.hostEntryResult
+  let outputs ← d.hostEntryResults
   let inputsDecl := d.args.filter (·.live)
   unless inputsDecl.length == inputs.length do throw s!"value entry expects {inputsDecl.length} input(s)"
   let mut args := #[]
@@ -376,11 +381,13 @@ def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
       | _, _ => throw s!"'{slot.name}': expected {slot.ty.spelling} host input"
     else args := args.push none
   let (stop, mem) ← exec p policy fuel (frame proc args) [] { regions }
-  let (ok, word, fault) ← match stop with
-    | .returned true slots => pure (true, some (← readArg slots (.reg result)), none)
-    | .returned false _ => pure (false, none, none)
-    | .fault message => pure (false, none, some message)
-  return (⟨ok, word, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, mem.regions)
+  let (ok, words, fault) ← match stop with
+    | .returned true slots => do
+      let words ← outputs.mapM fun (s,i) => do return (s.name, ← readArg slots (.reg i))
+      pure (true, words, none)
+    | .returned false _ => pure (false, [], none)
+    | .fault message => pure (false, [], some message)
+  return (⟨ok, words, mem.attempts, mem.owners, mem.released, mem.held, fault⟩, mem.regions)
 
 /-- Scalar entries retain the original word-only interface. -/
 def runWordsObserved (p : Checked) (name : String) (inputs : List UInt64)

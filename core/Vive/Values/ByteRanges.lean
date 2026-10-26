@@ -1,7 +1,7 @@
 import Vive.Memory
 
 /-! Borrowed buffers at the 64-bit C boundary. The host supplies live storage
-    for each nonempty view and an aligned writable result word. Address arithmetic
+    for each nonempty view and each aligned writable result word. Address arithmetic
     establishes which supplied views may coexist during the synchronous call. -/
 namespace Vive.Values.ByteRanges
 
@@ -94,7 +94,7 @@ theorem no_conflict (ok : compatible a b = true) (left : a.loan.covers e)
   compatible_noRace ((compatible_iff a b).mp ok) left right
 
 /-- Each formal gets one row. Its partners are the later formals that need
-    an overlap check with it. The emitter checks the result word in every row. -/
+    an overlap check with it. -/
 def guardRows (writes : α → Bool) : List α → List (α × List α)
   | [] => []
   | a :: rest =>
@@ -139,6 +139,31 @@ theorem export_guards_iff (view : α → View) (args : List α) (out : UInt64) :
        (fun a b => overlap (view a) (view b) = false) args, admit_iff]
   simp only [valid_iff, withResult, writerPair, List.forall_mem_cons, List.forall_mem_map,
              List.pairwise_cons, List.pairwise_map, forall_and, and_assoc]
+
+/-- The multi-result wrapper checks the result rows, the view rows, and each
+    result against each view. Together these admit exactly the compatible loans. -/
+theorem export_results_iff (view : α → View) (args : List α) (outs : List UInt64) :
+    ((∀ row ∈ guardRows (fun _ => true) outs,
+        valid (resultAt row.1) = true ∧ ∀ b ∈ row.2, overlap (resultAt row.1) (resultAt b) = false) ∧
+     ∀ row ∈ guardRows (fun a => (view a).mode == .write) args,
+        (valid (view row.1) = true ∧ ∀ out ∈ outs, overlap (view row.1) (resultAt out) = false) ∧
+        ∀ b ∈ row.2, overlap (view row.1) (view b) = false) ↔
+      admit (outs.map resultAt ++ args.map view) = true := by
+  have pair (a b : UInt64) : overlap (resultAt a) (resultAt b) = false ↔
+      (resultAt a).loan.compatible (resultAt b).loan := by
+    simp [no_overlap_iff, Loan.compatible, resultAt, View.loan]
+  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
+       (fun a b => overlap (resultAt a) (resultAt b) = false) outs,
+      guardRows_iff (fun a => (view a).mode == .write)
+       (fun a => valid (view a) = true ∧ ∀ out ∈ outs, overlap (view a) (resultAt out) = false)
+       (fun a b => overlap (view a) (view b) = false) args, admit_iff]
+  simp only [Bool.true_or, true_implies, pair, valid_iff, withResult, writerPair, List.forall_mem_append,
+             List.forall_mem_map, List.pairwise_append, List.pairwise_map, forall_and]
+  constructor
+  · rintro ⟨⟨oa, op⟩, ⟨va, cross⟩, vp⟩
+    exact ⟨⟨oa, va⟩, op, vp, fun o ho v hv => cross v hv o ho⟩
+  · rintro ⟨⟨oa, va⟩, op, vp, cross⟩
+    exact ⟨⟨oa, op⟩, ⟨va, fun v hv o ho => cross o ho v hv⟩, vp⟩
 
 /-- Nested readers retain the parent's extent. Two such loans may coexist
     even when the original byte view was exclusive. -/

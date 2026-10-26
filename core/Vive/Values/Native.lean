@@ -251,23 +251,29 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
     [(if s.ty == .bytes then "const " else "") ++ "uint8_t *p" ++ n, "size_t n" ++ n]
   else ["uint64_t x" ++ n]
 
-/-- The caller owns its buffers. Only overlapping pairs containing a writer
-    are rejected; the scalar result is itself a writable range. -/
-private def guardViews (views : List (Slot × Nat)) : List String := Id.run do
-  if views.isEmpty then return []
+/-- The caller owns the supplied storage. Each result is a writable word,
+    so it must be disjoint from every other result and every nonempty view. -/
+private def guardHostRanges (views : List (Slot × Nat)) (results : List String) : List String := Id.run do
+  if views.isEmpty && results.length == 1 then return []
+  let wordRange := fun n => n ++ ", sizeof *" ++ n
+  let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
+  let overlaps := fun a b => "vv_byte_ranges_overlap(" ++ a ++ ", " ++ b ++ ")"
+  let reject := fun test => "  if (" ++ test ++ ") return false;"
+  let resultRows := ByteRanges.guardRows (fun _ => true) results
+  let guards := resultRows.flatMap fun (n, rest) =>
+    reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
   let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
-  return "  if (!vv_byte_range_valid(result, sizeof *result)) return false;" ::
-    rows.flatMap fun ((_, i), partners) =>
-      let range := "p" ++ toString i ++ ", n" ++ toString i
-      let check := "  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
-        range ++ ", result, sizeof *result)) return false;"
-      check :: partners.map fun (_, j) =>
-        "  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
-        ", n" ++ toString j ++ ")) return false;"
+  let viewRange := fun i => "p" ++ toString i ++ ", n" ++ toString i
+  return guards ++ rows.flatMap fun ((_, i), partners) =>
+    let r := viewRange i
+    let checks := invalid r :: results.map (fun n => overlaps r (wordRange n))
+    reject (String.intercalate " || " checks) :: partners.map (fun (_, j) => reject (overlaps r (viewRange j)))
 
 private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
-  let out ← entry.hostEntryResult
+  let outputs ← entry.hostEntryResults
+  let single := outputs.length == 1
+  let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
   let args := entry.args.zipIdx
   let inputs := args.flatMap fun (s,i) => hostParam s i
   let views := args.filter fun (s,_) => s.ty.isByteView
@@ -278,14 +284,16 @@ private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bo
   let passed := args.map fun (_,i) => "&x" ++ toString i
   let invocation := target ++ "(" ++ String.intercalate ", " passed ++ ")"
   let failed := if mayFault then invocation ++ " != 1" else "!" ++ invocation
-  return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ ["uint64_t *result"]) ++ ") {\n" ++
-    String.intercalate "\n" (guardViews views ++ descriptors ++ ["  uint64_t x" ++ toString out ++ ";"]) ++ "\n" ++
+  let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
+  let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
+  return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
+    String.intercalate "\n" (guardHostRanges views results ++ descriptors ++ locals) ++ "\n" ++
     "  if (" ++ failed ++ ") return false;\n" ++
-    "  *result = x" ++ toString out ++ ";\n  return true;\n}"
+    String.intercalate "\n" stores ++ "\n  return true;\n}"
 
 end Native
 
-/-- Emit a checked FFI entry. The scalar result is written only on success;
+/-- Emit a checked FFI entry. All scalar results are written only on success;
     stores to borrowed buffers take effect as the source executes them. -/
 def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let p ← lowerKeys p proc

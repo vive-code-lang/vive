@@ -151,15 +151,20 @@ structure Proc where
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
-/-- Host views are input capabilities, even when their bytes are writable.
-    A successful call returns exactly one word. -/
-def Proc.hostEntryResult (d : Proc) : Result Nat := do
+/-- Host views are input capabilities. Each vacant word parameter is returned
+    on success, in parameter declaration order. -/
+def Proc.hostEntryResults (d : Proc) : Result (List (Slot × Nat)) := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
   unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isByteView && a.live)) do
     throw "value entry needs a non-generic procedure with word or borrowed byte arguments"
-  let [(output,i)] := d.args.zipIdx.filter (fun (s,_) => !s.live) |
-    throw "value entry needs exactly one vacant word result"
-  unless d.yes.contains output.name do throw "value entry result must be live on success"
+  let outputs := d.args.zipIdx.filter (fun (s,_) => !s.live)
+  if outputs.isEmpty then throw "value entry needs at least one vacant word result"
+  for (output, _) in outputs do
+    unless d.yes.contains output.name do throw s!"value entry result '{output.name}' must be live on success"
+  return outputs
+
+def Proc.hostEntryResult (d : Proc) : Result Nat := do
+  let [(_, i)] ← d.hostEntryResults | throw "value entry needs exactly one vacant word result"
   return i
 
 def Proc.wordEntryResult (d : Proc) : Result Nat := do

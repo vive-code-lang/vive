@@ -1,0 +1,40 @@
+# Named host results
+
+A public, non-generic Core Values procedure can return several words to C.
+Each vacant formal must be a `word` included in the successful exit. The wrapper
+takes the live inputs in their declared order, then one writable `uint64_t *` per
+vacant formal in its declared order. The order of names in the `ok` clause has
+no effect on the ABI. A single output retains the existing trailing pointer.
+
+```vive
+proc frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcm?:word consumed?:word ok = pcm consumed err =
+```
+
+The corresponding C declaration is
+
+```c
+bool vive_frame(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_len,
+                uint64_t channels, uint64_t rate, uint64_t bps, uint64_t max_block,
+                uint64_t *pcm, uint64_t *consumed);
+```
+
+The caller supplies live storage for each nonempty view and an aligned writable
+word for each result. Results must be disjoint from each other and from every
+nonempty view. A zero-length view may use a result's address. Read-only views
+may still overlap each other. Multi-result wrappers check all ranges before
+running the procedure.
+
+The wrapper writes all result words only after a successful return. An ordinary
+refusal or a fault returns false and preserves every result pointer's contents,
+even if the procedure declared one of those words live on its error exit.
+Earlier writes to mutable byte views remain visible.
+
+In the reference interpreter, `runHostObserved` exposes the results as
+`RunReport.outputs`, a list of name/value pairs. The list is empty after
+refusal or fault. The one-word CLI and `RunReport.word` retain their scalar
+interface. `ByteRanges.export_results_iff` connects the wrapper's range checks
+to the modeled compatible loans. Host allocation lifetime and C compilation
+remain outside that model.
+
+From `core/`, build `vive` and `nativeC`, then run
+`python3 bench/host-results/check.py --sanitize`.

@@ -1,0 +1,43 @@
+#include <assert.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+bool vive_frame_shape(const uint8_t *, size_t, uint8_t *, size_t,
+                      uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool vive_three(uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_one(uint64_t, uint64_t *);
+
+int main(void) {
+    uint8_t src[] = {7}, dst[] = {9};
+    uint64_t pcm = 77, consumed = 99;
+    assert(vive_frame_shape(src, 1, dst, 1, 2, 48000, 16, 512, &pcm, &consumed));
+    assert(pcm == UINT64_C(0x100000001) && consumed == UINT64_C(0x200000202) && dst[0] == 2);
+
+    for (uint64_t rate = 0; rate < 2; ++rate) {
+        pcm = 77; consumed = 99; dst[0] = 9;
+        assert(!vive_frame_shape(src, 1, dst, 1, 2, rate, 16, 512, &pcm, &consumed));
+        assert(pcm == 77 && consumed == 99 && dst[0] == 2);
+    }
+
+    dst[0] = 9;
+    assert(!vive_frame_shape(src, 1, dst, 1, 2, 48000, 16, 512, &pcm, &pcm));
+    assert(!vive_frame_shape(src, 1, dst, 1, 2, 48000, 16, 512, &pcm, NULL));
+    assert(!vive_frame_shape((uint8_t *)&consumed + 7, 1, dst, 1, 2, 48000, 16, 512, &pcm, &consumed));
+    assert(!vive_frame_shape(src, 1, (uint8_t *)&pcm, 1, 2, 48000, 16, 512, &pcm, &consumed));
+    assert(pcm == 77 && consumed == 99 && dst[0] == 9);
+
+    /* Empty ranges own no bytes, even at an output address. */
+    assert(vive_frame_shape((uint8_t *)&pcm, 0, (uint8_t *)&consumed, 0, 2, 48000, 16, 512, &pcm, &consumed));
+    assert(pcm == UINT64_C(0x100000001) && consumed == UINT64_C(0x200000202));
+    assert(vive_frame_shape(NULL, 0, NULL, 0, 2, 48000, 16, 512, &pcm, &consumed));
+
+    uint64_t words[3] = {0,0,0};
+    assert(vive_three(7, words, words + 1, words + 2));
+    assert(words[0] == 7 && words[1] == 8 && words[2] == 9);
+    assert(!vive_three(17, words, words + 1, words));
+    assert(!vive_three(17, words, words + 1, words + 1));
+    assert(!vive_three(17, NULL, words + 1, words + 2));
+    assert(words[0] == 7 && words[1] == 8 && words[2] == 9);
+    assert(vive_one(41, &pcm) && pcm == 42);
+}
