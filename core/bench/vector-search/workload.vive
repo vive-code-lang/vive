@@ -1,0 +1,74 @@
+import ../../std/vector_search.vive
+
+# Data ranks 0,0,0,2,2,2,... . Queries alternate between even ranks and
+# adjacent odd misses. Inputs are built in order; probes can permute them.
+proc vector_search_rank in i:word group:word rank:word probe:word ok = err =
+  locals parity:word
+  add rank group group
+  and parity i 1
+  add probe rank parity
+  return ok
+end
+
+proc vector_search_probes<T:key> in data:ref<Vector<T>> queries:ref<Vector<T>> n:word mode:word h:word ok = err =
+  locals i:word index:word first:word end:word found:word pos:word op:word mix:word mask:word needle:ref<T>
+  set i 0
+  set op 0
+  set h 0
+  set first 0
+  set end n
+  sub mask n 1
+  and mix mode 1
+again:
+  lt i n else done
+  eq mix 0 -> ordered permuted
+ordered:
+  set index i
+  jump bounds
+permuted:
+  mul index i 2654435761
+  add index index 109
+  and index index mask
+bounds:
+  lt mode 2 -> lookup window
+window:
+  sub first index 32
+  select.lt first index 32 0 first
+  add end index 33
+  select.lt end n end n end
+lookup:
+  call vector_get<T> queries index needle else invalid
+  eq op 0 -> lower other
+other:
+  eq op 1 -> upper binary
+lower:
+  set found 0
+  call vector_lower_bound<T> data first end needle pos else bad_needle
+  jump observe
+upper:
+  set found 0
+  call vector_upper_bound<T> data first end needle pos else bad_needle
+  jump observe
+binary:
+  call vector_binary_search<T> data first end needle pos found else bad_needle
+observe:
+  drop needle
+  mul h h 33
+  add h h pos
+  mul h h 33
+  add h h found
+  drop pos
+  drop found
+  add i i 1
+  add op op 1
+  eq op 3 -> reset again
+reset:
+  set op 0
+  jump again
+bad_needle:
+  drop needle
+invalid:
+  return err
+done:
+  return ok
+end
