@@ -140,4 +140,11 @@ theorem export_guards_iff (view : α → View) (args : List α) (out : UInt64) :
   simp only [valid_iff, withResult, writerPair, List.forall_mem_cons, List.forall_mem_map,
              List.pairwise_cons, List.pairwise_map, forall_and, and_assoc]
 
+/-- Nested readers retain the parent's extent. Two such loans may coexist
+    even when the original byte view was exclusive. -/
+theorem readOnly_reborrow (v : View) :
+    let child := ({ v with mode := .read }).loan
+    child.reborrow v.loan ∧ child.compatible child := by
+  simp [View.loan, Loan.reborrow, Span.within, Loan.grants, Loan.compatible]
+
 end Vive.Values.ByteRanges

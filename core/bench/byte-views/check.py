@@ -26,6 +26,15 @@ REJECTED = {
           return ok
         no: return err
         end"""),
+    "mixed_call_alias": ("duplicate slot in call", """
+        proc both in first:bytes second:mutbytes ok = err =
+          return ok
+        end
+        proc bad in dst:mutbytes ok = err =
+          call both dst dst else refused
+          return ok
+        refused: return err
+        end"""),
     "capability_upgrade": ("expected mutbytes, found bytes", WRITER + """
         proc bad in src:bytes dst:mutbytes ok src dst err src dst
           call writer src dst else no

@@ -8,7 +8,13 @@ bool vive_exercise(const uint8_t *left, size_t left_len, uint64_t index,
                    uint8_t *second, size_t second_len, uint64_t value, uint64_t mode,
                    uint64_t *result);
 
+bool vive_reborrow(uint8_t *, size_t, uint64_t, uint64_t *);
+
 int main(void) {
+    uint8_t reused[] = {13, 128, 255};
+    uint64_t sum = UINT64_MAX;
+    assert(vive_reborrow(reused, sizeof reused, 1, &sum) && sum == 256 && reused[1] == 42);
+    assert(!vive_reborrow(reused, sizeof reused, 3, &sum) && sum == 256);
     uint8_t data[] = {0, 255, 10, 11, 12, 13};
     uint64_t result = UINT64_MAX;
     assert(vive_exercise(NULL, 0, 0, NULL, 0, NULL, 0, NULL, 0, 0, 0, &result) && result == 0);

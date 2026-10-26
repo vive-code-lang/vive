@@ -167,6 +167,9 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   for (i, f) in fields.zip (r.fieldsAt args) do expectTy d i f.ty
   return fields
 
+/-- An exclusive byte view can be lent to a read-only formal for a call. -/
+def Ty.reborrowsAs (actual formal : Ty) := actual == .mutbytes && formal == .bytes
+
 private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec
@@ -184,10 +187,10 @@ private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List S
     if callee.keyParams.contains param then requireKey p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let indices ← names.mapM (slotIndex d)
-  -- Read-only byte arguments may share a view. Writable views, owners and
-  -- word slots keep their single-argument rule.
-  unique "slot in call" (indices.filter (fun i => (slotAt d i).ty != .bytes))
-  for (i, formal) in indices.zip callee.args do expectTy d i (formal.ty.subst bindings)
+  for (i, formal) in indices.zip callee.args do
+    let expected := formal.ty.subst bindings
+    if expected != .bytes && indices.count i > 1 then throw "duplicate slot in call"
+    unless (slotAt d i).ty.reborrowsAs expected do expectTy d i expected
   return .call name types indices
 
 private def wordBin : String → Option Bin

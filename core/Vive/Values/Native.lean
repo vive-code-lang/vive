@@ -72,7 +72,7 @@ private def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat)
     Result String := do
   return "goto F" ++ toString (plans.idxOf (← e.cleanup pc args)) ++ ";"
 
-private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
+private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat) : Result String := do
   let r := e.place
   let a := e.arg
   let success := fun stmt => stmt ++ " " ++ go yes
@@ -168,8 +168,14 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args =>
+    let callee ← lookupProc p name
+    let actuals ← (args.zip callee.decl.args).mapM fun (i, formal) => do
+      let arg := r i
+      if (← e.typeAt i).reborrowsAs formal.ty then
+        return "&(vv_bytes){ " ++ arg ++ ".data, " ++ arg ++ ".len }"
+      return "&" ++ arg
     let target := procName e.names name
-    let invocation := target ++ "(" ++ String.intercalate ", " (args.map (fun i => "&" ++ r i)) ++ ")"
+    let invocation := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
     unless e.faulty.contains name do return cond invocation yes no
     return "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
@@ -212,7 +218,7 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
-      | .step op yes no => emitOp e plans i op yes no
+      | .step op yes no => emitOp p e plans i op yes no
     pure (label i ++ ": " ++ stmt)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)

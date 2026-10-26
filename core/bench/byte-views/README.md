@@ -1,6 +1,6 @@
 # Borrowed byte views
 
-A `bytes` argument can read an external byte buffer. A `mutbytes` argument can also write it. Both have fixed length, own no memory, and must stay live on both normal procedure exits. A procedure can forward a view to another procedure, but it cannot move or drop it, return a new one, or keep one in a record or collection. A shared view can fill multiple `bytes` arguments; a writable view must be passed to just one argument in the same call.
+A `bytes` argument can read an external byte buffer. A `mutbytes` argument can also write it. Both have fixed length, own no memory, and must stay live on both normal procedure exits. A procedure can forward a view to another procedure, but it cannot move or drop it, return a new one, or keep one in a record or collection. A caller can pass either view to a `bytes` parameter. Several readers can share the same writable buffer during one call. A `mutbytes` parameter requires exclusive use of its argument. The caller regains its original access on return.
 
 | Core instruction | Effect |
 |---|---|
