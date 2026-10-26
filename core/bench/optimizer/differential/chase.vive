@@ -1,0 +1,29 @@
+# The loop uses its previous load as the next index. A failed load leaves
+# cursor unchanged, so both the final index and the prefix digest are visible.
+proc main in table cursor digest steps ok cursor:word digest:word steps:word err -
+  alloc table 3 else failed
+  store table 0 2 else drop
+  store table 1 5 else drop
+  store table 2 1 else drop
+  set digest 18446744073709551615
+  set steps 0
+  branch head tail
+head:
+  set cursor 0
+  jump probe
+tail:
+  set cursor 1
+probe:
+  load cursor table cursor else end_walk
+  shl digest digest 65
+  add digest digest cursor
+  add steps steps 1
+  jump probe
+end_walk:
+  release table
+  return ok
+drop:
+  cleanup
+failed:
+  return err
+end

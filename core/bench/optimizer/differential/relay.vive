@@ -1,0 +1,40 @@
+import channel
+
+# The caller sees the sender's computed word and the receiver's result,
+# including the pre-receive value on a failed transfer.
+proc main in sent got @tx @rx ok sent:word got:word err sent:word got:word
+  branch large small
+large:
+  set sent 18446744073709551615
+  jump dispatch
+small:
+  set sent 3
+dispatch:
+  set got 17
+  fork send take with sent @tx -> joined refused
+joined:
+  xor got got sent
+  return ok
+refused:
+  return err
+end
+
+proc send in v:word @tx ok v:word err v:word
+  add v v 5
+  channel.send v else refused
+  channel.close-tx
+  return ok
+refused:
+  channel.close-tx
+  return err
+end
+
+proc take in v:word @rx ok v:word err v:word
+  channel.recv v else refused
+  mul v v 3
+  channel.close-rx
+  return ok
+refused:
+  channel.close-rx
+  return err
+end

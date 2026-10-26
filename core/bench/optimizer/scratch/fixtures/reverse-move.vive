@@ -1,0 +1,10 @@
+# The dormant bank in dst returns to src, bringing its saved word with it.
+proc main in src dst ok src:word dst:word err dst:word
+  set src 17
+  save dst 23
+  move src dst
+  restore src src else failed
+  return ok
+failed:
+  return err
+end

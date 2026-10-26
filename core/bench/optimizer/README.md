@@ -1,0 +1,59 @@
+# Default Core optimizations
+
+The ordinary `nativeC` backend applies these passes after Core checks the entire program. They work on unannotated `.vive` sources, including procedures imported from a library. `nativeC reference` runs the original checked program and supplies an independent execution path for conformance tests.
+
+| What the compiler knows | What changes in the native program |
+| --- | --- |
+| A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |
+| An access succeeds on every incoming path. | Emit the load or store without another bounds branch. Joins intersect facts. A change to the owner or index can invalidate the proof. |
+| A successful load or store supplied the same cell value and its carrier still holds it. | Read the carrier. A store to an independently owned buffer can preserve the fact. An unknown write, call or fork discards it. |
+| An owner is live at entry and keeps its allocation and extent throughout the procedure. | Capture its backing pointer and length once. An empty owner still takes the checked failure edge on access. |
+| Two copy ranges belong to distinct owners or are provably disjoint in one owner. | Emit `memcpy`. Possible overlap uses `memmove`. Both paths check offsets and counts before forming pointers. |
+| No reachable `save` can reach a bank through a call, fork or move. | Skip its scratch cleanup and take the failure edge of an empty `restore`. Other rows still release their owned storage. |
+| A runtime call can see a word address, but the caller retains part of its frame. | Keep private words in C locals across the call. Copy live word results back on return. |
+| A call or library operation appears only in unreachable blocks. | Traverse the surviving calls, tails and forks. Link only the runtime adapters needed for those blocks and the entry's declared grants. |
+
+Lean checks the scalar rewrite against standard-machine dispatch, including its result and shared state. The bounds and forwarding analyses justify each decision over every modeled visit to that instruction. The solver checks the entry and all incoming edges before using a result. An exhausted analysis retains the checked operations. Native pointer representation, the C runtime and the host compiler remain trusted. [Analyses and proofs](../../Vive/Optimize) · [Emitter](../../Vive/Native.lean)
+
+## Native measurements
+
+Each number is the median of 24 paired ratios of elapsed time. Smaller is faster. The baseline is `7eaff40` and the measured candidate is `03cc107`, before the later changes to procedure reachability and loop bounds. All four builds targeted x86-64-v3 on one Xeon Platinum 8573C core. The timed work includes allocation, computation and cleanup. Process startup and digest checking are outside the clock.
+
+| Workload | Candidate / original Vive | Candidate / Rust | Candidate / C++ |
+| --- | ---: | ---: | ---: |
+| Prefix, 32 words | 0.952 | 0.974 | 0.968 |
+| Prefix, 4,096 words | 0.827 | 1.001 | 1.000 |
+| Prefix, 131,072 words | 0.872 | 1.003 | 0.996 |
+| Long table walk | 0.993 | 0.995 | 1.000 |
+| Growing vector, 65,536 elements | 1.002 | 1.153 | 0.674 |
+| Growing deque | 1.013 | 1.473 | 1.288 |
+| Growing map | 0.997 | 1.333 | 0.558 |
+| Reserved vector | 1.010 | 1.069 | 1.076 |
+| Reserved map | 1.007 | 1.733 | 0.430 |
+
+The prefix program computes wrapping sums in place and digests them in reverse. Its C++ and Rust controls take a bounded mutable slice and reproduce the partial-update failure path. Short and long walks have different iteration counts. All five container runs include the collection's full lifecycle and check a separate model. The collection controls exercise each language's own standard-library data structure. The records include flags, exact sizes, paired dispersion and raw timings. [Prefix and walk](results/ordinary-linux.json) · [Raw samples](results/ordinary-linux.tsv) · [Collections](results/collections-linux.json) · [Raw samples](results/collections-linux.tsv)
+
+A separate synthetic loop isolates forwarding. With all other emitted statements held fixed, the optimized loop executes one indexed read per iteration in place of three. Whole-call time fell by 51% at 4,096 words and 22% at 131,072 words. [Isolated comparison, source and raw samples](forward-loads/README.md)
+
+## Reproduce
+
+Run from `core/` with its pinned Lean toolchain and system C compiler. The first runner checks arithmetic, callbacks, bank identity, channel history, allocation failure and overlapping copies. The specialized runners exercise each pass against the original Core machine, including failed accesses and refused growth.
+
+```sh
+lake build nativeC
+python3 bench/optimizer/check.py
+CC=gcc python3 bench/optimizer/check.py --sanitize
+for pass in bounds constants descriptors forward-loads scratch reach; do
+    python3 bench/optimizer/$pass/check.py
+done
+python3 bench/collections/check.py
+```
+
+Build the baseline `nativeC` and retain the runtime headers and sources from that revision. Supply a CPU available on the measurement host and use separate output directories for the two suites. Both scripts validate results before timing.
+
+```sh
+python3 bench/optimizer/bench.py --baseline "$BASE/nativeC" --baseline-runtime "$BASE/runtime" \
+  --candidate .lake/build/bin/nativeC --cpu "$CPU" --cycles 6 --out /tmp/vive-prefix
+python3 bench/optimizer/containers.py --baseline "$BASE/nativeC" --baseline-runtime "$BASE/runtime" \
+  --candidate .lake/build/bin/nativeC --cpu "$CPU" --cycles 6 --out /tmp/vive-containers
+```

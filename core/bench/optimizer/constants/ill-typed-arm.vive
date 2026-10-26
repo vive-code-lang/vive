@@ -1,0 +1,10 @@
+# Admission checks the arm even though constant propagation could remove it.
+proc main in x ok x:word err -
+  set x 0
+  eq x 0 -> done invalid
+done:
+  return ok
+invalid:
+  release x
+  return err
+end

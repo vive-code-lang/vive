@@ -1,0 +1,36 @@
+# A failed load or restore leaves its old destination intact. Success
+# replaces the word, even when the optimizer knew its previous value.
+proc main in buf x index total ok x:word total:word err -
+  set x 13
+  set index 0
+  set total 0
+  alloc buf 1 else denied
+  store buf 0 17 else failed
+  branch read outside
+outside:
+  set index 1
+read:
+  load x buf index -> loaded refused
+loaded:
+  add total x 10
+  jump saved
+refused:
+  add total x 20
+saved:
+  save buf 19
+  set x 13
+  restore x buf else failed
+  add total total x
+  set x 77
+  restore x buf -> failed done
+done:
+  release buf
+  clear index
+  return ok
+failed:
+  cleanup
+  return err
+denied:
+  cleanup
+  return err
+end

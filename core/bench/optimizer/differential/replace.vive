@@ -1,0 +1,44 @@
+# The callee restores the caller's saved length after releasing the old owner.
+# A failed load on the replacement must preserve the caller's previous word.
+proc main in table length answer tag ok length:word answer:word tag:word err length:word answer:word tag:word
+  set answer 71
+  set tag 0
+  branch nonempty empty
+nonempty:
+  set length 2
+  jump create
+empty:
+  set length 0
+create:
+  alloc table 1 else refused
+  store table 0 23 else invalid
+  load answer table 0 else invalid
+  save table length
+  call replace with table length -> inspect refused
+inspect:
+  load answer table 0 -> found missing
+found:
+  set tag 1
+  jump done
+missing:
+  set tag 2
+done:
+  release table
+  return ok
+invalid:
+  release table
+refused:
+  set tag 3
+  return err
+end
+
+proc replace in table:owner length:word ok = err length:word
+  release table
+  set length 4
+  restore length table else refused
+  alloc table length else refused
+  set length 19
+  return ok
+refused:
+  return err
+end

@@ -1,0 +1,29 @@
+proc main in item index digest ok digest:word err -
+  set item 0
+  set index 0
+  set digest 0
+loop:
+  set item index
+  call roundtrip with item -> next failed
+next:
+  mul digest digest 33
+  add digest digest item
+  add index index 1
+  lt index 1024 -> loop done
+done:
+  clear item
+  clear index
+  return ok
+failed:
+  cleanup
+  return err
+end
+
+proc roundtrip in item:word ok item:word err item:word
+  save item item
+  restore item item -> done failed
+done:
+  return ok
+failed:
+  return err
+end
