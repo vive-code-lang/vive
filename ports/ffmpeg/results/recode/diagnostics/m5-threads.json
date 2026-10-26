@@ -1,0 +1,133 @@
+{
+  "started_utc": "2026-10-26T15:31:19.236662+00:00",
+  "ended_utc": "2026-10-26T15:31:20.569568+00:00",
+  "public_revision": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "fixture": "large.mkv from same official cohort",
+  "target": "unmodified timed public and stock binaries, stdout /dev/null",
+  "sample": "Darwin proc_pidinfo every 4ms between reads, exporting per-thread cumulative user/system ns and run state",
+  "stats": [
+    {
+      "block": 1,
+      "arm": "stock",
+      "snapshots": 25,
+      "maximum_live_threads": 6,
+      "most_active_thread": "enc0:0:mpeg4",
+      "most_active_thread_snapshots": 20,
+      "most_active_thread_outer_wall_ms": 106.238792,
+      "most_active_thread_cpu_ms": 103.368,
+      "most_active_thread_cpu_per_wall": 0.9729779306978565,
+      "shared_codec_lifetime": {
+        "snapshots": 17,
+        "outer_wall_ms": 89.625458,
+        "decoder_cpu_ms": 62.552,
+        "encoder_cpu_ms": 89.909,
+        "combined_cpu_per_wall": 1.7010903308298855,
+        "cpu_above_wall_ms": 62.835542
+      }
+    },
+    {
+      "block": 1,
+      "arm": "vive",
+      "snapshots": 34,
+      "maximum_live_threads": 1,
+      "most_active_thread": "(unnamed)",
+      "most_active_thread_snapshots": 32,
+      "most_active_thread_outer_wall_ms": 182.876667,
+      "most_active_thread_cpu_ms": 182.648,
+      "most_active_thread_cpu_per_wall": 0.9987496108511208
+    },
+    {
+      "block": 2,
+      "arm": "vive",
+      "snapshots": 34,
+      "maximum_live_threads": 1,
+      "most_active_thread": "(unnamed)",
+      "most_active_thread_snapshots": 32,
+      "most_active_thread_outer_wall_ms": 175.02925,
+      "most_active_thread_cpu_ms": 174.25,
+      "most_active_thread_cpu_per_wall": 0.9955478869960307
+    },
+    {
+      "block": 2,
+      "arm": "stock",
+      "snapshots": 23,
+      "maximum_live_threads": 6,
+      "most_active_thread": "enc0:0:mpeg4",
+      "most_active_thread_snapshots": 21,
+      "most_active_thread_outer_wall_ms": 106.825916,
+      "most_active_thread_cpu_ms": 104.963,
+      "most_active_thread_cpu_per_wall": 0.9825611979774646,
+      "shared_codec_lifetime": {
+        "snapshots": 19,
+        "outer_wall_ms": 95.867166,
+        "decoder_cpu_ms": 68.724,
+        "encoder_cpu_ms": 94.2,
+        "combined_cpu_per_wall": 1.6994765444511002,
+        "cpu_above_wall_ms": 67.056834
+      }
+    },
+    {
+      "block": 3,
+      "arm": "stock",
+      "snapshots": 22,
+      "maximum_live_threads": 6,
+      "most_active_thread": "enc0:0:mpeg4",
+      "most_active_thread_snapshots": 20,
+      "most_active_thread_outer_wall_ms": 108.887417,
+      "most_active_thread_cpu_ms": 105.527,
+      "most_active_thread_cpu_per_wall": 0.96913861038691,
+      "shared_codec_lifetime": {
+        "snapshots": 17,
+        "outer_wall_ms": 92.051084,
+        "decoder_cpu_ms": 64.494,
+        "encoder_cpu_ms": 91.656,
+        "combined_cpu_per_wall": 1.6963406970851098,
+        "cpu_above_wall_ms": 64.098916
+      }
+    },
+    {
+      "block": 3,
+      "arm": "vive",
+      "snapshots": 36,
+      "maximum_live_threads": 1,
+      "most_active_thread": "(unnamed)",
+      "most_active_thread_snapshots": 34,
+      "most_active_thread_outer_wall_ms": 182.162,
+      "most_active_thread_cpu_ms": 181.369,
+      "most_active_thread_cpu_per_wall": 0.9956467320297318
+    },
+    {
+      "block": 4,
+      "arm": "vive",
+      "snapshots": 36,
+      "maximum_live_threads": 1,
+      "most_active_thread": "(unnamed)",
+      "most_active_thread_snapshots": 34,
+      "most_active_thread_outer_wall_ms": 184.070625,
+      "most_active_thread_cpu_ms": 182.078,
+      "most_active_thread_cpu_per_wall": 0.9891746714066951
+    },
+    {
+      "block": 4,
+      "arm": "stock",
+      "snapshots": 23,
+      "maximum_live_threads": 6,
+      "most_active_thread": "enc0:0:mpeg4",
+      "most_active_thread_snapshots": 21,
+      "most_active_thread_outer_wall_ms": 111.928375,
+      "most_active_thread_cpu_ms": 106.677,
+      "most_active_thread_cpu_per_wall": 0.9530827191943062,
+      "shared_codec_lifetime": {
+        "snapshots": 18,
+        "outer_wall_ms": 96.762375,
+        "decoder_cpu_ms": 67.828,
+        "encoder_cpu_ms": 95.474,
+        "combined_cpu_per_wall": 1.687660105490383,
+        "cpu_above_wall_ms": 66.539625
+      }
+    }
+  ],
+  "rows": 608,
+  "raw": "m5-threads.tsv",
+  "cpu_window": "For named decoder and encoder use first-to-last shared snapshots, with wall from beginning of first read through end of last. Four-ms individual counter changes may be batched by Darwin."
+}

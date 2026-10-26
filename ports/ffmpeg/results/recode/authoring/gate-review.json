@@ -1,0 +1,186 @@
+{
+  "base_revision": "96ea31c750120416e6613cf03032dc5e7f2fca1e",
+  "tiktoken": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+  "source_tree": ".research-cache/ffmpeg/recode-source-accounting/first-gate/tree",
+  "driver_protocol": {
+    "recode/driver.vive": {
+      "bytes": 6828,
+      "o200k_base": 1693,
+      "cl100k_base": 1687
+    },
+    "recode/stages.vive": {
+      "bytes": 4154,
+      "o200k_base": 1046,
+      "cl100k_base": 1047
+    }
+  },
+  "bindings": {
+    "ports/ffmpeg/transcode/media.vive": {
+      "before": {
+        "bytes": 6189,
+        "o200k_base": 1619,
+        "cl100k_base": 1615
+      },
+      "after": {
+        "bytes": 7496,
+        "o200k_base": 1952,
+        "cl100k_base": 1948
+      },
+      "net": {
+        "bytes": 1307,
+        "o200k_base": 333,
+        "cl100k_base": 333
+      },
+      "added_chunks": {
+        "bytes": 1307,
+        "o200k_base": 334,
+        "cl100k_base": 334
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "verbatim_prior_procedures": [
+        "input_open",
+        "stream_count",
+        "stream_video",
+        "decoder_open",
+        "output_open",
+        "packet_new",
+        "frame_new",
+        "packet_read",
+        "packet_send",
+        "unref_handle",
+        "discard_packet",
+        "release_sent",
+        "decoder_flush",
+        "frame_receive",
+        "frame_output",
+        "packet_free",
+        "frame_free",
+        "output_close",
+        "decoder_close",
+        "input_close"
+      ],
+      "reached_verbatim_procedures": [
+        "stream_count",
+        "stream_video",
+        "decoder_open",
+        "packet_new",
+        "packet_read",
+        "packet_send",
+        "unref_handle",
+        "discard_packet",
+        "release_sent",
+        "decoder_flush",
+        "packet_free",
+        "decoder_close"
+      ],
+      "modified_or_removed_prior_procedures": [],
+      "added_procedures": [
+        "rec_input",
+        "rec_close_input",
+        "rec_encoder",
+        "rec_decode_frame"
+      ]
+    },
+    "ports/ffmpeg/encode/codec.vive": {
+      "before": {
+        "bytes": 8636,
+        "o200k_base": 2296,
+        "cl100k_base": 2299
+      },
+      "after": {
+        "bytes": 10688,
+        "o200k_base": 2816,
+        "cl100k_base": 2819
+      },
+      "net": {
+        "bytes": 2052,
+        "o200k_base": 520,
+        "cl100k_base": 520
+      },
+      "added_chunks": {
+        "bytes": 2052,
+        "o200k_base": 521,
+        "cl100k_base": 521
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "verbatim_prior_procedures": [
+        "enc_input",
+        "enc_output",
+        "enc_frame",
+        "enc_packet",
+        "enc_open",
+        "enc_header",
+        "enc_read",
+        "enc_send",
+        "enc_retry_receive",
+        "enc_cancel_send",
+        "enc_flush",
+        "enc_receive",
+        "enc_drain",
+        "enc_release_sent",
+        "enc_drop_frame",
+        "enc_drop_packet",
+        "enc_write",
+        "enc_trailer",
+        "enc_free_frame",
+        "enc_free_packet",
+        "enc_close_input",
+        "enc_close_encoder",
+        "enc_close_draining",
+        "enc_abort_setup",
+        "enc_close_output"
+      ],
+      "reached_verbatim_procedures": [
+        "enc_output",
+        "enc_frame",
+        "enc_packet",
+        "enc_header",
+        "enc_retry_receive",
+        "enc_cancel_send",
+        "enc_flush",
+        "enc_receive",
+        "enc_drain",
+        "enc_release_sent",
+        "enc_drop_frame",
+        "enc_write",
+        "enc_trailer",
+        "enc_free_frame",
+        "enc_free_packet",
+        "enc_close_encoder",
+        "enc_close_draining",
+        "enc_abort_setup",
+        "enc_close_output"
+      ],
+      "modified_or_removed_prior_procedures": [],
+      "added_procedures": [
+        "rec_gate_open",
+        "rec_gate_receive",
+        "rec_prepare_frame",
+        "rec_send_frame"
+      ]
+    }
+  },
+  "prior_bindings_once": {
+    "bytes": 14825,
+    "o200k_base": 3915,
+    "cl100k_base": 3914
+  },
+  "full_checked_sources_once": {
+    "bytes": 29166,
+    "o200k_base": 7507,
+    "cl100k_base": 7501
+  },
+  "incremental_checked": {
+    "bytes": 14341,
+    "o200k_base": 3592,
+    "cl100k_base": 3587
+  }
+}

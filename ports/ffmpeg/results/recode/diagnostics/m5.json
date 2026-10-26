@@ -1,0 +1,956 @@
+{
+  "public_revision": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "core_revision": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "library_revision": "0316e1041591dc4266f245edd2f4c2fdbb62d839",
+  "library_patch_revision": "ebfb94e4ede324d0a9fa570ef467f38efadcd393",
+  "ffmpeg_reference_pin": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "executable_paths": {
+    "stock": "$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/stock/ffmpeg",
+    "vive": "$VIVE_ROOT/.research-cache/ffmpeg/releases/a096baad8cf1b459545ac04a481d6772cadd0fe6/public/vive-ffmpeg",
+    "diagnostic": "$VIVE_ROOT/.research-cache/ffmpeg/releases/a096baad8cf1b459545ac04a481d6772cadd0fe6/diagnostic/vive-ffmpeg"
+  },
+  "native_codec_objects_identical": {
+    "mpeg4videoenc.o": true,
+    "mpeg4videodec.o": true,
+    "mpegvideo_enc.o": true,
+    "motion_est.o": true
+  },
+  "stock_build": {
+    "ffmpeg": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=cc --enable-version3 --enable-zlib"
+    ],
+    "ffprobe": [
+      "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=cc --enable-version3 --enable-zlib"
+    ]
+  },
+  "hybrid_build": [
+    "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=cc --enable-version3 --enable-zlib --enable-libvive-g711 --enable-libvive-qoi --enable-libvive-ima --enable-libvive-y4m --enable-libvive-flac --enable-libvive-volume --enable-libvive-pcm24 --enable-libvive-nal --enable-libvive-h264-idct --enable-libvive-png --enable-libvive-flac-encode --enable-libvive-qtrle --extra-cflags='-I$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/link/include -I$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/producer/ports/ffmpeg/upstream' --extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/link"
+  ],
+  "qualification": {
+    "short": {
+      "frames": 9,
+      "decoded_bytes": 20736,
+      "compressed_bytes": 13606,
+      "source_bytes": 12797,
+      "geometry": [
+        48,
+        32
+      ],
+      "fps": [
+        24,
+        1
+      ],
+      "chroma": "left",
+      "range": "limited",
+      "all_decoded_planes_equal": true,
+      "all_encoded_packet_boundaries_clocks_and_bytes_equal": true
+    },
+    "medium": {
+      "frames": 96,
+      "decoded_bytes": 8847360,
+      "compressed_bytes": 4561923,
+      "source_bytes": 4457673,
+      "geometry": [
+        320,
+        192
+      ],
+      "fps": [
+        24000,
+        1001
+      ],
+      "chroma": "left",
+      "range": "limited",
+      "all_decoded_planes_equal": true,
+      "all_encoded_packet_boundaries_clocks_and_bytes_equal": true
+    },
+    "large": {
+      "frames": 72,
+      "decoded_bytes": 24883200,
+      "compressed_bytes": 12935198,
+      "source_bytes": 12228087,
+      "geometry": [
+        640,
+        360
+      ],
+      "fps": [
+        25,
+        1
+      ],
+      "chroma": "left",
+      "range": "limited",
+      "all_decoded_planes_equal": true,
+      "all_encoded_packet_boundaries_clocks_and_bytes_equal": true
+    }
+  },
+  "creation": "fresh sequential processes, stdout = /dev/null",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "platform": "macOS-26.7.1-arm64-arm-64bit",
+    "python": "3.12.13",
+    "logical_cpus": 18,
+    "affinity": "macOS default"
+  },
+  "rounds": 12,
+  "seed": 20261031,
+  "warmup": "one full untimed run per arm/case after qualification",
+  "commands": {
+    "large/full/stock": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/stock/ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-i",
+      "$FIXTURES/large.mkv",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "mpeg4",
+      "-bf",
+      "2",
+      "-g",
+      "12",
+      "-q:v",
+      "3",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-"
+    ],
+    "large/decode/stock": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/stock/ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-threads",
+      "1",
+      "-i",
+      "$FIXTURES/large.mkv",
+      "-map",
+      "0:v:0",
+      "-pix_fmt",
+      "yuv420p",
+      "-fps_mode",
+      "passthrough",
+      "-c:v",
+      "rawvideo",
+      "-threads",
+      "1",
+      "-f",
+      "rawvideo",
+      "-"
+    ],
+    "large/encode/stock": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/vive-media-img2dec-close-builtin/stock/ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-f",
+      "yuv4mpegpipe",
+      "-i",
+      "$SCRATCH/large.decoded.y4m",
+      "-an",
+      "-c:v",
+      "mpeg4",
+      "-bf",
+      "2",
+      "-g",
+      "12",
+      "-q:v",
+      "3",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-"
+    ],
+    "large/full/vive": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/releases/a096baad8cf1b459545ac04a481d6772cadd0fe6/public/vive-ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-i",
+      "$FIXTURES/large.mkv",
+      "-map",
+      "0:v:0",
+      "-an",
+      "-c:v",
+      "mpeg4",
+      "-bf",
+      "2",
+      "-g",
+      "12",
+      "-q:v",
+      "3",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-"
+    ],
+    "large/decode/vive": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/releases/a096baad8cf1b459545ac04a481d6772cadd0fe6/public/vive-ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-threads",
+      "1",
+      "-i",
+      "$FIXTURES/large.mkv",
+      "-map",
+      "0:v:0",
+      "-pix_fmt",
+      "yuv420p",
+      "-f",
+      "rawvideo",
+      "-"
+    ],
+    "large/encode/vive": [
+      "$VIVE_ROOT/.research-cache/ffmpeg/releases/a096baad8cf1b459545ac04a481d6772cadd0fe6/public/vive-ffmpeg",
+      "-v",
+      "error",
+      "-y",
+      "-f",
+      "yuv4mpegpipe",
+      "-i",
+      "$SCRATCH/large.decoded.y4m",
+      "-an",
+      "-c:v",
+      "mpeg4",
+      "-bf",
+      "2",
+      "-g",
+      "12",
+      "-q:v",
+      "3",
+      "-threads:v",
+      "1",
+      "-f",
+      "matroska",
+      "-"
+    ]
+  },
+  "user_system_clock": "getrusage(RUSAGE_CHILDREN) deltas in ns; child sequential",
+  "wall_clock": "perf_counter_ns around process launch through completion",
+  "load_start": [
+    7.5517578125,
+    6.67041015625,
+    8.71630859375
+  ],
+  "started_utc": "2026-10-26T15:30:38.963444+00:00",
+  "ended_utc": "2026-10-26T15:30:54.606740+00:00",
+  "load_end": [
+    7.7568359375,
+    6.73974609375,
+    8.70361328125
+  ],
+  "rows": 216,
+  "summary": {
+    "medium": {
+      "full": {
+        "stock": {
+          "wall": {
+            "median": 54.345166500000005,
+            "q25": 52.35160425,
+            "q75": 55.523197749999994
+          },
+          "user": {
+            "median": 67.5855,
+            "q25": 67.26950000000001,
+            "q75": 70.931
+          },
+          "system": {
+            "median": 3.623,
+            "q25": 3.4,
+            "q75": 5.44825
+          },
+          "cpu": {
+            "median": 71.18350000000001,
+            "q25": 70.867,
+            "q75": 76.37925000000001
+          },
+          "cpu_per_wall": {
+            "median": 1.3320739603700296,
+            "q25": 1.3007062126951072,
+            "q75": 1.3855619879064707
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 79.91960449999999,
+            "q25": 79.04981275,
+            "q75": 85.071677
+          },
+          "user": {
+            "median": 65.63550000000001,
+            "q25": 65.225,
+            "q75": 69.80275
+          },
+          "system": {
+            "median": 2.666,
+            "q25": 2.5332500000000002,
+            "q75": 3.5717499999999998
+          },
+          "cpu": {
+            "median": 68.174,
+            "q25": 67.68725,
+            "q75": 73.3745
+          },
+          "cpu_per_wall": {
+            "median": 0.8529088698504271,
+            "q25": 0.840953342781301,
+            "q75": 0.859658498679511
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.9589158545062775,
+          "q25": 0.9488879381672156,
+          "q75": 0.971465240269934
+        },
+        "paired_cpu_delta_ms": {
+          "median": -2.916,
+          "q25": -3.7025,
+          "q75": -2.06725
+        },
+        "paired_wall_ratio": {
+          "median": 1.5001313169075192,
+          "q25": 1.464232660097632,
+          "q75": 1.533719662149791
+        },
+        "paired_wall_delta_ms": {
+          "median": 27.016104,
+          "q25": 25.246395749999998,
+          "q75": 32.989677
+        }
+      },
+      "encode": {
+        "stock": {
+          "wall": {
+            "median": 52.9782505,
+            "q25": 51.97265625,
+            "q75": 53.724937499999996
+          },
+          "user": {
+            "median": 41.472,
+            "q25": 41.339,
+            "q75": 42.15025
+          },
+          "system": {
+            "median": 4.061,
+            "q25": 3.8072500000000002,
+            "q75": 4.7585
+          },
+          "cpu": {
+            "median": 45.455,
+            "q25": 45.02475,
+            "q75": 46.8675
+          },
+          "cpu_per_wall": {
+            "median": 0.860626446604198,
+            "q25": 0.8509154719040007,
+            "q75": 0.8872062645694491
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 53.5328335,
+            "q25": 53.067802,
+            "q75": 55.269614250000004
+          },
+          "user": {
+            "median": 40.025999999999996,
+            "q25": 39.72625,
+            "q75": 41.84
+          },
+          "system": {
+            "median": 2.4955,
+            "q25": 2.3794999999999997,
+            "q75": 3.57875
+          },
+          "cpu": {
+            "median": 42.433499999999995,
+            "q25": 42.135,
+            "q75": 45.470749999999995
+          },
+          "cpu_per_wall": {
+            "median": 0.7912907320619964,
+            "q25": 0.786782082307907,
+            "q75": 0.8018927715527727
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.9345387601539907,
+          "q25": 0.9313586999914414,
+          "q75": 0.9385163495653908
+        },
+        "paired_cpu_delta_ms": {
+          "median": -3.015,
+          "q25": -3.245,
+          "q75": -2.7635
+        },
+        "paired_wall_ratio": {
+          "median": 1.0041306036433073,
+          "q25": 0.9942225868753762,
+          "q75": 1.0523032109441668
+        },
+        "paired_wall_delta_ms": {
+          "median": 0.21947850000000002,
+          "q25": -0.30519825,
+          "q75": 2.941302
+        }
+      },
+      "decode": {
+        "stock": {
+          "wall": {
+            "median": 39.052853999999996,
+            "q25": 38.284635249999994,
+            "q75": 40.41636475
+          },
+          "user": {
+            "median": 28.875500000000002,
+            "q25": 28.62075,
+            "q75": 30.066
+          },
+          "system": {
+            "median": 3.5545,
+            "q25": 3.37175,
+            "q75": 4.30575
+          },
+          "cpu": {
+            "median": 32.332499999999996,
+            "q25": 32.11225,
+            "q75": 34.49175
+          },
+          "cpu_per_wall": {
+            "median": 0.8502258029181973,
+            "q25": 0.7990637101189954,
+            "q75": 0.8703379155213059
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 40.75775,
+            "q25": 38.22921875,
+            "q75": 42.067530749999996
+          },
+          "user": {
+            "median": 27.47,
+            "q25": 26.780250000000002,
+            "q75": 28.5245
+          },
+          "system": {
+            "median": 2.2495,
+            "q25": 1.9325,
+            "q75": 2.6445
+          },
+          "cpu": {
+            "median": 29.5625,
+            "q25": 28.80525,
+            "q75": 31.1375
+          },
+          "cpu_per_wall": {
+            "median": 0.7334235056985869,
+            "q25": 0.7219945222102006,
+            "q75": 0.7746126008339616
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.9101463364449429,
+          "q25": 0.8989055422025898,
+          "q75": 0.9217612966461859
+        },
+        "paired_cpu_delta_ms": {
+          "median": -2.9604999999999997,
+          "q25": -3.418,
+          "q75": -2.5645
+        },
+        "paired_wall_ratio": {
+          "median": 1.018646457725066,
+          "q25": 0.9969176652882837,
+          "q75": 1.0666942222918814
+        },
+        "paired_wall_delta_ms": {
+          "median": 0.7160835,
+          "q25": -0.1229995,
+          "q75": 2.60271825
+        }
+      }
+    },
+    "short": {
+      "full": {
+        "stock": {
+          "wall": {
+            "median": 12.518020499999999,
+            "q25": 11.666947750000002,
+            "q75": 14.890354
+          },
+          "user": {
+            "median": 2.475,
+            "q25": 2.3825000000000003,
+            "q75": 2.6235
+          },
+          "system": {
+            "median": 2.0,
+            "q25": 1.8592499999999998,
+            "q75": 2.25
+          },
+          "cpu": {
+            "median": 4.41,
+            "q25": 4.30725,
+            "q75": 4.8735
+          },
+          "cpu_per_wall": {
+            "median": 0.37202136216252146,
+            "q25": 0.33251829523866233,
+            "q75": 0.4099414734865774
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 12.655312,
+            "q25": 11.666865,
+            "q75": 14.841521250000001
+          },
+          "user": {
+            "median": 2.1505,
+            "q25": 2.0532500000000002,
+            "q75": 2.265
+          },
+          "system": {
+            "median": 1.6520000000000001,
+            "q25": 1.55475,
+            "q75": 1.9595
+          },
+          "cpu": {
+            "median": 3.825,
+            "q25": 3.6312499999999996,
+            "q75": 4.1907499999999995
+          },
+          "cpu_per_wall": {
+            "median": 0.31851927728129065,
+            "q25": 0.28273191396470776,
+            "q75": 0.3367281204587531
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.8567101797550748,
+          "q25": 0.8027588869221507,
+          "q75": 0.8815043399555474
+        },
+        "paired_cpu_delta_ms": {
+          "median": -0.6699999999999999,
+          "q25": -0.97675,
+          "q75": -0.55375
+        },
+        "paired_wall_ratio": {
+          "median": 0.982479193789315,
+          "q25": 0.9446263417958173,
+          "q75": 1.0513606685793673
+        },
+        "paired_wall_delta_ms": {
+          "median": -0.213062,
+          "q25": -0.9086657499999999,
+          "q75": 0.5711035
+        }
+      },
+      "encode": {
+        "stock": {
+          "wall": {
+            "median": 13.4192915,
+            "q25": 12.05657325,
+            "q75": 14.435531249999999
+          },
+          "user": {
+            "median": 2.1555,
+            "q25": 2.08675,
+            "q75": 2.4305
+          },
+          "system": {
+            "median": 1.8765,
+            "q25": 1.7634999999999998,
+            "q75": 2.2375000000000003
+          },
+          "cpu": {
+            "median": 4.031000000000001,
+            "q25": 3.8585000000000003,
+            "q75": 4.70475
+          },
+          "cpu_per_wall": {
+            "median": 0.3241885486988334,
+            "q25": 0.280309890592943,
+            "q75": 0.3687160309486553
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 12.419167000000002,
+            "q25": 11.82363575,
+            "q75": 12.9237395
+          },
+          "user": {
+            "median": 1.849,
+            "q25": 1.771,
+            "q75": 2.09
+          },
+          "system": {
+            "median": 1.5430000000000001,
+            "q25": 1.4525,
+            "q75": 1.8802499999999998
+          },
+          "cpu": {
+            "median": 3.368,
+            "q25": 3.26,
+            "q75": 3.941
+          },
+          "cpu_per_wall": {
+            "median": 0.2838311718358123,
+            "q25": 0.2536410815806405,
+            "q75": 0.35642983671964196
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.8273598169166962,
+          "q25": 0.8060620314573004,
+          "q75": 0.8851826690821256
+        },
+        "paired_cpu_delta_ms": {
+          "median": -0.7164999999999999,
+          "q25": -0.94275,
+          "q75": -0.48849999999999993
+        },
+        "paired_wall_ratio": {
+          "median": 0.9324610607953794,
+          "q25": 0.8614756801708198,
+          "q75": 1.0618374131762112
+        },
+        "paired_wall_delta_ms": {
+          "median": -0.752542,
+          "q25": -2.06032275,
+          "q75": 0.71822825
+        }
+      },
+      "decode": {
+        "stock": {
+          "wall": {
+            "median": 13.357437000000001,
+            "q25": 12.15903125,
+            "q75": 14.860854
+          },
+          "user": {
+            "median": 2.182,
+            "q25": 2.12975,
+            "q75": 2.72025
+          },
+          "system": {
+            "median": 1.8944999999999999,
+            "q25": 1.805,
+            "q75": 2.715
+          },
+          "cpu": {
+            "median": 4.0665,
+            "q25": 3.92125,
+            "q75": 5.43525
+          },
+          "cpu_per_wall": {
+            "median": 0.3146772848342098,
+            "q25": 0.28045792198968955,
+            "q75": 0.4916434974535373
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 13.903604000000001,
+            "q25": 12.40674,
+            "q75": 15.522365
+          },
+          "user": {
+            "median": 1.927,
+            "q25": 1.9045,
+            "q75": 2.48375
+          },
+          "system": {
+            "median": 1.6840000000000002,
+            "q25": 1.507,
+            "q75": 2.543
+          },
+          "cpu": {
+            "median": 3.594,
+            "q25": 3.4255,
+            "q75": 5.04225
+          },
+          "cpu_per_wall": {
+            "median": 0.27752644035094964,
+            "q25": 0.2428999562928178,
+            "q75": 0.37445745121390267
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.8678263077704418,
+          "q25": 0.8467699453998689,
+          "q75": 0.9342171323641443
+        },
+        "paired_cpu_delta_ms": {
+          "median": -0.546,
+          "q25": -0.739,
+          "q75": -0.247
+        },
+        "paired_wall_ratio": {
+          "median": 1.0149785768499289,
+          "q25": 0.9517571047770716,
+          "q75": 1.1701633924566992
+        },
+        "paired_wall_delta_ms": {
+          "median": 0.1778335,
+          "q25": -0.68384375,
+          "q75": 2.15458375
+        }
+      }
+    },
+    "large": {
+      "decode": {
+        "stock": {
+          "wall": {
+            "median": 84.2705625,
+            "q25": 82.50659350000001,
+            "q75": 86.77366624999999
+          },
+          "user": {
+            "median": 72.47149999999999,
+            "q25": 71.31375000000001,
+            "q75": 76.2115
+          },
+          "system": {
+            "median": 4.660500000000001,
+            "q25": 4.089,
+            "q75": 5.359250000000001
+          },
+          "cpu": {
+            "median": 76.9285,
+            "q25": 75.50325,
+            "q75": 81.21375
+          },
+          "cpu_per_wall": {
+            "median": 0.9097871379105872,
+            "q25": 0.9048959930949874,
+            "q75": 0.9365126275994
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 82.9963745,
+            "q25": 82.35895875,
+            "q75": 87.07532300000001
+          },
+          "user": {
+            "median": 70.3685,
+            "q25": 69.075,
+            "q75": 73.713
+          },
+          "system": {
+            "median": 2.691,
+            "q25": 2.463,
+            "q75": 3.7295
+          },
+          "cpu": {
+            "median": 72.7285,
+            "q25": 71.599,
+            "q75": 77.52600000000001
+          },
+          "cpu_per_wall": {
+            "median": 0.8641591287429671,
+            "q25": 0.8603521147938236,
+            "q75": 0.8897229539628455
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.952276546251246,
+          "q25": 0.9350275566419906,
+          "q75": 0.9539915170718722
+        },
+        "paired_cpu_delta_ms": {
+          "median": -3.652,
+          "q25": -5.05,
+          "q75": -3.50325
+        },
+        "paired_wall_ratio": {
+          "median": 1.0026360824903302,
+          "q25": 0.986084659489094,
+          "q75": 1.0134365842099042
+        },
+        "paired_wall_delta_ms": {
+          "median": 0.21197950000000002,
+          "q25": -1.1647925,
+          "q75": 1.3237087500000002
+        }
+      },
+      "encode": {
+        "stock": {
+          "wall": {
+            "median": 122.1751045,
+            "q25": 120.8559685,
+            "q75": 125.47193775
+          },
+          "user": {
+            "median": 111.3875,
+            "q25": 109.67925000000001,
+            "q75": 115.45
+          },
+          "system": {
+            "median": 5.1775,
+            "q25": 4.96,
+            "q75": 6.5095
+          },
+          "cpu": {
+            "median": 116.50399999999999,
+            "q25": 114.5415,
+            "q75": 121.65125
+          },
+          "cpu_per_wall": {
+            "median": 0.9455784215472343,
+            "q25": 0.9443081567492642,
+            "q75": 0.9566938076939515
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 123.94354200000001,
+            "q25": 120.071531,
+            "q75": 127.37916625
+          },
+          "user": {
+            "median": 108.749,
+            "q25": 108.5215,
+            "q75": 113.68525
+          },
+          "system": {
+            "median": 3.481,
+            "q25": 3.298,
+            "q75": 4.22875
+          },
+          "cpu": {
+            "median": 112.408,
+            "q25": 111.52099999999999,
+            "q75": 117.914
+          },
+          "cpu_per_wall": {
+            "median": 0.908154501853738,
+            "q25": 0.9059449650379754,
+            "q75": 0.9306045457640726
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.9631994514239244,
+          "q25": 0.9416287551173458,
+          "q75": 0.9760843732844703
+        },
+        "paired_cpu_delta_ms": {
+          "median": -4.277,
+          "q25": -7.68525,
+          "q75": -2.73075
+        },
+        "paired_wall_ratio": {
+          "median": 0.9990925165157802,
+          "q25": 0.9788911663987968,
+          "q75": 1.009998936074657
+        },
+        "paired_wall_delta_ms": {
+          "median": -0.1229795,
+          "q25": -2.60096925,
+          "q75": 1.226864
+        }
+      },
+      "full": {
+        "stock": {
+          "wall": {
+            "median": 126.19897950000001,
+            "q25": 124.72437525,
+            "q75": 127.507041
+          },
+          "user": {
+            "median": 180.903,
+            "q25": 180.00475,
+            "q75": 188.03225
+          },
+          "system": {
+            "median": 5.0165,
+            "q25": 4.477,
+            "q75": 6.082
+          },
+          "cpu": {
+            "median": 185.586,
+            "q25": 184.77799999999996,
+            "q75": 194.11425000000003
+          },
+          "cpu_per_wall": {
+            "median": 1.4712820819288681,
+            "q25": 1.4647785573261358,
+            "q75": 1.5107806512339763
+          }
+        },
+        "vive": {
+          "wall": {
+            "median": 193.89016700000002,
+            "q25": 191.41490675,
+            "q75": 203.17126075
+          },
+          "user": {
+            "median": 179.1025,
+            "q25": 177.404,
+            "q75": 187.96450000000002
+          },
+          "system": {
+            "median": 3.794,
+            "q25": 3.348,
+            "q75": 4.41525
+          },
+          "cpu": {
+            "median": 182.48450000000003,
+            "q25": 181.17649999999998,
+            "q75": 192.73025
+          },
+          "cpu_per_wall": {
+            "median": 0.9379432588947052,
+            "q25": 0.9353526464428843,
+            "q75": 0.945599168925345
+          }
+        },
+        "paired_cpu_ratio": {
+          "median": 0.9814822067826312,
+          "q25": 0.9749824687396735,
+          "q75": 0.9911785915765924
+        },
+        "paired_cpu_delta_ms": {
+          "median": -3.9029999999999996,
+          "q25": -4.83575,
+          "q75": -1.6885000000000001
+        },
+        "paired_wall_ratio": {
+          "median": 1.531398748016016,
+          "q25": 1.5197184799068038,
+          "q75": 1.5614169713356136
+        },
+        "paired_wall_delta_ms": {
+          "median": 68.37141700000001,
+          "q25": 65.79302100000001,
+          "q75": 76.3225315
+        }
+      }
+    }
+  },
+  "raw": "m5.tsv"
+}
