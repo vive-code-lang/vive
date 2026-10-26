@@ -35,6 +35,7 @@ def Ty.owns : Ty → Bool
 structure Field where
   name : String
   ty : Ty
+  location : Option String := none
   deriving Repr, Inhabited
 structure Record where
   name : String

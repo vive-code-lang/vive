@@ -47,7 +47,8 @@ private def checkRecords (p : Program) : Result (List Record) := do
     if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
     checkParams r.params
     unique s!"field in '{r.name}'" (r.fields.map (·.name))
-    for f in r.fields do atSource s!"{r.name}.{f.name}" (validTy p r.params f.ty)
+    for f in r.fields do
+      atSource (f.location.getD s!"{r.name}.{f.name}") (validTy p r.params f.ty)
   let mut sorted : List Record := []
   let mut pending := p.records
   for _ in [:p.records.length] do
@@ -80,8 +81,6 @@ private def checkDecl (p : Program) (d : Proc) : Result Unit := do
   for n in d.keyParams do
     unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
-  for s in d.slots do
-    unless s.ty == .span do validTy p d.params s.ty
   for a in d.args do
     if a.ty == .span && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
@@ -389,7 +388,10 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 def check (p : Program) : Result Checked := do
   let records ← checkRecords p
   unique "procedure name" (p.procs.map (·.name))
-  for d in p.procs do atSource d.location (checkDecl p d)
+  for d in p.procs do
+    atSource d.location (checkDecl p d)
+    for s in d.slots do
+      unless s.ty == .span do atSource (s.location.getD d.location) (validTy p d.params s.ty)
   let procs ← p.procs.mapM fun d => do
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do

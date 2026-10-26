@@ -30,11 +30,11 @@ def usesStorage (source : String) : Bool :=
 private def problemAt (loc : String) (r : Result α) : Result α :=
   r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
 
-private def slot (resolve : Resolve) (params : List String) (token : String) : Result Slot := do
+private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
   let vacant := name.endsWith "?"
   let name ← identifier (if vacant then name.dropRight 1 else name)
-  return { name, ty := ← resolve params spelling, live := !vacant }
+  return { name, ty := ← resolve params spelling, live := !vacant, location := some location }
 
 private def distinct (kind : String) (names : List String) : Result Unit := do
   unless names.Nodup do throw s!"duplicate {kind}"
@@ -51,7 +51,7 @@ private def clause (marker : String) (words : List String) : Result (List String
 
 private def typeName (name : String) : Result String := do
   let name ← identifier name
-  if ["word", "owner", "buffer", "slots"].contains name then throw s!"reserved type name '{name}'"
+  if reservedTypeName name then throw s!"reserved type name '{name}'"
   return name
 
 private def exitNames (args : List Slot) (words : List String) : Result (List String) := do
@@ -67,7 +67,7 @@ private def header (resolve : Resolve) (loc origin name : String) (isPrivate : B
   let "in" :: sig := sig | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← clause "ok" sig
   let (yes, no) ← clause "err" rest
-  let args ← (← listOrDash entry).mapM (slot resolve params)
+  let args ← (← listOrDash entry).mapM (slot resolve params loc)
   distinct "argument name" (args.map (·.name))
   let yes ← exitNames args yes
   let no ← exitNames args no
@@ -93,7 +93,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let fields ← r.fields.mapM fun token => do
-    let s ← slot resolve r.params token
+    let s ← slot resolve r.params r.location token
     unless s.live do throw s!"record field '{s.name}' cannot be vacant"
     pure s.toField
   distinct "record field" (fields.map (·.name))
@@ -110,7 +110,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
   | "locals" :: ws =>
     unless p.body.isEmpty && p.labels.isEmpty do throw "locals must precede instructions and labels"
     let extra ← (← listOrDash ws).mapM fun token => do
-      let s ← slot resolve p.params token
+      let s ← slot resolve p.params ln.location token
       return { s with live := false }
     distinct "slot name" ((p.slots ++ extra).map (·.name))
     return { p with locals := p.locals ++ extra }

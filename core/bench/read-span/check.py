@@ -21,6 +21,8 @@ def check_rejections(temp):
         (source.replace(call, "  drop data\n" + call), "has a live read span"),
         (source.replace("  span.load index view 0", "  owner.load index view 0"), "expected owner"),
         (source + "record Escape value:buffer<span>\n", "cannot be stored"),
+        (source.replace("locals data:owner view:span", "locals data:owner view:span stash:slots<span>"),
+         "cannot be stored"),
         ("import storage\nproc swap in a:span b:span ok a b err a b\n"
          "  locals t:span\n  move a t\n  move b a\n  move t b\n  return ok\nend\n", "cannot be moved"),
     ]
@@ -29,6 +31,9 @@ def check_rejections(temp):
         path.write_text(program)
         p = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
         assert p.returncode == 1 and reason in p.stderr, (i, p.stdout, p.stderr)
+        if reason == "cannot be stored":
+            line = next(n for n, text in enumerate(program.splitlines(), 1) if "<span>" in text)
+            assert f"{path}:{line}:" in p.stderr, p.stderr
 
 
 def check_calls(temp):
