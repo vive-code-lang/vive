@@ -183,7 +183,7 @@
     "syntax_candidates": 10,
     "ssh_worked_example": "retained unchanged from its lifecycle heading onward",
     "new_proof_native_or_agent_measurements": true,
-    "new_evidence_scope": "Finite scalar reference/native conformance only; no new theorem, agent-token or deployment-win claim"
+    "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
   "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
@@ -340,9 +340,9 @@
       "Full application parity"
     ],
     "integrated_run_status": "passed",
-    "source_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
+    "source_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
     "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
-    "browser_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
+    "browser_report_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
     "atlas_report_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
     "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff.",
     "direct_exports": {
