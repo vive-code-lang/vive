@@ -1,0 +1,76 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "host": "Darwin 25.6.0 arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "modes": [
+    "ordinary",
+    "ASan+UBSan"
+  ],
+  "scope": "Each mode rerendered the same checked source and compared the complete output C with the archive input. Sanitizers instrumented regenerated Core, the direct frame-adapter client and the interposition controls. FFmpeg library objects remained the ordinary release objects.",
+  "direct": {
+    "exact_cases": 18816,
+    "atomic_refusals": 15
+  },
+  "avframe_adapter": {
+    "accepted_shared_ref_layouts": 4,
+    "refused_plane_views": 8
+  },
+  "registered_refusals": {
+    "refuse": {
+      "returncode": 183,
+      "output_bytes": 0,
+      "selected_job": [
+        4,
+        8
+      ]
+    },
+    "short-view": {
+      "returncode": 183,
+      "output_bytes": 0,
+      "selected_job": [
+        4,
+        8
+      ]
+    },
+    "short-count": {
+      "returncode": 183,
+      "output_bytes": 0,
+      "selected_job": [
+        4,
+        8
+      ]
+    }
+  },
+  "controlled_source_change": {
+    "format": "gray",
+    "geometry": [
+      17,
+      19
+    ],
+    "direction": "clock",
+    "threads": 4,
+    "changed_pixels": 323,
+    "xor_per_pixel": 1
+  },
+  "stock_unsupported_probes": {
+    "rgbf32le": {
+      "geometry": [
+        3,
+        2
+      ],
+      "returncode": -11,
+      "output_bytes": 0,
+      "stderr": ""
+    },
+    "rgba128le": {
+      "geometry": [
+        3,
+        2
+      ],
+      "returncode": -11,
+      "output_bytes": 0,
+      "stderr": ""
+    }
+  }
+}

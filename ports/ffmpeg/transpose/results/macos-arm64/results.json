@@ -1,0 +1,308 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_revision": "pending-staged-source",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "versions": {
+    "stock": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=cc"
+    ],
+    "vive": [
+      "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+      "configuration: --disable-everything --disable-autodetect --disable-doc --disable-debug --disable-ffplay --enable-ffmpeg --enable-ffprobe --enable-version3 --enable-protocol='file,pipe,md5' --enable-demuxer='rawvideo,image2,nut' --enable-muxer='rawvideo,framecrc,nut' --enable-encoder='rawvideo,wrapped_avframe,pcm_s16le' --enable-decoder='rawvideo,pgmyuv' --enable-filter='transpose,scale,format,buffer,buffersink,vflip' --cc=cc --enable-libvive-transpose --extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose --extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/transpose/link"
+    ]
+  },
+  "client_link_argv": {
+    "stock": [
+      "cc",
+      "-Llibavcodec",
+      "-Llibavdevice",
+      "-Llibavfilter",
+      "-Llibavformat",
+      "-Llibavutil",
+      "-Llibswscale",
+      "-Llibswresample",
+      "-Wl,-dynamic,-search_paths_first",
+      "-Wl,-no_warn_duplicate_libraries",
+      "-Qunused-arguments",
+      "-o",
+      "$CLIENTS/stock",
+      "-std=c11",
+      "-O3",
+      "-I",
+      "$STOCK_BUILD",
+      "-I",
+      "$VIVE_ROOT/.research-cache/ffmpeg/transpose/src-stock",
+      "$VIVE_ROOT/ports/ffmpeg/transpose/bench.c",
+      "-lavdevice",
+      "-lavfilter",
+      "-lavformat",
+      "-lavcodec",
+      "-lswresample",
+      "-lswscale",
+      "-lavutil",
+      "-lm",
+      "-pthread",
+      "-lm",
+      "-lm",
+      "-pthread",
+      "-lm",
+      "-lm",
+      "-lm",
+      "-lm",
+      "-framework",
+      "CoreFoundation",
+      "-framework",
+      "CoreVideo",
+      "-framework",
+      "CoreMedia",
+      "-pthread"
+    ],
+    "vive": [
+      "cc",
+      "-Llibavcodec",
+      "-Llibavdevice",
+      "-Llibavfilter",
+      "-Llibavformat",
+      "-Llibavutil",
+      "-Llibswscale",
+      "-Llibswresample",
+      "-L$VIVE_ROOT/.research-cache/ffmpeg/transpose/link",
+      "-Wl,-dynamic,-search_paths_first",
+      "-Wl,-no_warn_duplicate_libraries",
+      "-Qunused-arguments",
+      "-o",
+      "$CLIENTS/vive",
+      "-std=c11",
+      "-O3",
+      "-I",
+      "$CANDIDATE_BUILD",
+      "-I",
+      "$VIVE_ROOT/.research-cache/ffmpeg/transpose/src-vive",
+      "$VIVE_ROOT/ports/ffmpeg/transpose/bench.c",
+      "-lavdevice",
+      "-lavfilter",
+      "-lavformat",
+      "-lavcodec",
+      "-lswresample",
+      "-lswscale",
+      "-lavutil",
+      "-lm",
+      "-pthread",
+      "-lvive_transpose",
+      "-lm",
+      "-lm",
+      "-pthread",
+      "-lm",
+      "-lm",
+      "-lm",
+      "-lm",
+      "-framework",
+      "CoreFoundation",
+      "-framework",
+      "CoreVideo",
+      "-framework",
+      "CoreMedia",
+      "-pthread"
+    ]
+  },
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "processor": "Apple M5 Max",
+  "logical_cpus": 18,
+  "os_cpu_affinity": null,
+  "graph_threads": 1,
+  "start_utc": "2026-10-26T21:21:56.820723+00:00",
+  "finish_utc": "2026-10-26T21:22:04.759296+00:00",
+  "load_before": [
+    17.0146484375,
+    15.27001953125,
+    13.55029296875
+  ],
+  "load_after": [
+    18.16162109375,
+    15.5732421875,
+    13.677734375
+  ],
+  "candidate_only_config": [
+    "--enable-libvive-transpose",
+    "--extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose",
+    "--extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/transpose/link"
+  ],
+  "seed": 23908,
+  "blocks": 12,
+  "target_pixels_per_sample": 4000000,
+  "raw_rows": 288,
+  "cases": [
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.041514492753623185,
+      "vive_ms_frame": 0.12004347826086957,
+      "vive_over_stock": 2.8011984126086595,
+      "ratio_iqr": [
+        2.706313521678201,
+        2.9915974779693233
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.04373188405797101,
+      "vive_ms_frame": 0.12528260869565216,
+      "vive_over_stock": 2.818935866806095,
+      "ratio_iqr": [
+        2.7225489359939647,
+        2.959544110592647
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.6134,
+      "vive_ms_frame": 2.1182,
+      "vive_over_stock": 3.45652690413856,
+      "ratio_iqr": [
+        3.308865637617891,
+        3.644083278226792
+      ]
+    },
+    {
+      "format": "rgb24",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.6449,
+      "vive_ms_frame": 2.1536,
+      "vive_over_stock": 3.4105733749552467,
+      "ratio_iqr": [
+        3.174752722881104,
+        3.690735607728621
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.029391304347826087,
+      "vive_ms_frame": 0.12031159420289854,
+      "vive_over_stock": 4.090248153754414,
+      "ratio_iqr": [
+        3.69194521631169,
+        4.305470016013839
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.027413043478260873,
+      "vive_ms_frame": 0.1206159420289855,
+      "vive_over_stock": 4.2942903769717775,
+      "ratio_iqr": [
+        3.9978646998998317,
+        4.835674587458747
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.5111,
+      "vive_ms_frame": 2.0917,
+      "vive_over_stock": 4.2076506034868135,
+      "ratio_iqr": [
+        3.7549670354078186,
+        4.374236457776258
+      ]
+    },
+    {
+      "format": "rgba",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.5666,
+      "vive_ms_frame": 2.1983,
+      "vive_over_stock": 3.9236656175825173,
+      "ratio_iqr": [
+        3.3627791061358066,
+        4.807089423281967
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.03110869565217391,
+      "vive_ms_frame": 0.13614492753623186,
+      "vive_over_stock": 4.299067617742841,
+      "ratio_iqr": [
+        4.102589980813677,
+        4.4557813456995365
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 321,
+      "height": 183,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.0292463768115942,
+      "vive_ms_frame": 0.13108695652173913,
+      "vive_over_stock": 4.51659941781152,
+      "ratio_iqr": [
+        4.299652262425288,
+        4.691171268994227
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "clock",
+      "pairs": 12,
+      "stock_ms_frame": 0.4057,
+      "vive_ms_frame": 2.109,
+      "vive_over_stock": 5.221953648908888,
+      "ratio_iqr": [
+        4.872142888999147,
+        5.584371174582422
+      ]
+    },
+    {
+      "format": "yuv420p",
+      "width": 1280,
+      "height": 720,
+      "direction": "cclock",
+      "pairs": 12,
+      "stock_ms_frame": 0.4058,
+      "vive_ms_frame": 2.2429,
+      "vive_over_stock": 5.439916987774131,
+      "ratio_iqr": [
+        5.178115491354643,
+        5.610843915156764
+      ]
+    }
+  ],
+  "timed_work": "CLOCK_MONOTONIC over alternating two preallocated input AVFrames. Each operation adds with KEEP_REF to buffer, pulls a frame from buffersink through registered transpose and unreferences the output. Input creation, graph setup and two full-frame oracle checks on both sides of an interval are outside the timer."
+}
