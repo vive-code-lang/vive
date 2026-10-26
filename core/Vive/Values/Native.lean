@@ -95,6 +95,9 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   match op with
   | .set i x => return success (r i ++ " = " ++ a x ++ ";")
   | .bin f i x y => return success (r i ++ " = " ++ binExpr f (a x) (a y) ++ ";")
+  | .divmod q rem x y =>
+    return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
+      guarded "d != 0" (r q ++ " = n / d; " ++ r rem ++ " = n % d;") ++ " }"
   | .cmp f x y => return cond (a x ++ cmpExpr f ++ a y) yes no
   | .select f dst x y t v => return success (r dst ++ " = vv_select(" ++ a x ++ cmpExpr f ++ a y ++
       ", " ++ a t ++ ", " ++ a v ++ ");")

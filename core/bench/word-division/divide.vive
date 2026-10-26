@@ -1,0 +1,50 @@
+import storage
+
+proc divide in a:word b:word mode:word part:word out?:word ok = out err =
+  locals q:word r:word
+  eq mode 0 -> plain aliased
+plain:
+  divmod q r a b else refused
+  jump results
+aliased:
+  eq mode 1 -> direct other
+direct:
+  divmod a b a b -> original original
+other:
+  eq mode 2 -> swapped initialized
+swapped:
+  divmod b a a b -> reversed original
+initialized:
+  set q 17
+  set r 19
+  eq mode 3 -> variable constants
+variable:
+  divmod q r a b -> results results
+constants:
+  eq mode 4 -> decimal zero
+decimal:
+  divmod q r 0xffffffffffffffff 10 else refused
+  jump results
+zero:
+  divmod q r 0xffffffffffffffff 0 -> results results
+results:
+  eq part 0 -> quotient remainder
+quotient:
+  set out q
+  return ok
+remainder:
+  set out r
+  return ok
+reversed:
+  eq part 0 -> emit_b emit_a
+original:
+  eq part 0 -> emit_a emit_b
+emit_a:
+  set out a
+  return ok
+emit_b:
+  set out b
+  return ok
+refused:
+  return err
+end

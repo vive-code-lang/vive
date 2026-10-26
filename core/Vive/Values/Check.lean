@@ -203,6 +203,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
+  | ["divmod", q, r, a, b] =>
+    if q == r then throw "divmod requires two distinct result slots"
+    return .divmod (← dst q) (← dst r) (← w a) (← w b)
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
@@ -359,8 +362,10 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   match op with
   | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
+  | .divmod q r a b => unchanged do
+    fresh q; fresh r; word a; word b; pure (mark (mark s q true) r true)
   | .cmp _ a b => unchanged do word a; word b; pure s
-  | .lookup index _ => unchanged do read index; pure s
+  | .lookup index _ => unchanged do need index; pure s
   | .select _ dst a b yes no => unchanged do
     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
   | .move src dst => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)

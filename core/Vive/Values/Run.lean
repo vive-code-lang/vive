@@ -123,6 +123,11 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
   | .bin fn dst a b => do
     let v := runBin fn (← readArg slots a) (← readArg slots b)
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
+  | .divmod q r a b => do
+    let n ← readArg slots a
+    let d ← readArg slots b
+    if d == 0 then return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! q (.some (.word (n / d)))).set! r (.some (.word (n % d))), mem⟩
   | .cmp fn a b => do return ⟨runCmp fn (← readArg slots a) (← readArg slots b), slots, mem⟩
   | .lookup index table => do
     let i := (← readArg slots (.reg index)).toNat

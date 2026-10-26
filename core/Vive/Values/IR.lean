@@ -177,6 +177,8 @@ inductive Cmp where | eq | lt | le
 inductive Op where
   | set (dst : Nat) (a : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
+  /-- Read both words before writing either result. A zero divisor leaves both slots unchanged. -/
+  | divmod (quotient remainder : Nat) (dividend divisor : Arg)
   | cmp (fn : Cmp) (a b : Arg)
   | select (fn : Cmp) (dst : Nat) (a b yes no : Arg)
   | lookup (index : Nat) (table : WordTable)
@@ -215,7 +217,7 @@ inductive Op where
 
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
-  | .cmp .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
+  | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .borrowCell .. | .init .. | .reserve ..
   | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
