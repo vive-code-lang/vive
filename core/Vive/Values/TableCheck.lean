@@ -28,7 +28,7 @@ partial def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Na
       unless ty == .word do
         throw s!"tabulate reaches '{name}' with non-word slot '{slot.name}': {ty.spelling}"
     for (ins, _) in ← proc.reachable do
-      if let .step (.call callee args _) _ _ := ins then
+      if let .step (.call callee args _ _) _ _ := ins then
         pending := (callee, args.map (·.subst bindings)) :: pending
 
 def checkTables (p : Checked) : Result Unit := do

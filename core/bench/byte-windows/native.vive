@@ -1,0 +1,100 @@
+import storage
+
+private proc step in src:bytes dst:mutbytes mode:word result?:word ok = result err =
+  locals first:word n:word
+  bytes.load first src 0 ?
+  bytes.store dst 0 first ?
+  eq mode 1 -> refused testing
+refused: return err
+testing:
+  eq mode 2 -> faulted good
+faulted: fault
+good:
+  bytes.len n src
+  add result n first
+  return ok
+end
+
+private proc nested in src:bytes dst:mutbytes mode:word result?:word ok = result err =
+  call step src[1,2] dst[1,2] mode result ?
+  return ok
+end
+
+proc projected in src:bytes dst:mutbytes offset:word count:word mode:word result?:word ok = result err =
+  locals a:word b:word
+  call nested src[offset,count] dst[2,count] mode result ?
+  bytes.len a src
+  bytes.len b dst
+  mul a a 256
+  mul b b 65536
+  add result result a
+  add result result b
+  return ok
+end
+
+private proc lengths in src:bytes dst:mutbytes result?:word ok = result err =
+  locals a:word b:word
+  bytes.len a src
+  bytes.len b dst
+  mul a a 16
+  add result a b
+  return ok
+end
+
+proc measure in src:bytes dst:mutbytes a:word n:word b:word m:word result?:word ok = result err =
+  call lengths src[a,n] dst[b,m] result ?
+  return ok
+end
+
+private proc read_pair<T> in a:bytes b:bytes sum?:word ok = sum err =
+  locals x:word y:word
+  bytes.load x a 0 ?
+  bytes.load y b 0 ?
+  add sum x y
+  return ok
+end
+
+proc shared in buf:mutbytes sum?:word ok = sum err =
+  call read_pair<word> buf[0,2] buf[1,2] sum ?
+  bytes.store buf 0 sum else unexpected
+  return ok
+unexpected:
+  drop sum
+  return err
+end
+
+private proc reassign in dst:mutbytes start:word n?:word ok = n err =
+  set start 0
+  bytes.store dst 0 88 ?
+  bytes.len n dst
+  return ok
+end
+
+proc captured in dst:mutbytes start:word width:word result?:word ok = result err =
+  call reassign dst[start,width] start result ?
+  add result result start
+  return ok
+end
+
+private proc holding in dst:mutbytes value:owner flag:word result?:word ok = result err =
+  locals w:word
+  owner.load w value 0 ?
+  bytes.store dst 0 w ?
+  eq flag 2 -> faulted ordinary
+faulted: fault
+ordinary:
+  eq flag 0 ?
+  set result w
+  return ok
+end
+
+proc custody in dst:mutbytes a:word n:word flag:word result?:word ok = result err =
+  locals held:owner
+  owner.from held 90 ?
+  call holding dst[a,n] held flag result else cleanup
+  drop held
+  return ok
+cleanup:
+  drop held
+  return err
+end

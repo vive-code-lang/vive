@@ -51,6 +51,6 @@ import Vive.StandardHistory
 import Vive.ReleaseLimit
 import Vive.WordHash
 import Vive.Values.Span
-import Vive.Values.ByteCalls
+import Vive.Values.ByteWindows
 import Vive.Values.Disposal
 import Vive.TxnCursor

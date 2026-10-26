@@ -7,7 +7,7 @@ namespace Vive.Values
 def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat)
   | .fault | .step (.hash ..) .. => some []
   | .step (.equal a b) .. | .step (.compareKeys _ a b) .. => if a == b then none else some []
-  | .step (.call name _ args) .. => if faulty.contains name then some args else none
+  | .step (.call name _ args _) .. => if faulty.contains name then some args else none
   | _ => none
 
 /-- Key derivation may introduce a fault before specialization. After
@@ -99,7 +99,7 @@ private def demands (p : Checked) (faulty : List String) (known : Requirements)
       | _ => []
     if let some passed := ins.faultArgs faulty then
       types := types ++ ((proc.unwind[pc]!).filter (fun i => !passed.contains i)).map slotType
-    if let .step (.call name args _) .. := ins then
+    if let .step (.call name args _ _) .. := ins then
       let some callee := p.procs.find? (·.decl.name == name) | throw s!"unknown procedure '{name}'"
       let required := (known.lookup name).getD []
       types := types ++ (callee.decl.params.zip args).filterMap fun (n,t) =>

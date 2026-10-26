@@ -40,11 +40,22 @@ def RunReport.returned (r : RunReport) : Result (Bool × Option UInt64) := do
 
 namespace Reference
 
+/-- The region owns all external bytes. Views carry only bounds relative to it. -/
+structure ByteView where
+  region : Nat
+  start : Nat
+  length : Nat
+  deriving Inhabited
+
+private def ByteView.window (parent : ByteView) (start count : Nat) : Option ByteView :=
+  if start > parent.length || count > parent.length - start then none else
+    some { parent with start := if count == 0 then parent.start else parent.start + start, length := count }
+
 inductive Value where
   | word (n : UInt64)
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
-  | byteView (region : Nat)
+  | byteView (view : ByteView)
   | reference (target : Value)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
@@ -84,17 +95,17 @@ structure Memory where
   held : Nat := 0
   regions : Array ByteArray := #[]
 
-def readLength (slots : Slots) (mem : Memory) (i : Nat) : Result Nat := do
+def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
   | .owner _ cells | .reference (.owner _ cells) => return cells.size
   | .span cells => return cells.size
-  | .byteView region => return mem.regions[region]!.size
+  | .byteView view => return view.length
   | .buffer _ cells => return cells.size
   | _ => throw "reference: expected owned storage"
 
-private def readByteView (slots : Slots) (mem : Memory) (i : Nat) : Result (Nat × ByteArray) := do
-  let .byteView region ← liveAt slots i | throw "reference: expected a byte view"
-  return (region, mem.regions[region]!)
+private def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
+  let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
+  return view
 
 private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
   if n == 0 then (true, mem)
@@ -174,22 +185,25 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := cells[i]? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .byteLoad dst source index layout => do
-    let (_, data) ← readByteView slots mem source
+    let view ← readByteView slots source
     let i := (← readArg slots index).toNat
-    if i + layout.bytes > data.size then return ⟨false, slots, mem⟩
-    let mut value := data[i]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
+    if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
+    let data := mem.regions[view.region]!
+    let start := view.start + i
+    let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
     for lane in [1:layout.bytes] do
-      value := value ||| (data[i+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+      value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
     return ⟨true, slots.set! dst (.some (.word value)), mem⟩
   | .byteStore target index value layout => do
-    let (region, data) ← readByteView slots mem target
+    let view ← readByteView slots target
     let i := (← readArg slots index).toNat
     let v ← readArg slots value
-    if i + layout.bytes > data.size || v > layout.maxValue then return ⟨false, slots, mem⟩
-    let mut data := data
+    if i + layout.bytes > view.length || v > layout.maxValue then return ⟨false, slots, mem⟩
+    let start := view.start + i
+    let mut data := mem.regions[view.region]!
     for lane in [:layout.bytes] do
-      data := data.set! (i + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
-    return ⟨true, slots, { mem with regions := mem.regions.set! region data }⟩
+      data := data.set! (start + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
+    return ⟨true, slots, { mem with regions := mem.regions.set! view.region data }⟩
   | .openSpan dst source start count => do
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat
@@ -321,8 +335,24 @@ private structure Frame where
 private structure Continuation where
   caller : Frame
   args : List Nat
+  parents : List (Nat × ByteView)
   yes : Nat
   no : Nat
+
+/-- Evaluate every window against the untouched caller. Retain full descriptors
+    for the normal return, including repeated shared views of the same actual. -/
+private def prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :
+    Result (Option (Slots × List (Nat × ByteView))) := do
+  let mut values := (args.map fun i => slots[i]!).toArray
+  let mut parents := []
+  for w in windows do
+    let parent ← readByteView slots args[w.position]!
+    let start := (← readArg slots w.start).toNat
+    let count := (← readArg slots w.count).toNat
+    let some child := parent.window start count | return none
+    values := values.set! w.position (some (.byteView child))
+    parents := (w.position, parent) :: parents
+  return some (values, parents)
 
 private def findProc (p : Checked) (name : String) : Result CheckedProc :=
   (p.procs.find? (·.decl.name == name)).elim (.error s!"unknown value procedure '{name}'") .ok
@@ -355,17 +385,19 @@ private def exec (p : Checked) (policy : RunPolicy) :
       match stack with
       | [] => return (.returned ok f.slots, mem)
       | k :: rest =>
-        let slots := restoreArgs k.caller.slots k.args f.slots
+        let returned := k.parents.foldl (fun s (i, view) => s.set! i (some (.byteView view))) f.slots
+        let slots := restoreArgs k.caller.slots k.args returned
         exec p policy fuel { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
     | .jump pc => exec p policy fuel { f with pc } stack mem
-    | .step (.call name _ args) yes no =>
+    | .step (.call name _ args windows) yes no =>
+      let some (values, parents) ← prepareCall f.slots args windows |
+        exec p policy fuel { f with pc := no } stack mem
       let callee ← findProc p name
       if callee.decl.foreignSymbol.isSome then
         throw s!"reference execution does not support trusted foreign leaf '{name}'"
-      let values := args.map (fun i => f.slots[i]!)
       let saved := moveArgs f.slots args
-      let k := Continuation.mk { f with slots := saved } args yes no
-      exec p policy fuel (frame callee values.toArray) (k :: stack) mem
+      let k := Continuation.mk { f with slots := saved } args parents yes no
+      exec p policy fuel (frame callee values) (k :: stack) mem
     | .step op yes no =>
       let e ← runOp policy f.slots mem op
       exec p policy fuel { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
@@ -393,7 +425,7 @@ def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
       match slot.ty, input with
       | .word, .word n => args := args.push (.some (.word n))
       | .bytes, .bytes data | .mutbytes, .mutbytes data =>
-        args := args.push (.some (.byteView regions.size))
+        args := args.push (.some (.byteView ⟨regions.size, 0, data.size⟩))
         regions := regions.push data
       | _, _ => throw s!"'{slot.name}': expected {slot.ty.spelling} host input"
     else args := args.push none
@@ -433,7 +465,7 @@ def tabulateWords (p : Checked) (name : String) (count bits : Nat) : Result (Arr
   -- may still have source key instructions or unspecialized generic calls.
   let needsLowering := p.procs.any fun proc => proc.code.any fun
     | .step (.hash ..) .. | .step (.equal ..) .. | .step (.compareKeys ..) ..
-    | .step (.call _ (_ :: _) _) .. => true
+    | .step (.call _ (_ :: _) _ _) .. => true
     | _ => false
   let (p, proc) ← if needsLowering then do
     let lowered ← lowerKeys p name

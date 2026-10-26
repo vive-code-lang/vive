@@ -226,14 +226,16 @@ private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
 
 /-- Intraprocedural observations of the actual value machine. A returning call
     can supply any callee slots on either exit. The restoration is exactly the
-    reference interpreter's ordered writes into the saved frame. A faulty call
-    unwinds the caller and has no following observation in this frame. -/
+    reference interpreter's ordered writes into the saved frame. A failed
+    window preflight leaves the whole frame untouched; a fault unwinds it. -/
 inductive RawStep (proc : CheckedProc) (policy : RunPolicy) : Nat → Slots → Nat → Slots → Prop where
   | jump (atPC : proc.code[pc]? = some (.jump dst)) : RawStep proc policy pc s dst s
   | op (atPC : proc.code[pc]? = some (.step instr yes no))
       (executed : runOp policy s m instr = .ok out) :
       RawStep proc policy pc s (if out.ok then yes else no) out.slots
-  | call (atPC : proc.code[pc]? = some (.step (.call name types args) yes no))
+  | windowRefused (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) :
+      RawStep proc policy pc s no s
+  | call (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
       (ok : Bool) (returned : Slots) :
       RawStep proc policy pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)
 
@@ -254,6 +256,7 @@ private theorem project_visit (r : Rule) (v : Optimize.Visit (RawStep proc polic
       refine ⟨r.writes [],?_,writes (fun _ _ => rfl)⟩
       simp [Rule.graph,atPC,Rule.edges]
     | op atPC executed => exact step_edge atPC (run_permits r executed)
+    | windowRefused atPC => exact step_edge (ok := false) atPC (writes (fun _ _ => rfl))
     | call atPC ok returned =>
       apply step_edge atPC
       exact writes (call_other _ returned _)

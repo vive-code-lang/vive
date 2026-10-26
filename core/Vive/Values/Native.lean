@@ -235,17 +235,28 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
   | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "native: key derivation was not lowered"
-  | .call name _ args =>
+  | .call name _ args windows =>
     let callee ← lookupProc p name
-    let actuals ← (args.zip callee.decl.args).mapM fun (i, formal) => do
-      let arg := r i
-      if (← e.typeAt i).reborrowsAs formal.ty then
-        return "&(vv_bytes){ " ++ arg ++ ".data, " ++ arg ++ ".len }"
-      return "&" ++ arg
+    let mut actuals : Array String := #[]
+    let mut guards : Array String := #[]
+    for ((i, formal), pos) in (args.zip callee.decl.args).zipIdx do
+      let parent := r i
+      if let some w := windows.find? (·.position == pos) then
+        let start := a w.start
+        let count := a w.count
+        guards := guards.push s!"{start} > {parent}.len || {count} > {parent}.len - {start}"
+        -- Empty windows keep the parent's pointer, including null or an extent
+        -- ending at UINTPTR_MAX. Only nonempty ranges form an interior address.
+        let data := s!"({count} ? {parent}.data + (size_t){start} : {parent}.data)"
+        actuals := actuals.push ("&(" ++ e.layout.ctype formal.ty ++ "){ " ++ data ++ ", (size_t)" ++ count ++ " }")
+      else if (← e.typeAt i).reborrowsAs formal.ty then
+        actuals := actuals.push ("&(vv_bytes){ " ++ parent ++ ".data, " ++ parent ++ ".len }")
+      else actuals := actuals.push ("&" ++ parent)
+    let check := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
     let target := procName e.names name
-    let invocation := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
-    unless e.faulty.contains name do return cond invocation yes no
-    return "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+    let invocation := target ++ "(" ++ String.intercalate ", " actuals.toList ++ ")"
+    unless e.faulty.contains name do return check ++ cond invocation yes no
+    return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
 private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=

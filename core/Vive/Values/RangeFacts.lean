@@ -84,7 +84,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .move src dst => some [src,dst]
   | .divmod q r .. => some (if ok then [q,r] else [])
   | .cmp .. => some []
-  | .call _ _ args => some args
+  | .call _ _ args _ => some args
   | _ => none
 
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
