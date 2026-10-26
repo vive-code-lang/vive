@@ -1,0 +1,23 @@
+# An idle child's failure takes the error edge after its sibling's effects.
+proc main in left right ok left:word right:word err left:word right:word
+  set left 10
+  set right 20
+  fork add5 fail with left -> unexpected next
+next:
+  fork fail add5 with left -> unexpected last
+last:
+  fork fail fail with left -> unexpected done
+done:
+  return ok
+unexpected:
+  return err
+end
+
+proc add5 in value:word ok value:word err value:word
+  add value value 5
+  return ok
+end
+
+proc fail in value:word ok value:word err value:word
+  return err
+end

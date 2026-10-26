@@ -90,7 +90,21 @@ private def systemOp (ctx : Ctx) (yes no : Nat) : Op → Code
   | .restore dst slot => decideEdge s!"vive_restore(&r[{slot}], &w[{dst}])" yes no
   | .views slot body => NativeViews.emit slot yes no body
 
-private def instruction (libs : Std.Native.Libraries) (proc : Nat) (ctx : Standard.Ctx) :
+/-- An immediate return touches neither the child's frame nor shared state.
+The FIFO join keeps the right child's observations, so only an active left
+child needs the ordinary call's save/restore. Both children run even on error. -/
+private def forkCode (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
+    (cut left right yes no : Nat) : Code :=
+  let single (call : String) (siblingOK : Bool) :=
+    if siblingOK then decideEdge call yes no else [call ++ ";", jump no]
+  match entryReturns[left]!, entryReturns[right]! with
+  | some l, some r => [jump (if l && r then yes else no)]
+  | none, some r => single (libs.call s!"procedure_{left}" "r, w") r
+  | some l, none => single s!"procedure_{right}(r + {cut}, w + {cut})" l
+  | none, none => decideEdge s!"{libs.fork}(procedure_{left}, procedure_{right}, r, w, {cut})" yes no
+
+private def instruction (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
+    (proc : Nat) (ctx : Standard.Ctx) :
     Instr Standard.Op Standard.Cut → Frontend.Result Code
   | .prim op yes no => do
     match ← Std.Native.lower op with
@@ -106,12 +120,12 @@ private def instruction (libs : Std.Native.Libraries) (proc : Nat) (ctx : Standa
     return [if callee == proc then jump 0
       else s!"__attribute__((musttail)) return procedure_{callee}(r, w);"]
   | .fork cut left right yes no =>
-    return decideEdge s!"{libs.fork}(procedure_{left}, procedure_{right}, r, w, {cut.1.1})" yes no
+    return forkCode libs entryReturns cut.1.1 left right yes no
 
-private def procedure (libs : Std.Native.Libraries) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) :
-    Frontend.Result Code := do
+private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
+    (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Frontend.Result Code := do
   let blocks ← f.blocks.zipIdx.mapM fun ((ctx, stmt), pc) => do
-    let code ← instruction libs id ctx stmt
+    let code ← instruction libs entryReturns id ctx stmt
     return s!"b{pc}:;" :: code.map ("    " ++ ·)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
     blocks.flatten ++ ["}", ""]
@@ -154,7 +168,10 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
   let declarations := procedures.map fun (_, i) =>
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
-  let definitions ← procedures.mapM fun (proc, i) => procedure libs i proc
+  let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
+    | some (.ret ok) => some ok
+    | _ => none
+  let definitions ← procedures.mapM fun (proc, i) => procedure libs entryReturns i proc
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
 
 /-- Both the executable boundary and the instructions below come from the
