@@ -4,14 +4,20 @@ limit_check:
   lt returned limit -> offset_check stop
 stop:
   set action 0
-  return ok
+  jump finish
 offset_check:
   add row row 1
   le row offset -> skip emit
 skip:
   set action 1
-  return ok
+  jump finish
 emit:
   set action 2
+finish:
+  clear bounded
+  clear limit
+  clear offset
+  clear row
+  clear returned
   return ok
 end

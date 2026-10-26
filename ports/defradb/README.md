@@ -13,6 +13,8 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 
 The modules borrow the actual Rust slices. The port generator calls the existing `nativeRust` compiler and installs its output at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
+The same [limit procedure](limit/limit.vive) also compiles through checked Core to native C. Its [native entry](limit/native.vive) reads the bounded flag, limit, offset, row index and returned count from the caller's copied word buffer. A successful call returns action 0 (stop), 1 (skip) or 2 (emit). A short frame fails and leaves the output untouched. The Rust database owns polling and document access.
+
 ## Run
 
 Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the Vive repository root, run:
@@ -20,6 +22,13 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the 
 ```sh
 (cd core && lake build nativeRust)
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
+```
+
+To exercise the standalone limit policy, build the C emitter and run its ABI probe with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
+
+```sh
+(cd core && lake build nativeC)
+python3 ports/defradb/tests/native_limit.py core
 ```
 
 The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
