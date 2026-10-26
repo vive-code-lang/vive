@@ -1,0 +1,13 @@
+import ../../std/owned_deque.vive
+
+proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
+  eq reverse 0 -> left right
+left:
+  call deque_rotate_left<T> q count -> done refused
+right:
+  call deque_rotate_right<T> q count -> done refused
+done:
+  return ok
+refused:
+  return err
+end
