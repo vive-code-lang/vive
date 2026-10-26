@@ -8,6 +8,24 @@
 #include <string.h>
 #include "allocation.h"
 
+/* A fixed-size memcpy can use a host word when its byte order is known. */
+#ifdef __has_builtin
+#if __has_builtin(__builtin_bswap16) && __has_builtin(__builtin_bswap32) && __has_builtin(__builtin_bswap64)
+#define VV_SWAP_WORD(bits, value) __builtin_bswap##bits(value)
+#endif
+#endif
+#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define VV_LITTLE_WORD(bits, value) (value)
+#ifdef VV_SWAP_WORD
+#define VV_BIG_WORD VV_SWAP_WORD
+#endif
+#elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+#define VV_BIG_WORD(bits, value) (value)
+#ifdef VV_SWAP_WORD
+#define VV_LITTLE_WORD VV_SWAP_WORD
+#endif
+#endif
+
 static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
 #ifdef __clang__
     return __builtin_unpredictable(test) ? yes : no;
