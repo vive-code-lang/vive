@@ -1,0 +1,66 @@
+import ../../std/dedup.vive
+
+proc dedup_owners in input:bytes result?:word ok input result err input
+  locals vec:Vector<owner> data:owner rank:word tail:word i:word n:word h:word
+  bytes.len n input
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else compact
+  bytes.load rank input i else bad
+  xor tail rank 90
+  owner.from data rank tail else bad
+  buffer.put vec data else held
+  add i i 1
+  jump fill
+compact:
+  call vector_dedup<owner> vec else bad
+  buffer.len h vec
+drain:
+  buffer.take vec data else done
+  owner.load rank data 0 else held
+  mul h h 33
+  add h h rank
+  drop data
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+held:
+  drop data
+bad:
+  drop vec
+refused:
+  return err
+end
+
+proc dedup_words in input:bytes result?:word ok input result err input
+  locals vec:Vector<word> rank:word i:word n:word h:word
+  bytes.len n input
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else compact
+  bytes.load rank input i else bad
+  buffer.put vec rank else bad
+  add i i 1
+  jump fill
+compact:
+  call vector_dedup<word> vec else bad
+  buffer.len h vec
+drain:
+  buffer.take vec rank else done
+  mul h h 33
+  add h h rank
+  drop rank
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+bad:
+  drop vec
+refused:
+  return err
+end

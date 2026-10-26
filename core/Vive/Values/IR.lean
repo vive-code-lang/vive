@@ -240,7 +240,7 @@ structure Program where
   deriving Repr, Inhabited
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
 structure CallWindow where
   position : Nat
@@ -261,6 +261,10 @@ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
 
 def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b
+
+inductive RefRelation where
+  | compare | equal
+  deriving BEq, Repr, Inhabited
 
 inductive Op where
   | set (dst : Nat) (a : Arg)
@@ -285,11 +289,13 @@ inductive Op where
   | borrowCell (dst store : Nat) (index : Arg)
   | borrowField (dst source field : Nat)
   | readRef (dst source : Nat)
-  | compareRefs (dst a b : Nat)
+  | relateRefs (relation : RefRelation) (dst a b : Nat)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
+  | insert (buf : Nat) (index : Arg) (elem : Nat)
+  | remove (buf : Nat) (index : Arg) (elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
   | releaseEmpty (store : Nat)
@@ -307,7 +313,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .borrowCell .. | .init .. | .reserve ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .insert .. | .remove .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false
 

@@ -261,6 +261,16 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+  | .insert buf index elem => do
+    let (cap, cells) ← readBuffer slots buf
+    let i := (← readArg slots index).toNat
+    let some updated := IndexedBuffer.insert cells cap i (← liveAt slots elem) | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem none, mem⟩
+  | .remove buf index elem => do
+    let (cap, cells) ← readBuffer slots buf
+    let i := (← readArg slots index).toNat
+    let some (updated, old) := IndexedBuffer.remove cells i | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem (some old), mem⟩
   | .exchange buf index elem => do
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots index).toNat
@@ -319,7 +329,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let oldTable := Value.indexed (srcCount-1) (src.set! i none)
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
-  | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "reference: key derivation was not lowered"
+  | .hash .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
 /-- A call moves its arguments out of the caller, then restores exactly those

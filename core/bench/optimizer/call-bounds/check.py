@@ -40,6 +40,20 @@ def variants():
         '  call exchange src dst poison -> setup setup\nsetup:\n  set right middle').replace('set poison 0', 'set poison left_width')
 
 
+def weave_into(src, dst, first, mid, stop):
+    left, right, out = first, mid, first
+    while left < mid or right < stop:
+        take_left = left < mid and (right >= stop or ((left - first) & MAX) <= ((right - mid) & MAX))
+        index = left if take_left else right
+        if index >= len(src) or out >= len(dst):
+            return False
+        dst[out] = src[index]
+        left += take_left
+        right += not take_left
+        out += 1
+    return True
+
+
 def expected(variant, n, first, w, u, capacity):
     src = list(range(17, n + 17))
     dst = [0] * (capacity if variant == 'short' else n)
@@ -50,17 +64,7 @@ def expected(variant, n, first, w, u, capacity):
         stop = (mid + min(u, (n - mid) & MAX)) & MAX
         if variant == 'swap':
             src, dst = dst, src
-        left, right, out = first, mid, first
-        while left < mid or right < stop:
-            take_left = left < mid and (right >= stop or ((left - first) & MAX) <= ((right - mid) & MAX))
-            index = left if take_left else right
-            if index >= len(src) or out >= len(dst):
-                ok = False
-                break
-            dst[out] = src[index]
-            left += take_left
-            right += not take_left
-            out += 1
+        ok = weave_into(src, dst, first, mid, stop)
     result = (int(ok) * 33 + mid) & MAX
     for value in dst:
         result = (result * 33 + value) & MAX

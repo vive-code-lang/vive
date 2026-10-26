@@ -1,4 +1,4 @@
-import owned_vector.vive
+import rearrange.vive
 
 # Compare live elements without opening a hole or releasing either owner.
 private proc order_at<T:key> in vec:Vector<T> a:word b:word order:word ok = err =
@@ -68,32 +68,48 @@ invalid:
   return err
 end
 
-# Keep the pivot at the last position. At each step the four ranges from
-# left to right are less, equal, unchecked and greater. Return [lo,hi) equal.
+# Keep [first,lo) less than the pivot. Until the first tie, every other
+# scanned item is greater, so it can be swapped with the current item on
+# either comparison outcome. Once a tie appears, keep [lo,hi) equal and
+# [hi,i) greater. A smaller item then rotates through the two boundaries.
 private proc order_partition<T:key> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
-  locals last:word i:word order:word
+  locals last:word i:word order:word step:word
   sub last end 1
   buffer.swap vec pivot last else invalid
   set lo first
   set i first
-  set hi last
   set order 0
-next:
-  lt i hi else finish
+distinct:
+  lt i last else no_ties
   call order_at<T> vec i last order else invalid
-  eq order 0 -> smaller other
-other:
-  eq order 2 -> larger advance
-smaller:
+  eq order 1 -> first_tie split
+split:
   buffer.swap vec lo i else invalid
+  select.eq step order 0 1 0
+  add lo lo step
+  add i i 1
+  jump distinct
+first_tie:
+  buffer.swap vec lo i else invalid
+  add hi lo 1
+  add i i 1
+scan:
+  lt i last else finish
+  call order_at<T> vec i last order else invalid
+  eq order 2 -> advance move
+move:
+  buffer.swap vec hi i else invalid
+  eq order 1 -> equal smaller
+smaller:
+  buffer.swap vec lo hi else invalid
   add lo lo 1
+equal:
+  add hi hi 1
 advance:
   add i i 1
-  jump next
-larger:
-  sub hi hi 1
-  buffer.swap vec i hi else invalid
-  jump next
+  jump scan
+no_ties:
+  set hi lo
 finish:
   buffer.swap vec hi last else invalid
   add hi hi 1
@@ -167,8 +183,8 @@ proc vector_select_nth<T:key> in vec:Vector<T> nth:word ok = err =
   buffer.len hi vec
   lt nth hi else invalid
   set lo 0
-  add budget hi hi
-  select.lt budget budget hi 18446744073709551615 budget
+  shl budget hi 3
+  select.le budget hi 2305843009213693951 budget 18446744073709551615
   set pivot 0
   set left 0
   set right 0
@@ -302,10 +318,50 @@ invalid:
   return err
 end
 
+# Recognize a single monotone run before partitioning. Equal keys may lie
+# anywhere in the run; reversing a descending run is valid for unstable sort.
+private proc order_single_run<T:key> in vec:Vector<T> end:word handled:word ok = err =
+  locals i:word prior:word order:word opposite:word first:word
+  set i 1
+  set order 1
+direction:
+  lt i end else ordered
+  sub prior i 1
+  call order_at<T> vec prior i order else invalid
+  add i i 1
+  eq order 1 -> direction known
+known:
+  sub opposite 2 order
+scan:
+  lt i end else complete
+  sub prior i 1
+  call order_at<T> vec prior i order else invalid
+  eq order opposite -> mixed next
+next:
+  add i i 1
+  jump scan
+complete:
+  eq opposite 2 -> ordered reverse
+reverse:
+  set first 0
+  call vector_reverse<T> vec first end else invalid
+ordered:
+  set handled 1
+  return ok
+mixed:
+  set handled 0
+  return ok
+invalid:
+  return err
+end
+
 proc vector_sort_unstable<T:key> in vec:Vector<T> ok = err =
-  locals first:word end:word width:word depth:word
+  locals first:word end:word width:word depth:word handled:word
   set first 0
   buffer.len end vec
+  set handled 0
+  call order_single_run<T> vec end handled else invalid
+  eq handled 0 else done
   set width end
   set depth 0
 levels:
@@ -316,6 +372,7 @@ level:
   jump levels
 sort:
   call order_sort_range<T> vec first end depth else invalid
+done:
   return ok
 invalid:
   return err

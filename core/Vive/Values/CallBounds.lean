@@ -96,7 +96,7 @@ private def clampedCalls (p : Checked) : Std.HashMap String (List Call) := Id.ru
   let mut calls := {}
   for caller in p.procs do
     if caller.code.size > 96 || caller.decl.slots.length > 32 then continue
-    unless caller.code.any (fun | .step (.select .lt ..) .. => true | _ => false) do continue
+    unless caller.code.any (fun | .step (.select .lt ..) .. | .step (.select .le ..) .. => true | _ => false) do continue
     for (instr,pc) in caller.code.toList.zipIdx do
       let .step (.call name _ args []) .. := instr | continue
       let some cut := Clamped.split? caller pc | continue

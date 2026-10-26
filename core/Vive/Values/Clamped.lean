@@ -1,91 +1,7 @@
-import Vive.Values.RangeReference
+import Vive.Values.ClampedArithmetic
 
 namespace Vive.Values.Clamped
-
-/-- Advance by at most the unsigned distance left in the interval. -/
-def advance (base width cap : UInt64) : UInt64 :=
-  let room := cap - base
-  base + (if width < room then width else room)
-
-theorem advance_bounds (h : base ≤ cap) :
-    base ≤ advance base width cap ∧ advance base width cap ≤ cap := by
-  let step := if width < cap - base then width else cap - base
-  have gap := UInt64.toNat_sub_of_le cap base h
-  have delta : step.toNat ≤ cap.toNat - base.toNat := by
-    dsimp only [step]
-    split
-    · rename_i chosen
-      have smaller := UInt64.lt_iff_toNat_lt.mp chosen
-      omega
-    · omega
-  have ordered := UInt64.le_iff_toNat_le.mp h
-  have endSmall := UInt64.toNat_lt cap
-  have fits : base.toNat + step.toNat < 2^64 := by omega
-  change base ≤ base + step ∧ base + step ≤ cap
-  simp only [UInt64.le_iff_toNat_le, UInt64.toNat_add, Nat.mod_eq_of_lt fits]
-  omega
-
-/-- Successive independent widths cannot escape the same upper bound, even at UInt64.max. -/
-theorem ordered_split (h : base ≤ cap) :
-    let middle := advance base leftWidth cap
-    let stop := advance middle rightWidth cap
-    base ≤ middle ∧ middle ≤ stop ∧ stop ≤ cap := by
-  have first := advance_bounds (width := leftWidth) h
-  have second := advance_bounds (width := rightWidth) first.2
-  exact ⟨first.1,second.1,second.2⟩
-
 open Reference
-
-private theorem read_after_set {s : Slots} {d : Nat} {v w : UInt64}
-    (read : readArg (s.set! d (some (.word v))) (.reg d) = .ok w) : w = v := by
-  by_cases inside : d < s.size
-  · simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,
-      Array.getElem?_setIfInBounds_self_of_lt inside,bind,Except.bind,pure,Except.pure] using read.symm
-  · simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,
-      bind,Except.bind] at read
-
-private theorem bin_result {s : Slots} (raw : runOp policy s m (.bin fn d a b) = .ok out)
-    (read : readArg out.slots (.reg d) = .ok v) :
-    ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ v = fn.eval x y := by
-  obtain ⟨x,l,next⟩ := bind_ok raw
-  obtain ⟨y,r,done⟩ := bind_ok next
-  cases done
-  exact ⟨x,y,l,r,read_after_set read⟩
-
-private theorem min_result {s : Slots} (raw : runOp policy s m (.select .lt d a b a b) = .ok out)
-    (read : readArg out.slots (.reg d) = .ok v) :
-    ∃ x y, readArg s a = .ok x ∧ readArg s b = .ok y ∧ v = (if x < y then x else y) := by
-  obtain ⟨x,l,next⟩ := bind_ok raw
-  obtain ⟨y,r,done⟩ := bind_ok next
-  by_cases h : x < y <;> simp [Cmp.eval,h,l,r,bind,Except.bind,pure,Except.pure] at done <;>
-    subst out <;> exact ⟨x,y,l,r,by simpa [h] using read_after_set read⟩
-
-private theorem unchanged {s : Slots} (raw : runOp policy s m op = .ok out)
-    (known : Range.writtenSlots out.ok op = some changed) (other : i ∉ changed) :
-    readArg out.slots (.reg i) = readArg s (.reg i) := by
-  simp [readArg,liveAt,Range.reference_writes raw known i other]
-
-/-- Three ordinary machine instructions construct a clamped advance. Each
-    read comes from an actual normal instruction result. A missing output
-    slot cannot supply the final word. -/
-theorem actual_advance {s : Slots} {base width cap room dst : Nat}
-    (baseRoom : base ≠ room) (widthRoom : width ≠ room) (baseDst : base ≠ dst)
-    (sub : runOp policy s m (.bin .sub room (.reg cap) (.reg base)) = .ok r)
-    (pick : runOp policy r.slots m₂ (.select .lt dst (.reg width) (.reg room)
-      (.reg width) (.reg room)) = .ok p)
-    (add : runOp policy p.slots m₃ (.bin .add dst (.reg base) (.reg dst)) = .ok t)
-    (found : readArg t.slots (.reg dst) = .ok final) :
-    ∃ b w c, readArg s (.reg base) = .ok b ∧ readArg s (.reg width) = .ok w ∧
-      readArg s (.reg cap) = .ok c ∧ final = advance b w c := by
-  obtain ⟨b,step,bRead,stepRead,finalValue⟩ := bin_result add found
-  obtain ⟨w,g,wRead,gRead,stepValue⟩ := min_result pick stepRead
-  obtain ⟨c,old,cRead,oldRead,gapValue⟩ := bin_result sub gRead
-  rw [unchanged pick (changed := [dst]) rfl (by simpa using baseDst),
-      unchanged sub (changed := [room]) rfl (by simpa using baseRoom),oldRead] at bRead
-  cases Except.ok.inj bRead
-  rw [unchanged sub (changed := [room]) rfl (by simpa using widthRoom)] at wRead
-  exact ⟨b,w,c,oldRead,wRead,cRead,by simpa [advance,Bin.eval,stepValue,gapValue] using finalValue⟩
-
 
 private def targets (dst : Nat) : Instr → Bool
   | .jump dest => dest == dst
@@ -127,6 +43,10 @@ structure Link (proc : CheckedProc) (dst : Nat) (op : Op) where
   nonentry : dst ≠ 0
   only : incoming proc dst = [pc]
 
+private def Link.rewriteOp {proc : CheckedProc} {dst : Nat} {op op' : Op}
+    (link : Link proc dst op) (same : op = op') : Link proc dst op' :=
+  ⟨link.pc,link.yes,link.no,by simpa only [same] using link.instruction,link.nonentry,link.only⟩
+
 private def isCall : Op → Bool
   | .call .. => true
   | _ => false
@@ -149,24 +69,29 @@ theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : isCall op = 
 
 
 inductive Scalar where
-  | add (dst a b : Nat)
+  | add (dst : Nat) (a b : Arg)
   | sub (dst a b : Nat)
-  | minimum (dst a b : Nat)
-  | lt (a b : Nat)
+  | minimum (test : OrderTest) (dst : Nat) (a b : Arg)
+  | comparison (test : OrderTest) (a b : Nat)
   deriving Repr
 
 def Scalar.op : Scalar → Op
-  | .add d a b => .bin .add d (.reg a) (.reg b)
+  | .add d a b => .bin .add d a b
   | .sub d a b => .bin .sub d (.reg a) (.reg b)
-  | .minimum d a b => .select .lt d (.reg a) (.reg b) (.reg a) (.reg b)
-  | .lt a b => .cmp .lt (.reg a) (.reg b)
+  | .minimum t d a b => .select t.cmp d a b a b
+  | .comparison t a b => .cmp t.cmp (.reg a) (.reg b)
 
 private def decode (op : Op) : Option { f : Scalar // f.op = op } := match op with
-  | .bin .add d (.reg a) (.reg b) => some ⟨.add d a b,rfl⟩
+  | .bin .add d a b => some ⟨.add d a b,rfl⟩
   | .bin .sub d (.reg a) (.reg b) => some ⟨.sub d a b,rfl⟩
-  | .cmp .lt (.reg a) (.reg b) => some ⟨.lt a b,rfl⟩
-  | .select .lt d (.reg a) (.reg b) (.reg yes) (.reg no) =>
-      if same : a = yes ∧ b = no then some ⟨.minimum d a b,by simp [Scalar.op,same.1,same.2]⟩ else none
+  | .cmp cmp (.reg a) (.reg b) => do
+    let ⟨test,same⟩ ← OrderTest.ofCmp? cmp
+    return ⟨.comparison test a b,by simp [Scalar.op,same]⟩
+  | .select cmp d a b yes no => do
+    let ⟨test,same⟩ ← OrderTest.ofCmp? cmp
+    if arms : a = yes ∧ b = no then
+      return ⟨.minimum test d a b,by simp [Scalar.op,same,arms.1,arms.2]⟩
+    else none
   | _ => none
 
 def link? (proc : CheckedProc) (dst : Nat) : Option ((f : Scalar) × Link proc dst f.op) := do
@@ -181,29 +106,44 @@ def link? (proc : CheckedProc) (dst : Nat) : Option ((f : Scalar) × Link proc d
     | _ => none
   else none
 
+/-- Solve for the other operand of a commutative operation without
+    prescribing which side of the source expression contains the known one. -/
+private def other? (anchor left right : Arg) :
+    Option ((a : Arg) × { swap : Bool // operands swap a anchor = (left,right) }) :=
+  if matchRight : right = anchor then some ⟨left,false,by simp [operands,matchRight]⟩
+  else if matchLeft : left = anchor then some ⟨right,true,by simp [operands,matchLeft]⟩
+  else none
+
 structure Cut (proc : CheckedProc) (atPC : Nat) where
   base : Nat
-  width : Nat
+  width : Arg
   cap : Nat
   room : Nat
   dst : Nat
-  add : Link proc atPC (.bin .add dst (.reg base) (.reg dst))
-  pick : Link proc add.pc (.select .lt dst (.reg width) (.reg room) (.reg width) (.reg room))
+  addSwap : Bool
+  test : OrderTest
+  pickSwap : Bool
+  add : Link proc atPC (sum addSwap dst (.reg base) (.reg dst))
+  pick : Link proc add.pc (minimum test pickSwap dst width (.reg room))
   sub : Link proc pick.pc (.bin .sub room (.reg cap) (.reg base))
   baseRoom : base ≠ room
-  widthRoom : width ≠ room
+  widthRoom : width ≠ .reg room
   baseDst : base ≠ dst
 
 def cut? (proc : CheckedProc) (pc : Nat) : Option (Cut proc pc) := do
-  let ⟨.add dst base step, add⟩ ← link? proc pc | none
-  let ⟨.minimum picked width room, pick⟩ ← link? proc add.pc | none
-  let ⟨.sub gap cap fromSlot, sub⟩ ← link? proc pick.pc | none
-  if slots : step = dst ∧ picked = dst ∧ gap = room ∧ fromSlot = base then
-    if separate : base ≠ room ∧ width ≠ room ∧ base ≠ dst then
-      return (by
-        obtain ⟨rfl,rfl,rfl,rfl⟩ := slots
-        exact ⟨_,_,_,_,_,add,pick,sub,separate.1,separate.2.1,separate.2.2⟩)
-    else none
+  let ⟨.add dst a b,add⟩ ← link? proc pc | none
+  let ⟨.minimum test picked x y,pick⟩ ← link? proc add.pc | none
+  let ⟨.sub room cap base,sub⟩ ← link? proc pick.pc | none
+  let ⟨other,addSwap,orderAdd⟩ ← other? (.reg dst) a b
+  let ⟨width,pickSwap,orderPick⟩ ← other? (.reg room) x y
+  if slots : picked = dst ∧ other = .reg base ∧ base ≠ room ∧ width ≠ .reg room ∧ base ≠ dst then
+    return (by
+      obtain ⟨rfl,rfl,br,wr,bd⟩ := slots
+      let sumLink := add.rewriteOp (op' := sum addSwap picked (.reg base) (.reg picked))
+        (by simp only [sum,orderAdd,Scalar.op])
+      let pickLink := pick.rewriteOp (op' := minimum test pickSwap picked width (.reg room))
+        (by simp only [minimum,orderPick,Scalar.op])
+      exact ⟨base,width,cap,room,picked,addSwap,test,pickSwap,sumLink,pickLink,sub,br,wr,bd⟩)
   else none
 
 /-- Every visit to the end of a recognized cut ran its three instructions.
@@ -212,7 +152,7 @@ theorem Cut.before (cut : Cut proc pc) (trace : Optimize.Visit (Range.RawStep pr
     ∃ s, Optimize.Visit (Range.RawStep proc policy) start cut.sub.pc s ∧
       (∀ i, i ≠ cut.dst → i ≠ cut.room → readArg t (.reg i) = readArg s (.reg i)) ∧
       ∀ final, readArg t (.reg cut.dst) = .ok final →
-        ∃ b w c, readArg s (.reg cut.base) = .ok b ∧ readArg s (.reg cut.width) = .ok w ∧
+        ∃ b w c, readArg s (.reg cut.base) = .ok b ∧ readArg s cut.width = .ok w ∧
           readArg s (.reg cut.cap) = .ok c ∧ final = advance b w c := by
   obtain ⟨sp,ma,a,vp,rawA,rfl,_⟩ := cut.add.before rfl trace
   obtain ⟨sr,mp,p,vr,rawP,rfl,_⟩ := cut.pick.before rfl vp
@@ -224,11 +164,54 @@ theorem Cut.before (cut : Cut proc pc) (trace : Optimize.Visit (Range.RawStep pr
     unchanged rawS (changed := [cut.room]) rfl (by simpa using unused)]
 
 
+private def comparison (t : OrderTest) (swapped : Bool) (base cap : Nat) : Op :=
+  let p := operands swapped (.reg base) (.reg cap)
+  .cmp t.cmp p.1 p.2
+
+structure Guard (proc : CheckedProc) (dst base cap : Nat) where
+  test : OrderTest
+  swapped : Bool
+  link : Link proc dst (comparison test swapped base cap)
+  other : (if swapped then link.yes else link.no) ≠ dst
+
+private def guard? (proc : CheckedProc) (dst base cap : Nat) : Option (Guard proc dst base cap) := do
+  let ⟨.comparison test a b,link⟩ ← link? proc dst | none
+  if forward : a = base ∧ b = cap ∧ link.no ≠ dst then
+    return (by obtain ⟨rfl,rfl,h⟩ := forward; exact ⟨test,false,link,h⟩)
+  else if reverse : a = cap ∧ b = base ∧ link.yes ≠ dst then
+    return (by obtain ⟨rfl,rfl,h⟩ := reverse; exact ⟨test,true,link,h⟩)
+  else none
+
+private theorem cmp_result (raw : runOp policy s m (.cmp cmp a b) = .ok out)
+    (left : readArg out.slots a = .ok l) (right : readArg out.slots b = .ok r) :
+    out.ok = cmp.eval l r := by
+  obtain ⟨x,rx,next⟩ := bind_ok raw
+  obtain ⟨y,ry,done⟩ := bind_ok next
+  cases done
+  simp_all
+
+private theorem Guard.ordered (g : Guard proc dst base cap)
+    (visit : Optimize.Visit (Range.RawStep proc policy) start dst s)
+    (left : readArg s (.reg base) = .ok l) (right : readArg s (.reg cap) = .ok r) : l ≤ r := by
+  obtain ⟨_,_,out,_,raw,rfl,taken⟩ := g.link.before rfl visit
+  cases swapped : g.swapped with
+  | false =>
+    have other : g.link.no ≠ dst := by simpa only [swapped,Bool.false_eq_true,↓reduceIte] using g.other
+    have yes : out.ok = true := by cases h : out.ok <;> simp_all [h]
+    rw [swapped] at raw
+    have truth := (cmp_result raw left right).symm.trans yes
+    cases h : g.test <;> simp [h,OrderTest.cmp,Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
+  | true =>
+    have other : g.link.yes ≠ dst := by simpa only [swapped,↓reduceIte] using g.other
+    have no : out.ok = false := by cases h : out.ok <;> simp_all [h]
+    rw [swapped] at raw
+    have truth := (cmp_result raw right left).symm.trans no
+    cases h : g.test <;> simp [h,OrderTest.cmp,Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at truth ⊢ <;> omega
+
 structure Split (proc : CheckedProc) (pc : Nat) where
   right : Cut proc pc
   left : Cut proc right.sub.pc
-  guard : Link proc left.sub.pc (.cmp .lt (.reg left.base) (.reg left.cap))
-  refused : guard.no ≠ left.sub.pc
+  guard : Guard proc left.sub.pc left.base left.cap
   sharedBase : right.base = left.dst
   sharedCap : right.cap = left.cap
   original : left.base ≠ right.dst ∧ left.base ≠ right.room
@@ -238,24 +221,14 @@ structure Split (proc : CheckedProc) (pc : Nat) where
 def split? (proc : CheckedProc) (pc : Nat) : Option (Split proc pc) := do
   let right ← cut? proc pc
   let left ← cut? proc right.sub.pc
-  let ⟨.lt a b,guard⟩ ← link? proc left.sub.pc | none
-  if tests : a = left.base ∧ b = left.cap then
-    if ok : guard.no ≠ left.sub.pc ∧ right.base = left.dst ∧ right.cap = left.cap ∧
-        (left.base ≠ right.dst ∧ left.base ≠ right.room) ∧ (left.cap ≠ left.dst ∧ left.cap ≠ left.room) ∧
-        (left.cap ≠ right.dst ∧ left.cap ≠ right.room) then
-      return (by
-        obtain ⟨rfl,rfl⟩ := tests
-        obtain ⟨no,base,cap,original,capLeft,capRight⟩ := ok
-        exact ⟨right,left,guard,no,base,cap,original,capLeft,capRight⟩)
-    else none
+  let guard ← guard? proc left.sub.pc left.base left.cap
+  if ok : right.base = left.dst ∧ right.cap = left.cap ∧
+      (left.base ≠ right.dst ∧ left.base ≠ right.room) ∧ (left.cap ≠ left.dst ∧ left.cap ≠ left.room) ∧
+      (left.cap ≠ right.dst ∧ left.cap ≠ right.room) then
+    return (by
+      obtain ⟨base,cap,original,capLeft,capRight⟩ := ok
+      exact ⟨right,left,guard,base,cap,original,capLeft,capRight⟩)
   else none
-
-private theorem lt_taken (raw : runOp policy s m (.cmp .lt a b) = .ok out) (ok : out.ok = true)
-    (left : readArg out.slots a = .ok l) (right : readArg out.slots b = .ok r) : l < r := by
-  obtain ⟨x,rx,next⟩ := bind_ok raw
-  obtain ⟨y,ry,done⟩ := bind_ok next
-  cases done
-  simp_all [Cmp.eval]
 
 /-- At an accepted call site all three readable boundaries are ordered, and
     their common observed upper bound still holds in the caller's frame. -/
@@ -271,15 +244,12 @@ theorem Split.bounds (p : Split proc pc) (trace : Optimize.Visit (Range.RawStep 
   rw [p.sharedCap] at cRead₂
   obtain ⟨s₀,visit₀,keep₁,calc₁⟩ := p.left.before visit₁
   obtain ⟨b₁,w₁,c₁,bRead₁,_,cRead₁,midEq⟩ := calc₁ _ bRead₂
-  obtain ⟨s,m,out,_,raw,atStart,taken⟩ := p.guard.before rfl visit₀
-  have yes : out.ok = true := by
-    cases h : out.ok <;> simp_all [p.refused]
-  have lt : b₁ < c₁ := lt_taken raw yes (atStart ▸ bRead₁) (atStart ▸ cRead₁)
+  have ordered := p.guard.ordered visit₀ bRead₁ cRead₁
   rw [keep₂ _ p.original.1 p.original.2,keep₁ _ p.left.baseDst p.left.baseRoom,bRead₁] at first
   rw [keep₂ _ (p.sharedBase ▸ p.right.baseDst) (p.sharedBase ▸ p.right.baseRoom),bRead₂] at middle
   rw [keep₂ _ p.capRight.1 p.capRight.2,cRead₂] at limit
   rw [keep₁ _ p.capLeft.1 p.capLeft.2,cRead₁] at cRead₂
-  have firstBound := advance_bounds (width := w₁) (UInt64.le_iff_toNat_le.mpr (Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp lt)))
+  have firstBound := advance_bounds (width := w₁) ordered
   have nextBound := advance_bounds (width := w₂) (midEq.symm ▸ firstBound.2)
   simpa only [← Except.ok.inj first,← Except.ok.inj middle,← Except.ok.inj limit,
     ← Except.ok.inj cRead₂,hiEq,midEq] using

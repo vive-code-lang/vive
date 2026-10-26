@@ -39,7 +39,7 @@ private def freshPrefix (entry : String) : String := Id.run do
 
 private def kindName : Keys.Kind → String
   | .seed => "seed" | .finish => "finish"
-  | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref"
+  | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
@@ -95,10 +95,10 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
           else if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
           else pure ([["set", slot dst, "1"],
             ["call", keyName .compare t, slot left, slot right, slot dst] ++ targets], none)
-        | .compareRefs dst left right =>
+        | .relateRefs relation dst left right =>
           let .ref t := (d.slots[left]!.ty).subst bindings | throw "expected a borrowed key"
           if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
-          else pure ([["set", slot dst, "1"], ["call", keyName .compareRef t, slot left, slot right, slot dst] ++ targets], none)
+          else pure ([["set", slot dst, "1"], ["call", keyName (.ofRef relation) t, slot left, slot right, slot dst] ++ targets], none)
         | _ =>
           let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
           pure (if op.mayFail then ([raw ++ targets], none)
@@ -138,21 +138,22 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
           keys ← keyTypes p keys (proc.decl.slots[key]!.ty.subst bindings)
         | .compareKeys _ key _ =>
           ordered ← keyTypes p ordered (proc.decl.slots[key]!.ty.subst bindings)
-        | .compareRefs _ key _ =>
+        | .relateRefs relation _ key _ =>
           let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
-          borrowed ← keyTypes p borrowed t
+          let closure ← keyTypes p [] t
+          borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
         | _ => pure ()
-  let types := (keys ++ ordered ++ borrowed).eraseDups
+  let types := (keys ++ ordered ++ borrowed.map Prod.snd).eraseDups
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← all.mapM (clone p all · instanceName keyName)
   let derived ← Keys.generate p.records keys ordered borrowed keyName
   let checked ← check { records := p.records, procs := procs ++ derived }
-  -- A borrowed comparison is admitted while the caller holds unsettled
-  -- resources. Its checked expansion must preserve that non-faulting effect.
+  -- Borrowed key relations can run while an unrelated resource is unsettled.
+  -- Each checked expansion must preserve that non-faulting effect.
   if !borrowed.isEmpty then
     let faulty ← checked.faultingProcs
-    for t in borrowed do
-      if faulty.contains (keyName .compareRef t) then throw "borrowed comparator can fault"
+    for (relation, t) in borrowed do
+      if faulty.contains (keyName (.ofRef relation) t) then throw "borrowed key relation can fault"
   let used ← instances checked ⟨entry, []⟩ []
   return { checked with procs := ← used.mapM (procedure checked ·.name) }
 

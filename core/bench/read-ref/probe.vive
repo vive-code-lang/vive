@@ -2,6 +2,7 @@ import storage
 
 record RefTail words:owner id:word
 record RefKey tag:word tail:RefTail
+resource RefObligation token:word
 
 private proc make_ref_key in tag:word n:word last:word id:word key?:RefKey ok tag n last id key err tag n last id
   locals data:owner tail:RefTail k:word tag_copy:word id_copy:word
@@ -24,8 +25,9 @@ end
 
 # The left key lives in a sparse slot, the right in a dense buffer. Open a
 # nested word span through the left key while the two outer loans coexist.
+# Encode the order, equality and reflexivity in decimal digits.
 proc borrowed_order in atag:word an:word alast:word aid:word btag:word bn:word blast:word bid:word result?:word ok atag an alast aid btag bn blast bid result err atag an alast aid btag bn blast bid
-  locals cells:slots<RefKey> vec:buffer<RefKey> key:RefKey a:ref<RefKey> b:ref<RefKey> tail:ref<RefTail> words:ref<owner> view:span length:word
+  locals cells:slots<RefKey> vec:buffer<RefKey> key:RefKey a:ref<RefKey> b:ref<RefKey> tail:ref<RefTail> words:ref<owner> view:span length:word equal:word self:word pending:RefObligation ticket:word
   slots.init cells 4 else refused
   buffer.init vec 2 else clean_cells
   call make_ref_key atag an alast aid key else clean
@@ -38,7 +40,16 @@ proc borrowed_order in atag:word an:word alast:word aid:word btag:word bn:word b
   ref.field words tail words
   ref.len length words
   span.open view words 0 length else broken
+  set ticket 7
+  pack pending ticket
   ref.cmp result a b
+  ref.eq equal a b
+  ref.eq self a a
+  unpack pending ticket
+  mul result result 100
+  mul equal equal 10
+  add result result equal
+  add result result self
   drop view
   drop words
   drop tail

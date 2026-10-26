@@ -47,4 +47,42 @@ theorem swap_perm {cells updated : Array α} (step : swap cells i j = some updat
   cases step
   apply Array.swap_perm
 
+/-- Insert only into allocated room at a boundary of the live prefix. -/
+def insert (cells : Array α) (cap i : Nat) (item : α) : Option (Array α) :=
+  if i ≤ cells.size ∧ cells.size < cap then
+    some ((cells.toList.take i ++ item :: cells.toList.drop i).toArray)
+  else none
+
+theorem insert_perm {cells updated : Array α} {cap i : Nat} {item : α}
+    (step : insert cells cap i item = some updated) :
+    updated.toList.Perm (item :: cells.toList) := by
+  unfold insert at step
+  split at step
+  next =>
+    cases step
+    simpa using (List.perm_middle (a := item) (l₁ := cells.toList.take i) (l₂ := cells.toList.drop i))
+  next => contradiction
+
+/-- Return the original element while preserving the order of the rest. -/
+def remove (cells : Array α) (i : Nat) : Option (Array α × α) :=
+  if h : i < cells.size then
+    some ((cells.toList.eraseIdx i).toArray, cells[i])
+  else none
+
+theorem remove_perm {cells updated : Array α} {i : Nat} {old : α}
+    (step : remove cells i = some (updated, old)) :
+    (old :: updated.toList).Perm cells.toList := by
+  unfold remove at step
+  split at step
+  next h =>
+    cases step
+    have hi : i < cells.toList.length := by simpa using h
+    have original := List.take_append_drop i cells.toList
+    rw [List.drop_eq_getElem_cons hi] at original
+    have transfer := (List.perm_middle (a := cells.toList[i]) (l₁ := cells.toList.take i)
+      (l₂ := cells.toList.drop (i + 1))).symm
+    rw [original] at transfer
+    simpa [List.eraseIdx_eq_take_drop_succ] using transfer
+  next => contradiction
+
 end Vive.Values.IndexedBuffer
