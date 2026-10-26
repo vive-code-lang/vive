@@ -19,14 +19,15 @@ def main():
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
-    parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decode and Matroska stream copy")
+    parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decoding, encoding and Matroska copy")
     parser.add_argument("--sanitize", action="store_true", help="instrument the checked program and host with ASan/UBSan")
     parser.add_argument("--transcode-test-hooks", action="store_true", help="enable native decoder lifetime and refusal probes")
     parser.add_argument("--remux-test-hooks", action="store_true", help="enable native muxer lifetime and refusal probes")
+    parser.add_argument("--encode-test-hooks", action="store_true", help="enable native encoder lifetime and refusal probes")
     args = parser.parse_args()
     if args.ffmpeg_build and args.audio_only:
         parser.error("the FFmpeg-linked video command requires video support")
-    if (args.transcode_test_hooks or args.remux_test_hooks) and not args.ffmpeg_build:
+    if (args.transcode_test_hooks or args.remux_test_hooks or args.encode_test_hooks) and not args.ffmpeg_build:
         parser.error("client test hooks require --ffmpeg-build")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -72,17 +73,22 @@ def main():
         ffmpeg = args.ffmpeg_build.resolve()
         transcode = PORT / "transcode"
         remux = PORT / "remux"
+        encode = PORT / "encode"
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
         formats += export("driver", ["remux"], remux, remux / "mux.vive")
+        formats += export("driver", ["encode_mpeg4"], encode, encode / "codec.vive")
         formats += export("hflip", ["hflip_row"])
         formats += export("qoi", ["qoi_encode_frame"])
-        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX",
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE",
                   "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
         if args.transcode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")
         if args.remux_test_hooks:
             flags.append("-DVIVE_REMUX_TESTS")
+        if args.encode_test_hooks:
+            flags.append("-DVIVE_ENCODE_TESTS")
         host += [transcode / "command.c", transcode / "host.c", remux / "command.c", remux / "host.c"]
+        host += [encode / "command.c", encode / "host.c"]
         link = client_link(ffmpeg)
         link[0] = args.cc
         pos = link.index("ffprobe_g")
