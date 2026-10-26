@@ -9,7 +9,7 @@ close:
 next:
   compact.next cur item -> keep close
 keep:
-  compact.keep cur item -> close keep
+  compact.keep cur item -> next keep
 done:
   return ok
 end

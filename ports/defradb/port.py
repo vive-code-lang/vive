@@ -85,6 +85,7 @@ def install(checkout: Path, compiler: Path) -> None:
     collection = checkout / "crates/db/src/collection"
     heads = checkout / "crates/db/src/block/builder"
     head_sets = checkout / "crates/storage/src/backends/regolith/merge"
+    autocommit = checkout / "crates/db/src/write/autocommit"
     keys = checkout / "crates/storage/src/keys/utils"
     docid = checkout / "crates/defra-core/src"
 
@@ -118,6 +119,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("head_priority/decode.vive", "head_priority", heads / "vive_head_priority_generated.rs"),
         ("head_set/operand.vive", "head_set_operand", head_sets / "vive_head_set_operand_generated.rs"),
         ("head_set/compose.vive", "head_set_compose", head_sets / "vive_head_set_compose_generated.rs"),
+        ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
@@ -133,6 +135,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("field_validation/binding.rs", collection / "vive_field_validation_binding.rs"),
         ("head_priority/binding.rs", heads / "vive_head_priority.rs"),
         ("head_set/binding.rs", head_sets / "vive_head_set_operand.rs"),
+        ("create_admission/binding.rs", autocommit / "vive_create_admission.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
@@ -140,7 +143,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set"):
+    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -172,7 +175,7 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view
             cargo("-p", "db", "--test", "read", "autocommit_suite::")
         if go_view_truncate:
             cargo("-p", "db", "--test", "vive_view_truncate")
-        cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::")
+        cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::", "identical_create::")
         cargo("-p", "db", "--test", "read", "limit_pushdown")
         cargo("-p", "db", "--test", "index", "--test", "merge", "--",
               "composite_lww_reseeds", "unique_index_twin_conflict", "unique_boundaries::")
