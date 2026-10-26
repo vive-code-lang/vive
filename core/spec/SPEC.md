@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f0c2e781b2e74c36832da5cae25713644d934a9`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -432,6 +432,8 @@ The typed-storage Range pass can separately prove word loads and owner stores wi
 
 `Range.Plan.reference_load` and `Range.Plan.reference_store` relate admitted operations to the original value interpreter along a reachable prefix, assuming the operation's readable operands and storage and, for a specialized path, the selected entry bounds. Calls may return arbitrary values into passed slots on success or refusal; the model uses the interpreter's ordered move/restore operations and preserves facts only where justified. A fault has no continuation in the caller. These theorems do not prove C rendering, compiler behavior or host-pointer validity.
 
+The outlined checked fallback may receive a live word input by value when every instruction preserves that slot. Range analysis and `WordInputs.select` share a per-exit write footprint; passed call arguments and operations with unknown effects exclude a word from selection. `WordInputs.reference_slot` preserves the selected slot's exact value and occupancy across reachable reference-machine visits, including either normal call return. Only the private checked helper uses these copies; the public entry and specialized range body retain their existing calling conventions. This does not prove native rendering or change caller-visible writes, refusal or cleanup obligations.
+
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
 `[private] table name width` followed by literal rows and `end` instead supplies 1..65,536 immutable words directly. Rows use whitespace-separated decimal or hexadecimal word literals and ordinary `#` comments; each value must fit the declared width. The declaration defines a nongeneric, in-place word procedure: `call name index else outside` replaces an in-range index with its table value, while refusal leaves the index unchanged. The index cannot be overwritten through a live read loan. Public tables can be called across imports; `private` retains ordinary module privacy. Native code emits a read-only array and a bounds check. Unlike `tabulate`, an out-of-range literal-table call refuses rather than running a fallback body. `table.lookup` is internal checked metadata, not an additional source instruction.
@@ -500,7 +502,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | scalar-0-only |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
-| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
+| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, private immutable-word fallbacks, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
 | [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |
@@ -600,4 +602,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/RangeFacts.lean](../Vive/Values/RangeFacts.lean) |
 | [core/Vive/Values/RangeBounds.lean](../Vive/Values/RangeBounds.lean) |
 | [core/Vive/Values/RangeReference.lean](../Vive/Values/RangeReference.lean) |
+| [core/Vive/Values/WordInputs.lean](../Vive/Values/WordInputs.lean) |
 <!-- sources:end -->

@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "2f0c2e781b2e74c36832da5cae25713644d934a9",
+  "core_reviewed_commit": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -217,7 +217,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained",
+      "core_status": "native analyses, private immutable-word fallbacks, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -790,6 +790,19 @@
         "VC-013"
       ],
       "note": "native conformance also links the trusted mixed-output provider and exercises both exits"
+    },
+    {
+      "id": "immutable-word-fallback",
+      "path": "core/bench/optimizer/value-ranges/interleave.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-016"
+      ],
+      "note": "Native conformance also checks caller-visible words, both call returns and partial writes with the independent interleave model."
     }
   ],
   "surface_development_profile": {

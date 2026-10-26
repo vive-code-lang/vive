@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "0eec9080b9885bd71145cc69505f71ebebbb8d06",
-  "reviewed_core_revision": "2f0c2e781b2e74c36832da5cae25713644d934a9",
+  "git_base": "76bba373fccff2d978d00d0eb4cefb8af999741c",
+  "reviewed_core_revision": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -31,7 +31,8 @@
     "core/bench/host-results/results.vive",
     "core/examples/resource/read-cursors.vive",
     "core/bench/value-syntax/propagate.vive",
-    "core/bench/foreign/writebacks.vive"
+    "core/bench/foreign/writebacks.vive",
+    "core/bench/optimizer/value-ranges/interleave.vive"
   ],
   "fixtures": [
     {
@@ -189,6 +190,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "immutable-word-fallback",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -247,6 +254,7 @@
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
+  "immutable_word_fallback": "5132 native calls and 272 interpreter calls match the partial-write model",
   "limitations": [
     "Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",

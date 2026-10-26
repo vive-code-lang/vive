@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f0c2e781b2e74c36832da5cae25713644d934a9`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -384,6 +384,8 @@ Development, size and speed profiles must agree on values, effects, ordering obl
 
 Range/index facts, no-alias claims, initialization, storage bounds and native attributes apply to the exact subject justified by their evidence. Invalidation removes stale facts. Static ownership/scope evidence may erase when unobservable; cleanup discriminators, genuine synchronization and observable protocol state cannot be erased on that basis.
 
+Core's typed-storage backend can copy proved-unchanged word inputs into a private checked fallback. Its reference-machine slot theorem does not establish native-renderer correctness or add a Surface optimization, value mode or calling convention. Surface source behavior and the current scalar connector remain unchanged.
+
 ## Deployment and implementation limits
 
 <a id="vc-017"></a>
@@ -438,7 +440,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | scalar-0-only |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, private immutable-word fallbacks, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
 | [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |

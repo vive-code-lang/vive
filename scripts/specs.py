@@ -330,6 +330,8 @@ def conformance(lake=None):
         run([sys.executable, core / 'bench/byte-views/packed-write.py'])
         run([sys.executable, core / 'bench/signed-words/check.py'])
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
+        word_inputs = run([sys.executable, core / 'bench/optimizer/value-ranges/check_interleave.py',
+                           '--compiler', binaries['nativeC']]).strip()
         foreign_client = core / 'examples/resource/read-cursors.vive'
         foreign_provider = core / 'examples/resource/cursor.vive'
         foreign_export = [binaries['nativeC'], 'export', foreign_client, 'walk_pair', 'vive_walk_pair']
@@ -364,6 +366,7 @@ def conformance(lake=None):
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
+              'immutable_word_fallback': word_inputs,
               'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
