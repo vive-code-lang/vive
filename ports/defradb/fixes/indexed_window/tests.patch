@@ -1,0 +1,264 @@
+--- a/crates/db/tests/common/counting_store.rs
++++ b/crates/db/tests/common/counting_store.rs
+@@ -34,6 +34,8 @@
+ struct Counts {
+     keys_read: AtomicUsize,
+     point_gets: AtomicUsize,
++    live_iterators: AtomicUsize,
++    seek_results: SegQueue<(Vec<u8>, bool)>,
+     point_keys: SegQueue<Vec<u8>>,
+     scan_prefixes: SegQueue<Vec<u8>>,
+     written_keys: SegQueue<Vec<u8>>,
+@@ -73,6 +75,16 @@
+     /// assembly performs per document.
+     pub(crate) fn point_gets(&self) -> usize {
+         self.counts.point_gets.load(Ordering::SeqCst)
++    }
++
++    /// Iterator wrappers still alive, including any already closed ones.
++    pub(crate) fn live_iterators(&self) -> usize {
++        self.counts.live_iterators.load(Ordering::SeqCst)
++    }
++
++    /// Exact physical seek keys and successful positioning results.
++    pub(crate) fn take_seek_results(&self) -> Vec<(Vec<u8>, bool)> {
++        std::iter::from_fn(|| self.counts.seek_results.pop()).collect()
+     }
+ 
+     /// The keys read by point since the last call, oldest first.
+@@ -162,8 +174,10 @@
+         self.counts
+             .scan_prefixes
+             .push(opts.prefix().map(<[u8]>::to_vec).unwrap_or_default());
++        let inner = self.inner.iterator(opts).await?;
++        self.counts.live_iterators.fetch_add(1, Ordering::SeqCst);
+         Ok(Box::new(CountingIterator {
+-            inner: self.inner.iterator(opts).await?,
++            inner,
+             counts: Arc::clone(&self.counts),
+         }))
+     }
+@@ -255,6 +269,12 @@
+     counts: Arc<Counts>,
+ }
+ 
++impl Drop for CountingIterator {
++    fn drop(&mut self) {
++        self.counts.live_iterators.fetch_sub(1, Ordering::SeqCst);
++    }
++}
++
+ impl Sealed for CountingIterator {}
+ 
+ #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
+@@ -273,7 +293,9 @@
+     }
+ 
+     async fn seek(&mut self, key: &[u8]) -> Result<bool> {
+-        self.inner.seek(key).await
++        let found = self.inner.seek(key).await?;
++        self.counts.seek_results.push((key.to_vec(), found));
++        Ok(found)
+     }
+ 
+     async fn reset(&mut self) -> Result<()> {
+--- a/crates/db/tests/read/main.rs
++++ b/crates/db/tests/read/main.rs
+@@ -6,6 +6,7 @@
+ mod commits_suite;
+ mod counting;
+ mod index_composite_in_order;
++mod indexed_window;
+ mod index_selectivity;
+ mod index_string_timestamp;
+ mod lensed_autocommit_stream_suite;
+--- /dev/null
++++ b/crates/db/tests/read/indexed_window.rs
+@@ -0,0 +1,167 @@
++//! SELECT pagination counts final visible rows once, after index candidates.
++
++use crate::common::counting_store::CountingStore;
++use acp::DocumentACP;
++use db::{AutoCommitMutator, LensedAutoCommitFetcher, DB};
++use document::{Document, NormalValue};
++use query::{DocMutator, QueryExecutor, QueryRequest};
++use schema::{CollectionVersion, FieldDescription, FieldKind, IndexDescription, IndexedFieldDescription};
++use serde_json::{json, Value};
++use std::collections::BTreeMap;
++use std::sync::Arc;
++use storage::field_value::encode_field_value;
++use storage::keys::IndexDataStoreKey;
++use storage::namespace::Namespace;
++use storage::RegolithStore;
++
++const ROWS: usize = 256;
++type TestDb = DB<CountingStore<RegolithStore>>;
++
++async fn seeded(protected: bool) -> (Arc<TestDb>, Vec<String>, Arc<acp::LocalDocumentACP>) {
++    let db = Arc::new(DB::new(CountingStore::new(RegolithStore::in_memory().unwrap())).unwrap());
++    let mut schema = CollectionVersion::new(
++        "Rows", "rows-window-v1", "rows-window-collection",
++        vec![
++            FieldDescription::new("1", "_docID", FieldKind::doc_id()),
++            FieldDescription::new("2", "rank", FieldKind::int()),
++            FieldDescription::new("3", "label", FieldKind::string()),
++        ],
++    );
++    schema.is_materialized = true;
++    schema.is_branchable = false;
++    schema.indexes = vec![IndexDescription {
++        name: "Rows_rank".into(), id: 1,
++        fields: vec![IndexedFieldDescription { name: "rank".into(), descending: false }],
++        unique: true, kind: None, auto_generated: false,
++    }];
++    if protected {
++        schema.policy = Some(schema::PolicyDescription::new("window-policy", "rows"));
++    }
++    db.create_collection(schema).await.unwrap();
++    let docs = (0..ROWS).map(|rank| {
++        let mut doc = Document::new();
++        doc.set("rank", NormalValue::Int(rank as i64));
++        doc.set("label", if rank % 2 == 0 { "keep" } else { "hidden" });
++        doc
++    }).collect();
++    let created = AutoCommitMutator::new(db.clone()).create_many("Rows", docs).await.unwrap();
++    let mut ids = vec![String::new(); ROWS];
++    for row in created {
++        let Some(NormalValue::Int(rank)) = row.document.get("rank") else {
++            panic!("created row lost its rank");
++        };
++        ids[*rank as usize] = row.doc_id.to_string();
++    }
++    assert!(ids.iter().all(|id| !id.is_empty()));
++    let acp = Arc::new(acp::LocalDocumentACP::new(Arc::new(acp::MemoryAcpStore::new())));
++    if protected {
++        let owner = identity::Did::new("did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK").unwrap();
++        for rank in (1..ROWS).step_by(2) {
++            acp.register_doc_object(&owner, "window-policy", "rows", &ids[rank]).await.unwrap();
++        }
++    }
++    assert_eq!(db.store().live_iterators(), 0);
++    (db, ids, acp)
++}
++
++async fn execute(runner: &impl QueryExecutor, query: String) -> Value {
++    let response = runner.execute(QueryRequest::new(query)).await;
++    assert!(response.errors.is_empty(), "{:?}", response.errors);
++    response.data.unwrap()
++}
++
++fn rows(ids: &[String], ranks: &[usize]) -> Value {
++    Value::Array(ranks.iter().map(|&rank| json!({
++        "_docID": &ids[rank], "rank": rank,
++        "label": if rank % 2 == 0 { "keep" } else { "hidden" },
++    })).collect())
++}
++
++fn cursor(ids: &[String], rank: usize) -> String {
++    cursor::Cursor {
++        doc_id: ids[rank].clone(),
++        keys: BTreeMap::from([("rank".into(), json!(rank))]),
++        direction: String::new(),
++    }.encode()
++}
++
++#[test]
++fn indexed_window_is_applied_once_after_candidates() {
++    workers::block_on(async {
++        let (db, ids, _) = seeded(false).await;
++        let runner = query::QueryRunner::with_provider(
++            LensedAutoCommitFetcher::new(db.clone()),
++            db::DbCollectionProvider::new_arc(db.clone()),
++        );
++        let cases = [
++            ("limit:0", (0..ROWS).collect::<Vec<_>>(), false),
++            ("offset:2,limit:3", vec![2, 3, 4], true),
++            ("offset:257,limit:3", vec![], false),
++            ("offset:2,limit:0", (2..ROWS).collect(), false),
++        ];
++        for (window, expected, bounded) in cases {
++            let before = db.store().keys_read();
++            let result = execute(&runner, format!(
++                "{{ page: Rows(order:{{rank:ASC}},{window}) {{ _docID rank label }} }}"
++            )).await;
++            assert_eq!(result, json!({"page": rows(&ids, &expected)}), "{window}");
++            assert_eq!(db.store().live_iterators(), 0, "{window} retained an iterator");
++            if bounded {
++                let reads = db.store().keys_read() - before;
++                assert!(reads > 0 && reads < ROWS / 2, "small indexed page read {reads} keys");
++            }
++        }
++        let result = execute(&runner,
++            r#"{ page: Rows(filter:{label:{_eq:"keep"}},order:{rank:ASC},offset:1,limit:2) { _docID rank label } }"#.into()
++        ).await;
++        assert_eq!(result, json!({"page": rows(&ids, &[2, 4])}));
++        assert_eq!(db.store().live_iterators(), 0);
++    }).unwrap();
++}
++
++#[test]
++fn visible_window_and_actual_cursor_seek_release_iterators() {
++    workers::block_on(async {
++        let (db, ids, acp) = seeded(true).await;
++        let runner = query::QueryRunner::with_provider(
++            LensedAutoCommitFetcher::new(db.clone()),
++            db::DbCollectionProvider::new_arc(db.clone()),
++        ).with_acp(acp);
++        // Odd rows are registered to another actor; even rows are public.
++        let ordinary_before = db.store().keys_read();
++        let result = execute(&runner,
++            "{ page: Rows(order:{rank:ASC},offset:1,limit:2) { _docID rank label } }".into()
++        ).await;
++        assert_eq!(result, json!({"page": rows(&ids, &[2, 4])}));
++        assert!(db.store().keys_read() - ordinary_before < ROWS / 2);
++        assert_eq!(db.store().live_iterators(), 0);
++
++        let collection = db.get_collection("Rows").unwrap().unwrap();
++        let index = &collection.schema().indexes[0];
++        let key = encode_field_value(
++            IndexDataStoreKey::index_prefix(collection.resolved_root_id(), index.id),
++            &NormalValue::Int(200), false,
++        ).unwrap();
++        let mut expected_seek = vec![Namespace::Datastore.prefix()];
++        expected_seek.extend_from_slice(&key);
++        expected_seek.push(0xff); // RangeIterator's physical reverse-seek suffix.
++        db.store().take_seek_results();
++        let before = db.store().keys_read();
++        let result = execute(&runner, format!(
++            "{{ _cursor {{ Rows(order:{{rank:ASC}},last:2,before:\"{}\") {{ _docID rank label }} _pageInfo {{ hasNext hasPrev startCursor endCursor }} }} }}",
++            cursor(&ids, 200),
++        )).await;
++        assert_eq!(result, json!({"_cursor": {
++            "Rows": rows(&ids, &[196, 198]),
++            "_pageInfo": {"hasNext": true, "hasPrev": true,
++                "startCursor": cursor(&ids, 196), "endCursor": cursor(&ids, 198)},
++        }}));
++        let seeks = db.store().take_seek_results();
++        assert!(seeks.iter().any(|(key, found)| *found && key == &expected_seek),
++                "the actual storage cursor seek was not observed: {seeks:?}");
++        let reads = db.store().keys_read() - before;
++        assert!(reads > 0 && reads < ROWS / 2, "backward page scanned {reads} keys");
++        assert_eq!(db.store().live_iterators(), 0,
++                   "an early-stopped cursor retained a real store iterator");
++    }).unwrap();
++}
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -111,6 +111,7 @@
+ sha2 = { workspace = true, features = ["asm"] }
+ 
+ [dev-dependencies]
++cursor = { path = "../cursor" }
+ defra-core = { path = "../defra-core", features = ["ambient"] }
+ # The test network runtime the P2P push tests wait on.
+ edge = { path = "../edge", features = ["testing"] }
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3831,6 +3831,7 @@
+  "cid",
+  "crdt",
+  "crypto",
++ "cursor",
+  "datastore",
+  "defra-core",
+  "document",

@@ -1,0 +1,18 @@
+--- a/crates/query/src/planner/builder/index_methods.rs
++++ b/crates/query/src/planner/builder/index_methods.rs
+@@ -28,9 +28,12 @@
+             return None;
+         }
+ 
+-        // Extract limit/offset from select for passing to index scan
+-        let limit = select.limit.as_ref().and_then(|l| l.limit);
+-        let offset = select.limit.as_ref().map(|l| l.offset).unwrap_or(0);
++        // The final LimitNode owns SELECT pagination, after filters and joins.
++        // Candidate scans must not consume that offset or interpret limit: 0.
++        // Prefix/range scans can stream until the parent stops pulling rows.
++        // Cursor expansion applies its own safe seek/lookahead bounds later.
++        let limit = None;
++        let offset = 0;
+ 
+         // Try filter-based index selection.
+         // Relation fields in the filter (e.g., `owner: {name: {_eq: "X"}}`) are
