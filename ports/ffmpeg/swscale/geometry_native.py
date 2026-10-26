@@ -14,9 +14,9 @@ sys.path.insert(0,str(HERE.parent/'upstream'))
 from avclient import client_link
 
 
-def build_caller(cc,build,work,sanitize,control=None):
+def build_caller(cc,build,work,sanitize,control=None,candidate=HERE):
     units=[]
-    exports=[(HERE/'resize.vive','sws_resize','vive_sws_resize'),(HERE/'image.vive','sws_row_bytes','vive_sws_row_bytes')]
+    exports=[(candidate/'resize.vive','sws_resize','vive_sws_resize'),(candidate/'image.vive','sws_row_bytes','vive_sws_row_bytes')]
     if control:exports.append((control/'resize.vive','sws_resize','vive_sws_original'))
     for source,name,symbol in exports:
         unit=work/(symbol+'.c'); units.append(unit)
