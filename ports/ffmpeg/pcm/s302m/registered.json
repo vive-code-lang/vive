@@ -1,0 +1,175 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "architecture": "arm64",
+  "system": "Darwin",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "registered": [
+    {
+      "channels": 2,
+      "bits": 16,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 2,
+      "bits": 20,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 2,
+      "bits": 24,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 4,
+      "bits": 16,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 4,
+      "bits": 20,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 4,
+      "bits": 24,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 6,
+      "bits": 16,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 6,
+      "bits": 20,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 6,
+      "bits": 24,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 8,
+      "bits": 16,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 8,
+      "bits": 20,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    },
+    {
+      "channels": 8,
+      "bits": 24,
+      "records": 5,
+      "frames": 391,
+      "phase": 7
+    }
+  ],
+  "burst_policy": {
+    "cases": 288,
+    "recognized": 96,
+    "drop": 24,
+    "patchwelcome": 24
+  },
+  "edges": {
+    "malformed_records": 60,
+    "unsupported_encoder_rates": 3,
+    "encode_phase_after_refusal": [
+      [
+        "0",
+        "190"
+      ],
+      [
+        "190",
+        "3"
+      ]
+    ],
+    "invalid_encoder_opens": 10,
+    "selected_depth": {
+      "-1": 20,
+      "0": 24,
+      "1": 20,
+      "17": 20,
+      "19": 20,
+      "20": 20,
+      "21": 24,
+      "23": 24,
+      "24": 24,
+      "25": 24,
+      "31": 24
+    },
+    "short_target_refusals": 2,
+    "short_frame_refusals": 2,
+    "maximum_payload_boundary": [
+      13107,
+      13108
+    ]
+  },
+  "direct": {
+    "native_endian_transfers": 48,
+    "refused_preflights": 168,
+    "headers": 24
+  },
+  "mpegts": {
+    "raw_bytes": 32768,
+    "transport_bytes": 42676,
+    "packets": [
+      {
+        "pts": 126000,
+        "dts": 126000,
+        "size": "20484",
+        "side_data_list": [
+          {}
+        ]
+      },
+      {
+        "pts": 133680,
+        "dts": 133680,
+        "size": "20484",
+        "side_data_list": [
+          {}
+        ]
+      }
+    ]
+  },
+  "object_imports": {
+    "s302m": [
+      "vive_aes3_header",
+      "vive_aes3_unpack"
+    ],
+    "s302menc": [
+      "vive_aes3_format",
+      "vive_aes3_pack",
+      "vive_aes3_packet_size"
+    ]
+  },
+  "source_change": {
+    "encoded_payload_bytes": 1620,
+    "decoded_sample_lanes": 540
+  }
+}

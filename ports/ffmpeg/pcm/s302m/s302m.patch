@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -251,4 +251,5 @@
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
++  --enable-libvive-s302m     use checked Vive for SMPTE 302M encoders and decoders [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+@@ -2011,4 +2012,5 @@
+     gmp
+     libaribb24
++    libvive_s302m
+     liblensfun
+     libopencore_amrnb
+@@ -7277,4 +7279,6 @@
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_s302m && { require libvive_s302m aes3_exports.h vive_aes3_pack -lvive_s302m;
++                           avcodec_extralibs="$avcodec_extralibs libvive_s302m_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+--- a/libavcodec/s302m.c
++++ b/libavcodec/s302m.c
+@@ -37,4 +37,8 @@
+ } S302Context;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_S302M
++#include "aes3_decode.h"
++#else
+ static int s302m_parse_frame_header(AVCodecContext *avctx, const uint8_t *buf,
+                                     int buf_size)
+@@ -210,4 +214,6 @@
+ }
+ 
++#endif
++
+ #define FLAGS AV_OPT_FLAG_AUDIO_PARAM|AV_OPT_FLAG_DECODING_PARAM
+ static const AVOption s302m_options[] = {
+--- a/libavcodec/s302menc.c
++++ b/libavcodec/s302menc.c
+@@ -35,4 +35,8 @@
+ } S302MEncContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_S302M
++#include "aes3_encode.h"
++#else
+ static av_cold int s302m_encode_init(AVCodecContext *avctx)
+ {
+@@ -171,4 +175,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_s302m_encoder = {
+     .p.name                = "s302m",

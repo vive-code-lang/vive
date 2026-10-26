@@ -86,9 +86,18 @@ def run(a):
             callers[unit] = sorted(s for s in (l.split()[-1].lstrip("_") for l in lines.splitlines() if l.strip())
                                    if s.startswith("vive_"))
         assert len(callers["pcm"]) == 34
-        assert all(len(v) == 1 for k, v in callers.items() if k != "pcm")
+        expected_disc = {"pcm-dvd": ["dvd_decode"], "pcm-dvdenc": ["dvd_encode"],
+                         "pcm-bluray": ["bluray_decode"], "pcm-blurayenc": ["bluray_encode"]}
+        framing = re.search(r"^#define CONFIG_LIBVIVE_DISC_FRAMING 1$", (binary / "config.h").read_text(), re.M) is not None
+        if framing:
+            expected_disc["pcm-dvd"] += ["dvd_header", "dvd_receive", "dvd_preserve"]
+            expected_disc["pcm-dvdenc"] += ["dvd_config", "dvd_send"]
+            expected_disc["pcm-bluray"] += ["bd_header"]
+            expected_disc["pcm-blurayenc"] += ["bd_config", "bd_send"]
+        for unit, entries in expected_disc.items():
+            assert callers[unit] == sorted("vive_" + name for name in entries), (unit, callers[unit], entries)
         result = dict(ffmpeg_revision=REVISION, compiler_revision=a.revision, system=platform.system(),
-                      architecture=platform.machine(), registry=names, checked_imports=callers, linear=ordinary,
+                      architecture=platform.machine(), disc_framing=framing, registry=names, checked_imports=callers, linear=ordinary,
                       earlier_g711_s24be=prior, special=unusual, disc=counts, short_dvd_packet=mini[1][0].hex())
         a.out.write_text(json.dumps(result, indent=2) + "\n")
     print(f"One FFmpeg ran {len(names['encoders'])} PCM encoders and {len(names['decoders'])} PCM decoders.")
