@@ -33,6 +33,8 @@ def build(source_root, media_build, vive_build, source, output, hooks, sanitize)
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
     hosts = [port / file for file in ("main.c", "flac_output.c", "wav_stream.c", "png_file.c",
                                       "image.c", "video_stream.c", "transcode/command.c", "transcode/host.c")]
+    if (port / "media_io.c").is_file():
+        hosts.append(port / "media_io.c")
     objects = [vive_build / f"{stem}.o" for stem in CONTROL_OBJECTS]
     if not (vive_build / "transcode.o").is_file():
         raise ValueError("supply a fresh matching FFmpeg-linked Vive build")

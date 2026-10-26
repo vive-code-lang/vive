@@ -90,6 +90,7 @@ def main():
             flags.append("-DVIVE_ENCODE_TESTS")
         host += [transcode / "command.c", transcode / "host.c", remux / "command.c", remux / "host.c"]
         host += [encode / "command.c", encode / "host.c"]
+        host.append(PORT / "media_io.c")
         link = client_link(ffmpeg)
         link[0] = args.cc
         pos = link.index("ffprobe_g")

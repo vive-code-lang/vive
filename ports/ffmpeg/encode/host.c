@@ -178,7 +178,7 @@ bool ve_output_new(uint64_t *out)
    when stdout points to a regular file, just as in the stock command. */
 static int open_output_io(AVFormatContext *o)
 {
-    int fd = vive_open_media_output(command.input,command.output,command.overwrite);
+    int fd = vive_open_media_output(command.input,command.output,command.overwrite,NULL);
     if (fd < 0) return AVERROR(errno);
 
     bool pipe = vive_media_stdout(command.output);

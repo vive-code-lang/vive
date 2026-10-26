@@ -23,4 +23,6 @@ Stock FFmpeg can scale later pictures to the initial dimensions. This native-pix
 
 The ordinary and sanitizer runs retained stock and Vive packet streams. The timed comparison decoded all 386 images independently and includes the raw process times. [QOI packet and failure checks](../results/transcode/qoi/) · [Whole-command measurements](../results/transcode/qoi/bench.md) · [Paired FFmpeg release](../results/combined/reverse/)
 
+Numbered image input uses the range selected by FFmpeg’s `image2` demuxer. A pattern such as `frame-%02d.png` can feed a QOI pipe or a named output. Even at a one-frame limit, the command refuses to overwrite any existing image in that range through its name, a hard link, a symlink or redirected stdout. It preserves a missing image when output creation would fill a gap inside the range. [File and sequence regression cases](../io_alias_check.py)
+
 The registered QTRLE and MPEG-4 fixtures exhausted the decoder’s input queue 22 times, including retries of the same packet. The MPEG-4 input had seven B-frames and produced its last picture after flush. The checked loop passed the stock byte comparisons, malformed input and physical sink cases, typed custody rejections, and injected host errors. [Functional and sanitizer results](../results/transcode/) · [Matched C control and timing](../authoring/transcode/)
