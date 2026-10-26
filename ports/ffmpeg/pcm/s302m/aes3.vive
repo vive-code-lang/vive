@@ -1,4 +1,5 @@
 import storage
+import ../../../../core/std/bit_reverse.vive
 
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
 private proc aes_shape in channels:word bits:word pairs?:word stride?:word lane?:word align?:word ok = pairs stride lane align err =
@@ -109,26 +110,6 @@ bad:
   return err
 end
 
-private proc reverse_byte in value:word ok = err =
-  tabulate u8 256
-  locals left:word right:word
-  and left value 0x55
-  shl left left 1
-  shr right value 1
-  and right right 0x55
-  xor value left right
-  and left value 0x33
-  shl left left 2
-  shr right value 2
-  and right right 0x33
-  xor value left right
-  and left value 0x0f
-  shl left left 4
-  shr right value 4
-  xor value left right
-  return ok
-end
-
 private proc get_native in src:bytes pos:word lane:word align:word big:word sample?:word ok = sample err =
   eq lane 2 -> short long
 short:
@@ -184,7 +165,7 @@ private proc put_pair in dst:mutbytes pos:word stride:word value:word ok = err =
   set count stride
 next:
   and byte value 255
-  call reverse_byte byte else bad
+  call bits_reverse8 byte else bad
   bytes.store dst pos byte else bad
   add pos pos 1
   shr value value 8
@@ -204,7 +185,7 @@ private proc get_pair in src:bytes pos:word stride:word value?:word ok = value e
   set shift 0
 next:
   bytes.load byte src pos else bad
-  call reverse_byte byte else bad
+  call bits_reverse8 byte else bad
   shl byte byte shift
   xor packed packed byte
   add pos pos 1

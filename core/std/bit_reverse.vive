@@ -1,0 +1,28 @@
+import storage
+
+# Reverse the low 16 bits of a word.
+proc bits_reverse16 in value:word ok = err =
+  locals reversed:word bit:word count:word
+  set reversed 0
+  set count 16
+loop:
+  and bit value 1
+  shl reversed reversed 1
+  xor reversed reversed bit
+  shr value value 1
+  sub count count 1
+  eq count 0 -> done loop
+done:
+  set value reversed
+  return ok
+end
+
+# The high octet of the reversed halfword is the reversed low octet.
+proc bits_reverse8 in value:word ok = err =
+  tabulate u8 256
+  call bits_reverse16 value else refused
+  shr value value 8
+  return ok
+refused:
+  return err
+end

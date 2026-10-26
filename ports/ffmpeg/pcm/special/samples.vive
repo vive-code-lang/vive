@@ -1,25 +1,10 @@
 import storage
+import ../../../../core/std/bit_reverse.vive
 import ../../../../core/std/byte_layouts.vive
 
 # D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
-private proc reverse16 in sample:word ok = err =
-  locals reversed:word bit:word count:word
-  set reversed 0
-  set count 16
-loop:
-  and bit sample 1
-  shl reversed reversed 1
-  xor reversed reversed bit
-  shr sample sample 1
-  sub count count 1
-  eq count 0 -> done loop
-done:
-  set sample reversed
-  return ok
-end
-
 private proc daud_encode in sample:word ok = err =
-  call reverse16 sample else refused
+  call bits_reverse16 sample else refused
   shl sample sample 4
   return ok
 refused:
@@ -28,7 +13,7 @@ end
 
 private proc daud_decode in sample:word ok = err =
   shr sample sample 4
-  call reverse16 sample else refused
+  call bits_reverse16 sample else refused
   return ok
 refused:
   return err

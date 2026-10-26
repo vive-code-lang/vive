@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from pcm.s302m import build
 from avclient import client_link
+from pipe_test import drain_while_feeding
 from reference import REVISION
 
 LAYOUTS = {2: 3, 4: 6, 6: 9, 8: 11}
@@ -32,11 +33,14 @@ def client(ff, output, archive=None):
 
 def run(exe, direction, records, layout=3, bits=16, rate=48000, mode=3, **extra):
     io = b"".join(struct.pack(">I", len(record)) + record for record in records)
-    r = subprocess.run([exe, direction, "s302m", str(layout), str(rate), str(bits)],
-                       input=io, env=dict(os.environ, AES3_BITS=str(bits), AES3_NON_PCM=str(mode), VIVE_AES3_TRACE="1", **extra),
-                       capture_output=True, check=True, timeout=15)
-    rows = r.stderr.decode().splitlines()
-    return r.stdout, [x.split() for x in rows if not x.startswith("VIVE_AES3")], [x.split() for x in rows if x.startswith("VIVE_AES3")]
+    args = [exe, direction, "s302m", str(layout), str(rate), str(bits)]
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+                          env=dict(os.environ, AES3_BITS=str(bits), AES3_NON_PCM=str(mode), VIVE_AES3_TRACE="1", **extra)) as child:
+        data, err = drain_while_feeding(child, io, timeout=15)
+        if child.returncode:
+            raise subprocess.CalledProcessError(child.returncode, args, data, err)
+    rows = err.decode().splitlines()
+    return data, [x.split() for x in rows if not x.startswith("VIVE_AES3")], [x.split() for x in rows if x.startswith("VIVE_AES3")]
 
 
 def equal(clients, direction, records, **options):
@@ -218,9 +222,14 @@ def spans(base, tmp):
 
 
 def changed(base, core, tmp, stock):
-    source = tmp / "with-bit.vive"
-    original = (HERE / "aes3.vive").read_text()
-    source.write_text(original.replace("  xor value left right\n  return ok\nend", "  xor value left right\n  xor value value 1\n  return ok\nend"))
+    source = tmp / "ports/ffmpeg/pcm/s302m/aes3.vive"
+    source.parent.mkdir(parents=True)
+    source.write_bytes((HERE / "aes3.vive").read_bytes())
+    # Change only the shared byte reversal and relink the same production AVCodec object.
+    module = Path("core/std/bit_reverse.vive")
+    (tmp / module).parent.mkdir(parents=True)
+    original = (build.CORE.parent / module).read_text()
+    (tmp / module).write_text(original.replace("  shr value value 8", "  shr value value 8\n  xor value value 1"))
     link = tmp / "changed-link"
     build.library(link, core / ".lake/build/bin/nativeC", os.environ.get("CC", "cc"), core / "runtime", source)
     mark = client(base / "vive", tmp / "changed-api", link / "libvive_s302m.a")
