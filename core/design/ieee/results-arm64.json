@@ -1,0 +1,23 @@
+{
+  "rows": 29944,
+  "host": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+  "cpu": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "environment": "aarch64 FPCR=0, FE_TONEAREST",
+  "refused": {
+    "upward": "native floating-point environment refused",
+    "flush": "aarch64 FPCR=0x1000000, FE_TONEAREST\nnative floating-point environment refused"
+  },
+  "quiet_nan_differences_from_softfloat": {
+    "32/div": 16,
+    "32/mul": 16,
+    "32/fma": 54,
+    "32/sub": 10,
+    "32/add": 10,
+    "64/div": 16,
+    "64/mul": 16,
+    "64/fma": 54,
+    "64/sub": 10,
+    "64/add": 10
+  }
+}
