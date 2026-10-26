@@ -1,4 +1,4 @@
-import storage
+import default_huffman.vive
 
 # The quantization table and entropy coefficients both use T.81's diagonal
 # scan. The inverse transform needs row-major frequency coordinates.
@@ -61,13 +61,13 @@ proc jpeg_huff in src:bytes table:word pos:word byte:word left:word symbol:word 
   set code 0
   set first 0
   set bit 0
-  add symbols table 16
+  set count 0
+  set symbols 16
 level:
   call jpeg_bit src pos byte left bit ?
   shl code code 1
   add code code bit
-  add at table length
-  bytes.load count src at ?
+  call jpeg_table_byte src table length count ?
   sub delta code first
   lt delta count -> found longer
 longer:
@@ -79,7 +79,7 @@ longer:
   jump level
 found:
   add at symbols delta
-  bytes.load symbol src at ?
+  call jpeg_table_byte src table at symbol ?
   return ok
 end
 
@@ -127,8 +127,8 @@ store:
   return ok
 end
 
-proc jpeg_block in src:bytes quant:word dc:word ac:word predictor:word pos:word byte:word left:word block:owner nonzero:word ok = err =
-  locals k:word zero:word symbol:word value:word bound:word run:word width:word
+proc jpeg_block in src:bytes precision:word quant:word dc:word ac:word predictor:word pos:word byte:word left:word block:owner nonzero:word ok = err =
+  locals k:word zero:word symbol:word value:word bound:word run:word width:word limit:word magnitude:word
   set zero 0
   set k 0
 clear:
@@ -139,11 +139,14 @@ dc_symbol:
   set symbol 0
   set value 0
   call jpeg_huff src dc pos byte left symbol ?
-  le symbol 11 ?
+  add limit precision 3
+  le symbol limit ?
   call jpeg_extend src symbol pos byte left value ?
   add predictor predictor value
-  add bound predictor 2048
-  le bound 4095 ?
+  shl magnitude 1 limit
+  add bound predictor magnitude
+  shl magnitude magnitude 1
+  lt bound magnitude ?
   set k 0
   set value predictor
   call jpeg_coefficient src quant k value block ?
@@ -162,7 +165,8 @@ coefficient:
   shr run symbol 4
   and width symbol 15
   lt 0 width ?
-  le width 10 ?
+  add limit precision 2
+  le width limit ?
   add k k run
   lt k 64 ?
   call jpeg_extend src width pos byte left value ?

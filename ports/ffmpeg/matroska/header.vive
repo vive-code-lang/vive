@@ -1,4 +1,4 @@
-import ebml.vive
+import codecs.vive
 
 private proc mkv_document in src:bytes start:word end:word ok = err =
   locals id:word a:word b:word word:word fallback:word
@@ -154,11 +154,11 @@ right:
   return ok
 end
 
-# Enumerate physical TrackEntries. kind 1 is MPEG-4 ASP, kind 2 PCM S16LE.
-# The two parameters hold width/height or sampling frequency/channels.
-proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing err =
+# Physical TrackType is 1 for video and 2 for audio. Report both original
+# CodecPrivate and the initialization span passed to the decoder.
+proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word codecId?:word bitDepth?:word initAt?:word initLen?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen err =
   locals n:word tag:word a:word b:word open:word id:word zero:word num:word type:word x:word y:word value:word
-  locals width:word height:word private:word length:word ns:word subA:word subB:word last:word allowed:word
+  locals width:word height:word private:word length:word ns:word subA:word subB:word allowed:word codec:word bits:word init:word initSize:word
   bytes.len n src
   le cursor limit ?
   le limit n ?
@@ -179,6 +179,10 @@ proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?
   set private 0
   set length 0
   set allowed 0
+  set codec 0
+  set bits 0
+  set init 0
+  set initSize 0
 scan:
   eq cursor limit -> finish read
 read:
@@ -216,15 +220,15 @@ entry:
   set private x
   set id 0x86
   call ebml_find src a b id x y ?
-  sub value y x
+  call mkv_codec src x y type codec ?
+  set init private
+  set initSize length
   eq type 1 -> video audio
 video:
-  eq value 15 ?
-  bytes.read value src x u64be ?
-  eq value 0x565f4d504547342f ?
-  sub last y 8
-  bytes.read value src last u64be ?
-  eq value 0x2f49534f2f415350 ?
+  eq codec 3 -> avc video_fields
+avc:
+  call mkv_avc_private src private length ?
+video_fields:
   set id 0xe0
   call ebml_find src a b id subA subB ?
   set id 0xb0
@@ -235,31 +239,36 @@ video:
   lt 0 height ?
   jump finish
 audio:
-  eq type 2 ?
-  eq value 13 ?
-  bytes.read value src x u64be ?
-  eq value 0x415f50434d2f494e ?
-  sub last y 8
-  bytes.read value src last u64be ?
-  eq value 0x2f494e542f4c4954 ?
   set id 0xe1
   call ebml_find src a b id subA subB ?
   set id 0x6264
-  call ebml_field src subA subB id zero height ?
-  eq height 16 ?
+  call ebml_field src subA subB id zero bits ?
+  eq codec 2 -> pcm_depth audio_fields
+pcm_depth:
+  eq bits 16 ?
+audio_fields:
   set id 0x9f
   set value 1
   call ebml_field src subA subB id value height ?
   lt 0 height ?
-  le height 2 ?
+  le height 8 ?
   set id 0xb5
   call ebml_find src subA subB id x y ?
   eq x 0 -> default_rate present_rate
 default_rate:
   set width 8000
-  jump finish
+  jump audio_private
 present_rate:
   call mkv_rate src x y width ?
+audio_private:
+  eq codec 2 -> pcm_channels flac
+pcm_channels:
+  le height 2 ?
+  jump finish
+flac:
+  call mkv_flac_private src private length width height bits ?
+  add init private 8
+  set initSize 34
 finish:
   set next cursor
   set number num
@@ -270,6 +279,10 @@ finish:
   set privateLen length
   set defaultNs ns
   set allowLacing allowed
+  set codecId codec
+  set bitDepth bits
+  set initAt init
+  set initLen initSize
   return ok
 end
 
@@ -303,7 +316,7 @@ done:
 end
 
 proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = video audio err =
-  locals cur:word nx:word num:word kind:word first:word second:word private:word size:word ns:word allowed:word
+  locals cur:word nx:word num:word kind:word first:word second:word private:word size:word ns:word allowed:word codec:word bits:word init:word initSize:word
   locals v:word a:word known:word count:word old:word
   set cur start
   set v 0
@@ -312,7 +325,7 @@ proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = vi
   set known 0
 next:
   set old cur
-  call mkv_track src cur end nx num kind first second private size ns allowed ?
+  call mkv_track src cur end nx num kind first second private size ns allowed codec bits init initSize ?
   eq num 0 -> finish entry
 entry:
   lt count 64 ?
@@ -340,6 +353,10 @@ advance:
   drop size
   drop ns
   drop allowed
+  drop codec
+  drop bits
+  drop init
+  drop initSize
   jump next
 finish:
   lt 0 count ?

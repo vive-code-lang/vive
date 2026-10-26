@@ -1,4 +1,5 @@
 import ebml.vive
+import ../avutil/time/time.vive
 
 # Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
 # the first is a biased signed difference from the previous frame's length.
@@ -112,7 +113,7 @@ end
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
 proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word table:mutbytes out?:word ok = out err =
-  locals align:word count:word data:word total:word cap:word needed:word left:word q:word r:word max:word
+  locals align:word count:word data:word total:word cap:word needed:word left:word rnd:word step:word max:word
   locals index:word last:word read:word at:word size:word pos:word residue:word before:word after:word stamp:word dt:word
   lt 0 scale ?
   le channels 2 ?
@@ -152,7 +153,7 @@ bound_time:
   sub left 0x7fffffffffffffff total
   le time left ?
 prepare:
-  divmod q r total count ?
+  set rnd 0
   set at data
   set read start
   add read read 1
@@ -177,12 +178,9 @@ fixed:
 variable:
   call mkv_piece src mode index data read size ?
 emit:
-  # floor(total*(index+1)/count) without overflowing the full-width product.
-  add after index 1
-  mul left r after
-  divmod left residue left count ?
-  mul after after q
-  add after after left
+  # Floor the cumulative duration in source ticks, even when its product is wide.
+  add step index 1
+  call av_rescale_rnd total step count rnd after ?
   sub dt after before
   eq time 0x8000000000000000 -> no_time known
 known:
@@ -190,7 +188,7 @@ known:
 later:
   # When the first duration is zero the demuxer loses the timestamp for
   # subsequent laces; it cannot infer a new clock from their payload sizes.
-  eq q 0 -> no_time dated
+  lt total count -> no_time dated
 dated:
   add stamp time before
   jump publish
@@ -207,6 +205,7 @@ publish:
   add pos pos 8
   add at at size
   set before after
+  drop after
   add index index 1
   jump next
 done:

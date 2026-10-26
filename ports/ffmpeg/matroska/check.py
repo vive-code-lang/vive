@@ -40,8 +40,8 @@ def compare(app, ffmpeg, path, decode=True):
     same("track count", len(numbers), len(ref["streams"]))
     video, audio = out["selected"][0]
     for row, stream in zip(out["track"], ref["streams"]):
-        _, _, kind, a, b, extra, size, _, _ = row
-        same("codec", ("mpeg4", "pcm_s16le")[kind-1], stream["codec_name"])
+        _, _, kind, a, b, raw_at, raw_size, _, _, codec, bits, extra, size = row
+        same("codec", ("mpeg4","pcm_s16le","h264","flac")[codec-1],stream["codec_name"])
         same("time base", Fraction(scale, 1000000000), Fraction(stream["time_base"]))
         fields = ("width", "height") if kind == 1 else ("sample_rate", "channels")
         same("track parameters", [a,b], [int(stream[k]) for k in fields])
@@ -167,7 +167,7 @@ def bad_cases(tr, vb, ab):
         "negative_duration": (document(tr,cluster(sb),info_end=element(0x4489,struct.pack(">f",-1.0))),"header"),
         "missing_tracks": (document(b"",cluster(sb)),"header"),
         "duplicate_track_number": (document(tracks(v=2,a=2),cluster(sb)),"selection"),
-        "wrong_video_codec": (document(tracks(codec=b"V_MPEG4/ISO/AVC"),cluster(sb)),"selection"),
+        "missing_avc_config": (document(tracks(codec=b"V_MPEG4/ISO/AVC"),cluster(sb)),"selection"),
         "fractional_sample_rate": (document(tracks(rate=48000.5),cluster(sb)),"selection"),
         "content_encoding": (document(tracks(audio_end=element(0x6d80,b"")),cluster(sb)),"selection"),
 

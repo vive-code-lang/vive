@@ -63,46 +63,70 @@ failed:
   return err
 end
 
-# Count at most maximum zeros and consume the following one. Stop at the
-# first byte proving the prefix is too long, and commit pos only on success.
-proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
-  locals cur:word at:word octet:word used:word width:word mask:word room:word bit:word last:word
+# Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
+# the terminating one; ready=0 commits all available zeros and permits another
+# call after more bytes arrive. Exceeding maximum leaves both inputs intact.
+proc bits_unary_continue in src:bytes pos:word maximum:word zeros:word ready?:word ok src pos maximum zeros ready err src pos maximum zeros
+  locals cur:word count:word n:word at:word used:word span:word mask:word octet:word bit:word room:word
+  le zeros maximum else failed
   set cur pos
-  sub room 0xffffffffffffffff pos
-  le maximum room -> bounded saturated
-bounded:
-  add last pos maximum
-  jump next
-saturated:
-  set last 0xffffffffffffffff
+  set count zeros
+  bytes.len n src
 next:
   shr at cur 3
+  lt at n -> byte short
+byte:
   bytes.load octet src at else failed
   and used cur 7
-  sub width 8 used
-  shl mask 1 width
-  sub mask mask 1
+  shr mask 255 used
   and octet octet mask
-  eq octet 0 -> skip search
-skip:
-  sub room last cur
-  le width room else failed
-  add cur cur width
+  eq octet 0 -> zero_byte search
+zero_byte:
+  sub span 8 used
+  sub room maximum count
+  le span room else failed
+  sub room 0xffffffffffffffff cur
+  le span room else failed
+  add count count span
+  add cur cur span
   jump next
 search:
   shr mask 128 used
 bit_test:
   and bit octet mask
-  eq bit 0 -> lower done
-lower:
-  lt cur last else failed
+  eq bit 0 -> zero found
+zero:
+  lt count maximum else failed
+  lt cur 0xffffffffffffffff else failed
+  add count count 1
   add cur cur 1
   shr mask mask 1
   jump bit_test
-done:
+found:
   lt cur 0xffffffffffffffff else failed
-  sub value cur pos
   add pos cur 1
+  set zeros count
+  set ready 1
+  return ok
+short:
+  set pos cur
+  set zeros count
+  set ready 0
+  return ok
+failed:
+  return err
+end
+
+# The complete-input reader leaves its cursor intact when the prefix is
+# unterminated or longer than maximum.
+proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
+  locals cur:word zeros:word ready:word
+  set cur pos
+  set zeros 0
+  call bits_unary_continue src cur maximum zeros ready else failed
+  eq ready 1 else failed
+  set pos cur
+  set value zeros
   return ok
 failed:
   return err

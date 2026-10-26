@@ -9,7 +9,7 @@
 
 struct Args {
     const char *source, *dest;
-    bool audio, overwrite;
+    bool audio, data, overwrite;
     unsigned filter;
 };
 
@@ -44,10 +44,12 @@ static bool arguments(int argc, char **argv, struct Args *out)
     }
     if (!input_format || strcmp(input_format,"matroska") || !out->source ||
         !out->dest || !output_format || !map || !codec) return false;
-    if (!strcmp(map,"0:a:0") && !strcmp(output_format,"s16le") && strcmp(codec,"-c:v"))
+    out->data = !strcmp(output_format,"data");
+    if (!strcmp(map,"0:a:0") && strcmp(codec,"-c:v") && (out->data || !strcmp(output_format,"s16le")))
         out->audio = true;
-    else if (strcmp(map,"0:v:0") || strcmp(output_format,"m4v") || !strcmp(codec,"-c:a")) return false;
-    return !out->audio || !out->filter;
+    else if (strcmp(map,"0:v:0") || !strcmp(codec,"-c:a") || (!out->data && strcmp(output_format,"m4v")))
+        return false;
+    return !out->filter || (!out->audio && !out->data);
 }
 
 bool vive_matroska_copy_requested(int argc, char **argv)
@@ -59,8 +61,8 @@ bool vive_matroska_copy_requested(int argc, char **argv)
 struct Output {
     const uint8_t *src;
     FILE *staged;
-    bool audio;
-    uint64_t track, private_at, private_len, started;
+    bool audio, data;
+    uint64_t track, codec, private_at, private_len, started;
     size_t bytes;
     unsigned filter;
 };
@@ -73,10 +75,12 @@ static bool select_output(void *ctx, const uint64_t h[7], const uint64_t selecte
     return o->track != 0;
 }
 
-static bool private_data(void *ctx, const uint64_t t[9])
+static bool select_codec(void *ctx, const uint64_t t[13])
 {
     struct Output *o = ctx;
-    if (!o->audio && t[1] == o->track) { o->private_at=t[5]; o->private_len=t[6]; }
+    if (t[1] != o->track) return true;
+    o->codec=t[9]; o->private_at=t[5]; o->private_len=t[6];
+    if (!o->data && o->codec != (o->audio ? VIVE_MKV_PCM_S16LE : VIVE_MKV_MPEG4)) return false;
     return true;
 }
 
@@ -84,13 +88,20 @@ static bool copy_frame(void *ctx, const uint64_t b[11], const uint64_t frame[4])
 {
     struct Output *o = ctx;
     if (b[3] != o->track) return true;
-    if (!o->audio) {
+    if (o->codec == VIVE_MKV_MPEG4) {
         uint64_t emit, prefix;
         if (!vive_mkv_m4v_copy(o->src,o->bytes,frame[0],frame[1],o->private_at,o->private_len,
                                b[5],o->started,o->filter,&emit,&prefix)) return false;
         if (!emit) return true;
         o->started=1;
         if (prefix && !write_bytes(o->staged,o->src+o->private_at,(size_t)prefix)) return false;
+    }
+    else {
+        uint64_t emit;
+        if (!vive_mkv_data_copy(o->src,o->bytes,frame[0],frame[1],o->private_at,o->private_len,
+                                b[5],o->started,o->codec,&emit)) return false;
+        if (!emit) return true;
+        o->started=1;
     }
     return write_bytes(o->staged,o->src+frame[0],(size_t)frame[1]);
 }
@@ -119,8 +130,8 @@ int vive_matroska_copy_command(int argc, char **argv)
     staged = tmpfile();
     if (!staged) goto done;
     struct Output output = {.src=in.base ? in.base+skip : NULL,.staged=staged,.audio=a.audio,
-                            .bytes=in.size-skip,.filter=a.filter};
-    struct ViveMkvVisitor visitor = {select_output, private_data, copy_frame};
+                            .bytes=in.size-skip,.data=a.data,.filter=a.filter};
+    struct ViveMkvVisitor visitor = {select_output, select_codec, copy_frame};
     const char *error = vive_mkv_visit(output.src,in.size-skip,&visitor,&output);
     if (error) { fprintf(stderr,"Matroska %s refused\n",error); goto done; }
     if (fseek(staged,0,SEEK_SET)) goto done;

@@ -18,7 +18,7 @@ done:
   return ok
 end
 
-private proc png_file_crc in src:bytes start:word end:word ok = err =
+proc png_file_crc in src:bytes start:word end:word ok = err =
   locals pos:word crc:word ch:word table:word stored:word
   set pos start
   set crc 0xffffffff
@@ -81,7 +81,7 @@ end
 
 # Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
 # of a byte view. Both the data and the four-byte CRC must fit.
-private proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:word next?:word ok = kind count data next err =
+proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:word next?:word ok = kind count data next err =
   locals size:word avail:word n:word t:word p:word end:word
   bytes.len size src
   le pos size ?
@@ -102,7 +102,7 @@ private proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:w
   return ok
 end
 
-private proc png_file_name in kind:word ok = err =
+proc png_file_name in kind:word ok = err =
   locals t:word letter:word i:word
   set t kind
   set i 4

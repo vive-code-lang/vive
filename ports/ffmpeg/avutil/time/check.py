@@ -99,10 +99,20 @@ def main():
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
     p.add_argument('--compiler-revision',help='revision of the nativeC binary and runtime supplied by the caller')
     p.add_argument('--sanitize',action='store_true')
+    p.add_argument('--chains',action='store_true',help='run the separate repeated stable-add qualification')
     p.add_argument('--report',type=Path)
     a=p.parse_args(); work=a.work.resolve(); work.mkdir(parents=True,exist_ok=True)
     native=a.native_c.resolve(); runtime=a.runtime.resolve(); stock=a.stock_build.resolve(); headers=a.ffmpeg_source.resolve()
     exe=build(work/'build',native,runtime,headers,stock,a.sanitize)
+    if a.chains:
+        report=json.loads(check_command([exe,'stable-chains']))
+        report.update(source_revision='9f042a44311ed940436730e73c0890881e511426',
+                      ffmpeg_revision=FFMPEG,compiler_revision=a.compiler_revision,
+                      sanitized_generated_code=a.sanitize)
+        data=json.dumps(report,indent=2)+'\n'
+        if a.report: a.report.write_text(data)
+        else: print(data,end='')
+        return
     numeric=json.loads(check_command([exe]))
     if numeric['ffmpeg']!='8.1.1': raise ValueError(numeric['ffmpeg'])
     media=reader_sources(work)

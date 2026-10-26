@@ -1,0 +1,87 @@
+import storage
+
+# FFmpeg 8.1.1 libavcodec/h264_cavlc.c, STORE_BLOCK.
+# Copyright (c) 2003 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+# FFmpeg supplies an H.264 scan and optional native-endian dequantizer table.
+# Check the complete view before writing, and touch only nonzero entropy
+# coefficients: an 8x8 transform is filled by four separate residual calls.
+proc h264_cavlc_apply in raw:bytes scan:bytes factors:bytes plane:mutbytes maximum:word wide:word big:word total?:word ok = total err =
+  locals n:word count:word fs:word bytes:word unit:word cap:word i:word index:word at:word off:word value:word factor:word
+  bytes.len n raw
+  le 68 n ?
+  le maximum 16 ?
+  lt 0 maximum ?
+  le wide 1 ?
+  le big 1 ?
+  bytes.read count raw 0 u32le ?
+  le count maximum ?
+  eq count 0 -> done active
+active:
+  bytes.len n scan
+  le maximum n ?
+  select.eq unit wide 0 2 4
+  bytes.len bytes plane
+  select.eq cap wide 0 1 2
+  shr cap bytes cap
+  bytes.len fs factors
+  eq fs 0 -> scan_init scaled_size
+scaled_size:
+  shr n fs 2
+  le cap n ?
+scan_init:
+  set i 0
+validate:
+  bytes.load index scan i ?
+  lt index cap ?
+  add i i 1
+  lt i maximum -> validate start
+start:
+  set i 0
+next:
+  shl at i 2
+  add at at 4
+  bytes.read value raw at u32le ?
+  eq value 0 -> advance mapped
+mapped:
+  bytes.load index scan i ?
+  mul off index unit
+  eq fs 0 -> store dequant
+dequant:
+  shl at index 2
+  eq big 0 -> le_factor be_factor
+le_factor:
+  bytes.read factor factors at u32le ?
+  jump scale
+be_factor:
+  bytes.read factor factors at u32be ?
+scale:
+  # Stock applies the multiplication/add in uint32, then shifts signed int32.
+  mul value value factor
+  add value value 32
+  sar value value 6 32
+store:
+  eq wide 0 -> short long
+short:
+  and value value 65535
+  eq big 0 -> short_le short_be
+short_le:
+  bytes.write plane off u16le value ?
+  jump advance
+short_be:
+  bytes.write plane off u16be value ?
+  jump advance
+long:
+  and value value 0xffffffff
+  eq big 0 -> long_le long_be
+long_le:
+  bytes.write plane off u32le value ?
+  jump advance
+long_be:
+  bytes.write plane off u32be value ?
+advance:
+  add i i 1
+  lt i maximum -> next done
+done:
+  set total count
+  return ok
+end

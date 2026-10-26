@@ -1,6 +1,6 @@
 # Streaming WAVE input
 
-The standalone command can read unsigned 8-bit or signed little-endian 16-, 24- and 32-bit PCM WAVE with one to eight channels. It can emit raw PCM while the producer is still running. The existing FLAC writer accepts 16-bit mono or stereo input.
+The standalone command can read unsigned 8-bit or signed little-endian 16-, 24- and 32-bit PCM WAVE with one to eight channels. It can emit raw PCM while the producer is still running. The FLAC writer accepts integer PCM in the source widths and channel layouts described in its [output profile](flac_output.md).
 
 ```sh
 python3 ports/ffmpeg/build.py --out .research-cache/ffmpeg/vive
@@ -12,7 +12,7 @@ For integer PCM output, use `-f u8 -`, `-f s16le -`, `-f s24le -`, or `-f s32le 
 
 PCM and G.711 output publish each complete interleaved frame, retaining at most one incomplete frame across reads (up to 31 bytes for eight channels of 32-bit PCM). FLAC writes its header and publishes complete 4,096-sample blocks; the final aligned short block is encoded at EOF or a declared data end. Seekable FLAC output records the final sample count and decoded PCM MD5. If a pipe ends early or trailing metadata is malformed, the command returns an error. A receiver can already have complete raw samples or FLAC frames. One incomplete stereo frame never contributes half a sample pair.
 
-Ordinary finite WAVE files on disk still validate the whole container before any audio is emitted. A finite pipe may put data before format. Only that out-of-order payload is saved and replayed after its format arrives. Finite G.711 and IMA inputs retain their existing decoders. EOF-sized data accepts the four integer PCM widths. Finite RIFF data and open-ended PCM pipes have separate padding rules. The integer PCM tests cover these rules, extensible precision and explicit speaker masks. [WAVE integer PCM](wave/README.md)
+Ordinary finite WAVE files on disk still validate the whole container before any audio is emitted. A finite pipe may put data before format. Only that out-of-order payload is saved and replayed after its format arrives. Finite G.711 and IMA inputs retain their existing decoders. EOF-sized data accepts the four integer PCM widths. Finite RIFF data and open-ended PCM pipes have separate padding rules. The integer PCM tests cover these rules, extensible precision and explicit speaker masks. [WAVE integer PCM](wave/README.md) · [RF64/BW64 and RIFX](wave/wide.md)
 
 The checked procedures select RIFF chunks, enforce container and sample boundaries, and distinguish a normal EOF from a truncated header or frame. The stream reuses the complete-file parser for plain PCM and WAVEFORMATEXTENSIBLE. The host owns descriptor reads, EOF, flushing, and the temporary file for out-of-order data. Core currently has byte views and linear foreign resources, but its standard library lacks a common read operation returning a bounded initialized prefix, EOF, or failure together with the retained reader. A reusable take-limited reader could enforce a chunk boundary for several demuxers without duplicating the host-side read limit. [Checked WAVE steps](wav_stream.vive) · [Host adapter](wav_stream.c)
 

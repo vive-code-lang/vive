@@ -4,7 +4,7 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 [Collection and algorithm coverage](COVERAGE.md) tracks implemented operations, missing Rust capabilities and measurements.
 
-[Byte I/O](byte_io.vive) reads and writes little-endian fields in borrowed buffers. The [bit reader](bit_reader.vive) reads unsigned and signed fields MSB first or counts a bounded unary prefix. Both field and unary reads advance the caller’s bit cursor only on success. The FLAC decoder uses these ordinary library procedures for STREAMINFO, frame headers and Rice-coded residuals. [Executable cursor and framing cases](../../ports/ffmpeg/flac_framing_check.py)
+[Byte I/O](byte_io.vive) reads and writes little-endian fields in borrowed buffers. The [bit reader](bit_reader.vive) reads unsigned and signed fields MSB first or counts a bounded unary prefix. Complete field and bounded unary reads advance the cursor only on success. For cumulative input, `bits_unary_continue` preserves progress across fragments and distinguishes an unterminated prefix from a violated bound. The FLAC decoder uses these ordinary library procedures for STREAMINFO, frame headers and Rice-coded residuals. [Fragment and bound checks](../bench/bit-reader/check.py) · [Executable cursor and framing cases](../../ports/ffmpeg/flac_framing_check.py)
 
 Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
 

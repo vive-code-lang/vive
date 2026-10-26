@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
 #include "flac_output.h"
+#include "flac_stream.h"
 #ifdef VIVE_WITH_VIDEO
 #include "matroska/command.h"
 #endif
@@ -216,38 +217,24 @@ bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len
 }
 
 static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned to) {
-    uint8_t info[16];
-    uint64_t first, declared, samples = 0;
-    if (!map_input(in) || !vive_flac_stream_info(in->base, in->size, info, sizeof info, &first) ||
-        !vive_flac_total_samples(in->base, in->size, &declared)) return false;
-    uint32_t bps = info_u32(info + 8), max_block = info_u32(info + 12);
-    struct Audio spec = {bps <= 16 ? PCM : S32LE, info_u32(info), info_u32(info + 4), -1};
-    const size_t stride = spec.channels * width(spec.tag);
-    if (outfmt == WAV) {
-        uint64_t mask;
-        if (!vive_flac_channel_mask(in->base, in->size, spec.channels, &mask)) return false;
-        spec.channel_mask = (int64_t)mask;
-    }
-    size_t capacity = max_block * stride;
-    uint8_t *pcm = malloc(capacity);
-    if (!pcm) return false;
-    // A FLAC stream may omit its total sample count. A RIFF header needs the actual byte count.
+    struct FlacReader reader;
+    if (!flac_reader_open(&reader, in->file)) return false;
+    struct Audio spec = {reader.bps <= 16 ? PCM : S32LE, (unsigned)reader.channels,
+                         (unsigned)reader.rate, (int64_t)reader.mask};
     FILE *payload = outfmt == WAV ? tmpfile() : output;
+    struct stat st;
+    bool flush_frames = outfmt != WAV && !fstat(fileno(output), &st) && S_ISFIFO(st.st_mode);
     bool ok = payload != NULL;
-    for (size_t pos = (size_t)first; ok && pos < in->size;) {
-        uint64_t produced, consumed;
-        ok = vive_flac_frame(in->base + pos, in->size - pos, pcm, capacity, spec.channels,
-                             spec.rate, bps, max_block, &produced, &consumed);
-        ok = ok && consumed && consumed <= in->size - pos && !(produced % stride);
-        if (!ok) break;
-        pos += (size_t)consumed;
-        samples += produced / stride;
-        ok = (!declared || samples <= declared) && audio_block(payload, spec.tag, to, pcm, (size_t)produced);
+    while (ok) {
+        const uint8_t *pcm;
+        size_t bytes;
+        ok = flac_reader_frame(&reader, &pcm, &bytes);
+        if (!ok || !bytes) break;
+        ok = audio_block(payload, spec.tag, to, pcm, bytes) && (!flush_frames || !fflush(payload));
     }
-    free(pcm);
-    ok = ok && (!declared || samples == declared);
+    flac_reader_close(&reader);
     if (outfmt == WAV && payload) {
-        ok = ok && finish_wave(output, payload, spec, to);
+        if (ok) ok = finish_wave(output, payload, spec, to);
         if (fclose(payload)) ok = false;
     }
     return ok;

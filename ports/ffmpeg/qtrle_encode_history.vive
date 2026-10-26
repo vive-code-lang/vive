@@ -1,0 +1,108 @@
+import storage
+
+# The holder has exactly one previous descriptor and one empty replacement.
+# Taking them vacates the native slot. Only this origin can restore that slot.
+resource QtreVacant slot:word
+resource QtrePrevious frame:word
+resource QtreSpare frame:word
+
+private foreign trusted nounwind proc raw_new c ff_qtre_new in slot:word old?:word spare?:word ok = old spare err =
+private foreign trusted nounwind proc raw_take c ff_qtre_take in slot:word old?:word spare?:word ok = old spare err =
+private foreign trusted nounwind proc raw_put c ff_qtre_put in slot:word old:word spare:word ok - err -
+private foreign trusted nounwind proc raw_ref c ff_qtre_ref in spare:word picture:word why?:word ok = err = why
+private foreign trusted nounwind proc raw_clear c ff_qtre_clear in old:word e?:word ok e err e
+private foreign trusted nounwind proc raw_free c ff_qtre_free in frame:word ok - err -
+
+private proc qth_take in slot:word vacant?:QtreVacant held?:QtrePrevious empty?:QtreSpare ok vacant held empty err slot
+  locals p:word e:word
+  call raw_take slot p e ?
+  pack vacant slot
+  pack held p
+  pack empty e
+  return ok
+end
+
+private proc qth_put in vacant:QtreVacant held:QtrePrevious empty:QtreSpare ok - err -
+  locals slot:word p:word e:word
+  unpack vacant slot
+  unpack held p
+  unpack empty e
+  call raw_put slot p e ?
+  return ok
+end
+
+private proc qth_reference in empty:QtreSpare picture:word fresh?:QtrePrevious why?:word ok picture fresh err empty picture why
+  locals e:word
+  unpack empty e
+  call raw_ref e picture why else refused
+  pack fresh e
+  return ok
+refused:
+  pack empty e
+  return err
+end
+
+private proc qth_clear in held:QtrePrevious empty?:QtreSpare ok empty err empty
+  locals p:word e:word
+  unpack held p
+  call raw_clear p e else cleared
+cleared:
+  pack empty e
+  return ok
+end
+
+proc qtrle_history_new in slot:word count?:word ok count err -
+  locals p:word e:word vacant:QtreVacant previous:QtrePrevious empty:QtreSpare
+  call raw_new slot p e else failed
+  pack vacant slot
+  pack previous p
+  pack empty e
+  call qth_put vacant previous empty ?
+  set count 2
+  return ok
+failed:
+  drop slot
+  return err
+end
+
+proc qtrle_history_update in slot:word picture:word status?:word ok status err -
+  locals vacant:QtreVacant previous:QtrePrevious empty:QtreSpare fresh:QtrePrevious why:word
+  call qth_take slot vacant previous empty else absent
+  call qth_reference empty picture fresh why else retain
+  drop picture
+  call qth_clear previous empty else cleared
+cleared:
+  call qth_put vacant fresh empty ?
+  set status 0
+  return ok
+retain:
+  drop picture
+  call qth_put vacant previous empty else failed
+  move why status
+  return ok
+failed:
+  drop why
+  return err
+absent:
+  drop slot
+  drop picture
+  return err
+end
+
+proc qtrle_history_close in slot:word count?:word ok count err -
+  locals vacant:QtreVacant previous:QtrePrevious empty:QtreSpare p:word e:word
+  call qth_take slot vacant previous empty else absent
+  unpack previous p
+  call raw_free p else second
+second:
+  unpack empty e
+  call raw_free e else closed
+closed:
+  unpack vacant slot
+  drop slot
+  set count 0
+  return ok
+absent:
+  drop slot
+  return err
+end

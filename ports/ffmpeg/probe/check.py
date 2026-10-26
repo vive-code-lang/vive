@@ -1,0 +1,147 @@
+"""Differential test of the independent JSON probe against a pinned stock ffprobe."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import struct
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from recode.av.check import CASES, make_input
+from matroska.check import laced_files, manufactured
+from remux.check import probe
+
+FORMAT = "filename,nb_streams,nb_programs,nb_stream_groups,format_name,format_long_name,start_time,duration,size,bit_rate,probe_score"
+STREAM = "index,codec_name,codec_long_name,profile,level,codec_type,codec_tag_string,codec_tag,mime_codec_string,width,height,coded_width,coded_height,has_b_frames,sample_fmt,sample_rate,channels,channel_layout,bits_per_sample,initial_padding,time_base,start_pts,start_time,duration_ts,duration,bit_rate,nb_read_packets,extradata_size"
+PACKET = "codec_type,stream_index,pts,pts_time,dts,dts_time,duration,duration_time,size,pos,flags"
+
+
+def run(app, args, path, pipe=False):
+    command=[app,"-v","error","-of","json",*args,"pipe:0" if pipe else path]
+    if not pipe:
+        return subprocess.run(command,capture_output=True,timeout=30)
+    # Keep both sides of a real pipe independent while the JSON writer can
+    # expand a large input into a much larger packet hex dump.
+    with subprocess.Popen(["cat",path],stdout=subprocess.PIPE) as source:
+        with subprocess.Popen(command,stdin=source.stdout,stdout=subprocess.PIPE,stderr=subprocess.PIPE) as child:
+            source.stdout.close()
+            try: out,err=child.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                child.kill(); child.communicate(); raise
+            return subprocess.CompletedProcess(command,child.returncode,out,err)
+
+
+
+def difference(a, b, at="root", subset=False):
+    if isinstance(a, dict) and isinstance(b, dict):
+        if not subset and set(a) != set(b): return f"{at}: keys differ: {set(a)^set(b)}"
+        for k in a:
+            if k not in b: return f"{at}: unexpected field {k}"
+            result = difference(a[k], b[k], f"{at}.{k}", subset)
+            if result: return result
+    elif isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b): return f"{at}: {len(a)} vs {len(b)} rows"
+        for i, (x, y) in enumerate(zip(a, b)):
+            result = difference(x, y, f"{at}[{i}]", subset)
+            if result: return result
+    elif type(a) is not type(b) or a != b:
+        return f"{at}: {str(a)[:120]!r} vs {str(b)[:120]!r}"
+
+
+def match(app, stock, args, path, pipe, subset=False):
+    left, right = [run(bin, args, path, pipe) for bin in (app, stock)]
+    for result in (left, right):
+        if result.returncode: raise AssertionError((path.name, args, result.stderr.decode()[:250]))
+    observed, expected = json.loads(left.stdout), json.loads(right.stdout)
+    diff = difference(observed, expected, subset=subset)
+    if diff: raise AssertionError((path.name, "pipe" if pipe else "file", args, diff))
+    return observed
+
+
+def wave(ffmpeg, work, codec, channels, samples):
+    width = {"u8": 1, "s16le": 2, "s24le": 3, "s32le": 4}[codec]
+    f = work / f'PCM {codec} "{channels}" \\sample.wav'
+    payload = bytes((i*17+i//3) % 256 for i in range(samples*channels*width))
+    subprocess.run([ffmpeg, "-v", "error", "-y", "-f", codec, "-ar", "48000", "-ac", str(channels),
+                    "-i", "pipe:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-c:a", "pcm_"+codec, f],
+                   input=payload, check=True)
+    return f
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--app", type=Path, required=True)
+    p.add_argument("--stock", type=Path, required=True, help="directory containing ffprobe and ffmpeg")
+    p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--report", type=Path)
+    a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
+    stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
+    cases = [wave(ffmpeg, a.work, codec, ch, n) for codec,ch,n in (("u8",1,6190),("s16le",2,6190),("s24le",1,6190),("s32le",6,6190))]
+    for name, params in CASES.items(): cases.append(make_input(ffmpeg, a.work, name, *params)[0])
+    original=cases[4]
+    base=probe(stock,original,nofill=True)
+    shaped=manufactured(a.work,base)[0]
+    cases.extend([shaped,*[row[0] for row in laced_files(a.work,base).values()]])
+    multiple=a.work/'three tracks 雪.mkv'
+    metadata='quoted "name"\nsecond line\t\\ path 雪'
+    subprocess.run([ffmpeg,"-v","error","-y","-i",original,"-map","0:v","-map","0:a","-map","0:a","-c","copy",
+                    "-metadata","title="+metadata,"-metadata:s:a:1","title="+metadata,
+                    "-metadata:s:a:1","language=fra","-disposition:a:1","default+comment",multiple],check=True)
+    cases.append(multiple)
+    for codec in ("pcm_alaw","pcm_mulaw"):
+        f=a.work/(codec+".wav")
+        subprocess.run([ffmpeg,"-v","error","-y","-i",cases[1],"-c:a",codec,"-metadata","title="+metadata,f],check=True)
+        cases.append(f)
+    rf64=a.work/"stock-rf64.wav"
+    subprocess.run([ffmpeg,"-v","error","-y","-i",cases[2],"-rf64","always","-c","copy",rf64],check=True)
+    bw64=a.work/"broadcast-bw64.wav"; bw64.write_bytes(b"BW64"+rf64.read_bytes()[4:])
+    rifx=a.work/"big-endian-rifx.wav"; data=b"\x02\x01"*6190
+    chunks=b"fmt "+struct.pack(">IHHIIHH",16,1,1,48000,96000,2,16)+b"data"+struct.pack(">I",len(data))+data
+    rifx.write_bytes(b"RIFX"+struct.pack(">I",len(chunks)+4)+b"WAVE"+chunks)
+    # A seekable RF64 can expose the pad octet to the packet API. Duration
+    # counts only the three complete 24-bit samples in the ten-byte packet.
+    odd=a.work/"odd-width-rf64.wav"
+    subprocess.run([ffmpeg,"-v","error","-y","-f","s24le","-ar","48000","-ac","1","-i","pipe:0","-rf64","always","-c","copy",odd],input=bytes(range(9)),check=True)
+    cases.extend((rf64,bw64,rifx,odd))
+    projections = [
+        ("all", ["-show_entries", f"format={FORMAT}:stream={STREAM}:packet={PACKET}"], False),
+        ("audio", ["-select_streams", "a:0", "-show_entries", f"stream={STREAM}:packet={PACKET}"], False),
+        ("video", ["-select_streams", "v:0", "-show_entries", f"stream={STREAM}:packet={PACKET}"], False),
+        ("tags", ["-show_entries","stream=index:stream_tags:stream_disposition:format_tags"],False),
+        ("tag_selection", ["-show_entries","format_tags=encoder,title:stream_disposition=default,comment:stream_tags=language,title"],False),
+        ("count", ["-count_packets", "-show_entries", "stream=index,codec_name,nb_read_packets"], False),
+        ("private", ["-show_data", "-show_entries", "stream=index,extradata,extradata_size"], False),
+        ("contents", ["-show_data", "-show_entries", "packet=stream_index,pos,size,data"], False),
+        ("sections", ["-show_format", "-show_streams", "-show_packets"], True),
+    ]
+    summary=[]
+    for path in cases:
+        observations={}
+        for pipe in (False,True):
+            for name,args,subset in projections:
+                d=match(a.app,stock,args,path,pipe,subset)
+                if name=="all": observations["pipe_packets" if pipe else "file_packets"]=len(d["packets"])
+        summary.append({"file":path.name,**observations})
+    # A reserved flag in the last physical Block fails after the earlier
+    # packets have passed admission. The caller must still receive no rows.
+    packets=json.loads(subprocess.check_output([stock,"-v","error","-show_entries","packet=pos","-of","json",original]))["packets"]
+    damaged=bytearray(original.read_bytes()); pos=int(packets[-1]["pos"])
+    track_width=9-damaged[pos].bit_length(); damaged[pos+track_width+2]|=0x10
+    refusals={}
+    for name,data in (("unknown",b"not media"),("short_ebml",b"\x1aE\xdf\xa3\x00"),
+                      ("short_wav",b"RIFF\xff\xff\xff\xffWAVE"),("late_matroska",bytes(damaged))):
+        path=a.work/(name+".bin"); path.write_bytes(data)
+        r=run(a.app,["-show_packets","-show_streams","-show_format"],path)
+        if r.returncode==0 or json.loads(r.stdout)!={}: raise AssertionError((name,r.returncode,r.stdout[:200]))
+        if name=="late_matroska" and b": packet" not in r.stderr: raise AssertionError(r.stderr)
+        refusals[name]=True
+    report={"stock":subprocess.check_output([stock,"-version"],text=True).splitlines()[0],
+            "cases":summary,"matching_projections":len(projections)*2*len(cases),
+            "projections":[x[0] for x in projections],"refusals":refusals}
+    text=json.dumps(report,indent=2)+"\n"
+    if a.report: a.report.write_text(text)
+    print(text,end="")
+
+
+if __name__ == "__main__": main()

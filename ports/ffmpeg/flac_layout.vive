@@ -188,3 +188,17 @@ done:
 invalid:
   return err
 end
+
+# Read one complete optional VorbisComment payload independently of the file.
+proc flac_stream_layout in src:bytes channels:word prior:word mask?:word ok = mask err =
+  locals pos:word endPos:word layout:word
+  le 1 channels ?
+  le channels 8 ?
+  bytes.len endPos src
+  set pos 0
+  set layout prior
+  call flac_comment_layout src pos endPos channels layout -> done done
+done:
+  set mask layout
+  return ok
+end

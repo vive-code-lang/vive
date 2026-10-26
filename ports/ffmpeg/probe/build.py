@@ -1,0 +1,42 @@
+"""Build vive-ffprobe using checked Core exports and the C standard library."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2] / "core"
+EXPORTS = {
+    HERE / "matroska.vive": ("probe_mkv_metadata", "probe_mkv_child", "probe_mkv_text", "probe_mkv_target", "probe_mkv_track_info", "probe_m4v_profile", "probe_m4v_vol"),
+    HERE / "probe.vive": ("probe_format", "probe_wave_stream", "probe_wave_packet", "probe_mkv_clock", "probe_video_rate", "probe_audio_fill", "probe_rescale"),
+    HERE.parent / "avutil/time/time.vive": ("av_rescale_rnd",),
+    HERE / "wave.vive": ("probe_wave_meta", "probe_wave_tag", "probe_wave_duration"),
+    HERE.parent / "wav_container.vive": ("wav_ffmpeg_info", "wav_ffmpeg_pipe_info"),
+    HERE.parent / "matroska/packet.vive": ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_picture"),
+}
+
+
+def build(out, native_c, sanitize=False):
+    out.mkdir(parents=True, exist_ok=True)
+    generated = []
+    for source, entries in EXPORTS.items():
+        for name in entries:
+            path = out / (name + ".c")
+            with path.open("wb") as f:
+                subprocess.run([native_c, "export", source, name, "vive_" + name], stdout=f, check=True)
+            generated.append(path)
+    flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"] if sanitize else []
+    binary = out / "vive-ffprobe"
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime",
+                    HERE / "main.c", HERE / "read.c", HERE / "metadata.c", HERE / "writer.c", HERE.parent / "matroska/reader.c",
+                    *generated, "-lm", "-o", binary], check=True)
+    return binary
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
+    p.add_argument("--sanitize", action="store_true")
+    a = p.parse_args()
+    print(build(a.out, a.native_c, a.sanitize))

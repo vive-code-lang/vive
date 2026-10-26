@@ -1,0 +1,33 @@
+# Standalone Vive ffprobe
+
+`vive-ffprobe` prints JSON packet, stream and format records for Matroska MPEG-4 Part 2 and PCM S16LE, and for integer PCM or G.711 WAVE. It runs the checked Vive container readers, packet timing and MPEG-4 header code. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
+
+```sh
+python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
+"$WORK/probe/vive-ffprobe" -v error -show_format -show_streams -show_packets -of json input.mkv
+"$WORK/probe/vive-ffprobe" -select_streams a:0 -show_entries packet=pts_time,duration_time,size,pos -of json pipe:0 < input.wav
+```
+
+`-show_entries` selects packet, stream and format fields and their `stream_tags`, `format_tags` and `stream_disposition` subsections. `-count_packets` fills `nb_read_packets`, and `-show_data` prints FFmpeg-style hex and ASCII for packet or codec-private bytes. `-select_streams` accepts a global stream index, `v` or `a`, and a type-relative index such as `a:1`. JSON is the current writer. The probe buffers files and stdin before publishing its result. A refused container yields a nonzero exit and an empty JSON object.
+
+| Section | Fields covered |
+| --- | --- |
+| Packets | Stream index, media type, PTS, DTS and duration in native ticks and seconds, file position, encoded size, parsed key flag and optional payload. Matroska timestamps can differ from decode order for B-pictures. |
+| Streams | Codec names and tags, checked Matroska MPEG-4 profile/level and dimensions, picture reordering, supported PCM sample format and depth, channels and known speaker layouts, time base, observed start and duration, packet count, codec-private bytes, dispositions, and stream tags. A declared Matroska DefaultDuration supplies its reduced average frame rate. |
+| Format | Input name, format names, stream/program/group counts, timing and bitrate when available, size for seekable inputs, probe score and container tags. WAVE file/pipe selection follows the checked RIFF/RIFX/RF64/BW64 reader. |
+
+Timing fields can be absent. For example, unseekable WAVE with no declared sample count may have no duration. The probe reads MPEG-4 sequence/VOL and one VOP per packet. Pixel format, color and transform fields, decoded frame records, frame rates inferred from variable packet spacing, chapter/program records, attachments, nested or language-qualified Matroska tags, and writers other than JSON are outside this slice. Tags currently cover the Matroska header before the first Cluster and the WAVE INFO list before data.
+
+## Independent checks
+
+```sh
+python3 ports/ffmpeg/probe/check.py --app "$WORK/probe/vive-ffprobe" \
+  --stock "$STOCK" --work "$WORK/probe-fixtures" --report "$WORK/probe.json"
+python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe-sanitized" --sanitize
+python3 ports/ffmpeg/probe/check.py --app "$WORK/probe-sanitized/vive-ffprobe" \
+  --stock "$STOCK" --work "$WORK/probe-fixtures-sanitized" --report "$WORK/probe-sanitized.json"
+```
+
+The release and sanitizer checks each matched 396 file/pipe projections across 22 fixtures and 425 packets per transport. A separate 2^42-tick input matched stock’s microsecond start and duration. [Recorded results](results.json)
+
+The checker compares complete selected JSON records, including individual packet and codec-private bytes. It separately checks every default field emitted on each fixture, and exercises refusal after successful early packets. The generated binary links no FFmpeg decoder or demuxer. FFmpeg-derived timing code retains its license. [LGPL 2.1](../upstream/licenses/COPYING.LGPLv2.1) · [Pinned FFmpeg sources](../upstream/README.md)

@@ -3,6 +3,10 @@
   "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
   "stock_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "stock_build": ".research-cache/ffmpeg/vive-media-img2dec-close-builtin/stock",
+  "machine": "arm64",
+  "cc_target": "arm64-apple-darwin25.6.0",
+  "public_checked_procedure": "mjpeg_decode",
   "sanitized_public_decode": true,
   "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
   "frames": [
@@ -11,9 +15,12 @@
       "stock_stream": {
         "width": 1,
         "height": 1,
-        "pix_fmt": "gray"
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 329,
+      "sample_precision": 8,
+      "raw_bytes": 1,
       "stock_pixels": {
         "samples": 1,
         "different": 0,
@@ -69,9 +76,12 @@
       "stock_stream": {
         "width": 19,
         "height": 17,
-        "pix_fmt": "gray"
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 420,
+      "sample_precision": 8,
+      "raw_bytes": 323,
       "stock_pixels": {
         "samples": 323,
         "different": 0,
@@ -127,9 +137,12 @@
       "stock_stream": {
         "width": 81,
         "height": 17,
-        "pix_fmt": "gray"
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 757,
+      "sample_precision": 8,
+      "raw_bytes": 1377,
       "stock_pixels": {
         "samples": 1377,
         "different": 0,
@@ -186,9 +199,12 @@
         "width": 17,
         "height": 19,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 711,
+      "sample_precision": 8,
+      "raw_bytes": 969,
       "stock_pixels": {
         "samples": 969,
         "different": 0,
@@ -245,9 +261,12 @@
         "width": 31,
         "height": 17,
         "pix_fmt": "yuvj422p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 666,
+      "sample_precision": 8,
+      "raw_bytes": 1071,
       "stock_pixels": {
         "samples": 1071,
         "different": 0,
@@ -304,9 +323,12 @@
         "width": 19,
         "height": 17,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 653,
+      "sample_precision": 8,
+      "raw_bytes": 503,
       "stock_pixels": {
         "samples": 503,
         "different": 0,
@@ -363,9 +385,12 @@
         "width": 19,
         "height": 17,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 661,
+      "sample_precision": 8,
+      "raw_bytes": 503,
       "stock_pixels": {
         "samples": 503,
         "different": 0,
@@ -422,9 +447,12 @@
         "width": 19,
         "height": 17,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 638,
+      "sample_precision": 8,
+      "raw_bytes": 503,
       "stock_pixels": {
         "samples": 503,
         "different": 0,
@@ -481,9 +509,12 @@
         "width": 21,
         "height": 19,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 737,
+      "sample_precision": 8,
+      "raw_bytes": 1197,
       "stock_pixels": {
         "samples": 1197,
         "different": 0,
@@ -539,9 +570,12 @@
       "stock_stream": {
         "width": 17,
         "height": 11,
-        "pix_fmt": "gray"
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 471,
+      "sample_precision": 8,
+      "raw_bytes": 187,
       "stock_pixels": {
         "samples": 187,
         "different": 0,
@@ -598,9 +632,12 @@
         "width": 31,
         "height": 33,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 3148,
+      "sample_precision": 8,
+      "raw_bytes": 3069,
       "stock_pixels": {
         "samples": 3069,
         "different": 0,
@@ -635,14 +672,62 @@
       }
     },
     {
+      "name": "abbreviated-yuvj444p",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 2728,
+      "sample_precision": 8,
+      "raw_bytes": 3069,
+      "stock_pixels": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 3069,
+        "different": 43,
+        "max_abs": 1,
+        "sum_abs": 43
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
       "name": "stock-yuvj444p-optimal",
       "stock_stream": {
         "width": 57,
         "height": 39,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 4926,
+      "sample_precision": 8,
+      "raw_bytes": 6669,
       "stock_pixels": {
         "samples": 6669,
         "different": 0,
@@ -682,9 +767,12 @@
         "width": 31,
         "height": 33,
         "pix_fmt": "yuvj422p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 2260,
+      "sample_precision": 8,
+      "raw_bytes": 2079,
       "stock_pixels": {
         "samples": 2079,
         "different": 0,
@@ -719,14 +807,62 @@
       }
     },
     {
+      "name": "abbreviated-yuvj422p",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 2081,
+      "sample_precision": 8,
+      "raw_bytes": 2079,
+      "stock_pixels": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 2079,
+        "different": 31,
+        "max_abs": 1,
+        "sum_abs": 31
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
       "name": "stock-yuvj422p-optimal",
       "stock_stream": {
         "width": 57,
         "height": 39,
         "pix_fmt": "yuvj422p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 3524,
+      "sample_precision": 8,
+      "raw_bytes": 4485,
       "stock_pixels": {
         "samples": 4485,
         "different": 0,
@@ -766,9 +902,12 @@
         "width": 31,
         "height": 33,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 1810,
+      "sample_precision": 8,
+      "raw_bytes": 1567,
       "stock_pixels": {
         "samples": 1567,
         "different": 0,
@@ -803,14 +942,62 @@
       }
     },
     {
+      "name": "abbreviated-yuvj420p",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1602,
+      "sample_precision": 8,
+      "raw_bytes": 1567,
+      "stock_pixels": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1567,
+        "different": 26,
+        "max_abs": 1,
+        "sum_abs": 26
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
       "name": "stock-yuvj420p-optimal",
       "stock_stream": {
         "width": 57,
         "height": 39,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 2758,
+      "sample_precision": 8,
+      "raw_bytes": 3383,
       "stock_pixels": {
         "samples": 3383,
         "different": 0,
@@ -849,9 +1036,12 @@
       "stock_stream": {
         "width": 65,
         "height": 19,
-        "pix_fmt": "gray"
+        "pix_fmt": "gray",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 655,
+      "sample_precision": 8,
+      "raw_bytes": 1235,
       "stock_pixels": {
         "samples": 1235,
         "different": 0,
@@ -912,9 +1102,12 @@
         "width": 39,
         "height": 25,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 1399,
+      "sample_precision": 8,
+      "raw_bytes": 2925,
       "stock_pixels": {
         "samples": 2925,
         "different": 0,
@@ -975,9 +1168,12 @@
         "width": 47,
         "height": 33,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 1351,
+      "sample_precision": 8,
+      "raw_bytes": 2367,
       "stock_pixels": {
         "samples": 2367,
         "different": 0,
@@ -1038,9 +1234,12 @@
         "width": 19,
         "height": 17,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 444,
+      "sample_precision": 8,
+      "raw_bytes": 503,
       "stock_pixels": {
         "samples": 503,
         "different": 0,
@@ -1101,9 +1300,12 @@
         "width": 19,
         "height": 17,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 543,
+      "sample_precision": 8,
+      "raw_bytes": 503,
       "stock_pixels": {
         "samples": 503,
         "different": 0,
@@ -1159,14 +1361,502 @@
       }
     },
     {
+      "name": "12-gray",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 600,
+      "sample_precision": 12,
+      "raw_bytes": 1102,
+      "stock_pixels": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 551,
+        "different": 48,
+        "max_abs": 1,
+        "sum_abs": 48
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 551,
+        "different": 20,
+        "max_abs": 1,
+        "sum_abs": 20
+      },
+      "stock_vs_ideal": {
+        "samples": 551,
+        "different": 54,
+        "max_abs": 1,
+        "sum_abs": 54
+      },
+      "entropy": {
+        "restart": 5,
+        "stuffed": 2,
+        "blocks": 12
+      }
+    },
+    {
+      "name": "12-gray-dqt16",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 664,
+      "sample_precision": 12,
+      "raw_bytes": 1102,
+      "stock_pixels": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 551,
+        "different": 47,
+        "max_abs": 1,
+        "sum_abs": 47
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 551,
+        "different": 17,
+        "max_abs": 1,
+        "sum_abs": 17
+      },
+      "stock_vs_ideal": {
+        "samples": 551,
+        "different": 52,
+        "max_abs": 1,
+        "sum_abs": 52
+      },
+      "entropy": {
+        "restart": 5,
+        "stuffed": 2,
+        "blocks": 12
+      }
+    },
+    {
+      "name": "12-444",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "yuv444p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 1182,
+      "sample_precision": 12,
+      "raw_bytes": 3306,
+      "stock_pixels": {
+        "samples": 1653,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1653,
+        "different": 176,
+        "max_abs": 1,
+        "sum_abs": 176
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1653,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1653,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 1653,
+        "different": 49,
+        "max_abs": 1,
+        "sum_abs": 49
+      },
+      "stock_vs_ideal": {
+        "samples": 1653,
+        "different": 187,
+        "max_abs": 1,
+        "sum_abs": 187
+      },
+      "entropy": {
+        "restart": 5,
+        "stuffed": 5,
+        "blocks": 36
+      }
+    },
+    {
+      "name": "12-422",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "yuv422p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 853,
+      "sample_precision": 12,
+      "raw_bytes": 2242,
+      "stock_pixels": {
+        "samples": 1121,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1121,
+        "different": 116,
+        "max_abs": 1,
+        "sum_abs": 116
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1121,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1121,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 1121,
+        "different": 34,
+        "max_abs": 1,
+        "sum_abs": 34
+      },
+      "stock_vs_ideal": {
+        "samples": 1121,
+        "different": 130,
+        "max_abs": 1,
+        "sum_abs": 130
+      },
+      "entropy": {
+        "restart": 2,
+        "stuffed": 1,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "12-420",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "yuv420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 848,
+      "sample_precision": 12,
+      "raw_bytes": 1702,
+      "stock_pixels": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 851,
+        "different": 84,
+        "max_abs": 1,
+        "sum_abs": 84
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 851,
+        "different": 31,
+        "max_abs": 1,
+        "sum_abs": 31
+      },
+      "stock_vs_ideal": {
+        "samples": 851,
+        "different": 95,
+        "max_abs": 1,
+        "sum_abs": 95
+      },
+      "entropy": {
+        "restart": 1,
+        "stuffed": 2,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "12-progressive-gray",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "gray16le",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 735,
+      "sample_precision": 12,
+      "raw_bytes": 1102,
+      "stock_pixels": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 551,
+        "different": 39,
+        "max_abs": 1,
+        "sum_abs": 39
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 551,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 551,
+        "different": 13,
+        "max_abs": 1,
+        "sum_abs": 13
+      },
+      "stock_vs_ideal": {
+        "samples": 551,
+        "different": 48,
+        "max_abs": 1,
+        "sum_abs": 48
+      },
+      "entropy": {
+        "restart": 35,
+        "stuffed": 4,
+        "scans": 7,
+        "longest_eobrun": 2,
+        "new_ac_scans": 2,
+        "ac_refinement_scans": 2,
+        "dc_refinement_scans": 2
+      }
+    },
+    {
+      "name": "12-progressive-420",
+      "stock_stream": {
+        "width": 29,
+        "height": 19,
+        "pix_fmt": "yuv420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 1004,
+      "sample_precision": 12,
+      "raw_bytes": 1702,
+      "stock_pixels": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 851,
+        "different": 64,
+        "max_abs": 1,
+        "sum_abs": 64
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 851,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 851,
+        "different": 22,
+        "max_abs": 1,
+        "sum_abs": 22
+      },
+      "stock_vs_ideal": {
+        "samples": 851,
+        "different": 76,
+        "max_abs": 1,
+        "sum_abs": 76
+      },
+      "entropy": {
+        "restart": 31,
+        "stuffed": 5,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      }
+    },
+    {
+      "name": "testorig12.jpg",
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuv420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "bytes_consumed": 12394,
+      "sample_precision": 12,
+      "raw_bytes": 101846,
+      "stock_pixels": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 50923,
+        "different": 8078,
+        "max_abs": 1,
+        "sum_abs": 8078
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig12.jpg"
+    },
+    {
       "name": "testorig.jpg",
       "stock_stream": {
         "width": 227,
         "height": 149,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 5770,
+      "sample_precision": 8,
+      "raw_bytes": 50923,
       "stock_pixels": {
         "samples": 50923,
         "different": 0,
@@ -1207,9 +1897,12 @@
         "width": 227,
         "height": 149,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 5756,
+      "sample_precision": 8,
+      "raw_bytes": 50923,
       "stock_pixels": {
         "samples": 50923,
         "different": 0,
@@ -1250,9 +1943,12 @@
         "width": 1200,
         "height": 1800,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 351275,
+      "sample_precision": 8,
+      "raw_bytes": 3240000,
       "stock_pixels": {
         "samples": 3240000,
         "different": 0,
@@ -1293,9 +1989,12 @@
         "width": 150,
         "height": 103,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 20732,
+      "sample_precision": 8,
+      "raw_bytes": 46350,
       "stock_pixels": {
         "samples": 46350,
         "different": 0,
@@ -1336,9 +2035,12 @@
         "width": 150,
         "height": 103,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 3279,
+      "sample_precision": 8,
+      "raw_bytes": 23250,
       "stock_pixels": {
         "samples": 23250,
         "different": 0,
@@ -1379,9 +2081,12 @@
         "width": 150,
         "height": 103,
         "pix_fmt": "yuvj422p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 3506,
+      "sample_precision": 8,
+      "raw_bytes": 30900,
       "stock_pixels": {
         "samples": 30900,
         "different": 0,
@@ -1422,9 +2127,12 @@
         "width": 150,
         "height": 103,
         "pix_fmt": "yuvj444p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 3935,
+      "sample_precision": 8,
+      "raw_bytes": 46350,
       "stock_pixels": {
         "samples": 46350,
         "different": 0,
@@ -1465,9 +2173,12 @@
         "width": 150,
         "height": 103,
         "pix_fmt": "yuvj420p",
-        "color_range": "pc"
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
       },
       "bytes_consumed": 14312,
+      "sample_precision": 8,
+      "raw_bytes": 23250,
       "stock_pixels": {
         "samples": 23250,
         "different": 0,
@@ -1507,13 +2218,15 @@
     "ac-run-past-63",
     "empty",
     "explicit-adobe-rgb",
+    "impossible-frame-size",
     "invalid-padding",
     "marker-inside-data-unit",
-    "missing-dht",
+    "missing-12bit-huffman",
     "missing-dqt",
     "missing-eoi",
     "missing-required-rst",
     "missing-soi",
+    "nonstandard-data-without-custom-dht",
     "oversubscribed-huffman",
     "premature-eoi",
     "progressive-ac-band-end",
@@ -1532,6 +2245,7 @@
     "segment-length-past-end",
     "truncated-magnitude",
     "twelve-bit-sof0",
+    "undefined-dc-table-three",
     "undefined-sos-component",
     "unsupported-spectral-range",
     "wrong-rst-number",
@@ -1539,7 +2253,7 @@
     "zero-quantizer"
   ],
   "cli": {
-    "program": ".research-cache/ffmpeg/full-images-latest/vive-ffmpeg",
+    "program": ".research-cache/ffmpeg/mjpeg-qa/extended-cli/vive-ffmpeg",
     "refused": {
       "jpeg-forced-png": 1,
       "pgm-forced-mjpeg": 1,

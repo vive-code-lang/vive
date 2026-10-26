@@ -1,0 +1,83 @@
+import extract.vive
+
+# APNG fields use the same checked PNG chunk framing as the static encoder.
+proc apng_prefix in dst:mutbytes w:word h:word frames:word plays:word adam:word written?:word ok = written err =
+  locals size:word kind:word n:word framed:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x4000000 ?
+  le h 0x4000000 ?
+  mul size w h
+  le size 0x4000000 ?
+  lt 0 frames ?
+  le adam 1 ?
+  bytes.write dst 0 u64be 0x89504e470d0a1a0a ?
+  bytes.write dst 16 u32be w ?
+  bytes.write dst 20 u32be h ?
+  bytes.write dst 24 u32be 0x08060000 ?
+  bytes.store dst 28 adam ?
+  set kind 0x49484452
+  set n 13
+  call png_encode_chunk dst[8,25] kind n framed ?
+  drop framed
+  bytes.write dst 41 u32be frames ?
+  bytes.write dst 45 u32be plays ?
+  set kind 0x6163544c
+  set n 8
+  call png_encode_chunk dst[33,20] kind n framed ?
+  add written 33 framed
+  return ok
+end
+
+proc apng_encode_control in dst:mutbytes w:word h:word fw:word fh:word x:word y:word num:word den:word dispose:word blend:word seq:word default_image:word written?:word ok = written err =
+  locals kind:word n:word data:word total:word
+  bytes.write dst 8 u32be seq ?
+  bytes.write dst 12 u32be fw ?
+  bytes.write dst 16 u32be fh ?
+  bytes.write dst 20 u32be x ?
+  bytes.write dst 24 u32be y ?
+  bytes.write dst 28 u16be num ?
+  bytes.write dst 30 u16be den ?
+  bytes.store dst 32 dispose ?
+  bytes.store dst 33 blend ?
+  set data 8
+  call apng_control dst data w h default_image ?
+  set kind 0x6663544c
+  set n 26
+  call png_encode_chunk dst kind n total ?
+  set written total
+  return ok
+end
+
+# Consume one chunk from a freshly encoded static frame. The initial image
+# retains IDAT and later frames prepend their next sequence number to fdAT.
+proc apng_encode_data in src:bytes pos:word dst:mutbytes seq:word frame_data:word next?:word after?:word written?:word ok = next after written err =
+  locals kind:word n:word data:word stop:word at:word total:word following:word
+  call png_file_chunk src pos kind n data stop ?
+  set following seq
+  eq kind 0x49444154 -> image skip
+skip:
+  set next stop
+  set after following
+  set written 0
+  return ok
+image:
+  eq frame_data 0 -> idat fdat
+fdat:
+  bytes.write dst 8 u32be seq ?
+  add following seq 1
+  set at 12
+  set kind 0x66644154
+  call apng_copy src data dst at n ?
+  add n n 4
+  jump frame
+idat:
+  set at 8
+  call apng_copy src data dst at n ?
+frame:
+  call png_encode_chunk dst kind n total ?
+  set next stop
+  set after following
+  set written total
+  return ok
+end

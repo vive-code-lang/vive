@@ -36,7 +36,9 @@ count:
 end
 
 private proc jpeg_progress_dc in src:bytes state:owner coeff:owner base:word start:word pos:word byte:word left:word ok = err =
-  locals ah:word al:word at:word table:word size:word sample:word pred:word bound:word
+  locals ah:word al:word at:word table:word size:word sample:word pred:word bound:word precision:word limit:word
+  owner.load precision state 11 ?
+  add precision precision 3
   owner.load ah state 79 ?
   owner.load al state 80 ?
   set sample 0
@@ -46,7 +48,7 @@ first:
   owner.load table state at ?
   set size 0
   call jpeg_huff src table pos byte left size ?
-  le size 11 ?
+  le size precision ?
   call jpeg_extend src size pos byte left sample ?
   add at base 6
   owner.load pred state at ?
@@ -60,14 +62,18 @@ refine:
   owner.load pred coeff start ?
   add sample sample pred
 store:
-  add bound sample 2048
-  le bound 4095 ?
+  shl limit 1 precision
+  add bound sample limit
+  shl limit limit 1
+  lt bound limit ?
   owner.store coeff start sample ?
   return ok
 end
 
 private proc jpeg_progress_ac in src:bytes state:owner coeff:owner start:word table:word pos:word byte:word left:word ok = err =
-  locals k:word se:word al:word end:word at:word eob:word sym:word run:word size:word value:word bound:word
+  locals k:word se:word al:word end:word at:word eob:word sym:word run:word size:word value:word bound:word precision:word limit:word
+  owner.load precision state 11 ?
+  add precision precision 2
   owner.load eob state 81 ?
   eq eob 0 -> band skip
 skip:
@@ -97,13 +103,16 @@ zrl:
   le k end ?
   jump more
 introduce:
-  le size 10 ?
+  le size precision ?
   add k k run
   le k se ?
   call jpeg_extend src size pos byte left value ?
   shl value value al
-  add bound value 1023
-  le bound 2046 ?
+  shl limit 1 precision
+  sub limit limit 1
+  add bound value limit
+  shl limit limit 1
+  le bound limit ?
   add at start k
   owner.store coeff at value ?
   add k k 1

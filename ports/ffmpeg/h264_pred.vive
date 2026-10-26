@@ -1,0 +1,501 @@
+import storage
+
+# H.264 intra prediction from FFmpeg's h264pred_template.c.
+# Copyright (c) 2003–2011 Michael Niedermayer. LGPL-2.1-or-later.
+# The single plane contains the destination and the available edge samples.
+
+private proc pred_read in plane:bytes at:word unit:word val?:word ok = val err =
+  eq unit 1 -> byte half
+byte:
+  bytes.load val plane at ?
+  return ok
+half:
+  bytes.read val plane at u16le ?
+  return ok
+end
+
+private proc pred_write in plane:mutbytes at:word unit:word val:word ok = err =
+  eq unit 1 -> byte half
+byte:
+  bytes.store plane at val ?
+  return ok
+half:
+  bytes.write plane at u16le val ?
+  return ok
+end
+
+# Admit rows of width bytes without first forming (rows-1)*abs(stride).
+private proc pred_rows in plane:bytes start:word stride:word rows:word width:word ok = err =
+  locals n:word last:word room:word pitch:word limit:word rem:word
+  bytes.len n plane
+  lt n width -> failed fit
+fit:
+  sub n n width
+  lt n start -> failed extent
+extent:
+  sub last rows 1
+  eq last 0 -> done direction
+direction:
+  sub room n start
+  sub pitch 0 stride
+  select.lt room stride 0x8000000000000000 room start
+  select.lt pitch stride 0x8000000000000000 stride pitch
+  divmod limit rem room last ?
+  lt limit pitch -> failed done
+done:
+  return ok
+failed:
+  return err
+end
+
+private proc pred_sum in plane:bytes start:word step:word side:word unit:word sum?:word ok = sum err =
+  locals i:word at:word v:word total:word
+  set total 0
+  set i 0
+  set at start
+next:
+  call pred_read plane at unit v ?
+  add total total v
+  drop v
+  add at at step
+  add i i 1
+  lt i side -> next done
+done:
+  set sum total
+  return ok
+end
+
+# Fill or copy one predicted row. A four-byte row uses one u32; all longer
+# rows are whole u64 elements. Packed accesses allow unaligned addresses.
+private proc pred_row in plane:mutbytes dest:word top:word width:word pattern:word copy:word ok = err =
+  locals pos:word src:word off:word v:word
+  set pos dest
+  set src top
+  eq width 4 -> short init
+short:
+  eq copy 1 -> get4 const4
+get4:
+  bytes.read v plane src u32le ?
+  jump put4
+const4:
+  and v pattern 0xffffffff
+put4:
+  bytes.write plane pos u32le v ?
+  return ok
+init:
+  set off 0
+again:
+  eq copy 1 -> get8 const8
+get8:
+  bytes.read v plane src u64le ?
+  jump put8
+const8:
+  set v pattern
+put8:
+  bytes.write plane pos u64le v ?
+  drop v
+  add pos pos 8
+  add src src 8
+  add off off 8
+  lt off width -> again done
+done:
+  return ok
+end
+
+private proc pred_gradient in plane:bytes center:word step:word unit:word slope?:word ok = slope err =
+  locals k:word delta:word above:word below:word hi:word lo:word total:word
+  set total 0
+  set k 1
+pair:
+  mul delta k step
+  add above center delta
+  sub below center delta
+  call pred_read plane above unit hi ?
+  call pred_read plane below unit lo ?
+  sub hi hi lo
+  mul hi hi k
+  add total total hi
+  drop hi
+  drop lo
+  add k k 1
+  lt k 9 -> pair scale
+scale:
+  mul slope total 5
+  add slope slope 32
+  sar slope slope 6 32
+  return ok
+end
+
+private proc pred_plane16 in plane:mutbytes origin:word top:word left:word stride:word unit:word depth:word ok = err =
+  locals at:word h:word v:word a:word b:word sample:word hi:word lo:word cap:word row:word col:word start:word pixel_step:word
+  set pixel_step unit
+  mul at unit 7
+  add at at top
+  call pred_gradient plane at pixel_step unit h ?
+  mul at stride 7
+  add at at left
+  call pred_gradient plane at stride unit v ?
+  mul at unit 15
+  add at at top
+  call pred_read plane at unit hi ?
+  mul at stride 15
+  add at at left
+  call pred_read plane at unit lo ?
+  add a hi lo
+  add a a 1
+  mul a a 16
+  add b h v
+  mul b b 7
+  sub a a b
+  shl cap 1 depth
+  sub cap cap 1
+  set row 0
+  set start origin
+line:
+  set col 0
+  set b a
+  set at start
+pixel:
+  sar sample b 5 32
+  select.lt hi cap sample cap sample
+  select.lt sample sample 0x8000000000000000 hi 0
+  call pred_write plane at unit sample ?
+  add at at unit
+  add b b h
+  add col col 1
+  lt col 16 -> pixel advance
+advance:
+  add a a v
+  add start start stride
+  add row row 1
+  lt row 16 -> line done
+done:
+  return ok
+end
+
+private table pred_edges u8
+  # Basic modes 0..6, then six directional 4x4 modes.
+  1 2 3 7 2 1 0   1 7 7 7 1 2
+end
+
+private proc pred_layout in plane:bytes origin:word stride:word depth:word side:word edges:word u?:word t?:word l?:word ok = u t l err =
+  locals unit:word width:word bit:word need:word pitch:word n:word top:word left:word limit:word
+  lt 14 depth -> failed depth_mask
+depth_mask:
+  shl bit 1 depth
+  and bit bit 0x5700
+  eq bit 0 -> failed dimensions
+dimensions:
+  select.eq unit depth 8 1 2
+  mul width side unit
+  sub pitch 0 stride
+  select.lt pitch stride 0x8000000000000000 stride pitch
+  lt pitch width -> failed alignment
+alignment:
+  sub bit unit 1
+  and bit bit pitch
+  eq bit 0 -> output failed
+output:
+  call pred_rows plane origin stride side width ?
+  set top origin
+  set left origin
+  and need edges 1
+  eq need 0 -> left_edge top_edge
+top_edge:
+  lt stride 0x8000000000000000 -> top_positive top_negative
+top_positive:
+  lt origin pitch -> failed up
+up:
+  sub top origin pitch
+  jump corner
+top_negative:
+  bytes.len n plane
+  sub limit n width
+  sub limit limit origin
+  lt limit pitch -> failed down
+down:
+  add top origin pitch
+corner:
+  and need edges 4
+  eq need 0 -> left_edge require_corner
+require_corner:
+  lt top unit -> failed left_edge
+left_edge:
+  and need edges 2
+  eq need 0 -> admitted check_left
+check_left:
+  lt origin unit -> failed left_rows
+left_rows:
+  sub left origin unit
+  call pred_rows plane left stride side unit ?
+admitted:
+  set u unit
+  set t top
+  set l left
+  return ok
+failed:
+  return err
+end
+
+# Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
+# origin is the offset of the first destination sample in the admitted plane.
+proc h264_pred_square in plane:mutbytes origin:word stride:word depth:word side:word mode:word out?:word ok = out err =
+  locals unit:word width:word bit:word top:word left:word value:word a:word b:word shift:word pattern:word repeat:word at:word row:word copy:word pixel_step:word
+  eq side 16 -> mode_check four
+four:
+  eq side 4 -> small_mode failed
+small_mode:
+  eq mode 3 -> failed mode_check
+mode_check:
+  lt 6 mode -> failed dimensions
+dimensions:
+  set bit mode
+  call pred_edges bit ?
+  call pred_layout plane origin stride depth side bit unit top left ?
+  mul width side unit
+  eq mode 3 -> planar basic
+planar:
+  call pred_plane16 plane origin top left stride unit depth ?
+  jump done
+basic:
+  set a 0
+  set b 0
+  set value 0
+  eq mode 6 -> midpoint edge_mode
+midpoint:
+  sub shift depth 1
+  shl value 1 shift
+  jump render
+edge_mode:
+  lt mode 2 -> render dc
+dc:
+  eq mode 5 -> top_dc sum_left
+sum_left:
+  drop a
+  call pred_sum plane left stride side unit a ?
+  eq mode 4 -> single top_dc
+top_dc:
+  drop b
+  set pixel_step unit
+  call pred_sum plane top pixel_step side unit b ?
+  eq mode 2 -> both single
+both:
+  add value a b
+  add value value side
+  select.eq shift side 4 3 5
+  shr value value shift
+  jump render
+single:
+  add value a b
+  shr bit side 1
+  add value value bit
+  select.eq shift side 4 2 4
+  shr value value shift
+render:
+  select.eq repeat unit 1 0x0101010101010101 0x0001000100010001
+  mul pattern value repeat
+  select.eq copy mode 0 1 0
+  set at origin
+  set row 0
+next:
+  eq mode 1 -> horizontal paint
+horizontal:
+  drop value
+  call pred_read plane left unit value ?
+  mul pattern value repeat
+  add left left stride
+paint:
+  call pred_row plane at top width pattern copy ?
+  add at at stride
+  add row row 1
+  lt row side -> next done
+done:
+  mul out side side
+  return ok
+failed:
+  return err
+end
+
+# Each entry is the first index of an edge filter. A set bit 4 selects
+# (a+b+1)/2; otherwise use (a+2*b+c+2)/4. The edge order is left[3..0],
+# top-left, top[0..3], top-right[0..3]. Horizontal modes transpose the edges.
+private table dir4_taps u8
+  # down-left
+  5 6 7 8
+  6 7 8 9
+  7 8 9 10
+  8 9 10 11
+  # down-right
+  3 4 5 6
+  2 3 4 5
+  1 2 3 4
+  0 1 2 3
+  # vertical-right
+  20 21 22 23
+  3 4 5 6
+  2 20 21 22
+  1 3 4 5
+  # horizontal-down
+  20 3 2 1
+  21 4 20 3
+  22 5 21 4
+  23 6 22 5
+  # vertical-left
+  21 22 23 24
+  5 6 7 8
+  22 23 24 25
+  6 7 8 9
+  # horizontal-up
+  21 5 22 6
+  22 6 23 7
+  23 7 24 8
+  24 8 25 9
+end
+
+private proc edge4 in primary:word secondary:word extra:word corner:word index:word bits:word mask:word value?:word ok = value err =
+  locals packed:word lane:word shift:word
+  lt index 4 -> west middle
+west:
+  set packed secondary
+  sub lane 3 index
+  jump extract
+middle:
+  eq index 4 -> pivot north
+pivot:
+  set value corner
+  return ok
+north:
+  lt index 9 -> first rest
+first:
+  set packed primary
+  sub lane index 5
+  jump extract
+rest:
+  set packed extra
+  sub lane index 9
+  select.lt lane 3 lane 3 lane
+extract:
+  mul shift lane bits
+  shr value packed shift
+  and value value mask
+  return ok
+end
+
+private proc directional_pixel in primary:word secondary:word extra:word corner:word recipe:word bits:word mask:word val?:word ok = val err =
+  locals index:word a:word b:word c:word
+  and index recipe 15
+  call edge4 primary secondary extra corner index bits mask a ?
+  add index index 1
+  call edge4 primary secondary extra corner index bits mask b ?
+  lt recipe 16 -> three two
+two:
+  add a a b
+  add a a 1
+  shr val a 1
+  return ok
+three:
+  add index index 1
+  call edge4 primary secondary extra corner index bits mask c ?
+  add a a c
+  mul b b 2
+  add a a b
+  add a a 2
+  shr val a 2
+  return ok
+end
+
+# FFmpeg may point right at the picture or at a four-sample fallback.
+# Its fixed native-endian representation is passed by value after copying.
+proc h264_pred_direction4 in plane:mutbytes origin:word stride:word depth:word mode:word right:word out?:word ok = out err =
+  locals unit:word top:word left:word edges:word side:word bits:word mask:word topbits:word leftbits:word corner:word pos:word step:word v:word i:word branch:word primary:word secondary:word extra:word index:word row:word col:word at:word recipe:word
+  lt mode 7 -> failed high
+high:
+  lt 12 mode -> failed load
+load:
+  set side 4
+  set edges mode
+  call pred_edges edges ?
+  call pred_layout plane origin stride depth side edges unit top left ?
+  mul bits unit 8
+  select.eq mask unit 1 0xff 0xffff
+  set topbits 0
+  set leftbits 0
+  set corner 0
+  and branch edges 4
+  eq branch 0 -> top_edge corner_edge
+corner_edge:
+  sub pos top unit
+  drop corner
+  call pred_read plane pos unit corner ?
+top_edge:
+  and branch edges 1
+  eq branch 0 -> left_edge read_top
+read_top:
+  eq unit 1 -> packed4 packed8
+packed4:
+  bytes.read topbits plane top u32le ?
+  jump left_edge
+packed8:
+  bytes.read topbits plane top u64le ?
+left_edge:
+  and branch edges 2
+  eq branch 0 -> orient read_left
+read_left:
+  set i 0
+  set pos left
+  set step 0
+gather:
+  call pred_read plane pos unit v ?
+  shl v v step
+  add leftbits leftbits v
+  drop v
+  add pos pos stride
+  add step step bits
+  add i i 1
+  lt i side -> gather orient
+orient:
+  set primary topbits
+  set secondary leftbits
+  set extra right
+  eq mode 10 -> transpose other
+other:
+  eq mode 12 -> transpose start
+transpose:
+  set primary leftbits
+  set secondary topbits
+  eq mode 12 -> extend start
+extend:
+  mul step bits 3
+  shr v leftbits step
+  and v v mask
+  select.eq step unit 1 0x01010101 0x0001000100010001
+  mul extra v step
+  drop v
+start:
+  sub index mode 7
+  mul index index 16
+  set row 0
+  set pos origin
+line:
+  set at pos
+  set col 0
+pixel:
+  set recipe index
+  call dir4_taps recipe ?
+  call directional_pixel primary secondary extra corner recipe bits mask v ?
+  call pred_write plane at unit v ?
+  drop v
+  add at at unit
+  add index index 1
+  add col col 1
+  lt col side -> pixel next
+next:
+  add pos pos stride
+  add row row 1
+  lt row side -> line done
+done:
+  set out 16
+  return ok
+failed:
+  return err
+end

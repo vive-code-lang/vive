@@ -1,0 +1,556 @@
+import pnm.vive
+
+# FFmpeg's P1-P6 parser recognizes four header separators. At the start of a
+# field, '#' skips through LF. Inside a field it belongs to the token.
+private proc packet_space in byte:word space:word ok = err =
+  set space 1
+  eq byte 32 -> done tab
+tab:
+  eq byte 9 -> done lf
+lf:
+  eq byte 10 -> done cr
+cr:
+  eq byte 13 -> done no
+no:
+  set space 0
+done:
+  return ok
+end
+
+# mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
+# pnm_get has a 31-byte token and consumes the next character as lookahead.
+private proc packet_field in src:bytes at:word mode:word ceiling:word value:word complete:word separated:word ok = err =
+  locals n:word byte:word space:word length:word digit:word phase:word
+  bytes.len n src
+  set complete 0
+  set separated 0
+  set value 0
+  set space 0
+skip:
+  lt at 2147483647 ?
+  lt at n -> inspect wait
+inspect:
+  bytes.load byte src at ?
+  add at at 1
+  eq byte 35 -> comment classify
+comment:
+  lt at 2147483647 ?
+  lt at n -> comment_byte wait
+comment_byte:
+  bytes.load byte src at ?
+  add at at 1
+  eq byte 10 -> skip comment
+classify:
+  call packet_space byte space ?
+  eq space 1 -> skip begin
+begin:
+  set length 0
+  set phase 0
+token:
+  call packet_space byte space ?
+  eq space 1 -> delimiter token_size
+token_size:
+  eq length 31 -> finish numeric
+numeric:
+  eq mode 0 -> advance active
+active:
+  eq phase 2 -> advance sign
+sign:
+  eq length 0 -> plus digits
+plus:
+  eq byte 43 -> advance digits
+digits:
+  le 48 byte -> upper suffix
+upper:
+  le byte 57 -> decimal suffix
+decimal:
+  set phase 1
+  sub digit byte 48
+  mul value value 10
+  add value value digit
+  le value ceiling -> advance overflow
+overflow:
+  eq mode 2 ?
+  set value 0
+  set phase 2
+  jump advance
+suffix:
+  eq mode 1 -> dimension_suffix ignore
+dimension_suffix:
+  lt 0 value ?
+ignore:
+  set phase 2
+advance:
+  add length length 1
+  lt at 2147483647 ?
+  lt at n -> next wait
+next:
+  bytes.load byte src at ?
+  add at at 1
+  jump token
+delimiter:
+  set separated 1
+finish:
+  set complete 1
+  eq mode 1 -> positive max
+positive:
+  lt 0 value ?
+  return ok
+max:
+  eq mode 2 -> max_lower wait
+max_lower:
+  lt 0 value -> max_upper fallback
+max_upper:
+  le value 65535 -> wait fallback
+fallback:
+  set value 255
+wait:
+  return ok
+end
+
+private proc packet_extent in k:word w:word h:word limit:word size:word count:word ok = err =
+  call pnm_layout k w h limit size ?
+  mul count w h
+  eq k 3 -> triple raw_rgb
+raw_rgb:
+  eq k 6 -> triple done
+triple:
+  mul count count 3
+done:
+  return ok
+end
+
+# A plain packet ends at the first 'P' outside a '#' through LF comment, or
+# at EOF. The raster decoder still sees digits inside those same comments.
+private proc packet_plain_end in src:bytes at:word eof:word stop:word closed:word comment:word ok = err =
+  locals n:word byte:word
+  bytes.len n src
+  set stop at
+  set closed 1
+look:
+  lt stop n -> inspect exhausted
+inspect:
+  bytes.load byte src stop ?
+  eq comment 1 -> line syntax
+line:
+  eq byte 10 -> uncomment advance
+uncomment:
+  set comment 0
+  jump advance
+syntax:
+  eq byte 80 -> found hash
+hash:
+  eq byte 35 -> start_comment advance
+start_comment:
+  set comment 1
+advance:
+  lt stop 2147483647 ?
+  add stop stop 1
+  jump look
+exhausted:
+  set closed eof
+found:
+  return ok
+end
+
+# The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
+# sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
+private proc packet_digit in src:bytes at:word stop:word k:word limit:word closed:word value:word got:word ok = err =
+  locals byte:word digits:word
+  set value 0
+  set got 0
+skip:
+  lt at stop -> look done
+look:
+  bytes.load byte src at ?
+  add at at 1
+  le 48 byte -> upper skip
+upper:
+  le byte 57 -> first skip
+first:
+  eq k 1 -> bit number
+bit:
+  and value byte 1
+  jump ready
+number:
+  set digits 0
+decimal:
+  sub byte byte 48
+  mul value value 10
+  add value value byte
+  le value limit ?
+  add digits digits 1
+  lt at stop -> following exhausted
+following:
+  bytes.load byte src at ?
+  add at at 1
+  eq digits 5 -> ready classify
+classify:
+  le 48 byte -> upper_digit ready
+upper_digit:
+  le byte 57 -> decimal ready
+exhausted:
+  eq closed 1 -> ready done
+ready:
+  set got 1
+done:
+  return ok
+end
+
+# status=0 is a live, potentially valid prefix. All other results in that
+# case are zero. A malformed packet, including an incomplete EOF, refuses
+# without publishing any result. A ready packet ends at exactly consumed.
+private proc packet_scan in src:bytes eof:word recover:word status?:word kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word consumed?:word ok = status kind width height maxval raster pixel_bytes consumed err =
+  locals n:word byte:word k:word at:word field:word got:word sep:word w:word h:word limit:word size:word count:word stop:word closed:word cursor:word i:word value:word mode:word ceiling:word rem:word comment:word result:word
+  set result 1
+  le eof 1 ?
+  bytes.len n src
+  lt 0 n -> magic wait
+magic:
+  bytes.load byte src 0 ?
+  eq byte 80 ?
+  lt 1 n -> kind_byte wait
+kind_byte:
+  bytes.load k src 1 ?
+  le 49 k ?
+  le k 54 ?
+  sub k k 48
+  set at 0
+  set field 0
+  set got 0
+  set sep 0
+  set mode 0
+  set ceiling 0
+  call packet_field src at mode ceiling field got sep ?
+  eq got 1 -> read_width wait
+read_width:
+  set w 0
+  # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
+  # Reject positive prefixes too large for even one line, without waiting for EOF.
+  divmod ceiling rem 2147483646 1032 ?
+  sub ceiling ceiling 128
+  set mode 1
+  call packet_field src at mode ceiling w got sep ?
+  eq got 1 -> read_height wait
+read_height:
+  set h 0
+  add field w 128
+  mul field field 8
+  divmod ceiling rem 2147483646 field ?
+  sub ceiling ceiling 128
+  call packet_field src at mode ceiling h got sep ?
+  eq got 1 -> bitmap wait
+bitmap:
+  set limit 1
+  eq k 1 -> extent raw_bitmap
+raw_bitmap:
+  eq k 4 -> extent read_limit
+read_limit:
+  set mode 2
+  set ceiling 65535
+  call packet_field src at mode ceiling limit got sep ?
+  eq got 1 -> extent wait
+extent:
+  eq sep 1 ?
+  set size 0
+  set count 0
+  call packet_extent k w h limit size count ?
+  lt k 4 -> plain binary
+binary:
+  add stop at size
+  le stop 2147483647 ?
+  le stop n -> ready short_raw
+short_raw:
+  eq recover 1 -> last_raw wait
+last_raw:
+  eq eof 1 -> truncated wait
+truncated:
+  set stop n
+  jump ready
+plain:
+  set stop 0
+  set closed 0
+  set comment 0
+  call packet_plain_end src at eof stop closed comment ?
+  eq recover 1 -> plain_recovery validate
+plain_recovery:
+  eq closed 1 -> ready resume
+resume:
+  add result comment 2
+  jump ready
+validate:
+  set cursor at
+  set i 0
+  set value 0
+samples:
+  lt i count -> sample enough
+sample:
+  call packet_digit src cursor stop k limit closed value got ?
+  eq got 1 -> advance unfinished
+advance:
+  add i i 1
+  jump samples
+unfinished:
+  eq closed 0 ?
+  jump wait
+enough:
+  eq closed 1 -> minimum wait
+minimum:
+  # The stock decoder also checks one decoded scanline's worth of bytes for
+  # every row before reading plain samples, including 16-bit gray/RGB.
+  sub field stop at
+  le size field ?
+  jump ready
+ready:
+  set status result
+  set kind k
+  set width w
+  set height h
+  set maxval limit
+  set raster at
+  set pixel_bytes size
+  set consumed stop
+  return ok
+wait:
+  eq eof 0 ?
+  set status 0
+  set kind 0
+  set width 0
+  set height 0
+  set maxval 0
+  set raster 0
+  set pixel_bytes 0
+  set consumed 0
+  return ok
+end
+
+proc pnm_packet in src:bytes eof:word status?:word kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word consumed?:word ok = status kind width height maxval raster pixel_bytes consumed err =
+  locals recover:word
+  set recover 0
+  call packet_scan src eof recover status kind width height maxval raster pixel_bytes consumed ?
+  return ok
+end
+
+# On an already rejected, header-valid packet, recover the framing separately
+# from sample decoding. For plain data, discard everything scanned so far and
+# retain just the comment state; raw data ends by extent or a truncated EOF.
+proc pnm_packet_recover in src:bytes eof:word state:word next_state?:word consumed?:word ok = next_state consumed err =
+  locals request:word status:word kind:word width:word height:word limit:word raster:word pixels:word stop:word at:word closed:word comment:word
+  le eof 1 ?
+  le state 2 ?
+  eq state 0 -> header resume
+header:
+  set request 1
+  call packet_scan src eof request status kind width height limit raster pixels stop ?
+  lt 0 status ?
+  sub next_state status 1
+  set consumed stop
+  return ok
+resume:
+  set at 0
+  set stop 0
+  set closed 0
+  sub comment state 1
+  call packet_plain_end src at eof stop closed comment ?
+  eq closed 1 -> boundary open
+boundary:
+  set next_state 0
+  jump done
+open:
+  add next_state comment 1
+done:
+  set consumed stop
+  return ok
+end
+
+private proc packet_plain_decode in src:bytes at:word stop:word dst:mutbytes k:word width:word height:word limit:word ok = err =
+  locals row:word x:word y:word out:word value:word got:word acc:word mask:word peak:word half:word rem:word closed:word
+  set closed 1
+  set row width
+  eq k 3 -> rgb gray
+rgb:
+  mul row row 3
+gray:
+  set peak 255
+  le limit 255 -> start wide
+wide:
+  set peak 65535
+start:
+  shr half limit 1
+  set y 0
+  set out 0
+  set value 0
+  set got 0
+row_loop:
+  lt y height -> row_start done
+row_start:
+  set x 0
+  set acc 0
+  set mask 128
+pixel:
+  call packet_digit src at stop k limit closed value got ?
+  eq got 1 ?
+  add x x 1
+  eq k 1 -> bitmap scale
+bitmap:
+  mul value value mask
+  add acc acc value
+  shr mask mask 1
+  eq mask 0 -> flush end_test
+end_test:
+  eq x row -> flush pixel
+flush:
+  bytes.store dst out acc ?
+  add out out 1
+  set mask 128
+  set acc 0
+  jump next
+scale:
+  mul value value peak
+  add value value half
+  divmod value rem value limit ?
+  eq peak 255 -> byte word
+byte:
+  bytes.store dst out value ?
+  add out out 1
+  jump next
+word:
+  bytes.write dst out u16be value ?
+  add out out 2
+next:
+  lt x row -> pixel next_row
+next_row:
+  add y y 1
+  jump row_loop
+done:
+  return ok
+end
+
+proc pnm_packet_decode in src:bytes dst:mutbytes eof:word written?:word consumed?:word ok = written consumed err =
+  locals status:word k:word w:word h:word limit:word raster:word size:word stop:word capacity:word out:word
+  call pnm_packet src eof status k w h limit raster size stop ?
+  eq status 1 ?
+  bytes.len capacity dst
+  le size capacity ?
+  lt k 4 -> plain raw
+plain:
+  call packet_plain_decode src raster stop dst k w h limit ?
+  jump done
+raw:
+  eq k 4 -> bitmap samples
+bitmap:
+  set out 0
+  call pnm_copy src raster dst out size ?
+  jump done
+samples:
+  # The pinned raw decoder normalizes even samples greater than MAXVAL.
+  set out 0
+  call pnm_samples src raster dst k limit size out ?
+done:
+  set written size
+  set consumed stop
+  return ok
+end
+
+# Once an image has been delivered, stock can discard an unrecognized suffix.
+# Protect a real next magic and keep a split 'P'. The initial one or two
+# unmatched bytes are still a failed packet at EOF, as in the registered parser.
+proc pnm_packet_tail in src:bytes eof:word continuing:word discarded?:word ok = discarded err =
+  locals n:word pos:word byte:word next:word
+  le eof 1 ?
+  le continuing 1 ?
+  bytes.len n src
+  lt 0 n ?
+  eq continuing 1 -> begin threshold
+threshold:
+  lt n 3 -> partial begin
+partial:
+  eq eof 0 ?
+  set discarded 0
+  return ok
+begin:
+  set pos 0
+scan:
+  lt pos n -> read finish
+read:
+  bytes.load byte src pos ?
+  eq byte 80 -> magic advance
+magic:
+  add next pos 1
+  lt next n -> examine pending
+pending:
+  eq eof 0 -> save advance
+examine:
+  bytes.load byte src next ?
+  le 49 byte -> upper advance
+upper:
+  le byte 55 -> save float
+float:
+  eq byte 70 -> save lower_f
+lower_f:
+  eq byte 102 -> save half
+half:
+  eq byte 72 -> save lower_h
+lower_h:
+  eq byte 104 -> save advance
+save:
+  lt 0 pos ?
+  set discarded pos
+  return ok
+advance:
+  add pos pos 1
+  jump scan
+finish:
+  set discarded pos
+  return ok
+end
+
+# Image2 assigns one timestamp tick per packet. FFmpeg's default rawvideo CFR
+# output fills a gap with older and newer pixels and repeats the median of the
+# last three previous-frame counts at EOF. Leading and trailing failed packets
+# alone publish no pixels. The pin suppresses duplication above 3,240,000.
+proc pnm_packet_cadence in eof:word seen:word missed:word a:word b:word c:word previous?:word current?:word ok = previous current err =
+  locals lo:word hi:word
+  le eof 1 ?
+  le seen 1 ?
+  eq eof 1 -> flush frame
+frame:
+  set previous 0
+  set current 1
+  eq seen 0 -> done gap
+gap:
+  eq missed 0 -> done limit
+limit:
+  lt missed 3240000 -> repeat dropped
+repeat:
+  sub previous missed 1
+  set current 2
+  return ok
+dropped:
+  set current 0
+done:
+  return ok
+flush:
+  set current 0
+  le a b -> ordered reversed
+ordered:
+  set lo a
+  set hi b
+  jump median
+reversed:
+  set lo b
+  set hi a
+median:
+  le c lo -> low upper
+upper:
+  le hi c -> high between
+low:
+  set previous lo
+  return ok
+high:
+  set previous hi
+  return ok
+between:
+  set previous c
+  return ok
+end

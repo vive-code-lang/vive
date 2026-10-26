@@ -1,0 +1,99 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "probe.h"
+#include <stdlib.h>
+#include <string.h>
+
+static void usage(FILE *out)
+{
+    fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_entries sections]\n"
+          "             [-select_streams stream] [-count_packets] [-show_data] -of json input\n",out);
+}
+static bool entries(struct Options *o,char *list)
+{
+    o->show_entries=true;
+    for (char *group=list; group;) {
+        char *next=strchr(group,':'); if (next) *next++=0;
+        char *fields=strchr(group,'='); if (fields) *fields++=0;
+        enum Section sec;
+        if (!strcmp(group,"packet")) sec=PACKET;
+        else if (!strcmp(group,"stream")) sec=STREAM;
+        else if (!strcmp(group,"format")) sec=FORMAT;
+        else if (!strcmp(group,"stream_tags") || !strcmp(group,"format_tags") || !strcmp(group,"stream_disposition")) {
+            size_t sub=!strcmp(group,"stream_tags") ? 0 : !strcmp(group,"format_tags") ? 1 : 2;
+            if (sub==2) o->disposition_entries=fields; else o->tag_entries[sub]=fields;
+            o->extra[sub]=!fields || *fields;
+            group=next; continue;
+        } else return false;
+        o->section[sec]=!fields || *fields; o->entries[sec]=fields;
+        group=next;
+    }
+    return true;
+}
+static bool numeric(const char *s)
+{ return *s && strspn(s,"0123456789")==strlen(s); }
+static bool parse(struct Options *o,int argc,char **argv)
+{
+    for (int i=1;i<argc;i++) {
+        const char *a=argv[i];
+        if (!strcmp(a,"-show_packets")) o->section[PACKET]=true;
+        else if (!strcmp(a,"-show_streams")) o->section[STREAM]=true;
+        else if (!strcmp(a,"-show_format")) o->section[FORMAT]=true;
+        else if (!strcmp(a,"-show_data")) o->data=true;
+        else if (!strcmp(a,"-count_packets")) o->count=true;
+        else if (!strcmp(a,"-show_entries")) { if (++i==argc || !entries(o,argv[i])) return false; }
+        else if (!strcmp(a,"-of") || !strcmp(a,"-output_format") || !strcmp(a,"-print_format")) {
+            if (++i==argc || (strcmp(argv[i],"json") && strcmp(argv[i],"json=compact=1"))) return false;
+        } else if (!strcmp(a,"-v") || !strcmp(a,"-loglevel")) { if (++i==argc) return false; }
+        else if (!strcmp(a,"-hide_banner")) continue;
+        else if (!strcmp(a,"-select_streams")) {
+            if (++i==argc) return false;
+            const char *s=argv[i];
+            if (!numeric(s) && ((*s!='a' && *s!='v') || (s[1] && (s[1]!=':' || !numeric(s+2))))) return false;
+            o->selector=s;
+        } else {
+            if (!strcmp(a,"-i")) { if (++i==argc) return false; a=argv[i]; }
+            else if (a[0]=='-' && a[1]) return false;
+            if (o->path) return false;
+            o->path=a;
+        }
+    }
+    if (!o->path) return false;
+    o->pipe=!strcmp(o->path,"-") || !strcmp(o->path,"pipe:") || !strcmp(o->path,"pipe:0") || !strcmp(o->path,"fd:");
+    return true;
+}
+static uint8_t *read_all(FILE *file,size_t *size)
+{
+    size_t n=0,cap=32768; uint8_t *buf=malloc(cap);
+    if (!buf) return NULL;
+    for (;;) {
+        size_t got=fread(buf+n,1,cap-n,file); n+=got;
+        if (n<cap) break;
+        if (cap>SIZE_MAX/2) { free(buf); return NULL; }
+        cap*=2;
+        uint8_t *next=realloc(buf,cap); if (!next) { free(buf); return NULL; }
+        buf=next;
+    }
+    if (ferror(file)) { free(buf); return NULL; }
+    *size=n; return buf;
+}
+int main(int argc,char **argv)
+{
+    struct Options o={0};
+    if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"-help"))) { usage(stdout); return 0; }
+    if (!parse(&o,argc,argv)) { usage(stderr); return 1; }
+    FILE *f=o.pipe ? stdin : fopen(o.path,"rb");
+    struct Probe p={.pipe=o.pipe}; uint8_t *bytes=NULL; const char *error=NULL;
+    if (!f) error="cannot open input";
+    else {
+        bytes=read_all(f,&p.size);
+        if (!o.pipe) fclose(f);
+        if (!bytes) error="cannot read input";
+        else { p.bytes=bytes; error=probe_media(&p); }
+    }
+    bool ok;
+    if (error) { fprintf(stderr,"%s: %s\n",o.path,error); fputs("{}\n",stdout); ok=false; }
+    else ok=probe_write(stdout,&p,&o) && !fflush(stdout);
+    for (size_t i=0;i<p.stream_count;i++) free(p.streams[i].tags.items);
+    free(p.tags.items); free(p.packets); free(bytes);
+    return !ok;
+}

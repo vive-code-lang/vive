@@ -60,9 +60,15 @@ def marked(work, src, ffprobe):
     return path
 
 
-def expect_refusal(argv, *, data=None):
-    r = subprocess.run(argv,input=data,capture_output=True,timeout=15)
-    assert r.returncode != 0 and not r.stdout and b"Sanitizer" not in r.stderr and b"runtime error:" not in r.stderr, (argv,r)
+def check_refusal(argv, result, diagnostic):
+    assert result.returncode == 1 and not result.stdout, (argv, result)
+    assert diagnostic in result.stderr, (argv, result)
+    assert b"Sanitizer" not in result.stderr and b"runtime error:" not in result.stderr, (argv, result)
+
+
+def expect_refusal(argv, diagnostic, *, data=None):
+    result = subprocess.run(argv, input=data, capture_output=True, timeout=15)
+    check_refusal(argv, result, diagnostic)
 
 
 def run(app, stock, sources, work):
@@ -77,7 +83,7 @@ def run(app, stock, sources, work):
         good([stock,"-v","error","-y","-i",base,"-map","0:"+kind+":0","-c","copy","-f","matroska",single])
         selected_modes = ["pcm"] if kind=="a" else modes[1:]
         rows[single.stem] = test_media(app,stock,single,work,selected_modes,decode=kind=="v")
-        expect_refusal(args(app,single,"-","raw" if kind=="a" else "pcm"))
+        expect_refusal(args(app,single,"-","raw" if kind=="a" else "pcm"), b"Matroska output refused\n")
     data = base.read_bytes()
     # Even a known-size Segment on stdin remains a complete-buffer operation.
     with subprocess.Popen(args(app,"-","-","pcm"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -103,23 +109,23 @@ def run(app, stock, sources, work):
     protected = work/"preserved.out"
     absent = work/"never-created.out"
     protected.write_bytes(sentinel)
-    expect_refusal(args(app,corrupt,protected,"pcm"))
-    expect_refusal(args(app,"-",absent,"dump_extra"),data=corrupt.read_bytes())
+    expect_refusal(args(app,corrupt,protected,"pcm"), b"Matroska header refused\n")
+    expect_refusal(args(app,"-",absent,"dump_extra"), b"Matroska header refused\n", data=corrupt.read_bytes())
     assert not absent.exists() and protected.read_bytes() == sentinel
     # A valid header and one accepted cluster precede a malformed final block.
     late = work/"late-corruption.mkv"
     simple = element(0xa3,block(257,0,0x80,b"abcd"))
     late.write_bytes(document(tracks(),cluster(simple)+cluster(b"\\xa3\\x89xx")))
-    expect_refusal(args(app,late,protected,"pcm"))
-    expect_refusal(args(app,late,"-","pcm"))
-    expect_refusal(args(app,base,protected,"pcm",overwrite=False))
+    expect_refusal(args(app,late,protected,"pcm"), b"Matroska packet refused\n")
+    expect_refusal(args(app,late,"-","pcm"), b"Matroska packet refused\n")
+    expect_refusal(args(app,base,protected,"pcm",overwrite=False), os.fsencode(protected)+b": ")
     assert protected.read_bytes() == sentinel
     original = work/"same-source.mkv"
     original.write_bytes(data)
     alias = work/"same-inode.out"
     if not alias.exists(): os.link(original,alias)
-    expect_refusal(args(app,original,original,"pcm"))
-    expect_refusal(args(app,original,alias,"dump_extra"))
+    expect_refusal(args(app,original,original,"pcm"), os.fsencode(original)+b": ")
+    expect_refusal(args(app,original,alias,"dump_extra"), os.fsencode(alias)+b": ")
     same("input survived same-file and hardlink destinations",original.read_bytes(),data)
     return {"outputs":rows,"refusals":["requested absent audio/video track","existing name without -y",
             "early and late corruption before named or streamed publication","same path and hard link preserved",

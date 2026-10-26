@@ -39,12 +39,13 @@ def main():
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
-    def export(module, entries, directory=PORT, *trusted_modules):
+    def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
         objects = []
         for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
             with source.open("w") as stream:
-                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), name, "vive_" + name]
+                procedure = (procedures or {}).get(name, name)
+                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), procedure, "vive_" + name]
                 for trusted in trusted_modules:
                     command += ["--trust-foreign-module", trusted]
                 subprocess.run(command, cwd=CORE, stdout=stream, check=True)
@@ -59,23 +60,39 @@ def main():
     formats += export("wav_mux", ["wav_header", "wav_header_bits", "wav_header_layout"])
     formats += export("wav_pcm", ["wav_pcm_convert"])
     formats += export("wav_stream", ["wav_stream_start", "wav_stream_chunk", "wav_stream_extent", "wav_stream_frames"])
+    formats += export("wav_container", ["wav_demux_info", "wav_ffmpeg_info", "wav_ffmpeg_pipe_info", "wav_ffmpeg_audio_info",
+                                       "wav_container_start", "wav_ds64_size", "wav_ds64", "wav_validate_table",
+                                       "wav_table_done", "wav_stream_step", "wav_wire_audio", "wav_rifx_format", "wav_swap_pcm"])
+    formats += export("wav_wide_mux", ["wav_rf64_header", "wav_ffmpeg_header", "wav_rifx_header", "wav_ffmpeg_pad"])
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
+    formats += export("flac_stream", ["flac_stream_start", "flac_stream_block", "flac_stream_layout", "flac_stream_packet"])
     formats += export("flac_encode", ["flac_encode_frame", "flac_encode_frame_bits"])
     formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
-        formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy"], PORT / "matroska")
+        formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
+                                     "mkv_m4v_copy", "mkv_data_copy"], PORT / "matroska")
         host += [PORT / "matroska/command.c", PORT / "matroska/reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
+        formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
+                                     "pnm_packet_recover", "pnm_packet_cadence"], PORT / "pnm")
+        host.append(PORT / "pnm/stream.c")
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
+        from mjpeg.jpeg_target import jpeg_decoder_for_cc
+        _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
+        formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
+        formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
+        host.append(PORT / "swscale/image_buffer.c")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
-        host.append(PORT / "png_file.c")
+        formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
+                                        "png_encode_row", "png_encode_chunk"])
+        host += [PORT / "png_file.c", PORT / "png_output.c"]
         libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]
