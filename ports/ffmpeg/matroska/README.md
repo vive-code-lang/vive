@@ -12,7 +12,7 @@ Plain M4V emits the selected packet bytes. Some Matroska inputs keep the MPEG-4 
 
 ## Reader boundary
 
-The native exports borrow the same immutable source span. They publish results only on success. Every returned offset is relative to the start of that span. A C visitor exposes the same checked results to other clients and performs no container parsing. [Native signatures and callback layout](matroska.h) · [Visitor](reader.c)
+The native exports borrow the same immutable source span. They publish results only on success. Every returned offset is relative to the start of that span. `vive_mkv_visit` delivers the first video and audio tracks. `vive_mkv_visit_all` delivers every supported track in physical packet order, including additional audio streams. Both use the same checked parser. [Native signatures and callback layout](matroska.h) · [Visitor](reader.c)
 
 1. `vive_mkv_open` returns the segment end, track bounds, first cluster offset, timestamp scale in nanoseconds and optional Segment Duration. A missing duration has width zero. A present value retains its positive finite IEEE-754 bits in Segment ticks.
 2. `vive_mkv_select` returns the first video and audio track numbers in physical track order. Zero denotes an absent kind. `vive_mkv_track` enumerates dimensions or PCM sample rate/channels, CodecPrivate, default duration in nanoseconds and the lacing permission.
@@ -35,5 +35,7 @@ python3 ports/ffmpeg/matroska/command_check.py --app "$WORK/app/vive-ffmpeg" \
 ```
 
 Add `--sanitize` to either build command for ASan and UBSan. The ordinary probe links only libc on macOS; FFmpeg is an independent test program. The corpus checks selected payloads byte-for-byte, block positions, codec-private bytes, stored PTS, ticks and physical key flags. The raw decoder consumes only the extracted M4V access units and configuration. Display-order YUV and PCM bytes are compared with stock whole-file decoding. A crafted referenced group holds an intra picture. Stock’s demuxer reports it non-key, while its MPEG-4 parser recognizes the picture as key. The packet probe reports the container flag. [Probe checker](check.py) · [Real command checker](command_check.py)
+
+On the three-track file, the first-track visitor returned 9 packets. The all-track visitor returned 24 packets with all 161,401 payload bytes matching stock, including the 15 packets from the third track. Pass `--all` to the standalone probe to enumerate them. [All-track results](all-tracks-results.json)
 
 The first no-lacing milestone at `e2cd3813` passed 87 packets and 26 refusals on eight fixtures, including unknown Segment/Cluster boundaries. The later lacing and CLI results are recorded separately. [First milestone](results.json) · [Lacing cases](lacing-results.json) · [Stream-copy cases](copy-results.json)

@@ -82,12 +82,13 @@ end
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
+proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
   locals n:word tag:word a:word b:word open:word limit:word top:word block:word stop:word simple:word dt:word keyval:word
   locals tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word
   bytes.len n src
   le segmentEnd n ?
   le cursor segmentEnd ?
+  le allTracks 1 ?
   eq video audio -> bad setup
 setup:
   set tag 0
@@ -196,7 +197,7 @@ not_video:
 unselected:
   call mkv_known src tracksStart tracksEnd tn top ?
   eq top 1 ?
-  jump loop
+  eq allTracks 0 -> loop timestamp
 timestamp:
   lt clusterTime 0xffffffffffffffff ?
   lt raw 0x8000 -> positive negative

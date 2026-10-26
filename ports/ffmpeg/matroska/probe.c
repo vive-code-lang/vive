@@ -32,8 +32,10 @@ static bool frame(void *ctx, const uint64_t b[11], const uint64_t f[4])
 
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 2;
-    FILE *src = strcmp(argv[1], "-") ? fopen(argv[1], "rb") : stdin;
+    bool all = argc == 3 && !strcmp(argv[1],"--all");
+    if (argc != 2 && !all) return 2;
+    const char *path = argv[argc-1];
+    FILE *src = strcmp(path,"-") ? fopen(path,"rb") : stdin;
     FILE *report = tmpfile();
     uint8_t *bytes = NULL, block[65536];
     size_t used = 0, cap = 0, n;
@@ -53,7 +55,7 @@ int main(int argc, char **argv)
     }
     if (ferror(src)) goto done;
     const struct ViveMkvVisitor visitor = {header,track,frame};
-    const char *failure = vive_mkv_visit(bytes,used,&visitor,report);
+    const char *failure = (all ? vive_mkv_visit_all : vive_mkv_visit)(bytes,used,&visitor,report);
     if (failure) {
         fprintf(stderr,"%s refused with all outputs untouched\n",failure);
         goto done;

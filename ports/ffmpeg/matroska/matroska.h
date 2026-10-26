@@ -16,7 +16,7 @@ bool vive_mkv_track(const uint8_t *src, size_t bytes, uint64_t cursor, uint64_t 
                     uint64_t *allow_lacing);
 bool vive_mkv_packet(const uint8_t *src, size_t bytes, uint64_t segment_end, uint64_t cursor,
                      uint64_t cluster_end, uint64_t cluster_time, uint64_t video, uint64_t audio,
-                     uint64_t tracks_start, uint64_t tracks_end, uint64_t *next, uint64_t *bound,
+                     uint64_t tracks_start, uint64_t tracks_end, uint64_t all_tracks, uint64_t *next, uint64_t *bound,
                      uint64_t *base, uint64_t *track, uint64_t *pts, uint64_t *key, uint64_t *block_at,
                      uint64_t *payload_at, uint64_t *payload_end, uint64_t *block_duration, uint64_t *lace_mode);
 bool vive_mkv_laces(const uint8_t *src, size_t bytes, uint64_t start, uint64_t end, uint64_t mode,
@@ -37,4 +37,6 @@ struct ViveMkvVisitor {
 /* Visit checked, borrowed spans in file order. NULL means success. */
 const char *vive_mkv_visit(const uint8_t *src, size_t size, const struct ViveMkvVisitor *visitor,
                            void *context);
+const char *vive_mkv_visit_all(const uint8_t *src, size_t size, const struct ViveMkvVisitor *visitor,
+                               void *context);
 #endif

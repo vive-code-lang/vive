@@ -19,8 +19,9 @@ NO_TIME = 1 << 63
 ABSENT = (1 << 64) - 1
 
 
-def run_probe(app, path, via_pipe=False):
-    result = good([app, "-" if via_pipe else path], data=path.read_bytes() if via_pipe else None)
+def run_probe(app, path, via_pipe=False, all_tracks=False):
+    options = ["--all"] if all_tracks else []
+    result = good([app, *options, "-" if via_pipe else path], data=path.read_bytes() if via_pipe else None)
     rows = [line.split() for line in result.stdout.decode().splitlines()]
     return {name: [list(map(int, row[1:])) for row in rows if row[0] == name]
             for name in ("header", "selected", "track", "packet")}
@@ -60,9 +61,22 @@ def compare(app, ffmpeg, path, decode=True):
         chunk = src[at:at+size]
         same("borrowed packet payload", chunk, pkt["data"])
         payloads[track].append(chunk)
+    complete = run_probe(app,path,all_tracks=True)
+    same("all supported tracks on pipe", run_probe(app,path,via_pipe=True,all_tracks=True),complete)
+    same("all-track count",len(complete["packet"]),len(ref["packets"]))
+    all_sizes = []
+    for row,pkt,physical in zip(complete["packet"],ref["packets"],packet_flags):
+        track, pts, key, pos, at, size, _, dt = row[3:11]
+        same("unfiltered packet fields",(track,pts,key,pos,dt),
+             (numbers[pkt["stream_index"]],physical.get("pts",NO_TIME),int("K" in physical["flags"]),
+              int(physical["pos"]),physical.get("duration",0)))
+        same("unfiltered borrowed bytes",src[at:at+size],pkt["data"])
+        all_sizes.append(size)
     counts = {"tracks": numbers, "selected": [video, audio], "packets": len(selected),
               "payload_bytes": sum(len(p["data"]) for p, _ in selected), "scale_ns": scale,
               "physical_duration_ticks":duration}
+    counts["all_supported_track_packets"] = len(all_sizes)
+    counts["all_supported_track_payload_bytes"] = sum(all_sizes)
     differences = sum(p["flags"] != raw["flags"] for p,raw in selected)
     counts["stock_parser_key_flag_changes"] = differences
     if decode:
