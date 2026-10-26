@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "allocation.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <pthread.h>
@@ -78,7 +79,7 @@ static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
 
 bool vive_allocate(struct vive_row *row, uint64_t count) {
     if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
-    uint64_t *cells = count ? calloc((size_t)count, sizeof *cells) : NULL;
+    uint64_t *cells = count ? vv_allocation_result(calloc((size_t)count, sizeof *cells)) : NULL;
     if (count && !cells) return false;
     row->v.owner.cells = cells;
     row->v.owner.length = count;
@@ -93,7 +94,7 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
     if (!allocation_allowed(row, count)) return false;
     uint64_t old = row->v.owner.length;
     if (count <= old) return true;
-    uint64_t *cells = realloc(row->v.owner.cells, count * sizeof *cells);
+    uint64_t *cells = vv_allocation_result(realloc(row->v.owner.cells, count * sizeof *cells));
     if (!cells) return false;
     memset(cells + old, 0, (count - old) * sizeof *cells);
     row->v.owner.cells = cells;

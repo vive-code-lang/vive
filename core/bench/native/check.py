@@ -250,6 +250,17 @@ def check_default_runtime(backend, compiler, work):
     assert (result.returncode, result.stdout) == (1, ""), (result.returncode, result.stdout, result.stderr)
 
 
+def check_allocator_refusal(backend, compiler, work):
+    source = work / "allocation-edges.c"
+    source.write_text(run([backend, "export", HERE / "allocation-edges.vive", "probe", "vive_allocation_edges"]))
+    host = work / "allocator-host.o"
+    run([compiler, "-O2", "-std=c11", "-c", HERE / "allocation-edges.c", "-o", host])
+    exe = work / "allocation-edges"
+    run([compiler, "-O3", "-flto", "-std=c11", "-pthread", f"-I{RUNTIME}", source, RUNTIME / "runtime.c",
+         host, "-Wl,--wrap=malloc", "-Wl,--wrap=calloc", "-Wl,--wrap=realloc", "-o", exe])
+    run([exe])
+
+
 def check_buffer_export(backend, compiler, work):
     source = HERE / "export-buffer.vive"
     run([backend.with_name("vive"), "check", source])
@@ -310,11 +321,13 @@ def main():
             verify(case, native, reference)
         check_thread_creation_failure(backend, compiler, work)
         check_default_runtime(backend, compiler, work)
+        check_allocator_refusal(backend, compiler, work)
         check_buffer_export(backend, compiler, work)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
           f"{rejected} invalid sources were rejected.")
     print("Three idle-sibling programs made zero pthread_create calls; two live-sibling programs exercised EAGAIN.")
     print("Default builds sent twice with realloc denied and returned service status 0/1 on success/cancel with malloc denied.")
+    print("The LTO export preserved successful allocation and both allocator refusal paths.")
     print("4 calls through the exported C ABI passed and 3 checked procedures were refused export.")
 
 

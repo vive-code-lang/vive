@@ -1,0 +1,16 @@
+proc probe in data:owner result scratch ok data:owner result:word scratch err data:owner result:word scratch
+  alloc scratch 2 else allocate_refused
+  release scratch
+  alloc scratch 0 else allocate_refused
+  grow scratch 4 else grow_refused
+  release scratch
+  set result 7
+  return ok
+grow_refused:
+  release scratch
+  set result 11
+  return ok
+allocate_refused:
+  set result 9
+  return ok
+end
