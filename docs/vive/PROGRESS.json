@@ -37,7 +37,7 @@
       "scope": "Experimental structured Rust rendering of checked scalar/read-only Core leaves; not a proved host-borrow correspondence or production backend.",
       "checks": "251199 compact ordering cases; nested loops, empty/truncated slices, wrapping arithmetic, and rejection of owner writes passed.",
       "measurements": "core/bench/defradb-ordering/results/rust-module-macos.json: 504 unpinned prepared-input samples. Generated code remains slower than compact Rust on forward cases.",
-      "remaining": "Direct typed access to original Rust host data, first-call overhead removal, pinned Linux comparison and Rust parity remain in progress."
+      "remaining": "Superseded for original-host inputs by the typed direct Rust backend below; this token experiment remains a separate diagnostic control."
     },
     "word_collections": "Checked Core libraries: word vector, ring deque, hash map and set. Their storage, public word fields, construction states and private helpers are declared in Vive. Named frames erase to checked slots. Source conformance, model traces and native timings are in core/bench/collections/.",
     "owned_vector": {
@@ -60,7 +60,14 @@
     "layout_sharing": "7 implementations across 1/8/32/64 layouts; shared/specialized/hybrid with matched proven Rust index arithmetic",
     "index_lemmas": "192 Z3 UNSAT obligations plus non-vacuity and missing-invariant counterexample; FFI/compiler assumptions remain",
     "defra_operand": "2,169 pairs per target/profile against Go/Rust controls; added native static FFI fixture compares pinned StoredDocument::apply and encoded records",
-    "domain_frontend": "Named domains; local/private monomorphic inference; canonical API fingerprint; checked signed64 ABI; public exports only"
+    "domain_frontend": "Named domains; local/private monomorphic inference; canonical API fingerprint; checked signed64 ABI; public exports only",
+    "direct_rust_host": {
+      "implementation": "core/Vive/RustHost.lean; core/RustHostMain.lean; lake exe nativeRust export FILE PROCEDURE",
+      "scope": "Read-only records, slices and strings borrowed for one call; scalar results. Host-specific type rules use the shared parser and elaborator. Safe Rust code uses monomorphized Host projections, without packing, allocation or runtime callbacks.",
+      "checks": "251199 original-string cases plus 18 additional string cases and 652 actual DefraDB query tests. First and 40000 repeated helper calls made zero GlobalAlloc attempts. Eight negative admission tests and executable name-collision cases pass. A separate interpreter agrees on 2736 inputs across 76 accepted control-flow programs.",
+      "measurements": "Pinned actual root/child plan construction has no stable ranking across current warm cells. Default helper measurements found a manual-adapter inlining regression; matched actual-binding and first-plan reruns are in progress. No universal Rust performance win is claimed.",
+      "remaining": "Complete actual-binding performance comparison and retain its raw evidence. Host projections and Rust lowering remain trusted; no host-value operational preservation proof or System/Values connector is claimed."
+    }
   },
   "validation": {
     "integrity": "passed",

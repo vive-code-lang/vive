@@ -250,13 +250,14 @@ I/O in the host while introducing useful components.
 | Product deployment | Select feature-equivalent full/lean bundles. Require independent compatibility, persistence/recovery and mixed-node tests before matched throughput, startup, RSS and deployment-size conclusions. |
 
 The direct ordering pilot passes the original Rust host views through
-`HostLeaf.compile`, which invokes `Frontend.elaborate` with read-only host
+`nativeRust export`. Its entry, `Vive.RustHost.compile` (originally
+`HostLeaf.compile`), invokes `Frontend.elaborate` with read-only host
 rules and renders safe Rust. Rust type checking and integration tests validate
 this route. A preservation proof for those host operations remains open.
 The ordinary `LowLevel.compileSource` entry
 accepts System values. Support for those host views at that entry still needs
 a connector. K-means exercises mutable traversal inside the pinned Rust module.
-[Host renderer](../../core/bench/defradb-ordering/HostLeaf.lean).
+[Host renderer](../../core/Vive/RustHost.lean).
 Their retained results and
 reproduction details belong in the
 [ordering integration record](../../core/bench/defradb-ordering/integration/direct/README.md)
@@ -268,7 +269,7 @@ required null/missing, numeric, residual-filter and pagination distinctions.
 Use the ordering and traversal cases in the S1 corpus, then exercise this
 handoff during S2.
 
-1. Surface emits one ordering procedure through the admitted `HostLeaf` path,
+1. Surface emits one ordering procedure through the admitted `nativeRust` path,
    preserving input ownership, result codes and the error exit. Core and
    Surface can then use that example to test a shared host-entry interface.
 2. Core publishes the traversal plan, callback access, normal-return and host
@@ -306,8 +307,9 @@ laws. Earlier value/reactor studies retain their separate semantics unless
 explicitly connected. Arbitrary generated native code, host adapters and
 external toolchains retain the boundaries stated above.
 
-Current Vive source references use
+The traversal references use
 `9c1b103b8ba3367b63fef863ad9f3dbf4a8f0349`, including scoped traversal,
 its Rust emitter and integration harness. Native fork elision is present at
-`36aab0ad07b5aa3202da778969933102340c4320`. Benchmark records name their own
-source and toolchain identities.
+`36aab0ad07b5aa3202da778969933102340c4320`. The public Rust host entry
+was added in `d9de2e5`. Benchmark records name their own source and toolchain
+identities.

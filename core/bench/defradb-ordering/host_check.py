@@ -22,7 +22,7 @@ def main():
     source = subprocess.check_output(['git','show',f'{PIN}:{SOURCE}'], cwd=args.rust_repo,text=True)
     helper = source[source.index('pub fn can_be_ordered_by_index('):source.index('/// Equality-fixed scalar fields')]
     support = (HERE/'borrowed_harness.rs').read_text().split('fn main() {')[0].replace('__RUST_HELPER__',helper)
-    generated = subprocess.check_output(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(HERE/'host.vive'),'ordering_host'],cwd=CORE,text=True)
+    generated = subprocess.check_output([str(CORE/'.lake/build/bin/nativeRust'),'export',str(HERE/'host.vive'),'ordering_host'],cwd=CORE,text=True)
     flags = ['--edition=2021','-Awarnings','-Copt-level=3','-Ccodegen-units=1']
     with tempfile.TemporaryDirectory(prefix='vive-direct-host-') as tmp:
         root = Path(tmp)

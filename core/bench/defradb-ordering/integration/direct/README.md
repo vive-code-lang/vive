@@ -12,7 +12,8 @@ omits generated Rust. From the Vive `core/` directory, generate that source into
 the isolated Rust checkout after applying the patch:
 
 ```sh
-lake env lean --run bench/defradb-ordering/HostLeaf.lean \
+lake build nativeRust
+.lake/build/bin/nativeRust export \
   bench/defradb-ordering/host.vive ordering_host \
   > "$RUST_CHECKOUT/crates/query/src/planner/index_selection/ordering_host_generated.rs"
 ```

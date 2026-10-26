@@ -1,9 +1,9 @@
 import Vive.Frontend
 
-/-! Experimental read-only host leaves. One call-scoped region, scalar-only
+/-! Read-only Rust host leaves. One call-scoped region, scalar-only
 exports, checked with Core's shared elaborator. Safe Rust enforces lifetimes;
 this is not the owned-buffer model's correspondence theorem. -/
-namespace HostLeaf
+namespace Vive.RustHost
 open Vive Vive.Language Vive.Frontend
 inductive Ty where
   | vacant | word | boolean | text | view (name : String) | slice (element : Ty)
@@ -60,6 +60,7 @@ private def signature (s : SignatureNames) : Result (Signature Ctx) := do
   unless names.Nodup do throw "duplicate host slot"
   let exit := fun tokens => do
     let fields ← tokens.mapM binding
+    unless (fields.map Prod.fst).Nodup do throw "duplicate host result slot"
     for (name,_) in fields do discard <| nameIndex "result" name names
     return names.map fun n => (fields.lookup n).getD .vacant
   return ⟨names,xs.map Prod.snd,(← exit s.success,← exit s.failure)⟩
@@ -181,7 +182,7 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
     throw "host types must refer to declared records, supported slices or scalars"
   unless f.exits.1 == f.exits.2 do throw "host exits must match"
   unless f.exits.1.all (fun t => t == .vacant || t == .word || t == .boolean) do throw "borrowed host values cannot escape as results"
-  let mut lines := ["// Generated from checked call-scoped HostLeaf IR.","#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");","pub trait Host {"]
+  let mut lines := ["// Generated from checked call-scoped Vive host IR.","#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");","pub trait Host {"]
   for (name,fs) in s do
     lines := lines ++ [s!"type {rustName name};"]
     for (m,t) in fs do
@@ -222,9 +223,4 @@ def compile (source name : String) : Result String := do
   let (s,doc) ← parse source
   let p ← Frontend.elaborate (rules s) (fun _ => resolver) doc
   emit s p name
-end HostLeaf
-def main (args : List String) : IO UInt32 := do
-  let [file,name] := args | IO.eprintln "usage: lake env lean --run HostLeaf.lean FILE PROCEDURE"; return 2
-  match HostLeaf.compile (← IO.FS.readFile file) name with
-  | .ok code => IO.println code; return 0
-  | .error err => IO.eprintln err; return 1
+end Vive.RustHost
