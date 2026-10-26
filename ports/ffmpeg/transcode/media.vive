@@ -316,6 +316,30 @@ end
 
 private foreign trusted nounwind proc par_raw_ready c vp_dec_ready in job:word input:word stream:word ok = err =
 private foreign trusted nounwind proc par_raw_source c vp_enc_source in job:word input?:word stream?:word ok = input stream err =
+private foreign trusted nounwind proc par_raw_audio c vp_is_audio in job:word index:word selected?:word ok = selected err =
+private foreign trusted nounwind proc par_raw_offer_audio c vp_offer_audio in job:word packet:word ok = err =
+
+# A successful offer moves the audio reference out of the producer's shell.
+# If the receiver closed, the still-full packet must be released here.
+proc par_gate_route in access:ParallelAccess job:word index:word packet:Packet empty?:EmptyPacket ok access job index empty err access job index empty
+  locals selected:word h:word
+  call par_raw_audio job index selected else refused
+  eq selected 0 -> skip offer
+skip:
+  call discard_packet packet empty ?
+  return ok
+offer:
+  unpack packet h
+  call par_raw_offer_audio job h else retained
+  pack empty h
+  return ok
+retained:
+  pack packet h
+refused:
+  call discard_packet packet empty -> failed failed
+failed:
+  return err
+end
 
 # The native rendezvous holds the decoder before its first read. The encoder
 # can inspect this same opened stream only until it releases the producer.

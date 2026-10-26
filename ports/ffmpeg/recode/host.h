@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 int vr_run_command(const char *input, const char *output, bool overwrite, bool xerror,
-                   int threads, uint64_t limit, bool hflip);
+                   int threads, uint64_t limit, bool hflip, bool audio);
 #ifdef VIVE_PARALLEL_RECODE
 struct AVFrame;
 int vr_hflip_picture(struct AVFrame *picture);

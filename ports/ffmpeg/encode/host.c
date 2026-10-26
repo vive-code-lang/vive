@@ -274,6 +274,9 @@ bool ve_header(uint64_t encoder, uint64_t output)
     s->time_base = e->time_base; s->avg_frame_rate = e->framerate; s->sample_aspect_ratio = e->sample_aspect_ratio;
     int rc = avcodec_parameters_from_context(s->codecpar,e);
     if (rc >= 0) rc = av_dict_set(&s->metadata,"encoder",LIBAVCODEC_IDENT " mpeg4",0);
+#ifdef VIVE_PARALLEL_RECODE
+    if (rc >= 0) rc = vp_add_audio_stream(o);
+#endif
     if (rc >= 0) rc = open_output_io(o);
     if (rc >= 0) rc = avformat_write_header(o,NULL);
     if (rc >= 0) { avio_flush(o->pb); rc = o->pb->error; }
@@ -392,14 +395,17 @@ bool ve_packet_unref(uint64_t packet)
     return !inject("packet_unref",packet) || failure("release packet reference",AVERROR(EIO));
 }
 
-bool ve_write(uint64_t output, uint64_t packet)
+static bool write_packet(uint64_t output, uint64_t packet, unsigned index)
 {
     AVFormatContext *o = (AVFormatContext *)(uintptr_t)output;
     AVPacket *p = (AVPacket *)(uintptr_t)packet;
-    AVStream *s=o->streams[0];
+    AVStream *s=o->streams[index];
     av_packet_rescale_ts(p,p->time_base,s->time_base);
     p->time_base=s->time_base; p->stream_index=s->index; p->pos=-1;
     packet_time("write",p);
+#if defined(VIVE_PARALLEL_RECODE) && defined(VIVE_RECODE_TESTS)
+    vp_trace_mux(p);
+#endif
     if (inject("write",packet)) p->stream_index=(int)o->nb_streams;
     int rc=av_interleaved_write_frame(o,p);
     packet_state("write",p);
@@ -407,6 +413,18 @@ bool ve_write(uint64_t output, uint64_t packet)
     event("write",rc<0 ? "error" : "ok",packet,rc);
     return rc>=0 || failure("write encoded packet",rc);
 }
+
+bool ve_write(uint64_t output, uint64_t packet)
+{
+    return write_packet(output, packet, 0);
+}
+
+#ifdef VIVE_PARALLEL_RECODE
+bool ve_write_audio(uint64_t output, uint64_t packet)
+{
+    return write_packet(output, packet, 1);
+}
+#endif
 
 bool ve_trailer(uint64_t output)
 {
