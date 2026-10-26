@@ -1,0 +1,1148 @@
+{
+  "schema_version": 1,
+  "started_at_utc": "2026-10-26T03:16:31.481737+00:00",
+  "finished_at_utc": "2026-10-26T03:22:01.888931+00:00",
+  "target": "Linux x86_64",
+  "rustc": "1.99.1",
+  "profile": "super-dev",
+  "default_features": [
+    "p2p",
+    "native",
+    "wasmtime-runtime"
+  ],
+  "source_base": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "source_overlay": {
+    "description": "Existing direct-host query ordering overlay; no numeric Vive port or later six-slice port.",
+    "emitter_commit": "9e6f36f183d2add212a697a0722d27b619bd07bd",
+    "same_body_public_replay": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
+    "provenance": "Build owner identified the retained overlay; this run reused the resulting executable without rebuilding."
+  },
+  "artifact": "vector-f09179850a4bd488",
+  "cargo_lock_unchanged": true,
+  "build_reused": true,
+  "command": [
+    "taskset",
+    "-c",
+    "20",
+    "$VECTOR_TEST_BINARY",
+    "--test-threads=1"
+  ],
+  "command_path_note": "VECTOR_TEST_BINARY denotes the retained executable copied into a new isolated working directory.",
+  "environment_overrides": {
+    "TMPDIR": "isolated working directory/tmp",
+    "RUST_BACKTRACE": "1"
+  },
+  "exit_code": 0,
+  "elapsed_seconds": 330.4071969622746,
+  "discovered_tests": 271,
+  "counts": {
+    "passed": 255,
+    "failed": 0,
+    "ignored": 16,
+    "measured": 0,
+    "filtered_out": 0
+  },
+  "discovery_reconciled": true,
+  "note": "One full default-target execution. All 271 discovered test identities appear exactly once. The 16 upstream ignored measurements remain unrun. Elapsed time is not benchmark evidence.",
+  "cases": [
+    {
+      "name": "concurrent_hnsw::overlapping_inserts_keep_shared_links_and_metadata_counts",
+      "status": "passed"
+    },
+    {
+      "name": "concurrent_hnsw::structural_pruning_conflicts_with_a_new_link",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::a_dot_product_metric_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::a_query_of_the_wrong_width_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::a_reinsert_replaces_the_vector",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::a_trained_graph_meets_the_recall_gate",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::a_walk_is_bounded_even_along_an_ever_closer_chain",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::an_insert_after_training_is_found",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::an_untrained_index_is_exact",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::deletes_are_never_returned_and_consolidate",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::filtered_search_returns_only_admitted_nodes",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::recall_is_stable_across_update_cycles",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_engine::records_stay_within_the_slack_limit",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::a_code_of_another_length_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::an_older_reload_does_not_replace_a_newer_one",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::consolidation_drops_codes_with_records",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::every_loaded_code_reads_back",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::records_hold_ids_and_recall_holds",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_resident::the_cache_reloads_after_a_merge",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_delete_during_a_merge_aborts_the_merge_not_the_delete",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_delete_spanning_a_merge_commits_after_it",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_few_tombstones_wait_for_the_threshold",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_merge_commits_alongside_a_concurrent_insert",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_merge_folds_pending_inserts_into_the_graph",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_merged_delete_is_consolidated_by_the_merge",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_merged_node_is_reachable_through_back_edges",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_pending_delete_never_reaches_the_graph",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_plan_applies_like_a_build",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_recreated_node_leaves_the_delete_list",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_reinserted_node_is_found_by_its_new_vector_once",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::a_tombstone_without_a_record_is_dropped_by_consolidation",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::an_insert_after_training_only_joins_the_pending_set",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::an_insert_commits_after_a_merge_that_started_later",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::concurrent_inserts_after_training_both_commit",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::filtered_search_covers_pending_inserts",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::repeated_merges_drain_the_pending_set",
+      "status": "passed"
+    },
+    {
+      "name": "diskann_streaming::training_happens_inline_and_later_writes_wait_for_a_merge",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::a_candidate_on_the_base_is_skipped",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::a_crowding_edge_is_dropped",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::a_wider_angle_keeps_fewer_edges",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::an_empty_candidate_set_selects_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::angular_pruning_holds_its_angle",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::both_selectors_respect_the_cap",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::robust_prune_holds_the_alpha_rng_property",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::robust_prune_slack_keeps_more_edges",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::robust_prune_without_slack_is_the_heuristic",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::the_expanded_form_matches_the_naive_one",
+      "status": "passed"
+    },
+    {
+      "name": "edge_selection::the_nearest_candidate_is_always_kept",
+      "status": "passed"
+    },
+    {
+      "name": "ivf_real_corpus::ivf_real_corpus",
+      "status": "ignored",
+      "reason": "measurement; needs IVF_CORPUS_DIR"
+    },
+    {
+      "name": "ivf_real_corpus::rerank_read_cost",
+      "status": "ignored",
+      "reason": "measurement; needs IVF_CORPUS_DIR"
+    },
+    {
+      "name": "ivfflat_engine::a_corpus_vector_finds_itself",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_deleted_document_does_not_shorten_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_deleted_document_stops_ranking",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_document_written_after_the_build_is_searchable",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_filter_excludes_without_shortening_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_metric_the_coarse_step_cannot_share_cells_with_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_selective_filter_can_return_fewer_than_k_when_the_probed_lists_run_out",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_trained_index_is_exact_when_every_list_is_probed",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::a_zero_nprobe_is_derived_from_nlist",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::an_empty_index_builds_no_state",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::an_untrained_index_answers_exactly",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::building_marks_the_index_trained",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::k_zero_returns_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::live_count_at_least_agrees_with_live_count",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::recall_does_not_fall_as_nprobe_rises",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::results_are_ordered_nearest_first",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::should_build_becomes_true_once_the_threshold_is_crossed",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::should_build_is_false_on_an_empty_index",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::should_build_is_false_once_built",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::the_kind_is_reported",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::updating_a_vector_leaves_no_entry_in_its_previous_list",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_engine::updating_within_one_list_keeps_the_document",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_exactness::deletes_never_resurrect_and_every_survivor_matches_flat",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_exactness::nprobe_equal_to_nlist_matches_flat_exactly",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_recall_gate::a_single_probe_still_finds_most_neighbours",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_recall_gate::probing_every_list_matches_the_oracle_exactly",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_recall_gate::recall_against_ivfpq_and_hnsw_at_default_settings",
+      "status": "passed"
+    },
+    {
+      "name": "ivfflat_recall_gate::recall_rises_with_nprobe",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_corpus_vector_finds_itself",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_deleted_document_does_not_shorten_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_deleted_document_stops_ranking",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_document_written_after_the_build_is_searchable",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_filter_excludes_without_shortening_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_metric_adc_cannot_rank_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::a_trained_index_agrees_closely_with_an_exact_scan",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::an_empty_index_builds_no_state",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::an_untrained_index_answers_exactly",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::building_marks_the_index_trained",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::k_zero_returns_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::live_count_at_least_agrees_with_live_count",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::recall_does_not_fall_as_nprobe_rises",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::results_are_ordered_nearest_first",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::results_carry_exact_distances",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::should_build_becomes_true_once_the_threshold_is_crossed",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::should_build_is_false_on_an_empty_index",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::should_build_is_false_once_built",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::the_kind_is_reported",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::trained_distance_ties_keep_the_smallest_ids",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::updating_a_vector_leaves_no_entry_in_its_previous_list",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_engine::updating_within_one_list_keeps_the_document",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_recall_baseline::recall_vs_compression",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "ivfpq_recall_baseline::recall_vs_nprobe",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "ivfpq_recall_baseline::the_untrained_state_is_exact",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "ivfpq_recall_gate::a_single_probe_still_finds_most_neighbours",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_recall_gate::quantization_error_alone_stays_bounded",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_recall_gate::recall_rises_with_finer_codes",
+      "status": "passed"
+    },
+    {
+      "name": "ivfpq_recall_gate::recall_rises_with_nprobe",
+      "status": "passed"
+    },
+    {
+      "name": "kmeans_real_corpus::kmeans_real_corpus",
+      "status": "ignored",
+      "reason": "measurement; needs KMEANS_CORPUS_DIR"
+    },
+    {
+      "name": "quantize_kmeans::a_degenerate_sample_still_fits",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::an_empty_sample_fits_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::inertia_falls_as_k_rises",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::k_is_clamped_to_the_sample_size",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::nearest_agrees_with_an_exhaustive_scan",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::no_cluster_is_left_empty",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::separable_clusters_are_recovered",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_kmeans::the_same_seed_fits_the_same_centroids",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::a_code_is_far_smaller_than_the_vector",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::a_code_is_one_byte_per_subquantizer",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::a_quantizer_rebuilt_from_its_codebooks_is_identical",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::a_vector_ranks_nearest_its_own_code",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::an_indivisible_width_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::error_falls_as_subquantizers_rise",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::mismatched_codebooks_are_refused",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::reconstruction_is_closer_than_a_stranger",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_pq::the_lookup_table_agrees_with_the_reconstruction",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::a_budget_below_one_vector_still_holds_one",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::a_short_stream_is_kept_whole",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::a_wrong_width_vector_is_ignored",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::an_empty_stream_samples_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::the_capacity_falls_as_the_width_rises",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::the_same_seed_draws_the_same_sample",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::the_sample_is_drawn_from_the_whole_stream",
+      "status": "passed"
+    },
+    {
+      "name": "quantize_sample::the_sample_never_exceeds_its_byte_budget",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::a_built_index_finds_the_nearest_neighbours",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::a_deleted_document_stops_ranking",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::a_document_written_after_the_build_is_searchable",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::a_filter_excludes_without_shortening_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::a_wider_angle_builds_a_sparser_graph",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::an_empty_index_builds_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::an_unbuilt_index_answers_from_hnsw",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::building_marks_the_index_built",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::every_node_is_reachable_from_the_entry_point",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::k_zero_returns_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::live_count_at_least_agrees_with_live_count",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::no_node_exceeds_the_degree_cap",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::out_of_range_parameters_are_refused",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::results_are_ordered_nearest_first",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::saturated_backlinks_preserve_reachability",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::should_build_becomes_true_once_the_threshold_is_crossed",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::should_build_is_false_on_an_empty_index",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::should_build_is_false_once_built",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_engine::the_kind_is_reported",
+      "status": "passed"
+    },
+    {
+      "name": "ssg_vs_hnsw::recall_per_node_read",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_aux_store::a_later_write_replaces_an_earlier_one",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::a_prefix_scan_yields_exactly_its_prefix",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::a_scan_reports_the_key_as_written",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::an_empty_kind_scans_empty",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::an_entry_round_trips",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::epochs_are_isolated",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::indexes_are_isolated",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::kinds_do_not_leak_into_each_other",
+      "status": "passed"
+    },
+    {
+      "name": "vector_aux_store::the_graph_and_the_aux_space_are_independent",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::a_dimension_mismatch_is_rejected",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::a_saved_document_becomes_a_searchable_node",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::a_vector_is_indexed_whole_not_per_component",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::an_integer_vector_is_accepted",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::an_ordered_description_is_not_a_vector_index",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::clearing_a_vector_on_update_removes_the_node",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::deleting_a_document_removes_it_from_results",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::documents_without_a_usable_vector_are_not_indexed",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::dropping_a_trained_ivfflat_index_removes_every_key",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::dropping_the_index_removes_every_key",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::every_element_width_indexes_identically",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::out_of_range_parameters_are_refused_at_construction",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::parameter_validation_bounds_ssg_staging_graph",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::parameter_validation_rejects_inferred_pq_width_before_writing",
+      "status": "passed"
+    },
+    {
+      "name": "vector_collection_index::parameter_validation_requires_pq_m_to_divide_dimensions",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::a_query_of_the_wrong_width_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::a_second_vector_of_a_different_width_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::a_wider_vector_is_refused_too",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::an_empty_graph_answers_any_width_with_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::the_check_applies_to_every_element_width",
+      "status": "passed"
+    },
+    {
+      "name": "vector_dimensions::the_width_holds_across_many_inserts",
+      "status": "passed"
+    },
+    {
+      "name": "vector_disk_cost::vector_disk_cost",
+      "status": "ignored"
+    },
+    {
+      "name": "vector_distance_metrics::a_zero_vector_is_indexed_by_every_metric_but_cosine",
+      "status": "passed"
+    },
+    {
+      "name": "vector_distance_metrics::cosine_ignores_magnitude",
+      "status": "passed"
+    },
+    {
+      "name": "vector_distance_metrics::dot_prefers_the_longer_vector",
+      "status": "passed"
+    },
+    {
+      "name": "vector_distance_metrics::euclidean_ranks_by_straight_line_distance",
+      "status": "passed"
+    },
+    {
+      "name": "vector_distance_metrics::every_metric_builds_a_searchable_index",
+      "status": "passed"
+    },
+    {
+      "name": "vector_distance_metrics::only_cosine_normalizes_what_it_stores",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::a_dangling_entry_point_fails_the_insert",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::a_wider_search_does_not_lose_hits",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::an_empty_graph_searches_without_error",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::an_insert_into_a_fully_tombstoned_graph_is_findable",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::every_exercised_kind_satisfies_the_engine_trait",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::every_indexed_vector_retrieves_itself_first",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::fresh_graphs_and_light_waste_do_not_trigger_a_rebuild",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::iterate_nodes_skips_tombstones",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::k_of_zero_returns_nothing",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::out_of_range_parameters_are_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::params_match_the_go_defaults",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::rebuild_drops_tombstoned_nodes_and_links",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::rebuild_purges_stale_self_links_from_an_older_graph",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::recall_against_an_exact_scan_is_recorded",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::reinserting_an_id_replaces_its_vector",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::repeated_updates_keep_distinct_neighbors_and_entry_connectivity",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::results_are_ordered_nearest_first",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::sampled_levels_stay_within_the_bound",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::search_hits_carry_a_floating_point_distance_for_an_integer_query",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::the_flat_kind_is_exact",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::the_query_width_does_not_change_the_answer",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::the_same_seed_builds_the_same_graph",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::tombstoned_nodes_are_never_returned_but_still_route",
+      "status": "passed"
+    },
+    {
+      "name": "vector_engine::updating_the_only_upper_layer_node_preserves_lower_layer_routes",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::a_filter_cannot_resurrect_a_tombstone",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::a_filtered_search_is_deterministic",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::a_full_k_survives_every_selectivity",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::a_wider_filtered_search_does_not_lose_hits",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::both_kinds_agree_under_a_filter",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::boundary_counts_are_exact",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::every_query_width_filters_identically",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::filtering_works_against_a_persisted_graph",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::results_stay_ordered_and_distinct_under_a_filter",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::the_degenerate_filters_behave",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::the_filter_is_applied_during_the_walk",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::the_hits_are_the_nearest_admitted",
+      "status": "passed"
+    },
+    {
+      "name": "vector_filtered_search::traversal_passes_through_rejected_nodes",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::an_ivfpq_index_with_an_unrankable_metric_is_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::flat_and_hnsw_agree_on_a_small_corpus",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::flat_honours_deletes",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::flat_ignores_hnsw_parameters_that_hnsw_refuses",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::flat_returns_the_exact_ranking",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::only_hnsw_is_go_compatible",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::out_of_range_diskann_parameters_are_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::out_of_range_ssg_parameters_are_refused",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::the_diskann_algorithm_is_selectable",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::the_engine_kinds_are_distinct",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::the_flat_algorithm_is_selectable_and_dispatched",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::the_ivfpq_algorithm_is_selectable",
+      "status": "passed"
+    },
+    {
+      "name": "vector_flat_algorithm::the_ssg_algorithm_is_selectable",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_built_state::a_build_stays_inside_its_epoch",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_built_state::ivfflat_training_survives_a_commit",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_built_state::ivfpq_training_survives_a_commit",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_built_state::ssg_graph_survives_a_commit",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_cost::cost_against_a_kv_store",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_kv_cost::ivfflat_build_holds_nothing_corpus_sized",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_kv_cost::ivfflat_search_reads_only_the_probed_lists",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_kv_cost::ivfpq_build_streams_two_passes_over_live_nodes",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::a_corrupt_stored_value_is_an_error",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::a_graph_round_trips_through_the_store",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::a_node_scan_sees_one_epoch_only",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::a_v1_meta_decodes_with_zeroed_counters",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::clear_removes_the_aux_space_too",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::clearing_an_epoch_leaves_its_neighbours_alone",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::corrupt_values_are_rejected",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::keys_match_the_go_layout",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::keys_sort_into_contiguous_epochs",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::negative_zero_survives_the_codec",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::stored_nodes_are_byte_identical",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::values_match_the_go_codec",
+      "status": "passed"
+    },
+    {
+      "name": "vector_kv_store::values_round_trip",
+      "status": "passed"
+    },
+    {
+      "name": "vector_recall_baseline::dot_recall",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_recall_baseline::graph_shape",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_recall_baseline::recall_baseline",
+      "status": "ignored",
+      "reason": "measurement, minutes long; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_recall_baseline::recall_vs_effort",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_recall_baseline::recall_vs_m",
+      "status": "ignored",
+      "reason": "measurement; run with --ignored --nocapture"
+    },
+    {
+      "name": "vector_recall_gate::clustered_high_dimension_recall_holds",
+      "status": "passed"
+    },
+    {
+      "name": "vector_recall_gate::clustered_low_dimension_recall_holds",
+      "status": "passed"
+    },
+    {
+      "name": "vector_train_trigger::hnsw_never_builds_and_keeps_answering",
+      "status": "passed"
+    },
+    {
+      "name": "vector_train_trigger::training_triggers_through_bulk_index_from",
+      "status": "passed"
+    },
+    {
+      "name": "vector_train_trigger::training_triggers_through_vector_index_save",
+      "status": "passed"
+    }
+  ]
+}
