@@ -10,7 +10,8 @@ end
 
 # Frame state. 0..8: width, height, component count, layout, output bytes,
 # maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
-# 10 is the IDCT profile, and 11 is the JPEG sample precision.
+# 10 is the IDCT profile, 11 the sample precision, 12 an exact RGB tuple.
+# 86 latches the DCT color selection and 87 records the pre-SOF range comment.
 # At 16/20/24 are four source offsets per quantization/DC/AC table.
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
 # offsets, DC predictor, plane offset, width and height.
@@ -307,8 +308,63 @@ done:
   return ok
 end
 
+# Frame component identifiers are arbitrary distinct bytes. Apply a color
+# interpretation to a named tuple only when every identifier matches.
+private proc jpeg_unique_component in state:owner count:word id:word ok = err =
+  locals i:word base:word other:word
+  set i 0
+  set base 0
+search:
+  eq i count -> done previous
+previous:
+  call jpeg_component i base ?
+  owner.load other state base ?
+  eq id other -> duplicate next
+next:
+  add i i 1
+  jump search
+duplicate:
+  return err
+done:
+  return ok
+end
+
+private proc jpeg_color_names in state:owner count:word profile:word ok = err =
+  locals i:word base:word id:word expected:word
+  eq count 1 -> done start
+start:
+  set i 0
+  set base 0
+component:
+  call jpeg_component i base ?
+  owner.load id state base ?
+  set expected i
+  eq count 3 -> rgb ink
+rgb:
+  call jpeg_rgb_ids expected ?
+  jump compare
+ink:
+  call jpeg_cmyk_ids expected ?
+compare:
+  eq id expected -> next done
+next:
+  add i i 1
+  lt i count -> component named
+named:
+  eq count 3 -> rgb_tuple cmyk_tuple
+rgb_tuple:
+  owner.store state 12 1 ?
+  return ok
+cmyk_tuple:
+  eq profile 195 -> done ink_tag
+ink_tag:
+  owner.store state 9 1 ?
+done:
+  return ok
+end
+
 private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = err =
-  locals w:word h:word n:word spec:word id:word first:word expected:word i:word base:word at:word x:word y:word units:word value:word
+  locals w:word h:word n:word spec:word id:word expected:word i:word base:word at:word x:word y:word units:word value:word
   owner.load value state 8 ?
   eq value 0 ?
   bytes.load value src pos ?
@@ -376,10 +432,10 @@ shape:
   set i 0
   set units 0
   set base 0
-  bytes.load first src pos ?
 component:
   call jpeg_component i base ?
   bytes.load id src pos ?
+  call jpeg_unique_component state i id ?
   owner.store state base id ?
   add pos pos 1
   bytes.load spec src pos ?
@@ -390,31 +446,11 @@ component:
   le x 4 ?
   lt 0 y ?
   le y 4 ?
-  eq n 1 -> grayscale color_ids
+  eq n 1 -> grayscale store
 grayscale:
-  # A noninterleaved grayscale MCU is one block regardless of SOF's factors.
+  # A noninterleaved grayscale MCU is one data unit regardless of its factors.
   set x 1
   set y 1
-  jump store
-color_ids:
-  le first 1 -> numeric names
-numeric:
-  add expected first i
-  eq id expected ?
-  jump store
-names:
-  eq tag 195 -> invalid named_dct
-named_dct:
-  set expected i
-  eq n 3 -> rgb cmyk
-rgb:
-  call jpeg_rgb_ids expected ?
-  eq id expected ?
-  jump store
-cmyk:
-  call jpeg_cmyk_ids expected ?
-  eq id expected ?
-  owner.store state 9 1 ?    # CMYK identifiers imply Adobe transform zero.
 store:
   add at base 1
   owner.store state at x ?
@@ -435,6 +471,7 @@ quant_ok:
   lt i n -> component geometry
 geometry:
   le units 10 ?
+  call jpeg_color_names state n tag ?
   call jpeg_geometry state ?
   eq tag 194 -> progressive is_lossless
 is_lossless:
@@ -561,11 +598,11 @@ color:
   owner.load mode state 3 ?
   owner.load adobe state 9 ?
   owner.load precision state 11 ?
-  owner.load id state 32 ?
+  owner.load id state 12 ?
   eq n 4 -> four three
 three:
   le adobe 2 ?
-  eq id 82 -> rgb adobe_rgb
+  eq id 1 -> rgb adobe_rgb
 adobe_rgb:
   eq adobe 1 -> rgb done
 rgb:
@@ -575,7 +612,7 @@ high:
 subsampled:
   # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
   # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
-  eq id 82 -> named_sub done
+  eq id 1 -> named_sub done
 named_sub:
   eq mode 2 -> rgb8 check_440
 check_440:
@@ -601,9 +638,9 @@ rgb8:
   owner.store state 4 size ?
   return ok
 four:
-  eq precision 8 ?
-  # Match the four-component layouts the stock decoder identifies: full
-  # sampling or 4:2:0 with K sampled like luma or chroma.
+  le adobe 3 ?
+  # Four-component input is full sampling, or 4:2:0 with alpha/black
+  # sampled like luma or chroma. The native alpha plane is always full-size.
   owner.load mh state 5 ?
   owner.load mv state 6 ?
   owner.load hf state 381 ?
@@ -611,16 +648,53 @@ four:
   eq hf mh -> full_k sampled_k
 full_k:
   eq vf mv ?
-  eq mode 1 -> adobe4 sampled
+  eq mode 1 -> color_four check_high_full
+check_high_full:
+  eq mode 5 -> color_four sampled
 sampled_k:
   owner.load t state 43 ?
   eq hf t ?
   owner.load t state 44 ?
   eq vf t ?
+  eq precision 8 ?  # High-depth alpha enlargement is not admitted.
 sampled:
-  eq mode 3 ?
-adobe4:
-  eq adobe 1 -> cmyk ycck
+  eq mode 3 -> color_four high420
+high420:
+  eq mode 7 ?
+color_four:
+  eq precision 8 -> byte_color native_high
+byte_color:
+  eq adobe 1 -> cmyk maybe_ycck
+maybe_ycck:
+  eq adobe 3 -> ycck plain_small
+plain_small:
+  eq mode 1 -> alpha444 alpha420
+alpha444:
+  set mode 15
+  jump native_alpha
+alpha420:
+  set mode 23
+  jump native_alpha
+native_high:
+  eq mode 5 -> alpha444wide alpha420wide
+alpha444wide:
+  set mode 24
+  jump native_alpha
+alpha420wide:
+  set mode 25
+native_alpha:
+  owner.store state 3 mode ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  mul size w h
+  owner.load t state 387 ?  # fourth component's offset in samples
+  add size t size
+  eq precision 8 -> native_size wide_size
+wide_size:
+  shl size size 1
+native_size:
+  owner.store state 4 size ?
+  return ok
 cmyk:
   set mode 14
   jump four_planes

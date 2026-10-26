@@ -14,6 +14,7 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cli_check import Cli
+from alpha_check import cases as alpha_cases
 from adobe_check import EXTERNAL as ADOBE_EXTERNAL, cases as adobe_cases, refusals as adobe_refusals
 from jpeg_target import jpeg_decoder_for_cc
 from sampling_check import PHOTO, cases as sampling_cases, refusals as sampling_refusals
@@ -369,6 +370,7 @@ def main():
     p.add_argument("--stock-build", type=Path, required=True)
     p.add_argument("--djpeg",type=Path,help="independent libjpeg-turbo decoder for the 16-bit DICOM and category 16")
     p.add_argument("--cjpeg",type=Path,help="pinned libjpeg-turbo encoder for independent 440/411 photographs")
+    p.add_argument("--libjpeg-build",type=Path,help="pinned CMake libjpeg-turbo build for independent four-component encoding")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("--samples", type=Path, help="directory containing the fixed external source samples")
     p.add_argument("--fetch-samples", action="store_true", help="retrieve missing pinned samples")
@@ -398,6 +400,8 @@ def main():
         records.extend(lossless)
         records.extend(adobe_cases(c,stock,cli,historical,args.samples))
         records.extend(sampling_cases(c,stock,cli,historical,args.samples,args.cjpeg))
+        alpha,alpha_boundary = alpha_cases(c,stock,cli,historical,args.libjpeg_build,args.cc,work)
+        records.extend(alpha)
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,
@@ -405,7 +409,7 @@ def main():
                   "cc_target": c.target, "public_checked_procedure": c.source,
                   "sanitized_public_decode": args.sanitize,
                   "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
-                  "frames": records, "standard_stock_differences":standard, "refused": refusals}
+                  "frames": records, "standard_stock_differences":standard, "fourth_component_interpolation":alpha_boundary, "refused": refusals}
         if args.djpeg:
             report["independent_djpeg"] = {"program":os.path.relpath(args.djpeg.resolve(),ROOT),
                 "version":subprocess.run([args.djpeg,"-version"],capture_output=True,text=True,check=True).stderr.strip(),
@@ -414,6 +418,10 @@ def main():
             if client:
                 report[label] = {"program": os.path.relpath(client.binary, ROOT),
                                  "refused": client.refusals(make(8,8,[(1,1)],flat=True)[0])}
+        if args.libjpeg_build:
+            report["independent_four_component_encoder"]={"source_revision":LIBJPEG,
+                "library":os.path.relpath(args.libjpeg_build.resolve()/"libjpeg.a", ROOT),
+                "adapter":"ports/ffmpeg/mjpeg/four_component_fixture.c"}
         if args.cjpeg:
             report["independent_cjpeg"]={"program":os.path.relpath(args.cjpeg.resolve(),ROOT),
                 "version":subprocess.run([args.cjpeg,"-version"],capture_output=True,text=True,check=True).stderr.strip(),

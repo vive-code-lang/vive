@@ -92,9 +92,20 @@ rgb:
   set n 3
   jump shape
 need_four:
-  lt layout 14 -> done adobe_kind
+  eq layout 23 -> alpha_only adobe_kind
+alpha_only:
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  set i 3
+  call jpeg_adobe_widen state dst i w h ?
+  return ok
 adobe_kind:
-  le layout 15 -> four done
+  eq layout 14 -> four maybe_ycck
+maybe_ycck:
+  eq layout 15 -> four_color done
+four_color:
+  owner.load at state 9 ?
+  eq at 3 -> four done
 four:
   set n 4
 shape:
