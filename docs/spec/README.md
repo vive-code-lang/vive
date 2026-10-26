@@ -47,7 +47,7 @@ The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html
 
 The original same-layout frame counterexample is a negative declaration fixture: two explicit states of one frame cannot name the same live-field membership. A separate positive structural fixture performs raw cleanup and calls an implicit-full finalizer with one declared state. This preserves the limit of the rule: unique explicit layouts do not establish nominal custody or a required terminal action. The built-in transaction, typed resources and separate custody/instance models keep their stronger, distinct contracts. Earlier known-gap observations remain historical evidence in Git.
 
-The Core conformance run also exercises ordinary refusal propagation, owner transfer/disposal and source-located rejection controls. Callable Surface word exports have their own reference/Rust gate and report; that route does not replace standalone executable admission or establish a richer host connector.
+The Core conformance run also exercises ordinary refusal propagation, owner transfer/disposal and source-located rejection controls. Its storage-growth suite checks 27 reference/native outcomes with forced relocation, overlapping sparse flags, allocation refusal and active-loan rejection. Callable Surface word exports have their own reference/Rust gate and report; that route does not replace standalone executable admission or establish a richer host connector.
 
 The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
 

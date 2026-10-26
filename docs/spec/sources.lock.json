@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e",
+  "reviewed_commit": "81a08fc8ff42e8685a3df69457408d98a47f12b6",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -191,7 +191,10 @@
     },
     {
       "path": "core/Vive/Values/WordInputs.lean"
+    },
+    {
+      "path": "core/design/protocol-obligations/ForkOutcomes.lean"
     }
   ],
-  "review_reason": "Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct."
+  "review_reason": "Reviewed 81a08fc typed owner/sparse growth preservation, no-op/refusal and active-loan admission; mapped 3241bcf fork-outcome study separately from production behavior and ABI."
 }
