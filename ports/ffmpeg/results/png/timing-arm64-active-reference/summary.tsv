@@ -1,0 +1,9 @@
+content	width	height	layout	stock_median_ms	vive_median_ms	paired_vive_over_stock	ratio_orderstat_3	ratio_orderstat_10
+noisy-reference	128	96	adam7	0.3114	0.3489	1.1156	1.1009	1.1439
+noisy-reference	128	96	rows	0.1577	0.1977	1.257	1.2176	1.2748
+noisy-reference	512	384	adam7	3.9835	4.5957	1.1528	1.1278	1.1717
+noisy-reference	512	384	rows	1.8458	2.4305	1.3231	1.2705	1.3528
+repeating-rgba	128	96	adam7	0.1527	0.1872	1.2322	1.2121	1.2361
+repeating-rgba	128	96	rows	0.0456	0.0831	1.8387	1.8137	1.8721
+repeating-rgba	512	384	adam7	2.1058	2.712	1.2913	1.2509	1.3226
+repeating-rgba	512	384	rows	0.4075	1.0214	2.4991	2.373	2.5313
