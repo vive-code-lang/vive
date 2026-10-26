@@ -1,0 +1,41 @@
+import storage
+
+# Only this module may pack or unpack an unsettled transaction. The ordinary
+# receipt has no remaining obligation and can be discarded.
+resource Open backing:owner instance:word
+resource Pending backing:owner instance:word request:word
+record Receipt instance:word
+
+proc acquire in id:word txn?:Open ok id txn err id
+  locals handle:owner tag:word
+  owner.from handle id else refused
+  set tag id
+  pack txn handle tag
+  return ok
+refused:
+  return err
+end
+
+proc submit in txn:Open req:word pending?:Pending ok req pending err req pending
+  locals handle:owner id:word tag:word
+  unpack txn handle id
+  set tag req
+  pack pending handle id tag
+  return ok
+end
+
+# A definitive applied reply from the fake adapter carries both tags.
+# Any mismatch or unknown outcome returns the original pending transaction.
+proc reconcile in pending:Pending ack_id:word ack_req:word definitive:word receipt?:Receipt ok ack_id ack_req definitive receipt err pending ack_id ack_req definitive
+  locals handle:owner id:word req:word
+  unpack pending handle id req
+  eq id ack_id else retain
+  eq req ack_req else retain
+  eq definitive 1 else retain
+  drop handle
+  pack receipt id
+  return ok
+retain:
+  pack pending handle id req
+  return err
+end

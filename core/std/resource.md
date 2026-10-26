@@ -1,0 +1,15 @@
+# Library-defined resources
+
+Declare an unsettled value as `resource Pending backing:owner instance:word request:word`. Only the defining module can pack or unpack it. Its public procedures can create it, move it, or return it on either ordinary outcome. An opaque resource has no implicit disposer, even when all its fields are words. An ordinary record containing a resource carries the same obligation.
+
+The [transaction library](../examples/resource/transaction.vive) defines `Open`, `Pending` and a discardable `Receipt`. Submission transfers the backing allocation and both tags into `Pending`. A definitive applied reply carrying the original instance and request yields a receipt. An unknown reply or a mismatched tag returns the pending value on the error edge. The [client](../examples/resource/client.vive) supplies a matching reply after an unsuccessful first attempt. This example models synchronous adapter replies with words.
+
+Generic procedures infer which type parameters they might dispose. Moving an item into or out of a vector needs no disposal permission. Destroying the vector with its elements still inside requires that permission for the element type. `vector_release_empty<T>`, `buffer.release_empty` and `slots.release_empty` consume only empty storage. Their error edge returns the original container and its contents. [Vector and indexed example](../bench/resource/containers.vive)
+
+The checker also follows fault edges through the call graph. A fault can unwind an owning frame only when its remaining values can be disposed. Arguments transferred to a faulting callee are checked in that callee. A caller holding an unsettled value across a call that can fault must transfer the obligation explicitly or choose an ordinary error path. The native compiler uses the same fault analysis for cleanup. It emits no structural drop helper for a resource or a container that owns one. [Disposal analysis and checked lemmas](../Vive/Values/Disposal.lean)
+
+Fault analysis is conservative for compiler-derived key operations. A reflexive comparison goes directly to its success edge. Other structural key comparisons and hashing may call generated helpers with fault exits. Use the ordinary word comparison for scalar tags. In this transaction example the resource rule added no instructions to the compiled function. [Code size comparison](../bench/resource/README.md)
+
+The defining module has authority to unpack a resource. It must establish that its transition bodies and adapter observations justify a terminal result. The compiler enforces custody while the value is wrapped. The example covers synchronous Vive control flow. Process termination, arbitrary foreign faults, and the eventual availability of a definitive reply are outside that guarantee.
+
+Run `lake exe nativeC reference examples/resource/client.vive query 17 9 17 9 1` from `core/`. Changing the reply's instance from `17` to `18` changes the result from `1` to `2`, showing that the client needed its retry. Run `python3 bench/resource/check.py` to exercise native calls, container release and unsafe dispositions.

@@ -177,6 +177,13 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+  | .releaseEmpty src => do
+    let (count, capacity) ← match ← liveAt slots src with
+      | .buffer cap live => pure (live.size, cap)
+      | .indexed count cells => pure (count, cells.size)
+      | _ => throw "reference: expected element storage"
+    if count != 0 then return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem cap

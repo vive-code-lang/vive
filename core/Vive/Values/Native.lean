@@ -11,24 +11,6 @@ private def lookupProc (p : Checked) (name : String) : Result CheckedProc := do
   let some proc := p.procs.find? (·.decl.name == name) | throw ("unknown value procedure: " ++ name)
   return proc
 
-/-- Only procedures that can transitively fault need a third native return
-    status. Ordinary collection operations retain their boolean call ABI. -/
-private def faultingProcs (p : Checked) (names : List String) : Result (List String) := do
-  let mut faulty := []
-  let mut calls : List (String × String) := []
-  for name in names do
-    for (ins,_) in ← (← lookupProc p name).reachable do
-      match ins with
-      | .fault => faulty := name :: faulty
-      | .step (.call callee ..) _ _ => calls := (name,callee) :: calls
-      | _ => pure ()
-  for _ in names do
-    let previous := faulty.length
-    for (caller, callee) in calls do
-      if faulty.contains callee && !faulty.contains caller then faulty := caller :: faulty
-    if previous == faulty.length then break
-  return faulty
-
 private structure Emitter where
   layout : Layout
   names : List String
@@ -74,11 +56,7 @@ private def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Resul
 private def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) := do
   let mut plans := []
   for (ins,pc) in code do
-    let passed : Option (List Nat) := match ins with
-      | .fault => some []
-      | .step (.call name _ args) _ _ => if e.faulty.contains name then some args else none
-      | _ => none
-    if let some args := passed then
+    if let some args := ins.faultArgs e.faulty then
       let plan ← e.cleanup pc args
       unless plans.contains plan do plans := plans ++ [plan]
   return plans
@@ -129,6 +107,12 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (r elem ++ " = " ++ place ++ ";")
+  | .releaseEmpty i =>
+    let free ← match ← e.typeAt i with
+      | .buf _ => pure "vv_buffer_free"
+      | .slots _ => pure "vv_slots_free"
+      | _ => throw "expected native element storage"
+    return guarded (r i ++ ".len == 0") (free ++ "(&" ++ r i ++ ");")
   | .sinit i n =>
     return cond ("vv_slots_init(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .shas i idx =>
@@ -202,7 +186,7 @@ def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let p ← lowerKeys p proc
   let decl ← Native.lookupProc p proc
   let names := p.procs.map (·.decl.name)
-  let faulty ← Native.faultingProcs p names
+  let faulty ← p.faultingProcs
   let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)

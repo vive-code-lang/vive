@@ -16,7 +16,7 @@ private partial def visitPC (code : Array Instr) (seen : List Nat) (pc : Nat) :
   | .jump target => visitPC code seen target
   | .step op yes no =>
     let seen ← visitPC code seen yes
-    if op.mayFail then visitPC code seen no else pure seen
+    if op.canTakeFailure then visitPC code seen no else pure seen
 
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) := do
   let live ← visitPC p.code [] 0

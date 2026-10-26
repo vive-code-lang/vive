@@ -1,0 +1,55 @@
+import ../../std/owned_vector.vive
+
+# An undischarged ticket has no heap allocation of its own.
+resource Ticket number:word
+
+proc vector_case in marker:word out?:word ok marker out err marker
+  locals vec:Vector<Ticket> item:Ticket value:word cap:word
+  set cap 1
+  call vector_init<Ticket> vec cap else refused
+  set value marker
+  pack item value
+  set value 0
+  call vector_push<Ticket> vec item -> stored finish
+stored:
+  call vector_release_empty<Ticket> vec -> lost take
+take:
+  call vector_pop<Ticket> vec item -> finish empty
+finish:
+  unpack item value
+empty:
+  call vector_release_empty<Ticket> vec -> done take
+done:
+  set out value
+  return ok
+lost:
+  set out 0
+  return ok
+refused:
+  return err
+end
+
+proc slots_case in marker:word out?:word ok marker out err marker
+  locals cells:slots<Ticket> item:Ticket value:word
+  slots.init cells 4 else refused
+  set value marker
+  pack item value
+  set value 0
+  slots.put cells 3 item -> stored finish
+stored:
+  slots.release_empty cells -> lost take
+take:
+  slots.take cells 3 item -> finish empty
+finish:
+  unpack item value
+empty:
+  slots.release_empty cells -> done take
+done:
+  set out value
+  return ok
+lost:
+  set out 0
+  return ok
+refused:
+  return err
+end

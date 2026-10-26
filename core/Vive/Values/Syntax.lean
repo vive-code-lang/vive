@@ -81,15 +81,17 @@ private structure RecordSource where
   params : List String
   fields : List String
   isPrivate : Bool
+  isResource : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate, words) := match ln.words with
     | "private" :: ws => (true, ws)
     | ws => (false, ws)
-  let "record" :: raw :: fields := words | throw "expected 'record Name field:type …'"
+  let kind :: raw :: fields := words | throw "expected a record or resource declaration"
+  let isResource := kind == "resource"
   let (name, params) ← declaredName raw
   discard <| typeName name
-  return ⟨ln.location, origin, name, params, fields, isPrivate⟩
+  return ⟨ln.location, origin, name, params, fields, isPrivate, isResource⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let fields ← r.fields.mapM fun token => do
@@ -97,7 +99,8 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
     unless s.live do throw s!"record field '{s.name}' cannot be vacant"
     pure s.toField
   distinct "record field" (fields.map (·.name))
-  return { name := r.name, params := r.params, fields, origin := r.origin, isPrivate := r.isPrivate }
+  return { name := r.name, params := r.params, fields, origin := r.origin,
+           isPrivate := r.isPrivate, isResource := r.isResource }
 
 private def instruction (resolve : Resolve) (params : List String) (ln : Line) : Result Line := do
   if let "call" :: target :: _ := ln.words then
@@ -121,7 +124,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
       let p := { p with labels := p.labels ++ [(label, p.body.size)] }
       if rest.isEmpty then return p
       return { p with body := p.body.push (← instruction resolve p.params { ln with words := rest }) }
-    if ["end", "import", "proc", "record"].contains first then throw s!"unexpected '{first}' in {p.name}"
+    if ["end", "import", "proc", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return { p with body := p.body.push (← instruction resolve p.params ln) }
   | [] => return p
 
@@ -161,12 +164,12 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | ["import", dep] =>
         unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
           throw s!"{loc}: expected 'storage' or a relative .vive import, got '{dep}'"
-      | "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
+      | "record" :: _ | "resource" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
       | "proc" :: name :: sig => current := some ⟨ln, name, sig, false, #[]⟩
       | "private" :: "proc" :: name :: sig => current := some ⟨ln, name, sig, true, #[]⟩
-      | _ => throw s!"{loc}: expected an import, type, record, or procedure declaration"
+      | _ => throw s!"{loc}: expected an import, type, record, resource, or procedure declaration"
   if let some p := current then throw s!"{p.header.location}: procedure '{p.name}' has no 'end'"
   return doc
 

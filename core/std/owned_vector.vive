@@ -49,6 +49,14 @@ proc vector_len<T> in vec:Vector<T> size?:word ok vec size err vec
   return ok
 end
 
+proc vector_release_empty<T> in vec:Vector<T> ok - err vec
+  buffer.release_empty vec -> closed occupied
+closed:
+  return ok
+occupied:
+  return err
+end
+
 proc vector_drop<T> in vec:Vector<T> ok - err -
   locals item:T
 next:

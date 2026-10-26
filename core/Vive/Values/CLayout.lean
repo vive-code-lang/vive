@@ -72,7 +72,9 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let records ← (l.types.filter (fun | .named .. => true | _ => false)).mapM (emitRecord p l)
   -- All field and element dependencies precede their referring concrete type.
-  let drops ← (l.types.filter fun | .named .. | .buf _ | .slots _ => true | _ => false).mapM (emitDrop p l)
+  let drops ← (l.types.filter fun t => match t with
+    | .named .. | .buf _ | .slots _ => (t.dropParams p.records).isSome
+    | _ => false).mapM (emitDrop p l)
   return String.intercalate "\n" (records ++ drops)
 
 end Vive.Values.Native

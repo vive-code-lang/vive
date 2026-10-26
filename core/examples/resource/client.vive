@@ -1,0 +1,23 @@
+import transaction.vive
+
+# The result records whether the first reply settled this transaction or the
+# caller had to obtain a definitive reply carrying the original two tags.
+proc query in id:word req:word ack_id:word ack_req:word definitive:word out?:word ok id req ack_id ack_req definitive out err id req ack_id ack_req definitive
+  locals txn:Open pending:Pending receipt:Receipt yes:word
+  call acquire id txn else refused
+  call submit txn req pending -> issued issued
+issued:
+  call reconcile pending ack_id ack_req definitive receipt else retry
+  set out 1
+  jump done
+retry:
+  set yes 1
+  call reconcile pending id req yes receipt -> recovered retry
+recovered:
+  set out 2
+done:
+  drop receipt
+  return ok
+refused:
+  return err
+end

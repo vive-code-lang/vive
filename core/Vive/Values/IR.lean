@@ -43,10 +43,22 @@ structure Record where
   params : List String := []
   origin : String := ""
   isPrivate : Bool := false
+  isResource : Bool := false
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+
+/-- Disposing a polymorphic value requires disposal of the parameters it
+    contains. A declared resource has no implicit disposer. -/
+partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
+  | .word | .owner | .span => some []
+  | .var n => some [n]
+  | .buf elem | .slots elem => elem.dropParams rs
+  | .named name args => do
+    let r ← rs.find? (·.name == name)
+    if r.isResource then none else
+      return (← (r.fieldsAt args).mapM fun f => f.ty.dropParams rs).flatten.eraseDups
 
 structure Slot extends Field where
   live : Bool := false
@@ -114,6 +126,7 @@ inductive Op where
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
+  | releaseEmpty (store : Nat)
   | sinit (dst : Nat) (capacity : Arg)
   | slen (dst table : Nat) | scap (dst table : Nat)
   | shas (table : Nat) (index : Arg)
@@ -127,9 +140,15 @@ inductive Op where
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
   | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .openSpan .. | .init .. | .reserve ..
-  | .put .. | .take .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false
+
+/-- A reflexive key comparison lowers directly to its success edge. The
+    operand must still be live when the source instruction is checked. -/
+def Op.canTakeFailure (op : Op) : Bool := match op with
+  | .equal a b => a != b
+  | _ => op.mayFail
 
 inductive Instr where
   | step (op : Op) (yes no : Nat) | jump (pc : Nat) | ret (ok : Bool) | fault

@@ -1,5 +1,5 @@
 import Vive.Values.Syntax
-import Vive.Values.Instantiation
+import Vive.Values.Disposal
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -70,12 +70,12 @@ private partial def keyEligible (p : Program) (bounded : List String) : Ty → B
   | .named n args =>
     match p.records.find? (·.name == n) with
     | none => false
-    | some r => (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
+    | some r => !r.isResource && (r.fieldsAt args).all fun f => keyEligible p bounded f.ty
 
 private def requireKey (p : Program) (d : Proc) (t : Ty) : Result Unit := do
   unless keyEligible p d.keyParams t do throw s!"'{t.spelling}' does not satisfy the key bound"
 
-private def checkDecl (p : Program) (d : Proc) : Result Unit := do
+private def checkDecl (d : Proc) : Result Unit := do
   checkParams d.params
   unique "key constraint" d.keyParams
   for n in d.keyParams do
@@ -138,7 +138,7 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   let slot := slotAt d record
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
-  if r.isPrivate && r.origin != d.origin then throw s!"record '{name}' is private to its module"
+  if (r.isPrivate || r.isResource) && r.origin != d.origin then throw s!"record '{name}' is private to its module"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (slotIndex d)
   unique "slot in record transfer" (record :: fields)
@@ -214,12 +214,14 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
+  | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
   | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
   | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
+  | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
   | ["slots.move", source, srcIndex, target, dstIndex] =>
     let src ← indexed source; let dst ← indexed target
     expectTy d dst (slotAt d src).ty
@@ -319,6 +321,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do read buf; pure (mark s dst true)
   | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do need cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
   | .stake cells idx elem => unchanged do
@@ -374,7 +377,7 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     | .step op yes no =>
       let (onYes, onNo) ← atSource loc (effect p d s op)
       work := (yes, onYes) :: work
-      if op.mayFail then work := (no, onNo) :: work
+      if op.canTakeFailure then work := (no, onNo) :: work
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
@@ -389,7 +392,7 @@ def check (p : Program) : Result Checked := do
   let records ← checkRecords p
   unique "procedure name" (p.procs.map (·.name))
   for d in p.procs do
-    atSource d.location (checkDecl p d)
+    atSource d.location (checkDecl d)
     for s in d.slots do
       unless s.ty == .span do atSource (s.location.getD d.location) (validTy p d.params s.ty)
   let procs ← p.procs.mapM fun d => do
@@ -400,6 +403,7 @@ def check (p : Program) : Result Checked := do
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
   finiteNativeInstantiations checked
+  checkDisposal checked
   return checked
 
 end Vive.Values
