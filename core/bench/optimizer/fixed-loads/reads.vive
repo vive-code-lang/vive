@@ -1,0 +1,160 @@
+import storage
+
+private proc fields in words:span mode:word a:word b:word c:word d:word status:word ok = err =
+  eq mode 1 -> second enter
+enter:
+  span.load a words 2 else miss_a
+second:
+  span.load b words 0 else miss_b
+  span.load c words 4 else miss_c
+  span.load d words 6 else miss_d
+  set status 0
+  return ok
+miss_a:
+  set status 1
+  return err
+miss_b:
+  set status 2
+  return err
+miss_c:
+  set status 3
+  return err
+miss_d:
+  set status 4
+  return err
+end
+
+proc observe in words:span mode:word out?:word ok = out err =
+  locals a:word b:word c:word d:word status:word
+  set a 11
+  set b 22
+  set c 33
+  set d 44
+  set status 5
+  call fields words mode a b c d status else refused
+  jump digest
+refused:
+  add status status 8
+digest:
+  mul out status 257
+  add out out a
+  mul out out 257
+  add out out b
+  mul out out 257
+  add out out c
+  mul out out 257
+  add out out d
+  return ok
+end
+
+# The two descriptors may refer to different prefixes of the same storage.
+proc extents in left:span right:span out?:word ok = out err =
+  locals a:word b:word c:word
+  span.load a left 1 ?
+  span.load b left 0 ?
+  span.load c left 2 ?
+  span.load a right 1 ?
+  span.load b right 0 ?
+  span.load c right 2 ?
+  add out a b
+  add out out c
+  return ok
+end
+
+proc extreme in words:span out?:word ok = out err =
+  locals a:word b:word c:word
+  set a 31
+  set b 41
+  span.load a words 0 else short
+  span.load b words 18446744073709551615 else short
+  span.load c words 1 else short
+  add out b c
+  return ok
+short:
+  add out a b
+  return ok
+end
+
+private proc may_fault in words:span out?:word ok = out err =
+  locals a:word b:word c:word
+  span.load a words 0 else refused
+  span.load b words 1 else boom
+  span.load a words 0 else refused
+  span.load b words 1 else refused
+  span.load c words 2 else refused
+  add out a b
+  add out out c
+  return ok
+refused:
+  return err
+boom:
+  fault
+end
+
+proc nested in words:span out?:word ok = out err =
+  locals first:owner second:owner
+  owner.from first 7 ?
+  owner.from second 8 else one
+  call may_fault words out else both
+  drop second
+  drop first
+  return ok
+both:
+  drop second
+one:
+  drop first
+  return err
+end
+
+proc owned in n:word out?:word ok = out err =
+  locals data:owner a:word b:word c:word
+  owner.new data n ?
+  owner.load a data 2 else short
+  owner.load b data 0 else short
+  owner.load c data 1 else short
+  add out a b
+  add out out c
+  drop data
+  return ok
+short:
+  drop data
+  return err
+end
+
+# A branch can enter the middle of the run. A complete read has a different
+# continuation from a short read, and the first word is at a nonzero offset.
+proc picked in words:span middle:word out?:word ok = out err =
+  locals value:word
+  set value 29
+  eq middle 1 -> part start
+start:
+  span.load value words 3 else done
+  span.load value words 4 else done
+  span.load value words 5 else done
+  span.load value words 6 else done
+part:
+  span.load value words 7 else done
+  span.load value words 8 else done
+  span.load value words 9 else done
+  add out value 100
+  return ok
+done:
+  set out value
+  return ok
+end
+
+proc borrowed in n:word out?:word ok = out err =
+  locals data:owner view:ref<owner> value:word
+  owner.new data n ?
+  ref.local view data
+  set value 29
+  ref.load value view 1 else release
+  ref.load value view 2 else release
+  ref.load value view 3 else release
+  add value value 100
+release:
+  set out value
+  drop view
+  drop data
+  return ok
+end

@@ -5,6 +5,7 @@ import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
+import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
 
 /-! Emit a reachable specialization of checked Core values. There is no
@@ -362,23 +363,50 @@ private def checkForeignSymbols (p : Checked) (names : List String) (widths : Li
       else
         shapes := (symbol, shape) :: shapes
 
+private def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
+    (fallback : String) : Result String := do
+  let words ← e.contents source
+  if let r :: _ := group.reads then
+    let first := r.index.toNat
+    if LoadRuns.consecutive r.dst first group.reads then
+      let dst := e.place r.dst
+      let last := "UINT64_C(" ++ toString (first + group.reads.length - 1) ++ ")"
+      let begin := e.arg (.lit r.index)
+      return "if (!(" ++ begin ++ " < " ++ words ++ ".len)) " ++ go failure ++
+        " if (" ++ last ++ " < " ++ words ++ ".len) { " ++ dst ++ " = " ++ words ++
+        ".data[" ++ last ++ "]; " ++ go group.finish ++ " } " ++ dst ++ " = " ++ words ++
+        ".data[" ++ words ++ ".len - 1]; " ++ go failure
+  let assignments := group.reads.map fun read =>
+    e.place read.dst ++ " = " ++ words ++ ".data[" ++ e.arg (.lit read.index) ++ "];"
+  let test := "UINT64_C(" ++ toString (LoadRuns.maximum group.reads) ++ ") < " ++ words ++ ".len"
+  return "if (" ++ test ++ ") { " ++ String.intercalate " " (assignments ++ [go group.finish]) ++ " } " ++ fallback
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
-  let body ← code.mapM fun (ins,i) => do
+  let mut body := #[]
+  let mut next := 0
+  for (ins,i) in code do
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
-    pure (label i ++ ": " ++ stmt)
+    let (text, after) ← match ins with
+      | .step (.load _ source (.lit _)) _ failure =>
+        match if i < next then none else LoadRuns.atPC? e.proc source i failure with
+        | some group => pure (← e.fastLoads group stmt, i + group.reads.length)
+        | none => pure (stmt, next)
+      | _ => pure (stmt, next)
+    next := after
+    body := body.push (label i ++ ": " ++ text)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
   return declaration ++ " {\n" ++ String.intercalate "\n"
-    ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
+    ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body.toList ++ exits) ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
