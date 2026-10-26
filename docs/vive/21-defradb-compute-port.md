@@ -133,6 +133,7 @@ clear; do not create another incompatible mini-language for numeric code.
 The Rust backend must allocate these returned buffers as real Rust vectors.
 The existing C value runtime does not acquire Rust `Vec` compatibility by a
 cast; allocator ownership and destruction must agree at the boundary.
+A monomorphic trainer does not require arbitrary source generics first.
 
 Preserve upstream's 16-lane accumulation order, `f32` assignment scores,
 `f64` centroid sums and final inertia, strict tie decisions, RNG stream,
@@ -170,6 +171,10 @@ path or call an unchanged numerical library a completed kernel port.
    and inertia, alongside independent small-case oracles. Use the pinned
    K-means tests and real-corpus fixture, plus tails around the worker cutoff
    and non-multiple-of-16 widths. Time first invocation and repeated fits.
+    Retain upstream Rust, cutoff-first Rust and an equivalent separately
+    compiled Rust control. The earlier assignment pilot's largest short-input
+    gain came from the cutoff; do not attribute that existing algorithmic
+    difference to new float lowering.
 2. **Real IVF build:** Replace `KMeans::fit` in the actual database crate, then
    run `IvfFlat::build` and `IvfPq::build` over stored vectors. Time reservoir
    sampling, training, residual/PQ work, encoding and persistence together;
@@ -182,6 +187,10 @@ path or call an unchanged numerical library a completed kernel port.
    allocations, bytes copied and peak resident memory in separate untimed
    runs. Confirm zero sample-copy and zero per-element adapter allocations;
    the algorithm's own allocations are expected and counted.
+
+Record the selected SIMD tier and floating-point contraction flags. Bitwise
+comparison means the same target, tier and linkage; it does not assert an
+unproved cross-architecture bit guarantee.
 
 Both memory-backed and persistent-store builds matter. The full database
 target previously failed to build because locked registry dependencies were
