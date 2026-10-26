@@ -14,7 +14,7 @@ CORE = HERE.parents[1]
 SOURCE = HERE / "conformance.vive"
 EXAMPLE = CORE / "examples/owned-collections.vive"
 PROBES = {"identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006,
-          "abandon": 83, "example": 42}
+          "map_growth": 7056, "abandon": 83, "example": 42}
 
 
 def source_proc(name):
@@ -168,9 +168,10 @@ def check_native(vive, native, tmp, sanitize):
             reference(vive, name, int(value), int(denied))
         else:
             assert int(value) == PROBES[name], row
-    assert len(set(faults)) == 4 and sum(name == "cluster" for name, _ in faults) == 3, faults
+    assert len(set(faults)) == len(faults) and {name for name, _ in faults} == {"ring", "cluster", "map_growth"}, faults
+    denials = ", ".join(f"{name}@{attempt}" for name, attempt in faults)
     print("native/reference: original allocation addresses, full hash collision, wrapped ring, table growth, "
-          "entry tickets and four explicitly refused allocations agree; nested faults release each owner")
+          f"entry tickets and nested fault cleanup agree; denied every observed growth allocation: {denials}")
     runtime = tmp / "slots-runtime"
     run(cc, *flags, HERE / "slots_runtime.c", "-o", runtime)
     run(runtime)
