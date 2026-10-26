@@ -256,29 +256,49 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"
   return p
 
-/-- Source spellings paired with procedure identities shared by checked callers and backends. -/
-abbrev ProcedureScope := List (String × Proc)
+/-- Source-order declarations with indexed module-local and public lookup. -/
+structure ProcedureScope where
+  procs : List Proc
+  locals : Std.HashMap (String × String) Proc := {}
+  publics : Std.HashMap String Proc := {}
+  names : Std.HashSet String := {}
 
-def checkProcedureNames (procs : List Proc) : Result Unit := do
-  let mut locals := []
-  let mut publics := []
+private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
+  let mut locals : Std.HashMap (String × String) Proc := {}
+  let mut publics : Std.HashMap String Proc := {}
+  let mut names : Std.HashSet String := {}
+  let mut shared : Std.HashSet String := {}
   for p in procs do
-    if locals.contains (p.origin, p.name) || (!p.isPrivate && publics.contains p.name) then
+    let key := (p.origin, p.name)
+    if locals.contains key || (!p.isPrivate && publics.contains p.name) then
       throw s!"{p.location}: duplicate procedure '{p.name}'"
-    locals := (p.origin, p.name) :: locals
-    if !p.isPrivate then publics := p.name :: publics
+    locals := locals.insert key p
+    if !p.isPrivate then publics := publics.insert p.name p
+    if names.contains p.name then shared := shared.insert p.name
+    else names := names.insert p.name
+  return (⟨procs, locals, publics, names⟩, shared)
 
-def ProcedureScope.bind (procs : List Proc) : ProcedureScope :=
-  procs.zipIdx.map fun (p, i) =>
-    let collides := p.isPrivate && procs.any (fun q => q.name == p.name && q.origin != p.origin)
-    -- '@' is outside the source identifier grammar. Keep unique names for diagnostics and host tooling.
-    (p.name, if collides then { p with name := s!"{p.name}@{i}" } else p)
+def ProcedureScope.bind (procs : List Proc) : Result ProcedureScope := do
+  let (scope, shared) ← ProcedureScope.index procs
+  if shared.isEmpty then return scope
+  let mut locals := scope.locals
+  let mut linked := #[]
+  let mut ids : Std.HashSet String := {}
+  for (p, i) in procs.zipIdx do
+    let d := if p.isPrivate && shared.contains p.name then
+        { p with name := s!"{p.name}@{i}" } else p
+    if d.name != p.name then locals := locals.insert (p.origin, p.name) d
+    -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
+    if ids.contains d.name then throw "duplicate procedure name"
+    ids := ids.insert d.name
+    linked := linked.push d
+  return { scope with procs := linked.toList, locals }
 
 def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
     (kind := "procedure") : Result Proc := do
-  if let some (_, d) := scope.find? (fun (s, d) => s == name && d.origin == origin) then return d
-  if let some (_, d) := scope.find? (fun (s, d) => s == name && !d.isPrivate) then return d
-  if scope.any (fun pair => pair.1 == name) then throw s!"procedure '{name}' is private to its module"
+  if let some d := scope.locals[(origin, name)]? then return d
+  if let some d := scope.publics[name]? then return d
+  if scope.names.contains name then throw s!"procedure '{name}' is private to its module"
   throw s!"unknown {kind} '{name}'"
 
 /-- Resolve linked source texts, including forward declarations. The source
@@ -299,7 +319,7 @@ def parseProgram (sources : List (String × String)) : Result Program := do
       declared := r.name :: declared
       records := records ++ [← problemAt r.location (recordDecl resolve r)]
     let procs ← files.flatMapM fun f => f.procs.mapM (procedure resolve f.path)
-    checkProcedureNames procs
+    discard <| ProcedureScope.index procs
     return { records, procs }
 
 /-- Link each canonical file once, then resolve its declarations. -/
