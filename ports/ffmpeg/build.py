@@ -78,6 +78,8 @@ def main():
                                        "wav_table_done", "wav_stream_step", "wav_wire_audio", "wav_rifx_format", "wav_swap_pcm"])
     formats += export("wav_wide_mux", ["wav_rf64_header", "wav_ffmpeg_header", "wav_rifx_header", "wav_ffmpeg_pad"])
     formats += export("output", ["wav_cli_header"], PORT / "wave")
+    from aiff.build import EXPORTS as AIFF_EXPORTS
+    formats += export("mux", AIFF_EXPORTS, PORT / "aiff")
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -86,7 +88,8 @@ def main():
     formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
+            PORT / "aiff/command.c", PORT / "aiff/stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",

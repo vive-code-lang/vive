@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "aiff/aiff.h"
 #include "flac_output.h"
 #include "flac_stream.h"
 #ifdef VIVE_WITH_VIDEO
@@ -344,6 +345,7 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+    if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
 #ifdef VIVE_WITH_VIDEO
     if (apng_command_requested(argc, argv)) return image_command(argc, argv);
     if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);

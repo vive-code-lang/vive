@@ -7,9 +7,12 @@ import platform
 import select
 import struct
 import subprocess
+import sys
 import time
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from pipe_test import drain_while_feeding
 PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 CASES = (("s8",1,8000,8193),("s16be",2,44100,2057),("s24be",3,48000,913),
          ("s32be",4,96000,1025),("s16le",5,32000,1027),("u8",1,11025,8195),
@@ -22,10 +25,11 @@ TAGS = {"title":"Odd","author":"Vive PCM","copyright":"2026","comment":'quoted "
 
 
 def run(args, data=None, expected=0):
-    proc=subprocess.run(args, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
-    assert proc.returncode==expected, (list(map(str,args)),proc.returncode,proc.stderr.decode(errors="replace")[-1400:])
-    assert b"Sanitizer:" not in proc.stderr and b"runtime error:" not in proc.stderr, proc.stderr
-    return proc.stdout
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+        output, error = drain_while_feeding(child, data or b"", 20)
+        assert child.returncode == expected, (list(map(str,args)),child.returncode,error.decode(errors="replace")[-1400:])
+        assert b"Sanitizer:" not in error and b"runtime error:" not in error, error
+    return output
 
 
 def samples(fmt, channels, count):
@@ -87,7 +91,7 @@ def split_form(data):
     return parts
 
 
-def qualify(stock, app, work):
+def qualify(stock, app, probe, work):
     ff,fp=stock/"ffmpeg",stock/"ffprobe"
     versions={x.name:run([x,"-version"]).decode().splitlines()[0] for x in (ff,fp)}
     assert all("version 8.1.1 " in v for v in versions.values()),versions
@@ -99,8 +103,8 @@ def qualify(stock, app, work):
         run(command(ff,source,dest,fmt,"aiff",rate=rate,channels=channels,tags=TAGS))
         run(command(app,source,out,fmt,"aiff",rate=rate,channels=channels,tags=TAGS))
         good=dest.read_bytes(); assert out.read_bytes()==good,(key,"file bytes")
-        file_info=compare_probe(app,fp,out)
-        pipe_info=compare_probe(app,fp,"pipe:0",good)
+        file_info=compare_probe(probe,fp,out)
+        pipe_info=compare_probe(probe,fp,"pipe:0",good)
         assert pipe_info==file_info and file_info["format"]["tags"]==TAGS
         for exe in (ff,app):
             assert run(command(exe,"pipe:0","pipe:1","aiff",fmt),good)==payload,(key,"pipe extraction")
@@ -112,7 +116,7 @@ def qualify(stock, app, work):
         run([fp,"-v","error","-f","aiff","-show_streams","pipe:0"],checked_pipe,1)
         placeholder=work/(key+"-placeholder.aiff");placeholder.write_bytes(checked_pipe)
         run([fp,"-v","error","-f","aiff","-show_streams",placeholder],expected=1)
-        run([app,"--probe","pipe:0"],stock_pipe,1)
+        run([probe,"--probe","pipe:0"],stock_pipe,1)
         for inp,pipe_data in ((source,None),("pipe:0",payload)):
             finite=run(command(app,inp,"pipe:1",fmt,"aiff",rate=rate,channels=channels,tags=TAGS,finite=True),pipe_data)
             assert finite==good,(key,"valid finite pipe must equal seekable stock")
@@ -126,7 +130,7 @@ def qualify(stock, app, work):
     return dict(ffmpeg_pin=PIN,versions=versions,platform=platform.platform(),cases=results)
 
 
-def wire_cases(stock, app, work):
+def wire_cases(stock, app, probe, work):
     ff,fp=stock/"ffmpeg",stock/"ffprobe"
     original=(work/"s8-1-8000.aiff").read_bytes()
     parts=dict(split_form(original));comm=chunk(b"COMM",parts[b"COMM"])
@@ -137,25 +141,25 @@ def wire_cases(stock, app, work):
     for label,body in (("offset-odd-unknown",main),("ssnd-first",form(b"AIFF",[sound,junk,comm])),
                        ("post-sound-title",form(b"AIFF",[comm,sound,chunk(b"NAME",b"late")]))):
         p=work/(label+".aiff");p.write_bytes(body)
-        row=compare_probe(app,fp,p)
+        row=compare_probe(probe,fp,p)
         assert run(command(app,p,"pipe:1","aiff","s8"))==data
         if label=="ssnd-first":
-            run([app,"--probe","pipe:0"],body,1)
+            run([probe,"--probe","pipe:0"],body,1)
             run([fp,"-v","error","-f","aiff","-show_entries",FIELDS,"-of","json","pipe:0"],body,1)
         else:
-            via_pipe=compare_probe(app,fp,"pipe:0",body)
+            via_pipe=compare_probe(probe,fp,"pipe:0",body)
         paths[label]=dict(packet_starts=[v["pos"] for v in row["packets"]],seekable_tags=row["format"].get("tags",{}))
     multichannel=dict(split_form((work/"s24be-3-48000.aiff").read_bytes()))
     late_layout=form(b"AIFF",[chunk(tag,multichannel[tag]) for tag in (b"COMM",b"SSND",b"CHAN")])
     p=work/"post-sound-layout.aiff";p.write_bytes(late_layout)
-    seekable=compare_probe(app,fp,p)["streams"][0]
-    streamed=compare_probe(app,fp,"pipe:0",late_layout)["streams"][0]
+    seekable=compare_probe(probe,fp,p)["streams"][0]
+    streamed=compare_probe(probe,fp,"pipe:0",late_layout)["streams"][0]
     assert seekable["channel_layout"]=="2.1" and "channel_layout" not in streamed
     paths["post-sound-layout"]={"file":seekable["channel_layout"],"pipe":streamed.get("channel_layout")}
     # The 80-bit rate encodes 44,100.5 precisely. FFmpeg rounds it to 44,101.
     rate=struct.pack(">HQ",16383+15,88201<<47)
     fractional=form(b"AIFF",[chunk(b"COMM",parts[b"COMM"][:8]+rate),sound])
-    row=compare_probe(app,fp,"pipe:0",fractional)
+    row=compare_probe(probe,fp,"pipe:0",fractional)
     assert row["streams"][0]["sample_rate"]=="44101"
     paths["fractional-rate"]={"reported_hz":row["streams"][0]["sample_rate"]}
     base=dict(split_form((work/"s16le-5-32000.aiff").read_bytes()))
@@ -164,7 +168,7 @@ def wire_cases(stock, app, work):
         common=struct.pack(">HIH",1,5003,bits)+base[b"COMM"][8:18]+tag+b"\x03PCM"
         body=form(b"AIFC",[chunk(b"FVER",base[b"FVER"]),chunk(b"COMM",common),chunk(b"SSND",bytes(8)+payload)])
         p=work/(tag.decode()+"-alternate.aifc");p.write_bytes(body)
-        row=compare_probe(app,fp,p)
+        row=compare_probe(probe,fp,p)
         assert run(command(app,"pipe:0","pipe:1","aiff",fmt),body)==payload
         a,b=work/f"{fmt}-{tag.decode()}-stock.aiff",work/f"{fmt}-{tag.decode()}-vive.aiff"
         run(command(ff,p,a,"aiff","aiff"));run(command(app,p,b,"aiff","aiff"))
@@ -173,7 +177,7 @@ def wire_cases(stock, app, work):
     return paths
 
 
-def rejections(stock, app, work):
+def rejections(stock, app, probe, work):
     original=(work/"s8-1-8000.aiff").read_bytes()
     parts=dict(split_form(original));comm=parts[b"COMM"];snd=parts[b"SSND"];c=chunk(b"COMM",comm);s=chunk(b"SSND",snd)
     incomplete=form(b"AIFF",[c,s])[:-2]
@@ -188,7 +192,7 @@ def rejections(stock, app, work):
          "bad-name":form(b"AIFC",[chunk(b"COMM",comm+b"twos\xff"),s]),
          "unknown-compression":form(b"AIFC",[chunk(b"COMM",comm+b"ima4\0\0"),s])}
     for case,body in bad.items():
-        run([app,"--probe","pipe:0"],body,1)
+        run([probe,"--probe","pipe:0"],body,1)
     run([stock/"ffprobe","-v","error","-f","aiff","-show_streams","pipe:0"],bad["rate-rounding-overflow"],1)
     rejected=run(command(app,"pipe:0","pipe:1","aiff","s8"),incomplete,1)
     assert rejected==snd[8:8+8192],len(rejected)
@@ -263,12 +267,14 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock-build",type=Path,required=True)
     parser.add_argument("--app",type=Path,required=True)
+    parser.add_argument("--probe-app",type=Path,help="AIFF diagnostic executable when --app is the public vive-ffmpeg")
     parser.add_argument("--work",type=Path,required=True)
     parser.add_argument("--report",type=Path)
     a=parser.parse_args();stock=a.stock_build.resolve();app=a.app.resolve();work=a.work.resolve()
-    report=qualify(stock,app,work)
-    report["wire"]=wire_cases(stock,app,work)
-    report["refusal"]=rejections(stock,app,work)
+    probe=a.probe_app.resolve() if a.probe_app else app
+    report=qualify(stock,app,probe,work)
+    report["wire"]=wire_cases(stock,app,probe,work)
+    report["refusal"]=rejections(stock,app,probe,work)
     report["streaming"]=streaming(stock,app,work)
     if a.report:a.report.write_text(json.dumps(report,indent=2)+"\n")
     print(f"{len(report['cases'])} PCM profiles, {len(report['wire'])} wire cases and {len(report['refusal']['refused'])} refusals passed")
