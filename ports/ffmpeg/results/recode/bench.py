@@ -87,7 +87,7 @@ def hook_clocks(stderr):
     return inputs, received, written, decoded, delayed
 
 
-def qualify(stock, vive, hooks, fixtures, captures, env):
+def qualify(stock, vive, hooks, fixtures, captures, env, *, match_decoder_drain=True):
     captures.mkdir(parents=True, exist_ok=True)
     prepared = json.loads((fixtures/"fixtures.json").read_bytes())
     trace_env = dict(env, VIVE_RECODE_TRACE="1", VIVE_ENCODE_TRACE="1", VIVE_TRANSCODE_TRACE="1")
@@ -102,9 +102,10 @@ def qualify(stock, vive, hooks, fixtures, captures, env):
             stock_trace = trace(execute(command(stock, src, debug=True), env, out))
         with outputs["vive"].open("wb") as out:
             public_log = execute(command(vive, src), trace_env, out)
-            assert all(tag not in public_log for tag in (b"VIVE_RECODE_FRAME", b"VIVE_ENCODE_TS", b"VIVE_TRANSCODE"))
+            assert all(tag not in public_log for tag in (b"VIVE_RECODE_FRAME", b"VIVE_ENCODE_TS", b"VIVE_TRANSCODE", b"VIVE_PARALLEL"))
         with outputs["hooks"].open("wb") as out:
             hook_log = execute(command(hooks, src), trace_env, out)
+        (captures/f"{name}-hooks.log").write_bytes(hook_log)
         ref = examine(stock, outputs["stock"], case)
         app = examine(stock, outputs["vive"], case)
         same(f"{name} public stream, clocks and pictures", app[0], ref[0])
@@ -120,9 +121,11 @@ def qualify(stock, vive, hooks, fixtures, captures, env):
         same(f"{name} encoder clocks and sizes", [r[:4] for r in received], expected_receive)
         same(f"{name} pre-mux clocks and sizes", written, stock_trace["mux"])
         same(f"{name} decoded input PTS", decoded, [d[0] for d in stock_trace["dec"]])
-        same(f"{name} delayed decoded input PTS", delayed, [d[0] for d in stock_trace["dec"] if d[-1]=="drain"])
+        if match_decoder_drain:
+            same(f"{name} delayed decoded input PTS", delayed, [d[0] for d in stock_trace["dec"] if d[-1]=="drain"])
+            assert delayed
         same(f"{name} full decoded-frame count", len(decoded), case[2])
-        assert delayed and any(r[-1] for r in received)
+        assert any(r[-1] for r in received)
         results[name] = dict(fixture=prepared[name], source=src_facts, output=ref[0],
                              codec_extradata_packets_and_decoded_planes_equal=True,
                              matroska_bytes={arm:p.stat().st_size for arm,p in outputs.items()},

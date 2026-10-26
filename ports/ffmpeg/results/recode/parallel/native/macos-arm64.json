@@ -1,0 +1,113 @@
+{
+  "platform": "Darwin arm64, Apple M5 Max",
+  "date_utc": "2026-10-26",
+  "compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+  "app_source": "c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3",
+  "vive_compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "serial_source": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "ffmpeg": "8.1.1",
+  "commands": {
+    "public": {
+      "concurrent": {
+        "raw": "jobs=32 success=16 aliased_refusal=16 before_fd=3 after_fd=3 roles=1/1",
+        "outputs": [
+          {
+            "frames": 4,
+            "compressed_packet_bytes": 471,
+            "displayed_yuv_bytes": 36864
+          },
+          {
+            "frames": 2,
+            "compressed_packet_bytes": 299,
+            "displayed_yuv_bytes": 18432
+          }
+        ]
+      },
+      "retarget": [
+        {
+          "target": "held",
+          "status": 1,
+          "held_bytes": 4177,
+          "output_bytes": 4177
+        },
+        {
+          "target": "neighbor",
+          "status": 0,
+          "held_bytes": 4177,
+          "output_bytes": 1149
+        }
+      ]
+    },
+    "public-sanitized": {
+      "concurrent": {
+        "raw": "jobs=32 success=16 aliased_refusal=16 before_fd=3 after_fd=3 roles=1/1",
+        "outputs": [
+          {
+            "frames": 4,
+            "compressed_packet_bytes": 471,
+            "displayed_yuv_bytes": 36864
+          },
+          {
+            "frames": 2,
+            "compressed_packet_bytes": 299,
+            "displayed_yuv_bytes": 18432
+          }
+        ]
+      },
+      "retarget": [
+        {
+          "target": "held",
+          "status": 1,
+          "held_bytes": 4177,
+          "output_bytes": 4177
+        },
+        {
+          "target": "neighbor",
+          "status": 0,
+          "held_bytes": 4177,
+          "output_bytes": 1149
+        }
+      ]
+    },
+    "diagnostic": {
+      "frame_new:2": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_free:1": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_unref:2": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_free:99": {
+        "rejections": 0,
+        "status": 0
+      }
+    },
+    "diagnostic-sanitized": {
+      "frame_new:2": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_free:1": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_unref:2": {
+        "rejections": 1,
+        "status": 1
+      },
+      "frame_free:99": {
+        "rejections": 0,
+        "status": 0
+      }
+    }
+  },
+  "join": {
+    "public": "command=1 join_refusals=1 worker_cleanup_observed=1",
+    "public-sanitized": "command=1 join_refusals=1 worker_cleanup_observed=1"
+  }
+}

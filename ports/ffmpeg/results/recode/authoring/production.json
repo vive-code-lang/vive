@@ -1,6 +1,6 @@
 {
   "base_revision": "fc09155c15ee972453a04eae1f4735a66183d631",
-  "tiktoken": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+  "tiktoken": "0.13.0",
   "application_revision": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
   "native_base_revision": "fc09155c15ee972453a04eae1f4735a66183d631",
   "driver_protocol": {

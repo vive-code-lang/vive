@@ -1,6 +1,6 @@
 {
   "base_revision": "96ea31c750120416e6613cf03032dc5e7f2fca1e",
-  "tiktoken": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+  "tiktoken": "0.13.0",
   "input_archive": ".research-cache/ffmpeg/recode-source-accounting/ownership-96ea31c.tar.gz",
   "assembled_files": {
     "recode/driver.vive": {

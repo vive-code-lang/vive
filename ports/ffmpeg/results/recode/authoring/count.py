@@ -1,7 +1,6 @@
 """Count the staged or released recode sources without charging imported code twice."""
 import argparse
 from difflib import SequenceMatcher
-from importlib.metadata import version
 import json
 from pathlib import Path
 import re
@@ -160,5 +159,5 @@ if __name__ == "__main__":
         data = {"source_tree": str(args.gate), **checked(args.base, lambda p: (args.gate / PORT / p).read_text())}
     else:
         data = product(args.app, args.base, args.host_base, args.compiler, args.resolver_change or [RESOLVER])
-    report = {"base_revision": args.base, "tiktoken": version("tiktoken"), **data}
+    report = {"base_revision": args.base, "tiktoken": tiktoken.__version__, **data}
     args.out.write_text(json.dumps(report, indent=2) + "\n")

@@ -1,0 +1,116 @@
+{
+  "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "serial_source": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "all_live_changed_source_matches_approved_pilot": true,
+  "serial": {
+    "recode_mpeg4": {
+      "C_bytes": 44185,
+      "same_C": true,
+      "same_archived_C": true,
+      "same_O2_object": true
+    },
+    "transcode": {
+      "C_bytes": 22921,
+      "same_C": true,
+      "same_archived_C": true,
+      "same_O2_object": true
+    },
+    "encode_mpeg4": {
+      "C_bytes": 24584,
+      "same_C": true,
+      "same_archived_C": true,
+      "same_O2_object": true
+    }
+  },
+  "parallel": {
+    "parallel_decode": {
+      "C_bytes": 29771,
+      "same_C": true,
+      "same_O2_object": true
+    },
+    "parallel_encode": {
+      "C_bytes": 28337,
+      "same_C": true,
+      "same_O2_object": true
+    }
+  },
+  "incremental": {
+    "recode/parallel.vive": {
+      "bytes": 11318,
+      "lines": 385,
+      "o200k_base": 2856,
+      "cl100k_base": 2852
+    },
+    "transcode/media.vive additions": {
+      "bytes": 1073,
+      "lines": 32,
+      "o200k_base": 264,
+      "cl100k_base": 263
+    },
+    "encode/codec.vive additions": {
+      "bytes": 1219,
+      "lines": 38,
+      "o200k_base": 303,
+      "cl100k_base": 303
+    }
+  },
+  "sum_incremental_file_tokens": {
+    "bytes": 13610,
+    "lines": 455,
+    "o200k_base": 3423,
+    "cl100k_base": 3418
+  },
+  "complete_modules": {
+    "recode/parallel.vive": {
+      "bytes": 11318,
+      "lines": 385,
+      "o200k_base": 2856,
+      "cl100k_base": 2852
+    },
+    "recode/stages.vive": {
+      "bytes": 4154,
+      "lines": 131,
+      "o200k_base": 1046,
+      "cl100k_base": 1047
+    },
+    "transcode/media.vive": {
+      "bytes": 9797,
+      "lines": 346,
+      "o200k_base": 2512,
+      "cl100k_base": 2507
+    },
+    "encode/codec.vive": {
+      "bytes": 11907,
+      "lines": 401,
+      "o200k_base": 3119,
+      "cl100k_base": 3122
+    }
+  },
+  "sum_complete_modules": {
+    "bytes": 37176,
+    "lines": 1263,
+    "o200k_base": 9533,
+    "cl100k_base": 9528
+  },
+  "component_counts": {
+    "parallel endpoint types and host-authority wrappers": {
+      "bytes": 2661,
+      "lines": 104,
+      "o200k_base": 693,
+      "cl100k_base": 693
+    },
+    "checked producer/consumer scheduling and cleanup": {
+      "bytes": 8657,
+      "lines": 281,
+      "o200k_base": 2163,
+      "cl100k_base": 2159
+    },
+    "new origin gates in transcode/media and encode/codec": {
+      "bytes": 2292,
+      "lines": 70,
+      "o200k_base": 567,
+      "cl100k_base": 566
+    }
+  },
+  "tokenizer": "tiktoken 0.13.0"
+}

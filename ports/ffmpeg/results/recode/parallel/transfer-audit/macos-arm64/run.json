@@ -1,0 +1,26 @@
+{
+  "application_revision": "c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3",
+  "platform": "arm64 macOS 26.7.1",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "ffmpeg_version": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+  "launcher_sources": [
+    "ports/ffmpeg/recode/parallel.c",
+    "ports/ffmpeg/recode/parallel.h",
+    "ports/ffmpeg/encode/native.h"
+  ],
+  "instrumented": "launcher, test callbacks and audit; FFmpeg libraries retain their release configuration",
+  "raw_runs": [
+    {
+      "flags": "-fsanitize=address,undefined -fno-sanitize-recover=all",
+      "exit": 0,
+      "stdout": "asan-ubsan.jsonl",
+      "invocations": "asan-ubsan-commands.json"
+    },
+    {
+      "flags": "-fsanitize=thread",
+      "exit": 0,
+      "stdout": "tsan.jsonl",
+      "invocations": "tsan-commands.json"
+    }
+  ]
+}

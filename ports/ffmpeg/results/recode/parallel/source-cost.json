@@ -1,0 +1,422 @@
+{
+  "before_git": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "after_git": "c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3",
+  "snapshot": "committed Git tree",
+  "tiktoken": "0.13.0",
+  "groups": {
+    "checked": {
+      "files": {
+        "recode/parallel.vive": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 11318,
+            "o200k_base": 2856,
+            "cl100k_base": 2852
+          },
+          "net": {
+            "bytes": 11318,
+            "o200k_base": 2856,
+            "cl100k_base": 2852
+          },
+          "added_chunks": {
+            "bytes": 11318,
+            "o200k_base": 2856,
+            "cl100k_base": 2852
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "transcode/media.vive": {
+          "before": {
+            "bytes": 8724,
+            "o200k_base": 2248,
+            "cl100k_base": 2244
+          },
+          "after": {
+            "bytes": 9797,
+            "o200k_base": 2512,
+            "cl100k_base": 2507
+          },
+          "net": {
+            "bytes": 1073,
+            "o200k_base": 264,
+            "cl100k_base": 263
+          },
+          "added_chunks": {
+            "bytes": 1073,
+            "o200k_base": 265,
+            "cl100k_base": 264
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "encode/codec.vive": {
+          "before": {
+            "bytes": 10688,
+            "o200k_base": 2816,
+            "cl100k_base": 2819
+          },
+          "after": {
+            "bytes": 11907,
+            "o200k_base": 3119,
+            "cl100k_base": 3122
+          },
+          "net": {
+            "bytes": 1219,
+            "o200k_base": 303,
+            "cl100k_base": 303
+          },
+          "added_chunks": {
+            "bytes": 1219,
+            "o200k_base": 304,
+            "cl100k_base": 304
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "recode/stages.vive": {
+          "before": {
+            "bytes": 4154,
+            "o200k_base": 1046,
+            "cl100k_base": 1047
+          },
+          "after": {
+            "bytes": 4154,
+            "o200k_base": 1046,
+            "cl100k_base": 1047
+          },
+          "net": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "added_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        }
+      },
+      "added_chunks": {
+        "bytes": 13610,
+        "o200k_base": 3425,
+        "cl100k_base": 3420
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "net": {
+        "bytes": 13610,
+        "o200k_base": 3423,
+        "cl100k_base": 3418
+      }
+    },
+    "native_host": {
+      "files": {
+        "recode/parallel.c": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 11269,
+            "o200k_base": 3070,
+            "cl100k_base": 3019
+          },
+          "net": {
+            "bytes": 11269,
+            "o200k_base": 3070,
+            "cl100k_base": 3019
+          },
+          "added_chunks": {
+            "bytes": 11269,
+            "o200k_base": 3070,
+            "cl100k_base": 3019
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "recode/parallel.h": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 797,
+            "o200k_base": 203,
+            "cl100k_base": 197
+          },
+          "net": {
+            "bytes": 797,
+            "o200k_base": 203,
+            "cl100k_base": 197
+          },
+          "added_chunks": {
+            "bytes": 797,
+            "o200k_base": 203,
+            "cl100k_base": 197
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "recode/pipe_reader.c": {
+          "before": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "after": {
+            "bytes": 1549,
+            "o200k_base": 462,
+            "cl100k_base": 451
+          },
+          "net": {
+            "bytes": 1549,
+            "o200k_base": 462,
+            "cl100k_base": 451
+          },
+          "added_chunks": {
+            "bytes": 1549,
+            "o200k_base": 462,
+            "cl100k_base": 451
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "recode/host.c": {
+          "before": {
+            "bytes": 5270,
+            "o200k_base": 1482,
+            "cl100k_base": 1463
+          },
+          "after": {
+            "bytes": 5490,
+            "o200k_base": 1543,
+            "cl100k_base": 1523
+          },
+          "net": {
+            "bytes": 220,
+            "o200k_base": 61,
+            "cl100k_base": 60
+          },
+          "added_chunks": {
+            "bytes": 311,
+            "o200k_base": 86,
+            "cl100k_base": 85
+          },
+          "removed_chunks": {
+            "bytes": 91,
+            "o200k_base": 25,
+            "cl100k_base": 25
+          }
+        },
+        "encode/host.c": {
+          "before": {
+            "bytes": 17264,
+            "o200k_base": 5058,
+            "cl100k_base": 5004
+          },
+          "after": {
+            "bytes": 18511,
+            "o200k_base": 5377,
+            "cl100k_base": 5315
+          },
+          "net": {
+            "bytes": 1247,
+            "o200k_base": 319,
+            "cl100k_base": 311
+          },
+          "added_chunks": {
+            "bytes": 1534,
+            "o200k_base": 388,
+            "cl100k_base": 378
+          },
+          "removed_chunks": {
+            "bytes": 287,
+            "o200k_base": 69,
+            "cl100k_base": 67
+          }
+        },
+        "media_io.c": {
+          "before": {
+            "bytes": 13317,
+            "o200k_base": 3722,
+            "cl100k_base": 3701
+          },
+          "after": {
+            "bytes": 13453,
+            "o200k_base": 3766,
+            "cl100k_base": 3743
+          },
+          "net": {
+            "bytes": 136,
+            "o200k_base": 44,
+            "cl100k_base": 42
+          },
+          "added_chunks": {
+            "bytes": 136,
+            "o200k_base": 44,
+            "cl100k_base": 42
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        },
+        "transcode/host.c": {
+          "before": {
+            "bytes": 19790,
+            "o200k_base": 5455,
+            "cl100k_base": 5413
+          },
+          "after": {
+            "bytes": 19790,
+            "o200k_base": 5455,
+            "cl100k_base": 5413
+          },
+          "net": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "added_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          },
+          "removed_chunks": {
+            "bytes": 0,
+            "o200k_base": 0,
+            "cl100k_base": 0
+          }
+        }
+      },
+      "added_chunks": {
+        "bytes": 15596,
+        "o200k_base": 4253,
+        "cl100k_base": 4172
+      },
+      "removed_chunks": {
+        "bytes": 378,
+        "o200k_base": 94,
+        "cl100k_base": 92
+      },
+      "net": {
+        "bytes": 15218,
+        "o200k_base": 4159,
+        "cl100k_base": 4080
+      }
+    },
+    "build_wiring": {
+      "files": {
+        "build.py": {
+          "before": {
+            "bytes": 6281,
+            "o200k_base": 1618,
+            "cl100k_base": 1606
+          },
+          "after": {
+            "bytes": 6872,
+            "o200k_base": 1756,
+            "cl100k_base": 1742
+          },
+          "net": {
+            "bytes": 591,
+            "o200k_base": 138,
+            "cl100k_base": 136
+          },
+          "added_chunks": {
+            "bytes": 702,
+            "o200k_base": 170,
+            "cl100k_base": 168
+          },
+          "removed_chunks": {
+            "bytes": 111,
+            "o200k_base": 32,
+            "cl100k_base": 32
+          }
+        }
+      },
+      "added_chunks": {
+        "bytes": 702,
+        "o200k_base": 170,
+        "cl100k_base": 168
+      },
+      "removed_chunks": {
+        "bytes": 111,
+        "o200k_base": 32,
+        "cl100k_base": 32
+      },
+      "net": {
+        "bytes": 591,
+        "o200k_base": 138,
+        "cl100k_base": 136
+      }
+    }
+  },
+  "checked_incremental_authored": {
+    "bytes": 13610,
+    "o200k_base": 3423,
+    "cl100k_base": 3418
+  },
+  "checked_parts": {
+    "worker endpoint types and host grant wrappers": {
+      "bytes": 2661,
+      "o200k_base": 693,
+      "cl100k_base": 693
+    },
+    "decoder and encoder scheduling and cleanup": {
+      "bytes": 8657,
+      "o200k_base": 2163,
+      "cl100k_base": 2159
+    },
+    "new origin gates and imports in two shared modules": {
+      "bytes": 2292,
+      "o200k_base": 567,
+      "cl100k_base": 566
+    }
+  },
+  "complete_checked_application_modules_once": {
+    "bytes": 37176,
+    "o200k_base": 9533,
+    "cl100k_base": 9528
+  },
+  "host_trust_grants_per_worker": [
+    "recode/parallel.vive",
+    "transcode/media.vive",
+    "encode/codec.vive"
+  ],
+  "scope": "Comments, declarations, private wrappers, native diagnostic branches and license headers count. Prior bindings/stages appear once in the complete checked module total. Build/export grants are build wiring. Generated nativeC output, compiler and FFmpeg sources, the standard storage library, tests and reports are excluded."
+}

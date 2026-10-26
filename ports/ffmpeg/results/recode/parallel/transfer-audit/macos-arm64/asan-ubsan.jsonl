@@ -1,0 +1,7 @@
+{"scenario":"natural","status":"ok","released_shells":3,"released_planes":27,"created_pictures":9,"received":9,"retained_on_refusal":0,"terminal_reason":0,"outputs_published":true}
+{"scenario":"cancel-full","status":"error","released_shells":3,"released_planes":6,"created_pictures":2,"received":0,"retained_on_refusal":1,"terminal_reason":3,"outputs_published":false}
+{"scenario":"source-error","status":"error","released_shells":3,"released_planes":9,"created_pictures":3,"received":3,"retained_on_refusal":0,"terminal_reason":2,"outputs_published":false}
+{"scenario":"cancel-setup","status":"error","released_shells":1,"released_planes":0,"created_pictures":0,"received":0,"retained_on_refusal":0,"terminal_reason":-1,"outputs_published":false}
+{"scenario":"empty","status":"ok","released_shells":3,"released_planes":0,"created_pictures":0,"received":0,"retained_on_refusal":0,"terminal_reason":0,"outputs_published":true}
+{"scenario":"cancel-three-live","status":"error","released_shells":3,"released_planes":9,"created_pictures":3,"received":1,"retained_on_refusal":1,"terminal_reason":-1,"outputs_published":false}
+{"scenario":"join-error","status":"error","released_shells":3,"released_planes":27,"created_pictures":9,"received":9,"retained_on_refusal":0,"terminal_reason":0,"outputs_published":false}

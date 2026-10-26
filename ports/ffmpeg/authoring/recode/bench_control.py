@@ -31,7 +31,7 @@ def media(stock, pairs, fixtures, dest, env):
     (dest / "gate.json").write_text(json.dumps(outcomes["c"], indent=2) + "\n")
 
 
-def timed(commands, env):
+def timed(commands, env, workloads=WORKLOADS, arms=ARMS):
     rng = random.Random(SEED)
     for _ in range(2):
         warm = list(commands.values())
@@ -39,12 +39,14 @@ def timed(commands, env):
         for cmd in warm:
             execute(cmd, env)
     orders = {}
-    for name in WORKLOADS:
-        orders[name] = list(permutations(ARMS)) * (BLOCKS // 6)
+    permutations_by_arm = list(permutations(arms))
+    assert BLOCKS % len(permutations_by_arm) == 0
+    for name in workloads:
+        orders[name] = permutations_by_arm * (BLOCKS // len(permutations_by_arm))
         rng.shuffle(orders[name])
     rows = []
     for block in range(BLOCKS):
-        names = list(WORKLOADS)
+        names = list(workloads)
         rng.shuffle(names)
         for name in names:
             for position, arm in enumerate(orders[name][block], 1):
@@ -59,24 +61,26 @@ def timed(commands, env):
     return rows
 
 
-def summary(rows):
+def summary(rows, workloads=WORKLOADS, arms=ARMS, pairs=PAIRS):
     result = {}
-    for name in WORKLOADS:
+    for name in workloads:
         sample = [r for r in rows if r["workload"] == name]
         out = result[name] = {"medians_ms": {}, "wall_ratios": {}}
-        for arm in ARMS:
+        for arm in arms:
             group = [r for r in sample if r["arm"] == arm]
             out["medians_ms"][arm] = {
                 "wall": statistics.median(r["wall_ns"] for r in group) / 1e6,
                 "child_cpu": statistics.median(r["child_user_ns"] + r["child_sys_ns"] for r in group) / 1e6}
-        for left, right in PAIRS:
+        for left, right in pairs:
             by_order = {}
             for block in range(1, BLOCKS + 1):
                 block_rows = [r for r in sample if r["block"] == block]
                 values = {r["arm"]: r["wall_ns"] for r in block_rows}
                 order = ",".join(r["arm"] for r in block_rows)
                 by_order.setdefault(order, []).append(values[left] / values[right])
-            assert len(by_order) == 6 and all(len(g) == BLOCKS // 6 for g in by_order.values())
+            permutations_per_workload = len(list(permutations(arms)))
+            assert len(by_order) == permutations_per_workload
+            assert all(len(g) == BLOCKS // permutations_per_workload for g in by_order.values())
             ratios = [v for group in by_order.values() for v in group]
             rng = random.Random(SEED + 1)
             boot = [statistics.median([v for group in by_order.values() for v in rng.choices(group, k=len(group))])
