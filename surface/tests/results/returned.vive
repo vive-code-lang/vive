@@ -1,0 +1,57 @@
+module returned;
+domain N = 0..10;
+domain Small = 0..3;
+domain Error = 20..21;
+
+next(n) -> N { return n + 1; }
+
+pub route(n: N) -> Result[N, Error] {
+  if n == 0 { return Err(20); }
+  return Ok(n);
+}
+
+pub narrow(n: N) -> Result[Small, Error] {
+  if n == 0 { return Err(21); }
+  return Ok(Small(n));
+}
+
+pub narrow_error(n: N) -> Result[N, Small] {
+  if n == 0 { return Ok(0); }
+  return Err(Small(n));
+}
+
+pub bool_ok(n: N) -> Result[Bool, Error] {
+  if n == 0 { return Err(20); }
+  return Ok(n < 5);
+}
+
+pub bool_error(n: N) -> Result[N, Bool] {
+  if n == 0 { return Ok(0); }
+  return Err(n < 5);
+}
+
+pub helper(n: N) -> Result[N, Error] {
+  if n == 0 { return Err(21); }
+  return Ok(next(n));
+}
+
+pub bool_input(flag: Bool) -> Result[Bool, N] {
+  if flag { return Ok(false); }
+  return Err(0);
+}
+
+pub looper(n: N) -> Result[N, Error] {
+  i := 0;
+  while i < n {
+    i = i + 1;
+    if i == 3 { return Err(20); }
+  }
+  return Ok(i);
+}
+
+pub constant_success() -> Result[N, Error] { return Ok(0); }
+pub constant_error() -> Result[N, Error] { return Err(20); }
+pub constant_trap() -> Result[N, Error] {
+  n: N := 10;
+  return Ok(next(n));
+}

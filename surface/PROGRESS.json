@@ -270,28 +270,27 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "verified-checkpoint",
-    "base_commit": "eb02879",
+    "status": "in-progress",
+    "base_commit": "b551583",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/tests/outcomes/",
-      "Surface contract plan/state"
+      "surface/compiler/",
+      "surface/tests/results/",
+      "paired specification documentation"
     ],
-    "step": "Named-word tagged outcome control verified; ordinary errors remain distinct from private failure",
-    "verified_this_checkpoint": [
-      "16 named-output reference inputs via existing runHostObserved API per compiler run",
-      "48 native observations per compiler at O0/O2/sanitized",
-      "Both result sentinels preserved on private failure",
-      "Admitted wrong-tag mutation detected without changing payload"
-    ],
+    "step": "Implement bounded returned scalar Result contracts and callable lowering",
+    "verified_this_checkpoint": [],
     "remaining": [
-      "Publish tagged outcome evidence",
-      "Implement bounded Surface returned alternatives with unchanged scalar ABI",
-      "Review resource error/cleanup policy before adding using lowering"
+      "Freeze independent returned-result behavior cases",
+      "Check scalar-payload constructors and explicit unsupported uses",
+      "Lower tag/payload through Core named-word exports with unchanged scalar ABI",
+      "Compare independent outcomes through reference and Clang/GCC native profiles",
+      "Update paired specs, publish focused commits and notify board"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/outcomes/README.md"
+      "cat surface/tests/results/README.md",
+      "python3 -m unittest discover -s surface/tests -p test_*.py"
     ],
     "continue_after_checkpoint": true
   },
@@ -378,28 +377,27 @@
   "surface_export_report": "docs/spec/results/surface-exports.json",
   "previous_checkpoint": {
     "status": "verified-checkpoint",
+    "base_commit": "eb02879",
     "owner": "Shahzad/Codex",
-    "base_commit": "6d31228",
     "scope": [
-      "surface/tests/resources/",
-      "Surface contract plan and state"
+      "surface/tests/outcomes/",
+      "Surface contract plan/state"
     ],
-    "step": "Checked resource reference model and refusal-owner rejection verified",
+    "step": "Named-word tagged outcome control verified; ordinary errors remain distinct from private failure",
     "verified_this_checkpoint": [
-      "24 source/editor/model-independence unit groups",
-      "12 checked reference model cases per compiler replay",
-      "36 native observations per compiler at O0/O2/sanitized",
-      "Four custody misuse and two ungranted exports reject",
-      "Cleanup-order mutation and actual-file/model input sensitivity detected"
+      "16 named-output reference inputs via existing runHostObserved API per compiler run",
+      "48 native observations per compiler at O0/O2/sanitized",
+      "Both result sentinels preserved on private failure",
+      "Admitted wrong-tag mutation detected without changing payload"
     ],
     "remaining": [
-      "Publish checked model evidence",
-      "Define ordinary Result errors versus scalar traps at the callable boundary",
-      "Generate the first bounded resource body only after its contract is reviewed"
+      "Publish tagged outcome evidence",
+      "Implement bounded Surface returned alternatives with unchanged scalar ABI",
+      "Review resource error/cleanup policy before adding using lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/resources/README.md"
+      "cat surface/tests/outcomes/README.md"
     ],
     "continue_after_checkpoint": true
   },
