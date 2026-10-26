@@ -67,7 +67,7 @@ absent:
 end
 
 proc list_custody in mode:word result?:word ok mode result err mode
-  locals list:LinkedList<ListPending> suffix:LinkedList<ListPending> cur:ListCursor<ListPending> item:ListPending cap:word i:word id:word h:word direction:word before:word n:word at:word flag:word
+  locals list:LinkedList<ListPending> suffix:LinkedList<ListPending> cur:ListCursor<ListPending> item:ListPending cap:word i:word id:word h:word direction:word before:word n:word at:word flag:word m:word
   set cap 4
   call list_init<ListPending> list cap else refused
   set h 0
@@ -85,7 +85,8 @@ incoming:
   call list_cursor<ListPending> list direction cur else clear_item
   call list_cursor_step<ListPending> cur direction else clear_held
   call list_cursor_step<ListPending> cur direction else clear_held
-  select.eq before mode 0 1 0
+  and before mode 1
+  select.eq before before 0 1 0
   call list_cursor_insert<ListPending> cur item before -> inserted retained
 retained:
   call pending_id item id else clear_held
@@ -107,7 +108,8 @@ remove:
   add h h id
 close:
   call list_cursor_close<ListPending> cur list else close
-  set at 2
+  select.eq at mode 2 1 2
+  select.eq at mode 3 3 at
   call list_split_off<ListPending> list at suffix -> split kept_whole
 kept_whole:
   call list_len<ListPending> list n else clear
@@ -124,10 +126,11 @@ join:
   call list_append<ListPending> suffix list -> joined kept_both
 kept_both:
   call list_len<ListPending> list n else clear_both
-  eq n 2 else clear_both
+  eq n at else clear_both
   drop n
   call list_len<ListPending> suffix n else clear_both
-  eq n 2 else clear_both
+  sub m 4 at
+  eq n m else clear_both
   set flag 2
   call list_append<ListPending> suffix list else clear_both
   jump finish

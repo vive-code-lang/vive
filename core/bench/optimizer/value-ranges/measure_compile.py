@@ -37,6 +37,8 @@ def main(args):
     os.sched_setaffinity(0, {args.cpu})
     rng = random.Random(173733)
     cases = requests(args.ports)
+    for label, source, entry in args.export:
+        cases[label] = ['export', source, entry, 'vive_check']
     methods = [('parent', args.parent), ('candidate', args.candidate)]
     for cmd in cases.values():
         for _, compiler in methods:
@@ -57,6 +59,8 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('parent', 'candidate', 'out'):
         p.add_argument('--' + name, required=True, type=Path)
+    p.add_argument('--export', nargs=3, action='append', default=[], metavar=('CASE', 'SOURCE', 'ENTRY'),
+                   help='include an additional checked export in each paired block')
     p.add_argument('--cpu', required=True, type=int)
     p.add_argument('--ports', type=Path, default=BENCH.parents[1] / 'ports/defradb')
     main(p.parse_args())

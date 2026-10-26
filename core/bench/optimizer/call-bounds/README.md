@@ -5,10 +5,12 @@ A procedure that constructs two adjacent runs can give its merge worker enough i
 The compiler checks three properties before selecting a worker at a particular call.
 
 1. Every path into the call executes both clamps under an ordering test. No path enters halfway through either calculation. The first, middle and stop words reach the callee in that order.
-2. Each required owner extent covers the common limit. The analysis tracks successful allocations, moves, stored cells, and ordinary calls that preserve the owner header through either return. A call with byte-window arguments clears these facts. Its preflight and descriptor restoration still run normally.
+2. Each required owner extent covers the common limit. The analysis obtains the limit from an allocation operand or from the observed length of an incoming owner or span. It tracks moves, stored cells and ordinary calls that preserve the owner header through either return. A call with byte-window arguments clears these facts. Its preflight and descriptor restoration still run normally.
 3. The worker consumes one element from either input run per emitted element. A forward analysis proves that the relevant output cursor stays in bounds at each selected store, including when the output and input cursors advance in different instructions.
 
 The caller then calls a private specialized worker directly. Its checks for the proved accesses disappear. Other sites call the ordinary worker and still observe source-order failures and any preceding writes. Every exported signature stays the same.
+
+Each callee's range and store analyses run once per export. The compiler reuses the resulting tables to select call sites, to reserve generated symbols and to emit the worker. It groups eligible calls by procedure name, so ordinary procedures skip the store analysis entirely.
 
 [Call-site proof](../../../Vive/Values/CallBounds.lean) · [Unsigned endpoints](../../../Vive/Values/Clamped.lean) · [Owner capacities](../../../Vive/Values/OwnerCapacity.lean) · [Output stores](../../../Vive/Values/ConservedReference.lean) · [Interpreter histories](../../../Vive/Values/ReferenceHistory.lean)
 
@@ -19,6 +21,7 @@ From `core/` with a built compiler, run the alternating weave against its indepe
 ```sh
 CC=gcc python3 bench/optimizer/call-bounds/check.py
 CC=clang python3 bench/optimizer/call-bounds/check.py
+CC=gcc python3 bench/optimizer/call-bounds/check_measured.py
 python3 bench/algorithms/check_stable.py --sanitize
 ```
 
@@ -26,4 +29,8 @@ The weave alternates two runs by comparing the distance traveled in each one. It
 
 [Alternating weave](weave.vive) · [Model and native checks](check.py) · [Owning stable sort](../../algorithms/stable.vive)
 
+The measured-input fixture passes an existing owner or a span with up to three skipped words into a nested caller. That caller reads its input length and allocates the destination. A second variant replaces the destination through a call before the clamp. The model checks the partial digest when that destination has only one word. [Measured fixtures and oracle](check_measured.py)
+
 [Native, compiler and reference measurements](RESULTS.md)
+
+[Incoming owner and span measurements](MEASURED.md)

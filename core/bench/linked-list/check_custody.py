@@ -60,20 +60,25 @@ def expected(mode,denied):
 
     h=2 if grow() else 1
     settle(2)
-    fold(3 if mode==0 else 77)
+    fold(3 if mode%2==0 else 77)
     if split():
         fold(1)
     else:
         assert split()
         fold(2)
-    fold(2 if grow() else 1)
-    for id_ in (77,1,3,0):
+    at=(2,2,1,3)[mode]
+    # At one or three, the original large arena receives the single node
+    # without growing. Equal halves grow the newly allocated two-slot arena.
+    fold(2 if at==2 and grow() else 1)
+    original=[0,1,77,3]
+    rotated=original[at:]+original[:at]
+    for id_ in (rotated[0],rotated[-1],*rotated[1:-1]):
         settle(id_)
     return 1,h,calls,events
 
 
 def main(sanitize):
-    cases=[(mode,deny) for mode in (0,1) for deny in range(-1,18)]
+    cases=[(mode,deny) for mode in range(4) for deny in range(-1,18)]
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
         (tmp/'unit.c').write_bytes(subprocess.check_output([BINS/'nativeC','export',SOURCE,'list_custody','vive_custody']))

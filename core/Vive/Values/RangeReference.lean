@@ -79,7 +79,7 @@ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
     simp [project,seen left,seen right, Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h ⊢
     omega
 
-private theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
+theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
     word (s.set! d (some (.word w))) d ≤ w.toNat := by
   by_cases hd : d < s.size
   · simp [word,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt hd,
@@ -87,7 +87,7 @@ private theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
   · simp [word,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,hd,
       bind,Except.bind,pure,Except.pure,Except.toOption]
 
-private theorem measured_le (raw : readLength s m source = .ok n) : n.toUInt64.toNat ≤ extent s source := by
+theorem measured_le (raw : readLength s m source = .ok n) : n.toUInt64.toNat ≤ extent s source := by
   cases loaded : readWords s source with
   | error =>
     simp only [extent,loaded,Except.toOption,Option.map_none,Option.getD_none]

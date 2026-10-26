@@ -1,0 +1,39 @@
+import payload.vive
+
+proc list_ends_run in n:word mode:word result?:word ok = result err =
+  locals list:LinkedList<owner> zero:word h:word i:word half:word tail:word end:word back:word size:word
+  set zero 0
+  call list_init<owner> list zero else refused
+  set h 0
+  call list_fill list zero n mode else bad
+  shr half n 1
+  set i 0
+remove:
+  lt i half else refill
+  and back i 1
+  call list_pop_fold list back h else bad
+  add i i 1
+  jump remove
+refill:
+  add end n half
+  call list_fill list n end mode else bad
+  call list_len<owner> list size else bad
+  eq n size else bad
+  call list_scan list mode h else bad
+  set i 0
+drain:
+  lt i n else done
+  and tail i 1
+  xor back tail mode
+  call list_pop_fold list back h else bad
+  add i i 1
+  jump drain
+done:
+  drop list
+  set result h
+  return ok
+bad:
+  drop list
+refused:
+  return err
+end

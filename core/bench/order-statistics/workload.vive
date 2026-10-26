@@ -1,0 +1,179 @@
+import ../../std/order_statistics.vive
+
+private proc make_rank in n:word mode:word i:word rank:word ok = err =
+  locals high:word
+  lt mode 2 -> mixed monotonic
+mixed:
+  mul rank i 11400714819323198485
+  shr high rank 27
+  xor rank rank high
+  eq mode 0 -> done few
+few:
+  shr rank rank 48
+  and rank rank 31
+  return ok
+monotonic:
+  eq mode 2 -> ascending descending
+ascending:
+  set rank i
+  return ok
+descending:
+  sub rank n i
+  sub rank rank 1
+done:
+  return ok
+end
+
+# Sorting observes the whole sequence. For selection, the sums and XORs are
+# independent of the permitted permutations within the two partitions.
+private record OrderDigest sorted:word low:word low_xor:word pivot:word high:word high_xor:word
+private proc order_digest_init in d?:OrderDigest ok d err -
+  locals h:word a:word b:word c:word e:word f:word
+  set h 0
+  set a 0
+  set b 0
+  set c 0
+  set e 0
+  set f 0
+  pack d h a b c e f
+  return ok
+end
+
+private proc observe in selection:word i:word nth:word score:word d:OrderDigest ok = err =
+  locals h:word a:word b:word c:word e:word f:word
+  unpack d h a b c e f
+  eq selection 0 -> sorted choose
+sorted:
+  mul h h 33
+  add h h score
+  jump done
+choose:
+  lt i nth -> lower middle
+middle:
+  eq i nth -> equal higher
+lower:
+  add a a score
+  xor b b score
+  jump done
+equal:
+  set c score
+  jump done
+higher:
+  add e e score
+  xor f f score
+done:
+  pack d h a b c e f
+  return ok
+end
+
+private proc order_digest_finish in d:OrderDigest result?:word ok result err -
+  locals h:word a:word b:word c:word e:word f:word
+  unpack d h a b c e f
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  mul h h 33
+  add h h c
+  mul h h 33
+  add h h e
+  mul h h 33
+  add result h f
+  return ok
+end
+
+private proc order_vector<T:key> in vec:Vector<T> selection:word n:word nth:word ok = err =
+  eq selection 0 -> sort choose
+choose:
+  eq n 0 -> done select
+select:
+  call vector_select_nth<T> vec nth else invalid
+done:
+  return ok
+sort:
+  call vector_sort_unstable<T> vec else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc words_run in n:word mode:word selection:word result?:word ok = result err =
+  locals vec:Vector<word> d:OrderDigest i:word rank:word nth:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else order
+  set rank 0
+  call make_rank n mode i rank else bad
+  buffer.put vec rank else bad
+  add i i 1
+  jump fill
+order:
+  shr nth n 1
+  call order_vector<word> vec selection n nth else bad
+  call order_digest_init d else bad
+pop:
+  eq i 0 -> done one
+one:
+  sub i i 1
+  buffer.take vec rank else bad_digest
+  call observe selection i nth rank d else bad_digest
+  drop rank
+  jump pop
+done:
+  drop vec
+  call order_digest_finish d result else refused
+  return ok
+bad_digest:
+  drop d
+bad:
+  drop vec
+refused:
+  return err
+end
+
+proc owners_run in n:word mode:word selection:word result?:word ok = result err =
+  locals vec:Vector<owner> d:OrderDigest i:word rank:word other:word nth:word data:owner score:word
+  buffer.init vec n else refused
+  set i 0
+  set rank 0
+fill:
+  lt i n else order
+  call make_rank n mode i rank else bad
+  xor other rank 90
+  owner.from data rank other else bad
+  buffer.put vec data else held
+  add i i 1
+  jump fill
+order:
+  shr nth n 1
+  call order_vector<owner> vec selection n nth else bad
+  call order_digest_init d else bad
+pop:
+  eq i 0 -> done one
+one:
+  sub i i 1
+  buffer.take vec data else bad_digest
+  owner.load rank data 0 else held_digest
+  owner.load other data 1 else held_digest
+  mul score rank 257
+  add score score other
+  call observe selection i nth score d else held_digest
+  drop data
+  jump pop
+done:
+  drop vec
+  call order_digest_finish d result else refused
+  return ok
+held_digest:
+  drop data
+bad_digest:
+  drop d
+  jump bad
+held:
+  drop data
+bad:
+  drop vec
+refused:
+  return err
+end

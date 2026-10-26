@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 3,
-  "core_reviewed_commit": "73121b07bbf2f9758f909da1c0c7fe2ca1d6281c",
+  "core_reviewed_commit": "11856142f2e19ec2d7a5d629bc727082545fe40a",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -189,10 +189,11 @@
       "id": "VC-014",
       "title": "Structured traversal preserves access and indices",
       "surface_status": "specified-candidate",
-      "core_status": "admitted traversal Plan and Rust adapter; source connector pending",
+      "core_status": "admitted traversal Plan and Rust adapter; serial forward/reverse byte maps; Surface connector pending",
       "connector_status": "pending",
       "profiles": [
-        "traversal"
+        "traversal",
+        "storage"
       ],
       "surface": "surface/spec/SPEC.md#vc-014",
       "core": "core/spec/SPEC.md#vc-014"
@@ -217,7 +218,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and byte maps; backend trust boundaries retained",
+      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -893,6 +894,19 @@
       "contracts": [
         "VC-003",
         "VC-005",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "reverse-byte-map",
+      "path": "core/bench/byte-map/reverse.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-014",
         "VC-016"
       ]
     }

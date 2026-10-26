@@ -1,0 +1,42 @@
+import payload.vive
+
+proc list_transfer_run in n:word mode:word result?:word ok = result err =
+  locals list:LinkedList<owner> suffix:LinkedList<owner> zero:word straight:word h:word at:word fourth:word i:word size:word
+  set zero 0
+  call list_init<owner> list zero else refused
+  set h 0
+  set straight 0
+  call list_fill list zero n straight else bad
+  shr fourth n 2
+  sub at n fourth
+  select.eq at mode 0 fourth at
+  set i 0
+rotate:
+  lt i 3 else drain
+  call list_split_off<owner> list at suffix else bad
+  call list_append<owner> suffix list else bad_suffix
+  call list_release_empty<owner> list else bad_suffix
+  move suffix list
+  call list_front_fold list h else bad
+  add i i 1
+  jump rotate
+drain:
+  call list_len<owner> list size else bad
+  eq n size else bad
+  set i 0
+again:
+  lt i n else done
+  call list_pop_fold list zero h else bad
+  add i i 1
+  jump again
+done:
+  drop list
+  set result h
+  return ok
+bad_suffix:
+  drop suffix
+bad:
+  drop list
+refused:
+  return err
+end

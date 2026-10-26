@@ -3,8 +3,8 @@
   "edition": "0.1-draft.3",
   "contract_revision": 3,
   "passed": true,
-  "git_base": "4b6d15f4d6f65081d2564d9a69516ae6bca4f68b",
-  "reviewed_core_revision": "73121b07bbf2f9758f909da1c0c7fe2ca1d6281c",
+  "git_base": "ad03d99605bd92e97a1dfef43e359a172cf92b66",
+  "reviewed_core_revision": "11856142f2e19ec2d7a5d629bc727082545fe40a",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -39,7 +39,8 @@
     "core/bench/storage-growth/grow.vive",
     "core/bench/byte-windows/native.vive",
     "core/bench/ordered/resident_key.vive",
-    "core/bench/optimizer/call-bounds/weave.vive"
+    "core/bench/optimizer/call-bounds/weave.vive",
+    "core/bench/byte-map/reverse.vive"
   ],
   "fixtures": [
     {
@@ -245,6 +246,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "reverse-byte-map",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -303,6 +310,7 @@
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",
   "call_bounds": "3335 native calls and 200 interpreter calls match the independent model; the foreign symbol is callable when the specialized worker is absent",
+  "reverse_byte_maps": "reverse map: widening, narrowing, ordered refusal/fault effects and nested windows passed\nReverse maps passed native and portable-endian range, ownership, order and partial-output checks.",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
   "immutable_word_fallback": "5132 native calls and 272 interpreter calls match the partial-write model",

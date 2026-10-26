@@ -85,26 +85,53 @@ theorem Site.on_prefix (site : Site p caller pc args cfg gates)
   obtain ⟨_,path⟩ := reach.history
   exact site.guards path (reach.frame_size member arity site.arity)
 
-/-- Select only code sites for which the callee's full store and range guards
-    are already proved by the checked caller. -/
-structure Direct where
-  caller : String
+/-- A plain call preceded by a provable pair of clamped endpoints. -/
+private structure Call where
+  caller : CheckedProc
   pc : Nat
-  callee : String
+  args : List Nat
+  cut : Clamped.Split caller pc
 
-def select (p : Checked) : List Direct := Id.run do
-  let mut sites := []
+private def clampedCalls (p : Checked) : Std.HashMap String (List Call) := Id.run do
+  let mut calls := {}
   for caller in p.procs do
     if caller.code.size > 96 || caller.decl.slots.length > 32 then continue
     unless caller.code.any (fun | .step (.select .lt ..) .. => true | _ => false) do continue
     for (instr,pc) in caller.code.toList.zipIdx do
       let .step (.call name _ args []) .. := instr | continue
       let some cut := Clamped.split? caller pc | continue
-      let some callee := p.procs.find? (·.decl.name == name) | continue
-      let ranges := Range.select callee
-      let some full := Conserved.select callee ranges | continue
-      if (certify p caller pc args cut full.config ranges.guards).isSome then
-        sites := ⟨caller.decl.name,pc,name⟩ :: sites
-  return sites
+      calls := calls.insert name (⟨caller,pc,args,cut⟩ :: calls.getD name [])
+  return calls
+
+/-- Native code generation consumes the same solved range and store tables that
+    authorized callers to enter this procedure's specialized body. -/
+structure Worker where
+  proc : CheckedProc
+  ranges : Range.Plan proc
+  stores : Option (Conserved.Plan proc) := none
+  callers : List (String × Nat) := []
+
+private def planWorker (p : Checked) (calls : List Call) (proc : CheckedProc) : Worker := Id.run do
+  if proc.decl.foreignSymbol.isSome || proc.decl.byteMap.isSome then return ⟨proc,{},none,[]⟩
+  let ranges := Range.select proc
+  let base : Worker := ⟨proc,ranges,none,[]⟩
+  if calls.isEmpty then return base
+  let some full := Conserved.select proc ranges | return base
+  let sites := calls.filterMap fun c =>
+    if (certify p c.caller c.pc c.args c.cut full.config ranges.guards).isSome then
+      some (c.caller.decl.name,c.pc) else none
+  if sites.isEmpty then return base
+  return ⟨proc,ranges,some full,sites⟩
+
+def plan (p : Checked) : List Worker :=
+  let calls := clampedCalls p
+  p.procs.map fun proc => planWorker p (calls.getD proc.decl.name []) proc
+
+def directCalls (workers : List Worker) : Std.HashMap String (List Nat) := Id.run do
+  let mut pcs := {}
+  for w in workers do
+    for (name,pc) in w.callers do
+      pcs := pcs.insert name (pc :: pcs.getD name [])
+  return pcs
 
 end Vive.Values.CallBounds

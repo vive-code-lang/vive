@@ -10,6 +10,7 @@ import random
 import sys
 
 from check import expected
+from check_measured import program
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
@@ -41,12 +42,19 @@ def main(args):
                      [('CC', 'clang'), ('CXX', 'clang++'), ('RUSTC', 'rustc')])
     flags = ['-O3', '-march=x86-64-v3']
     rflags = ['--edition=2021', '--crate-type=staticlib', '-Copt-level=3', '-Ctarget-cpu=x86-64-v3', '-Cpanic=abort']
-    (out / 'bridge.c').write_text(BRIDGE)
+    source = HERE / 'weave.vive'
+    bridge = BRIDGE
+    if args.incoming:
+        source = out / 'measured.vive'
+        # Three skipped words make the visible data start at 17, as in the controls.
+        source.write_text(program(args.incoming, False, seed=14))
+        bridge = bridge.replace('UINT64_MAX, n, out', 'UINT64_MAX, 3, out')
+    (out / 'bridge.c').write_text(bridge)
     run(cc, *flags, '-std=c11', '-c', out / 'bridge.c', '-o', out / 'bridge.o')
     run(cc, *flags, '-std=c11', '-c', CLOCK / 'alloc_audit.c', '-o', out / 'audit.o')
     for label in ('parent', 'candidate'):
         unit = out / (label + '.c')
-        unit.write_text(run(getattr(args, label), 'export', HERE / 'weave.vive', 'run', 'vive_weave').stdout)
+        unit.write_text(run(getattr(args, label), 'export', source, 'run', 'vive_weave').stdout)
         run(cc, *flags, '-std=c11', '-I', CORE / 'runtime', '-c', unit, '-o', out / (label + '.o'))
     run(cxx, *flags, '-std=c++20', '-c', HERE / 'weave.cpp', '-o', out / 'cpp.o')
     run(rust, *rflags, HERE / 'weave.rs', '-o', out / 'rust.a')
@@ -95,7 +103,7 @@ def main(args):
                         ns, _ = call(name, n, mode, repeats)
                         writer.writerow([4 * cycle + pos, n, mode, j, name, args.cpu, repeats, ns,
                                          digest('weave', n, mode)])
-    env = dict(parent=args.parent_revision, candidate=args.candidate_revision, cpu=args.cpu, seed=SEED,
+    env = dict(parent=args.parent_revision, candidate=args.candidate_revision, cpu=args.cpu, seed=SEED, incoming=args.incoming,
                cc=run(cc, '--version').stdout.splitlines()[0], cxx=run(cxx, '--version').stdout.splitlines()[0],
                rust=run(rust, '--version', '--verbose').stdout.strip(), c_flags=flags, rust_flags=rflags,
                started=started, finished=datetime.now(timezone.utc).isoformat())
@@ -108,5 +116,6 @@ if __name__ == '__main__':
         p.add_argument('--' + name, type=Path, required=True)
     for name in ('parent', 'candidate'):
         p.add_argument('--' + name + '-revision', required=True)
+    p.add_argument('--incoming', choices=('owner', 'span'), help='measure the input length inside a nested caller')
     p.add_argument('--cpu', type=int, required=True)
     main(p.parse_args())
