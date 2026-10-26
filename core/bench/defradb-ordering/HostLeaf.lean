@@ -102,6 +102,23 @@ private def word : System.Arg → String
   | .lit n => s!"{n}u64" | .reg i => s!"v{i}"
 private def borrowed : Ty → Bool
   | .view _ | .slice _ | .text => true | _ => false
+private def encodedName (name : String) : String :=
+  String.intercalate "_" (name.toList.map fun c => toString c.toNat)
+private def rustName (name : String) : String :=
+  let reserved := ["_", "as", "async", "await", "become", "box", "break", "const", "continue",
+    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
+    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv",
+    "pub", "ref", "return", "safe", "self", "Self", "static", "struct", "super", "trait", "true",
+    "try", "type", "typeof", "union", "unsafe", "unsized", "use", "virtual", "where", "while", "yield"]
+  if name.startsWith "ViveEsc_" || reserved.contains name ||
+      !name.toList.all (fun c => c.toNat < 128 && (c.isAlphanum || c == '_')) then
+    "ViveEsc_" ++ encodedName name
+  else name
+private def accessor (s : Schema) (record member : String) : String :=
+  let preferred := fun r m => rustName (r.toLower ++ "_" ++ m)
+  let candidate := preferred record member
+  let count := s.foldl (fun n (r,fs) => n + (fs.filter fun (m,_) => preferred r m == candidate).length) 0
+  if count == 1 then candidate else "ViveEsc_" ++ encodedName record ++ "__" ++ encodedName member
 private def known (schema : Schema) : Ty → Bool
   | .view name | .slice (.view name) => (schema.lookup name).isSome
   | .slice .text | .vacant | .word | .boolean | .text => true
@@ -109,7 +126,7 @@ private def known (schema : Schema) : Ty → Bool
 private def value (i : Nat) (t : Ty) := if borrowed t then s!"v{i}.unwrap()" else s!"v{i}"
 private def rustTy : Ty → String
   | .word => "u64" | .boolean => "bool" | .text => "&'call str"
-  | .view n => s!"&'call H::{n}" | .slice (.view n) => s!"&'call [H::{n}]"
+  | .view n => s!"&'call H::{rustName n}" | .slice (.view n) => s!"&'call [H::{rustName n}]"
   | .slice .text => "&'call [String]" | _ => "()"
 private def edge (pc target : Nat) := if target <= pc then s!"continue 'loop{target};" else s!"break 'b{target};"
 private def assign (d : Nat) (t : Ty) (x : String) := s!"v{d} = " ++ (if borrowed t then s!"Some({x})" else x) ++ ";"
@@ -120,7 +137,7 @@ private def expression (ctx : Ctx) (s : Schema) (pc yes no : Nat) (op : Op) : Re
   match op with
   | .field d src r m =>
     let some t := (s.lookup r).bind (·.lookup m) | throw "unknown field"
-    return next (assign d t s!"H::{r.toLower}_{m}({readVal src})")
+    return next (assign d t s!"H::{accessor s r m}({readVal src})")
   | .length d src => return next (assign d .word s!"{readVal src}.len() as u64")
   | .get d src i =>
     let some (.slice t) := ctx[src]? | throw "get requires a slice"
@@ -166,13 +183,14 @@ private def emit (s : Schema) (p : Compiled (rules s)) (name : String) : Result 
   unless f.exits.1.all (fun t => t == .vacant || t == .word || t == .boolean) do throw "borrowed host values cannot escape as results"
   let mut lines := ["// Generated from checked call-scoped HostLeaf IR.","#[cfg(not(target_pointer_width = \"64\"))] compile_error!(\"requires 64-bit target\");","pub trait Host {"]
   for (name,fs) in s do
-    lines := lines ++ [s!"type {name};"]
+    lines := lines ++ [s!"type {rustName name};"]
     for (m,t) in fs do
-      lines := lines ++ [s!"fn {name.toLower}_{m}<'call>(x: &'call Self::{name}) -> {(rustTy t).replace "H::" "Self::"};"]
+      lines := lines ++ [s!"fn {accessor s name m}<'call>(x: &'call Self::{rustName name}) -> {(rustTy t).replace "H::" "Self::"};"]
   lines := lines ++ ["}","#[allow(unused_assignments, unused_labels, unused_variables)]","#[inline(always)]"]
   let args := f.entry.zipIdx.filterMap fun (t,i) => if t == .vacant then none else some s!"a{i}: {rustTy t}"
   let outs := f.exits.1.zipIdx.filterMap fun (t,i) => if t == .vacant then none else some (t,i)
-  lines := lines ++ [s!"pub fn evaluate<'call,H:Host>({String.intercalate ", " args}) -> (" ++ String.intercalate ", " ("bool" :: outs.map (fun x => rustTy x.1)) ++ ") where " ++ String.intercalate ", " (s.map fun (n,_) => s!"H::{n}: 'call") ++ " {"]
+  let bounds := if s.isEmpty then "" else " where " ++ String.intercalate ", " (s.map fun (n,_) => s!"H::{rustName n}: 'call")
+  lines := lines ++ [s!"pub fn evaluate<'call,H:Host>({String.intercalate ", " args}) -> (" ++ String.intercalate ", " ("bool" :: outs.map (fun x => rustTy x.1)) ++ ")" ++ bounds ++ " {"]
   for i in [:f.entry.length] do
     let kinds := (f.entry[i]?.toList ++ f.blocks.filterMap (fun (t,_) => t[i]?)).filter (· != .vacant)
     let t := kinds.headD .word

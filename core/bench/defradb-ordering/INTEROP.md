@@ -74,7 +74,8 @@ on private Rust layouts or introducing per-field callback overhead.
 ## Rust module probe
 
 `RustProbe.lean` lowers an admitted Core leaf to an inline Rust function. It
-accepts scalar operations, read-only word slices and reducible control flow.
+accepts scalar operations, read-only word slices and noncrossing natural-loop
+layouts without external entry into loop bodies.
 Natural loops and forward exits become Rust loops and labeled blocks; there
 is no per-instruction dispatcher. The function uses checked slice access,
 wrapping word arithmetic and scalar returns. It cannot write, release, retain
@@ -152,8 +153,21 @@ Implement its `Host` trait for the existing Rust types and call
 and the existing decision code: 0 rejects, 1 is forward, 2 is reverse. The host
 implementation only exposes fields; it does not compute that decision.
 
+Host names that conflict with Rust keywords or identifier syntax receive an
+encoded spelling. Accessors with colliding lowercase names encode the record
+and field separately. Ordinary names keep their spelling; the generated trait
+is the binding interface. No name conversion runs in the compiled program.
+
 `host_check.py` compares original-name cases using local structural fixtures;
 `host_admission_check.py` exercises type, bounds-edge, write and borrow-escape
 rejections. Actual query-crate integration and root/child planner measurements
 are maintained separately by the DefraDB workstream. Prepared-input timing
 above does not measure this direct-host path.
+
+Independent renderer review compared 76 admitted control-flow programs with a
+separate interpreter on 2,736 inputs, including word wraparound. Another 84
+programs were rejected by the documented loop-layout restrictions. Failed
+reads preserve an existing destination value. Keyword, punctuation, case and
+record/field name collisions have compilation and execution coverage. These
+checks supplement the typed instruction checker; they are not a proof of
+native correspondence.

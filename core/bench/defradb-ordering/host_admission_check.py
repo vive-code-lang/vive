@@ -1,5 +1,6 @@
 """Exercise typed host admission and borrow escape rejection."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 HERE = Path(__file__).resolve().parent
@@ -30,5 +31,30 @@ end
             result=subprocess.run(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(path),proc],cwd=CORE,capture_output=True,text=True)
             assert result.returncode!=0, label
             assert diagnostic in result.stdout+result.stderr,(label,result.stdout,result.stderr)
+        records=[('type',['field']),('Host-Record',['some-field']),('A',['value','b_value']),
+                 ('a',['value']),('A_b',['value']),('_',['self']),
+                 ('ViveEsc_116_121_112_101',['field']),('Self',['type'])]
+        body=[f"host {name} "+' '.join(f'{field}:word' for field in fields) for name,fields in records]
+        body+=['proc names in '+' '.join(f'x{i}:{name}' for i,(name,_) in enumerate(records))+
+               ' result temp ok result:word err result:word','  set result 0']
+        expected=0
+        for i,(name,fields) in enumerate(records):
+            for field in fields:
+                expected=10*expected+sum(len(fs) for _,fs in records[:i])+fields.index(field)+1
+                body += [f'  field temp x{i} {name}.{field}','  mul result result 10','  add result result temp']
+        body+=['  return ok','end']
+        path.write_text('\n'.join(body)+'\n')
+        generated=subprocess.check_output(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(path),'names'],cwd=CORE,text=True)
+        types=re.findall(r'^type (\w+);$',generated,re.M)
+        methods=re.findall(r'^fn (\w+)<\x27call>\(x: &\x27call Self::(\w+)\) -> u64;$',generated,re.M)
+        implementation=['struct Binding;','impl Host for Binding {']
+        implementation += [f'type {name} = ();' for name in types]
+        implementation += [f"fn {method}<'call>(_: &'call Self::{name}) -> u64 {{ {i+1} }}" for i,(method,name) in enumerate(methods)]
+        implementation += ['}',f"fn main() {{ assert_eq!(evaluate::<Binding>({', '.join('&()' for _ in records)}), (true,{expected})); }}"]
+        rust=Path(tmp)/'names.rs';binary=Path(tmp)/'names'
+        rust.write_text(generated+'\n'+'\n'.join(implementation))
+        subprocess.run(['rustc','--edition=2021','-Awarnings',str(rust),'-o',str(binary)],check=True)
+        subprocess.run([str(binary)],check=True)
     print(f'{len(cases)} typed host admission rejections passed')
+    print('Rust keyword, punctuation and colliding host names executed correctly')
 if __name__=='__main__': main()
