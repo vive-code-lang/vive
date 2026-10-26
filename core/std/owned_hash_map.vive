@@ -1,4 +1,5 @@
 import storage
+import packed_bytes.vive
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # Capacity is a power of two, with at most three quarters of its buckets live.
@@ -48,17 +49,31 @@ private proc hm_hash<K,V> in bucket:HmBucket<K,V> result?:word ok bucket result 
   return ok
 end
 
-# Return either the live matching bucket or the first vacant position.
-private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok cells mask query hash pos bucket err cells mask query hash pos
-  locals tag:ref<word> key:ref<K> cached:word equal:word
-  and pos hash mask
+# Skip occupied buckets with a different hash and report the first vacancy.
+private proc hm_candidate<K,V> in cells:ref<slots<HmBucket<K,V>>> mask:word hash:word pos:word bucket?:ref<HmBucket<K,V>>@cells ok = bucket err =
+  locals tag:ref<word> cached:word
 probe:
   slots.borrow bucket cells pos else missing
   ref.field tag bucket hash
   ref.word cached tag
   drop tag
-  eq cached hash -> compare next
-compare:
+  eq cached hash -> found next
+next:
+  drop bucket
+  add pos pos 1
+  and pos pos mask
+  jump probe
+found:
+  return ok
+missing:
+  return err
+end
+
+private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok cells mask query hash pos bucket err cells mask query hash pos
+  locals key:ref<K> equal:word
+  and pos hash mask
+probe:
+  call hm_candidate<K,V> cells mask hash pos bucket else missing
   ref.field key bucket key
   ref.eq equal key query
   drop key
@@ -338,5 +353,51 @@ proc map_get<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok
   drop key
   return ok
 missing:
+  return err
+end
+
+
+# A borrowed byte window can end as soon as lookup returns. Both results are
+# references into the map, whose original key and value stay in their bucket.
+proc map_get_key_value_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes key?:ref<PackedBytes>@map value?:ref<V>@map ok = key value err =
+  locals cells:ref<slots<HmBucket<PackedBytes,V>>> mask_view:ref<word> bucket:ref<HmBucket<PackedBytes,V>> mask:word hash:word pos:word equal:word
+  call packed_bytes_hash query hash else absent
+  ref.field cells map cells
+  ref.field mask_view map mask
+  ref.word mask mask_view
+  drop mask_view
+  and pos hash mask
+probe:
+  call hm_candidate<PackedBytes,V> cells mask hash pos bucket else missing
+  ref.field key bucket key
+  call packed_eq_bytes key query equal else release
+  eq equal 1 -> found next
+next:
+  drop equal
+  drop key
+  drop bucket
+  add pos pos 1
+  and pos pos mask
+  jump probe
+found:
+  ref.field value bucket value
+  drop bucket
+  drop cells
+  return ok
+release:
+  drop key
+  drop bucket
+missing:
+  drop cells
+absent:
+  return err
+end
+
+proc map_get_bytes<V> in map:ref<HashMap<PackedBytes,V>> query:bytes value?:ref<V>@map ok = value err =
+  locals key:ref<PackedBytes>
+  call map_get_key_value_bytes<V> map query key value else absent
+  drop key
+  return ok
+absent:
   return err
 end

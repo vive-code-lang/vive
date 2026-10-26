@@ -1,0 +1,94 @@
+import fixture.vive
+
+private proc change_query in query:mutbytes offset:word count:word ok = err =
+  locals b:word
+  eq count 0 -> done change
+change:
+  bytes.load b query offset ?
+  xor b b 255
+  bytes.store query offset b ?
+done:
+  return ok
+end
+
+private proc read_packed in key:ref<PackedBytes> h:word ok = err =
+  locals n:word i:word b:word
+  call packed_len key n ?
+  mul h h 33
+  add h h n
+  set i 0
+read:
+  lt i n else done
+  call packed_get key i b ?
+  mul h h 33
+  add h h b
+  drop b
+  add i i 1
+  jump read
+done:
+  return ok
+end
+
+proc window_map in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
+  locals table:HashMap<PackedBytes,owner> view:ref<HashMap<PackedBytes,owner>> key:ref<PackedBytes> value:ref<owner> again:ref<owner> first:word second:word x:word
+  call packed_build_map keys reserve table else refused
+  ref.local view table
+  call map_get_key_value_bytes<owner> view query[offset,count] key value else miss
+  call map_get_bytes<owner> view query[offset,count] again else invalid
+  ref.load x again 0 else invalid_again
+  drop again
+  call change_query query offset count else invalid
+  set result 7
+  call read_packed key result else invalid
+  ref.load first value 0 else invalid
+  ref.load second value 1 else invalid
+  mul result result 33
+  add result result first
+  mul result result 33
+  add result result second
+  mul result result 33
+  add result result x
+  drop key
+  drop value
+  jump done
+miss:
+  set result 31
+done:
+  drop view
+  drop table
+  return ok
+invalid_again:
+  drop again
+invalid:
+  fault
+refused:
+  return err
+end
+
+proc window_set in keys:bytes query:mutbytes offset:word count:word reserve:word result?:word ok = result err =
+  locals table:HashSet<PackedBytes> view:ref<HashSet<PackedBytes>> key:ref<PackedBytes>
+  call packed_build_set keys reserve table else refused
+  ref.local view table
+  call set_get_bytes view query[offset,count] key else miss
+  call change_query query offset count else invalid
+  set result 7
+  call read_packed key result else invalid
+  drop key
+  jump done
+miss:
+  set result 31
+done:
+  drop view
+  drop table
+  return ok
+invalid:
+  fault
+refused:
+  return err
+end
+
+# Compare the complete raw-window hash to independent host calculations.
+proc window_hash in src:bytes offset:word count:word result?:word ok = result err =
+  call packed_bytes_hash src[offset,count] result ?
+  return ok
+end

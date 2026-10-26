@@ -1,11 +1,37 @@
 import storage
+import structural_keys.vive
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;
 # size distinguishes prefixes whose stored words otherwise compare equal.
 private record PackedBytes data:owner size:word
 
+# Read and zero-pad the final one to seven bytes in big-endian order.
+private proc packed_tail in src:bytes at:word tail:word value?:word ok = value err =
+  locals pos:word left:word b:word shift:word
+  set value 0
+  set pos at
+  set left tail
+read:
+  eq left 0 -> pad one
+one:
+  bytes.load b src pos else invalid
+  shl value value 8
+  add value value b
+  add pos pos 1
+  sub left left 1
+  jump read
+pad:
+  sub shift 8 tail
+  shl shift shift 3
+  shl value value shift
+  return ok
+invalid:
+  drop value
+  return err
+end
+
 proc packed_from in src:bytes offset:word count:word out?:PackedBytes ok = out err =
-  locals cap:word room:word full:word tail:word words:word data:owner at:word i:word value:word b:word left:word shift:word size:word
+  locals cap:word room:word full:word tail:word words:word data:owner at:word i:word value:word last:word size:word
   bytes.len cap src
   le offset cap else refused
   sub room cap offset
@@ -27,22 +53,8 @@ blocks:
 remainder:
   eq tail 0 -> done assemble
 assemble:
-  set value 0
-  set left tail
-bytes:
-  eq left 0 -> pad one
-one:
-  bytes.load b src at else invalid
-  shl value value 8
-  add value value b
-  add at at 1
-  sub left left 1
-  jump bytes
-pad:
-  sub shift 8 tail
-  shl shift shift 3
-  shl value value shift
-  owner.store data i value else invalid
+  call packed_tail src at tail last else invalid
+  owner.store data i last else invalid
 done:
   set size count
   pack out data size
@@ -124,5 +136,82 @@ invalid:
   drop b
   drop a
 refused:
+  return err
+end
+
+
+# Fold the same stream as PackedBytes: owner length, packed words, byte length.
+# Callers can pass src[offset,count] to borrow an interior window.
+proc packed_bytes_hash in src:bytes hash?:word ok = hash err =
+  locals n:word full:word tail:word words:word i:word at:word w:word last:word
+  bytes.len n src
+  shr full n 3
+  and tail n 7
+  select.eq words tail 0 0 1
+  add words full words
+  set hash 0
+  call hash_seed hash else invalid
+  call fold_word words hash else invalid
+  set i 0
+  set at 0
+blocks:
+  lt i full else remainder
+  bytes.read w src at u64be else invalid
+  call fold_word w hash else invalid
+  add at at 8
+  add i i 1
+  jump blocks
+remainder:
+  eq tail 0 -> finish partial
+partial:
+  call packed_tail src at tail last else invalid
+  call fold_word last hash else invalid
+finish:
+  call fold_word n hash else invalid
+  call hash_finish hash else invalid
+  return ok
+invalid:
+  drop hash
+  return err
+end
+
+proc packed_eq_bytes in key:ref<PackedBytes> src:bytes equal?:word ok = equal err =
+  locals data:ref<owner> n:word size:word full:word tail:word i:word at:word w:word last:word resident:word
+  bytes.len n src
+  call packed_len key size else invalid
+  eq size n else unequal_size
+  shr full n 3
+  and tail n 7
+  ref.field data key data
+  set i 0
+  set at 0
+blocks:
+  lt i full else remainder
+  bytes.read w src at u64be else release
+  ref.load resident data i else release
+  eq resident w else unequal
+  add at at 8
+  add i i 1
+  jump blocks
+remainder:
+  eq tail 0 -> identical partial
+partial:
+  call packed_tail src at tail last else release
+  ref.load resident data i else release
+  eq resident last else unequal
+identical:
+  set equal 1
+  jump done
+unequal:
+  set equal 0
+done:
+  drop data
+  return ok
+unequal_size:
+  set equal 0
+  return ok
+release:
+  drop data
+invalid:
   return err
 end
