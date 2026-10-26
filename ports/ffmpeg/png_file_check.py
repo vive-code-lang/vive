@@ -24,6 +24,7 @@ from reference import CACHE, RELEASE, REVISION, ROOT
 
 REFERENCE = CACHE / "vive-png-scanlines/stock/ffmpeg"
 FATE = ("png", "gray16be.png", "rgb48be.png")
+DEPTHS = {0: (1, 2, 4, 8, 16), 2: (8, 16), 3: (1, 2, 4, 8), 4: (8, 16), 6: (8, 16)}
 PROFILE_REFUSALS = {"trailing-after-iend", "two-complete-images", "data-after-zlib-before-final-idat", "image-limit"}
 
 
@@ -34,6 +35,7 @@ class Vector:
     pixels: bytes
     width: int
     height: int
+    stock_pixels: bytes | None = None
 
 
 def chunks(data):
@@ -103,6 +105,96 @@ def vectors():
             record += [(b"tEXt",b"Comment\0after data"), (b"IEND",b"")]
             result.append(Vector(f"{variant}-adam{adam}",assemble(record),expected,w,h))
     return result
+
+
+def rgba_from_raw(reference, width, height, fmt, samples):
+    """Convert the original samples with stock swscale, without its PNG decoder."""
+    command = [reference, "-nostdin", "-v", "error", "-filter_threads", "1",
+               "-f", "rawvideo", "-pixel_format", fmt, "-video_size", f"{width}x{height}",
+               "-i", "pipe:0", "-threads", "1", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]
+    return subprocess.run(command, input=samples, capture_output=True, check=True).stdout
+
+
+def sampled_png(grid, color, depth, adam, metadata=()):
+    w, h = len(grid[0]), len(grid)
+    scan, _ = scanlines(grid, color, depth, adam, 3)
+    compressed = zlib.compress(scan)
+    return assemble([(b"IHDR", struct.pack(">IIBBBBB", w, h, depth, color, 0, 0, adam)),
+                     *metadata, (b"IDAT", compressed[:3]), (b"IDAT", b""),
+                     (b"IDAT", compressed[3:]), (b"IEND", b"")])
+
+
+def sample_vectors(reference):
+    for color, depths in DEPTHS.items():
+        for depth in depths:
+            if depth == 8 and color != 3:
+                continue  # Covered by the original RGB and gray8 grids.
+            for adam in (0, 1):
+                for w, h in ((1, 1), (3, 9), (17, 13)):
+                    data, fmt, source, _ = png(w, h, color, depth, adam, 3, seed=47)
+                    if fmt == "gray":
+                        pixels = bytes(c for g in source for c in (g, g, g, 255))
+                    elif fmt == "rgb24":
+                        pixels = b"".join(source[i:i+3] + bytes([255]) for i in range(0, len(source), 3))
+                    else:
+                        pixels = rgba_from_raw(reference, w, h, fmt, source)
+                    yield Vector(f"color{color}-depth{depth}-adam{adam}-{w}x{h}", data, pixels, w, h)
+
+    for adam in (0, 1):
+        for depth in (1, 2, 4):
+            mask = (1 << depth) - 1
+            grid = [[((x + 2*y) & mask,) for x in range(13)] for y in range(9)]
+            for key in (0, 1):
+                data = sampled_png(grid, 0, depth, adam, [(b"tRNS", struct.pack(">H", key))])
+                def gray_frames(use_stock):
+                    frame = bytearray()
+                    for row in grid:
+                        for (value,) in row:
+                            gray = value * 255 // mask
+                            transparent = value == key
+                            if use_stock:
+                                # 8.1.1 discards mono tRNS and compares expanded gray for 2/4-bit files.
+                                transparent = depth != 1 and gray == key
+                            frame.extend((gray, gray, gray, 0 if transparent else 255))
+                    return bytes(frame)
+                yield Vector(f"gray{depth}-key{key}-adam{adam}", data, gray_frames(False), 13, 9, gray_frames(True))
+
+        # Sparse PLTE, a partial tRNS (remaining entries default to opaque), and
+        # an invalid index in the last pixel. PNG 3 requires opaque-black recovery.
+        palette = [(239, 0, 1), (19, 99, 4), (14, 84, 25)]
+        grid = [[((x + y) % 3,) for x in range(9)] for y in range(5)]
+        grid[-1][-1] = (3,)
+        metadata = [(b"PLTE", bytes(c for p in palette for c in p)), (b"tRNS", bytes([0, 89]))]
+        pixels = bytes(c for row in grid for (i,) in row for c in
+                       ((*palette[i], [0, 89, 255][i]) if i < 3 else (0, 0, 0, 255)))
+        yield Vector(f"palette-partial-alpha-adam{adam}", sampled_png(grid, 3, 2, adam, metadata), pixels, 9, 5)
+
+        for color, key, raw_fmt in ((0, (0x7a40,), "ya16be"),
+                                    (2, (0x7a40, 0x8100, 0x017f), "rgba64be")):
+            grid = planes(17, 9, color, 16, 37)
+            grid[0][0] = grid[-1][-1] = key
+            grid[0][1] = (*key[:-1], key[-1] ^ 1)
+            metadata = [(b"tRNS", struct.pack(">" + "H" * len(key), *key))]
+            raw = b"".join(struct.pack(">" + "H" * (len(px) + 1), *px, 0 if px == key else 65535)
+                           for row in grid for px in row)
+            pixels = rgba_from_raw(reference, 17, 9, raw_fmt, raw)
+            yield Vector(f"color{color}-key16-low-byte-adam{adam}", sampled_png(grid, color, 16, adam, metadata),
+                         pixels, 17, 9)
+
+    # The low six bits of the last byte in each row are padding; the Up
+    # filter still predicts the whole packed byte from the previous row.
+    header = struct.pack(">IIBBBBB", 5, 2, 2, 0, 0, 0, 0)
+    scan = bytes([0, 0x1b, 0x7f, 2, 0xe4 - 0x1b, (0x80 - 0x7f) & 255])
+    pixels = bytes(c for v in (0, 1, 2, 3, 1, 3, 2, 1, 0, 2) for c in (v * 85, v * 85, v * 85, 255))
+    yield Vector("gray2-nonzero-row-padding", assemble([(b"IHDR", header), (b"IDAT", zlib.compress(scan)),
+                                                       (b"IEND", b"")]), pixels, 5, 2)
+
+    rng = random.Random(20261026)
+    grid = [[tuple(rng.randrange(65536) for _ in range(4)) for _ in range(131)] for _ in range(37)]
+    grid[0][:4] = [(0, 65535, 0, 65535), (65535, 0, 65535, 0), (128, 127, 129, 65408), (65535,) * 4]
+    raw = b"".join(struct.pack(">4H", *p) for row in grid for p in row)
+    pixels = rgba_from_raw(reference, 131, 37, "rgba64be", raw)
+    yield Vector("rgba16-rounding-and-saturation", sampled_png(grid, 6, 16, 1), pixels, 131, 37)
 
 
 def bad_vectors():
@@ -176,9 +268,25 @@ def bad_vectors():
     dictionary = zlib.compressobj(zdict=b"PNG compression cannot use a preset dictionary")
     stream("preset-dictionary",dictionary.compress(scan)+dictionary.flush())
     stream("excess-deflate-output",zlib.compress(scan + bytes(65536)))
+    indexed = list(chunks(png(5, 3, 3, 2, 1, 4)[0]))
+    ihdr, plte, *idats = indexed
+    wire("indexed-missing-plte", [ihdr, *idats])
+    wire("indexed-plte-exceeds-depth", [ihdr, (b"PLTE", bytes(15)), *idats])
+    wire("indexed-plte-empty", [ihdr, (b"PLTE", b""), *idats])
+    wire("indexed-trns-before-plte", [ihdr, (b"tRNS", b"x"), plte, *idats])
+    wire("indexed-trns-exceeds-plte", [ihdr, plte, (b"tRNS", bytes(5)), *idats])
+    wire("indexed-trns-duplicate", [ihdr, plte, (b"tRNS", b""), (b"tRNS", b""), *idats])
+    for color, depth in ((0, 3), (1, 8), (2, 4), (3, 16), (4, 2), (5, 8), (6, 4), (6, 32)):
+        wire(f"invalid-color{color}-depth{depth}",
+             [(b"IHDR", struct.pack(">IIBBBBB", 5, 3, depth, color, 0, 0, 0)), plte, *idats])
+    for color, depth in ((0, 1), (3, 4), (4, 16), (6, 16)):
+        data = png(17, 11, color, depth, 1, 4)[0]
+        rec = list(chunks(data))
+        prefix = [r for r in rec if r[0] not in (b"IDAT", b"IEND")]
+        raw = zlib.decompress(b"".join(body for typ, body in rec if typ == b"IDAT"))
+        wire(f"short-adam7-color{color}-depth{depth}",
+             [*prefix, (b"IDAT", zlib.compress(raw[:-1])), (b"IEND", b"")])
     unsupported = {}
-    for color, depth in ((3,4),(2,16),(6,16)):
-        unsupported[f"color{color}-depth{depth}"] = png(9,7,color,depth,1,3)[0]
     unsupported["animated-rgba"] = apng(17,9,offset=True,interlace=True)[0]
     return error, unsupported
 
@@ -204,7 +312,8 @@ def decode(exe, stock, data):
 
 def expected_output(exe, stock, vector):
     run = decode(exe,stock,vector.data)
-    assert run.returncode == 0 and run.stdout == vector.pixels, (vector.name,run.returncode,len(run.stdout),run.stderr)
+    expected = vector.stock_pixels if stock and vector.stock_pixels is not None else vector.pixels
+    assert run.returncode == 0 and run.stdout == expected, (vector.name,run.returncode,len(run.stdout),run.stderr)
 
 
 def sanitized_cli(tmp, native, cc):
@@ -289,12 +398,14 @@ def official_files(stock, source_root, suite):
 
 
 def suite(args, tmp, driver):
-    valid, malformed, unsupported = vectors(), *bad_vectors()
+    valid = [*vectors(), *sample_vectors(args.reference)]
+    malformed, unsupported = bad_vectors()
     positive, errors, excluded, official = [], [], [], []
     for x in valid:
         expected_output(args.reference,True,x)
         entry = dict(name=x.name,width=x.width,height=x.height,input_bytes=len(x.data),
-                     rgba_bytes=len(x.pixels),source="independent grid")
+                     rgba_bytes=len(x.pixels),source="independent grid",
+                     matches_stock=x.stock_pixels is None or x.stock_pixels == x.pixels)
         if args.cli:
             expected_output(args.cli,False,x)
             transaction(args.cli,tmp,x)
@@ -324,7 +435,7 @@ def suite(args, tmp, driver):
         w,h,depth,color,_,_,adam = struct.unpack_from(">IIBBBBB",data,16)
         stock = decode(args.reference,True,data)
         assert stock.returncode == 0 and len(stock.stdout) == w*h*4, (source,stock.stderr,len(stock.stdout))
-        supported = depth == 8 and color in (0,2,4,6)
+        supported = depth in DEPTHS.get(color, ())
         entry = dict(collection=group,file=source.name,width=w,height=h,depth=depth,color=color,adam7=bool(adam),
                      supported=supported,stock_rgba_bytes=len(stock.stdout))
         if supported:
@@ -442,8 +553,9 @@ def main():
                     sanitizers=["address","undefined"] if args.sanitize else [],
                     tested_exports=["vive_png_file_header","vive_png_file_decode"] if driver else [],
                     allocation_scope="all adapter scratch allocations denied separately; zlib uses its own allocator" if driver else None,
-                    format_scope="one static 8-bit gray, gray-alpha, RGB or RGBA PNG; ordinary or Adam7, RGBA8 output",
+                    format_scope="all 15 static PNG color type/depth combinations; ordinary or Adam7, RGBA8 output",
                     source_files=["ports/ffmpeg/png_file.vive","ports/ffmpeg/png_file_raster.vive",
+                                  "ports/ffmpeg/png_file_samples.vive",
                                   "ports/ffmpeg/png.vive","ports/ffmpeg/png_file.c","ports/ffmpeg/image.c"],
                     os=platform.platform(),compiler=subprocess.check_output([args.cc,"--version"],text=True).splitlines()[0])
         if args.cli:
