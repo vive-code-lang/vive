@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "bench/native"
+RUNTIME = ROOT / "runtime"
 EXAMPLES = ROOT / "examples"
 DEFRA = EXAMPLES / "defradb"
 
@@ -208,7 +209,7 @@ def main():
             exe = c_file.with_suffix("")
             c_file.write_text(run([backend, source]))
             run([compiler, "-O2", "-std=c11", "-pthread",
-                 f"-I{HERE}", c_file, HERE / "runtime.c", "-o", exe])
+                 f"-I{RUNTIME}", c_file, RUNTIME / "runtime.c", "-o", exe])
             programs[source] = exe
         for case in corpus:
             native = json.loads(run([programs[case.source], *case.args], timeout=10))

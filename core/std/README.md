@@ -1,4 +1,8 @@
-# Word collections
+# Core libraries
+
+Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
+
+## Word collections
 
 These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
 

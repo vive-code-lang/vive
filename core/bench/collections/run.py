@@ -12,7 +12,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
-NATIVE = CORE / 'bench/native'
+RUNTIME = CORE / 'runtime'
 CASES = ('vector', 'deque', 'map', 'vector_reserved', 'map_reserved')
 APPS = ('vive', 'cpp', 'rust')
 BACKEND = CORE / '.lake/build/bin/nativeC'
@@ -40,8 +40,8 @@ def source(out, case):
 def build(out):
     run('lake', 'build', 'nativeC')
     cc, cxx = os.getenv('CC', 'clang'), os.getenv('CXX', 'clang++')
-    flags = ['-O3', '-march=x86-64-v3', '-I', NATIVE]
-    run(cc, *flags, '-c', NATIVE/'runtime.c', '-o', out/'runtime.o')
+    flags = ['-O3', '-march=x86-64-v3', '-I', RUNTIME]
+    run(cc, *flags, '-c', RUNTIME/'runtime.c', '-o', out/'runtime.o')
     run(cc, *flags, '-c', CORE/'bench/ordinary/clock.c', '-o', out/'clock.o')
     run(cxx, *flags, '-std=c++20', '-c', HERE/'containers.cpp', '-o', out/'cpp.o')
     run('rustc', '--edition=2021', '--crate-type=staticlib', '-Copt-level=3',

@@ -8,7 +8,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[2]
 BACKEND = CORE / '.lake/build/bin/nativeC'
-NATIVE = CORE / 'bench/native'
+RUNTIME = CORE / 'runtime'
 MAX = (1 << 64) - 1
 SEQ = 'data value index length mask head slot cursor'
 MAP = 'data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old'
@@ -246,8 +246,8 @@ def check(root, name, source, flags=(), status='ok'):
     c = root / (name + '.c')
     c.write_text(run(BACKEND, path))
     exe = root / name
-    run(os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-I', NATIVE,
-        c, NATIVE / 'runtime.c', '-o', exe)
+    run(os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-I', RUNTIME,
+        c, RUNTIME / 'runtime.c', '-o', exe)
     machine = json.loads(run(BACKEND, 'reference', path, *flags))
     native = json.loads(run(exe, *flags))
     assert native == machine, name

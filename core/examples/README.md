@@ -3,7 +3,7 @@
 From `core/`, run `lake exe vive check examples/handoff.vive` or
 `lake exe vive run examples/handoff.vive`. The latter interprets the program on
 the core machine. For this example, `--allocation-fails` exercises its first
-allocation failure. The interpreter alternates runnable siblings, takes the first arm of an external `branch` by default, and reports when execution exceeds 100,000 steps. Pass `--branch-false` to choose the second arm. Word comparisons use their operands.
+allocation failure. The interpreter alternates between unfinished siblings, takes the first arm of an external `branch` by default, and reports when execution exceeds 100,000 steps. Pass `--branch-false` to choose the second arm. Word comparisons use their operands.
 
 A Surface frontend can emit `.vive` text and run `lake exe vive check-exe FILE` or `lake exe nativeC FILE`. A frontend written in Lean can also give `LowLevel.compileSource` a named procedure table with resolved block and procedure indices. Both paths infer block contexts and check the same instructions. [Frontend entry points](../Vive/LowLevel.lean)
 
@@ -87,7 +87,7 @@ The host supplies only the capabilities declared by `main`. A fork can give `@tx
 lake exe vive check-exe examples/service.vive
 lake exe vive run examples/service.vive --lost-ack
 lake exe nativeC examples/service.vive > /tmp/vive-service.c
-clang -O2 -std=c11 -pthread -Ibench/native /tmp/vive-service.c bench/native/runtime.c -o /tmp/vive-service
+clang -O2 -std=c11 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 ```
 

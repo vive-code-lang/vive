@@ -6,7 +6,7 @@ Lean proves that every finite execution of an accepted core program preserves it
 
 The common control language runs recursive graph traversals, stateful indirect calls and the resource-managing host of a parallel batch indexer. A verified compiler from counter machines establishes computational universality under the usual unbounded-storage model. A separate native experiment compares the indexer's generated file, thread, cleanup and scanning code with handwritten C, C++ and Rust on the same output. [Expressiveness proof](Vive/SystemCounters.lean) · [Systems programs](design/expressiveness.md) · [Native measurements](bench/host/RESULTS.md)
 
-Surface targets one Core language. It can emit `.vive` source or supply named procedures to `LowLevel.compileSource`. Channels, publication and transaction settlement are separately imported libraries. They share the same call, fork, checker and native backend. [Source format and library operations](examples/README.md) · [Lean entry points](Vive/LowLevel.lean)
+Surface targets one Core language. It can emit `.vive` source or supply named procedures to `LowLevel.compileSource`. Channels, publication and transaction settlement are separately imported libraries. Each defines its operations and capability transitions. They share one call convention, one fork instruction, one checker and one native backend. [Source format and library operations](examples/README.md) · [Lean entry points](Vive/LowLevel.lean)
 
 Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms are written in Vive. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
@@ -28,7 +28,7 @@ The service combines the FIFO, a published cell, an owned buffer and a transacti
 
 ```sh
 lake exe nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -Ibench/native /tmp/vive-service.c bench/native/runtime.c -o /tmp/vive-service
+clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 python3 bench/native/check.py
 python3 bench/collections/check.py

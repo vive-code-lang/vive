@@ -5,11 +5,13 @@
 ```sh
 lake build nativeC
 .lake/build/bin/nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -Ibench/native /tmp/vive-service.c bench/native/runtime.c -o /tmp/vive-service
+clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 .lake/build/bin/nativeC reference examples/service.vive --lost-ack
 CC=clang python3 bench/native/check.py
 ```
+
+All linked procedures are checked. Only procedures reachable by calls, tails and forks from `main` are emitted, together with the native libraries required by those procedures and the host grants.
 
 Each procedure receives a slice of ownership rows and a separate array of machine words. A call passes a prefix and preserves the caller’s suffix. A fork splits both arrays at the same index and joins both children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`. Finite closure dispatch lowers to word comparisons and direct calls. The native program carries no runtime type tag for an owner or protocol state.
 
@@ -26,5 +28,7 @@ The program’s entry declares its host grants. Output includes observations for
 Unsigned word arithmetic wraps. An out-of-bounds load, store or copy takes the program’s error edge. Allocation and growth can fail on size overflow, allocator refusal, or an injected `--allocation-fails` or `--deny BANK EPOCH`. Scoped views check the extent once before the first access. The Lean theorem `static_cleanup_correct` validates the statically selected releases, and `NativeViews.schedules_refine` validates the serialized native order of disjoint scoped views.
 
 The Lean theorem covers every finite execution of the modeled machine. The differential suite runs actual generated binaries against the reference interpreter and independent expected observations. Different native thread schedules can produce different outcomes in programs that use try operations. Underlying C, the allocator and pthreads are trusted. If a blocking fork cannot start a thread, the host exits with status 70. A pure heap fork can use its serial fallback. The host also needs enough stack and bookkeeping memory.
+
+On Linux x86-64 with Clang 18.1.3, the stripped, dynamically linked `service.vive` executable measured 18,840 bytes on disk with a 3,816-byte `.text` section. The heap-only `chain.vive` executable measured 14,640 and 2,904 bytes respectively. Compile the generated C with `clang -Os -std=c11 -pthread -s -Iruntime PROGRAM.c runtime/runtime.c -o PROGRAM` and inspect `.text` with `size -A PROGRAM`. These measurements include the runtime observations used by the conformance suite.
 
 [Ordinary throughput and binary measurements](../ordinary/RESULTS.md) · [Collection comparisons](../collections/RESULTS.md)

@@ -33,6 +33,16 @@ def RunOptions.parse (cfg : RunOptions) : List String → Frontend.Result RunOpt
     parse {cfg with deny := some (b,n)} rest
   | flag :: _ => throw s!"invalid run option '{flag}'"
 
+/-- Each fork alternates between its children until one returns. Successive
+bits of the tick choose among nested forks. -/
+private def choose (tick : Nat) : Machine X C → List Bool
+  | .calling _ _ _ _ _ child => choose tick child
+  | .joining _ _ _ _ (.returned _ _) r => false :: choose tick r
+  | .joining _ _ _ _ l (.returned _ _) => true :: choose tick l
+  | .joining _ _ _ _ l r =>
+    if tick % 2 == 0 then true :: choose (tick / 2) l else false :: choose (tick / 2) r
+  | _ => []
+
 /-- Locate the instruction this scheduler turn will execute. Allocation failure
 depends on its bank and epoch, even when nested inside a fork. -/
 private def activeAt : Machine Local Cut → List Bool → Option (Nat × Nat × Local)
@@ -43,7 +53,7 @@ private def activeAt : Machine Local Cut → List Bool → Option (Nat × Nat ×
 
 private def turn (p : StandardFrontend.Checked) (cfg : RunOptions)
     (tick : Nat) (m : Machine Local Cut) : Turn Event := Id.run do
-  let path := LinkFrontend.choose tick m
+  let path := choose tick m
   let denied := do
     let (f, pc, x) ← activeAt m path
     let .prim (.inl (.system op)) _ _ ← fetch p.image f pc | none

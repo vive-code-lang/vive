@@ -1,9 +1,12 @@
 import Vive.Functions
+import Vive.Std.Manifest
 import Vive.System
 
 /-! Source locations and name resolution stay in the frontend. Execution and
     acceptance use the same program representation as the core checker. -/
 namespace Vive.Frontend
+
+open Vive.Std (Library)
 
 abbrev Result := Except String
 
@@ -24,21 +27,6 @@ private def lines (source : String) (file : Option String) : List Line :=
     let tokens := (code.replace "(" " ( ").replace ")" " ) "
     let ws := (tokens.split Char.isWhitespace).filter (· != "")
     if ws.isEmpty then none else some ⟨n, ws, file⟩
-
-inductive Library where
-  | channel | publication | transaction
-  deriving DecidableEq, Repr
-
-def Library.name : Library → String
-  | .channel => "channel" | .publication => "publication" | .transaction => "transaction"
-
-def Library.resolve (name : String) : Result Library :=
-  match name with
-  | "channel" => .ok .channel | "publication" => .ok .publication | "transaction" => .ok .transaction
-  | _ => .error s!"unknown library '{name}'"
-
-def Library.requireImport (lib : Library) (imports : List Library) : Result Unit :=
-  if imports.contains lib then .ok () else .error s!"'{lib.name}' requires 'import {lib.name}'"
 
 structure Procedure where
   header : Line
@@ -404,7 +392,7 @@ def elaborate [DecidableEq T] (rules : Language.Rules T Op Cut) (resolve : List 
     (doc : Document) : Result (Compiled rules) := do
   if let some path := doc.dependencies[0]? then throw s!"unresolved file import '{path}'; use the file loader"
   if doc.procs.isEmpty then throw "no procedures"
-  let mut seen : Std.HashSet String := {}
+  let mut seen : _root_.Std.HashSet String := {}
   for p in doc.procs do
     if seen.contains p.name then problem p.header s!"duplicate procedure '{p.name}'"
     seen := seen.insert p.name

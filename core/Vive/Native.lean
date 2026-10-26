@@ -1,5 +1,6 @@
 import Vive.LowLevel
 import Vive.NativeViews
+import Vive.Std.Native
 
 /-! Linux LP64 C lowering for the common low-level language. The checker supplies
     each block's input kinds. The renderer uses those facts for cleanup, so
@@ -88,68 +89,28 @@ private def systemOp (ctx : Ctx) (yes no : Nat) : Op → Code
   | .restore dst slot => decideEdge s!"vive_restore(&r[{slot}], &w[{dst}])" yes no
   | .views slot body => NativeViews.emit slot yes no body
 
-private def channelOp (yes no : Nat) : Channel.Op → Frontend.Result Code
-  | .send wait (.word v) =>
-    return decideEdge s!"vive_channel_send({wait}, UINT64_C({v}))" yes no
-  | .recv wait .word => return decideEdge s!"vive_channel_recv({wait}, NULL)" yes no
-  | .send _ (.bit _) | .recv _ .bit => throw "the native FIFO carries words"
-  | .close side => return [s!"vive_channel_close({side == .tx});", jump yes]
-  | .matches (.word v) => return decideEdge s!"vive_channel_matches(UINT64_C({v}))" yes no
-  | .matches (.bit _) => return [jump no] -- Every packet in the word FIFO has kind word.
-  | .wasClosed => return decideEdge "vive_channel_peer_closed()" yes no
-
-private def primitive (ctx : Standard.Ctx) (yes no : Nat) : Standard.Op → Frontend.Result Code
-  | .inl (.system op) => return systemOp ctx.1.1 yes no op
-  | .inl (.channel op) => channelOp yes no op
-  | .inl (.sendWord wait i) => return decideEdge s!"vive_channel_send({wait}, w[{i}])" yes no
-  | .inl (.recvWord wait i) => return decideEdge s!"vive_channel_recv({wait}, &w[{i}])" yes no
-  | .inr (.inl (.publish v)) => return decideEdge s!"vive_publish(\"{v}\")" yes no
-  | .inr (.inl .poll) => return decideEdge "vive_acquire_publication()" yes no
-  | .inr (.inl .read) => return ["vive_read_published();", jump yes]
-  | .inr (.inr .poll) => return decideEdge "vive_txn_poll()" yes no
-  | .inr (.inr (.invoke action)) =>
-    let call := match action with
-      | .submit => "vive_txn_submit()"
-      | .reconcile => "vive_txn_reconcile()"
-      | .abandon => "vive_txn_abandon()"
-    return decideEdge call yes no
-  | .inr (.inr (.finish outcome)) =>
-    return [s!"vive_txn_finish({outcome == .applied});", jump yes]
-
-private def opLibrary : Standard.Op → Option Frontend.Library
-  | .inl (.system _) => none
-  | .inl _ => some .channel
-  | .inr (.inl _) => some .publication
-  | .inr (.inr _) => some .transaction
-
-private def granted (a : LowLevel.Grants) : Frontend.Library → Bool
-  | .channel => a.ends.tx || a.ends.rx
-  | .publication => a.publication
-  | .transaction => a.transaction
-
-private def instruction (linked : List Frontend.Library) (proc : Nat) (ctx : Standard.Ctx) :
+private def instruction (libs : Std.Native.Libraries) (proc : Nat) (ctx : Standard.Ctx) :
     Instr Standard.Op Standard.Cut → Frontend.Result Code
-  | .prim op yes no => primitive ctx yes no op
+  | .prim op yes no => do
+    match ← Std.Native.lower op with
+    | .system op => return systemOp ctx.1.1 yes no op
+    | .test expr => return decideEdge expr yes no
+    | .step code ok => return code ++ [jump (if ok then yes else no)]
   | .jump target => return [jump target]
   | .branch yes no => return decideEdge "vive_branch" yes no
   | .ret true => return ["return true;"]
   | .ret false => return ["return false;"]
-  | .call _ callee yes no =>
-    let call := if linked.contains .channel then s!"vive_channel_call(procedure_{callee}, r, w)"
-      else s!"procedure_{callee}(r, w)"
-    return decideEdge call yes no
+  | .call _ callee yes no => return decideEdge (libs.call s!"procedure_{callee}" "r, w") yes no
   | .tail callee =>
     return [if callee == proc then jump 0
       else s!"__attribute__((musttail)) return procedure_{callee}(r, w);"]
   | .fork cut left right yes no =>
-    let fork := if linked.contains .channel then "vive_channel_fork"
-      else if linked.contains .publication then "vive_blocking_fork" else "vive_fork"
-    return decideEdge s!"{fork}(procedure_{left}, procedure_{right}, r, w, {cut.1.1})" yes no
+    return decideEdge s!"{libs.fork}(procedure_{left}, procedure_{right}, r, w, {cut.1.1})" yes no
 
-private def procedure (linked : List Frontend.Library) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) :
+private def procedure (libs : Std.Native.Libraries) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) :
     Frontend.Result Code := do
   let blocks ← f.blocks.zipIdx.mapM fun ((ctx, stmt), pc) => do
-    let code ← instruction linked id ctx stmt
+    let code ← instruction libs id ctx stmt
     return s!"b{pc}:;" :: code.map ("    " ++ ·)
   return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
     blocks.flatten ++ ["}", ""]
@@ -167,7 +128,7 @@ private def callees : Instr α β → List Nat
 private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cut) (main : Nat) :=
   Id.run do
     let blocks := p.toArray.map (·.blocks)
-    let mut seen : Std.HashSet Nat := {main}
+    let mut seen : _root_.Std.HashSet Nat := {main}
     let mut pending := [main]
     for _ in [:blocks.size] do
       let id :: rest := pending | break
@@ -183,30 +144,27 @@ private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cu
     admitted core program. C source printing and the C toolchain remain trusted. -/
 def emit (p : StandardFrontend.Checked) (entry : LowLevel.Executable p) : Frontend.Result String := do
   let procedures := reachable p.core entry.mainId
-  let libraries : List Frontend.Library := [.channel, .publication, .transaction]
-  let required := libraries.filter (granted entry.grants)
-  let used := libraries.filter fun lib => required.contains lib || procedures.any fun (proc, _) =>
-    proc.blocks.any fun (_, ins) => match ins with
-      | .prim op .. => opLibrary op == some lib
-      | _ => false
-  let includes := (["#include \"runtime.h\""] ++ used.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
+  let ops := procedures.flatMap fun (proc, _) => proc.blocks.filterMap fun (_, ins) =>
+    match ins with
+    | .prim op .. => some op
+    | _ => none
+  let libs := Std.Native.link entry.grants ops
+  let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
   let declarations := procedures.map fun (_, i) =>
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
-  let definitions ← procedures.mapM fun (proc, i) => procedure used i proc
+  let definitions ← procedures.mapM fun (proc, i) => procedure libs i proc
   let count := entry.grants.slots
-  let initChannel := if used.contains .channel then
-    [s!"    vive_channel_init({entry.grants.ends.tx}, {entry.grants.ends.rx});"] else []
-  let report := if required.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
+  let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
     [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
-    required.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
+    libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
   let main := ["int main(int argc, char **argv) {",
     "    if (!vive_config(argc, argv)) return 2;",
     s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",
     s!"    uint64_t words[{max 1 count}];",
     "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
     "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
-    s!"    vive_init(rows, {count});"] ++ initChannel ++
+    s!"    vive_init(rows, {count});"] ++ (libs.init entry.grants).map ("    " ++ ·) ++
     [s!"    bool ok = procedure_{entry.mainId}(rows, words);",
      "    const unsigned char *mask = ok ? yes : no;",
      s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++

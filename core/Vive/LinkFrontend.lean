@@ -1,45 +1,11 @@
 import Vive.Frontend
 import Vive.LinkProgram
 
-/-! Channel names and frame permissions extend the System slot syntax.
-The channel model below describes a host that supplies both FIFO ends.
--/
+/-! The executable theorem here describes a host that supplies both FIFO ends. -/
 namespace Vive.LinkFrontend
 
 open Frontend
 open LinkProgram (Ctx Op Cut Local Shared Event)
-
-private def splitRights (imports : List Library) (words : List String) : Result (List String × Channel.Rights) := do
-  let (ends, slots) := words.partition (·.startsWith "@")
-  for name in ends do
-    unless name == "@tx" || name == "@rx" do throw s!"unknown channel endpoint '{name}'"
-  unless ends.isEmpty do Library.channel.requireImport imports
-  unless ends.Nodup do throw "a channel endpoint is named twice"
-  if slots.contains "-" && slots != ["-"] then throw "'-' cannot be mixed with slot names"
-  return (if slots == ["-"] then [] else slots, ⟨ends.contains "@tx", ends.contains "@rx"⟩)
-
-def signature (imports : List Library) (names : SignatureNames) : Result (Signature Ctx) := do
-  let (args, entry) ← splitRights imports names.entry
-  let (yes, success) ← splitRights imports names.success
-  let (no, failure) ← splitRights imports names.failure
-  let sig ← systemSignature ⟨args,yes,no⟩
-  return ⟨sig.locals, (sig.entry,entry), ((sig.exits.1,success),(sig.exits.2,failure))⟩
-
-def cut (imports : List Library) (locals words : List String) : Result Cut := do
-  let (slots, ends) ← splitRights imports words
-  return (← systemCut locals (if slots.isEmpty then ["-"] else slots), ends)
-
-def channelPrimitive (locals words : List String) : Result Op := do
-  let slot := fun name => nameIndex "slot" name locals
-  match words with
-  | ["send", name] => return .sendWord true (← slot name)
-  | ["recv", name] => return .recvWord true (← slot name)
-  | ["try-send", name] => return .sendWord false (← slot name)
-  | ["try-recv", name] => return .recvWord false (← slot name)
-  | ["close-tx"] => return .channel (.close .tx)
-  | ["close-rx"] => return .channel (.close .rx)
-  | ["peer-closed"] => return .channel .wasClosed
-  | _ => throw s!"unknown channel instruction or wrong operands: '{String.intercalate " " words}'"
 
 abbrev Checked := Compiled LinkProgram.rules
 
@@ -106,15 +72,5 @@ theorem executable_safe {p : Checked} (e : Executable p) (turns : List (Language
       simp [ends, Channel.Rights.has] at tx rx
       simp [tx,rx]
   exact ⟨receipts fit.1 noOwner, closedEnds, world.2.drained rx⟩
-
-/-- Consecutive scheduling turns alternate siblings. The next bit selects at a
-    nested fork. A child that has returned yields its share to its sibling. -/
-def choose (tick : Nat) : Language.Machine X C → List Bool
-  | .calling _ _ _ _ _ child => choose tick child
-  | .joining _ _ _ _ (.returned _ _) r => false :: choose tick r
-  | .joining _ _ _ _ l (.returned _ _) => true :: choose tick l
-  | .joining _ _ _ _ l r =>
-    if tick % 2 == 0 then true :: choose (tick / 2) l else false :: choose (tick / 2) r
-  | _ => []
 
 end Vive.LinkFrontend
