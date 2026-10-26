@@ -40,6 +40,11 @@ typedef struct vv_span {
     size_t len;
 } vv_span;
 
+typedef struct vv_slice {
+    const void *data;
+    size_t len;
+} vv_slice;
+
 typedef struct vv_bytes {
     const uint8_t *data;
     size_t len;
@@ -79,6 +84,14 @@ static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
                                 uint64_t start, uint64_t count) {
     if (start > len || count > len - start) return false;
     out->data = count ? data + start : NULL;
+    out->len = (size_t)count;
+    return true;
+}
+
+static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
+                                 uint64_t start, uint64_t count, size_t stride) {
+    if (start > len || count > len - start) return false;
+    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
     out->len = (size_t)count;
     return true;
 }

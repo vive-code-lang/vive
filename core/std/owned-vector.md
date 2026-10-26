@@ -44,3 +44,5 @@ A `compact<T>` cursor can move elements out of a vector one at a time and keep s
 ## Borrowed elements
 
 `vector_get<T>` accepts a `ref<Vector<T>>` and an index. Success returns a `ref<T>` tied to that vector view. An out-of-bounds index returns with the result vacant. The caller can hold several element references at once. Drop them and the vector view before moving or editing the vector. A vector view also supports `buffer.len` and `buffer.capacity`. The same signature rule lets `heap_peek<T>` borrow a maximum through the heap’s private backing vector. [Checked examples and lifetime tests](../bench/borrow-results/README.md)
+
+A vector view can also lend a `slice<T>` covering a half-open interval of initialized elements. Clients may hold overlapping windows and split them at either end. Searching a slice returns a position relative to its start. The vector search functions return absolute positions in the original vector. [Slice operations and tests](../bench/slices/README.md)

@@ -14,7 +14,7 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
   match t with
   | .word | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .buf e | .slots e | .compact e | .ref e => return (← visitType p seen e) ++ [t]
+  | .buf e | .slots e | .compact e | .ref e | .slice e => return (← visitType p seen e) ++ [t]
   | .named .. =>
     return (← (← concreteFields p t).foldlM (fun s f => visitType p s f.ty) seen) ++ [t]
 
@@ -28,6 +28,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .word => "uint64_t"
   | .owner => "vv_owner"
   | .span => "vv_span"
+  | .slice _ => "vv_slice"
   | .bytes => "vv_bytes"
   | .mutbytes => "vv_mutbytes"
   | .buf _ => "vv_buffer"
@@ -36,8 +37,8 @@ def Layout.ctype (l : Layout) : Ty → String
   | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
   | t => "vv_type_" ++ toString (l.types.idxOf t)
 
-def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) : String :=
-  "((" ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
+def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
+  "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
 
 private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
 
@@ -45,7 +46,7 @@ private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.id
     descriptor. Only a checked explicit drop calls one of these functions. -/
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   match t with
-  | .word | .span | .bytes | .mutbytes | .ref _ => ""
+  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => dropName l t ++ "(&(" ++ place ++ "));"
 

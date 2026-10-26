@@ -30,6 +30,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
+  | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← findRecord p n
@@ -40,7 +41,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
 private partial def recordDeps : Ty → List String
   | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
-  | .buf e | .slots e | .compact e | .ref e => recordDeps e
+  | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
 
 /-- Reject cycles even through storage: a dynamically sized field has a fixed
     descriptor, but its element specialization and destructor must also be finite.
@@ -69,7 +70,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
     Definitions have already been checked for cycles and applications for arity. -/
 private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
   | .word | .owner => true
-  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ => false
+  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .compact _ | .ref _ | .slice _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
@@ -87,15 +88,15 @@ private def checkDecl (d : Proc) : Result Unit := do
   unique "slot name" (d.slots.map (·.name))
   for a in d.args do
     if let some src := a.loanFrom then
-      unless !a.live && (a.ty matches .ref _) && (d.yes.contains a.name || d.no.contains a.name) do
-        throw s!"borrow source on '{a.name}' requires a vacant reference result"
+      unless !a.live && (a.ty matches .ref _ | .slice _) && (d.yes.contains a.name || d.no.contains a.name) do
+        throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
       let some parent := d.args.find? (·.name == src) | throw s!"unknown borrow source '{src}'"
-      unless parent.live && (parent.ty matches .ref _) && d.yes.contains src && d.no.contains src do
-        throw s!"borrow source '{src}' must be an incoming reference on both exits"
+      unless parent.live && (parent.ty matches .ref _ | .slice _) && d.yes.contains src && d.no.contains src do
+        throw s!"borrow source '{src}' must be an incoming reference or slice on both exits"
     else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
-    if s.loanFrom.isSome then throw "only reference results can declare a borrow source"
+    if s.loanFrom.isSome then throw "only borrowed results can declare a borrow source"
     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
     if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
@@ -133,6 +134,7 @@ private partial def scopedTy : Ty → String
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map scopedTy) ++ ">"
   | .buf t => "buffer<" ++ scopedTy t ++ ">"
   | .slots t => "slots<" ++ scopedTy t ++ ">"
+  | .slice t => "slice<" ++ scopedTy t ++ ">"
   | .ref t => "ref<" ++ scopedTy t ++ ">"
   | t => t.spelling
 
@@ -172,10 +174,12 @@ private def refElem (d : Proc) (i : Nat) : Result Ty := do
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
-private def localRef (d : Proc) (n : String) (elem : Ty) : Result Nat := do
-  let dst ← typedSlot d n (.ref elem)
+private def loanTarget (d : Proc) (n : String) (ty : Ty) : Result Nat := do
+  let dst ← typedSlot d n ty
   if dst < d.args.length && (slotAt d dst).loanFrom.isNone then throw "a borrowed parameter cannot be rebound"
   return dst
+
+private def localRef (d : Proc) (n : String) (elem : Ty) := loanTarget d n (.ref elem)
 
 private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := slotAt d record
@@ -376,6 +380,20 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← readableBuffer b).1
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← readableBuffer b).1
+  | ["slice.open", a, b, start, count] =>
+    let src ← i b
+    let elem ← match (slotAt d src).ty with
+      | .buf t | .ref (.buf t) | .slice t => pure t
+      | _ => throw "slice.open requires a buffer, borrowed buffer or slice"
+    return .openSlice (← loanTarget d a (.slice elem)) src (← w start) (← w count)
+  | ["slice.len", a, b] =>
+    let src ← i b
+    unless ((slotAt d src).ty matches .slice _) do throw "slice.len requires a slice"
+    return .len (← dst a) src
+  | ["slice.get", a, b, index] =>
+    let src ← i b
+    let .slice elem := (slotAt d src).ty | throw "slice.get requires a slice"
+    return .borrowCell (← localRef d a elem) src (← w index)
   | ["buffer.borrow", a, b, index] =>
     let (src, elem) ← readableBuffer b
     return .borrowCell (← localRef d a elem) src (← w index)
@@ -547,6 +565,9 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
+  | .openSlice dst src start count => unchanged do
+    fresh dst; read src; word start; word count
+    pure (s.set! dst (← borrowState d s dst src))
   | .borrowLocal dst src | .borrowField dst src _ | .compactLast dst src => unchanged do
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
@@ -665,7 +686,7 @@ def check (p : Program) : Result Checked := do
     for s in d.slots do
       let validate := match s.ty with
         | .span | .bytes | .mutbytes => pure ()
-        | .ref t => validTy p d.params t
+        | .ref t | .slice t => validTy p d.params t
         | t => validTy p d.params t
       atSource (s.location.getD d.location) validate
   let procs ← p.procs.mapM fun d => do

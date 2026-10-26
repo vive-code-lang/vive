@@ -1,0 +1,73 @@
+import owned_vector.vive
+
+# Both constructors borrow a half-open interval. An invalid interval leaves the
+# output vacant; an empty interval carries the same lifetime as any other.
+proc vector_slice<T> in data:ref<Vector<T>> first:word end:word view?:slice<T>@data ok data first end view err data first end
+  locals count:word
+  le first end else invalid
+  sub count end first
+  slice.open view data first count else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc slice_sub<T> in data:slice<T> first:word end:word view?:slice<T>@data ok data first end view err data first end
+  locals count:word
+  le first end else invalid
+  sub count end first
+  slice.open view data first count else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc slice_get<T> in data:slice<T> index:word item?:ref<T>@data ok data index item err data index
+  slice.get item data index else absent
+  return ok
+absent:
+  return err
+end
+
+
+proc slice_split_at<T> in data:slice<T> mid:word left?:slice<T>@data right?:slice<T>@data ok data mid left right err data mid
+  locals n:word count:word
+  slice.len n data
+  le mid n else invalid
+  slice.open left data 0 mid else invalid
+  sub count n mid
+  slice.open right data mid count else release
+  return ok
+release:
+  drop left
+invalid:
+  return err
+end
+
+proc slice_split_first<T> in data:slice<T> first?:ref<T>@data rest?:slice<T>@data ok data first rest err data
+  locals n:word
+  slice.get first data 0 else empty
+  slice.len n data
+  sub n n 1
+  slice.open rest data 1 n else release
+  return ok
+release:
+  drop first
+empty:
+  return err
+end
+
+proc slice_split_last<T> in data:slice<T> last?:ref<T>@data rest?:slice<T>@data ok data last rest err data
+  locals n:word
+  slice.len n data
+  eq n 0 -> empty split
+split:
+  sub n n 1
+  slice.get last data n else empty
+  slice.open rest data 0 n else release
+  return ok
+release:
+  drop last
+empty:
+  return err
+end

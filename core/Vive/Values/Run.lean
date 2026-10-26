@@ -57,6 +57,7 @@ inductive Value where
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
   | byteView (view : ByteView)
+  | slice (cells : Array Value) (start stop : Nat)
   | reference (target : Value)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
@@ -112,6 +113,7 @@ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
   | .owner _ cells | .reference (.owner _ cells) => return cells.size
   | .span cells => return cells.size
+  | .slice _ start stop => return stop - start
   | .byteView view => return view.length
   | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
   | _ => throw "reference: expected owned storage"
@@ -130,7 +132,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     without relying on the C layout or on raw bits left after a move. -/
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .span _ | .byteView _ | .reference _ => mem
+  | .word _ | .span _ | .byteView _ | .reference _ | .slice .. => mem
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -224,6 +226,15 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let count := (← readArg slots count).toNat
     let some view := Span.project cells start count | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.span view)), mem⟩
+  | .openSlice dst source start count => do
+    let cells ← match ← liveAt slots source with
+      | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
+      | .slice values lo hi => pure (values.toSubarray lo hi)
+      | _ => throw "reference: expected elements for a slice"
+    let first := (← readArg slots start).toNat
+    let size := (← readArg slots count).toNat
+    let some view := Span.project cells first size | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (some (.slice view.array view.start view.stop)), mem⟩
   | .borrowLocal dst source => do
     return ⟨true, slots.set! dst (.some (.reference (← liveAt slots source))), mem⟩
   | .compactOpen dst src => do
@@ -248,6 +259,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with
       | .buffer _ cells | .reference (.buffer _ cells) => pure cells[i]?
+      | .slice cells lo hi => pure (cells.toSubarray lo hi)[i]?
       | .indexed _ cells => pure (cells[i]?.join)
       | _ => throw "reference: expected element storage"
     let some v := value | return ⟨false, slots, mem⟩

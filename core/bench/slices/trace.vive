@@ -1,0 +1,230 @@
+import ../../std/slice_search.vive
+
+resource SliceDebt data:owner
+
+private proc settle in vec:Vector<SliceDebt> ok - err -
+  locals item:SliceDebt words:owner
+next:
+  buffer.take vec item else empty
+  unpack item words
+  drop words
+  jump next
+empty:
+  buffer.release_empty vec else next
+  return ok
+end
+
+private proc observe in item:ref<SliceDebt> h:word ok = err =
+  locals words:ref<owner> rank:word check:word
+  ref.field words item data
+  ref.load rank words 0 else release
+  ref.load check words 1 else release
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h check
+release:
+  drop words
+  return ok
+end
+
+# The temporary child descriptor goes out of scope in this procedure. Its
+# element remains tied to the incoming source slice.
+private proc nested_item<T> in src:slice<T> start:word count:word index:word item?:ref<T>@src ok src start count index item err src start count index
+  locals child:slice<T>
+  slice.open child src start count else miss
+  slice.get item child index else empty
+  drop child
+  return ok
+empty:
+  drop child
+miss:
+  return err
+end
+
+private proc inverted_slice<T> in src:slice<T> start:word count:word child?:slice<T>@src ok src start count err src start count child
+  slice.open child src start count else miss
+  return err
+miss:
+  return ok
+end
+
+proc trace in n:word start:word count:word inner:word length:word index:word result?:word ok n start count inner length index result err n start count inner length index
+  locals vec:Vector<SliceDebt> parent:ref<Vector<SliceDebt>> outer:slice<SliceDebt> sibling:slice<SliceDebt> child:slice<SliceDebt> a:ref<SliceDebt> b:ref<SliceDebt> c:ref<SliceDebt> item:SliceDebt words:owner i:word check:word size:word at:word zero:word
+  buffer.init vec n else refused
+  set result 7
+  set i 0
+fill:
+  lt i n else windows
+  xor check i 90
+  owner.from words i check else bad_vec
+  pack item words
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+windows:
+  ref.local parent vec
+  slice.open outer parent start count else bad_outer
+  slice.len size outer
+  mul result result 33
+  add result result size
+  set zero 0
+  slice.open sibling vec zero n else release_outer
+  call inverted_slice<SliceDebt> outer inner length child -> invalid_child good_child
+good_child:
+  slice.len size child
+  mul result result 33
+  add result result size
+  call nested_item<SliceDebt> outer inner length index a else invalid_element
+  call slice_get<SliceDebt> child index b else release_a
+  add at start inner
+  add at at index
+  call slice_get<SliceDebt> sibling at c else release_b
+  call observe a result -> read_b read_b
+read_b:
+  call observe b result -> read_c read_c
+read_c:
+  call observe c result -> release_c release_c
+release_c:
+  drop c
+release_b:
+  drop b
+release_a:
+  drop a
+  jump close_child
+invalid_element:
+  mul result result 33
+  add result result 77
+close_child:
+  drop child
+  jump close_sibling
+invalid_child:
+  mul result result 33
+  add result result 89
+close_sibling:
+  drop sibling
+release_outer:
+  drop outer
+  jump close
+bad_outer:
+  mul result result 33
+  add result result 97
+close:
+  drop parent
+  call settle vec -> done done
+done:
+  return ok
+bad_item:
+  unpack item words
+  drop words
+bad_vec:
+  call settle vec -> no_result no_result
+no_result:
+  drop result
+refused:
+  return err
+end
+
+proc splits in n:word start:word end:word mid:word result?:word ok n start end mid result err n start end mid
+  locals vec:Vector<word> root:ref<Vector<word>> src:slice<word> left:slice<word> right:slice<word> rest:slice<word> item:ref<word> i:word v:word size:word query:ref<word> pos:word found:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else window
+  mul v i 29
+  add v v 5
+  buffer.put vec v else bad_vec
+  add i i 1
+  jump fill
+window:
+  ref.local root vec
+  call vector_slice<word> root start end src else bad_root
+  call slice_split_at<word> src mid left right else bad_src
+  slice.len result left
+  slice.len size right
+  mul result result 33
+  add result result size
+  call slice_split_last<word> left item rest else no_left
+  ref.word v item
+  slice.len size rest
+  drop rest
+  drop item
+  jump first_done
+no_left:
+  set v 17
+  set size 0
+first_done:
+  mul result result 33
+  add result result v
+  mul result result 33
+  add result result size
+  drop left
+  call slice_split_first<word> right item rest else no_right
+  ref.word v item
+  slice.len size rest
+  drop item
+  drop rest
+  jump finish
+no_right:
+  set v 17
+  set size 0
+finish:
+  mul result result 33
+  add result result v
+  mul result result 33
+  add result result size
+  drop right
+  mul v mid 29
+  add v v 5
+  ref.local query v
+  call slice_binary_search<word> src query pos found else bad_query
+  mul result result 33
+  add result result pos
+  mul result result 33
+  add result result found
+  drop query
+  drop src
+  drop root
+  drop vec
+  return ok
+bad_query:
+  drop query
+  drop result
+bad_src:
+  drop src
+bad_root:
+  drop root
+bad_vec:
+  drop vec
+refused:
+  return err
+end
+
+# The native unwind must release each remaining owner once while a view lives.
+proc slice_fault in n:word result?:word ok n result err n
+  locals vec:Vector<owner> view:slice<owner> element:ref<owner> item:owner i:word check:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else window
+  xor check i 90
+  owner.from item i check else bad_vec
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+window:
+  slice.open view vec 0 n else bad_vec
+  slice.get element view 0 else empty
+  fault
+empty:
+  drop view
+  drop vec
+  set result 0
+  return ok
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+refused:
+  return err
+end

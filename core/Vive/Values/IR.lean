@@ -9,7 +9,7 @@ abbrev Result := Except String
 inductive Ty where
   | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
-  | ref (elem : Ty)
+  | ref (elem : Ty) | slice (elem : Ty)
   deriving Repr, Inhabited
 
 namespace Ty
@@ -20,7 +20,7 @@ mutual
     | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
-    | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y => beq x y
+    | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
     | _, _ => false
   def beqArgs : List Ty → List Ty → Bool
     | [], [] => true
@@ -51,6 +51,7 @@ partial def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t w
   | .slots e => .slots (e.subst bindings)
   | .compact e => .compact (e.subst bindings)
   | .ref e => .ref (e.subst bindings)
+  | .slice e => .slice (e.subst bindings)
   | s => s
 
 partial def Ty.spelling : Ty → String
@@ -62,6 +63,7 @@ partial def Ty.spelling : Ty → String
   | .slots e => "slots<" ++ e.spelling ++ ">"
   | .compact e => "compact<" ++ e.spelling ++ ">"
   | .ref e => "ref<" ++ e.spelling ++ ">"
+  | .slice e => "slice<" ++ e.spelling ++ ">"
 
 /-- Byte views borrow external storage for the duration of their call. -/
 def Ty.isByteView : Ty → Bool
@@ -72,12 +74,12 @@ def Ty.isByteView : Ty → Bool
 def Ty.isHostView (t : Ty) : Bool := t == .span || t.isByteView
 
 def Ty.isBorrowed : Ty → Bool
-  | .span | .bytes | .mutbytes | .ref _ => true
+  | .span | .bytes | .mutbytes | .ref _ | .slice _ => true
   | _ => false
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .word | .span | .bytes | .mutbytes | .ref _ => false
+  | .word | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
   | _ => true
 
 structure Field where
@@ -102,7 +104,7 @@ def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
 partial def Ty.dropParams (rs : List Record) : Ty → Option (List String)
-  | .word | .owner | .span | .bytes | .mutbytes | .ref _ => some []
+  | .word | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some []
   | .var n => some [n]
   | .buf elem | .slots elem | .compact elem => elem.dropParams rs
   | .named name args => do
@@ -291,6 +293,7 @@ inductive Op where
   | byteLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
   | byteStore (view : Nat) (index value : Arg) (layout : ByteLayout)
   | openSpan (dst source : Nat) (start count : Arg)
+  | openSlice (dst source : Nat) (start count : Arg)
   | borrowLocal (dst source : Nat)
   | borrowCell (dst store : Nat) (index : Arg)
   | borrowField (dst source field : Nat)
@@ -320,7 +323,7 @@ inductive Op where
 /-- Only these operations require the source to name both continuations. -/
 def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
-  | .openSpan .. | .borrowCell .. | .init .. | .reserve ..
+  | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
   | .put .. | .take .. | .insert .. | .remove .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false
