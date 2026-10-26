@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 from h264_idct_build import FLAGS
 OUT = CACHE / "h264-pred-spatial"
-ENTRIES = ("h264_pred_square", "h264_pred_direction4")
+ENTRIES = ("h264_pred_square", "h264_pred_direction4", "h264_pred_chroma")
 
 
 def library(link, native, cc):

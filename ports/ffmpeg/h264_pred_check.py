@@ -20,6 +20,9 @@ MODES = ("vertical", "horizontal", "dc", "plane", "left_dc", "top_dc", "midpoint
          "down_left", "down_right", "vertical_right", "horizontal_down", "vertical_left", "horizontal_up")
 
 
+CHROMA_MODES = (*MODES[:7], "left0_top", "left1_top", "left0", "left1")
+
+
 def guard(tmp, stock, build, cc):
     obj = tmp / "guard.o"
     objects = []
@@ -96,8 +99,11 @@ def compare(tmp, stock, checked, traced, stream, fmt, frames, frame_bytes, evide
     assert actual == target == instrumented and len(target) == frames * frame_bytes, stream
     counts = collections.Counter()
     for depth, side, mode in struct.iter_unpack("3B", path.read_bytes()):
-        assert 8 <= depth <= 14 and side in (4, 16)
-        counts[f"{side}x{side}/{MODES[mode]}"] += 1
+        assert 8 <= depth <= 14 and side in (4, 16, 40, 48)
+        if side < 32:
+            counts[f"{side}x{side}/{MODES[mode]}"] += 1
+        else:
+            counts[f"chroma8x{side-32}/{CHROMA_MODES[mode]}"] += 1
     if evidence:
         (evidence / stream.name).write_bytes(stream.read_bytes())
         (evidence / path.name).write_bytes(path.read_bytes())
@@ -140,14 +146,19 @@ def main():
                                     16, 128 * 112 * 3 // 2 * (1 + (d > 8))))
         if args.encoder:
             streams.extend(generated(args.encoder, tmp, depth) for depth in (8, 10))
+        for tag, fmt, frame_bytes in (("420", "yuv420p", 160 * 128 * 3 // 2),
+                                      ("422", "yuv422p10le", 160 * 128 * 4)):
+            streams.extend((path, fmt, 3, frame_bytes) for path in
+                           sorted((HERE / "h264_pred_streams").glob(f"mbaff{tag}-*.h264")))
         for stream, fmt, frames, frame_bytes in streams:
             result["streams"][stream.stem] = compare(tmp, stock, checked, traced, stream, fmt,
                                                      frames, frame_bytes, args.evidence)
+        counts = set().union(*(s["callbacks"] for s in result["streams"].values()))
+        expected = {f"chroma8x{height}/{mode}" for height in (8, 16) for mode in CHROMA_MODES}
         if args.encoder or any(s[0].stem.startswith("intra16-") for s in streams):
-            counts = set().union(*(s["callbacks"] for s in result["streams"].values()))
-            expected = {f"16x16/{m}" for m in MODES[:7]}
+            expected.update(f"16x16/{m}" for m in MODES[:7])
             expected.update(f"4x4/{m}" for m in MODES if m != "plane")
-            assert expected <= counts, expected - counts
+        assert expected <= counts, expected - counts
         data = json.dumps(result, indent=2) + "\n"
         if args.json:
             args.json.write_text(data)

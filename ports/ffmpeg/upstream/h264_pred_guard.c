@@ -82,6 +82,50 @@ static void test_square(H264PredContext *c, H264PredContext *v, int depth, int m
     free(actual); free(src);
 }
 
+/* Upstream's partial-field DC reference can read unavailable neighbors on
+ * the way to replacing those cells. Give stock the full padded picture, while
+ * the checked view contains only the samples which affect the finished tile. */
+static void test_chroma(H264PredContext *c, H264PredContext *v, int d, int h, int mode, int stride)
+{
+    static const int slots[] = {VERT_PRED8x8,HOR_PRED8x8,DC_PRED8x8,PLANE_PRED8x8,
+                                LEFT_DC_PRED8x8,TOP_DC_PRED8x8,DC_128_PRED8x8,
+                                ALZHEIMER_DC_L0T_PRED8x8,ALZHEIMER_DC_0LT_PRED8x8,
+                                ALZHEIMER_DC_L00_PRED8x8,ALZHEIMER_DC_0L0_PRED8x8};
+    int unit = 1 + (d > 8), w = 8*unit, lo = 0, hi = w-1;
+    int full_lo = FFMIN(-stride,(h-1)*stride)-unit, full_hi = FFMAX(-stride,(h-1)*stride) + w;
+    full_lo = FFMIN(full_lo,-unit);
+    full_hi = FFMAX(full_hi,w);
+    int top = mode == 0 || mode == 2 || mode == 3 || mode == 5 || mode == 7 || mode == 8;
+    for (int y = 0; y < h; ++y) {
+        int left = mode == 1 || mode == 2 || mode == 3 || mode == 4 ||
+                   (mode == 7 && y < 4) || (mode == 8 && y >= 4) ||
+                   (mode == 9 && (y < 4 || y >= 8)) || (mode == 10 && y >= 4);
+        lo = FFMIN(lo,y*stride - left*unit);
+        hi = FFMAX(hi,y*stride + w-1);
+    }
+    if (top) {
+        lo = FFMIN(lo, -stride-(mode == 3 ? unit : 0));
+        hi = FFMAX(hi, -stride+w-1);
+    }
+    int n = hi-lo+1;
+    uint8_t *raw = malloc(full_hi-full_lo+64), *dst = raw - full_lo;
+    while ((uintptr_t)dst & 31) dst++;
+    uint8_t *actual = malloc(n);
+    for (int i = full_lo; i < full_hi; i += unit) {
+        unsigned val = rnd() & ((1U<<d)-1);
+        dst[i] = val;
+        if (unit == 2) dst[i+1] = val>>8;
+    }
+    memcpy(actual, dst+lo, n);
+    c->pred8x8[slots[mode]](dst, stride);
+    v->pred8x8[slots[mode]](actual-lo, stride);
+    if (memcmp(dst+lo, actual, n)) {
+        fprintf(stderr, "chroma compare d=%d h=%d mode=%d stride=%d\n",d,h,mode,stride);
+        abort();
+    }
+    free(actual); free(raw);
+}
+
 static int refusals(void)
 {
     uint8_t p[576], saved[576]; uint64_t out = UINT64_C(0xfeed);
@@ -105,7 +149,13 @@ static int refusals(void)
     av_assert0(!vive_h264_pred_direction4(p, 15, 0, 4, 8, 12, 0, &out)); /* final row short */
     av_assert0(!vive_h264_pred_direction4(p, 576, 32, 32, 8, 13, 0, &out));
     av_assert0(out == 0xfeed && !memcmp(p, saved, sizeof(p)));
-    return 12;
+    /* Mode 8 first uses the left samples at row four. Make the last
+     * one inaccessible in a negative-stride view. Admission precedes painting. */
+    av_assert0(!vive_h264_pred_chroma(p, 135, 112, -16, 8, 8, 8, &out));
+    av_assert0(!vive_h264_pred_chroma(p, 128, 0, 16, 8, 8, 3, &out));
+    av_assert0(!vive_h264_pred_chroma(p, 128, 0, 16, 8, 8, 11, &out));
+    av_assert0(out == 0xfeed && !memcmp(p, saved, sizeof(p)));
+    return 15;
 }
 
 int main(void)
@@ -116,7 +166,7 @@ int main(void)
     for (int d = 0; d < 5; ++d) {
         H264PredContext stock = {0}, vive = {0};
         ff_h264_pred_init(&stock, AV_CODEC_ID_H264, depths[d], 1);
-        vive_h264_pred_init(&vive, depths[d]);
+        vive_h264_pred_init(&vive, depths[d], 1);
         for (int m = 0; m < 7; ++m)
             for (int p = 0; p < 6; ++p)
                 for (int r = 0; r < 24; ++r) {
@@ -130,6 +180,21 @@ int main(void)
                     test_square(&stock, &vive, depths[d], m, pitch[p] * (1 + (depths[d] > 8)), 4);
                     comparisons++;
                 }
+        }
+    }
+    for (int di = 0; di < 5; ++di) {
+        const int d=depths[di], unit=1+(d>8);
+        for (int fmt=1; fmt<=2; ++fmt) {
+            H264PredContext c={0}, v={0};
+            ff_h264_pred_init(&c, AV_CODEC_ID_H264, d, fmt);
+            vive_h264_pred_init(&v, d, fmt);
+            for (int m=0; m<11; ++m)
+                for (int st=-1; st<=1; st+=2)
+                    for (int pitch=8; pitch<=32; pitch*=2)
+                        for (int r=0; r<12; ++r) {
+                            test_chroma(&c,&v,d,8*fmt,m,st*pitch*unit);
+                            comparisons++;
+                        }
         }
     }
     printf("%d independent predictor comparisons and %d untouched refusals\n", comparisons, refusals());
