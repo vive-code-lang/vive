@@ -79,9 +79,11 @@ def main():
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
-        formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
-                                     "mkv_m4v_copy", "mkv_data_copy"], PORT / "matroska")
-        host += [PORT / "matroska/command.c", PORT / "matroska/reader.c"]
+        formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
+                                     "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
+                                     "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
+                                     "mkv_m4v_views", "mkv_data_views"], PORT / "matroska")
+        host += [PORT / "matroska/command.c", PORT / "matroska/reader.c", PORT / "matroska/stream_reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
         formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
                                      "pnm_packet_recover", "pnm_packet_cadence"], PORT / "pnm")

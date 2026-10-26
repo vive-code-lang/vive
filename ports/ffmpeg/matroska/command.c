@@ -5,6 +5,7 @@
 #include "../media.h"
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 struct Args {
@@ -59,20 +60,22 @@ bool vive_matroska_copy_requested(int argc, char **argv)
 }
 
 struct Output {
-    const uint8_t *src;
-    FILE *staged;
-    bool audio, data;
+    const uint8_t *metadata;
+    size_t metadata_bytes;
+    FILE *sink;
+    bool audio, data, flush;
     uint64_t track, codec, private_at, private_len, started;
-    size_t bytes;
     unsigned filter;
 };
 
-static bool select_output(void *ctx, const uint64_t h[7], const uint64_t selected[2])
+static bool select_output(void *ctx, const uint8_t *src, size_t bytes, const uint64_t h[7],
+                          const uint64_t selected[2])
 {
     (void)h;
-    struct Output *o = ctx;
-    o->track = selected[o->audio];
-    return o->track != 0;
+    struct Output *o=ctx;
+    o->metadata=src; o->metadata_bytes=bytes;
+    o->track=selected[o->audio];
+    return o->track!=0;
 }
 
 static bool select_codec(void *ctx, const uint64_t t[13])
@@ -84,26 +87,22 @@ static bool select_codec(void *ctx, const uint64_t t[13])
     return true;
 }
 
-static bool copy_frame(void *ctx, const uint64_t b[11], const uint64_t frame[4])
+static bool copy_frame(void *ctx, const uint8_t *payload, size_t size, const uint64_t b[11],
+                       const uint64_t frame[4])
 {
-    struct Output *o = ctx;
-    if (b[3] != o->track) return true;
-    if (o->codec == VIVE_MKV_MPEG4) {
-        uint64_t emit, prefix;
-        if (!vive_mkv_m4v_copy(o->src,o->bytes,frame[0],frame[1],o->private_at,o->private_len,
-                               b[5],o->started,o->filter,&emit,&prefix)) return false;
-        if (!emit) return true;
-        o->started=1;
-        if (prefix && !write_bytes(o->staged,o->src+o->private_at,(size_t)prefix)) return false;
-    }
-    else {
-        uint64_t emit;
-        if (!vive_mkv_data_copy(o->src,o->bytes,frame[0],frame[1],o->private_at,o->private_len,
-                                b[5],o->started,o->codec,&emit)) return false;
-        if (!emit) return true;
-        o->started=1;
-    }
-    return write_bytes(o->staged,o->src+frame[0],(size_t)frame[1]);
+    (void)frame;
+    struct Output *o=ctx;
+    if (b[3]!=o->track) return true;
+    uint64_t emit, prefix=0;
+    if (o->codec==VIVE_MKV_MPEG4) {
+        if (!vive_mkv_m4v_views(payload,size,o->metadata,o->metadata_bytes,0,size,
+                                o->private_at,o->private_len,b[5],o->started,o->filter,&emit,&prefix)) return false;
+    } else if (!vive_mkv_data_views(payload,size,o->metadata,o->metadata_bytes,0,size,
+                                    o->private_at,o->private_len,b[5],o->started,o->codec,&emit)) return false;
+    if (!emit) return true;
+    o->started=1;
+    if (prefix && !write_bytes(o->sink,o->metadata+o->private_at,(size_t)prefix)) return false;
+    return write_bytes(o->sink,payload,size) && (!o->flush || !fflush(o->sink));
 }
 
 int vive_matroska_copy_command(int argc, char **argv)
@@ -117,23 +116,30 @@ int vive_matroska_copy_command(int argc, char **argv)
     bool ok = false;
     if (!source) { perror(a.source); return 1; }
 
-    /* Keep the descriptor originally opened for same-file admission. map_input
-       can replace its independent reader with a private spool for a FIFO. */
-    int fd = dup(fileno(source));
-    if (fd < 0) goto done;
-    in.file = fdopen(fd,"rb");
-    if (!in.file) { close(fd); goto done; }
-    off_t offset = ftello(in.file);
-    if (!map_input(&in)) goto done;
-    size_t skip = offset < 0 ? 0 : (size_t)offset;
-    if (skip > in.size) skip = in.size;
-    staged = tmpfile();
-    if (!staged) goto done;
-    struct Output output = {.src=in.base ? in.base+skip : NULL,.staged=staged,.audio=a.audio,
-                            .bytes=in.size-skip,.data=a.data,.filter=a.filter};
-    struct ViveMkvVisitor visitor = {select_output, select_codec, copy_frame};
-    const char *error = vive_mkv_visit(output.src,in.size-skip,&visitor,&output);
+    struct stat st;
+    if (fstat(fileno(source),&st)) goto done;
+    const bool streaming=!S_ISREG(st.st_mode);
+    bool live=streaming && (!strcmp(a.dest,"-") || !strcmp(a.dest,"pipe:1"));
+    if (live) {
+        dest=open_output(source,"-",a.overwrite);
+        if (!dest) { perror(a.dest); goto done; }
+    } else if (!(staged=tmpfile())) goto done;
+    struct Output output={.sink=live ? dest : staged,.audio=a.audio,.data=a.data,.filter=a.filter,.flush=live};
+    const struct ViveMkvBorrowVisitor visitor={select_output,select_codec,copy_frame};
+    const char *error;
+    if (streaming) error=vive_mkv_visit_stream(source,false,&visitor,&output);
+    else {
+        int fd=dup(fileno(source));
+        if (fd<0) goto done;
+        in.file=fdopen(fd,"rb");
+        if (!in.file) { close(fd); goto done; }
+        off_t offset=ftello(in.file);
+        if (offset<0 || !map_input(&in)) goto done;
+        size_t skip=(uintmax_t)offset<in.size ? (size_t)offset : in.size;
+        error=vive_mkv_visit_borrowed(in.base ? in.base+skip : NULL,in.size-skip,false,&visitor,&output);
+    }
     if (error) { fprintf(stderr,"Matroska %s refused\n",error); goto done; }
+    if (live) { ok=fflush(dest)==0; goto done; }
     if (fseek(staged,0,SEEK_SET)) goto done;
     dest = open_output(source,!strcmp(a.dest,"pipe:1") ? "-" : a.dest,a.overwrite);
     if (!dest) { perror(a.dest); goto done; }

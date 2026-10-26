@@ -1,24 +1,32 @@
 import storage
 
+# The first byte supplies the VINT width before its remaining bytes arrive.
+private proc ebml_width in byte:word maximum:word marker:word width:word ok = err =
+  lt 0 maximum ?
+  le maximum 8 ?
+  lt 0 byte ?
+  set marker 128
+  set width 1
+next:
+  lt byte marker -> wide done
+wide:
+  shr marker marker 1
+  add width width 1
+  le width maximum ?
+  jump next
+done:
+  return ok
+end
+
 # RFC 8794 section 4. Return markerless data, width, and whether all data bits
 # are one. That last pattern means unknown size only in element-size context.
 proc ebml_vint in src:bytes pos:word end:word maximum:word value:word width:word ones:word ok = err =
   locals p:word byte:word marker:word room:word n:word all:word bits:word acc:word
-  lt 0 maximum ?
-  le maximum 8 ?
   lt pos end ?
   bytes.load byte src pos ?
-  lt 0 byte ?
-  set marker 128
-  set n 1
-first:
-  lt byte marker -> wide payload
-wide:
-  shr marker marker 1
-  add n n 1
-  le n maximum ?
-  jump first
-payload:
+  set marker 0
+  set n 0
+  call ebml_width byte maximum marker n ?
   sub room end pos
   le n room ?
   sub all marker 1
@@ -49,12 +57,10 @@ finite:
   return ok
 end
 
-# Element IDs retain the width marker and use their shortest encoding.
-# Matroska assigns 0x80 to ChapterDisplay. Finite bodies fit their parent.
-proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word unknown:word ok = err =
-  locals at:word max:word n:word mark:word v:word w:word flag:word last:word size:word
-  bytes.len size src
-  le limit size ?
+# Decode only the element header. A finite body need not have arrived yet.
+# Element IDs retain their width marker, including the assigned ID 0x80.
+proc ebml_head in src:bytes pos:word limit:word id:word body:word size:word unknown:word ok = err =
+  locals at:word max:word n:word mark:word v:word w:word flag:word last:word
   set v 0
   set w 0
   set flag 0
@@ -72,14 +78,67 @@ proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word un
   call ebml_vint src at limit max v w flag ?
   add body at w
   set unknown flag
-  eq flag 0 -> finite unbounded
+  set size v
+  return ok
+end
+
+proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word unknown:word ok = err =
+  locals n:word amount:word room:word
+  bytes.len n src
+  le limit n ?
+  set amount 0
+  call ebml_head src pos limit id body amount unknown ?
+  eq unknown 0 -> finite unbounded
 finite:
-  sub size limit body
-  le v size ?
-  add end body v
+  sub room limit body
+  le amount room ?
+  add end body amount
   return ok
 unbounded:
   set end limit
+  return ok
+end
+
+# need is the length to read next (at most twelve bytes). A nonzero ID means
+# that this precise header is complete. Invalid markers refuse immediately.
+proc mkv_head_need in src:bytes need?:word tag?:word size?:word unknown?:word ok = need tag size unknown err =
+  locals n:word byte:word marker:word idBytes:word sizeBytes:word max:word required:word id:word body:word length:word open:word zero:word
+  bytes.len n src
+  set required 1
+  eq n 0 -> more first
+first:
+  bytes.load byte src 0 ?
+  set max 4
+  set marker 0
+  set idBytes 0
+  call ebml_width byte max marker idBytes ?
+  add required idBytes 1
+  lt n required -> more size_byte
+size_byte:
+  bytes.load byte src idBytes ?
+  set max 8
+  set sizeBytes 0
+  call ebml_width byte max marker sizeBytes ?
+  add required idBytes sizeBytes
+  lt n required -> more complete
+complete:
+  eq n required ?
+  set zero 0
+  set id 0
+  set body 0
+  set length 0
+  set open 0
+  call ebml_head src zero n id body length open ?
+  set tag id
+  set size length
+  set unknown open
+  set need required
+  return ok
+more:
+  set need required
+  set tag 0
+  set size 0
+  set unknown 0
   return ok
 end
 

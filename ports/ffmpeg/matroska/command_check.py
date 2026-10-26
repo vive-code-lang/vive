@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import select
 from pathlib import Path
 import subprocess
 import sys
@@ -85,16 +84,6 @@ def run(app, stock, sources, work):
         rows[single.stem] = test_media(app,stock,single,work,selected_modes,decode=kind=="v")
         expect_refusal(args(app,single,"-","raw" if kind=="a" else "pcm"), b"Matroska output refused\n")
     data = base.read_bytes()
-    # Even a known-size Segment on stdin remains a complete-buffer operation.
-    with subprocess.Popen(args(app,"-","-","pcm"),stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE) as proc:
-        proc.stdin.write(data)
-        proc.stdin.flush()
-        assert proc.poll() is None and not select.select([proc.stdout],[],[],0.05)[0]
-        proc.stdin.close()
-        got = proc.stdout.read()
-        assert proc.wait(timeout=10)==0 and not proc.stderr.read()
-        same("processing after the producer closes",got,good(args(stock,base,"-","pcm")).stdout)
     rd,wr = os.pipe()
     os.close(rd)
     try:
@@ -110,7 +99,7 @@ def run(app, stock, sources, work):
     absent = work/"never-created.out"
     protected.write_bytes(sentinel)
     expect_refusal(args(app,corrupt,protected,"pcm"), b"Matroska header refused\n")
-    expect_refusal(args(app,"-",absent,"dump_extra"), b"Matroska header refused\n", data=corrupt.read_bytes())
+    expect_refusal(args(app,"-",absent,"dump_extra"), b"Matroska metadata read refused\n", data=corrupt.read_bytes())
     assert not absent.exists() and protected.read_bytes() == sentinel
     # A valid header and one accepted cluster precede a malformed final block.
     late = work/"late-corruption.mkv"
@@ -128,8 +117,8 @@ def run(app, stock, sources, work):
     expect_refusal(args(app,original,alias,"dump_extra"), os.fsencode(alias)+b": ")
     same("input survived same-file and hardlink destinations",original.read_bytes(),data)
     return {"outputs":rows,"refusals":["requested absent audio/video track","existing name without -y",
-            "early and late corruption before named or streamed publication","same path and hard link preserved",
-            "held input sees no bytes until EOF","closed output pipe fails"]}
+            "early and late corruption before named or regular-input publication","same path and hard link preserved",
+            "closed output pipe fails"]}
 
 
 if __name__ == "__main__":

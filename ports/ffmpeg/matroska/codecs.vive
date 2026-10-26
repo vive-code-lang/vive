@@ -156,7 +156,7 @@ end
 # Stream-copy starts AVC at an IDR picture in this profile. An explicitly
 # marked non-IDR recovery picture needs codec-parser state we do not model.
 # Once started, every selected packet is copied without interpreting it.
-proc mkv_data_copy in src:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
+proc mkv_data_views in src:bytes private:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
   locals n:word room:word end:word at:word field:word width:word length:word nal:word idr:word
   eq codec 3 -> avc emit_packet
 avc:
@@ -166,12 +166,13 @@ scan:
   le pos n ?
   sub room n pos
   le size room ?
+  bytes.len n private
   le privateAt n ?
   sub room n privateAt
   le privateLen room ?
   le 5 privateLen ?
   add at privateAt 4
-  bytes.load width src at ?
+  bytes.load width private at ?
   and width width 3
   add width width 1
   add end pos size
@@ -204,5 +205,10 @@ unmarked:
   return ok
 emit_packet:
   set emit 1
+  return ok
+end
+
+proc mkv_data_copy in src:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
+  call mkv_data_views src src pos size privateAt privateLen key started codec emit ?
   return ok
 end
