@@ -1,0 +1,57 @@
+--- a/crates/query/src/plan/limit.rs
++++ b/crates/query/src/plan/limit.rs
+@@ -6,6 +6,15 @@
+ use crate::error::Result;
+ use crate::planner::{index_selection::CursorSeek, Doc, ExecInfo, PlanNode};
+ 
++#[allow(unused_mut)]
++#[path = "vive_limit_action.rs"]
++mod vive_limit_action;
++
++impl vive_limit_action::Host for LimitNode {}
++
++const STOP: u64 = 0;
++const SKIP: u64 = 1;
++
+ /// LimitNode applies limit and offset to query results.
+ ///
+ /// This node wraps another plan node and:
+@@ -70,27 +79,27 @@
+     async fn next(&mut self) -> Result<bool> {
+         self.exec_info.iterations += 1;
+ 
+-        // Check if we've already returned enough documents
+-        if let Some(limit) = self.limit {
+-            if self.docs_returned >= limit {
++        loop {
++            // Decide before polling so a satisfied limit never touches the source.
++            let (_, action) = vive_limit_action::evaluate::<Self>(
++                u64::from(self.limit.is_some()),
++                self.limit.unwrap_or_default(),
++                self.offset,
++                self.row_index,
++                self.docs_returned,
++            );
++            if action == STOP {
+                 return Ok(false);
+             }
+-        }
+ 
+-        loop {
+-            // Get next document from source
+             if !self.source.next().await? {
+                 return Ok(false);
+             }
+ 
+             self.row_index += 1;
+-
+-            // Skip documents until we've passed the offset
+-            if self.row_index <= self.offset {
++            if action == SKIP {
+                 continue;
+             }
+-
+-            // We have a document to return
+             self.current_doc = self.source.value().deep_clone();
+             self.docs_returned += 1;
+             return Ok(true);

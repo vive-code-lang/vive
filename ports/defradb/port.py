@@ -1,0 +1,89 @@
+"""Materialize the Vive slices in a fresh checkout of the pinned Rust DefraDB."""
+
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+
+
+HERE = Path(__file__).resolve().parent
+PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
+
+
+def install(checkout: Path, compiler: Path) -> None:
+    operations = checkout / "crates/query/src/mapper/filter/eval"
+    plan = checkout / "crates/query/src/plan"
+    crdt = checkout / "crates/crdt/src"
+
+    # Keep the exact original LimitNode for the in-process differential test.
+    original = checkout / "crates/query/tests/vive_limit/original.rs"
+    original.parent.mkdir()
+    shutil.copyfile(plan / "limit.rs", original)
+
+    for source, procedure, target in [
+        ("like/like.vive", "like_pattern", operations / "vive_like_generated.rs"),
+        ("limit/limit.vive", "limit_action", plan / "vive_limit_action.rs"),
+        ("lww/merge.vive", "merge_action", crdt / "vive_lww_generated.rs"),
+    ]:
+        code = subprocess.check_output([compiler, "export", HERE / source, procedure])
+        target.write_bytes(code)
+
+    for source, target in [
+        ("like/binding.rs", operations / "vive_like_binding.rs"),
+        ("like/differential.rs", operations / "vive_like_differential.rs"),
+        ("limit/differential.rs", checkout / "crates/query/tests/vive_limit.rs"),
+        ("lww/binding.rs", crdt / "vive_lww_binding.rs"),
+    ]:
+        shutil.copyfile(HERE / source, target)
+    for name in ("like", "limit", "lww"):
+        subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
+
+
+def test(checkout: Path, suites: list[str], ported: bool) -> None:
+    def cargo(*targets: str) -> None:
+        subprocess.run(
+            ["cargo", "test", "--locked", "--profile", "super-dev", *targets],
+            cwd=checkout, check=True,
+        )
+
+    print(f"Testing {'Vive port' if ported else 'pinned Rust'}", flush=True)
+    if "query" in suites:
+        cargo("-p", "query", "--lib")
+        if ported:
+            cargo("-p", "query", "--test", "vive_limit")
+    if "crdt" in suites:
+        cargo("-p", "crdt")
+    if "db" in suites:
+        cargo("-p", "db", "--test", "vive_query_port")
+        cargo("-p", "db", "--test", "read", "limit_pushdown")
+        cargo("-p", "db", "--test", "merge", "composite_lww_reseeds")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("upstream", type=Path, help="local Git repository containing the Rust pin")
+    parser.add_argument("output", type=Path, help="new directory for the runnable port")
+    parser.add_argument("--native-rust", type=Path,
+                        default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
+    parser.add_argument("--check", nargs="+", choices=["query", "crdt", "db"],
+                        help="run these suites on the original and the integrated port")
+    args = parser.parse_args()
+    checkout = args.output.resolve()
+    subprocess.run(["git", "clone", "--no-checkout", args.upstream.resolve(), checkout], check=True)
+    subprocess.run(
+        ["git", "sparse-checkout", "set", ".cargo", "benches", "crates", "licenses", "proofs", "tools"],
+        cwd=checkout, check=True,
+    )
+    subprocess.run(["git", "checkout", "--detach", PIN], cwd=checkout, check=True)
+    shutil.copyfile(HERE / "tests/vive_query_port.rs", checkout / "crates/db/tests/vive_query_port.rs")
+    shutil.copyfile(HERE / "lww/transactions.rs", checkout / "crates/crdt/tests/vive_lww.rs")
+    if args.check:
+        test(checkout, args.check, ported=False)
+    install(checkout, args.native_rust.resolve())
+    if args.check:
+        test(checkout, args.check, ported=True)
+    print(f"Ported DefraDB checkout: {checkout}")
+
+
+if __name__ == "__main__":
+    main()

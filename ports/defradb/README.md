@@ -1,0 +1,43 @@
+# DefraDB functional port
+
+Build a Rust DefraDB checkout with three production decisions supplied by checked Vive procedures. The reference is `sourcenetwork/defradb.rs` at `76e33a06a85d4e5108a59f2aac92070df70e51de`.
+
+| Path | Implemented in Vive | Handled by DefraDB |
+| --- | --- | --- |
+| [LIKE](like/like.vive) | Match an entire UTF-8 byte sequence. Only `%` is a wildcard. Both document and index filters call the generated matcher. | Rust checks value types, applies Unicode lowercase for insensitive operators, and negates the result when requested. |
+| [Pagination](limit/limit.vive) | Decide whether a limit is satisfied before polling and whether the next row would be skipped or emitted. | The Rust node awaits the child, retains a deep copy of the last emitted document, maintains counters and statistics, and owns the child lifecycle. |
+| [Last-write-wins register](lww/merge.vive) | Decide which reads a merge needs, compare unsigned priorities and raw bytes, and choose rejection, deletion or replacement. | Rust validates deltas, encodes keys and priorities, and executes the requested reads and writes in the caller's transaction. |
+
+The modules borrow the actual Rust slices. The port generator calls the existing `nativeRust` compiler and installs its output at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
+
+## Run
+
+Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the Vive repository root, run:
+
+```sh
+(cd core && lake build nativeRust)
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt db
+```
+
+The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
+
+`query` runs the upstream query library suite, compares the new matcher to the original DP matcher, and compares pagination traces against the original node. The traces include repeated EOF, errors, cancellation, reinitialization, source polls, retained documents and iteration counts. `crdt` exercises the public merge API on in-memory Regolith transactions and checks storage errors and operation order. `db` loads real documents, queries them through GraphQL, and runs the upstream limit-pushdown and merge-reseeding cases.
+
+To exercise HTTP and replication, build the CLI in the original and ported trees. Give the two binaries distinct paths, especially if you share a Cargo target directory.
+
+```sh
+cargo build --locked --profile super-dev -p cli --bin defra
+python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to/ported/defra
+```
+
+The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.
+
+## Observable semantics
+
+- A directly constructed `LimitNode(Some(0))` returns no rows and never polls its child. The GraphQL planner translates `limit: 0` to unlimited. In the stored-document fixture, that query returns all five non-null strings.
+- An existing upstream issue affects pagination when a rank index caps candidates before access checks. With A and D visible out of four documents, both original and ported CLIs returned A and D before indexing and only A after indexing for `limit: 2`. The unbounded query still returned A and D. [Reproduction and cursor controls](../../docs/vive/research/defradb-2026-10-25/independent-controls.md#2-ordinary-limitoffset-and-cursor-pagination-differ)
+- A negated LIKE on a null or non-string value passes the residual filter but fails the index value filter. The shared matcher sees strings only.
+- On an equal LWW priority, only strictly greater bytes win. An empty incoming value deletes the stored value when applied. A later nonempty value at that same priority can resurrect it.
+- This port follows the pinned Rust LIKE behavior. On Go revision `a19570c8200a4e4d98fb572183157e828379cb98`, `xyz` against `%` and `abc` against `a%b%c` return false, while Rust and Vive return true. Go also matches `aba` against `aba%aba`, while Rust and Vive reject it.
+
+The patches retain context from the pinned Rust source. See the [upstream provenance and notices](../../docs/licensing.md#retained-upstream-research-material).

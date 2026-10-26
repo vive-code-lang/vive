@@ -1,0 +1,17 @@
+proc limit_action in bounded:word limit:word offset:word row:word returned:word action ok action:word err action:word
+  eq bounded 0 -> offset_check limit_check
+limit_check:
+  lt returned limit -> offset_check stop
+stop:
+  set action 0
+  return ok
+offset_check:
+  add row row 1
+  le row offset -> skip emit
+skip:
+  set action 1
+  return ok
+emit:
+  set action 2
+  return ok
+end
