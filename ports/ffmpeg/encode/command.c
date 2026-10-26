@@ -25,6 +25,9 @@ static int usage(void)
           "-bf 2 -g 12 -q:v 3 [-threads:v 1] [-frames:v N] -f matroska OUTPUT\n", stderr);
 #ifdef VIVE_WITH_RECODE
     fputs("       vive-ffmpeg [-y] [-xerror] -f matroska -i INPUT [-map 0:v:0] [-an] -c:v mpeg4 "
+#ifdef VIVE_PARALLEL_RECODE
+          "[-vf hflip] "
+#endif
           "-bf 2 -g 12 -q:v 3 [-threads:v 1] [-frames:v N] -f matroska OUTPUT\n", stderr);
 #endif
     return 2;
@@ -35,7 +38,7 @@ int encode_command(int argc, char **argv)
     const char *input = NULL, *output = NULL;
     bool overwrite = false, xerror = false, y4m = false, mkv = false, encoder = false, bf = false, gop = false, q = false;
 #ifdef VIVE_WITH_RECODE
-    bool recode = false;
+    bool recode = false, hflip = false;
 #endif
     uint64_t limit = UINT64_MAX;
     int threads = 0;
@@ -53,6 +56,10 @@ int encode_command(int argc, char **argv)
             recode = true; ++i;
         } else if (!strcmp(a,"-map") && recode && input && i+1 < argc && !strcmp(argv[i+1],"0:v:0")) {
             ++i;
+#ifdef VIVE_PARALLEL_RECODE
+        } else if (!strcmp(a,"-vf") && recode && input && !hflip && i+1 < argc && !strcmp(argv[i+1],"hflip")) {
+            hflip = true; ++i;
+#endif
 #endif
         } else if (!strcmp(a, "-i") && !input && i+1 < argc) input = argv[++i];
         else if ((!strcmp(a, "-c:v") || !strcmp(a, "-vcodec")) && input && i+1 < argc && !strcmp(argv[i+1],"mpeg4")) {
@@ -80,7 +87,7 @@ int encode_command(int argc, char **argv)
     if (!input || !output || !mkv || !encoder || !bf || !gop || !q) return usage();
 #ifdef VIVE_WITH_RECODE
     if (recode && !y4m)
-        return vr_run_command(input,output,overwrite,xerror,1,limit);
+        return vr_run_command(input,output,overwrite,xerror,1,limit,hflip);
     if (recode) return usage();
 #endif
     if (!y4m) return usage();

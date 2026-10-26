@@ -28,8 +28,9 @@ def check_workers(roles, successful):
     return {role: events["finish"][1] for role, events in roles.items()}
 
 
-def inspect(log, *, successful):
+def inspect(log, *, successful, hflip=False):
     decoded, accepted, attempts, decoder_clocks, encoder_clocks = {}, [], [], [], []
+    flipped = {}
     receives, writes, decoder_drain, totals = [], [], [], {}
     active, acquisitions, occupied = set(), Counter(), {}
     roles = {name: {} for name in ("decode", "encode")}
@@ -53,8 +54,16 @@ def inspect(log, *, successful):
                 decoder_clocks.append(clock)
                 if flushing_decoder:
                     decoder_drain.append(picture.source_pts)
+            elif op == "hflip":
+                original = decoded[picture.source_pts]
+                assert hflip and picture.source_pts not in flipped and occupied[picture.shell] == original, raw
+                assert taken[-1] == (len(accepted), picture.shell, picture.source_pts), raw
+                for field in (0, 1):  # plane addresses and AVBuffer identities
+                    assert set(original.planes_and_buffers[field::2]).isdisjoint(picture.planes_and_buffers[field::2]), raw
+                flipped[picture.source_pts] = occupied[picture.shell] = picture
             else:
-                assert op == "send" and decoded.get(picture.source_pts) == occupied.get(picture.shell) == picture, raw
+                expected = flipped if hflip else decoded
+                assert op == "send" and expected.get(picture.source_pts) == occupied.get(picture.shell) == picture, raw
                 index = int(pts)
                 assert index == len(accepted) and index < len(taken), raw
                 assert taken[index] == (index, picture.shell, picture.source_pts), raw
@@ -141,11 +150,13 @@ def inspect(log, *, successful):
     if successful:
         assert not cancel and not dropped and not refused and offered == taken, (offered, taken)
         assert len(accepted) == len(taken) == len(decoded), (accepted, taken, decoded)
+        if hflip:
+            assert len(flipped) == len(accepted)
         assert totals == {"frames": len(accepted), "packets": len(writes)}, totals
     else:
         assert not totals, f"failed job published counters {totals}"
 
-    return dict(decoded=decoded, accepted=accepted, attempts=attempts, decoder_clocks=decoder_clocks,
+    return dict(decoded=decoded, flipped=flipped, accepted=accepted, attempts=attempts, decoder_clocks=decoder_clocks,
                 encoder_clocks=encoder_clocks, decoder_drain=decoder_drain, receives=receives, writes=writes,
                 acquired=dict(acquisitions), worker_status=workers, offered=offered, taken=taken, dropped=dropped,
                 refused=refused, full=full, cancel=cancel, header=header, trailers=trailers,
