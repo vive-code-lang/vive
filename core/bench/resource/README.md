@@ -1,6 +1,6 @@
 # Resource custody in native code
 
-Run `python3 bench/resource/check.py` from `core/` after `lake build`. It checks a direct drop, a drop through two generic calls, a fault in a callee while its caller owns a pending value, and a reflexive comparison whose impossible branch contains a fault. The transaction and collection examples run through the reference interpreter and an optimized C export.
+Run `python3 bench/resource/check.py` from `core/` after `lake build`. It checks a direct drop, a drop through two generic calls, a fault in a callee while its caller owns a pending value, a reflexive comparison whose impossible branch contains a fault, and an importing module that tries to mint a receipt. The reference interpreter and optimized C export run the transaction and collection examples, including first-attempt projection, recovery from a refused projection, and two refused projections. The native caller checks that an error leaves its output word untouched.
 
 ## Code size of the type rule
 

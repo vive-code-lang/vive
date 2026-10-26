@@ -1,10 +1,10 @@
 import storage
 
-# Only this module may pack or unpack an unsettled transaction. The ordinary
-# receipt has no remaining obligation and can be discarded.
+# Only this module may construct a transaction or its receipt. A receipt has
+# no remaining obligation and can be discarded.
 resource Open backing:owner instance:word
 resource Pending backing:owner instance:word request:word
-record Receipt instance:word
+private record Receipt instance:word request:word
 
 proc acquire in id:word txn?:Open ok id txn err id
   locals handle:owner tag:word
@@ -33,9 +33,22 @@ proc reconcile in pending:Pending ack_id:word ack_req:word definitive:word recei
   eq req ack_req else retain
   eq definitive 1 else retain
   drop handle
-  pack receipt id
+  pack receipt id req
   return ok
 retain:
   pack pending handle id req
+  return err
+end
+
+# A response can fail after settlement. Both exits keep the committed receipt.
+proc project in receipt:Receipt encodable:word id?:word req?:word ok receipt encodable id req err receipt encodable
+  locals instance:word request:word
+  eq encodable 1 else unavailable
+  unpack receipt instance request
+  set id instance
+  set req request
+  pack receipt instance request
+  return ok
+unavailable:
   return err
 end

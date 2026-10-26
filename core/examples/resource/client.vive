@@ -21,3 +21,28 @@ done:
 refused:
   return err
 end
+
+# Settle once. If projecting the response fails, retry with the same receipt.
+proc projected in id:word req:word first:word retry:word out?:word ok id req first retry out err id req first retry
+  locals txn:Open pending:Pending receipt:Receipt yes:word instance:word request:word
+  call acquire id txn else refused
+  call submit txn req pending -> issued issued
+issued:
+  set yes 1
+settle:
+  call reconcile pending id req yes receipt -> render settle
+render:
+  call project receipt first instance request -> rendered render_again
+render_again:
+  call project receipt retry instance request -> rendered unavailable
+rendered:
+  eq instance id else unavailable
+  set out request
+  drop receipt
+  return ok
+unavailable:
+  drop receipt
+  return err
+refused:
+  return err
+end
