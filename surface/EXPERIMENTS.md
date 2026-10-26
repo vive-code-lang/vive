@@ -22,6 +22,8 @@ The candidate contribution is the combination and its demonstrated economics: le
 
 ## Experiment A: edit a typed decision
 
+A bounded [body-edit prototype](EDITING.md) now validates whole modules and source revisions before atomic publication. It does not yet bind compiler/dependency context or present typed holes/resource duties. The complete before/after native path is independently checked; the whole-agent hypothesis remains open.
+
 Make a function body or expression hole a compiler-supported work item. Its response contains the expected result, usable values, access/custody facts, admitted effects, outstanding terminal duties and a small relevant operation set. The agent proposes a change against that exact context; the compiler validates the transaction before applying it.
 
 Illustrative exchange, **not S0 syntax or an implemented tool schema**:

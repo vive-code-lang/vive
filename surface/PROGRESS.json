@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "shared-scalar-calls-verified",
+  "phase": "checked-body-edits-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -271,28 +271,29 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "verified-checkpoint",
-    "base_commit": "d82423b0e4ca01781cc841cbef3bd00a36876470",
     "owner": "Shahzad/Codex",
+    "base_commit": "d2f372a",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/",
-      "Surface and paired spec documentation"
+      "surface/tools/edit.py",
+      "surface/tests/test_edits.py",
+      "surface/tests/edit_integration.py",
+      "Surface experiment documentation"
     ],
-    "step": "Compare optional shared private Core procedures with current inline export lowering",
+    "step": "Checked function-body edits verified; publish code/tests together, then separate measured evidence",
+    "verified_this_checkpoint": [
+      "22 source/editor unit groups",
+      "64 before/after edit strategy cases, Core reference and native O0/O2",
+      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+    ],
+    "remaining": [
+      "Publish focused editor implementation/tests/documentation",
+      "Publish separate format replay and retained evidence",
+      "Coordinate first bounded resource lowering with Core design owner"
+    ],
     "resume_commands": [
       "git status --short",
       "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ],
-    "verified_this_checkpoint": [
-      "391 standalone cases at reference/-O0/-O2",
-      "393 callable cases in both modes with Clang and GCC",
-      "47 sharing-probe inputs plus seven capacity inputs per compiler"
-    ],
-    "remaining": [
-      "Publish verified sharing checkpoint",
-      "Continue revision-checked edit experiment"
-    ],
-    "continue_after_checkpoint": true
+    ]
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -313,7 +314,7 @@
     }
   ],
   "verification": {
-    "source_oracle_groups": 11,
+    "source_oracle_groups": 22,
     "independent_inputs": 391,
     "execution_profiles": [
       "Core reference",
@@ -362,35 +363,41 @@
         "Clang 18 -O2",
         "GCC 14 -O0"
       ]
+    },
+    "post_merge_callable_replay": {
+      "source_base": "9596947",
+      "cases_per_mode": 393,
+      "profiles": [
+        "shared Clang -O2",
+        "inline GCC -O2"
+      ],
+      "core": "merged b4f0c5c source",
+      "status": "passed"
     }
   },
   "surface_export_report": "docs/spec/results/surface-exports.json",
   "previous_checkpoint": {
     "status": "verified-checkpoint",
-    "base_commit": "58450412c838a3e33d4b22b0227e13429923bbc1",
+    "base_commit": "d82423b0e4ca01781cc841cbef3bd00a36876470",
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
       "surface/tests/",
-      "surface/authoring/",
-      "surface/spec/",
-      "paired specification metadata"
+      "Surface and paired spec documentation"
     ],
-    "step": "Private inference, selective API, standalone/callable gates and source probe verified; publish this checkpoint then continue the shared-procedure experiment",
+    "step": "Compare optional shared private Core procedures with current inline export lowering",
     "resume_commands": [
       "git status --short",
       "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
     ],
-    "remaining": [
-      "Publish verified inference/authoring checkpoint",
-      "Compare shared private procedures against current inline lowering using identical independent inputs",
-      "Continue broader resource/value cases and agent study preparation"
-    ],
     "verified_this_checkpoint": [
-      "11 source/oracle test groups",
-      "367 standalone cases at reference/-O0/-O2",
-      "369 callable cases at reference and native Rust with Clang and GCC",
-      "227 source-pilot cases through both references and four native paths"
+      "391 standalone cases at reference/-O0/-O2",
+      "393 callable cases in both modes with Clang and GCC",
+      "47 sharing-probe inputs plus seven capacity inputs per compiler"
+    ],
+    "remaining": [
+      "Publish verified sharing checkpoint",
+      "Continue revision-checked edit experiment"
     ],
     "continue_after_checkpoint": true
   },
@@ -419,5 +426,14 @@
     "shared": "opt-in",
     "complete_executable_size_win": false,
     "capacity_control": "32 calls pass shared; inline reaches slot budget"
+  },
+  "checked_edits": {
+    "entry": "surface/tools/edit.py",
+    "status": "experimental-source-revision-only",
+    "unit_groups": 11,
+    "native_strategy_cases": 64,
+    "core_admission": "separate runner; not performed by editor",
+    "source_revision": "Git blob bytes; compiler/dependency context not bound",
+    "concurrency": "advisory lock among this checkout\u2019s editor instances"
   }
 }
