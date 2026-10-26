@@ -17,6 +17,8 @@ The existing unfiltered transcode suite also ran on the same four binaries. Its 
 
 ## Replay
 
+The ordinary release and an independently authored C row were also measured in the same checked client. The paired command and isolated-row timings have different boundaries. [Native C control, source size and timings](bench.md)
+
 The application and both public CLI checkers came from Git archive `abffd1d6fa7d217657169c0d8a30acccc1e43e0b`. The Core compiler and paired built-in FFmpeg libraries came from `3859745a7f5d4e7df23629f502516a61c447a75a`. The FFmpeg source pin was `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`.
 
 ```sh

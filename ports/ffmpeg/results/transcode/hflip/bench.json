@@ -1,0 +1,760 @@
+{
+  "host": {
+    "platform": "macOS-26.7.1-arm64-arm-64bit",
+    "cpu": "Apple M5 Max",
+    "machine": "arm64",
+    "python": "3.12.13"
+  },
+  "sources": {
+    "vive_public_app": "abffd1d6fa7d217657169c0d8a30acccc1e43e0b",
+    "independent_c_row": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6",
+    "ffmpeg_library_release": "3859745a7f5d4e7df23629f502516a61c447a75a",
+    "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  },
+  "stock_banner": [
+    "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=cc --enable-version3 --enable-zlib",
+    "libavutil      60. 26.101 / 60. 26.101",
+    "libavcodec     62. 28.101 / 62. 28.101",
+    "libavformat    62. 12.101 / 62. 12.101",
+    "libavdevice    62.  3.101 / 62.  3.101",
+    "libavfilter    11. 14.101 / 11. 14.101",
+    "libswscale      9.  5.101 /  9.  5.101",
+    "libswresample   6.  3.101 /  6.  3.101",
+    "",
+    "Exiting with exit code 0"
+  ],
+  "hybrid_library_build": ".research-cache/ffmpeg/vive-media-windows-builtin/vive",
+  "hybrid_banner": [
+    "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+    "built with Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "configuration: --disable-autodetect --disable-doc --disable-debug --disable-ffplay --cc=cc --enable-version3 --enable-zlib --enable-libvive-g711 --enable-libvive-qoi --enable-libvive-ima --enable-libvive-y4m --enable-libvive-flac --enable-libvive-volume --enable-libvive-pcm24 --enable-libvive-nal --enable-libvive-h264-idct --enable-libvive-png --enable-libvive-flac-encode --enable-libvive-qtrle --extra-cflags='-I$VIVE_ROOT/.research-cache/ffmpeg/vive-media-windows-builtin/link/include -I$VIVE_ROOT/.research-cache/ffmpeg/releases/3859745a7f5d4e7df23629f502516a61c447a75a/ports/ffmpeg/upstream' --extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/vive-media-windows-builtin/link",
+    "libavutil      60. 26.101 / 60. 26.101",
+    "libavcodec     62. 28.101 / 62. 28.101",
+    "libavformat    62. 12.101 / 62. 12.101",
+    "libavdevice    62.  3.101 / 62.  3.101",
+    "libavfilter    11. 14.101 / 11. 14.101",
+    "libswscale      9.  5.101 /  9.  5.101",
+    "libswresample   6.  3.101 /  6.  3.101"
+  ],
+  "binaries": {
+    "stock": {
+      "path": ".research-cache/ffmpeg/vive-media-windows-builtin/stock/ffmpeg",
+      "bytes": 21954936,
+      "symbols": [
+        "_avcodec_send_packet",
+        "_ff_mpeg4_decoder"
+      ],
+      "dynamic_libraries": [
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libz.1.dylib",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+        "/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia"
+      ]
+    },
+    "vive": {
+      "path": ".research-cache/ffmpeg/releases/abffd1d6fa7d217657169c0d8a30acccc1e43e0b/public/vive-ffmpeg",
+      "bytes": 17322008,
+      "symbols": [
+        "_avcodec_send_packet",
+        "_ff_mpeg4_decoder",
+        "_vive_qtrle_rgb24_pass",
+        "_vive_transcode",
+        "_vive_hflip_row"
+      ],
+      "dynamic_libraries": [
+        "/usr/lib/libz.1.dylib",
+        "/usr/lib/libSystem.B.dylib",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+        "/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia"
+      ]
+    },
+    "c": {
+      "path": "$CONTROL_BUILD/public/vive-ffmpeg",
+      "bytes": 17321976,
+      "symbols": [
+        "_avcodec_send_packet",
+        "_ff_mpeg4_decoder",
+        "_vive_qtrle_rgb24_pass",
+        "_vive_transcode",
+        "_vive_hflip_row"
+      ],
+      "dynamic_libraries": [
+        "/usr/lib/libz.1.dylib",
+        "/usr/lib/libSystem.B.dylib",
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo",
+        "/System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia"
+      ]
+    }
+  },
+  "commands": {
+    "vive": [
+      "vive",
+      "-y",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-i",
+      "INPUT",
+      "-map",
+      "0:v:0",
+      "-vf",
+      "hflip",
+      "-pix_fmt",
+      "PIXFMT",
+      "-f",
+      "rawvideo",
+      "/dev/null"
+    ],
+    "c": [
+      "c",
+      "-y",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-i",
+      "INPUT",
+      "-map",
+      "0:v:0",
+      "-vf",
+      "hflip",
+      "-pix_fmt",
+      "PIXFMT",
+      "-f",
+      "rawvideo",
+      "/dev/null"
+    ],
+    "stock": [
+      "stock",
+      "-y",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-nostdin",
+      "-filter_threads",
+      "1",
+      "-i",
+      "INPUT",
+      "-map",
+      "0:v:0",
+      "-vf",
+      "hflip",
+      "-pix_fmt",
+      "PIXFMT",
+      "-fps_mode",
+      "passthrough",
+      "-c:v",
+      "rawvideo",
+      "-threads",
+      "1",
+      "-f",
+      "rawvideo",
+      "/dev/null"
+    ],
+    "plain": [
+      "plain",
+      "-y",
+      "-v",
+      "error",
+      "-threads",
+      "1",
+      "-i",
+      "INPUT",
+      "-map",
+      "0:v:0",
+      "-pix_fmt",
+      "PIXFMT",
+      "-f",
+      "rawvideo",
+      "/dev/null"
+    ]
+  },
+  "row_objects": {
+    "vive": {
+      "path": ".research-cache/ffmpeg/releases/abffd1d6fa7d217657169c0d8a30acccc1e43e0b/public/hflip_row.o",
+      "bytes": 1184
+    },
+    "c": {
+      "path": "$CONTROL_BUILD/public/hflip_row.o",
+      "bytes": 1032
+    }
+  },
+  "source_comparison": {
+    "tokenizer_version": "0.13.0",
+    "full_source_including_comments": {
+      "vive": {
+        "path": "ports/ffmpeg/hflip.vive",
+        "source_revision": "abffd1d6fa7d217657169c0d8a30acccc1e43e0b",
+        "bytes": 1202,
+        "lines": 47,
+        "tokens": {
+          "o200k_base": 348,
+          "cl100k_base": 350
+        }
+      },
+      "c": {
+        "path": "ports/ffmpeg/authoring/hflip/first.c",
+        "source_revision": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6",
+        "bytes": 1433,
+        "lines": 42,
+        "tokens": {
+          "o200k_base": 408,
+          "cl100k_base": 408
+        }
+      }
+    }
+  },
+  "validation": {
+    "qtrle-short": {
+      "frames": 1,
+      "stream": {
+        "codec_name": "qtrle",
+        "width": 32,
+        "height": 24,
+        "has_b_frames": 0,
+        "pix_fmt": "rgb24"
+      },
+      "encoded_bytes": 3109,
+      "packet_kinds": {
+        "key": 1
+      },
+      "decoded_bytes": 2304,
+      "planes": [
+        [
+          32,
+          24,
+          3
+        ]
+      ],
+      "compared_plain_and_flipped": [
+        "stock",
+        "vive",
+        "c"
+      ],
+      "qtrle_original_compared": true
+    },
+    "qtrle-delta": {
+      "frames": 96,
+      "stream": {
+        "codec_name": "qtrle",
+        "width": 384,
+        "height": 216,
+        "has_b_frames": 0,
+        "pix_fmt": "rgb24"
+      },
+      "encoded_bytes": 1996737,
+      "packet_kinds": {
+        "key": 8,
+        "partial-line delta": 61,
+        "retained": 27
+      },
+      "decoded_bytes": 23887872,
+      "planes": [
+        [
+          384,
+          216,
+          3
+        ]
+      ],
+      "compared_plain_and_flipped": [
+        "stock",
+        "vive",
+        "c"
+      ],
+      "qtrle_original_compared": true
+    },
+    "mpeg4-reordered": {
+      "frames": 72,
+      "stream": {
+        "codec_name": "mpeg4",
+        "width": 320,
+        "height": 192,
+        "has_b_frames": 1,
+        "pix_fmt": "yuv420p"
+      },
+      "encoded_bytes": 452676,
+      "picture_types": {
+        "I": 4,
+        "B": 47,
+        "P": 21
+      },
+      "pts_different_from_dts": 25,
+      "frames_after_last_packet": 2,
+      "decoded_bytes": 6635520,
+      "planes": [
+        [
+          320,
+          192,
+          1
+        ],
+        [
+          160,
+          96,
+          1
+        ],
+        [
+          160,
+          96,
+          1
+        ]
+      ],
+      "compared_plain_and_flipped": [
+        "stock",
+        "vive",
+        "c"
+      ],
+      "qtrle_original_compared": false
+    },
+    "qtrle-odd": {
+      "frames": 96,
+      "stream": {
+        "codec_name": "qtrle",
+        "width": 383,
+        "height": 215,
+        "has_b_frames": 0,
+        "pix_fmt": "rgb24"
+      },
+      "encoded_bytes": 1982339,
+      "packet_kinds": {
+        "key": 8,
+        "partial-line delta": 61,
+        "retained": 27
+      },
+      "decoded_bytes": 23715360,
+      "planes": [
+        [
+          383,
+          215,
+          3
+        ]
+      ],
+      "compared_plain_and_flipped": [
+        "stock",
+        "vive",
+        "c"
+      ],
+      "qtrle_original_compared": true
+    },
+    "mpeg4-odd": {
+      "frames": 72,
+      "stream": {
+        "codec_name": "mpeg4",
+        "width": 319,
+        "height": 191,
+        "has_b_frames": 1,
+        "pix_fmt": "yuv420p"
+      },
+      "encoded_bytes": 454279,
+      "picture_types": {
+        "I": 4,
+        "B": 47,
+        "P": 21
+      },
+      "pts_different_from_dts": 25,
+      "frames_after_last_packet": 2,
+      "decoded_bytes": 6598728,
+      "planes": [
+        [
+          319,
+          191,
+          1
+        ],
+        [
+          160,
+          96,
+          1
+        ],
+        [
+          160,
+          96,
+          1
+        ]
+      ],
+      "compared_plain_and_flipped": [
+        "stock",
+        "vive",
+        "c"
+      ],
+      "qtrle_original_compared": false
+    }
+  },
+  "seed": 20261027,
+  "process_started_utc": "2026-10-26T12:21:28.495039+00:00",
+  "process_ended_utc": "2026-10-26T12:21:35.465795+00:00",
+  "row_started_utc": "2026-10-26T12:21:35.465825+00:00",
+  "row_ended_utc": "2026-10-26T12:21:36.425049+00:00",
+  "process_wall_ns": {
+    "qtrle-delta": {
+      "per_arm": {
+        "vive": {
+          "median": 14160687.5,
+          "q25": 13362259.75,
+          "q75": 15803250.0
+        },
+        "c": {
+          "median": 13524645.5,
+          "q25": 12773468.5,
+          "q75": 14789166.5
+        },
+        "stock": {
+          "median": 13341562.5,
+          "q25": 12329864.5,
+          "q75": 14216958.75
+        },
+        "plain": {
+          "median": 11197125.0,
+          "q25": 10552708.0,
+          "q75": 11694812.75
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.0548969232171062,
+          "q25": 1.0159841119005144,
+          "q75": 1.1462146988520103
+        },
+        "vive/stock": {
+          "median": 1.0728451866956874,
+          "q25": 1.0308425983810259,
+          "q75": 1.132064367079538
+        },
+        "c/stock": {
+          "median": 1.0278173917412798,
+          "q25": 0.960607687755288,
+          "q75": 1.053416472551496
+        },
+        "vive/plain": {
+          "median": 1.3145447664027166,
+          "q25": 1.253743558572272,
+          "q75": 1.4040635035962268
+        }
+      }
+    },
+    "mpeg4-odd": {
+      "per_arm": {
+        "vive": {
+          "median": 14965687.5,
+          "q25": 13801687.75,
+          "q75": 15842354.25
+        },
+        "c": {
+          "median": 14863375.0,
+          "q25": 14229125.5,
+          "q75": 15507614.5
+        },
+        "stock": {
+          "median": 15026667.0,
+          "q25": 13856708.25,
+          "q75": 16703052.0
+        },
+        "plain": {
+          "median": 14636750.5,
+          "q25": 14028104.25,
+          "q75": 15611562.5
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 0.9885866428787209,
+          "q25": 0.9549495998804898,
+          "q75": 1.0500638723071356
+        },
+        "vive/stock": {
+          "median": 0.9828481872786143,
+          "q25": 0.9169251945863122,
+          "q75": 1.0330367031076406
+        },
+        "c/stock": {
+          "median": 0.9927578675689311,
+          "q25": 0.9336643362117776,
+          "q75": 1.030852269767851
+        },
+        "vive/plain": {
+          "median": 1.0022403899576084,
+          "q25": 0.9494322456362625,
+          "q75": 1.0520094356018423
+        }
+      }
+    },
+    "qtrle-short": {
+      "per_arm": {
+        "vive": {
+          "median": 10424979.5,
+          "q25": 9059322.5,
+          "q75": 11351416.75
+        },
+        "c": {
+          "median": 10503791.5,
+          "q25": 8374791.75,
+          "q75": 12414292.25
+        },
+        "stock": {
+          "median": 11075562.5,
+          "q25": 9160989.5,
+          "q75": 12009572.75
+        },
+        "plain": {
+          "median": 10358770.5,
+          "q25": 8121135.75,
+          "q75": 11425479.5
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.0004285976193938,
+          "q25": 0.9504393646622572,
+          "q75": 1.0254676068882937
+        },
+        "vive/stock": {
+          "median": 0.9465960743526269,
+          "q25": 0.9050834918673152,
+          "q75": 0.9720018814031384
+        },
+        "c/stock": {
+          "median": 0.9734433992847475,
+          "q25": 0.9311998771167482,
+          "q75": 0.9985086286696481
+        },
+        "vive/plain": {
+          "median": 1.0136419255220583,
+          "q25": 0.9684574630593275,
+          "q75": 1.0749655071970206
+        }
+      }
+    },
+    "qtrle-odd": {
+      "per_arm": {
+        "vive": {
+          "median": 14071208.0,
+          "q25": 13473635.75,
+          "q75": 17031260.0
+        },
+        "c": {
+          "median": 13816562.5,
+          "q25": 12770198.0,
+          "q75": 15174406.0
+        },
+        "stock": {
+          "median": 13410833.0,
+          "q25": 12703332.75,
+          "q75": 14209739.0
+        },
+        "plain": {
+          "median": 11533770.5,
+          "q25": 11015312.25,
+          "q75": 12677343.25
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.059616460944721,
+          "q25": 0.9842157014138467,
+          "q75": 1.1780463285041904
+        },
+        "vive/stock": {
+          "median": 1.0657295867442813,
+          "q25": 1.017333406275077,
+          "q75": 1.1222715108094632
+        },
+        "c/stock": {
+          "median": 1.0095715366738094,
+          "q25": 0.9457882722841557,
+          "q75": 1.083476855043868
+        },
+        "vive/plain": {
+          "median": 1.2813401187142959,
+          "q25": 1.2014923717658126,
+          "q75": 1.3423580281647998
+        }
+      }
+    },
+    "mpeg4-reordered": {
+      "per_arm": {
+        "vive": {
+          "median": 14106917.0,
+          "q25": 12656802.25,
+          "q75": 17224438.0
+        },
+        "c": {
+          "median": 14620687.5,
+          "q25": 14004677.5,
+          "q75": 16982656.0
+        },
+        "stock": {
+          "median": 15207542.0,
+          "q25": 14585083.25,
+          "q75": 17034636.0
+        },
+        "plain": {
+          "median": 14980291.5,
+          "q25": 14026437.25,
+          "q75": 18625656.25
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 0.9658371810358133,
+          "q25": 0.8764464290272607,
+          "q75": 1.0624119725449654
+        },
+        "vive/stock": {
+          "median": 0.96424629718281,
+          "q25": 0.8412289920697578,
+          "q75": 1.032827132311014
+        },
+        "c/stock": {
+          "median": 0.9827542820026738,
+          "q25": 0.9356514093020527,
+          "q75": 1.0365703764823595
+        },
+        "vive/plain": {
+          "median": 0.9752569695806975,
+          "q25": 0.8664652973285583,
+          "q75": 1.065835162606961
+        }
+      }
+    }
+  },
+  "direct_ns_per_row": {
+    "319x1": {
+      "per_arm": {
+        "vive": {
+          "median": 23.95801642835412,
+          "q25": 23.748859142074842,
+          "q75": 24.13865226650441
+        },
+        "c": {
+          "median": 8.328262853665956,
+          "q25": 8.17614846364466,
+          "q75": 8.689534529966535
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 2.8949854651162794,
+          "q25": 2.7481461917196564,
+          "q75": 2.9200581395348837
+        }
+      }
+    },
+    "160x1": {
+      "per_arm": {
+        "vive": {
+          "median": 12.70313572899977,
+          "q25": 12.641145952544441,
+          "q75": 12.865262836652171
+        },
+        "c": {
+          "median": 4.978255893797208,
+          "q25": 4.715991454947738,
+          "q75": 5.078393224994278
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 2.5615813816900372,
+          "q25": 2.436713271943905,
+          "q75": 2.707883071261291
+        }
+      }
+    },
+    "384x3": {
+      "per_arm": {
+        "vive": {
+          "median": 142.15080346106305,
+          "q25": 138.99189671748388,
+          "q75": 143.35256146133773
+        },
+        "c": {
+          "median": 107.47150116742206,
+          "q25": 107.09380579590716,
+          "q75": 108.53591539623679
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.321034916467549,
+          "q25": 1.2453467432158938,
+          "q75": 1.3283301117947657
+        }
+      }
+    },
+    "32x3": {
+      "per_arm": {
+        "vive": {
+          "median": 14.001899726485163,
+          "q25": 13.567022579279246,
+          "q75": 14.333779654615991
+        },
+        "c": {
+          "median": 10.265389501150135,
+          "q25": 10.113754706400705,
+          "q75": 10.354081550909235
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.371958088968219,
+          "q25": 1.3286674132138858,
+          "q75": 1.3901167903084768
+        }
+      }
+    },
+    "383x3": {
+      "per_arm": {
+        "vive": {
+          "median": 140.95890410958904,
+          "q25": 133.18493150684932,
+          "q75": 143.18493150684932
+        },
+        "c": {
+          "median": 107.87671232876713,
+          "q25": 106.88356164383562,
+          "q75": 109.76027397260273
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 1.2480101394169836,
+          "q25": 1.2367868607518955,
+          "q75": 1.3011173386804533
+        }
+      }
+    },
+    "320x1": {
+      "per_arm": {
+        "vive": {
+          "median": 22.14465552758068,
+          "q25": 22.10650797283894,
+          "q75": 22.201876859693293
+        },
+        "c": {
+          "median": 6.427862973983368,
+          "q25": 6.3229571984435795,
+          "q75": 6.5327687495231554
+        }
+      },
+      "paired_ratios": {
+        "vive/c": {
+          "median": 3.4451253874330794,
+          "q25": 3.396256977671451,
+          "q75": 3.512724550898204
+        }
+      }
+    }
+  },
+  "design": {
+    "process": "24 blocks per workload, each possible four-arm order once, warmed per arm/workload",
+    "kernel": "12 blocks per shape, six AB/six BA, preallocated rows; 8 MiB written per observation",
+    "quartiles": "inclusive quantiles; each paired ratio formed within workload and block"
+  },
+  "process_raw": "bench-process.tsv",
+  "row_raw": "bench-row.tsv"
+}
