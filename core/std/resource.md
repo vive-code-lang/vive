@@ -24,6 +24,8 @@ A defining module may wrap a host handle in an ordinary `resource`. The [cursor 
 
 A foreign declaration uses `private foreign trusted nounwind proc NAME c SYMBOL` and the usual `in`, `ok` and `err` signatures. It has no body or type parameters. Live word inputs pass by value. The adapter receives a pointer for each initially vacant word and initializes the outputs promised on the selected exit. The compiler copies only those outputs back. The host is responsible for ABI correctness, ownership effects and the promise that control returns without foreign unwinding. Reference execution and compile-time tabulation reject reachable foreign leaves.
 
+The checker and the native wrapper use the same rule to select live outputs on each exit. Lean proves that the wrapper’s writes use the original parameter positions, in declaration order, with each selected position written exactly once. [Output selection proof](../Vive/Values/Foreign.lean)
+
 Native export requires the embedding host to choose the declaring file explicitly. From `core/`, use:
 
 ```sh

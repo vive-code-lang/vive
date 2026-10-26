@@ -492,13 +492,12 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
       requireState d s actual formal.live
       if !formal.ty.isBorrowed then
         available actual
-        yes := mark yes actual (callee.yes.contains formal.name)
-        no := mark no actual (callee.no.contains formal.name)
+        yes := mark yes actual (callee.liveOnExit true formal)
+        no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
 
 private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
-  let out := if ok then d.yes else d.no
-  for (arg, i) in d.args.zipIdx do requireState d s i (out.contains arg.name)
+  for (arg, i) in d.args.zipIdx do requireState d s i (d.liveOnExit ok arg)
   for (localSlot, i) in d.locals.zipIdx d.args.length do
     unless localSlot.ty == .word do requireState d s i false
 

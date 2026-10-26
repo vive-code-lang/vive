@@ -273,7 +273,7 @@ private def foreignLocalPrefix (symbol : String) : String := Id.run do
 
 private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.run do
   let args := e.proc.decl.args.zipIdx
-  let outputs := args.filter fun (s, _) => !s.live
+  let outputs := vacantParams args
   let stem := foreignLocalPrefix symbol
   let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
@@ -283,13 +283,13 @@ private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.r
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
   let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
   let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
-  let copies := fun (names : List String) => outputs.filterMap fun (s, i) =>
-    if names.contains s.name then some ("    *" ++ arg i ++ " = " ++ out i ++ ";") else none
+  let copies := fun ok => (Foreign.exitWrites e.proc.decl outputs ok).map fun (_, i) =>
+    "    *" ++ arg i ++ " = " ++ out i ++ ";"
   return signature ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");",
-      "  if (" ++ status ++ ") {"] ++ copies e.proc.decl.yes ++ ["  } else {"] ++
-     copies e.proc.decl.no ++ ["  }", "  return " ++ status ++ ";", "}"])
+      "  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+     copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 private def usesGeneratedSymbol (proc : CheckedProc) (base symbol : String) : Bool := Id.run do
   if symbol == base then return true
