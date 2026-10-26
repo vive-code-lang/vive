@@ -7,12 +7,15 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
 EXPORTS = {
+    HERE / "avc.vive": ("probe_avc_info", "probe_avc_packet", "probe_avc_clock"),
+    HERE / "flac.vive": ("probe_flac_info", "probe_flac_samples"),
     HERE / "matroska.vive": ("probe_mkv_metadata", "probe_mkv_child", "probe_mkv_text", "probe_mkv_target", "probe_mkv_track_info", "probe_m4v_profile", "probe_m4v_vol"),
     HERE / "probe.vive": ("probe_format", "probe_wave_stream", "probe_wave_packet", "probe_mkv_clock", "probe_video_rate", "probe_audio_fill", "probe_rescale"),
     HERE.parent / "avutil/time/time.vive": ("av_rescale_rnd",),
     HERE / "wave.vive": ("probe_wave_meta", "probe_wave_tag", "probe_wave_duration"),
     HERE.parent / "wav_container.vive": ("wav_ffmpeg_info", "wav_ffmpeg_pipe_info"),
-    HERE.parent / "matroska/packet.vive": ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_picture"),
+    HERE.parent / "matroska/stream.vive": ("mkv_track_delay", "mkv_laced_frames"),
+    HERE.parent / "matroska/packet.vive": ("mkv_open", "mkv_open_prefix", "mkv_select", "mkv_track", "mkv_packet", "mkv_m4v_picture"),
 }
 
 

@@ -1,0 +1,519 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 sequence/VUI syntax follows FFmpeg libavcodec/h264_ps.c and the
+# AVCDecoderConfigurationRecord used by the checked Matroska track reader.
+import ../h264_entropy/bits.vive
+import ../h264_nal.vive
+import ../matroska/codecs.vive
+
+private proc avc_flag in src:bytes pos:word limit:word out:word ok = err =
+  locals one:word bit:word
+  set one 1
+  call h264_field src pos limit one bit ?
+  set out bit
+  return ok
+end
+
+private proc avc_ue in src:bytes pos:word limit:word out:word ok = err =
+  locals v:word
+  call h264_code_num src pos limit v ?
+  set out v
+  return ok
+end
+
+# A signed Exp-Golomb value advances the same cursor as an unsigned field.
+private proc avc_skip_codes in src:bytes pos:word limit:word count:word ok = err =
+  locals v:word
+  set v 0
+next:
+  eq count 0 -> done read
+read:
+  call avc_ue src pos limit v ?
+  sub count count 1
+  jump next
+done:
+  return ok
+end
+
+private proc avc_scaling in src:bytes pos:word limit:word lists:word ok = err =
+  locals i:word flag:word count:word last:word next:word raw:word sign:word
+  set i 0
+  set flag 0
+  set raw 0
+list:
+  eq i lists -> done present
+present:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> advance entries
+entries:
+  select.lt count i 6 16 64
+  set last 8
+  set next 8
+entry:
+  eq count 0 -> advance delta
+new_delta:
+  call avc_ue src pos limit raw ?
+  le raw 256 ?
+  eq raw 255 -> delta_out_of_range delta_sign
+delta_out_of_range:
+  return err
+delta_sign:
+  and sign raw 1
+  shr raw raw 1
+  eq sign 0 -> negative positive
+negative:
+  sub next last raw
+  jump mask
+positive:
+  add next last raw
+  add next next 1
+mask:
+  and next next 255
+  eq next 0 -> step use
+use:
+  set last next
+step:
+  sub count count 1
+  jump entry
+delta:
+  eq next 0 -> step new_delta
+advance:
+  add i i 1
+  jump list
+done:
+  return ok
+end
+
+# Prefix shared by all high profiles supported by the admitted AVC record.
+private proc avc_depth in src:bytes pos:word limit:word profile:word chroma:word depth:word ok = err =
+  locals high:word flag:word other:word lists:word
+  set chroma 1
+  set depth 8
+  eq profile 100 -> extended high10
+high10:
+  eq profile 110 -> extended high422
+high422:
+  eq profile 122 -> extended high444
+high444:
+  eq profile 244 -> extended scalable
+scalable:
+  eq profile 44 -> extended scalable_base
+scalable_base:
+  eq profile 83 -> extended scalable_high
+scalable_high:
+  eq profile 86 -> extended mvc
+mvc:
+  eq profile 118 -> extended stereo
+stereo:
+  eq profile 128 -> extended done
+extended:
+  call avc_ue src pos limit chroma ?
+  le chroma 3 ?
+  eq chroma 3 -> separate bitdepth
+separate:
+  set flag 0
+  call avc_flag src pos limit flag ?
+  eq flag 0 ?
+bitdepth:
+  set high 0
+  set other 0
+  call avc_ue src pos limit high ?
+  call avc_ue src pos limit other ?
+  le high 6 ?
+  eq high other ?
+  add depth high 8
+  add pos pos 1
+  set flag 0
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> done matrix
+matrix:
+  select.eq lists chroma 3 12 8
+  call avc_scaling src pos limit lists ?
+done:
+  return ok
+end
+
+private proc avc_hrd in src:bytes pos:word limit:word ok = err =
+  locals count:word two:word
+  set count 0
+  call avc_ue src pos limit count ?
+  lt count 32 ?
+  add count count 1
+  add pos pos 8
+next:
+  eq count 0 -> done entry
+entry:
+  set two 2
+  call avc_skip_codes src pos limit two ?
+  add pos pos 1
+  sub count count 1
+  jump next
+done:
+  add pos pos 20
+  le pos limit ?
+  return ok
+end
+
+# VUI bitstream restrictions state exactly how many reordered pictures a
+# parser buffers. A baseline sequence admits no B slices even without VUI.
+private proc avc_vui in src:bytes pos:word limit:word profile:word reorder:word ok = err =
+  locals flag:word data:word n:word hrd:word second:word count:word dpb:word
+  set flag 0
+  set data 0
+  set reorder 0
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> no_restriction aspect
+aspect:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> overscan aspect_value
+aspect_value:
+  set n 8
+  call h264_field src pos limit n count ?
+  eq count 255 -> extended overscan
+extended:
+  add pos pos 32
+overscan:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> video overscan_data
+overscan_data:
+  add pos pos 1
+video:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> chroma video_data
+video_data:
+  add pos pos 4
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> chroma color
+color:
+  add pos pos 24
+chroma:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> timing chroma_fields
+chroma_fields:
+  set n 2
+  call avc_skip_codes src pos limit n ?
+timing:
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> nal_hrd timing_data
+timing_data:
+  add pos pos 65
+nal_hrd:
+  set hrd 0
+  call avc_flag src pos limit hrd ?
+  eq hrd 0 -> vcl_hrd read_nal_hrd
+read_nal_hrd:
+  call avc_hrd src pos limit ?
+vcl_hrd:
+  set second 0
+  call avc_flag src pos limit second ?
+  eq second 0 -> low_delay read_vcl_hrd
+read_vcl_hrd:
+  call avc_hrd src pos limit ?
+low_delay:
+  add hrd hrd second
+  eq hrd 0 -> picture low_delay_flag
+low_delay_flag:
+  add pos pos 1
+picture:
+  add pos pos 1
+  call avc_flag src pos limit flag ?
+  eq flag 0 -> no_restriction restriction
+restriction:
+  add pos pos 1
+  set n 4
+  call avc_skip_codes src pos limit n ?
+  call avc_ue src pos limit reorder ?
+  set dpb 0
+  call avc_ue src pos limit dpb ?
+  le reorder dpb ?
+  le dpb 16 ?
+  return ok
+no_restriction:
+  eq profile 66 ?
+  return ok
+end
+
+private proc avc_sequence in src:bytes profile:word chroma:word depth:word reorder:word width:word height:word ok = err =
+  locals pos:word limit:word n:word trim:word min:word ignored:word mode:word count:word frame:word
+  locals left:word right:word top:word bottom:word x:word y:word room:word
+  set min 1
+  set trim 1
+  call h264_nal_bits src min trim limit ?
+  set pos 32
+  call h264_bit_window src pos limit ?
+  set ignored 0
+  call avc_ue src pos limit ignored ?
+  le ignored 31 ?
+  call avc_depth src pos limit profile chroma depth ?
+  call avc_ue src pos limit ignored ?
+  le ignored 12 ?
+  set mode 0
+  call avc_ue src pos limit mode ?
+  eq mode 0 -> poc0 other_poc
+poc0:
+  call avc_ue src pos limit ignored ?
+  le ignored 12 ?
+  jump refs
+other_poc:
+  le mode 2 ?
+  eq mode 2 -> refs poc1
+poc1:
+  add pos pos 1
+  set n 2
+  call avc_skip_codes src pos limit n ?
+  set count 0
+  call avc_ue src pos limit count ?
+  le count 255 ?
+  call avc_skip_codes src pos limit count ?
+refs:
+  call avc_ue src pos limit ignored ?
+  add pos pos 1
+  call avc_ue src pos limit width ?
+  call avc_ue src pos limit height ?
+  lt width 0x07ffffff ?
+  lt height 0x03ffffff ?
+  add width width 1
+  mul width width 16
+  add height height 1
+  mul height height 16
+  set frame 0
+  call avc_flag src pos limit frame ?
+  eq frame 0 -> adaptive direct
+adaptive:
+  add pos pos 1
+  mul height height 2
+direct:
+  add pos pos 1
+  call avc_flag src pos limit ignored ?
+  eq ignored 0 -> vui crop
+crop:
+  set left 0
+  set right 0
+  set top 0
+  set bottom 0
+  call avc_ue src pos limit left ?
+  call avc_ue src pos limit right ?
+  call avc_ue src pos limit top ?
+  call avc_ue src pos limit bottom ?
+  eq chroma 1 -> subsampled check_422
+check_422:
+  eq chroma 2 -> horizontal full
+subsampled:
+  set x 2
+  set y 2
+  jump frame_unit
+horizontal:
+  set x 2
+  set y 1
+  jump frame_unit
+full:
+  set x 1
+  set y 1
+frame_unit:
+  eq frame 1 -> bounds double_unit
+double_unit:
+  mul y y 2
+bounds:
+  le left width ?
+  sub room width left
+  le right room ?
+  add left left right
+  mul left left x
+  lt left width ?
+  sub width width left
+  le top height ?
+  sub room height top
+  le bottom room ?
+  add top top bottom
+  mul top top y
+  lt top height ?
+  sub height height top
+vui:
+  call avc_vui src pos limit profile reorder ?
+  return ok
+end
+
+# Use the first and only SPS in the admitted track. Refuse multiple parameter
+# sets until slice-to-SPS association is part of the probe.
+proc probe_avc_info in src:bytes rbsp:mutbytes positions:mutbytes profile?:word constraint?:word level?:word length?:word depth?:word chroma?:word reorder?:word width?:word height?:word ok = profile constraint level length depth chroma reorder width height err =
+  locals n:word count:word size:word pos:word track:word used:word pf:word flags:word lv:word len:word ch:word bits:word delay:word byte:word w:word h:word
+  bytes.len n src
+  set pos 0
+  call mkv_avc_private src pos n ?
+  bytes.load count src 5 ?
+  and count count 31
+  eq count 1 ?
+  bytes.read size src 6 u16be ?
+  add pos size 8
+  bytes.load count src pos ?
+  eq count 1 ?
+  set pos 8
+  set track 0
+  call h264_nal_unpack src[pos,size] rbsp positions track used ?
+  bytes.load byte rbsp 0 ?
+  and byte byte 31
+  eq byte 7 ?
+  bytes.load pf rbsp 1 ?
+  bytes.load flags rbsp 2 ?
+  bytes.load lv rbsp 3 ?
+  bytes.load byte src 1 ?
+  eq pf byte ?
+  bytes.load byte src 2 ?
+  eq flags byte ?
+  bytes.load byte src 3 ?
+  eq lv byte ?
+  bytes.load len src 4 ?
+  and len len 3
+  add len len 1
+  set ch 0
+  set bits 0
+  set delay 0
+  set w 0
+  set h 0
+  call avc_sequence rbsp[0,used] pf ch bits delay w h ?
+  set profile pf
+  set constraint flags
+  set level lv
+  set length len
+  set chroma ch
+  set depth bits
+  set reorder delay
+  set width w
+  set height h
+  return ok
+end
+
+private proc avc_same in left:bytes right:bytes ok = err =
+  locals a:word b:word pos:word x:word y:word
+  bytes.len a left
+  bytes.len b right
+  eq a b ?
+  set pos 0
+next:
+  eq pos a -> done read
+read:
+  bytes.load x left pos ?
+  bytes.load y right pos ?
+  eq x y ?
+  add pos pos 1
+  jump next
+done:
+  return ok
+end
+
+# One coded picture per packet. Repeated SPS/PPS must match the checked
+# decoder configuration. NAL lengths are validated before reading the header.
+proc probe_avc_packet in src:bytes extra:bytes width:word physicalKey:word key?:word ok = key err =
+  locals n:word pos:word room:word size:word byte:word nal:word saw:word mark:word sps:word ppsAt:word pps:word ref:word count:word
+  bytes.len n src
+  bytes.read sps extra 6 u16be ?
+  add ppsAt sps 8
+  bytes.load count extra ppsAt ?
+  eq count 1 ?
+  add ppsAt ppsAt 1
+  bytes.read pps extra ppsAt u16be ?
+  add ppsAt ppsAt 2
+  set pos 0
+  set saw 0
+  set mark physicalKey
+scan:
+  eq pos n -> done length
+length:
+  eq width 1 -> byte_length wider
+byte_length:
+  bytes.load size src pos ?
+  jump nal_header
+wider:
+  eq width 2 -> short_length long_length
+short_length:
+  bytes.read size src pos u16be ?
+  jump nal_header
+long_length:
+  eq width 4 ?
+  bytes.read size src pos u32be ?
+nal_header:
+  add pos pos width
+  sub room n pos
+  le 1 size ?
+  le size room ?
+  bytes.load byte src pos ?
+  lt byte 128 ?
+  and nal byte 31
+  eq nal 5 -> idr is_vcl
+idr:
+  set mark 1
+  jump slice
+is_vcl:
+  eq nal 1 -> slice test_sps
+slice:
+  set saw 1
+  jump advance
+test_sps:
+  eq nal 7 -> same_sps test_pps
+same_sps:
+  set ref 8
+  call avc_same src[pos,size] extra[ref,sps] ?
+  jump advance
+test_pps:
+  eq nal 8 -> same_pps other
+same_pps:
+  call avc_same src[pos,size] extra[ppsAt,pps] ?
+  jump advance
+other:
+  # SEI, access-unit delimiters and filler do not themselves carry slices.
+  eq nal 6 -> advance delimiter
+delimiter:
+  le 9 nal ?
+  le nal 12 ?
+advance:
+  add pos pos size
+  jump scan
+done:
+  eq saw 1 ?
+  set key mark
+  return ok
+end
+
+# Matroska AVC supplies presentation timestamps. The demuxer determines DTS
+# from the earliest PTS in its decoder-delay window. Missing slots sort first.
+proc probe_avc_clock in queue:mutbytes initial:word delay:word stamp:word dts?:word ok = dts err =
+  locals n:word need:word pos:word next:word a:word b:word sa:word sb:word
+  le delay 16 ?
+  add need delay 1
+  mul need need 8
+  bytes.len n queue
+  le need n ?
+  set pos 0
+  eq initial 0 -> insert fill
+fill:
+  eq pos need -> insert init_slot
+init_slot:
+  bytes.write queue pos u64le 0x8000000000000000 ?
+  add pos pos 8
+  jump fill
+insert:
+  eq stamp 0x8000000000000000 -> no_time store
+store:
+  set pos 0
+  bytes.write queue pos u64le stamp ?
+step:
+  add next pos 8
+  eq next need -> output compare
+compare:
+  bytes.read a queue pos u64le ?
+  bytes.read b queue next u64le ?
+  xor sa a 0x8000000000000000
+  xor sb b 0x8000000000000000
+  le sa sb -> output swap
+swap:
+  bytes.write queue pos u64le b ?
+  bytes.write queue next u64le a ?
+  set pos next
+  jump step
+output:
+  bytes.read a queue 0 u64le ?
+  set dts a
+  return ok
+no_time:
+  set dts stamp
+  return ok
+end

@@ -9,7 +9,7 @@
 #define NO_TS INT64_MIN
 
 enum Container { WAVE = 1, MATROSKA = 2 };
-enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4 };
+enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC };
 enum Section { PACKET, STREAM, FORMAT, N_SECTIONS };
 enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER };
 enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
@@ -29,13 +29,15 @@ struct Stream {
     enum Codec codec;
     uint64_t track, tag, first, second, mask, bits, default_ns, private_at, private_size;
     uint64_t time_num, time_den, packet_count, uid, flags, profile, level, anchors, sar_num, sar_den, fps_num, fps_den;
+    uint64_t reorder, raw_bits, constraints, nal_width, chroma, max_block;
+    uint8_t dts_window[17 * 8];
     struct Tags tags;
     int64_t start, duration;
-    bool reordered;
+    bool video, window_started;
 };
 struct Packet {
     size_t stream;
-    uint64_t pos, at, size, picture;
+    uint64_t pos, at, size, picture, samples;
     int64_t pts, dts, duration;
     bool key;
 };
