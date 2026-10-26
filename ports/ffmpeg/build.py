@@ -20,6 +20,7 @@ def main():
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
     parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decoding, encoding and Matroska copy")
+    parser.add_argument("--parallel-recode", action="store_true", help="run the checked MPEG-4 decoder and encoder on separate workers")
     parser.add_argument("--sanitize", action="store_true", help="instrument the checked program and host with ASan/UBSan")
     parser.add_argument("--transcode-test-hooks", action="store_true", help="enable native decoder lifetime and refusal probes")
     parser.add_argument("--remux-test-hooks", action="store_true", help="enable native muxer lifetime and refusal probes")
@@ -28,6 +29,8 @@ def main():
     args = parser.parse_args()
     if args.ffmpeg_build and args.audio_only:
         parser.error("the FFmpeg-linked video command requires video support")
+    if args.parallel_recode and not args.ffmpeg_build:
+        parser.error("--parallel-recode requires --ffmpeg-build")
     if (args.transcode_test_hooks or args.remux_test_hooks or args.encode_test_hooks or args.recode_test_hooks) and not args.ffmpeg_build:
         parser.error("client test hooks require --ffmpeg-build")
     out = args.out.resolve()
@@ -79,7 +82,13 @@ def main():
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
         formats += export("driver", ["remux"], remux, remux / "mux.vive")
         formats += export("driver", ["encode_mpeg4"], encode, encode / "codec.vive")
-        formats += export("driver", ["recode_mpeg4"], recode, transcode / "media.vive", encode / "codec.vive")
+        grants = (transcode / "media.vive", encode / "codec.vive")
+        if args.parallel_recode:
+            formats += export("parallel", ["parallel_decode", "parallel_encode"], recode, *grants, recode / "parallel.vive")
+            host += [recode / "parallel.c", recode / "pipe_reader.c"]
+            flags += ["-DVIVE_PARALLEL_RECODE", "-pthread"]
+        else:
+            formats += export("driver", ["recode_mpeg4"], recode, *grants)
         formats += export("range", ["range_luma", "range_chroma"], encode)
         formats += export("hflip", ["hflip_row"])
         formats += export("qoi", ["qoi_encode_frame"])

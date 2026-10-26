@@ -13,6 +13,9 @@
 #include <unistd.h>
 #include <libavutil/opt.h>
 #include <libavutil/mem.h>
+#ifdef VIVE_PARALLEL_RECODE
+#include "recode/parallel.h"
+#endif
 
 /* image2 may choose a sequence or a literal file with a '%' in its name.
    Keep its resolved mode and extent without borrowing the format context. */
@@ -106,6 +109,9 @@ static int open_input_io(AVFormatContext *ctx, AVIOContext **pb, const char *url
     if (rc >= 0) rc = av_dict_set_int(options, "fd", fd, 0);
     if (rc >= 0) rc = av_dict_set(options, "protocol_whitelist", pipe ? "pipe" : "fd", 0);
     if (rc >= 0) rc = avio_open2(pb, pipe ? "pipe:0" : "fd:", flags, &ctx->interrupt_callback, options);
+#ifdef VIVE_PARALLEL_RECODE
+    if (rc >= 0) vp_watch_pipe(*pb);
+#endif
     av_dict_free(&local);
     if (close(fd) < 0 && rc >= 0) rc = AVERROR(errno);
     if (rc >= 0 && !pipe) (*pb)->seekable = S_ISFIFO(st.st_mode) ? 0 : AVIO_SEEKABLE_NORMAL;

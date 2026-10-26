@@ -1,0 +1,385 @@
+import stages.vive
+
+# Only this origin can mint a capability for the native transfer. job is
+# always the non-owning selector 0 bound by the native thread's TLS.
+resource ParallelAccess
+resource ParallelTx job:word
+resource ParallelRx job:word
+private foreign trusted nounwind proc par_raw_alive c vp_dec_alive in job:word ok = err =
+private foreign trusted nounwind proc par_raw_start c vp_enc_start in job:word ok = err =
+private foreign trusted nounwind proc par_raw_dec_done c vp_dec_done in job:word success:word ok = err =
+private foreign trusted nounwind proc par_raw_enc_done c vp_enc_done in job:word success:word ok = err =
+
+private proc par_ready in tx:ParallelTx input:RecodeInput stream:word ok = err =
+  locals access:ParallelAccess job:word
+  unpack tx job
+  pack access
+  call par_gate_ready access job input stream else refused
+  unpack access
+  pack tx job
+  return ok
+refused:
+  unpack access
+  pack tx job
+  return err
+end
+
+private proc par_open_encoder in rx:ParallelRx encoder?:Mpeg4Encoder ok = encoder err =
+  locals access:ParallelAccess job:word
+  unpack rx job
+  pack access
+  call par_gate_encoder access job encoder else refused
+  unpack access
+  pack rx job
+  return ok
+refused:
+  unpack access
+  pack rx job
+  return err
+end
+
+private proc par_offer in tx:ParallelTx picture:RecodePicture shell?:FrameShell ok tx shell err tx picture
+  locals access:ParallelAccess job:word
+  unpack tx job
+  pack access
+  call par_gate_offer access job picture shell else refused
+  unpack access
+  pack tx job
+  return ok
+refused:
+  unpack access
+  pack tx job
+  return err
+end
+
+private proc par_take in rx:ParallelRx shell:FrameShell picture?:RecodePicture why?:word ok rx picture err rx shell why
+  locals access:ParallelAccess job:word
+  unpack rx job
+  pack access
+  call par_gate_take access job shell picture why else refused
+  unpack access
+  pack rx job
+  return ok
+refused:
+  unpack access
+  pack rx job
+  return err
+end
+
+private proc par_alive in tx:ParallelTx ok tx err tx
+  locals job:word
+  unpack tx job
+  call par_raw_alive job else failed
+  pack tx job
+  return ok
+failed:
+  pack tx job
+  return err
+end
+
+private proc par_begin in rx:ParallelRx ok rx err rx
+  locals job:word
+  unpack rx job
+  call par_raw_start job else failed
+  pack rx job
+  return ok
+failed:
+  pack rx job
+  return err
+end
+
+private proc par_close_tx in tx:ParallelTx success:word ok success err success
+  locals job:word
+  unpack tx job
+  call par_raw_dec_done job success ?
+  return ok
+end
+
+private proc par_close_rx in rx:ParallelRx success:word ok success err success
+  locals job:word
+  unpack rx job
+  call par_raw_enc_done job success ?
+  return ok
+end
+
+# A refused offer leaves the original picture with this worker. Return its
+# now-empty shell on either exit; only a successful transfer advances the cap.
+private proc par_publish in tx:ParallelTx pic:RecodePicture shell?:FrameShell offered:word ok tx shell offered err tx shell offered
+  call par_offer tx pic shell else refused
+  add offered offered 1
+  return ok
+refused:
+  call par_drop_picture pic shell -> failed failed
+failed:
+  return err
+end
+
+# Producer owns all demux, packet and decoder state. While an offer waits on
+# capacity its separate RecodeRetry still owns the exact refused packet.
+private proc par_decode_feed in tx:ParallelTx input:RecodeInput d:Decoder empty:EmptyPacket shell:FrameShell stream:word limit:word offered:word ok tx input empty shell stream limit offered err tx input empty shell stream limit offered
+  locals p:Packet sent:SentPacket pending:RecodePending retry:RecodeRetry pic:RecodePicture drain:RecodeDraining index:word why:word source_ok:word
+  set source_ok 1
+read:
+  eq offered limit -> close_active read_alive
+read_alive:
+  call par_alive tx else bad_active
+  call rec_read_packet input empty p index why else read_event
+  eq index stream -> selected skip
+skip:
+  drop index
+  call discard_packet p empty else bad_active
+  jump read
+selected:
+  drop index
+  call rec_submit_packet d p sent pending why -> sent_packet not_sent
+sent_packet:
+  call release_sent sent empty else bad_active
+  jump read
+not_sent:
+  eq why 1 else abandon_pending
+  drop why
+  call rec_pending_frame pending shell retry pic why else abandon_pending
+  call par_publish tx pic shell offered else abandon_retry
+  eq offered limit -> capped_pending retry_send
+retry_send:
+  call rec_retry_packet retry d sent pending why -> sent_packet not_sent
+capped_pending:
+  call rec_drop_retry retry d empty else bad_active
+  jump close_active
+abandon_pending:
+  call rec_drop_pending pending d empty -> bad_active bad_active
+abandon_retry:
+  call rec_drop_retry retry d empty -> bad_active bad_active
+read_event:
+  eq why 1 -> read_again terminal_input
+read_again:
+  drop why
+  jump read
+terminal_input:
+  eq why 0 -> input_done source_failed
+source_failed:
+  set source_ok 0
+input_done:
+  drop why
+
+# The registered decoder can still have pictures before accepting NULL.
+ready:
+  call rec_decode_frame d shell pic why else ready_stopped
+  call par_publish tx pic shell offered else bad_active
+  eq offered limit -> close_active ready
+ready_stopped:
+  eq why 1 -> start_flush maybe_eof
+maybe_eof:
+  eq why 0 -> close_active bad_active
+start_flush:
+  drop why
+flush:
+  call rec_decoder_flush d drain why -> draining flush_refused
+flush_refused:
+  eq why 1 -> flush_room maybe_eof
+flush_room:
+  drop why
+  call rec_decode_frame d shell pic why else bad_active
+  call par_publish tx pic shell offered else bad_active
+  eq offered limit -> close_active flush
+draining:
+  call rec_draining_frame drain shell pic why else drain_stopped
+  call par_publish tx pic shell offered else bad_draining
+  eq offered limit -> close_draining draining
+drain_stopped:
+  eq why 0 -> close_draining bad_draining
+bad_draining:
+  call rec_close_draining drain -> failed failed
+bad_active:
+  call decoder_close d -> failed failed
+close_draining:
+  call rec_close_draining drain else failed
+  jump done
+close_active:
+  call decoder_close d else failed
+done:
+  eq source_ok 1 ?
+  return ok
+failed:
+  return err
+end
+
+private proc par_decode_slots in tx:ParallelTx input:RecodeInput d:Decoder stream:word limit:word offered?:word ok tx input stream limit offered err tx input stream limit
+  locals empty:EmptyPacket shell:FrameShell n:word success:word
+  call packet_new empty else close_decoder
+  call enc_frame shell else free_empty_decoder
+  set n 0
+  set success 1
+  call par_decode_feed tx input d empty shell stream limit n else feed_failed
+  jump free_shell
+feed_failed:
+  set success 0
+free_shell:
+  call enc_free_frame shell else shell_error
+  jump free_empty
+shell_error:
+  set success 0
+free_empty:
+  call packet_free empty ?
+  eq success 1 ?
+  set offered n
+  return ok
+free_empty_decoder:
+  call packet_free empty -> close_decoder close_decoder
+close_decoder:
+  call decoder_close d -> failed failed
+failed:
+  return err
+end
+
+proc parallel_decode in job:word limit:word offered?:word ok = offered err =
+  locals tx:ParallelTx input:RecodeInput d:Decoder stream:word count:word terminal_status:word selector:word
+  eq job 0 ?
+  set selector job
+  pack tx selector
+  call par_alive tx else abort
+  call rec_input input else abort
+  call rec_select_decoder input stream d else close_input
+  call par_ready tx input stream else close_decoder
+  call par_decode_slots tx input d stream limit count else close_input
+  call rec_close_input input else abort
+  set terminal_status 1
+  call par_close_tx tx terminal_status ?
+  set offered count
+  return ok
+close_decoder:
+  call decoder_close d -> close_input close_input
+close_input:
+  call rec_close_input input -> abort abort
+abort:
+  set terminal_status 0
+  call par_close_tx tx terminal_status -> failed failed
+failed:
+  return err
+end
+
+# The encoder receives an original decoded shell, including its timing and
+# plane references. rec_submit_frame retains it throughout a send retry.
+private proc par_consume in rx:ParallelRx e:Mpeg4Encoder w:EncodeWriter slot:PacketShell shell:FrameShell n:word m:word fatal?:word ok e w slot shell n m err e w slot shell n m fatal
+  locals pic:RecodePicture why:word issue:word terminal_status:word
+next:
+  call par_take rx shell pic why else terminal
+  call rec_submit_frame e w slot pic shell n m issue else refused
+  jump next
+terminal:
+  eq why 0 -> source_end bad_terminal
+bad_terminal:
+  eq why 2 -> upstream_error cancelled
+upstream_error:
+  set issue 0
+  jump refused
+cancelled:
+  set issue 1
+refused:
+  set terminal_status 0
+  call par_close_rx rx terminal_status -> report report
+report:
+  set fatal issue
+  return err
+source_end:
+  set terminal_status 1
+  call par_close_rx rx terminal_status else close_error
+  return ok
+close_error:
+  set fatal 1
+  return err
+end
+
+private proc par_encode_slots in rx:ParallelRx e:Mpeg4Encoder w:EncodeWriter frames?:word packets?:word ok w frames packets err w
+  locals shell:FrameShell slot:PacketShell n:word m:word success:word fatal:word terminal_status:word
+  call enc_frame shell else abort_encoder
+  call enc_packet slot else abort_shell
+  call par_begin rx else abort_slots
+  set n 0
+  set m 0
+  set success 1
+  call par_consume rx e w slot shell n m fatal else not_consumed
+  jump flush
+not_consumed:
+  set success 0
+  eq fatal 0 -> flush stop
+stop:
+  call enc_close_encoder e -> free_slots free_slots
+flush:
+  call rec_finish_encoder e w slot m -> free_slots flush_failed
+flush_failed:
+  set success 0
+free_slots:
+  call enc_free_packet slot else slot_error
+  jump free_shell
+slot_error:
+  set success 0
+free_shell:
+  call enc_free_frame shell ?
+  eq success 1 ?
+  set frames n
+  set packets m
+  return ok
+abort_slots:
+  call enc_free_packet slot -> abort_shell abort_shell
+abort_shell:
+  call enc_free_frame shell -> abort_encoder abort_encoder
+abort_encoder:
+  set terminal_status 0
+  call par_close_rx rx terminal_status -> close_encoder close_encoder
+close_encoder:
+  call enc_close_encoder e -> failed failed
+failed:
+  return err
+end
+
+private proc par_encode_output in rx:ParallelRx e:Mpeg4Encoder frames?:word packets?:word ok frames packets err -
+  locals setup:EncodeSetup w:EncodeWriter ended:EncodeEnded n:word m:word success:word terminal_status:word
+  call enc_output setup else abort_encoder
+  call enc_header e setup w else abort_setup
+  call par_encode_slots rx e w n m -> encoded interrupted
+encoded:
+  set success 1
+  jump trailer
+interrupted:
+  set success 0
+  set n 0
+  set m 0
+trailer:
+  call enc_trailer w ended else trailer_failed
+  jump finish
+trailer_failed:
+  set success 0
+finish:
+  call enc_close_output ended ?
+  eq success 1 ?
+  set frames n
+  set packets m
+  return ok
+abort_setup:
+  call enc_abort_setup setup -> abort_encoder abort_encoder
+abort_encoder:
+  set terminal_status 0
+  call par_close_rx rx terminal_status -> close_encoder close_encoder
+close_encoder:
+  call enc_close_encoder e -> failed failed
+failed:
+  return err
+end
+
+proc parallel_encode in job:word accepted?:word written?:word ok = accepted written err =
+  locals rx:ParallelRx e:Mpeg4Encoder n:word m:word terminal_status:word selector:word
+  eq job 0 ?
+  set selector job
+  pack rx selector
+  call par_open_encoder rx e else abort
+  call par_encode_output rx e n m ?
+  set accepted n
+  set written m
+  return ok
+abort:
+  set terminal_status 0
+  call par_close_rx rx terminal_status -> failed failed
+failed:
+  return err
+end

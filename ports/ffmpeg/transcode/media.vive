@@ -1,5 +1,6 @@
 import storage
 import ../encode/codec.vive
+import ../recode/parallel.vive
 
 # Native addresses are private fields. Each public transition returns its outstanding owners.
 resource Input h:word
@@ -310,5 +311,36 @@ proc rec_decode_frame in decoder:Decoder shell:FrameShell picture?:RecodePicture
 failed:
   unpack access
   pack decoder d
+  return err
+end
+
+private foreign trusted nounwind proc par_raw_ready c vp_dec_ready in job:word input:word stream:word ok = err =
+private foreign trusted nounwind proc par_raw_source c vp_enc_source in job:word input?:word stream?:word ok = input stream err =
+
+# The native rendezvous holds the decoder before its first read. The encoder
+# can inspect this same opened stream only until it releases the producer.
+proc par_gate_ready in access:ParallelAccess job:word input:RecodeInput stream:word ok = err =
+  locals inner:Input h:word
+  unpack input inner
+  unpack inner h
+  call par_raw_ready job h stream else failed
+  pack inner h
+  pack input inner
+  return ok
+failed:
+  pack inner h
+  pack input inner
+  return err
+end
+
+proc par_gate_encoder in access:ParallelAccess job:word encoder?:Mpeg4Encoder ok = encoder err =
+  locals h:word stream:word selected:RecodeAccess
+  call par_raw_source job h stream ?
+  pack selected
+  call rec_gate_open selected h stream encoder else failed
+  unpack selected
+  return ok
+failed:
+  unpack selected
   return err
 end

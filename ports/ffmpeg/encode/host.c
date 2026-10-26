@@ -3,6 +3,9 @@
 #include "encode.h"
 #include "native.h"
 #include "../media_io.h"
+#ifdef VIVE_PARALLEL_RECODE
+#include "../recode/parallel.h"
+#endif
 
 #include <errno.h>
 #include <inttypes.h>
@@ -35,6 +38,40 @@ struct Command {
 };
 static _Thread_local struct Command command;
 
+#ifdef VIVE_PARALLEL_RECODE
+static _Thread_local struct ViveMediaInput *decoder_source;
+
+void vp_capture_command(struct VPCommand *job)
+{
+    *job = (struct VPCommand){
+        .input = command.input, .output = command.output,
+        .overwrite = command.overwrite, .xerror = command.xerror,
+        .threads = command.threads, .source = &command.source,
+#ifdef VIVE_ENCODE_TESTS
+        .fail = command.fail, .trace = command.trace,
+#endif
+    };
+}
+
+void vp_bind_decoder_command(const struct VPCommand *job)
+{
+    command = (struct Command){
+        .input = job->input, .output = job->output, .threads = job->threads,
+        .overwrite = job->overwrite, .xerror = job->xerror,
+#ifdef VIVE_ENCODE_TESTS
+        .fail = job->fail, .trace = job->trace,
+#endif
+    };
+    decoder_source = job->source;
+}
+
+void vp_unbind_decoder_command(void)
+{
+    decoder_source = NULL;
+    command = (struct Command){0};
+}
+#endif
+
 struct Input {
     AVFormatContext *ctx;
     AVPacket *raw;
@@ -51,9 +88,14 @@ static void event(const char *action, const char *site, uint64_t id, int64_t val
 static bool inject(const char *site, uint64_t id)
 {
     size_t n = strlen(site);
-    if (!command.fail || strncmp(command.fail,site,n) || command.fail[n] != ':' ||
-        ++command.ordinal != strtoul(command.fail+n+1,NULL,10)) return false;
-    event("reject",site,id,command.ordinal);
+    if (!command.fail || strncmp(command.fail,site,n) || command.fail[n] != ':') return false;
+#ifdef VIVE_PARALLEL_RECODE
+    unsigned ordinal = vp_fault_ordinal(&command.ordinal);
+#else
+    unsigned ordinal = ++command.ordinal;
+#endif
+    if (ordinal != strtoul(command.fail+n+1,NULL,10)) return false;
+    event("reject",site,id,ordinal);
     return true;
 }
 
@@ -177,8 +219,12 @@ bool ve_encoder_open(uint64_t input, uint64_t *out)
 
 bool ve_open_format_input(AVFormatContext **ctx, const AVInputFormat *format)
 {
+    struct ViveMediaInput *source = &command.source;
+#ifdef VIVE_PARALLEL_RECODE
+    if (decoder_source) source = decoder_source;
+#endif
     int rc = inject("input_open",0) ? AVERROR(EIO) :
-             vive_open_media_input(ctx, &command.source, command.input, format);
+             vive_open_media_input(ctx, source, command.input, format);
     if (rc < 0) return failure("open input",rc);
     event("acquire","input",(uintptr_t)*ctx,0);
     return true;

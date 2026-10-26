@@ -1,0 +1,62 @@
+import mailbox.vive
+import fixture.vive
+
+# Drain the outstanding item explicitly on cancellation. Final close is legal
+# only when the mailbox is empty. A kept second sender still owns its picture.
+proc cancel in box:Mailbox<Picture> ok - err box
+  locals picture:Picture
+again:
+  call try_receive<Picture> box picture else empty
+  call fixture_cancel picture -> again bad
+bad: return err
+empty: call close_empty<Picture> box ?
+  return ok
+end
+
+proc exercise in cancel_flag:word out?:word ok = out err =
+  locals box:Mailbox<Picture> first:Picture second:Picture recv:Picture x:word y:word val:word got:word
+  call mailbox_new<Picture> box else failed
+  set x 7
+  call fixture_picture x first else clear
+  set y 18
+  call fixture_picture y second else clear_first
+  call try_send<Picture> box first else clear_both
+  call try_send<Picture> box second -> unexpected retained
+retained:
+  call close_empty<Picture> box -> lost_queue held
+held:
+  eq cancel_flag 2 -> sender_retires choose
+choose:
+  eq cancel_flag 1 -> cancelled take
+sender_retires:
+  call fixture_inspect_retire second val else clear
+  call cancel box else clear
+  set out val
+  return ok
+cancelled:
+  call cancel box else cancel_error
+  call fixture_inspect_retire second out ?
+  return ok
+take:
+  call try_receive<Picture> box recv else cancel_error
+  call fixture_inspect_retire recv got else cancel_error
+  call try_send<Picture> box second else cancel_error
+  call try_receive<Picture> box recv else clear
+  call fixture_inspect_retire recv val else clear
+  call close_empty<Picture> box else clear
+  add out got val
+  return ok
+unexpected:
+  call cancel box -> failed clear
+lost_queue:
+  call fixture_cancel second -> failed failed
+cancel_error:
+  call fixture_cancel second -> clear clear
+clear_both:
+  call fixture_cancel second -> clear_first clear_first
+clear_first:
+  call fixture_cancel first -> clear clear
+clear:
+  call cancel box -> failed clear
+failed: return err
+end

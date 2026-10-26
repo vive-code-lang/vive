@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#define _POSIX_C_SOURCE 200809L
 #include "../encode/native.h"
 
 #include <inttypes.h>
@@ -8,7 +9,13 @@
 
 bool vt_receive(uint64_t decoder, uint64_t frame, uint64_t *why);
 bool ve_send(uint64_t encoder, uint64_t frame, uint64_t *why);
+#ifdef VIVE_PARALLEL_RECODE
+#include "parallel.h"
+#define VIVE_RECODE_ENTRY vp_job
+#else
 bool vive_recode_mpeg4(uint64_t limit, uint64_t *frames, uint64_t *packets);
+#define VIVE_RECODE_ENTRY vive_recode_mpeg4
+#endif
 
 #ifdef VIVE_TRANSCODE_TESTS
 void vt_start_test_probes(void);
@@ -20,7 +27,7 @@ int vr_run_command(const char *input, const char *output, bool overwrite, bool x
 #ifdef VIVE_TRANSCODE_TESTS
     vt_start_test_probes();
 #endif
-    return ve_run_job(input, output, overwrite, xerror, threads, limit, vive_recode_mpeg4,
+    return ve_run_job(input, output, overwrite, xerror, threads, limit, VIVE_RECODE_ENTRY,
                       "invalid MPEG-4 recode profile or codec state");
 }
 
@@ -60,6 +67,7 @@ bool vr_encoder_open(uint64_t input, uint64_t index, uint64_t *out)
 static void trace_frame(const char *site, AVFrame *f, int rc)
 {
     if (!getenv("VIVE_RECODE_TRACE")) return;
+    flockfile(stderr);
     fprintf(stderr,"VIVE_RECODE_FRAME %s %p %" PRId64 " %" PRId64 " %d %d %d",
             site,(void *)f,f->best_effort_timestamp,f->pts,f->time_base.num,f->time_base.den,rc);
     for (int i = 0; i < 3; ++i) {
@@ -67,6 +75,7 @@ static void trace_frame(const char *site, AVFrame *f, int rc)
         fprintf(stderr," %p %p",(void *)f->data[i],ref ? (void *)ref->buffer : NULL);
     }
     fputc('\n',stderr);
+    funlockfile(stderr);
 }
 #else
 #define trace_frame(site, frame, rc) ((void)0)

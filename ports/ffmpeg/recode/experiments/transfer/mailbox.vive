@@ -1,0 +1,43 @@
+import storage
+
+# One owner manipulates this sequential queue. Its calls neither lock nor wake workers.
+resource Mailbox<T> cells:slots<T>
+
+proc mailbox_new<T> in box?:Mailbox<T> ok box err -
+  locals cells:slots<T> count:word
+  set count 1
+  slots.init cells count ?
+  pack box cells
+  return ok
+end
+
+proc try_send<T> in box:Mailbox<T> item:T ok box err box item
+  locals cells:slots<T> i:word
+  unpack box cells
+  set i 0
+  slots.put cells i item else refused
+  pack box cells
+  return ok
+refused: pack box cells
+  return err
+end
+
+proc try_receive<T> in box:Mailbox<T> item?:T ok box item err box
+  locals cells:slots<T> i:word
+  unpack box cells
+  set i 0
+  slots.take cells i item else refused
+  pack box cells
+  return ok
+refused: pack box cells
+  return err
+end
+
+proc close_empty<T> in box:Mailbox<T> ok - err box
+  locals cells:slots<T>
+  unpack box cells
+  slots.release_empty cells else pending
+  return ok
+pending: pack box cells
+  return err
+end

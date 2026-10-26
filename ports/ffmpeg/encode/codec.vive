@@ -1,5 +1,6 @@
 import storage
 import ../transcode/media.vive
+import ../recode/parallel.vive
 
 # Only this module can unpack FFmpeg handles. A retry owns the rejected frame
 # and its encoder until a receive makes progress or the caller abandons both.
@@ -359,5 +360,42 @@ proc rec_send_frame in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame re
   return ok
 retained:
   pack retry e f
+  return err
+end
+
+# Only a worker inside the closed role can mint ParallelAccess.
+private foreign trusted nounwind proc par_raw_offer c vp_offer in job:word picture:word empty?:word ok = empty err =
+private foreign trusted nounwind proc par_raw_take c vp_take in job:word empty:word picture?:word why?:word ok = picture err = why
+
+proc par_gate_offer in access:ParallelAccess job:word picture:RecodePicture shell?:FrameShell ok access job shell err access job picture
+  locals full:word spare:word
+  unpack picture full
+  call par_raw_offer job full spare else retained
+  pack shell spare
+  return ok
+retained:
+  pack picture full
+  return err
+end
+
+proc par_gate_take in access:ParallelAccess job:word shell:FrameShell picture?:RecodePicture why?:word ok access job picture err access job shell why
+  locals spare:word full:word
+  unpack shell spare
+  call par_raw_take job spare full why else retained
+  pack picture full
+  return ok
+retained:
+  pack shell spare
+  return err
+end
+
+proc par_drop_picture in picture:RecodePicture shell?:FrameShell ok shell err shell
+  locals f:word
+  unpack picture f
+  call raw_frame_unref f else failed
+  pack shell f
+  return ok
+failed:
+  pack shell f
   return err
 end
