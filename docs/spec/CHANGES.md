@@ -1,5 +1,9 @@
 # Specification changes
 
+## 0.1-draft.8 - contract revision 7
+
+Core libraries may declare finite byte-layout sets. A packed-byte map can bind one or two parameters, expand the selected tags in a procedure name and emit concrete checked maps. Existing individual maps keep their original behavior. The added source admission affects VC-001, VC-012, VC-014 and VC-016. The example imports the standard library’s 16-bit little/big-endian set and runs all four input/output combinations. Duplicate tags are rejected. Surface scalar-0 and its callable ABI remain compatible.
+
 ## 0.1-draft.7 - contract revision 6
 
 Core removes the typed-storage instruction `compact.finish`. Import the [compaction library](../../core/std/compaction.vive) and use `call compact_finish<T> cur vec -> done failed` to finish any live cursor. Code that already knows its live regions are contiguous can use `compact.close vec cur -> done retry`. A refusal leaves the cursor live and the output vacant. The checked library moves unread owners into holes and preserves their order, the backing allocation and its capacity.
@@ -169,3 +173,5 @@ Interface review at `fcd03b2592fad1efa7be52eaed414321a0296f8d`: Reviewed allocat
 Interface review at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`: Reviewed the typed-storage close and custodied failure edges introduced in 5b452f9, the ordinary library and sequence proof updated in ee5b2b1, and the multi-export driver introduced in d802ce3. Surface scalar-0 and its ABI remain compatible.
 
 Interface review at `941042fba85e33f7236c38ab817157e5b30e6892`: Reviewed 941042fb generic cursor bounds/vacancy/exhausted-close certificates on actual Reference histories, ordinary Native transfers and checked compaction control flow. Source admission, custody/refusal contracts, ABI and Surface scalar lowering remain unchanged; C rendering and performance retain separate validation.
+
+Interface review at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`: Reviewed the finite layout-set parser and mapper expansion at e7c2ebc4, the standard endian sets and their ordinary map elaboration. Paired source pin 0ff5c79f includes the previously reviewed cursor certificates and changes no reviewed implementation file relative to 941042fb. This additive Core grammar preserves existing map outcomes, the callable ABI and Surface scalar lowering.
