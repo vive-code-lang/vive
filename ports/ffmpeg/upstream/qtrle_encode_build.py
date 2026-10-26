@@ -10,20 +10,23 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 from qtrle_build import FLAGS, build as decoder_build, library as decoder_library
 
-OUT = CACHE / "qtrle-encode"
+OUT = CACHE / "qtrle-encode-managed"
 
 
 def library(directory, native, cc):
     decoder_library(directory, native, cc)
     objects = []
-    for name in ("qtrle_encode_sizes", "qtrle_encode"):
-        source, obj = directory/(name+".c"), directory/(name+".o")
-        with source.open("w") as out:
-            subprocess.run([native, "export", HERE.parent/"qtrle_encode.vive", name, "vive_"+name],
-                           stdout=out, check=True)
-        subprocess.run([cc, "-O3", "-fPIC", "-std=c11", "-I", REPO/"core/runtime",
-                        "-include", HERE/"qtrle_encode_vive.h", "-c", source, "-o", obj], check=True)
-        objects.append(obj)
+    for module, names in (("qtrle_encode", ("qtrle_encode_sizes", "qtrle_encode")),
+                          ("qtrle_encode_history", ("qtrle_history_new", "qtrle_history_update", "qtrle_history_close"))):
+        origin = HERE.parent/(module+".vive")
+        trust = ["--trust-foreign-module", origin] if module == "qtrle_encode_history" else []
+        for name in names:
+            source, obj = directory/(name+".c"), directory/(name+".o")
+            with source.open("w") as out:
+                subprocess.run([native, "export", origin, name, "vive_"+name, *trust], stdout=out, check=True)
+            subprocess.run([cc, "-O3", "-fPIC", "-std=c11", "-I", REPO/"core/runtime",
+                            "-include", HERE/"qtrle_encode_vive.h", "-c", source, "-o", obj], check=True)
+            objects.append(obj)
     subprocess.run(["ar", "rcs", directory/"libvive_qtrle.a", *objects], check=True)
 
 

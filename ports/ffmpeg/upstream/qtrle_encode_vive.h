@@ -12,4 +12,7 @@ bool vive_qtrle_encode(const uint8_t *src, size_t src_size, const uint8_t *prev,
                        uint64_t width, uint64_t height, uint64_t pitch, uint64_t flipped,
                        uint64_t old_pitch, uint64_t old_flip, uint64_t depth, uint64_t ordinal,
                        uint64_t gop, uint64_t *packet_size, uint64_t *key);
+bool vive_qtrle_history_new(uint64_t slot, uint64_t *installed);
+bool vive_qtrle_history_update(uint64_t slot, uint64_t picture, uint64_t *status);
+bool vive_qtrle_history_close(uint64_t slot, uint64_t *remaining);
 #endif

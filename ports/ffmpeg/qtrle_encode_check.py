@@ -214,7 +214,8 @@ def dispatch(stock, vive, tmp):
         output = subprocess.check_output(["nm", "-u", build/"libavcodec/qtrleenc.o"], text=True)
         syms = sorted(s for line in output.splitlines() if line.split()
                       and (s := line.split()[-1].lstrip("_")).startswith("vive_qtrle_"))
-        assert syms == ([] if mode == "stock" else ["vive_qtrle_encode", "vive_qtrle_encode_sizes"])
+        assert syms == ([] if mode == "stock" else ["vive_qtrle_encode", "vive_qtrle_encode_sizes",
+            "vive_qtrle_history_close", "vive_qtrle_history_new", "vive_qtrle_history_update"])
         imports[mode] = syms
     src, obj, exe = tmp/"refuse.c", tmp/"refuse.o", tmp/"ffmpeg-refuse"
     src.write_text('''#include <stdio.h>
@@ -263,8 +264,8 @@ def fate(stock, vive):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--stock",type=Path,default=CACHE/"qtrle-encode/stock")
-    p.add_argument("--vive",type=Path,default=CACHE/"qtrle-encode/vive")
+    p.add_argument("--stock",type=Path,default=CACHE/"qtrle-encode-managed/stock")
+    p.add_argument("--vive",type=Path,default=CACHE/"qtrle-encode-managed/vive")
     p.add_argument("--report",type=Path)
     p.add_argument("--sanitize",action="store_true")
     p.add_argument("--fate",action="store_true")
