@@ -8,11 +8,14 @@ allocation, foreign-function call or fallback to the original decision.
 
 The final fixed 61-round capture contains 7,320 actual-planner observations.
 All eight selected 16-field forward comparisons meet the working 5% slowdown
-margin under the predeclared one-sided, pointwise method; 78 of 80 comparisons
-meet it overall. Two smaller forward cases remain unresolved and three
-secondary cases show small slowdowns. This is a qualified component result,
-not a general speedup or simultaneous equivalence claim. Details and both
-statistical methods are retained below.
+margin under the predeclared one-sided, pointwise method. The retained two-sided
+analysis leaves root/16-field/forward/retained versus short-circuit Rust
+unresolved at [0.9953, 1.0636]. Descriptively, 78 of 80 one-sided upper bounds
+across the full matrix fall below 1.05; the selected acceptance scope covers
+the four 16-field forward cells against two controls. Two smaller forward
+cases remain unresolved and three secondary cases show small slowdowns.
+This is a qualified component result, not a general speedup or simultaneous
+equivalence claim. Details and both statistical methods are retained below.
 
 The pinned DefraDB revision is
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. The measured decision source is
@@ -113,7 +116,8 @@ under the stated sampling assumptions. For the selected forward cases:
 Seven of these eight repeated comparisons, and all eight selected first-plan
 comparisons, meet the working 1.05 upper-bound criterion. Root/new-planner
 against original Rust remains unresolved. Across the full repeated matrix,
-73 of 80 comparisons meet it; the remaining seven are retained in the JSON.
+descriptively, 73 of 80 upper bounds fall below 1.05; the remaining seven
+are retained in the JSON.
 A small slower cell also remains: child/16-field/direction-rejection with a
 retained planner against short-circuit Rust has a median ratio of 1.0098 and
 a two-sided interval [1.0012, 1.0359].
@@ -151,7 +155,7 @@ coverage under the stated model:
 | Child, new planner | Original Rust | 1.0095 | 1.0357 |
 | Child, new planner | Short-circuit Rust | 1.0169 | 1.0309 |
 
-Across all cells, 78 of 80 comparisons meet that bound. Root/two-field/forward
+Descriptively, across all cells, 78 of 80 upper bounds fall below 1.05. Root/two-field/forward
 against short-circuit Rust remains unresolved: new planner has median
 1.0201 and upper 1.0569; retained planner has median 1.0242 and upper 1.0502.
 The wider two-sided analysis leaves root/16-field/forward/retained against

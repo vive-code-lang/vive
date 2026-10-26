@@ -203,11 +203,15 @@ Record the selected SIMD tier and floating-point contraction flags. Bitwise
 comparison means the same target, tier and linkage; it does not assert an
 unproved cross-architecture bit guarantee.
 
-Both memory-backed and persistent-store builds matter. The full database
-target previously failed to build because locked registry dependencies were
-unavailable in the benchmark environment. Resolve that environment before
-claiming database-build acceptance; isolated module tests do not substitute
-for it. Training speed and full-build speed must be reported separately.
+Both memory-backed and persistent-store builds matter. The locked registry
+dependencies have now been recovered without changing versions or the lockfile.
+On Linux x86_64 with Rust 1.99.1, the default-feature database vector-test target
+compiled offline in the `super-dev` profile. Fifty selected tests passed:
+25 quantization/sampling, 22 IVF-PQ engine and three training-trigger tests.
+This establishes build readiness and those Rust tests; it does not establish
+the generated training or store-to-build substitution acceptance above. The
+complete vector suite was not run. Training speed and full-build speed must
+be reported separately.
 
 The first deliverable is the generated complete `train`, its non-inlined
 Rust binding and complete-training evidence. The next is the actual IVF
