@@ -8,33 +8,29 @@ private proc flac_read_samples in src:bytes pos:word length:word width:word samp
 loop:
   lt i length -> read done
 read:
-  call bits_signed src pos width value else invalid
-  owner.store samples i value else invalid
+  call bits_signed src pos width value ?
+  owner.store samples i value ?
   drop value
   add i i 1
   jump loop
 done:
   return ok
-invalid:
-  return err
 end
 
 private proc flac_rice_value in src:bytes pos:word param:word value?:word ok = value err =
   locals q:word r:word limit:word folded:word sign:word
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
   shr limit 0xfffffffe param
-  call bits_unary_bounded src pos limit q else invalid
-  call bits_read src pos param r else invalid
+  call bits_unary_bounded src pos limit q ?
+  call bits_read src pos param r ?
   shl folded q param
   add folded folded r
-  le folded 0xfffffffe else invalid
+  le folded 0xfffffffe ?
   and sign folded 1
   sub sign 0 sign
   shr folded folded 1
   xor value folded sign
   return ok
-invalid:
-  return err
 end
 
 private proc flac_leading_zeroes8 in value:word ok = err =
@@ -74,7 +70,7 @@ restart:
   and used pos 7
   eq used 0 -> load partial
 partial:
-  bytes.load cache src next else invalid
+  bytes.load cache src next ?
   add next next 1
   add shift used 56
   shl cache cache shift
@@ -84,16 +80,16 @@ load:
 refill:
   add at next 3
   lt at n else tail
-  bytes.load word4 src next else invalid
+  bytes.load word4 src next ?
   add next next 1
-  bytes.load octet src next else invalid
+  bytes.load octet src next ?
   shl word4 word4 8
   add word4 word4 octet
   add next next 1
-  bytes.load octet src next else invalid
+  bytes.load octet src next ?
   shl word4 word4 8
   add word4 word4 octet
-  bytes.load octet src at else invalid
+  bytes.load octet src at ?
   shl word4 word4 8
   add word4 word4 octet
   add next at 1
@@ -108,7 +104,7 @@ no_zero:
   set q 0
   jump short
 lookup:
-  call flac_leading_zeroes8 q else invalid
+  call flac_leading_zeroes8 q ?
   lt q 8 else long
 short:
   add length q 1
@@ -119,12 +115,12 @@ short:
   and folded folded mask
   shl sign q param
   add folded folded sign
-  le folded 0xfffffffe else invalid
+  le folded 0xfffffffe ?
   and sign folded 1
   sub sign 0 sign
   shr folded folded 1
   xor value folded sign
-  owner.store samples i value else invalid
+  owner.store samples i value ?
   drop value
   add i i 1
   shl cache cache length
@@ -133,8 +129,8 @@ short:
 long:
   shl pos next 3
   sub pos pos held
-  call flac_rice_value src pos param value else invalid
-  owner.store samples i value else invalid
+  call flac_rice_value src pos param value ?
+  owner.store samples i value ?
   drop value
   add i i 1
   lt i stop -> restart finished
@@ -142,8 +138,8 @@ tail:
   shl pos next 3
   sub pos pos held
 generic:
-  call flac_rice_value src pos param value else invalid
-  owner.store samples i value else invalid
+  call flac_rice_value src pos param value ?
+  owner.store samples i value ?
   drop value
   add i i 1
   lt i stop -> generic finished
@@ -152,8 +148,6 @@ done:
   sub pos pos held
 finished:
   return ok
-invalid:
-  return err
 end
 
 # The first partition omits warm-up samples. An escaped partition may use a
@@ -162,33 +156,33 @@ private proc flac_residual in src:bytes pos:word count:word order:word samples:o
   locals width:word method:word po:word parts:word mask:word uneven:word part_size:word
   locals param_bits:word escape:word end_pos:word i:word param:word literal:word value:word
   set width 2
-  call bits_read src pos width method else invalid
-  le method 1 else invalid
+  call bits_read src pos width method ?
+  le method 1 ?
   add param_bits 4 method
   shl escape 1 param_bits
   sub escape escape 1
   set width 4
-  call bits_read src pos width po else invalid
+  call bits_read src pos width po ?
   shl parts 1 po
   sub mask parts 1
   and uneven count mask
-  eq uneven 0 else invalid
+  eq uneven 0 ?
   shr part_size count po
   # FFmpeg also writes an empty first partition when its size equals the
   # predictor order. Its parameter (and literal width if escaped) is present.
-  le order part_size else invalid
+  le order part_size ?
   set i order
   set end_pos part_size
 partition:
-  call bits_read src pos param_bits param else invalid
+  call bits_read src pos param_bits param ?
   eq param escape -> escaped rice
 escaped:
   set width 5
-  call bits_read src pos width literal else invalid
+  call bits_read src pos width literal ?
   eq i end_pos -> raw_done raw
 raw:
-  call bits_signed src pos literal value else invalid
-  owner.store samples i value else invalid
+  call bits_signed src pos literal value ?
+  owner.store samples i value ?
   drop value
   add i i 1
   lt i end_pos -> raw raw_done
@@ -198,7 +192,7 @@ raw_done:
 rice:
   eq i end_pos -> next rice_values
 rice_values:
-  call flac_rice_partition src pos param i end_pos samples else invalid
+  call flac_rice_partition src pos param i end_pos samples ?
   set i end_pos
 next:
   drop param
@@ -208,8 +202,6 @@ another:
   jump partition
 done:
   return ok
-invalid:
-  return err
 end
 
 # Fixed predictions integrate successive differences. The order selects how
@@ -226,29 +218,29 @@ private proc flac_fixed in samples:owner count:word order:word bias:word span_si
 history:
   sub j order 1
   drop last
-  owner.load last samples j else invalid
+  owner.load last samples j ?
   le order 1 -> loop first_diff
 first_diff:
   sub j j 1
-  owner.load b samples j else invalid
+  owner.load b samples j ?
   sub d1 last b
   le order 2 -> loop second_diff
 second_diff:
   sub j j 1
-  owner.load c samples j else invalid
+  owner.load c samples j ?
   sub old1 b c
   sub d2 d1 old1
   le order 3 -> loop third_diff
 third_diff:
   sub j j 1
-  owner.load d samples j else invalid
+  owner.load d samples j ?
   sub old2 c d
   sub old2 old1 old2
   sub d3 d2 old2
 loop:
   lt i count -> read done
 read:
-  owner.load value samples i else invalid
+  owner.load value samples i ?
   eq order 4 -> third check_second
 third:
   add d3 d3 value
@@ -269,16 +261,14 @@ integrate:
   add value last value
 store:
   add shifted value bias
-  lt shifted span_size else invalid
-  owner.store samples i value else invalid
+  lt shifted span_size ?
+  owner.store samples i value ?
   set last value
   drop value
   add i i 1
   jump loop
 done:
   return ok
-invalid:
-  return err
 end
 
 # Samples fit at most 17 bits here. With at most 32 signed 15-bit
@@ -289,8 +279,8 @@ private proc flac_lpc_order1 in samples:owner coeffs:owner count:word order:word
   locals i:word sum:word residual:word at:word undo:word shifted:word
   locals c0:word w0:word
   sub at order 1
-  owner.load c0 coeffs 0 else invalid
-  owner.load w0 samples at else invalid
+  owner.load c0 coeffs 0 ?
+  owner.load w0 samples at ?
   set i order
   shr undo 0x1000000000000 shift
 loop:
@@ -300,19 +290,17 @@ dot:
   add sum sum 0x1000000000000
   shr sum sum shift
   sub sum sum undo
-  owner.load residual samples i else invalid
+  owner.load residual samples i ?
   add sum sum residual
   drop residual
   add shifted sum bias
-  lt shifted span_size else invalid
-  owner.store samples i sum else invalid
+  lt shifted span_size ?
+  owner.store samples i sum ?
   set w0 sum
   add i i 1
   jump loop
 done:
   return ok
-invalid:
-  return err
 end
 
 # Coefficients beyond the prediction order contribute zero. Initialize each
@@ -323,7 +311,7 @@ private proc flac_lpc_tap in samples:owner coeffs:owner order:word tap:word coef
 known:
   sub prev order tap
   sub prev prev 1
-  owner.load coeff coeffs tap else invalid
+  owner.load coeff coeffs tap ?
   owner.load history samples prev else clean
   return ok
 clean:
@@ -340,21 +328,21 @@ private proc flac_lpc_short in samples:owner coeffs:owner count:word order:word 
   locals i:word sum:word product:word residual:word at:word undo:word shifted:word
   locals c0:word w0:word c1:word w1:word c2:word w2:word c3:word w3:word c4:word w4:word c5:word w5:word c6:word w6:word c7:word w7:word
   set at 0
-  call flac_lpc_tap samples coeffs order at c0 w0 else invalid
+  call flac_lpc_tap samples coeffs order at c0 w0 ?
   set at 1
-  call flac_lpc_tap samples coeffs order at c1 w1 else invalid
+  call flac_lpc_tap samples coeffs order at c1 w1 ?
   set at 2
-  call flac_lpc_tap samples coeffs order at c2 w2 else invalid
+  call flac_lpc_tap samples coeffs order at c2 w2 ?
   set at 3
-  call flac_lpc_tap samples coeffs order at c3 w3 else invalid
+  call flac_lpc_tap samples coeffs order at c3 w3 ?
   set at 4
-  call flac_lpc_tap samples coeffs order at c4 w4 else invalid
+  call flac_lpc_tap samples coeffs order at c4 w4 ?
   set at 5
-  call flac_lpc_tap samples coeffs order at c5 w5 else invalid
+  call flac_lpc_tap samples coeffs order at c5 w5 ?
   set at 6
-  call flac_lpc_tap samples coeffs order at c6 w6 else invalid
+  call flac_lpc_tap samples coeffs order at c6 w6 ?
   set at 7
-  call flac_lpc_tap samples coeffs order at c7 w7 else invalid
+  call flac_lpc_tap samples coeffs order at c7 w7 ?
   set i order
   shr undo 0x1000000000000 shift
 loop:
@@ -378,12 +366,12 @@ dot:
   add sum sum 0x1000000000000
   shr sum sum shift
   sub sum sum undo
-  owner.load residual samples i else invalid
+  owner.load residual samples i ?
   add sum sum residual
   drop residual
   add shifted sum bias
-  lt shifted span_size else invalid
-  owner.store samples i sum else invalid
+  lt shifted span_size ?
+  owner.store samples i sum ?
   set w7 w6
   set w6 w5
   set w5 w4
@@ -396,8 +384,6 @@ dot:
   jump loop
 done:
   return ok
-invalid:
-  return err
 end
 
 private proc flac_lpc_predict in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
@@ -419,8 +405,8 @@ start:
   set sum 0
 dot:
   sub prev prev 1
-  owner.load coeff coeffs j else invalid
-  owner.load past samples prev else invalid
+  owner.load coeff coeffs j ?
+  owner.load past samples prev ?
   mul product coeff past
   add sum sum product
   drop coeff
@@ -434,12 +420,12 @@ finish:
   xor sum sum sign
   shr sum sum shift
   xor sum sum sign
-  owner.load residual samples i else invalid
+  owner.load residual samples i ?
   add sum sum residual
   drop residual
   add shifted sum bias
-  lt shifted span_size else invalid
-  owner.store samples i sum else invalid
+  lt shifted span_size ?
+  owner.store samples i sum ?
   add i i 1
   jump sample
 done:
@@ -451,13 +437,13 @@ end
 private proc flac_lpc in src:bytes pos:word count:word order:word samples:owner bias:word span_size:word ok = err =
   locals field:word prec:word shift:word coeffs:owner i:word coeff:word
   set field 4
-  call bits_read src pos field prec else invalid
-  lt prec 15 else invalid
+  call bits_read src pos field prec ?
+  lt prec 15 ?
   add prec prec 1
   set field 5
-  call bits_read src pos field shift else invalid
-  le shift 15 else invalid
-  owner.new coeffs order else invalid
+  call bits_read src pos field shift ?
+  le shift 15 ?
+  owner.new coeffs order ?
   set i 0
 coefficients:
   call bits_signed src pos prec coeff else release
@@ -481,24 +467,24 @@ end
 proc flac_subframe in src:bytes pos:word count:word bps:word samples:owner ok = err =
   locals p:word capacity:word field:word head:word kind:word flag:word wasted:word zeroes:word bits:word
   locals bias:word span_size:word order:word i:word value:word
-  le 1 count else invalid
-  le count 65535 else invalid
-  le 1 bps else invalid
-  le bps 17 else invalid
+  le 1 count ?
+  le count 65535 ?
+  le 1 bps ?
+  le bps 17 ?
   owner.len capacity samples
-  le count capacity else invalid
+  le count capacity ?
   set p pos
   set field 8
-  call bits_read src p field head else invalid
-  lt head 128 else invalid
+  call bits_read src p field head ?
+  lt head 128 ?
   shr kind head 1
   and flag head 1
   set wasted 0
   eq flag 0 -> precision read_wasted
 read_wasted:
-  le 2 bps else invalid
+  le 2 bps ?
   sub bits bps 2
-  call bits_unary_bounded src p bits zeroes else invalid
+  call bits_unary_bounded src p bits zeroes ?
   add wasted zeroes 1
 precision:
   sub bits bps wasted
@@ -506,10 +492,10 @@ precision:
   shr bias span_size 1
   eq kind 0 -> constant check_verbatim
 constant:
-  call bits_signed src p bits value else invalid
+  call bits_signed src p bits value ?
   set i 0
 repeat:
-  owner.store samples i value else invalid
+  owner.store samples i value ?
   add i i 1
   lt i count -> repeat constant_done
 constant_done:
@@ -518,7 +504,7 @@ constant_done:
 check_verbatim:
   eq kind 1 -> verbatim check_fixed
 verbatim:
-  call flac_read_samples src p count bits samples else invalid
+  call flac_read_samples src p count bits samples ?
   jump restore
 check_fixed:
   lt kind 8 -> invalid predictive
@@ -526,25 +512,25 @@ predictive:
   le kind 12 -> fixed check_lpc
 fixed:
   sub order kind 8
-  le order count else invalid
-  call flac_read_samples src p order bits samples else invalid
-  call flac_residual src p count order samples else invalid
-  call flac_fixed samples count order bias span_size else invalid
+  le order count ?
+  call flac_read_samples src p order bits samples ?
+  call flac_residual src p count order samples ?
+  call flac_fixed samples count order bias span_size ?
   jump restore
 check_lpc:
-  le 32 kind else invalid
+  le 32 kind ?
   sub order kind 31
-  le order count else invalid
-  call flac_read_samples src p order bits samples else invalid
-  call flac_lpc src p count order samples bias span_size else invalid
+  le order count ?
+  call flac_read_samples src p order bits samples ?
+  call flac_lpc src p count order samples bias span_size ?
 restore:
   eq wasted 0 -> done place
 place:
   set i 0
 unshift:
-  owner.load value samples i else invalid
+  owner.load value samples i ?
   shl value value wasted
-  owner.store samples i value else invalid
+  owner.store samples i value ?
   drop value
   add i i 1
   lt i count -> unshift done

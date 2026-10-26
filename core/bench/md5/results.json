@@ -1,0 +1,71 @@
+{
+  "rfc": "https://www.rfc-editor.org/rfc/rfc1321#appendix-A.5",
+  "rfc_vectors": 7,
+  "million_a": "7707d6ae4e027c70eea2a935c2296f21",
+  "native_allocator": "abort at every owned allocation attempt",
+  "feed_modes": [
+    "single update",
+    "bytewise with empty updates"
+  ],
+  "padding_lengths": [
+    55,
+    65
+  ],
+  "two_piece_splits": 671,
+  "random_chunk_seed": 1321,
+  "random_chunk_messages": 35,
+  "abi_refusals": [
+    "short init",
+    "short update",
+    "short final state",
+    "short digest",
+    "input overlaps state",
+    "digest overlaps state",
+    "scalar overlaps state",
+    "scalar overlaps digest"
+  ],
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "streams": [
+    {
+      "bits": 16,
+      "channels": 1,
+      "sample_frames": 0,
+      "flac_packets": 0,
+      "pcm_bytes": 0,
+      "streaminfo_md5": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "bits": 16,
+      "channels": 1,
+      "sample_frames": 1,
+      "flac_packets": 1,
+      "pcm_bytes": 2,
+      "streaminfo_md5": "89165e4994e44cb352abaa4203213368"
+    },
+    {
+      "bits": 16,
+      "channels": 2,
+      "sample_frames": 769,
+      "flac_packets": 4,
+      "pcm_bytes": 3076,
+      "streaminfo_md5": "a6b739d5dd3f76c8c24aed6999665777"
+    },
+    {
+      "bits": 24,
+      "channels": 1,
+      "sample_frames": 65,
+      "flac_packets": 2,
+      "pcm_bytes": 195,
+      "streaminfo_md5": "2c64239bb08f627e7051d722720872b5"
+    },
+    {
+      "bits": 24,
+      "channels": 2,
+      "sample_frames": 787,
+      "flac_packets": 4,
+      "pcm_bytes": 4722,
+      "streaminfo_md5": "64e406edb189aa41d161d65f81d2931e"
+    }
+  ]
+}

@@ -139,6 +139,14 @@ def negatives(stock, checked, probe, temp):
     return {'forced_registered_errors':failures,'invalid_filter':malformed}
 
 
+def predictor_oracle(build, directory, sanitized):
+    cc = next(s.removeprefix('CC=') for s in config(build) if s.startswith('CC='))
+    exe = directory / ('predictor-sanitized' if sanitized else 'predictor')
+    run(cc, '-std=c11', '-O3', *(SAN if sanitized else []), '-I', HERE, HERE/'png_predictor_check.c',
+        build.parent/'link/libvive_png.a', '-o', exe)
+    return run(exe).decode().splitlines()
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--stock-build',type=Path,default=OUT/'stock')
@@ -154,6 +162,7 @@ def main():
         report['builds']['vive'] = verify_build(checked,True)
         report['fate_cross_decoding'] = cross_fate(stock,checked)
         report['direct'] = direct(library(args.native_c.resolve(),os.environ.get('CC','cc'),tmp))
+        report['predictor_oracle'] = predictor_oracle(checked,tmp,False)
         fixtures = images(stock/'ffmpeg',checked/'ffmpeg',tmp)
         report['images'] = fixtures
         traced = traced_exe(checked,tmp,False)
@@ -164,6 +173,7 @@ def main():
             os.environ['ASAN_OPTIONS'] = f'halt_on_error=1:log_path={tmp}/asan'
             os.environ['UBSAN_OPTIONS'] = f'halt_on_error=1:log_path={tmp}/ubsan'
             report['builds']['sanitized_vive'] = verify_build(san,True,True)
+            assert predictor_oracle(san,tmp,True) == report['predictor_oracle']
             assert images(stock/'ffmpeg',san/'ffmpeg',tmp) == fixtures
             traced = traced_exe(san,tmp,True)
             assert check_trace(traced,tmp,fixtures) == report['registered_trace']

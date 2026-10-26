@@ -1,0 +1,42 @@
+import storage
+
+# RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
+# twice; the last frame may be shorter. Zero frame lengths/total mean unknown.
+# Check every source and destination extent before publishing any header byte.
+proc flac_output_header in dst:mutbytes digest:bytes channels:word rate:word block:word minFrame:word maxFrame:word total:word written?:word ok = written err =
+  locals len:word first:word second:word fields:word ch:word
+  bytes.len len dst
+  le 42 len else refused
+  bytes.len len digest
+  le 16 len else refused
+  le 1 channels else refused
+  le channels 2 else refused
+  le 1 rate else refused
+  le rate 0xfffff else refused
+  le 16 block else refused
+  le block 65535 else refused
+  le minFrame maxFrame else refused
+  le maxFrame 0xffffff else refused
+  le total 0xfffffffff else refused
+  bytes.read first digest 0 u64be else refused
+  bytes.read second digest 8 u64be else refused
+  shl fields rate 44
+  sub ch channels 1
+  shl ch ch 41
+  xor fields fields ch
+  xor fields fields 0xf000000000
+  xor fields fields total
+  bytes.write dst 0 u32be 0x664c6143 else refused
+  bytes.write dst 4 u32be 0x80000022 else refused
+  bytes.write dst 8 u16be block else refused
+  bytes.write dst 10 u16be block else refused
+  bytes.write dst 12 u24be minFrame else refused
+  bytes.write dst 15 u24be maxFrame else refused
+  bytes.write dst 18 u64be fields else refused
+  bytes.write dst 26 u64be first else refused
+  bytes.write dst 34 u64be second else refused
+  set written 42
+  return ok
+refused:
+  return err
+end

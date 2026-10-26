@@ -1,4 +1,7 @@
-# Registered PNG decoder results
+# Original registered PNG decoder results
+
+This page records the original worker at `9126ce2`. For the version selected
+for release, see the [packed worker, paired measurements and row diagnostics](packed/README.md).
 
 The macOS correctness run compared 41 generated PNG/APNG streams with their
 original pixels and cross-decoded 39 upstream FATE frames. Ordinary and Adam7
@@ -44,10 +47,14 @@ packets, filter histograms, iteration counts and execution order matched
 across the two runs. [Diagnostic metadata](timing-arm64-active-reference/metadata.json) ·
 [Diagnostic raw samples](timing-arm64-active-reference/timings.tsv).
 
-To repeat the measurement with the release builds created by `png_build.py`:
+To repeat this historical comparison, first build the original worker using
+the [source-selection command](packed/README.md). Pass its build directory to
+the timing driver:
 
 ```sh
 python3 ports/ffmpeg/upstream/png_timing.py \
+  --stock-build .research-cache/ffmpeg/png-packed/stock \
+  --vive-build .research-cache/ffmpeg/png-original/vive \
   --work .research-cache/ffmpeg/png-timing-inputs \
   --out .research-cache/ffmpeg/png-timing-result \
   --source-revision 9126ce2526687322dfa884fd8fd7c835d8ee3904

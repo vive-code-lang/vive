@@ -20,19 +20,19 @@ FLAGS = ['--disable-everything', '--disable-autodetect', '--disable-doc', '--dis
          '--enable-parser=png', '--enable-filter=scale,format,null']
 
 
-def library(link, native, cc, sanitizer_flags=()):
+def library(link, native, cc, sanitizer_flags=(), source=HERE.parent/'png.vive'):
     link.mkdir(exist_ok=True, parents=True)
     objs = []
     for name in ENTRIES:
         c, o = link / (name + '.c'), link / (name + '.o')
         with c.open('w') as out:
-            subprocess.run([native, 'export', HERE.parent / 'png.vive', name, 'vive_' + name], stdout=out, check=True)
+            subprocess.run([native, 'export', source, name, 'vive_' + name], stdout=out, check=True)
         subprocess.run([cc, '-std=c11', '-O3', '-fPIC', *sanitizer_flags, '-I', REPO / 'core/runtime', '-c', c, '-o', o], check=True)
         objs.append(o)
     subprocess.run(['ar', 'rcs', link / 'libvive_png.a', *objs], check=True)
 
 
-def build(out, archive, mode, native, cc, jobs, sanitize=False):
+def build(out, archive, mode, native, cc, jobs, sanitize=False, source=HERE.parent/'png.vive'):
     out.mkdir(exist_ok=True, parents=True)
     src, target = out / ('src-' + mode), out / mode
     prepare(src, archive)
@@ -43,7 +43,7 @@ def build(out, archive, mode, native, cc, jobs, sanitize=False):
     ldflags = SAN.copy() if sanitize else []
     if mode == 'vive':
         link = out / 'link'
-        library(link, native, cc, cflags)
+        library(link, native, cc, cflags, source)
         patch = HERE / 'png.patch'
         if subprocess.run(['git', 'apply', '--reverse', '--check', patch], cwd=src, env=env,
                           capture_output=True).returncode:
@@ -66,10 +66,11 @@ if __name__ == '__main__':
     p.add_argument('--mode', choices=('stock', 'vive', 'both'), default='both')
     p.add_argument('--out', type=Path, default=OUT)
     p.add_argument('--archive', type=Path, default=CACHE / 'n8.1.1.tar.gz')
+    p.add_argument('--source', type=Path, default=HERE.parent/'png.vive', help='Checked PNG source to place in the opt-in archive')
     p.add_argument('--native-c', type=Path, default=REPO / 'core/.lake/build/bin/nativeC')
     p.add_argument('--cc', default=os.environ.get('CC', 'cc'))
     p.add_argument('--sanitize', action='store_true', help='Instrument the codec, FFmpeg and its link with ASan/UBSan.')
     p.add_argument('-j', type=int, default=min(os.cpu_count() or 1, 8))
     args = p.parse_args()
     for mode in (('stock', 'vive') if args.mode == 'both' else [args.mode]):
-        print(build(args.out.resolve(), args.archive.resolve(), mode, args.native_c.resolve(), args.cc, args.j, args.sanitize))
+        print(build(args.out.resolve(), args.archive.resolve(), mode, args.native_c.resolve(), args.cc, args.j, args.sanitize, args.source.resolve()))

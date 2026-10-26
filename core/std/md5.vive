@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# MD5 byte messages for FLAC STREAMINFO. Ronald L. Rivest's RFC 1321 §3
+# defines the word operations, padding and little-endian digest. For zero-
+# based round i, the constant is floor(2^32 * abs(sin(i+1))), in radians.
+import storage
+
+private table md5_constant u32
+  0xd76aa478 0xe8c7b756 0x242070db 0xc1bdceee 0xf57c0faf 0x4787c62a 0xa8304613 0xfd469501
+  0x698098d8 0x8b44f7af 0xffff5bb1 0x895cd7be 0x6b901122 0xfd987193 0xa679438e 0x49b40821
+  0xf61e2562 0xc040b340 0x265e5a51 0xe9b6c7aa 0xd62f105d 0x02441453 0xd8a1e681 0xe7d3fbc8
+  0x21e1cde6 0xc33707d6 0xf4d50d87 0x455a14ed 0xa9e3e905 0xfcefa3f8 0x676f02d9 0x8d2a4c8a
+  0xfffa3942 0x8771f681 0x6d9d6122 0xfde5380c 0xa4beea44 0x4bdecfa9 0xf6bb4b60 0xbebfbc70
+  0x289b7ec6 0xeaa127fa 0xd4ef3085 0x04881d05 0xd9d4d039 0xe6db99e5 0x1fa27cf8 0xc4ac5665
+  0xf4292244 0x432aff97 0xab9423a7 0xfc93a039 0x655b59c3 0x8f0ccc92 0xffeff47d 0x85845dd1
+  0x6fa87e4f 0xfe2ce6e0 0xa3014314 0x4e0811a1 0xf7537e82 0xbd3af235 0x2ad7d2bb 0xeb86d391
+end
+
+private table md5_rotation u8
+  7 12 17 22
+  5 9 14 20
+  4 11 16 23
+  6 10 15 21
+end
+
+# Process an input block directly from its byte view. All four chaining
+# words are reduced to 32 bits; the rotate combines disjoint bit ranges.
+private proc md5_block in src:bytes pos:word a:word b:word c:word d:word ok = err =
+  locals aa:word bb:word cc:word dd:word i:word g:word f:word x:word k:word m:word s:word tmp:word turn:word
+  set aa a
+  set bb b
+  set cc c
+  set dd d
+  set i 0
+step:
+  lt i 16 -> first choose_second
+first:
+  # F(b,c,d) = d xor (b and (c xor d)).
+  xor f c d
+  and f b f
+  xor f d f
+  set g i
+  jump rotate
+choose_second:
+  lt i 32 -> second choose_third
+second:
+  # G(b,c,d) = c xor (d and (b xor c)).
+  xor f b c
+  and f d f
+  xor f c f
+  mul g i 5
+  add g g 1
+  jump rotate
+choose_third:
+  lt i 48 -> third fourth
+third:
+  xor f b c
+  xor f f d
+  mul g i 3
+  add g g 5
+  jump rotate
+fourth:
+  # I(b,c,d) = c xor not((not b) and d), with a 32-bit complement.
+  xor f b 0xffffffff
+  and f f d
+  xor f f 0xffffffff
+  xor f f c
+  mul g i 7
+rotate:
+  and g g 15
+  shl g g 2
+  add g pos g
+  bytes.read m src g u32le else invalid
+  set k i
+  call md5_constant k else invalid
+  add x a f
+  add x x k
+  add x x m
+  and x x 0xffffffff
+  and s i 0x30
+  shr s s 2
+  and tmp i 3
+  add s s tmp
+  call md5_rotation s else invalid
+  sub tmp 32 s
+  shr turn x tmp
+  shl x x s
+  add x x turn
+  add x x b
+  set a d
+  set d c
+  set c b
+  and b x 0xffffffff
+  add i i 1
+  lt i 64 -> step done
+done:
+  add a a aa
+  and a a 0xffffffff
+  add b b bb
+  and b b 0xffffffff
+  add c c cc
+  and c c 0xffffffff
+  add d d dd
+  and d d 0xffffffff
+  return ok
+invalid:
+  return err
+end
+
+private proc md5_load in ctx:bytes a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals w:word x:word y:word z:word
+  bytes.read w ctx 0 u32le else invalid
+  bytes.read x ctx 4 u32le else invalid
+  bytes.read y ctx 8 u32le else invalid
+  bytes.read z ctx 12 u32le else invalid
+  set a w
+  set b x
+  set c y
+  set d z
+  return ok
+invalid:
+  return err
+end
+
+private proc md5_store in dst:mutbytes a:word b:word c:word d:word ok = err =
+  bytes.write dst 0 u32le a else invalid
+  bytes.write dst 4 u32le b else invalid
+  bytes.write dst 8 u32le c else invalid
+  bytes.write dst 12 u32le d else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc md5_zero in dst:mutbytes at:word stop:word ok = err =
+next:
+  lt at stop -> zero done
+zero:
+  bytes.store dst at 0 else invalid
+  add at at 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Leaves pos at the next input byte. Only partial blocks enter the state
+# buffer; complete unbuffered blocks are consumed in the original view.
+private proc md5_copy in dst:mutbytes at:word src:bytes pos:word count:word ok = err =
+  locals byte:word
+next:
+  eq count 0 -> done copy
+copy:
+  bytes.load byte src pos else invalid
+  bytes.store dst at byte else invalid
+  add pos pos 1
+  add at at 1
+  sub count count 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
+# and a 64-byte partial block. Start a new message by initializing 88 bytes.
+proc md5_init in ctx:mutbytes written?:word ok = written err =
+  locals cap:word a:word b:word c:word d:word at:word stop:word
+  bytes.len cap ctx
+  le 88 cap else invalid
+  set a 0x67452301
+  set b 0xefcdab89
+  set c 0x98badcfe
+  set d 0x10325476
+  call md5_store ctx a b c d else invalid
+  bytes.write ctx 16 u64le 0 else invalid
+  set at 24
+  set stop 88
+  call md5_zero ctx at stop else invalid
+  set written 88
+  return ok
+invalid:
+  return err
+end
+
+proc md5_update in ctx:mutbytes src:bytes consumed?:word ok = consumed err =
+  locals cap:word size:word total:word used:word pos:word at:word count:word base:word
+  locals a:word b:word c:word d:word
+  bytes.len cap ctx
+  le 88 cap else invalid
+  bytes.len size src
+  eq size 0 -> done start
+start:
+  call md5_load ctx a b c d else invalid
+  bytes.read total ctx 16 u64le else invalid
+  and used total 63
+  add total total size
+  set pos 0
+  set base 24
+  eq used 0 -> full buffered
+buffered:
+  add at base used
+  sub count 64 used
+  le count size -> fill short
+short:
+  set count size
+  call md5_copy ctx at src pos count else invalid
+  jump save_count
+fill:
+  call md5_copy ctx at src pos count else invalid
+  call md5_block ctx base a b c d else invalid
+full:
+  sub count size pos
+  le 64 count -> block tail
+block:
+  call md5_block src pos a b c d else invalid
+  add pos pos 64
+  jump full
+tail:
+  set at 24
+  call md5_copy ctx at src pos count else invalid
+  call md5_store ctx a b c d else invalid
+save_count:
+  bytes.write ctx 16 u64le total else invalid
+done:
+  set consumed size
+  return ok
+invalid:
+  return err
+end
+
+# Finalization uses the context's partial block for padding and consumes that
+# context. The digest contains exactly 16 bytes. Initialize before reuse.
+proc md5_final in ctx:mutbytes digest:mutbytes written?:word ok = written err =
+  locals cap:word total:word used:word at:word stop:word base:word bits:word a:word b:word c:word d:word
+  bytes.len cap ctx
+  le 88 cap else invalid
+  bytes.len cap digest
+  le 16 cap else invalid
+  call md5_load ctx a b c d else invalid
+  bytes.read total ctx 16 u64le else invalid
+  and used total 63
+  set base 24
+  add at base used
+  bytes.store ctx at 128 else invalid
+  add at at 1
+  le at 80 -> length extra
+extra:
+  set stop 88
+  call md5_zero ctx at stop else invalid
+  call md5_block ctx base a b c d else invalid
+  set at 24
+length:
+  set stop 80
+  call md5_zero ctx at stop else invalid
+  shl bits total 3
+  bytes.write ctx 80 u64le bits else invalid
+  call md5_block ctx base a b c d else invalid
+  call md5_store ctx a b c d else invalid
+  call md5_store digest a b c d else invalid
+  set written 16
+  return ok
+invalid:
+  return err
+end
+

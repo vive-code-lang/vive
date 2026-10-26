@@ -1,0 +1,8 @@
+path	sites	removed_blocks	b0_o200k	b1_o200k	b0_cl100k	b1_cl100k	bytes_saved
+ports/ffmpeg/authoring/paeth/first.vive	8	1	358	335	352	329	101
+ports/ffmpeg/png.vive	17	4	1135	1077	1117	1059	275
+ports/ffmpeg/flac.vive	23	4	1362	1288	1357	1283	341
+ports/ffmpeg/flac_encode.vive	36	5	1904	1797	1896	1789	506
+ports/ffmpeg/flac_encode_subframe.vive	29	3	2208	2132	2203	2127	353
+ports/ffmpeg/flac_framing.vive	104	12	3813	3533	3806	3526	1292
+ports/ffmpeg/flac_subframe.vive	83	7	4390	4182	4340	4132	1067

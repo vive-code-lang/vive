@@ -95,7 +95,8 @@ failed:
 end
 
 # Sum(folded) >> k bounds Sum(folded >> k) from above. Select an inexpensive
-# order and parameter with this bound, then measure the exact selected partition.
+# order and parameter with this bound. The exact count is needed only when
+# the intervals leave a stereo or capacity decision unresolved.
 private proc enc_consider in n:word width:word order:word total:word best:word kind:word rice:word ok = err =
   locals count:word fixed:word param:word cost:word extra:word
   lt order n -> begin done
@@ -180,14 +181,15 @@ failed:
 end
 
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
-proc flac_encode_plan in src:bytes stride:word mode:word n:word width:word kind?:word rice?:word bits?:word ok = kind rice bits err =
-  locals s0:word s1:word s2:word s3:word s4:word best:word choice:word k:word order:word exact:word
+proc flac_encode_plan in src:bytes stride:word mode:word n:word width:word kind?:word rice?:word lower?:word bits?:word ok = kind rice lower bits err =
+  locals s0:word s1:word s2:word s3:word s4:word best:word choice:word k:word order:word spread:word
   call enc_sums src stride mode n s0 s1 s2 s3 s4 else failed
   eq s1 0 -> constant predictive
 constant:
   set kind 0
   set rice 0
   add bits width 8
+  set lower bits
   return ok
 predictive:
   mul best n width
@@ -204,17 +206,36 @@ predictive:
   call enc_consider n width order s3 best choice k else failed
   set order 4
   call enc_consider n width order s4 best choice k else failed
-  eq choice 1 -> verbatim fixed
-verbatim:
-  set exact best
-  jump done
-fixed:
-  sub order choice 8
-  call enc_exact src stride mode n width order k exact else failed
-done:
   set kind choice
   set rice k
-  set bits exact
+  set bits best
+  set lower best
+  lt choice 8 -> done fixed
+fixed:
+  eq k 0 -> done interval
+interval:
+  # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
+  # N is the number of residuals, so this also covers a single residual.
+  sub order choice 8
+  sub spread n order
+  sub spread spread 1
+  sub lower best spread
+done:
+  return ok
+failed:
+  return err
+end
+
+# Collapse the interval only if a capacity or stereo decision needs it.
+proc flac_encode_resolve in src:bytes stride:word mode:word n:word width:word kind:word rice:word lower:word bits:word ok = err =
+  locals order:word actual:word
+  eq lower bits -> done measure
+measure:
+  sub order kind 8
+  call enc_exact src stride mode n width order rice actual else failed
+  set lower actual
+  set bits actual
+done:
   return ok
 failed:
   return err

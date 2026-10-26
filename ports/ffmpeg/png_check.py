@@ -105,7 +105,23 @@ def direct(lib):
             denied += 1
     assert invoke(bytes(8), bytes(7), 4, 2, False) is None
     denied += 1
-    return {'calls': calls, 'refusals_with_untouched_destination_and_count': denied,
+    # The public row ABI also accepts partial pixels and longer prior loans.
+    # Exercise both sides of eight-byte packed groups with independently built residuals.
+    partial_calls = calls
+    for bpp in BPPS:
+        for n in [*range(bpp, bpp + 24), 63, 64, 65, 127, 128, 129, 2033, 2048, 2049, 4092]:
+            raw = rng.randbytes(n)
+            previous = rng.randbytes(n)
+            for kind in range(5):
+                encoded = residual(raw, previous, kind, bpp)
+                assert invoke(encoded, previous, kind, bpp, False, cap=n+3) == raw
+                assert invoke(encoded, previous+b'pad', kind, bpp, False, cap=n+3) == raw
+                assert invoke(encoded, previous, kind, bpp, True) == raw
+                first = residual(raw, bytes(n), kind, bpp)
+                assert invoke(first, b'', kind, bpp, False, cap=n+3) == raw
+    partial_calls = calls - partial_calls
+    return {'calls': calls, 'partial_width_and_longer_view_calls': partial_calls,
+            'refusals_with_untouched_destination_and_count': denied,
             'filter_types': list(KINDS), 'bytes_per_pixel': list(BPPS),
             'cases': ['previous row distinct', 'previous row in place', 'empty previous on first row',
                       'Paeth ties and byte wrap', 'short spans, illegal filter/BPP and overlapping source refused']}

@@ -30,11 +30,12 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 "$app" -f rawvideo -pix_fmt rgba -video_size 256x128 -i frame.rgba -c:v qoi -f image2pipe frame.qoi
 "$app" -f image2pipe -i frame.qoi -pix_fmt rgba -f rawvideo restored.rgba
 "$app" -f flac -i album.flac -f wav restored.wav
+"$app" -f s16le -ar 48000 -ac 2 -i stereo.pcm -f flac album.flac
 "$app" -f yuv4mpegpipe -i frames.y4m -f rawvideo frames.yuv
 "$app" -f s24be -ac 2 -i stereo.s24be -f s32le stereo.s32le
 ```
 
-`-` selects stdin or stdout. Raw audio and YUV4MPEG2 process bounded blocks or frames. A Y4M pipe can emit a requested number of frames while the producer remains open. WAVE, standalone FLAC, and complete-image inputs map files or spool pipes to determine their size. FLAC→WAVE measures the decoded payload, so even an unknown STREAMINFO sample count produces a correct RIFF header. Raw `-ar` and `-ac` describe input. FLAC checks frame CRCs and any declared sample count. Stream MD5, FLAC encoding, resampling, remixing, multiple streams, RF64 and RIFX remain outside these CLI profiles.
+`-` selects stdin or stdout. Raw audio and YUV4MPEG2 process bounded blocks or frames. A Y4M pipe can emit a requested number of frames while the producer remains open. WAVE, compressed FLAC and complete-image inputs map files or spool pipes to determine their size. FLAC→WAVE measures the decoded payload, so an unknown STREAMINFO sample count still produces a correct RIFF header. FLAC decoding checks frame CRCs and any declared sample count. The encoder accepts mono/stereo PCM16, emits frames before raw input EOF, and writes sample counts, frame sizes and a checked PCM MD5 into seekable output. A nonseekable output uses the format’s unknown totals and digest. Raw `-ar` and `-ac` describe input. Resampling, remixing, multiple streams, RF64 and RIFX remain outside the standalone CLI. [Standalone FLAC and tests](flac_output.md)
 
 ## Check the port
 
