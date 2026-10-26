@@ -1,0 +1,475 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libavutil/mathematics.c (2005-2012) and rational.c
+# (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+private proc i32 in x:word out?:word ok = out err =
+  shl out x 32
+  sar out out 32 64
+  return ok
+end
+
+private proc magnitude in x:word out?:word ok = out err =
+  lt x 9223372036854775808 -> positive negative
+positive:
+  set out x
+  return ok
+negative:
+  sub out 0 x
+  return ok
+end
+
+private proc signed_less in x:word y:word out?:word ok = out err =
+  locals sx:word sy:word
+  xor sx x 9223372036854775808
+  xor sy y 9223372036854775808
+  lt sx sy -> yes no
+yes:
+  set out 1
+  return ok
+no:
+  set out 0
+  return ok
+end
+
+# Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
+private proc product in a:word b:word hi?:word lo?:word ok = hi lo err =
+  locals a0:word a1:word b0:word b1:word p:word mid:word carry:word
+  and a0 a 4294967295
+  shr a1 a 32
+  and b0 b 4294967295
+  shr b1 b 32
+  mul p a0 b0
+  and lo p 4294967295
+  shr carry p 32
+  mul mid a1 b0
+  add mid mid carry
+  shr hi mid 32
+  and mid mid 4294967295
+  mul p a0 b1
+  add mid mid p
+  shr carry mid 32
+  add hi hi carry
+  mul p a1 b1
+  add hi hi p
+  shl mid mid 32
+  xor lo lo mid
+  return ok
+end
+
+# Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
+# remainder is below c, so shifting it plus the next bit fits an unsigned word.
+private proc wide_quotient in hi:word lo:word c:word out?:word ok = out err =
+  locals rem:word bit:word left:word bits:word
+  eq hi 0 -> direct wide
+direct:
+  divmod out rem lo c ?
+  return ok
+wide:
+  set rem hi
+  set bits lo
+  set out 0
+  set left 64
+loop:
+  shr bit bits 63
+  shl bits bits 1
+  shl rem rem 1
+  xor rem rem bit
+  shl out out 1
+  le c rem -> take next
+take:
+  sub rem rem c
+  xor out out 1
+next:
+  sub left left 1
+  eq left 0 -> done loop
+done:
+  return ok
+end
+
+private proc positive_rescale in a:word b:word c:word mode:word out?:word ok = out err =
+  locals hi:word lo:word bias:word bit:word
+  eq mode 5 -> nearest directed
+nearest:
+  shr bias c 1
+  jump multiply
+directed:
+  and bit mode 1
+  eq bit 0 -> zero away
+zero:
+  set bias 0
+  jump multiply
+away:
+  sub bias c 1
+multiply:
+  call product a b hi lo ?
+  add lo lo bias
+  lt lo bias -> carry divide
+carry:
+  add hi hi 1
+divide:
+  le c hi -> overflow wide
+wide:
+  call wide_quotient hi lo c out ?
+  le out 9223372036854775807 -> done overflow
+overflow:
+  set out 9223372036854775808
+done:
+  return ok
+end
+
+proc av_rescale_rnd in a:word b:word c:word rnd:word out?:word ok = out err =
+  locals mode:word flag:word neg:word bit:word magnitudeA:word scaled:word
+  eq c 0 -> invalid validate
+validate:
+  le c 9223372036854775807 else invalid
+  le b 9223372036854775807 else invalid
+  and mode rnd 4294959103
+  le mode 5 else invalid
+  eq mode 4 -> invalid pass
+pass:
+  and flag rnd 8192
+  eq flag 0 -> sign extremes
+extremes:
+  eq a 9223372036854775808 -> unchanged check_max
+check_max:
+  eq a 9223372036854775807 -> unchanged sign
+unchanged:
+  set out a
+  return ok
+sign:
+  shr neg a 63
+  eq neg 0 -> positive negative
+positive:
+  call positive_rescale a b c mode out ?
+  return ok
+negative:
+  sub magnitudeA 0 a
+  eq a 9223372036854775808 -> clamp swap
+clamp:
+  set magnitudeA 9223372036854775807
+swap:
+  shr bit mode 1
+  and bit bit 1
+  xor mode mode bit
+  call positive_rescale magnitudeA b c mode scaled ?
+  sub out 0 scaled
+  return ok
+invalid:
+  set out 9223372036854775808
+  return ok
+end
+
+private proc factors in sn:word sd:word dn:word dd:word b?:word c?:word ok = b c err =
+  locals sn32:word sd32:word dn32:word dd32:word
+  call i32 sn sn32 ?
+  call i32 sd sd32 ?
+  call i32 dn dn32 ?
+  call i32 dd dd32 ?
+  mul b sn32 dd32
+  mul c dn32 sd32
+  return ok
+end
+
+proc av_rescale_q_rnd in a:word sn:word sd:word dn:word dd:word rnd:word out?:word ok = out err =
+  locals b:word c:word
+  call factors sn sd dn dd b c ?
+  call av_rescale_rnd a b c rnd out ?
+  return ok
+end
+
+proc av_compare_ts in ta:word an:word ad:word tb:word bn:word bd:word out?:word ok = out err =
+  locals a:word b:word x:word y:word down:word less:word rx:word ry:word later:word
+  call factors an ad bn bd a b ?
+  call magnitude ta x ?
+  call magnitude tb y ?
+  le x 2147483647 else scaled
+  le y 2147483647 else scaled
+  le a 2147483647 else scaled
+  le b 2147483647 -> direct scaled
+direct:
+  mul x ta a
+  mul y tb b
+  eq x y -> equal direct_order
+direct_order:
+  call signed_less x y less ?
+  eq less 1 -> before after
+scaled:
+  set down 2
+  call av_rescale_rnd ta a b down rx ?
+  call signed_less rx tb less ?
+  eq less 1 -> before other
+other:
+  call av_rescale_rnd tb b a down ry ?
+  call signed_less ry ta later ?
+  eq later 1 -> after equal
+before:
+  set out 18446744073709551615
+  return ok
+equal:
+  set out 0
+  return ok
+after:
+  set out 1
+  return ok
+end
+
+# Reduce (signed32 * signed32)/signed32 to the nearest AVRational with both
+# components <= INT_MAX. Its convergents never exceed the original magnitudes.
+private proc scaled_fraction in num:word den:word inc:word rn?:word rd?:word ok = rn rd err =
+  locals x:word y:word k:word raw:word n:word d:word s:word p:word q:word rem:word oldN:word oldD:word curN:word curD:word newN:word newD:word cap:word scratch:word bound:word left:word right:word
+  call i32 num x ?
+  call i32 den y ?
+  call i32 inc k ?
+  mul raw x k
+  xor s raw y
+  shr s s 63
+  call magnitude raw n ?
+  call magnitude y d ?
+  set p n
+  set q d
+gcd:
+  eq q 0 -> normalize gcd_step
+gcd_step:
+  divmod scratch rem p q ?
+  set p q
+  set q rem
+  jump gcd
+normalize:
+  eq p 0 -> bound_check divide
+divide:
+  divmod n rem n p ?
+  divmod d rem d p ?
+bound_check:
+  le n 2147483647 else approximate
+  le d 2147483647 else approximate
+  set rn n
+  set rd d
+  jump sign
+approximate:
+  set oldN 0
+  set oldD 1
+  set curN 1
+  set curD 0
+convergent:
+  eq d 0 -> best step
+step:
+  divmod q rem n d ?
+  mul newN q curN
+  add newN newN oldN
+  mul newD q curD
+  add newD newD oldD
+  le newN 2147483647 else limit
+  le newD 2147483647 else limit
+  set oldN curN
+  set oldD curD
+  set curN newN
+  set curD newD
+  set n d
+  set d rem
+  jump convergent
+limit:
+  set cap q
+  eq curN 0 -> limit_den limit_num
+limit_num:
+  sub scratch 2147483647 oldN
+  divmod cap rem scratch curN ?
+limit_den:
+  eq curD 0 -> choose den_cap
+den_cap:
+  sub scratch 2147483647 oldD
+  divmod bound rem scratch curD ?
+  lt bound cap -> take_cap choose
+take_cap:
+  set cap bound
+choose:
+  mul left cap curD
+  shl left left 1
+  add left left oldD
+  mul left left d
+  mul right n curD
+  le left right -> best truncated
+truncated:
+  mul curN curN cap
+  add curN curN oldN
+  mul curD curD cap
+  add curD curD oldD
+best:
+  set rn curN
+  set rd curD
+sign:
+  eq s 0 -> done negate
+negate:
+  sub rn 0 rn
+done:
+  return ok
+end
+
+# Check the signed intermediates used by the stateful functions. The two-word
+# rescale above handles its own sentinel as part of the published FFmpeg API.
+private proc signed_add in a:word b:word out?:word ok = out err =
+  locals sum:word ab:word ax:word
+  add sum a b
+  xor ab a b
+  shr ab ab 63
+  eq ab 1 -> valid same_sign
+same_sign:
+  xor ax a sum
+  le ax 9223372036854775807 ?
+valid:
+  set out sum
+  return ok
+end
+
+private proc signed_sub in a:word b:word out?:word ok = out err =
+  locals diff:word ab:word ax:word
+  sub diff a b
+  xor ab a b
+  le ab 9223372036854775807 -> valid opposite
+opposite:
+  xor ax a diff
+  le ax 9223372036854775807 ?
+valid:
+  set out diff
+  return ok
+end
+
+private proc saturated_add in a:word b:word out?:word ok = out err =
+  call signed_add a b out -> done clamp
+clamp:
+  lt a 9223372036854775808 -> high low
+high:
+  set out 9223372036854775807
+  return ok
+low:
+  set out 9223372036854775808
+done:
+  return ok
+end
+
+proc av_add_stable in tn:word td:word ts:word inum:word iden:word inc:word out?:word ok = out err =
+  locals n:word d:word m:word scale:word ma:word da:word q:word rem:word sign:word limit:word less:word smaller:word near:word old:word oldTs:word next:word offset:word
+  eq inc 1 -> original multiply
+original:
+  call i32 inum n ?
+  call i32 iden d ?
+  jump ratios
+multiply:
+  call scaled_fraction inum iden inc n d ?
+ratios:
+  call factors n d tn td m scale ?
+  eq scale 0 -> refused divide
+divide:
+  call magnitude m ma ?
+  call magnitude scale da ?
+  divmod q rem ma da ?
+  eq rem 0 -> integral fallback
+integral:
+  xor sign m scale
+  lt sign 9223372036854775808 -> upper negate
+negate:
+  sub q 0 q
+upper:
+  # The pinned stable-add binary compares the wrapped signed limit even for
+  # a negative integral step. Spell that machine behavior as word arithmetic.
+  sub limit 9223372036854775807 q
+  call signed_less limit ts less ?
+  eq less 0 -> exact fallback
+exact:
+  add out ts q
+  return ok
+fallback:
+  call signed_less m scale smaller ?
+  eq smaller 1 -> unchanged round
+round:
+  set near 5
+  call av_rescale_q_rnd ts tn td n d near old ?
+  call av_rescale_q_rnd old n d tn td near oldTs ?
+  eq old 9223372036854775807 -> unchanged check_min
+check_min:
+  eq old 9223372036854775808 -> unchanged check_old_ts
+check_old_ts:
+  eq oldTs 9223372036854775808 -> unchanged advance
+advance:
+  add old old 1
+  call av_rescale_q_rnd old n d tn td near next ?
+  call signed_sub ts oldTs offset ?
+  call saturated_add next offset out ?
+  return ok
+unchanged:
+  set out ts
+  return ok
+refused:
+  return err
+end
+
+# last and nextLast are separate words so a refused call cannot modify state.
+proc av_rescale_delta in inum:word iden:word ts:word fn:word fd:word duration:word last:word onum:word oden:word out?:word nextLast?:word ok = out nextLast err =
+  locals dur:word near:word down:word up:word one:word left:word right:word less:word copy:word twice:word early:word late:word a:word b:word rounded:word plus:word lowTwice:word highTwice:word lo:word hi:word below:word above:word pos:word base:word published:word next:word
+  eq ts 9223372036854775808 -> refuse valid
+valid:
+  call i32 duration dur ?
+  le dur 2147483647 ?
+  set near 5
+  eq last 9223372036854775808 -> simple has_last
+has_last:
+  eq dur 0 -> simple scales
+scales:
+  call factors inum iden onum oden left right ?
+  call signed_less right left less ?
+  eq less 0 -> simple bounds
+simple:
+  call av_rescale_q_rnd ts inum iden fn fd near base ?
+  call signed_add base dur next ?
+  call av_rescale_q_rnd ts inum iden onum oden near published ?
+  jump done
+bounds:
+  set one 1
+  set down 2
+  set up 3
+  set copy ts
+  call signed_add ts copy twice ?
+  call signed_sub twice one early ?
+  call signed_add twice one late ?
+  call av_rescale_q_rnd early inum iden fn fd down a ?
+  sar a a 1 64
+  call av_rescale_q_rnd late inum iden fn fd up rounded ?
+  call signed_add rounded one plus ?
+  sar b plus 1 64
+  set copy a
+  call signed_add a copy lowTwice ?
+  call signed_sub lowTwice b lo ?
+  call signed_less last lo below ?
+  eq below 1 -> simple upper
+upper:
+  set copy b
+  call signed_add b copy highTwice ?
+  call signed_sub highTwice a hi ?
+  call signed_less hi last above ?
+  eq above 1 -> simple clip
+clip:
+  drop below
+  call signed_less last a below ?
+  eq below 1 -> at_a upper_clip
+upper_clip:
+  drop above
+  call signed_less b last above ?
+  eq above 1 -> at_b inside
+at_a:
+  set pos a
+  jump clipped
+at_b:
+  set pos b
+  jump clipped
+inside:
+  set pos last
+clipped:
+  call signed_add pos dur next ?
+  call av_rescale_q_rnd pos fn fd onum oden near published ?
+done:
+  set out published
+  set nextLast next
+  return ok
+refuse:
+  return err
+end

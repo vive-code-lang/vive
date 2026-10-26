@@ -1,0 +1,150 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ffmpeg_cli": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "reader_revision": "bbbe3e31717bf8e7e0c6c1416272a22656a6a415",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "host": "Darwin 25.6.0 arm64",
+  "stock_compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "linked_oracle": "unmodified FFmpeg 8.1.1 static libavutil 60.26.101",
+  "validated_builds": [
+    "-std=c11 -O2",
+    "-std=c11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+  ],
+  "sanitizer_scope": "Generated checked code, checked Matroska probe and C test driver; both builds use the same uninstrumented stock libavutil archive.",
+  "numeric": {
+    "libavutil": 3938917,
+    "ffmpeg": "8.1.1",
+    "rescale": 266160,
+    "wide_integer_oracle": 266160,
+    "rational": 183060,
+    "compare": 144180,
+    "stable": 66697,
+    "delta": 274993,
+    "refusals": 7,
+    "linked_oracle_calls": 935090
+  },
+  "media_summary": {
+    "physical_packets": 72,
+    "pcm_samples": 39201,
+    "backward_video_pts": 14,
+    "missing_pts": 3,
+    "linked_oracle_calls": 480
+  },
+  "media": [
+    {
+      "fixture": "audio_first_eof-input.mkv",
+      "kind": "FFmpeg MPEG-4/PCM",
+      "physical_packets": 31,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 0,
+        "audio": 0
+      },
+      "missing_pts": 0,
+      "backward_video_pts": 9,
+      "pcm_samples": 5489,
+      "calls": {
+        "rational": 93,
+        "compare": 60,
+        "stable": 31,
+        "delta": 31
+      }
+    },
+    {
+      "fixture": "video_first_eof-input.mkv",
+      "kind": "FFmpeg MPEG-4/PCM",
+      "physical_packets": 9,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 0,
+        "audio": 0
+      },
+      "missing_pts": 0,
+      "backward_video_pts": 1,
+      "pcm_samples": 20113,
+      "calls": {
+        "rational": 27,
+        "compare": 16,
+        "stable": 9,
+        "delta": 9
+      }
+    },
+    {
+      "fixture": "offset_audio-input.mkv",
+      "kind": "FFmpeg MPEG-4/PCM",
+      "physical_packets": 16,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 0,
+        "audio": 73
+      },
+      "missing_pts": 0,
+      "backward_video_pts": 4,
+      "pcm_samples": 12547,
+      "calls": {
+        "rational": 48,
+        "compare": 30,
+        "stable": 16,
+        "delta": 16
+      }
+    },
+    {
+      "fixture": "fixed_fractional_default.mkv",
+      "kind": "authored Matroska lacing",
+      "physical_packets": 5,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 10,
+        "audio": 7
+      },
+      "missing_pts": 0,
+      "backward_video_pts": 0,
+      "pcm_samples": 384,
+      "calls": {
+        "rational": 15,
+        "compare": 8,
+        "stable": 5,
+        "delta": 5
+      }
+    },
+    {
+      "fixture": "ebml_no_packet_clock.mkv",
+      "kind": "authored Matroska lacing",
+      "physical_packets": 5,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 10,
+        "audio": 7
+      },
+      "missing_pts": 3,
+      "backward_video_pts": 0,
+      "pcm_samples": 62,
+      "calls": {
+        "rational": 15,
+        "compare": 2,
+        "stable": 2,
+        "delta": 2
+      }
+    },
+    {
+      "fixture": "xiph_255_continuations.mkv",
+      "kind": "authored Matroska lacing",
+      "physical_packets": 6,
+      "time_base": "1/1000",
+      "first_pts": {
+        "video": 10,
+        "audio": 7
+      },
+      "missing_pts": 0,
+      "backward_video_pts": 0,
+      "pcm_samples": 606,
+      "calls": {
+        "rational": 18,
+        "compare": 10,
+        "stable": 6,
+        "delta": 6
+      }
+    }
+  ]
+}
