@@ -1,0 +1,159 @@
+import storage
+
+# A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
+# every pixel. A dry pass reads the complete packet without touching the frame.
+# The host applies an admitted immutable packet to the same dimensions.
+proc qtrle_rgb24_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word paint:word out?:word ok = out err =
+  locals n:word stop:word field:word start:word lines:word pos:word row:word col:word at:word byte:word run:word source:word copies:word step:word
+  locals remaining:word end:word limit:word rowbytes:word row_at:word pixels:word changed:word area:word color:word
+  le 1 width else bad
+  le width 0x7fffffff else bad
+  le 1 height else bad
+  le height 0x7fffffff else bad
+  le paint 1 else bad
+  bytes.len n src
+  bytes.read field src 0 u32be else bad
+  and stop field 0x3fffffff
+  le 4 stop else bad
+  le stop n else bad
+  lt stop 8 -> unchanged flags
+flags:
+  bytes.read field src 4 u16be else bad
+  and field field 8
+  eq field 0 -> whole partial
+whole:
+  set start 0
+  set lines height
+  set pos 6
+  jump rows
+partial:
+  le 14 stop else bad
+  bytes.read start src 6 u16be else bad
+  bytes.read lines src 10 u16be else bad
+  set pos 14
+rows:
+  add end start lines
+  le end height else bad
+  eq lines 0 -> unchanged prepare
+prepare:
+  set row start
+  set row_at 0
+  set changed 0
+  eq paint 0 -> line geometry
+geometry:
+  le flipped 1 else bad
+  mul rowbytes width 3
+  le rowbytes pitch else bad
+  le pitch 0x80000000 else bad
+  sub at height 1
+  mul limit at pitch
+  add limit limit rowbytes
+  bytes.len n dst
+  le limit n else bad
+line:
+  eq row end -> finish first_skip
+first_skip:
+  lt pos stop else bad
+  bytes.load byte src pos else bad
+  add pos pos 1
+  # A zero in place of the initial skip is the pixel-stream terminator.
+  eq byte 0 -> terminator begin_row
+terminator:
+  eq pos stop else bad
+  jump finish
+begin_row:
+  sub col byte 1
+  le col width else bad
+  eq paint 0 -> command output_row
+output_row:
+  set at row
+  eq flipped 0 -> address reverse
+reverse:
+  sub at height row
+  sub at at 1
+address:
+  mul row_at at pitch
+command:
+  lt pos stop else bad
+  bytes.load byte src pos else bad
+  add pos pos 1
+  eq byte 255 -> end_line opcode
+opcode:
+  eq byte 0 -> skip kind
+skip:
+  lt pos stop else bad
+  bytes.load byte src pos else bad
+  add pos pos 1
+  lt 0 byte else bad
+  sub byte byte 1
+  add col col byte
+  le col width else bad
+  jump command
+kind:
+  lt byte 128 -> literal repeat
+literal:
+  set run byte
+  set copies run
+  set step 3
+  jump span
+repeat:
+  sub run 256 byte
+  set copies 1
+  set step 0
+span:
+  sub remaining width col
+  le run remaining else bad
+  mul pixels copies 3
+  sub remaining stop pos
+  le pixels remaining else bad
+  set source pos
+  add pos pos pixels
+  add changed changed run
+  eq paint 0 -> advance fill
+fill:
+  mul at col 3
+  add at at row_at
+  set copies run
+pixel:
+  bytes.read color src source u24be else bad
+  bytes.write dst at u24be color else bad
+  add source source step
+  add at at 3
+  sub copies copies 1
+  eq copies 0 -> advance pixel
+advance:
+  add col col run
+  jump command
+end_line:
+  add row row 1
+  jump line
+finish:
+  eq changed 0 -> unchanged classify
+classify:
+  mul area width height
+  select.eq out changed area 2 1
+  return ok
+unchanged:
+  set out 0
+  return ok
+bad:
+  return err
+end
+
+# Standalone callers can update an existing plane atomically with this entry.
+# The FFmpeg adapter uses the same two passes around its refcounted allocation.
+proc qtrle_rgb24 in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word out?:word ok = out err =
+  locals paint:word kind:word
+  set paint 0
+  call qtrle_rgb24_pass src dst width height pitch flipped paint kind else bad
+  eq kind 0 -> unchanged apply
+apply:
+  set paint 1
+  call qtrle_rgb24_pass src dst width height pitch flipped paint out else bad
+  return ok
+unchanged:
+  set out 0
+  return ok
+bad:
+  return err
+end

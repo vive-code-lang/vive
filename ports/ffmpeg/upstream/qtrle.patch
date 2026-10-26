@@ -1,0 +1,50 @@
+--- a/configure
++++ b/configure
+@@ -242,4 +242,5 @@
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
++  --enable-libvive-qtrle   decode RGB24 QuickTime Animation packets with checked Vive [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
+@@ -2011,4 +2012,5 @@
+     gmp
+     libaribb24
++    libvive_qtrle
+     liblensfun
+     libopencore_amrnb
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_qtrle     && { require libvive_qtrle qtrle_vive.h vive_qtrle_rgb24_pass -lvive_qtrle;
++                               avcodec_extralibs="$avcodec_extralibs libvive_qtrle_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavcodec/qtrle.c
++++ b/libavcodec/qtrle.c
+@@ -33,4 +33,5 @@
+ 
+ #include <string.h>
++#include "config.h"
+ 
+ #include "avcodec.h"
+@@ -40,4 +41,7 @@
+ 
+ #include "libavutil/attributes.h"
++#if CONFIG_LIBVIVE_QTRLE
++#include "qtrle_adapter.h"
++#endif
+ 
+ typedef struct QtrleContext {
+@@ -456,4 +460,12 @@
+     int ret, size;
+ 
++#if CONFIG_LIBVIVE_QTRLE
++    if (avctx->bits_per_coded_sample == 24) {
++        ret = vive_qtrle_frame(avctx, s->frame, avpkt, &duplicate);
++        if (ret < 0)
++            return ret;
++        goto done;
++    }
++#endif
+     bytestream2_init(&s->g, avpkt->data, avpkt->size);
+ 
