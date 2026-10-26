@@ -1,0 +1,92 @@
+import frame.vive
+
+# Inspect a bounded prefix at a known physical packet boundary. kind=0 asks
+# for more prefix bytes, 1 is audio, 2 is ID3v2, 3 is terminal ID3v1, and 4 is ID3v2 with a footer.
+# extent counts bytes from the current boundary, including the header.
+proc mpa_prefix in src:bytes info:mutbytes kind?:word extent?:word ok = kind extent err =
+  locals n:word marker:word code:word major:word minor:word flags:word valid:word raw:word mask:word size:word part:word pos:word frame:word
+  bytes.len n src
+  lt n 3 -> need_three signature
+need_three:
+  set kind 0
+  set extent 3
+  return ok
+signature:
+  bytes.read marker src 0 u24be ?
+  eq marker 0x494433 -> id3 v1_marker
+v1_marker:
+  eq marker 0x544147 -> v1 audio
+v1:
+  set kind 3
+  set extent 128
+  return ok
+audio:
+  lt n 4 -> need_four geometry
+need_four:
+  set kind 0
+  set extent 4
+  return ok
+geometry:
+  # A free-format header has no physical packet size. Do not guess a boundary
+  # from sync-looking payload bytes; FFmpeg's ordinary MP3 decoder refuses it.
+  bytes.load code src 2 ?
+  and code code 240
+  lt 0 code ?
+  call mpa_header src info frame ?
+  set kind 1
+  set extent frame
+  return ok
+id3:
+  lt n 10 -> need_ten id3_header
+need_ten:
+  set kind 0
+  set extent 10
+  return ok
+id3_header:
+  bytes.load major src 3 ?
+  le 2 major ?
+  le major 4 ?
+  bytes.load minor src 4 ?
+  lt minor 255 ?
+  bytes.load flags src 5 ?
+  select.eq valid major 2 0xc0 0xe0
+  select.eq valid major 4 0xf0 valid
+  and mask flags valid
+  eq mask flags ?
+  bytes.read raw src 6 u32be ?
+  and mask raw 0x80808080
+  eq mask 0 ?
+  set size 0
+  set pos 6
+synchsafe:
+  bytes.load part src pos ?
+  shl size size 7
+  add size size part
+  add pos pos 1
+  lt pos 10 -> synchsafe tag_size
+tag_size:
+  add size size 10
+  and flags flags 16
+  select.eq part flags 0 0 10
+  add size size part
+  select.eq kind flags 0 2 4
+  set extent size
+  return ok
+end
+
+# Compare a v2.4 footer to the first tag header (marker is reversed).
+proc mpa_footer in head:bytes foot:bytes length?:word ok = length err =
+  locals marker:word version:word fields:word a:word b:word
+  bytes.read marker foot 0 u24be ?
+  eq marker 0x334449 ?
+  bytes.load version foot 3 ?
+  eq version 4 ?
+  bytes.read fields head 3 u24be ?
+  bytes.read a foot 3 u24be ?
+  eq fields a ?
+  bytes.read a head 6 u32be ?
+  bytes.read b foot 6 u32be ?
+  eq a b ?
+  set length 10
+  return ok
+end

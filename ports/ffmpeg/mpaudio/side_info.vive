@@ -1,0 +1,225 @@
+import frame.vive
+
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
+# from FFmpeg 8.1.1 mpegaudiodec_common.c, Copyright (c) 2002 Fabrice Bellard.
+private table mp3_long_bands u16
+  0 2 4 6 8 10 12 15 18 22 26 31 37 45 55 67 81 98 119 144 171 209 288
+  0 2 4 6 8 10 12 15 18 21 25 30 36 44 53 64 78 95 115 138 165 192 288
+  0 2 4 6 8 10 12 15 18 22 27 33 41 51 63 78 97 120 148 182 224 275 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 57 68 81 97 116 139 166 197 232 270 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 6 12 18 24 30 36 44 54 66 80 96 116 140 168 200 238 283 284 285 286 287 288
+end
+
+private proc mp3_put8 in dst:mutbytes at:word val:word ok = err =
+  bytes.store dst at val ?
+  add at at 1
+  return ok
+end
+private proc mp3_put16 in dst:mutbytes at:word val:word ok = err =
+  bytes.write dst at u16le val ?
+  add at at 2
+  return ok
+end
+
+# Both branches of window_switching occupy 22 bits. Keep this row in locals
+# until its Huffman bounds and block type are known. The first pass does only
+# the admission work, so an invalid final row cannot publish earlier rows.
+private proc mp3_side_row in src:bytes pos:word dst:mutbytes row:word lsf:word rateIndex:word modeExt:word scfsi:word publish:word ok = err =
+  locals width:word prefix:word flags:word body:word tail:word big:word split:word block:word
+  locals part:word gain:word scale:word mixed:word t0:word t1:word t2:word g0:word g1:word g2:word
+  locals r0:word r1:word r2:word base:word band1:word band2:word longEnd:word shortStart:word pre:word scaleBit:word count1:word at:word
+  set width 29
+  call bits_read src pos width prefix ?
+  shr big prefix 8
+  and big big 511
+  le big 288 ?
+  select.eq width lsf 0 5 10
+  call bits_read src pos width flags ?
+  and split flags 1
+  set width 22
+  call bits_read src pos width body ?
+  select.eq width lsf 0 3 2
+  call bits_read src pos width tail ?
+  shr block body 20
+  eq split 0 -> admitted switched
+switched:
+  lt 0 block ?
+admitted:
+  eq publish 0 -> done fields
+fields:
+  shr part prefix 17
+  and gain prefix 255
+  eq modeExt 2 -> ms layout
+ms:
+  sub gain gain 2
+  and gain gain 65535
+layout:
+  shr scale flags 1
+  eq split 0 -> long short
+long:
+  set block 0
+  set mixed 0
+  shr t0 body 17
+  shr t1 body 12
+  and t1 t1 31
+  shr t2 body 7
+  and t2 t2 31
+  set g0 0
+  set g1 0
+  set g2 0
+  # Long region addresses select two cumulative scalefactor-band boundaries.
+  shr band1 body 3
+  and band1 band1 15
+  add band1 band1 1
+  and band2 body 7
+  add band2 band2 band1
+  add band2 band2 1
+  select.lt band2 22 band2 22 band2
+  mul base rateIndex 23
+  add r0 base band1
+  call mp3_long_bands r0 ?
+  add r1 base band2
+  call mp3_long_bands r1 ?
+  jump bands
+short:
+  shr mixed body 19
+  and mixed mixed 1
+  shr t0 body 14
+  and t0 t0 31
+  shr t1 body 9
+  and t1 t1 31
+  set t2 0
+  shr g0 body 6
+  and g0 g0 7
+  shr g1 body 3
+  and g1 g1 7
+  and g2 body 7
+  set r1 288
+  eq block 2 -> short_region transition_region
+short_region:
+  select.eq r0 rateIndex 8 36 18
+  jump bands
+transition_region:
+  select.le r0 rateIndex 2 18 27
+  select.eq r0 rateIndex 8 54 r0
+bands:
+  set longEnd 22
+  set shortStart 13
+  eq block 2 -> short_bands regions
+short_bands:
+  select.le longEnd rateIndex 2 8 6
+  select.eq longEnd mixed 0 0 longEnd
+  select.eq shortStart mixed 0 0 3
+regions:
+  select.lt r0 big r0 big r0
+  select.lt r1 big r1 big r1
+  sub r2 big r1
+  sub r1 r1 r0
+  shr pre tail 2
+  shr scaleBit tail 1
+  and scaleBit scaleBit 1
+  and count1 tail 1
+  mul at row 32
+  call mp3_put16 dst at part ?
+  call mp3_put16 dst at big ?
+  call mp3_put16 dst at gain ?
+  call mp3_put16 dst at scale ?
+  call mp3_put8 dst at block ?
+  call mp3_put8 dst at mixed ?
+  call mp3_put8 dst at t0 ?
+  call mp3_put8 dst at t1 ?
+  call mp3_put8 dst at t2 ?
+  call mp3_put8 dst at g0 ?
+  call mp3_put8 dst at g1 ?
+  call mp3_put8 dst at g2 ?
+  call mp3_put8 dst at pre ?
+  call mp3_put8 dst at scaleBit ?
+  call mp3_put8 dst at count1 ?
+  call mp3_put8 dst at scfsi ?
+  call mp3_put16 dst at r0 ?
+  call mp3_put16 dst at r1 ?
+  call mp3_put16 dst at r2 ?
+  call mp3_put8 dst at shortStart ?
+  call mp3_put8 dst at longEnd ?
+  bytes.write dst at u32le 0 ?
+done:
+  return ok
+end
+
+# Output rows are granule-major and channel-minor. Side information occupies
+# 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
+proc mp3_side_info in src:bytes dst:mutbytes mainOffset?:word backstep?:word ok = mainOffset backstep err =
+  locals raw:word layer:word rateIndex:word lsf:word channels:word modeExt:word crc:word start:word side:word stop:word n:word
+  locals first:word pos:word width:word back:word skip:word reuse:word rows:word room:word row:word mask:word second:word publish:word
+  bytes.read raw src 0 u32be ?
+  call mpa_codes raw layer rateIndex lsf channels modeExt crc ?
+  eq layer 3 ?
+  shl start crc 1
+  add start start 4
+  eq lsf 0 -> full low
+full:
+  select.eq side channels 1 17 32
+  shl rows channels 1
+  set width 9
+  select.eq skip channels 1 5 3
+  jump prefix
+low:
+  select.eq side channels 1 9 17
+  set rows channels
+  set width 8
+  set skip channels
+prefix:
+  add stop start side
+  bytes.len n src
+  le stop n ?
+  bytes.len n dst
+  mul room rows 32
+  le room n ?
+  shl pos start 3
+  call bits_read src pos width back ?
+  add pos pos skip
+  eq lsf 0 -> reuse_flags saved
+reuse_flags:
+  shl width channels 2
+  call bits_read src pos width reuse ?
+  jump first_row
+saved:
+  set reuse 0
+first_row:
+  set first pos
+  set publish 0
+begin_pass:
+  set pos first
+  set row 0
+next:
+  set mask 0
+  lt row channels -> granule reused
+reused:
+  set mask reuse
+  eq channels 2 -> stereo mask_low
+stereo:
+  and second row 1
+  eq second 0 -> mask_high mask_low
+mask_high:
+  shr mask mask 4
+mask_low:
+  and mask mask 15
+granule:
+  call mp3_side_row src pos dst row lsf rateIndex modeExt mask publish ?
+  add row row 1
+  lt row rows -> next end_pass
+end_pass:
+  eq publish 0 -> again done
+again:
+  set publish 1
+  jump begin_pass
+done:
+  set mainOffset stop
+  set backstep back
+  return ok
+end

@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#ifndef VIVE_MPAUDIO_EXPORTS_H
+#define VIVE_MPAUDIO_EXPORTS_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+bool vive_mpa_header(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *frame_bytes);
+bool vive_mp3_side_info(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *main_offset, uint64_t *backstep);
+bool vive_mp3_reorder(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *bands);
+bool vive_mp3_antialias_fixed(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *boundaries);
+#endif

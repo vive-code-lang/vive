@@ -1,0 +1,88 @@
+--- a/configure
++++ b/configure
+@@ -251,4 +251,5 @@
+   --enable-liblensfun      enable lensfun lens correction [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
++  --enable-libvive-mpaudio  use checked Layer III decode stages [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+@@ -2017,4 +2018,5 @@
+     mbedtls
+     rkmpp
++    libvive_mpaudio
+ "
+ 
+@@ -7323,4 +7325,6 @@
+ 
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
++enabled libvive_mpaudio   && { require libvive_mpaudio vive_mpaudio.h vive_mpa_header -lvive_mpaudio;
++                               avcodec_extralibs="$avcodec_extralibs libvive_mpaudio_extralibs"; }
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
+--- a/libavcodec/mpegaudiodec_template.c
++++ b/libavcodec/mpegaudiodec_template.c
+@@ -393,4 +393,8 @@
+     return 0;
+ }
++
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpaudio_adapter.h"
++#endif
+ 
+ /* return the number of decoded frames */
+@@ -1218,4 +1222,14 @@
+     int ret;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++    int use_vive = s->avctx->codec_id == AV_CODEC_ID_MP3 && !s->adu_mode &&
++                   (s->gb.size_in_bits >> 3) >= 2 * s->error_protection + vive_mp3_side_bytes(s);
++    if (use_vive) {
++        ret = vive_mp3_granules(s, &nb_granules, &main_data_begin);
++        if (ret < 0)
++            return ret;
++        goto side_ready;
++    }
++#endif
+     /* read side info */
+     if (s->lsf) {
+@@ -1300,4 +1314,7 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++side_ready:
++#endif
+     if (!s->adu_mode) {
+         int skip;
+@@ -1459,6 +1476,18 @@
+             g = &s->granules[ch][gr];
+ 
+-            reorder_block(s, g);
+-            compute_antialias(s, g);
++#if CONFIG_LIBVIVE_MPAUDIO
++            if (use_vive) {
++                ret = vive_mp3_spectral(s, g);
++                if (ret < 0)
++                    return ret;
++#if USE_FLOATS || HAVE_MIPSDSP
++                compute_antialias(s, g);
++#endif
++            } else
++#endif
++            {
++                reorder_block(s, g);
++                compute_antialias(s, g);
++            }
+             compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
+         }
+@@ -1579,5 +1608,10 @@
+         return buf_size + skipped;
+     }
+-    ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
++#if CONFIG_LIBVIVE_MPAUDIO
++    if (avctx->codec_id == AV_CODEC_ID_MP3 && ((header >> 17) & 3) == 1)
++        ret = vive_mp3_header(s, buf, buf_size);
++    else
++#endif
++        ret = avpriv_mpegaudio_decode_header((MPADecodeHeader *)s, header);
+     if (ret < 0) {
+         av_log(avctx, AV_LOG_ERROR, "Header missing\n");
