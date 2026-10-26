@@ -1,0 +1,63 @@
+"""Check ordinary failure propagation, explicit cleanup and uncatchable callee faults."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[1]
+NATIVE = CORE / ".lake/build/bin/nativeC"
+SOURCE = (HERE / "propagate.vive").read_text()
+DRIVER = '''#include <assert.h>
+#include <stdlib.h>
+static unsigned acquired, released;
+static void *acquire(size_t n) { void *p = malloc(n); acquired += p != NULL; return p; }
+static void release(void *p) { released += p != NULL; free(p); }
+#define VV_MALLOC acquire
+#define VV_FREE release
+#include "generated.c"
+int main(void) {
+    uint64_t result = 105;
+    assert(vive_host(0, &result) && result == 99 && acquired == 0);
+    assert(vive_host(1, &result) && result == 17 && acquired == 1 && released == 1);
+    assert(!vive_host(2, &result) && result == 17 && acquired == 2 && released == 2);
+    assert(vive_host(3, &result) && result == 99 && acquired == 3 && released == 3);
+}
+'''
+
+
+def main():
+    with TemporaryDirectory() as temp:
+        work = Path(temp)
+        path = work / "propagate.vive"
+        path.write_text(SOURCE)
+        for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99)]:
+            run = subprocess.run([NATIVE, "reference", path, "host", str(mode)], text=True, capture_output=True)
+            if expected is None:
+                assert run.returncode and "fault in value procedure" in run.stderr, run
+            else:
+                assert json.loads(run.stdout) == {"status": "ok", "result": expected}, run
+        with (work / "generated.c").open("w") as out:
+            subprocess.run([NATIVE, "export", path, "host", "vive_host"], stdout=out, check=True)
+        (work / "host.c").write_text(DRIVER)
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-I", CORE / "runtime", work / "host.c",
+                        "-o", work / "host"], check=True)
+        subprocess.run([work / "host"], check=True)
+        for old, new, failing_line, error in [
+            ("owner.load result owned 0 else cleanup", "owner.load result owned 0 ?", "owner.load result owned 0 ?", "'owned' must be vacant"),
+            ("ok = result err =", "ok = result err = result", "call acquire mode owned ?", "'result' is not definitely live"),
+            ("move temp out", "move temp out ?", "move temp out ?", "infallible operation cannot branch"),
+            ("return ok\nexplode:\n  fault", "return ok\nexplode:\n  lt mode 3 ?", "lt mode 3 ?", "falls off the end"),
+        ]:
+            bad = SOURCE.replace(old, new, 1)
+            path.write_text(bad)
+            line = next(i for i, s in enumerate(bad.splitlines(), 1) if s.strip() == failing_line)
+            run = subprocess.run([NATIVE.parent / "vive", "check", path], capture_output=True, text=True)
+            assert run.returncode and f"{path}:{line}:" in run.stderr and error in run.stderr, run.stderr
+    print("propagated refusal, owner transfer/drop, fault unwinding and four source-located rejections passed")
+
+
+if __name__ == "__main__":
+    main()
