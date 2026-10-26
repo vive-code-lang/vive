@@ -1045,3 +1045,95 @@ retry:
   pack entry tree node pos key
   return err
 end
+
+# Probe a resident pair without moving or reconstructing it. Both the value and
+# its comparison are available so an equal binding can be returned in place.
+private proc tree_probe_ref<K:key,V> in nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> query:ref<K> at:word pair?:ref<KeyValue<K,V>>@entries order:word ok nodes entries query at pair order err nodes entries query at order
+  locals slot:word key:ref<K>
+  ref.load slot nodes at else missing
+  slots.borrow pair entries slot else missing
+  ref.field key pair key
+  ref.cmp order key query
+  drop key
+  return ok
+missing:
+  return err
+end
+
+# Read-only lookup can return the probed slot directly. Check the right edge
+# first for ordered queries, then scan the preceding entries before following a child.
+proc btree_get_key_value<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> pair?:ref<KeyValue<K,V>>@tree ok tree query pair err tree query
+  locals nodes:ref<owner> entries:ref<slots<KeyValue<K,V>>> root:ref<word> node:word count:word lo:word last_pos:word base:word at:word order:word
+  ref.field nodes tree nodes
+  ref.field entries tree entries
+  ref.field root tree root
+  ref.word node root
+  drop root
+  set order 0
+scan:
+  ref.load count nodes node else missing
+  set lo 0
+  eq count 0 -> child last
+last:
+  add at node count
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> found miss_last
+miss_last:
+  drop pair
+  eq order 0 -> beyond middle
+beyond:
+  set lo count
+  jump child
+middle:
+  sub last_pos count 1
+  add base node 1
+linear:
+  lt lo last_pos else child
+  add at base lo
+  call tree_probe_ref<K,V> nodes entries query at pair order else missing
+  eq order 1 -> found not_equal
+not_equal:
+  drop pair
+  eq order 0 -> advance child
+advance:
+  add lo lo 1
+  jump linear
+child:
+  add at node 10
+  add at at lo
+  ref.load node nodes at else missing
+  eq node 0 -> missing scan
+found:
+  drop entries
+  drop nodes
+  return ok
+missing:
+  drop entries
+  drop nodes
+  return err
+end
+
+proc btree_get<K:key,V> in tree:ref<BTreeMap<K,V>> query:ref<K> value?:ref<V>@tree ok tree query value err tree query
+  locals pair:ref<KeyValue<K,V>>
+  call btree_get_key_value<K,V> tree query pair else missing
+  ref.field value pair value
+  drop pair
+  return ok
+missing:
+  return err
+end
+
+proc btree_visit_key<K,V> in visit:ref<BTreeVisit<K,V>> key?:ref<K>@visit ok visit key err visit
+  ref.field key visit key
+  return ok
+end
+
+proc btree_occupied_key<K,V> in entry:ref<BTreeOccupied<K,V>> key?:ref<K>@entry ok entry key err entry
+  ref.field key entry key
+  return ok
+end
+
+proc btree_vacant_key<K,V> in entry:ref<BTreeVacant<K,V>> key?:ref<K>@entry ok entry key err entry
+  ref.field key entry key
+  return ok
+end

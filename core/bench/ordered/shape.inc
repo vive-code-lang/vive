@@ -40,7 +40,7 @@ broken_vacant:
 end
 
 private proc shape_step in tree:BTreeMap<word,word> api:word op:word key:word value:word status:word observed:word resident:word ok = err =
-  locals k:word v:word pair:KeyValue<word,word>
+  locals k:word v:word pair:KeyValue<word,word> src:ref<BTreeMap<word,word>> needle:ref<word> payload:ref<word>
   set status 0
   set observed 4294967295
   set resident 4294967295
@@ -68,10 +68,26 @@ remove:
   set status 1
   return ok
 read:
+  eq api 0 -> read_word shared
+read_word:
   call btree_get_word<word> tree key v else done
+  jump observed_value
+shared:
+  ref.local src tree
+  ref.local needle key
+  call btree_get<word,word> src needle payload else missing
+  drop needle
+  ref.word v payload
+  drop payload
+  drop src
+observed_value:
   set status 1
   set observed v
 done:
+  return ok
+missing:
+  drop needle
+  drop src
   return ok
 end
 

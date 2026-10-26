@@ -87,7 +87,7 @@ private def cmpExpr (op : Cmp) := match op with
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .buf t | .slots t | .compact t | .ref (.buf t) | .slice t => return t
+  | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -195,7 +195,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let store ← e.contents i
     let test ← match ← e.typeAt i with
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
-      | .slots _ => pure ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
+      | .slots _ | .ref (.slots _) => pure ("vv_slots_has(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
     return guarded test (r dst ++ " = &" ++ cell ++ ";")

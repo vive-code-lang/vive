@@ -7,11 +7,18 @@ Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. 
 | `btree_init`, `btree_len` | Construct a map with an entry reservation, or read its size. An unsuccessful initialization produces no map. |
 | `btree_try_insert` | Move a new key and value into the map. On a duplicate or allocation refusal, the caller retains the map and both incoming objects. The existing binding survives. |
 | `btree_entry` | Consume a candidate key and open an occupied or vacant entry without allocating. |
+| `btree_get_key_value`, `btree_get` | Borrow the resident key/value pair or its value from a shared map. A miss leaves the output vacant. |
 | `btree_contains`, `btree_get_word` | Read membership or a word-valued binding. The caller keeps the search key on either exit. |
 | `btree_take`, `btree_pop_first`, `btree_pop_last` | Transfer the resident `KeyValue<K,V>` matching the query, the least key, or the greatest key. Failure returns the map. |
 | `btree_drop`, `btree_release_empty` | Drop a map of disposable contents, or release the now-empty storage after draining values that require explicit settlement. |
 
 The set wraps the same tree. Its operations are `btree_set_init`, `btree_set_len`, `btree_set_try_insert`, `btree_set_contains`, `btree_set_take`, `btree_set_pop_first`, `btree_set_pop_last` and `btree_set_drop`. Taking or popping transfers the original key. A set cursor opens at an end with `btree_set_cursor`, or at a bound with `btree_set_cursor_bound`. A nonzero reverse flag traverses toward smaller keys. Read the original key from the visit through its read-only `entry.key` projection, then close the visit to advance. `btree_set_cursor_close` returns the set.
+
+## Borrowed lookups
+
+`btree_get_key_value` returns a reference to the resident pair and `btree_get` returns a reference to its value. Both take a shared map view and a separate shared query. The returned reference is tied to the map, so a caller can release the query immediately, read the original binding or use its key for another lookup. The same rule lets `btree_set_get` return the resident key from a shared set. Close the returned reference and the collection view before mutating the collection. None of these lookups allocate or take a binding out of its slot. [Owned query and resource examples](../bench/ordered/custody.vive)
+
+A visit lends its resident key with `btree_visit_key`. Occupied and vacant entries lend their respective keys with `btree_occupied_key` and `btree_vacant_key`. Each result keeps its ticket view alive until the loan is released.
 
 ## Occupied and vacant entries
 

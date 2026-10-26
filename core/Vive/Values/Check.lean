@@ -429,7 +429,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
   | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
   | ["slots.borrow", a, b, index] =>
-    let src ← indexed b; return .borrowCell (← localRef d a (← slotsElem d src)) src (← w index)
+    let src ← i b
+    let elem ← match (slotAt d src).ty with
+      | .slots t | .ref (.slots t) => pure t
+      | _ => throw "slots.borrow requires indexed storage or a reference to it"
+    return .borrowCell (← localRef d a elem) src (← w index)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)

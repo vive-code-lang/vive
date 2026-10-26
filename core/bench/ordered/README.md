@@ -12,13 +12,16 @@ CC=clang python3 bench/ordered/check_traversal.py
 CC=gcc python3 bench/ordered/check_traversal.py --sanitize
 CC=clang python3 bench/ordered/check_custody.py
 CC=gcc python3 bench/ordered/check_custody.py --sanitize
+CC=gcc python3 bench/ordered/check_lookup.py --sanitize
 ```
 
-The shape suite uses 186 snapshots with 48,535 insertion, deletion and lookup results. Python independently maintains the expected bindings. After each history it traverses the encoded tree, inspects the key intervals and occupancy of every node, checks uniform leaf depth, and partitions all allocated node and entry indices between the live tree and its free lists. The same histories run through direct insertion and the occupied/vacant entry API. The histories include four-level trees, root splits and contractions, missing-key deletions and repeated reuse.
+The shape suite uses 186 snapshots with 48,535 insertion, deletion and lookup results. Python independently maintains the expected bindings. After each history it traverses the encoded tree, inspects the key intervals and occupancy of every node, checks uniform leaf depth, and partitions all allocated node and entry indices between the live tree and its free lists. One pass uses direct insertion and word lookup. A second pass uses occupied/vacant entry tickets and shared generic lookup, so both search paths see the same splits, merges and reused cells. The histories include four-level trees, root splits and contractions, missing-key deletions and repeated reuse.
 
 The public traversal suite checks 6,024 forward and reverse cursors against Python's sorted order and bisection, including empty bounds, early stop, key comparison and retained edits to visited values. It also checks 27 ordered-set histories with forward and reverse bound scans, borrowed keys and alternating extreme pops and 1,000 overlapping or invalid word copies. Small public-client cases run through the reference evaluator.
 
 The custody suite uses an owned key and a resource payload that requires explicit settlement. Every successful resize relocates. The native allocator records each original client allocation by identity, length and contents at release. Forty-two successful or refused executions check all three backing resizes, duplicate owners with equal keys, the cursor path allocation, successful retry with the original incoming owners, transfer of resident owners, and exactly-once release. A further 105 entry histories compare original resident and incoming owner addresses on occupied replacement, vacant close, insertion into cached spare capacity, and refused growth followed by retry or cancellation. Both groups compare native observations and reference status/digest with a Python model. Rejected clients exercise the ticket borrow and settlement obligations.
+
+The shared lookup suite releases the independent equal query before reading the resident pair or set key, then uses the borrowed resident key for a second lookup. It checks 2,319 original key/value address and allocation-refusal histories, 41 interpreter cases and three invalid clients. Map values in this suite require explicit settlement. [Lookup tests](check_lookup.py)
 
 ## Matched native workloads
 
