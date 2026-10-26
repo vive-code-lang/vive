@@ -1,11 +1,11 @@
 {
   "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "release": "8.1.1",
-  "vive_coverage_revision": "12901b65dbbec9f538a6241a95e7308892010818",
+  "vive_coverage_revision": "9b794b2b6a66b2ea43c93ecdf9ff7cbb9057cb0c",
   "classification": {
     "source_owned": "The entire named component in this role is implemented in Vive and qualified. Independent public API, tool and equivalence gates still apply.",
     "partial_callback": "A registered upstream path calls a checked Vive payload, helper or supported profile. Remaining native work and fallback are described in its evidence.",
-    "partial_standalone": "The Vive application implements a selected comparable profile. The upstream registration has no Vive replacement.",
+    "partial_standalone": "A standalone checked implementation covers a selected comparable profile, qualified through its named command or caller. The upstream registration has no Vive replacement.",
     "foreign_dispatch": "A documented Vive command delegates this work to native FFmpeg or the host. Exercising it contributes no source-owned implementation.",
     "unported": "No evidenced Vive port or specifically attributed dispatch for this role in this review. A stock or hybrid binary may still provide it."
   },
@@ -13,10 +13,10 @@
   "configure_registered": 2304,
   "configure_by_status": {
     "source_owned": 0,
-    "partial_callback": 21,
-    "partial_standalone": 6,
+    "partial_callback": 70,
+    "partial_standalone": 17,
     "foreign_dispatch": 8,
-    "unported": 2269
+    "unported": 2209
   },
   "rows": [
     {
@@ -25,10 +25,10 @@
       "upstream_registered": 607,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 11,
-        "partial_standalone": 0,
+        "partial_callback": 35,
+        "partial_standalone": 5,
         "foreign_dispatch": 1,
-        "unported": 595
+        "unported": 566
       },
       "covered": {
         "adpcm_ima_wav": {
@@ -62,10 +62,28 @@
             "nal"
           ]
         },
+        "mjpeg": {
+          "status": "partial_standalone",
+          "evidence": [
+            "jpeg"
+          ]
+        },
         "mpeg4": {
           "status": "foreign_dispatch",
           "evidence": [
             "mpeg4"
+          ]
+        },
+        "pam": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
+          ]
+        },
+        "pbm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
           ]
         },
         "pcm_alaw": {
@@ -74,16 +92,167 @@
             "g711"
           ]
         },
+        "pcm_f32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f64be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f64le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
         "pcm_mulaw": {
           "status": "partial_callback",
           "evidence": [
             "g711"
           ]
         },
+        "pcm_s16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16be_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
         "pcm_s24be": {
           "status": "partial_callback",
           "evidence": [
+            "linear_pcm",
             "pcm24"
+          ]
+        },
+        "pcm_s24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s24le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s64be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s64le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s8": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s8_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u24be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u8": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pgm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
           ]
         },
         "png": {
@@ -91,6 +260,12 @@
           "evidence": [
             "png_scanlines",
             "png_static"
+          ]
+        },
+        "ppm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
           ]
         },
         "qoi": {
@@ -410,7 +585,6 @@
         "microdvd",
         "mimic",
         "misc4",
-        "mjpeg",
         "mjpeg_cuvid",
         "mjpeg_qsv",
         "mjpegb",
@@ -478,46 +652,19 @@
         "osq",
         "paf_audio",
         "paf_video",
-        "pam",
-        "pbm",
         "pcm_alaw_at",
         "pcm_bluray",
         "pcm_dvd",
         "pcm_f16le",
         "pcm_f24le",
-        "pcm_f32be",
-        "pcm_f32le",
-        "pcm_f64be",
-        "pcm_f64le",
         "pcm_lxf",
         "pcm_mulaw_at",
-        "pcm_s16be",
-        "pcm_s16be_planar",
-        "pcm_s16le",
-        "pcm_s16le_planar",
         "pcm_s24daud",
-        "pcm_s24le",
-        "pcm_s24le_planar",
-        "pcm_s32be",
-        "pcm_s32le",
-        "pcm_s32le_planar",
-        "pcm_s64be",
-        "pcm_s64le",
-        "pcm_s8",
-        "pcm_s8_planar",
         "pcm_sga",
-        "pcm_u16be",
-        "pcm_u16le",
-        "pcm_u24be",
-        "pcm_u24le",
-        "pcm_u32be",
-        "pcm_u32le",
-        "pcm_u8",
         "pcm_vidc",
         "pcx",
         "pdv",
         "pfm",
-        "pgm",
         "pgmyuv",
         "pgssub",
         "pgx",
@@ -526,7 +673,6 @@
         "pictor",
         "pixlet",
         "pjs",
-        "ppm",
         "prores",
         "prores_raw",
         "prosumer",
@@ -710,10 +856,10 @@
       "upstream_registered": 275,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 5,
-        "partial_standalone": 0,
+        "partial_callback": 30,
+        "partial_standalone": 5,
         "foreign_dispatch": 1,
-        "unported": 269
+        "unported": 239
       },
       "covered": {
         "flac": {
@@ -728,10 +874,46 @@
             "mpeg4"
           ]
         },
+        "pam": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
+          ]
+        },
+        "pbm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
+          ]
+        },
         "pcm_alaw": {
           "status": "partial_callback",
           "evidence": [
             "g711"
+          ]
+        },
+        "pcm_f32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f64be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_f64le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
           ]
         },
         "pcm_mulaw": {
@@ -740,16 +922,161 @@
             "g711"
           ]
         },
+        "pcm_s16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16be_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s16le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
         "pcm_s24be": {
           "status": "partial_callback",
           "evidence": [
+            "linear_pcm",
             "pcm24"
+          ]
+        },
+        "pcm_s24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s24le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s32le_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s64be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s64le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s8": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_s8_planar": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u24be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pcm_u8": {
+          "status": "partial_callback",
+          "evidence": [
+            "linear_pcm"
+          ]
+        },
+        "pgm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
+          ]
+        },
+        "png": {
+          "status": "partial_standalone",
+          "evidence": [
+            "png_encode"
+          ]
+        },
+        "ppm": {
+          "status": "partial_standalone",
+          "evidence": [
+            "netpbm"
           ]
         },
         "qoi": {
           "status": "partial_callback",
           "evidence": [
             "qoi"
+          ]
+        },
+        "qtrle": {
+          "status": "partial_callback",
+          "evidence": [
+            "qtrle_encode"
           ]
         }
       },
@@ -919,51 +1246,21 @@
         "msvideo1",
         "nellymoser",
         "opus",
-        "pam",
-        "pbm",
         "pcm_alaw_at",
         "pcm_bluray",
         "pcm_dvd",
-        "pcm_f32be",
-        "pcm_f32le",
-        "pcm_f64be",
-        "pcm_f64le",
         "pcm_mulaw_at",
-        "pcm_s16be",
-        "pcm_s16be_planar",
-        "pcm_s16le",
-        "pcm_s16le_planar",
         "pcm_s24daud",
-        "pcm_s24le",
-        "pcm_s24le_planar",
-        "pcm_s32be",
-        "pcm_s32le",
-        "pcm_s32le_planar",
-        "pcm_s64be",
-        "pcm_s64le",
-        "pcm_s8",
-        "pcm_s8_planar",
-        "pcm_u16be",
-        "pcm_u16le",
-        "pcm_u24be",
-        "pcm_u24le",
-        "pcm_u32be",
-        "pcm_u32le",
-        "pcm_u8",
         "pcm_vidc",
         "pcx",
         "pfm",
-        "pgm",
         "pgmyuv",
         "phm",
-        "png",
-        "ppm",
         "prores",
         "prores_aw",
         "prores_ks",
         "prores_ks_vulkan",
         "prores_videotoolbox",
-        "qtrle",
         "r10k",
         "r210",
         "ra_144",
@@ -2470,11 +2767,18 @@
       "by_status": {
         "source_owned": 0,
         "partial_callback": 0,
-        "partial_standalone": 0,
+        "partial_standalone": 1,
         "foreign_dispatch": 0,
-        "unported": 50
+        "unported": 49
       },
-      "covered": {},
+      "covered": {
+        "dump_extradata": {
+          "status": "partial_standalone",
+          "evidence": [
+            "matroska_dump_extra"
+          ]
+        }
+      },
       "unported_names": [
         "aac_adtstoasc",
         "ahx_to_mp2",
@@ -2486,7 +2790,6 @@
         "dca_core",
         "dovi_rpu",
         "dts2pts",
-        "dump_extradata",
         "dv_error_marker",
         "eac3_core",
         "eia608_to_smpte436m",
@@ -2675,6 +2978,78 @@
     }
   ],
   "claims": {
+    "linear_pcm": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "pcm_s8",
+          "pcm_u8",
+          "pcm_s16le",
+          "pcm_s16be",
+          "pcm_u16le",
+          "pcm_u16be",
+          "pcm_s24le",
+          "pcm_s24be",
+          "pcm_u24le",
+          "pcm_u24be",
+          "pcm_s32le",
+          "pcm_s32be",
+          "pcm_u32le",
+          "pcm_u32be",
+          "pcm_s64le",
+          "pcm_s64be",
+          "pcm_f32le",
+          "pcm_f32be",
+          "pcm_f64le",
+          "pcm_f64be",
+          "pcm_s8_planar",
+          "pcm_s16le_planar",
+          "pcm_s16be_planar",
+          "pcm_s24le_planar",
+          "pcm_s32le_planar"
+        ],
+        "encoders": [
+          "pcm_s8",
+          "pcm_u8",
+          "pcm_s16le",
+          "pcm_s16be",
+          "pcm_u16le",
+          "pcm_u16be",
+          "pcm_s24le",
+          "pcm_s24be",
+          "pcm_u24le",
+          "pcm_u24be",
+          "pcm_s32le",
+          "pcm_s32be",
+          "pcm_u32le",
+          "pcm_u32be",
+          "pcm_s64le",
+          "pcm_s64be",
+          "pcm_f32le",
+          "pcm_f32be",
+          "pcm_f64le",
+          "pcm_f64be",
+          "pcm_s8_planar",
+          "pcm_s16le_planar",
+          "pcm_s16be_planar",
+          "pcm_s24le_planar",
+          "pcm_s32le_planar"
+        ]
+      },
+      "scope": "25 registered packed/planar integer and floating-point PCM sample maps in each direction. FFmpeg retains frames, channel layouts, timing and packet policy. G.711 has separate callbacks. S24BE can use its earlier checked callback in a combined build.",
+      "source": [
+        "pcm/linear.vive",
+        "pcm/linear_pcm.h",
+        "pcm/linear-pcm.patch"
+      ],
+      "evidence": [
+        "pcm/README.md",
+        "pcm/registered-fc5d5d53.json"
+      ],
+      "source_revisions": [
+        "78e39b8cf104a94437d11b457ddf96b4c22c33b2"
+      ]
+    },
     "g711": {
       "status": "partial_callback",
       "roles": {
@@ -2758,13 +3133,18 @@
           "flac"
         ]
       },
-      "scope": "PCM16 mono/stereo full-frame decoding with bounded STREAMINFO. Other sample depths and layouts use native paths at this revision.",
+      "scope": "Checked full-frame decoding at 4\u201332 bits and 1\u20138 channels with a verified STREAMINFO size bound. Headerless input, unverified bounds and the legacy LPC option use stock. FFmpeg owns AVFrame allocation, layout and packet handling.",
       "source": [
         "flac.vive",
         "upstream/flac.patch"
       ],
       "evidence": [
-        "upstream/flac.md"
+        "upstream/flac.md",
+        "results/flac/registered-precision.json"
+      ],
+      "source_revisions": [
+        "2ad3435a33a439c6e013b8b79aeb11885eda201a",
+        "2f8d332009ae457b094675cda43407759880e8e2"
       ]
     },
     "flac_encode": {
@@ -2774,13 +3154,18 @@
           "flac"
         ]
       },
-      "scope": "Packed PCM16 mono/stereo frame encoding with default compression settings. Other settings, block policy, metadata and API lifecycle remain native.",
+      "scope": "The registered callback encodes negotiated 16/24/32-bit PCM at 1\u20138 channels with default compression settings. FFmpeg owns frame/packet lifetime, STREAMINFO and timestamps. Explicit compression levels and non-default predictor, Rice or LPC options use stock.",
       "source": [
         "flac_encode.vive",
         "upstream/flac_encode.patch"
       ],
       "evidence": [
-        "upstream/flac_encode.md"
+        "upstream/flac_encode.md",
+        "results/flac-encode/registered-precision.json"
+      ],
+      "source_revisions": [
+        "7e7c46303763c859cba6026c20976a887f6e5935",
+        "0aec8de5700471b7412107a2adb6363bea7db862"
       ]
     },
     "qtrle": {
@@ -2790,13 +3175,38 @@
           "qtrle"
         ]
       },
-      "scope": "RGB24 rows in complete and delta frames. Other depths and the encoder remain native at this revision.",
+      "scope": "Registered decoder for key and delta packets at all eleven coded depths (1/2/4/8, 33/34/36/40 aliases, 16/24/32). FFmpeg retains AVFrame lifetimes, palette side data and codec/container dispatch.",
       "source": [
         "qtrle.vive",
+        "qtrle_depth.vive",
         "upstream/qtrle.patch"
       ],
       "evidence": [
-        "upstream/qtrle.md"
+        "upstream/qtrle.md",
+        "results/qtrle/depths.json"
+      ],
+      "source_revisions": [
+        "efe68163031e9824448b865e547e7e33afef8fb0"
+      ]
+    },
+    "qtrle_encode": {
+      "status": "partial_callback",
+      "roles": {
+        "encoders": [
+          "qtrle"
+        ]
+      },
+      "scope": "Registered key/delta packet planning and emission for RGB24, RGB555BE, ARGB and GRAY8 in four-pixel units. FFmpeg retains previous frames, allocation and packet publication. Arbitrary PAL8 is unsupported.",
+      "source": [
+        "qtrle_encode.vive",
+        "upstream/qtrle_encode.patch"
+      ],
+      "evidence": [
+        "upstream/qtrle_encode.md",
+        "results/qtrle/encode.json"
+      ],
+      "source_revisions": [
+        "e96e56d4d533fa1358e98219e130b341321a490c"
       ]
     },
     "png_scanlines": {
@@ -2832,6 +3242,87 @@
       "evidence": [
         "png_file.md",
         "results/png/standalone/samples-macos.json"
+      ],
+      "source_revisions": [
+        "12901b65dbbec9f538a6241a95e7308892010818",
+        "247c8b19b7cf6ba35be41e1e3d5b2acc340dcf81"
+      ]
+    },
+    "png_encode": {
+      "status": "partial_standalone",
+      "roles": {
+        "encoders": [
+          "png"
+        ]
+      },
+      "scope": "Ten raw input formats, static noninterlaced/Adam7 PNG, fixed/mixed filters and checked chunks. The host streams rows and delegates DEFLATE to zlib. Qualified through the separate encoder driver and recorded CLI build. APNG and metadata parity remain open.",
+      "source": [
+        "png_encode.vive",
+        "png_encode_filter.vive",
+        "png_output.c"
+      ],
+      "evidence": [
+        "png_encode.md",
+        "results/png/standalone/png_encode-macos.json"
+      ],
+      "source_revisions": [
+        "0e31d4f771e94d3643f54139aa28f58759389602"
+      ]
+    },
+    "netpbm": {
+      "status": "partial_standalone",
+      "roles": {
+        "decoders": [
+          "pbm",
+          "pgm",
+          "ppm",
+          "pam"
+        ],
+        "encoders": [
+          "pbm",
+          "pgm",
+          "ppm",
+          "pam"
+        ]
+      },
+      "scope": "Standalone image command and checked codec entries: plain P1\u2013P3 and raw P4\u2013P6 decode, raw PBM/PGM/PPM encode, and single-image P7 PAM encode/decode with admitted tuple/sample layouts. Native registrations, other Netpbm codecs and image-pipe demuxers are separate.",
+      "source": [
+        "pnm/pnm.vive",
+        "pnm/text.vive",
+        "pam/pam.vive",
+        "image.c"
+      ],
+      "evidence": [
+        "pnm/README.md",
+        "pnm/results.json",
+        "pam/README.md",
+        "pam/results.json",
+        "pam/cli.json"
+      ],
+      "source_revisions": [
+        "c54ad7932f8388649edc28f87ae2eeb8e469717c"
+      ]
+    },
+    "jpeg": {
+      "status": "partial_standalone",
+      "roles": {
+        "decoders": [
+          "mjpeg"
+        ]
+      },
+      "scope": "Standalone Huffman 8-bit SOF0, SOF1 and progressive SOF2 decode to gray or 4:4:4, 4:2:2 or 4:2:0 YCbCr. The AArch64 IDCT matched stock on the recorded fixtures. The checked driver was independently linked; 12-bit, arithmetic/lossless coding, implicit tables, DNL and Adobe color interpretations remain outside this profile.",
+      "source": [
+        "mjpeg/mjpeg.vive",
+        "mjpeg/progressive.vive",
+        "mjpeg/stock_idct.vive"
+      ],
+      "evidence": [
+        "mjpeg/README.md",
+        "mjpeg/results.json"
+      ],
+      "source_revisions": [
+        "61d3df381b031bcc31e315f603492cdc68ea4e71",
+        "ad64a71e4e0edfaf043fc8ad3431be0ceeee9767"
       ]
     },
     "nal": {
@@ -2862,13 +3353,18 @@
           "h264"
         ]
       },
-      "scope": "Selected 8-bit little-endian 4x4 full/DC inverse-transform slots. Other transforms, motion prediction, entropy decoding and native optimized dispatch remain separate.",
+      "scope": "Twelve registered H.264 DSP slots: 4\u00d74/8\u00d78 residual add, DC/group selection, dequant and lossless add/clear at 8/9/10/12/14 bits on little-endian hosts. Entropy, intra/motion prediction, deblocking, allocations and other decoder work remain native.",
       "source": [
         "h264_idct.vive",
+        "h264_idct_blocks.vive",
         "upstream/h264_idct.patch"
       ],
       "evidence": [
-        "upstream/h264_idct.md"
+        "upstream/h264_idct.md",
+        "upstream/h264_idct_blocks_results.json"
+      ],
+      "source_revisions": [
+        "bd01da5f38a3a80228766e9cd4baabfb79b5a61e"
       ]
     },
     "y4m": {
@@ -2937,14 +3433,20 @@
           "flac"
         ]
       },
-      "scope": "Standalone native FLAC file/pipe framing for the admitted PCM16 mono/stereo profile. Upstream FLAC container registrations remain native.",
+      "scope": "Standalone FLAC file/pipe framing for selected precision and 1\u20138-channel profiles. The checked writer emits 8/16/24/32-bit PCM, finalizes sample counts/MD5 on seekable files and uses unknown metadata on pipes. Upstream FLAC container registrations remain native.",
       "source": [
         "flac_framing.vive",
         "flac_output.vive"
       ],
       "evidence": [
         "flac_output.md",
-        "flac_framing_check.py"
+        "flac_decode.md",
+        "flac_output_wide_check.py",
+        "results/flac/standalone-precision.json"
+      ],
+      "source_revisions": [
+        "2ad3435a33a439c6e013b8b79aeb11885eda201a",
+        "f7591df1232a04e94eb94de25213e3229f066441"
       ]
     },
     "hflip": {
@@ -2969,15 +3471,43 @@
           "matroska"
         ]
       },
-      "scope": "Checked EBML packet probe for selected MPEG-4 Part 2 and PCM16 tracks, SimpleBlocks and BlockGroups. Whole-input processing, no lacing, seek, CRC verification or general codec/metadata coverage. The published two-stream application uses native libavformat independently of this probe.",
+      "scope": "Checked EBML demux, probe and stream copy for MPEG-4 Part 2 ASP and PCM16. The source visits selected or all supported tracks, handles SimpleBlock/BlockGroup and Xiph/fixed/EBML laces, PTS and durations. It stages through EOF. Seeking, CRC checks, general codecs and metadata remain open. The published two-stream recoder reads Matroska through native libavformat.",
       "source": [
         "matroska/ebml.vive",
         "matroska/header.vive",
-        "matroska/packet.vive"
+        "matroska/packet.vive",
+        "matroska/lace.vive"
       ],
       "evidence": [
         "matroska/README.md",
-        "matroska/results.json"
+        "matroska/lacing-results.json",
+        "matroska/copy-results.json",
+        "matroska/all-tracks-results.json"
+      ],
+      "source_revisions": [
+        "e2cd3813f97395ef03b800a76a1eb06dbf9f21a8",
+        "bbbe3e31717bf8e7e0c6c1416272a22656a6a415",
+        "43e933f8759ce1f5e3cbd052a2cb55fda6f42549"
+      ]
+    },
+    "matroska_dump_extra": {
+      "status": "partial_standalone",
+      "roles": {
+        "bsfs": [
+          "dump_extradata"
+        ]
+      },
+      "scope": "The configure name dump_extradata is exposed as dump_extra on the CLI. Checked MPEG-4 VOP key detection and CodecPrivate prepending cover the default keyframe-only and all-packet modes in standalone Matroska copy, including suppression of duplicate prefixes. The upstream BSF registration remains native.",
+      "source": [
+        "matroska/m4v.vive",
+        "matroska/command.c"
+      ],
+      "evidence": [
+        "matroska/README.md",
+        "matroska/copy-results.json"
+      ],
+      "source_revisions": [
+        "bbbe3e31717bf8e7e0c6c1416272a22656a6a415"
       ]
     },
     "mpeg4": {
@@ -3049,6 +3579,7 @@
   "complete_payload_claims": [
     "g711",
     "pcm24",
+    "linear_pcm",
     "qoi"
   ],
   "programs": {
@@ -3521,7 +4052,8 @@
         "version.h",
         "version_major.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {}
     },
     "libavfilter": {
       "scope": "Filter graphs, negotiation, scheduling, frames, buffer sources and sinks. The volume callback and standalone hflip row have separate entries.",
@@ -3533,17 +4065,35 @@
         "version.h",
         "version_major.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {}
     },
     "libswscale": {
-      "scope": "Pixel conversion, resizing, colorspace/range coefficients, filtering and native CPU dispatch. A checked limited-range application profile does not replace the public scaler.",
+      "scope": "Pixel conversion, resizing, colorspace/range coefficients, filtering and native CPU dispatch. A standalone checked image converter covers 17 same-size packed conversion directions with positive row strides. Resizing, general planar/tagged color and the public scaler remain upstream.",
       "public_abi": "upstream",
       "headers": [
         "swscale.h",
         "version.h",
         "version_major.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {
+        "packed_pixel_conversion": {
+          "status": "partial_standalone",
+          "revision": "a52772e66aeabd72a857d3fbbba4bd98c6363a1e",
+          "scope": "17 directions between RGBA and nine packed formats, same dimensions, forward strides, no public FFmpeg scaling/format registration replacement.",
+          "source": [
+            "swscale/image.vive",
+            "swscale/packed.vive",
+            "swscale/matrix.vive"
+          ],
+          "evidence": [
+            "swscale/README.md",
+            "swscale/parity.json",
+            "swscale/safety.json"
+          ]
+        }
+      }
     },
     "libavformat": {
       "scope": "Discovery, demux/mux, AVIO, protocols, metadata, timestamp and seek APIs. Selected formats and packet-owning application drivers are recorded separately.",
@@ -3554,7 +4104,8 @@
         "version.h",
         "version_major.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {}
     },
     "libavcodec": {
       "scope": "Codec, parser and bitstream-filter APIs, packets, buffers, codec descriptors and HW acceleration. Selected callback payloads and checked application scheduling are recorded by role.",
@@ -3586,7 +4137,8 @@
         "videotoolbox.h",
         "vorbis_parser.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {}
     },
     "libswresample": {
       "scope": "Audio sample conversion, remix, resampling, timestamps, delay and option handling.",
@@ -3596,10 +4148,11 @@
         "version.h",
         "version_major.h"
       ],
-      "generated_headers": []
+      "generated_headers": [],
+      "checked_profiles": {}
     },
     "libavutil": {
-      "scope": "Frames, buffers, allocation, dictionaries, rational/timestamp helpers, formats, channel layouts, hardware devices and common APIs. Standalone FLAC uses a checked MD5 implementation, not the avutil MD5 ABI.",
+      "scope": "Frames, buffers, allocation, dictionaries, rational/timestamp helpers, formats, channel layouts, hardware devices and common APIs. Five standalone timestamp functions and the FLAC PCM MD5 algorithm are checked. The upstream avutil ABI still supplies its own symbols.",
       "public_abi": "upstream",
       "headers": [
         "adler32.h",
@@ -3705,7 +4258,29 @@
       "generated_headers": [
         "avconfig.h",
         "ffversion.h"
-      ]
+      ],
+      "checked_profiles": {
+        "timestamps": {
+          "status": "source_owned_functions",
+          "revision": "9f042a44311ed940436730e73c0890881e511426",
+          "upstream_functions": [
+            "av_rescale_rnd",
+            "av_rescale_q_rnd",
+            "av_compare_ts",
+            "av_add_stable",
+            "av_rescale_delta"
+          ],
+          "scope": "Standalone vive_av_* exports compared to stock; checked refusal for invalid/overflowing stateful calls. The public FFmpeg libavutil symbols remain upstream at this pin.",
+          "source": [
+            "avutil/time/time.vive",
+            "avutil/time/time_api.h"
+          ],
+          "evidence": [
+            "avutil/time/README.md",
+            "avutil/time/results.json"
+          ]
+        }
+      }
     }
   },
   "additional_tables": {

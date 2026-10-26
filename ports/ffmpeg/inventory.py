@@ -17,7 +17,7 @@ from reference import CACHE, RELEASE, REVISION
 
 OUTPUT = PORT / "results/inventory.json"
 GUIDE = OUTPUT.with_suffix(".md")
-VIVE_BASE = "12901b65dbbec9f538a6241a95e7308892010818"
+VIVE_BASE = "9b794b2b6a66b2ea43c93ecdf9ff7cbb9057cb0c"
 
 # FFmpeg configure obtains --list-* from these extern declarations.
 REGISTRIES = {
@@ -37,20 +37,32 @@ REGISTRIES = {
 STATUS = {
     "source_owned": "The entire named component in this role is implemented in Vive and qualified. Independent public API, tool and equivalence gates still apply.",
     "partial_callback": "A registered upstream path calls a checked Vive payload, helper or supported profile. Remaining native work and fallback are described in its evidence.",
-    "partial_standalone": "The Vive application implements a selected comparable profile. The upstream registration has no Vive replacement.",
+    "partial_standalone": "A standalone checked implementation covers a selected comparable profile, qualified through its named command or caller. The upstream registration has no Vive replacement.",
     "foreign_dispatch": "A documented Vive command delegates this work to native FFmpeg or the host. Exercising it contributes no source-owned implementation.",
     "unported": "No evidenced Vive port or specifically attributed dispatch for this role in this review. A stock or hybrid binary may still provide it.",
 }
 
 
-def claim(status, roles, scope, source, evidence):
-    return dict(status=status, roles={k: v.split() for k, v in roles.items()}, scope=scope,
+def claim(status, roles, scope, source, evidence, source_revisions=()):
+    item = dict(status=status, roles={k: v.split() for k, v in roles.items()}, scope=scope,
                 source=source.split(), evidence=evidence.split())
+    if source_revisions:
+        item["source_revisions"] = list(source_revisions)
+    return item
 
 
 # Publication-backed, role-specific claims. Merely appearing in a configured binary
 # or in a stock fixture generation command does not establish an implementation.
+LINEAR_PCM = ("pcm_s8 pcm_u8 pcm_s16le pcm_s16be pcm_u16le pcm_u16be pcm_s24le pcm_s24be "
+              "pcm_u24le pcm_u24be pcm_s32le pcm_s32be pcm_u32le pcm_u32be pcm_s64le pcm_s64be "
+              "pcm_f32le pcm_f32be pcm_f64le pcm_f64be pcm_s8_planar pcm_s16le_planar "
+              "pcm_s16be_planar pcm_s24le_planar pcm_s32le_planar")
+
 CLAIMS = {
+    "linear_pcm": claim("partial_callback", {"decoders": LINEAR_PCM, "encoders": LINEAR_PCM},
+                        "25 registered packed/planar integer and floating-point PCM sample maps in each direction. FFmpeg retains frames, channel layouts, timing and packet policy. G.711 has separate callbacks. S24BE can use its earlier checked callback in a combined build.",
+                        "pcm/linear.vive pcm/linear_pcm.h pcm/linear-pcm.patch", "pcm/README.md pcm/registered-fc5d5d53.json",
+                                ("78e39b8cf104a94437d11b457ddf96b4c22c33b2",)),
     "g711": claim("partial_callback", {"decoders": "pcm_alaw pcm_mulaw", "encoders": "pcm_alaw pcm_mulaw"},
                   "Complete A-law and mu-law sample transforms in both directions. FFmpeg retains PCM registration, frames, channel alignment, scheduling and errors.",
                   "g711.vive upstream/vive-g711.patch", "upstream/README.md check.py"),
@@ -64,26 +76,47 @@ CLAIMS = {
                  "Four-bit mono/stereo block decoding. Other bit widths and the registered encoder remain native.",
                  "adpcm_ima.vive upstream/ima.patch", "upstream/ima.md"),
     "flac_decode": claim("partial_callback", {"decoders": "flac"},
-                         "PCM16 mono/stereo full-frame decoding with bounded STREAMINFO. Other sample depths and layouts use native paths at this revision.",
-                         "flac.vive upstream/flac.patch", "upstream/flac.md"),
+                         "Checked full-frame decoding at 4–32 bits and 1–8 channels with a verified STREAMINFO size bound. Headerless input, unverified bounds and the legacy LPC option use stock. FFmpeg owns AVFrame allocation, layout and packet handling.",
+                         "flac.vive upstream/flac.patch", "upstream/flac.md results/flac/registered-precision.json",
+                                ("2ad3435a33a439c6e013b8b79aeb11885eda201a", "2f8d332009ae457b094675cda43407759880e8e2")),
     "flac_encode": claim("partial_callback", {"encoders": "flac"},
-                         "Packed PCM16 mono/stereo frame encoding with default compression settings. Other settings, block policy, metadata and API lifecycle remain native.",
-                         "flac_encode.vive upstream/flac_encode.patch", "upstream/flac_encode.md"),
+                         "The registered callback encodes negotiated 16/24/32-bit PCM at 1–8 channels with default compression settings. FFmpeg owns frame/packet lifetime, STREAMINFO and timestamps. Explicit compression levels and non-default predictor, Rice or LPC options use stock.",
+                         "flac_encode.vive upstream/flac_encode.patch", "upstream/flac_encode.md results/flac-encode/registered-precision.json",
+                                ("7e7c46303763c859cba6026c20976a887f6e5935", "0aec8de5700471b7412107a2adb6363bea7db862")),
     "qtrle": claim("partial_callback", {"decoders": "qtrle"},
-                   "RGB24 rows in complete and delta frames. Other depths and the encoder remain native at this revision.",
-                   "qtrle.vive upstream/qtrle.patch", "upstream/qtrle.md"),
+                   "Registered decoder for key and delta packets at all eleven coded depths (1/2/4/8, 33/34/36/40 aliases, 16/24/32). FFmpeg retains AVFrame lifetimes, palette side data and codec/container dispatch.",
+                   "qtrle.vive qtrle_depth.vive upstream/qtrle.patch", "upstream/qtrle.md results/qtrle/depths.json",
+                                ("efe68163031e9824448b865e547e7e33afef8fb0",)),
+    "qtrle_encode": claim("partial_callback", {"encoders": "qtrle"},
+                          "Registered key/delta packet planning and emission for RGB24, RGB555BE, ARGB and GRAY8 in four-pixel units. FFmpeg retains previous frames, allocation and packet publication. Arbitrary PAL8 is unsupported.",
+                          "qtrle_encode.vive upstream/qtrle_encode.patch", "upstream/qtrle_encode.md results/qtrle/encode.json",
+                                ("e96e56d4d533fa1358e98219e130b341321a490c",)),
     "png_scanlines": claim("partial_callback", {"decoders": "png apng"},
                            "Registered PNG/APNG scanline reconstruction. Upstream handles chunk parsing, inflation, color expansion and animation in this integration.",
                            "png.vive upstream/png.patch", "upstream/png.md"),
     "png_static": claim("partial_standalone", {"decoders": "png"},
                         "All 15 static PNG color/depth combinations, noninterlaced and Adam7 to dense RGBA8, with checked chunks/CRCs and zlib inflation. APNG animation, native 16-bit output, color management and ancillary metadata reporting remain outside the standalone reader.",
-                        "png_file.vive png_file_raster.vive png_file_samples.vive", "png_file.md results/png/standalone/samples-macos.json"),
+                        "png_file.vive png_file_raster.vive png_file_samples.vive", "png_file.md results/png/standalone/samples-macos.json",
+                                ("12901b65dbbec9f538a6241a95e7308892010818", "247c8b19b7cf6ba35be41e1e3d5b2acc340dcf81")),
+    "png_encode": claim("partial_standalone", {"encoders": "png"},
+                        "Ten raw input formats, static noninterlaced/Adam7 PNG, fixed/mixed filters and checked chunks. The host streams rows and delegates DEFLATE to zlib. Qualified through the separate encoder driver and recorded CLI build. APNG and metadata parity remain open.",
+                        "png_encode.vive png_encode_filter.vive png_output.c", "png_encode.md results/png/standalone/png_encode-macos.json",
+                                ("0e31d4f771e94d3643f54139aa28f58759389602",)),
+    "netpbm": claim("partial_standalone", {"decoders": "pbm pgm ppm pam", "encoders": "pbm pgm ppm pam"},
+                    "Standalone image command and checked codec entries: plain P1–P3 and raw P4–P6 decode, raw PBM/PGM/PPM encode, and single-image P7 PAM encode/decode with admitted tuple/sample layouts. Native registrations, other Netpbm codecs and image-pipe demuxers are separate.",
+                    "pnm/pnm.vive pnm/text.vive pam/pam.vive image.c", "pnm/README.md pnm/results.json pam/README.md pam/results.json pam/cli.json",
+                                ("c54ad7932f8388649edc28f87ae2eeb8e469717c",)),
+    "jpeg": claim("partial_standalone", {"decoders": "mjpeg"},
+                  "Standalone Huffman 8-bit SOF0, SOF1 and progressive SOF2 decode to gray or 4:4:4, 4:2:2 or 4:2:0 YCbCr. The AArch64 IDCT matched stock on the recorded fixtures. The checked driver was independently linked; 12-bit, arithmetic/lossless coding, implicit tables, DNL and Adobe color interpretations remain outside this profile.",
+                  "mjpeg/mjpeg.vive mjpeg/progressive.vive mjpeg/stock_idct.vive", "mjpeg/README.md mjpeg/results.json",
+                                ("61d3df381b031bcc31e315f603492cdc68ea4e71", "ad64a71e4e0edfaf043fc8ad3431be0ceeee9767")),
     "nal": claim("partial_callback", {"decoders": "h264 hevc", "parsers": "h264 hevc"},
                  "Shared NAL start-code, RBSP and bit-length helpers. The native parser and decoder call these helpers; frame parsing, syntax and reconstruction are not whole Vive components.",
                  "h264_nal.vive upstream/h264_nal.patch", "h264_nal.md"),
     "idct": claim("partial_callback", {"decoders": "h264"},
-                  "Selected 8-bit little-endian 4x4 full/DC inverse-transform slots. Other transforms, motion prediction, entropy decoding and native optimized dispatch remain separate.",
-                  "h264_idct.vive upstream/h264_idct.patch", "upstream/h264_idct.md"),
+                  "Twelve registered H.264 DSP slots: 4×4/8×8 residual add, DC/group selection, dequant and lossless add/clear at 8/9/10/12/14 bits on little-endian hosts. Entropy, intra/motion prediction, deblocking, allocations and other decoder work remain native.",
+                  "h264_idct.vive h264_idct_blocks.vive upstream/h264_idct.patch", "upstream/h264_idct.md upstream/h264_idct_blocks_results.json",
+                                ("bd01da5f38a3a80228766e9cd4baabfb79b5a61e",)),
     "y4m": claim("partial_callback", {"demuxers": "yuv4mpegpipe", "muxers": "yuv4mpegpipe"},
                  "Progressive planar 4:2:0 with explicit dimensions/rate, rational timing and seek arithmetic. Native format access, frame/packet I/O and other subsampling/interlace profiles remain.",
                  "y4m.vive upstream/y4m.patch", "upstream/y4m.md"),
@@ -94,14 +127,20 @@ CLAIMS = {
                   "Checked RIFF/WAVE input, PCM16/A-law/mu-law output and bounded streaming through the standalone command. Registered WAV components, other sample formats, RF64 and RIFX are not replaced.",
                   "wav.vive wav_mux.vive wav_stream.vive", "wav_stream.md"),
     "native_flac_files": claim("partial_standalone", {"demuxers": "flac", "muxers": "flac"},
-                               "Standalone native FLAC file/pipe framing for the admitted PCM16 mono/stereo profile. Upstream FLAC container registrations remain native.",
-                               "flac_framing.vive flac_output.vive", "flac_output.md flac_framing_check.py"),
+                               "Standalone FLAC file/pipe framing for selected precision and 1–8-channel profiles. The checked writer emits 8/16/24/32-bit PCM, finalizes sample counts/MD5 on seekable files and uses unknown metadata on pipes. Upstream FLAC container registrations remain native.",
+                               "flac_framing.vive flac_output.vive", "flac_output.md flac_decode.md flac_output_wide_check.py results/flac/standalone-precision.json",
+                                ("2ad3435a33a439c6e013b8b79aeb11885eda201a", "f7591df1232a04e94eb94de25213e3229f066441")),
     "hflip": claim("partial_standalone", {"filters": "hflip"},
                    "Checked RGB24/YUV420P rows in the linked Vive application. FFmpeg's general vf_hflip filter, pixel formats and graph API remain native.",
                    "hflip.vive", "results/transcode/hflip/README.md"),
     "matroska_probe": claim("partial_standalone", {"demuxers": "matroska"},
-                            "Checked EBML packet probe for selected MPEG-4 Part 2 and PCM16 tracks, SimpleBlocks and BlockGroups. Whole-input processing, no lacing, seek, CRC verification or general codec/metadata coverage. The published two-stream application uses native libavformat independently of this probe.",
-                            "matroska/ebml.vive matroska/header.vive matroska/packet.vive", "matroska/README.md matroska/results.json"),
+                            "Checked EBML demux, probe and stream copy for MPEG-4 Part 2 ASP and PCM16. The source visits selected or all supported tracks, handles SimpleBlock/BlockGroup and Xiph/fixed/EBML laces, PTS and durations. It stages through EOF. Seeking, CRC checks, general codecs and metadata remain open. The published two-stream recoder reads Matroska through native libavformat.",
+                            "matroska/ebml.vive matroska/header.vive matroska/packet.vive matroska/lace.vive", "matroska/README.md matroska/lacing-results.json matroska/copy-results.json matroska/all-tracks-results.json",
+                                ("e2cd3813f97395ef03b800a76a1eb06dbf9f21a8", "bbbe3e31717bf8e7e0c6c1416272a22656a6a415", "43e933f8759ce1f5e3cbd052a2cb55fda6f42549")),
+    "matroska_dump_extra": claim("partial_standalone", {"bsfs": "dump_extradata"},
+                                "The configure name dump_extradata is exposed as dump_extra on the CLI. Checked MPEG-4 VOP key detection and CodecPrivate prepending cover the default keyframe-only and all-packet modes in standalone Matroska copy, including suppression of duplicate prefixes. The upstream BSF registration remains native.",
+                                "matroska/m4v.vive matroska/command.c", "matroska/README.md matroska/copy-results.json",
+                                ("bbbe3e31717bf8e7e0c6c1416272a22656a6a415",)),
     "mpeg4": claim("foreign_dispatch", {"decoders": "mpeg4", "encoders": "mpeg4"},
                    "Vive schedules the two-stream pipeline. libavcodec performs MPEG-4 picture decode and encode.",
                    "recode/host.c encode/host.c transcode/host.c", "results/recode/av/README.md"),
@@ -120,10 +159,21 @@ LIBRARY_SCOPE = {
     "avdevice": "Device registration, capture/playback, format/control messages and native platform APIs.",
     "avfilter": "Filter graphs, negotiation, scheduling, frames, buffer sources and sinks. The volume callback and standalone hflip row have separate entries.",
     "avformat": "Discovery, demux/mux, AVIO, protocols, metadata, timestamp and seek APIs. Selected formats and packet-owning application drivers are recorded separately.",
-    "avutil": "Frames, buffers, allocation, dictionaries, rational/timestamp helpers, formats, channel layouts, hardware devices and common APIs. Standalone FLAC uses a checked MD5 implementation, not the avutil MD5 ABI.",
+    "avutil": "Frames, buffers, allocation, dictionaries, rational/timestamp helpers, formats, channel layouts, hardware devices and common APIs. Five standalone timestamp functions and the FLAC PCM MD5 algorithm are checked. The upstream avutil ABI still supplies its own symbols.",
     "swresample": "Audio sample conversion, remix, resampling, timestamps, delay and option handling.",
-    "swscale": "Pixel conversion, resizing, colorspace/range coefficients, filtering and native CPU dispatch. A checked limited-range application profile does not replace the public scaler.",
+    "swscale": "Pixel conversion, resizing, colorspace/range coefficients, filtering and native CPU dispatch. A standalone checked image converter covers 17 same-size packed conversion directions with positive row strides. Resizing, general planar/tagged color and the public scaler remain upstream.",
 }
+LIBRARY_PROFILES = {
+    "avutil": {"timestamps": {"status": "source_owned_functions", "revision": "9f042a44311ed940436730e73c0890881e511426",
+              "upstream_functions": ["av_rescale_rnd", "av_rescale_q_rnd", "av_compare_ts", "av_add_stable", "av_rescale_delta"],
+              "scope": "Standalone vive_av_* exports compared to stock; checked refusal for invalid/overflowing stateful calls. The public FFmpeg libavutil symbols remain upstream at this pin.",
+              "source": ["avutil/time/time.vive", "avutil/time/time_api.h"], "evidence": ["avutil/time/README.md", "avutil/time/results.json"]}},
+    "swscale": {"packed_pixel_conversion": {"status": "partial_standalone", "revision": "a52772e66aeabd72a857d3fbbba4bd98c6363a1e",
+                "scope": "17 directions between RGBA and nine packed formats, same dimensions, forward strides, no public FFmpeg scaling/format registration replacement.",
+                "source": ["swscale/image.vive", "swscale/packed.vive", "swscale/matrix.vive"],
+                "evidence": ["swscale/README.md", "swscale/parity.json", "swscale/safety.json"]}},
+}
+
 TOOLS = {
     "ffmpeg": ("partial_standalone", "C option parsing and file I/O plus checked codec, filter and selected remux/decode/encode/recode paths. FFmpeg's general options, filter graphs, scheduler and formats remain native.", "README.md"),
     "ffprobe": ("partial_standalone", "Selected packet listing and JSON fields using checked ownership and native libavformat discovery. Other writers, sections, frame/stream queries and options remain native.", "packet_probe/README.md"),
@@ -246,7 +296,8 @@ def libraries(source, configure):
         if not headers or not all((path/h).is_file() for h in headers):
             raise ValueError(f"missing public headers for {name}")
         result["lib"+name] = dict(scope=LIBRARY_SCOPE[name], public_abi="upstream",
-                                  headers=headers, generated_headers=sorted(make_words(make, "BUILT_HEADERS")))
+                                  headers=headers, generated_headers=sorted(make_words(make, "BUILT_HEADERS")),
+                                  checked_profiles=LIBRARY_PROFILES.get(name, {}))
     return result
 
 
@@ -295,10 +346,15 @@ def inventory(source, work):
     config = (source/"configure").read_text()
     files = set(subprocess.check_output(["git", "-C", PORT, "ls-tree", "-r", "--name-only", VIVE_BASE, "."],
                                         text=True).splitlines())
-    for entry in CLAIMS.values():
+    profiles = [p for group in LIBRARY_PROFILES.values() for p in group.values()]
+    for entry in [*CLAIMS.values(), *profiles]:
         for path in entry["source"] + entry["evidence"]:
             if path not in files:
                 raise ValueError(f"claim file absent from Vive {VIVE_BASE}: {path}")
+    revisions = {rev for entry in CLAIMS.values() for rev in entry.get("source_revisions", [])}
+    revisions.update(profile["revision"] for profile in profiles)
+    for rev in sorted(revisions):
+        subprocess.run(["git", "-C", PORT, "merge-base", "--is-ancestor", rev, VIVE_BASE], check=True)
     rows = registry_rows(source, config, work)
     extras = reference_tables(source, config)
     filters = next(r for r in rows if r["family"] == "filters")
@@ -309,7 +365,7 @@ def inventory(source, work):
                 counting="Each configurable (family, name) has exactly one status, the strongest evidenced in the order shown. All applicable evidence cards remain attached, including native dispatch in other commands. Unported names are the complement. Additional tables are separate denominators.",
                 configure_registered=sum(r["upstream_registered"] for r in rows), configure_by_status=totals,
                 rows=rows, claims=CLAIMS,
-                complete_payload_claims=["g711", "pcm24", "qoi"],
+                complete_payload_claims=["g711", "pcm24", "linear_pcm", "qoi"],
                 programs=programs(source, config), frontend_tables=frontend_tables(source),
                 public_libraries=libraries(source, config),
                 additional_tables=extras)
