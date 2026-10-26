@@ -36,7 +36,11 @@ private def slot (resolve : Resolve) (params : List String) (location token : St
   let [name, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
   let vacant := name.endsWith "?"
   let name ← identifier (if vacant then name.dropRight 1 else name)
-  return { name, ty := ← resolve params spelling, live := !vacant, location := some location }
+  let (spelling, loanFrom) ← match spelling.splitOn "@" with
+    | [ty] => pure (ty, none)
+    | [ty, src] => do pure (ty, some (← identifier src))
+    | _ => throw s!"expected one borrow source in '{token}'"
+  return { name, ty := ← resolve params spelling, live := !vacant, loanFrom, location := some location }
 
 private def distinct (kind : String) (names : List String) : Result Unit := do
   unless names.Nodup do throw s!"duplicate {kind}"
@@ -107,6 +111,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
       readNext := true
     else
       let s ← slot resolve r.params r.location token
+      if s.loanFrom.isSome then throw "only reference results can declare a borrow source"
       unless s.live do throw s!"record field '{s.name}' cannot be vacant"
       fields := fields.push s.toField
       if readNext then readable := readable.push s.name

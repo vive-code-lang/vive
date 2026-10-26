@@ -178,6 +178,8 @@ def main() -> None:
                         help="clear the target collection's materialized view cache on whole-collection truncate")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
+    parser.add_argument("--guard-ffi-delete", action="store_true",
+                        help="use the active-version guard for singular C collection deletion")
     args = parser.parse_args()
     if args.surface and not args.native_core:
         parser.error("--surface requires --native-core")
@@ -207,6 +209,8 @@ def main() -> None:
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
+    if args.guard_ffi_delete:
+        subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:
         test(checkout, args.check, ported=True, surface=bool(args.surface), go_view_truncate=args.go_view_truncate)
     print(f"Ported DefraDB checkout: {checkout}")

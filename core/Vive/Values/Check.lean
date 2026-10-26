@@ -86,9 +86,16 @@ private def checkDecl (d : Proc) : Result Unit := do
     unless d.params.contains n do throw s!"unknown key type parameter '{n}'"
   unique "slot name" (d.slots.map (·.name))
   for a in d.args do
-    if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
+    if let some src := a.loanFrom then
+      unless !a.live && (a.ty matches .ref _) && (d.yes.contains a.name || d.no.contains a.name) do
+        throw s!"borrow source on '{a.name}' requires a vacant reference result"
+      let some parent := d.args.find? (·.name == src) | throw s!"unknown borrow source '{src}'"
+      unless parent.live && (parent.ty matches .ref _) && d.yes.contains src && d.no.contains src do
+        throw s!"borrow source '{src}' must be an incoming reference on both exits"
+    else if a.ty.isBorrowed && !(a.live && d.yes.contains a.name && d.no.contains a.name) then
       throw s!"borrowed parameter '{a.name}' must remain live on both exits"
   for s in d.locals do
+    if s.loanFrom.isSome then throw "only reference results can declare a borrow source"
     if s.ty.isByteView then throw s!"byte view '{s.name}' must be a borrowed parameter"
     if s.live then throw s!"local '{s.name}' must start vacant"
   for names in [d.yes, d.no] do
@@ -167,7 +174,7 @@ private def refElem (d : Proc) (i : Nat) : Result Ty := do
 
 private def localRef (d : Proc) (n : String) (elem : Ty) : Result Nat := do
   let dst ← typedSlot d n (.ref elem)
-  if dst < d.args.length then throw "a borrowed parameter cannot be rebound"
+  if dst < d.args.length && (slotAt d dst).loanFrom.isNone then throw "a borrowed parameter cannot be rebound"
   return dst
 
 private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
@@ -297,6 +304,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     unless (slotAt d j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := fun n => do let j ← i n; let _ ← bufferElem d j; pure j
+  let readableBuffer := fun n => do
+    let src ← i n
+    match (slotAt d src).ty with
+    | .buf elem | .ref (.buf elem) => pure (src, elem)
+    | _ => throw s!"'{n}' is not a buffer or a reference to one"
   let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
@@ -314,7 +326,8 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .move src target
   | ["drop", name] =>
     let src ← i name
-    if (slotAt d src).ty.isBorrowed && src < d.args.length then throw "a borrowed parameter cannot be dropped"
+    if (slotAt d src).ty.isBorrowed && src < d.args.length && (slotAt d src).loanFrom.isNone then
+      throw "a borrowed parameter cannot be dropped"
     return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
@@ -361,10 +374,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
-  | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
-  | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
+  | ["buffer.len", a, b] => return .len (← dst a) (← readableBuffer b).1
+  | ["buffer.capacity", a, b] => return .capacity (← dst a) (← readableBuffer b).1
   | ["buffer.borrow", a, b, index] =>
-    let src ← buffer b; return .borrowCell (← localRef d a (← bufferElem d src)) src (← w index)
+    let (src, elem) ← readableBuffer b
+    return .borrowCell (← localRef d a elem) src (← w index)
   | ["compact.open", dst, src] =>
     let b ← buffer src
     return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b
@@ -491,6 +505,13 @@ private def readWord (d : Proc) (s : Live) : Arg → Result Unit
 
 private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
+private def borrowState (d : Proc) (s : Live) (dst src : Nat) : Result SlotState := do
+  let some name := (slotAt d dst).loanFrom | return .borrowed src
+  let root ← slotIndex d name
+  unless BorrowPath.reaches s root src s.size do
+    throw s!"reference result '{(slotAt d dst).name}' must derive from '{name}'"
+  return .borrowed root
+
 private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
   let read := fun i => requireState d s i true
   let available := fun i => do
@@ -526,12 +547,10 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
-  | .borrowLocal dst src | .borrowField dst src _ => unchanged do
-    fresh dst; read src; pure (s.set! dst (.borrowed src))
-  | .compactLast dst src => unchanged do
-    fresh dst; read src; pure (s.set! dst (.borrowed src))
+  | .borrowLocal dst src | .borrowField dst src _ | .compactLast dst src => unchanged do
+    fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
-    fresh dst; read src; word idx; pure (s.set! dst (.borrowed src))
+    fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
@@ -557,14 +576,23 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
     let mut no := s
     for (actual, formal) in args.zip callee.args do
       requireState d s actual formal.live
-      if !formal.ty.isBorrowed then
+      if let some source := formal.loanFrom then
+        let parent := args[← slotIndex callee source]!
+        let state ← borrowState d s actual parent
+        if callee.liveOnExit true formal then yes := yes.set! actual state
+        if callee.liveOnExit false formal then no := no.set! actual state
+      else if !formal.ty.isBorrowed then
         available actual
         yes := mark yes actual (callee.liveOnExit true formal)
         no := mark no actual (callee.liveOnExit false formal)
     return (yes, no)
 
 private def checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
-  for (arg, i) in d.args.zipIdx do requireState d s i (d.liveOnExit ok arg)
+  for (arg, i) in d.args.zipIdx do
+    requireState d s i (d.liveOnExit ok arg)
+    if let some name := arg.loanFrom then
+      if d.liveOnExit ok arg && s[i]! != .borrowed (← slotIndex d name) then
+        throw s!"reference result '{arg.name}' must derive from '{name}'"
   for (localSlot, i) in d.locals.zipIdx d.args.length do
     unless localSlot.ty == .word do requireState d s i false
 

@@ -1,0 +1,97 @@
+import ../../std/binary_heap.vive
+
+resource PeekPending ticket:word
+
+# Forward a projected result on the error exit.
+private proc lookup_inverted<T> in view:ref<Vector<T>> index:word value?:ref<T>@view ok view index err view index value
+  call vector_get<T> view index value -> hit miss
+hit:
+  return err
+miss:
+  return ok
+end
+
+private proc fold_pair in view:ref<owner> h:word ok = err =
+  locals rank:word check:word
+  ref.load rank view 0 else bad
+  ref.load check view 1 else bad
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h check
+  return ok
+bad:
+  return err
+end
+
+proc projections in n:word index:word mode:word result?:word ok n index mode result err n index mode
+  locals vec:Vector<owner> heap:BinaryHeap<owner> view:ref<Vector<owner>> heap_view:ref<BinaryHeap<owner>> first:ref<owner> second:ref<owner> item:owner pending:PeekPending i:word check:word token:word
+  buffer.init vec n else refused
+  set result 7
+  set i 0
+fill:
+  lt i n else inspect
+  xor check i 90
+  owner.from item i check else bad_vec
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+inspect:
+  set token 11
+  pack pending token
+  ref.local view vec
+  buffer.len i view
+  mul result result 33
+  add result result i
+  buffer.capacity i view
+  mul result result 33
+  add result result i
+  call vector_get<owner> view index first else empty_index
+  call lookup_inverted<owner> view index second -> bad_first both
+both:
+  call fold_pair first result -> second_word second_word
+second_word:
+  call fold_pair second result -> read read
+read:
+  drop second
+  drop first
+  jump heapify
+empty_index:
+  add result result 19
+heapify:
+  drop view
+  unpack pending token
+  call heap_from_vector<owner> vec heap else bad_vec
+  ref.local heap_view heap
+  call heap_peek<owner> heap_view first else empty_heap
+  call fold_pair first result -> observed observed
+observed:
+  eq mode 0 -> release abort
+abort:
+  fault
+release:
+  drop first
+  drop heap_view
+  call heap_pop<owner> heap item else corrupt
+  drop item
+  drop heap
+  return ok
+empty_heap:
+  drop heap_view
+  drop heap
+  return ok
+bad_first:
+  drop first
+  drop view
+  unpack pending token
+bad_vec:
+  drop vec
+  drop result
+refused:
+  return err
+bad_item:
+  drop item
+  jump bad_vec
+corrupt:
+  fault
+end

@@ -1,0 +1,73 @@
+--- a/crates/ffi/src/collection/write.rs
++++ b/crates/ffi/src/collection/write.rs
+@@ -7,7 +7,7 @@
+ 
+ /// Delete a collection by name.
+ ///
+-/// Deletes the collection and all its documents.
++/// Removes the active version. If it contains documents, truncate the collection first.
+ ///
+ /// # Arguments
+ ///
+@@ -16,7 +16,7 @@
+ ///
+ /// # Returns
+ ///
+-/// - Status 0: Success (value is empty)
++/// - Status 0: Success (value is "{}")
+ /// - Status 1: Error (error field contains message)
+ ///
+ /// # Safety
+@@ -41,7 +41,7 @@
+         }
+ 
+         database
+-            .delete_collection_as(&context, &name_str)
++            .delete_collections_as(&context, vec![name_str], true)
+             .await
+             .map_err(|e| format!("failed to delete collection: {}", e))?;
+ 
+@@ -354,22 +354,33 @@
+         assert_eq!(result.status, 0);
+         unsafe { crate::types::defra_free_string(result.value) };
+ 
+-        // Verify it exists
+         let name = CString::new("ToDelete").unwrap();
+-        let result = unsafe { has_collection(node, std::ptr::null(), name.as_ptr()) };
+-        assert_eq!(result.status, 0);
+-        let value = unsafe { std::ffi::CStr::from_ptr(result.value).to_string_lossy() };
+-        assert_eq!(value, "true");
+-        unsafe { crate::types::defra_free_string(result.value) };
+-
+-        // Delete it
+-        let name = CString::new("ToDelete").unwrap();
++        let mutation =
++            CString::new(r#"mutation { add_ToDelete(input: { field: "kept" }) { field } }"#).unwrap();
++        let null = std::ptr::null();
++        let inserted =
++            unsafe { crate::query::exec_request(node, null, mutation.as_ptr(), null, null, null) };
++        assert_eq!(inserted.status, 0);
++        unsafe { crate::types::defra_free_string(inserted.value) };
++
++        let refused = unsafe { delete_collection(node, null, name.as_ptr()) };
++        assert_eq!(refused.status, 1);
++        let error = unsafe { std::ffi::CStr::from_ptr(refused.error) }.to_string_lossy();
++        assert!(
++            error.contains("cannot delete a collection that has documents"),
++            "{error}"
++        );
++        unsafe { crate::types::defra_free_string(refused.error) };
++
++        let truncated = unsafe { truncate_collection(node, null, name.as_ptr()) };
++        assert_eq!(truncated.status, 0);
++        unsafe { crate::types::defra_free_string(truncated.value) };
++
+         let result = unsafe { delete_collection(node, std::ptr::null(), name.as_ptr()) };
+         assert_eq!(result.status, 0, "delete_collection should succeed");
+         unsafe { crate::types::defra_free_string(result.value) };
+ 
+         // Verify it's gone
+-        let name = CString::new("ToDelete").unwrap();
+         let result = unsafe { has_collection(node, std::ptr::null(), name.as_ptr()) };
+         assert_eq!(result.status, 0);
+         let value = unsafe { std::ffi::CStr::from_ptr(result.value).to_string_lossy() };

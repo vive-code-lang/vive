@@ -27,4 +27,32 @@ theorem BorrowPath.protects_root (path : BorrowPath slots root child) :
     simpa [SlotState.hasLoan] using Array.mem_of_getElem? edge
   | extend _ _ ih => exact ih
 
+/-- Follow at most one edge per live slot. A result borrowed from a caller
+    must be derived from the input named in the procedure declaration. -/
+def BorrowPath.reaches (slots : Array SlotState) (root source : Nat) : Nat → Bool
+  | 0 => root == source
+  | fuel + 1 =>
+    if root = source then true
+    else match slots[source]? with
+      | some (.borrowed parent) => reaches slots root parent fuel
+      | _ => false
+
+theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : Nat}
+    (h : reaches slots root source fuel = true) : root = source ∨ BorrowPath slots root source := by
+  induction fuel generalizing source with
+  | zero => exact Or.inl (by simpa [reaches] using h)
+  | succ fuel ih =>
+    by_cases same : root = source
+    · exact Or.inl same
+    · cases edge : slots[source]? with
+      | none => simp [reaches, same, edge] at h
+      | some state =>
+        cases state with
+        | vacant | live | maybeWord => simp [reaches, same, edge] at h
+        | borrowed parent =>
+          have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
+          rcases prev with rfl | path
+          · exact Or.inr (.direct edge)
+          · exact Or.inr (path.extend edge)
+
 end Vive.Values

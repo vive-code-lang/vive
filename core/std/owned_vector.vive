@@ -134,3 +134,11 @@ release:
 invalid:
   return err
 end
+
+# A successful element loan keeps the caller's vector view alive.
+proc vector_get<T> in vec:ref<Vector<T>> index:word item?:ref<T>@vec ok vec index item err vec index
+  buffer.borrow item vec index else absent
+  return ok
+absent:
+  return err
+end
