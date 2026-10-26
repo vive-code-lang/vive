@@ -78,8 +78,9 @@ error recovery, as required by PNG Third Edition. [Transparency](https://www.w3.
 Stock FFmpeg 8.1.1 ignores grayscale transparency at depth 1. At depths 2
 and 4 it compares expanded pixels with the unexpanded key. A nonzero key
 can therefore leave an opaque pixel where PNG specifies transparency. The
-fixture suite records stock and PNG-expected results separately for these
-cases. [Pinned decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pngdec.c).
+FFmpeg CLI uses this pinned behavior. Direct callers choose the PNG rules
+with `vive_png_file_decode` or the FFmpeg rules with `vive_png_file_decode_ffmpeg`.
+Both entries use the same checked parser and raster. [Direct, CLI and registered comparisons](results/png/standalone/stock-transparency-macos.json) · [Pinned decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pngdec.c).
 
 ## Public C ABI
 
@@ -88,6 +89,8 @@ bool vive_png_file_header(const uint8_t *src, size_t length,
                           uint64_t *width, uint64_t *height);
 bool vive_png_file_decode(const uint8_t *src, size_t length,
                           uint8_t *rgba, size_t capacity, uint64_t *written);
+bool vive_png_file_decode_ffmpeg(const uint8_t *src, size_t length,
+                                 uint8_t *rgba, size_t capacity, uint64_t *written);
 ```
 
 The source bytes remain immutable throughout the call. The caller provides

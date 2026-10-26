@@ -22,8 +22,8 @@ static bool inflate_idats(const uint8_t *src, size_t len, size_t compressed_size
     return ok;
 }
 
-bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t cap,
-                          uint64_t *written)
+static bool decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t cap,
+                   uint64_t *written, bool ffmpeg)
 {
     if (!vv_byte_range_valid(src, len) || !vv_byte_range_valid(rgba, cap) ||
         !vv_byte_range_valid(written, sizeof *written) ||
@@ -60,7 +60,7 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
         uint64_t rendered;
         ok = vive_png_file_render(src, len, filtered, (size_t)filtered_size, scratch, stride,
                                   scratch + stride, pixels,
-                                  width, height, layout, interlace, palette, transparency, &rendered) &&
+                                  width, height, layout, interlace, palette, transparency, ffmpeg, &rendered) &&
              rendered == pixels;
         if (ok) {
             memcpy(rgba, scratch + stride, pixels);
@@ -70,4 +70,16 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
     VV_FREE(scratch);
     VV_FREE(filtered);
     return ok;
+}
+
+bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t cap,
+                          uint64_t *written)
+{
+    return decode(src, len, rgba, cap, written, false);
+}
+
+bool vive_png_file_decode_ffmpeg(const uint8_t *src, size_t len, uint8_t *rgba, size_t cap,
+                                 uint64_t *written)
+{
+    return decode(src, len, rgba, cap, written, true);
 }

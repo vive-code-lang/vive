@@ -141,7 +141,7 @@ absent:
   return ok
 end
 
-proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word written?:word ok = written err =
+proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word ffmpeg:word written?:word ok = written err =
   locals size:word bits:word bytes:word scratch:word total:word pass:word last:word pos:word pal_size:word trns_size:word key:word
   call png_file_bits layout bits ?
   call png_file_extent w h bits interlace size ?
@@ -156,7 +156,7 @@ proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:wor
   le total bytes ?
   call png_file_chunk_size src pal pal_size ?
   call png_file_chunk_size src trns trns_size ?
-  call png_file_key src[trns,trns_size] layout key ?
+  call png_file_key src[trns,trns_size] layout ffmpeg key ?
   set pos 0
   set pass interlace
   mul last interlace 7
