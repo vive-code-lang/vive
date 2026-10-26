@@ -1,0 +1,38 @@
+{
+  "host": "Darwin arm64",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "stock_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "build_flags": [
+    "--audio-only",
+    "--sanitize"
+  ],
+  "verified_runtime_imports": [
+    "__asan_init",
+    "__ubsan_handle_out_of_bounds_abort"
+  ],
+  "public_cli_mux_matches": 48,
+  "real_stock_rf64_cases": 24,
+  "rifx_cases": 12,
+  "malformed_default_cases": 12,
+  "strict_refusals": 11,
+  "sparse_inputs": {
+    "RF64": {
+      "logical_bytes": 4294967434,
+      "disk_blocks_512": 40,
+      "data_offset": 4294967428,
+      "stock_exit": 0,
+      "stock_pcm_bytes": 6,
+      "public_cli_pcm_bytes": 6
+    },
+    "BW64": {
+      "logical_bytes": 4294967434,
+      "disk_blocks_512": 40,
+      "data_offset": 4294967428,
+      "stock_exit": 0,
+      "stock_pcm_bytes": 6,
+      "public_cli_pcm_bytes": 6
+    }
+  },
+  "common_observations_equal_to": "wide_results.json",
+  "large_physical_output_repeated_under_sanitizers": false
+}

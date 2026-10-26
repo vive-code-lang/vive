@@ -17,6 +17,12 @@ bool vive_flac_total_samples(const uint8_t *, size_t, uint64_t *);
 bool vive_flac_frame(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
                      uint64_t *pcm_bytes, uint64_t *consumed_bytes);
 bool vive_wav_demux(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_wav_ffmpeg_audio_info(const uint8_t *, size_t, uint64_t *tag, uint64_t *channels,
+                                uint64_t *rate, uint64_t *align, uint64_t *mask,
+                                uint64_t *offset, uint64_t *audio_bytes, uint64_t *big_endian);
+bool vive_wav_cli_header(uint8_t *, size_t, uint64_t mode, uint64_t tag, uint64_t channels,
+                         uint64_t rate, uint64_t bits, uint64_t mask, uint64_t bytes, uint64_t *written);
+bool vive_wav_ffmpeg_pad(uint64_t bytes, uint64_t *pad);
 bool vive_wav_pcm_convert(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_wav_header(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_wav_header_bits(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
