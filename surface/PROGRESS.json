@@ -277,7 +277,7 @@
       "surface/tests/resources/",
       "Surface contract plan and state"
     ],
-    "step": "S1 synchronous Core controls pass independent native lifecycle and misuse checks",
+    "step": "Resource control implementation committed; retain evidence and hand off the bounded connector",
     "verified_this_checkpoint": [
       "12 frozen cases; 36 native observations per compiler at O0/O2/sanitized",
       "Three custody violations and two ungranted exports rejected",
@@ -285,8 +285,8 @@
       "Admitted cleanup-order mutation detected by independent trace"
     ],
     "remaining": [
-      "Publish replay implementation and separate evidence",
-      "Hand off current Core fixture and coordinate bounded Surface using/Result profile"
+      "Publish resource replay/evidence checkpoints",
+      "Review resource profile contracts with Core design owner before lowering"
     ],
     "resume_commands": [
       "git status --short",
@@ -456,6 +456,8 @@
     ],
     "resource_families": "Synchronous cursor/file custody only; broader 24-profile plan preserved",
     "reference": "foreign calls reject",
-    "next": "Review a bounded Surface cleanup connector using the existing admitted Core API"
+    "next": "Review a bounded Surface cleanup connector using the existing admitted Core API",
+    "evidence": "docs/spec/results/surface-resources.json",
+    "implementation_commit": "fb3a313"
   }
 }
