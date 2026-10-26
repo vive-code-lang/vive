@@ -24,3 +24,24 @@ python3 bench/optimizer/cursor-bounds/compile.py \
   --compiler "$BASE/nativeC" --compiler "$CAND/nativeC" --source bench/optimizer/loop-version/transform.vive \
   --cpu "$CPU" --out /tmp/vive-loop-compile
 ```
+
+## Native and compiler measurements
+
+Clean Git archives of parent `990f82e` and compiler `1da5a37` built the same source with Clang 18.1.3 on a Xeon Platinum 8573C. A valid 4,096-word call took 0.92 µs with the new compiler and a valid 131,072-word call took 46.21 µs. At the larger size, Vive, Rust and C++ had paired ratios near one. On 15 words, Vive took 12.26 ns, more than twice the Rust control. [Toolchains, flags and quartiles](results/transform-linux.json) · [960 native timings](results/transform-linux.tsv)
+
+| Input | Vive ns | Vive / parent | Vive / Rust | Vive / C++ |
+| --- | ---: | ---: | ---: | ---: |
+| Zero words | 2.01 | 1.313 | 0.988 | 1.183 |
+| One word | 2.34 | 1.105 | 0.700 | 1.167 |
+| 15 words | 12.26 | 1.131 | 2.440 | 1.918 |
+| 32 words | 5.98 | 0.256 | 1.000 | 1.099 |
+| 4,096 words | 918.87 | 0.324 | 1.006 | 1.010 |
+| 131,072 words | 46,214.53 | 0.527 | 0.997 | 0.999 |
+| Short source, 4,095 words written | 925.06 | 0.326 | 1.012 | 1.013 |
+| Short destination, 4,095 words written | 856.73 | 0.301 | 1.005 | 1.003 |
+| Both short, 4,095 words written | 858.38 | 0.302 | 1.010 | 1.009 |
+| `UINT64_MAX` requested, 16 words written | 12.53 | 1.074 | 3.075 | 2.913 |
+
+Each ratio is the median of 24 paired full-call trials on CPU 68. Lower values favor Vive. For 4,096 and 131,072 valid words the new/parent interquartile ranges were 0.322–0.334 and 0.503–0.539. The 15-word range was wider at 0.842–1.206. Against Rust and C++ on the large valid case, the interquartile ranges were 0.984–1.028 and 0.985–1.029. The compiled entry grew from 198 to 610 bytes. Disassembly showed packed 64-bit arithmetic in the new entry, including in the short-buffer path selected by the C compiler. Rust used 654 entry bytes and C++ used 287.
+
+The same two Vive compilers compiled 14 programs in 16 paired trials each on CPU 88. The transform's separate wall-time medians were 4.530 and 4.542 ms. The median of paired new/parent time ratios was 1.008, with an interquartile range of 0.982–1.029. The 13 other timing programs emitted identical C. Across the 106 preexisting example and benchmark sources, all 342 default and named-export requests retained identical output, diagnostics and exit status (132 successes and 210 refusals). [448 compiler timings](results/compile.tsv)
