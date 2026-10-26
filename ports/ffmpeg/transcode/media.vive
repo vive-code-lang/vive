@@ -32,10 +32,9 @@ private foreign trusted nounwind proc raw_input_close c vt_input_close in h:word
 
 proc input_open in input?:Input ok input err -
   locals h:word
-  call raw_input h else failed
+  call raw_input h ?
   pack input h
   return ok
-failed: return err
 end
 
 proc stream_count in input:Input count?:word ok = count err =
@@ -74,29 +73,26 @@ end
 
 proc output_open in output?:Output ok output err -
   locals h:word
-  call raw_output h else failed
+  call raw_output h ?
   pack output h
   return ok
-failed: return err
 end
 
 proc packet_new in empty?:EmptyPacket ok empty err -
   locals h:word
-  call raw_packet h else failed
+  call raw_packet h ?
   pack empty h
   return ok
-failed: return err
 end
 
 proc frame_new in empty?:EmptyFrame ok empty err -
   locals h:word
-  call raw_frame h else failed
+  call raw_frame h ?
   pack empty h
   return ok
-failed: return err
 end
 
-proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err input empty why
+proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
   locals i:word p:word
   unpack input i
   unpack empty p
@@ -111,7 +107,7 @@ failed:
 end
 
 # A refused send retains the pending packet, an accepted send cannot be retried.
-proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err decoder packet why
+proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err = why
   locals d:word p:word
   unpack decoder d
   unpack packet p
@@ -137,17 +133,15 @@ end
 proc discard_packet in packet:Packet empty?:EmptyPacket ok empty err empty
   locals h:word
   unpack packet h
-  call unref_handle h empty else failed
+  call unref_handle h empty ?
   return ok
-failed: return err
 end
 
 proc release_sent in sent:SentPacket empty?:EmptyPacket ok empty err empty
   locals h:word
   unpack sent h
-  call unref_handle h empty else failed
+  call unref_handle h empty ?
   return ok
-failed: return err
 end
 
 proc decoder_flush in decoder:Decoder why?:word ok = err = why
@@ -161,7 +155,7 @@ failed:
   return err
 end
 
-proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err decoder empty why
+proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err = why
   locals d:word f:word
   unpack decoder d
   unpack empty f
@@ -196,39 +190,34 @@ end
 proc packet_free in empty:EmptyPacket ok - err -
   locals h:word
   unpack empty h
-  call raw_packet_free h else failed
+  call raw_packet_free h ?
   return ok
-failed: return err
 end
 
 proc frame_free in empty:EmptyFrame ok - err -
   locals h:word
   unpack empty h
-  call raw_frame_free h else failed
+  call raw_frame_free h ?
   return ok
-failed: return err
 end
 
 proc output_close in output:Output ok - err -
   locals h:word
   unpack output h
-  call raw_output_close h else failed
+  call raw_output_close h ?
   return ok
-failed: return err
 end
 
 proc decoder_close in decoder:Decoder ok - err -
   locals h:word
   unpack decoder h
-  call raw_decoder_close h else failed
+  call raw_decoder_close h ?
   return ok
-failed: return err
 end
 
 proc input_close in input:Input ok - err -
   locals h:word
   unpack input h
-  call raw_input_close h else failed
+  call raw_input_close h ?
   return ok
-failed: return err
 end
