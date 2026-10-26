@@ -1,0 +1,322 @@
+import owned_vector.vive
+
+# Compare live elements without opening a hole or releasing either owner.
+private proc order_at<T:key> in vec:Vector<T> a:word b:word order:word ok = err =
+  locals left:ref<T> right:ref<T>
+  buffer.borrow left vec a else invalid
+  buffer.borrow right vec b else release
+  ref.cmp order left right
+  drop right
+  drop left
+  return ok
+release:
+  drop left
+invalid:
+  return err
+end
+
+private proc order_small<T:key> in vec:Vector<T> first:word end:word ok = err =
+  locals i:word at:word prior:word order:word
+  lt first end else done
+  add i first 1
+  set order 0
+next:
+  lt i end else done
+  set at i
+insert:
+  lt first at else advance
+  sub prior at 1
+  call order_at<T> vec at prior order else invalid
+  eq order 0 -> swap advance
+swap:
+  buffer.swap vec at prior else invalid
+  set at prior
+  jump insert
+advance:
+  add i i 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Sort three sampled positions and leave their median at the midpoint.
+private proc order_sample<T:key> in vec:Vector<T> first:word end:word pivot:word ok = err =
+  locals last:word order:word
+  sub last end 1
+  sub pivot end first
+  shr pivot pivot 1
+  add pivot pivot first
+  set order 0
+  call order_at<T> vec first pivot order else invalid
+  eq order 2 -> swap_first second
+swap_first:
+  buffer.swap vec first pivot else invalid
+second:
+  call order_at<T> vec pivot last order else invalid
+  eq order 2 -> swap_last done
+swap_last:
+  buffer.swap vec pivot last else invalid
+  call order_at<T> vec first pivot order else invalid
+  eq order 2 -> swap_again done
+swap_again:
+  buffer.swap vec first pivot else invalid
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Keep the pivot at the last position. At each step the four ranges from
+# left to right are less, equal, unchecked and greater. Return [lo,hi) equal.
+private proc order_partition<T:key> in vec:Vector<T> first:word end:word pivot:word lo:word hi:word ok = err =
+  locals last:word i:word order:word
+  sub last end 1
+  buffer.swap vec pivot last else invalid
+  set lo first
+  set i first
+  set hi last
+  set order 0
+next:
+  lt i hi else finish
+  call order_at<T> vec i last order else invalid
+  eq order 0 -> smaller other
+other:
+  eq order 2 -> larger advance
+smaller:
+  buffer.swap vec lo i else invalid
+  add lo lo 1
+advance:
+  add i i 1
+  jump next
+larger:
+  sub hi hi 1
+  buffer.swap vec i hi else invalid
+  jump next
+finish:
+  buffer.swap vec hi last else invalid
+  add hi hi 1
+  return ok
+invalid:
+  return err
+end
+
+# Compress the medians of disjoint groups of five into the front of the
+# range, then select their true median. Every movement stays inside [lo,hi).
+private proc order_median<T:key> in vec:Vector<T> lo:word hi:word pivot:word ok = err =
+  locals group:word stop:word length:word middle:word write:word
+  set group lo
+  set write lo
+groups:
+  lt group hi else select_median
+  sub length hi group
+  select.lt length length 5 length 5
+  add stop group length
+  call order_small<T> vec group stop else invalid
+  shr middle length 1
+  add middle middle group
+  buffer.swap vec write middle else invalid
+  add write write 1
+  set group stop
+  jump groups
+select_median:
+  sub pivot write lo
+  shr pivot pivot 1
+  add pivot pivot lo
+  call order_deterministic<T> vec lo write pivot else invalid
+  return ok
+invalid:
+  return err
+end
+
+private proc order_deterministic<T:key> in vec:Vector<T> first:word end:word nth:word ok = err =
+  locals lo:word hi:word width:word pivot:word left:word right:word
+  set lo first
+  set hi end
+  set pivot 0
+  set left 0
+  set right 0
+again:
+  sub width hi lo
+  le width 16 -> small partition
+partition:
+  call order_median<T> vec lo hi pivot else invalid
+  call order_partition<T> vec lo hi pivot left right else invalid
+  lt nth left -> before test_right
+test_right:
+  lt nth right -> done after
+before:
+  set hi left
+  jump again
+after:
+  set lo right
+  jump again
+small:
+  call order_small<T> vec lo hi else invalid
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Quickselect has a linear partition budget. Once it would exceed that
+# budget, median-of-medians bounds the remaining work in the worst case.
+proc vector_select_nth<T:key> in vec:Vector<T> nth:word ok = err =
+  locals lo:word hi:word width:word budget:word pivot:word left:word right:word
+  buffer.len hi vec
+  lt nth hi else invalid
+  set lo 0
+  add budget hi hi
+  select.lt budget budget hi 18446744073709551615 budget
+  set pivot 0
+  set left 0
+  set right 0
+again:
+  sub width hi lo
+  le width 16 -> small choose
+choose:
+  le width budget -> sample fallback
+sample:
+  sub budget budget width
+  call order_sample<T> vec lo hi pivot else invalid
+  call order_partition<T> vec lo hi pivot left right else invalid
+  lt nth left -> before test_right
+test_right:
+  lt nth right -> done after
+before:
+  set hi left
+  jump again
+after:
+  set lo right
+  jump again
+fallback:
+  call order_deterministic<T> vec lo hi nth else invalid
+  return ok
+small:
+  call order_small<T> vec lo hi else invalid
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Sift the root of a relative max-heap, whose absolute base is first.
+private proc order_sift<T:key> in vec:Vector<T> first:word size:word start:word ok = err =
+  locals root:word parents:word child:word right:word a:word b:word order:word
+  set root start
+  shr parents size 1
+  set order 0
+again:
+  lt root parents else done
+  add child root root
+  add child child 1
+  add right child 1
+  lt right size -> choose check_root
+choose:
+  add a first child
+  add b first right
+  call order_at<T> vec a b order else invalid
+  select.eq child order 0 right child
+check_root:
+  add a first root
+  add b first child
+  call order_at<T> vec a b order else invalid
+  eq order 0 else done
+  buffer.swap vec a b else invalid
+  set root child
+  jump again
+done:
+  return ok
+invalid:
+  return err
+end
+
+private proc order_heapsort<T:key> in vec:Vector<T> first:word end:word ok = err =
+  locals size:word at:word parent:word root:word
+  sub size end first
+  shr parent size 1
+  set root 0
+build:
+  eq parent 0 -> extract down
+down:
+  sub parent parent 1
+  call order_sift<T> vec first size parent else invalid
+  jump build
+extract:
+  le size 1 -> done largest
+largest:
+  sub size size 1
+  add at first size
+  buffer.swap vec first at else invalid
+  call order_sift<T> vec first size root else invalid
+  jump extract
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Recurse only into the shorter side and iterate over the longer one.
+private proc order_sort_range<T:key> in vec:Vector<T> first:word end:word depth:word ok = err =
+  locals lo:word hi:word width:word budget:word pivot:word left:word right:word nleft:word nright:word
+  set lo first
+  set hi end
+  set budget depth
+  set pivot 0
+  set left 0
+  set right 0
+again:
+  sub width hi lo
+  le width 16 -> small check_depth
+check_depth:
+  eq budget 0 -> heap partition
+partition:
+  sub budget budget 1
+  call order_sample<T> vec lo hi pivot else invalid
+  call order_partition<T> vec lo hi pivot left right else invalid
+  sub nleft left lo
+  sub nright hi right
+  lt nleft nright -> short_left short_right
+short_left:
+  le nleft 1 -> after recurse_left
+recurse_left:
+  call order_sort_range<T> vec lo left budget else invalid
+after:
+  set lo right
+  jump again
+short_right:
+  le nright 1 -> before recurse_right
+recurse_right:
+  call order_sort_range<T> vec right hi budget else invalid
+before:
+  set hi left
+  jump again
+heap:
+  call order_heapsort<T> vec lo hi else invalid
+  return ok
+small:
+  call order_small<T> vec lo hi else invalid
+  return ok
+invalid:
+  return err
+end
+
+proc vector_sort_unstable<T:key> in vec:Vector<T> ok = err =
+  locals first:word end:word width:word depth:word
+  set first 0
+  buffer.len end vec
+  set width end
+  set depth 0
+levels:
+  le width 1 -> sort level
+level:
+  shr width width 1
+  add depth depth 2
+  jump levels
+sort:
+  call order_sort_range<T> vec first end depth else invalid
+  return ok
+invalid:
+  return err
+end

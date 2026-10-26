@@ -26,6 +26,8 @@ Ordered maps and sets use a degree-five B-tree. Insertion preserves both incomin
 
 [Stable sorting by key](stable_sort.vive) sorts a `Vector<KeyValue<K,V>>` using only `K:key`. Equal keys retain their original payload order. Payloads can own data or carry unsettled resources. An already sorted vector takes one scan and no scratch allocation. Other inputs use O(n log n) comparisons and two O(n) index arrays. If either allocation fails, the original vector and its order remain intact. [Resource and refusal checks](../bench/algorithms/check_stable.py)
 
+In-place unstable sorting and nth-element selection work over vectors of structural keys, including owning records. Selection returns a partition around the requested rank, and an invalid rank leaves the vector unchanged. Both algorithms use bounded fallbacks and allocate no scratch storage. [Selection, sorting and checks](../bench/order-statistics/README.md)
+
 ## Word collections
 
 These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
