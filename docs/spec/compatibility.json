@@ -687,6 +687,48 @@
         "VC-005",
         "VC-016"
       ]
+    },
+    {
+      "id": "storage-table-arithmetic",
+      "path": "core/spec/examples/storage-table-arithmetic.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 44,
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-003",
+        "VC-016",
+        "VC-019"
+      ]
+    },
+    {
+      "id": "storage-byte-map",
+      "path": "core/spec/examples/storage-byte-map.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-013",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "storage-borrowed-division",
+      "path": "core/spec/examples/storage-borrowed-division.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005",
+        "VC-018"
+      ]
     }
   ]
 }

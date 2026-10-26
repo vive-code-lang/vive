@@ -1,0 +1,13 @@
+import storage
+
+proc divide in n:word divisor:word out?:word ok = out err =
+  locals observer:ref<word> q:word
+  ref.local observer n
+  divmod q n n divisor else refused
+  drop observer
+  set out q
+  return ok
+refused:
+  drop observer
+  return err
+end

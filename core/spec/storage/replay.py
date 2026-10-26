@@ -1,0 +1,46 @@
+"""Replay storage boundary cases using a built checkout and its pinned Lake."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+packet = Path(__file__).resolve().parent
+root = Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else packet.parents[2]
+core = root / 'core'
+bin_dir = core / '.lake/build/bin'
+fixtures = packet.parent / 'examples'
+scalar = fixtures / 'storage-table-arithmetic.vive'
+byte_map = fixtures / 'storage-byte-map.vive'
+invalid = fixtures / 'storage-borrowed-division.vive'
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, cwd=core, text=True, check=True, **kwargs)
+
+
+run([bin_dir / 'vive', 'check-exe', scalar])
+run([bin_dir / 'vive', 'check', byte_map])
+result = json.loads(run([bin_dir / 'vive', 'run', scalar], capture_output=True).stdout)
+assert result == {'status': 'ok', 'result': 44}, result
+print(f'reference scalar: {result}', flush=True)
+rejected = subprocess.run([bin_dir / 'vive', 'check', invalid], cwd=core, text=True, capture_output=True)
+assert rejected.returncode == 1 and ":6: 'n' has a live read span or reference" in rejected.stderr, rejected
+print(rejected.stderr.strip(), flush=True)
+run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map])
+
+with tempfile.TemporaryDirectory(prefix='vive-spec-packet-') as temp:
+    build = Path(temp)
+    names = [(scalar, 'main', 'scalar'), (byte_map, 'convert', 'convert'),
+             (byte_map, 'share', 'share'), (byte_map, 'read_pair', 'read_pair')]
+    sources = []
+    for fixture, proc, name in names:
+        source = build / (name + '.c')
+        with source.open('w') as stream:
+            run([bin_dir / 'nativeC', 'export', fixture, proc, 'vive_spec_' + name], stdout=stream)
+        sources.append(source)
+    exe = build / 'native'
+    run([os.environ.get('CC', 'cc'), '-std=c11', '-O2', '-I', core / 'runtime',
+         packet / 'native.c', *sources, '-o', exe])
+    run([exe])

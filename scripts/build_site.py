@@ -36,6 +36,7 @@ PAGES = [
  ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
  ('surface/RESEARCH','Surface evidence map'),
  ('surface/TOKENS','Surface token target'), ('surface/SYNTAX','Surface source experiments'),
+ ('surface/EXPERIMENTS','Agent authoring & deployment experiments'),
  ('surface/FEATURES','Recovered features & guarantees'), ('surface/RESOURCES','Resource protocol coverage'),
  ('06-language-specification','Historical 0.1 grammar'), ('07-resources-and-ssh','Resource protocols & examples'),
  ('17-first-principles','First principles: agent-first design'),

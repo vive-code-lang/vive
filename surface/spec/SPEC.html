@@ -270,7 +270,7 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 <p><a id="vc-019"></a></p>
 <h3 id="vc-019-checking-is-bounded-and-reproducible"><a class="rule-id" href="#vc-019">VC-019</a>Checking is bounded and reproducible</h3>
 <p>Inference, generic instantiation, effects, progress analysis and optional proof/optimization search have finite documented budgets. Independent bodies may be checked in parallel, but worker/cache choices must preserve accepted programs, diagnostics and interface hashes. Public invalidation and corrupt-cache rejection are part of conformance.</p>
-<p>Surface targets roughly half the matched-source and whole-task tokens of idiomatic direct Core authoring. Both ratios remain unmeasured. <a href="../TOKENS.md">TOKENS.md</a> requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.</p>
+<p>Surface targets at least 2x token efficiency versus idiomatic direct Core authoring: matched-source and whole-task token ratios at most 0.50 are the minimum gate, with continued improvement beyond it. Both ratios remain unmeasured. <a href="../TOKENS.md">TOKENS.md</a> requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting, failure-inclusive cost per accepted task and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.</p>
 </section><section class="chapter"><h2 id="compatibility-and-editions">Compatibility and editions</h2>
 <p><a id="vc-020"></a></p>
 <h3 id="vc-020-both-layers-evolve-under-one-contract"><a class="rule-id" href="#vc-020">VC-020</a>Both layers evolve under one contract</h3>
@@ -765,7 +765,7 @@ pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
 <td><a href="../FEATURES.md">owner-requirement-and-partial-core-evidence</a></td>
 </tr>
 <tr>
-<td>SF-042 - Roughly half the tokens versus matched direct Core</td>
+<td>SF-042 - At least 2x token efficiency versus matched direct Core</td>
 <td><a href="#vc-019">VC-019</a></td>
 <td><a href="../FEATURES.md">owner-target-unrun</a></td>
 </tr>
