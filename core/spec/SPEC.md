@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.6 / contract 5.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fcd03b2592fad1efa7be52eaed414321a0296f8d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.7 / contract 6.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -288,6 +288,7 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
 | Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.release_empty` |
+| Compaction cursor | `compact.open`, `compact.next`, `compact.keep`, `compact.last`, `compact.close`; retain selected elements and close contiguous live storage |
 | Sparse owned slots | `slots.init`, `slots.reserve`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.release_empty` |
 | Scoped access | `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`, `bytes.write`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
 | Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.hash dst key`, `ref.eq dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
@@ -298,6 +299,12 @@ Each fallible typed operation requires checked success/failure successors: `-> y
 `owner.grow storage count` extends an initialized word owner and zeroes the added words. `slots.reserve storage count` extends sparse capacity, retaining every occupied index and value and leaving new slots vacant; resident count is unchanged. A count within the old length or capacity succeeds without allocation. A refused growth preserves the original storage. Both operations are rejected while a read span or reference borrows that storage, even for a potential no-op. Native allocation may move the backing; it checks size representability before allocation. `IndexedBuffer.extend_old` and `extend_new` prove preservation and added-cell values for the array extension used by the reference interpreter, not native realloc correctness. The [growth replay](../bench/storage-growth/README.md) checks forced relocation, overlapping occupancy flags and allocation refusal.
 
 The ordinary library procedure `reserve_gap<T> cells count cut`, imported from `std/sparse_gap.vive`, checks `cut` against the old capacity before a no-growth return. It reserves storage, then moves the suffix backward into added or already vacated cells; an empty source continues the loop. Growth preserves the residents' order and count. Invalid cuts or refused allocation preserve the original storage and residents. Live loans prevent mutation. The former `slots.reserve_gap` opcode is not accepted. Native code lowers this body through the ordinary instruction emitter, without a separate C gap implementation. `OwnedSlots.shiftRight_openGap` relates the individual descending moves to the gap model under its premises, without proving native allocation or C-emitter correctness. The [deque-gap replay](../bench/deque-gap/README.md) checks sparse occupancy, wrapped resource order, relocation, refusal and partial effects of a different early-stop loop.
+
+A `compact<T>` cursor owns the kept prefix and unread suffix of its original buffer. `compact.next cur item` moves the first unread element into a vacant slot. `compact.keep cur item` moves the caller’s item into the first hole. Exhaustion or lack of a hole takes the corresponding refusal edge and preserves both operands. A live loan from `compact.last` excludes advancing, keeping, closing or destroying that cursor.
+
+`compact.close vec cur` requires a live cursor and a vacant buffer output. It moves the original buffer to `vec` when the prefix meets the suffix or the suffix is empty. Element order and capacity are preserved. If a hole separates the prefix from an unread element, close refuses and leaves `cur` live and `vec` vacant.
+
+To migrate from `compact.finish`, import the [compaction library](../std/compaction.vive) and call `compact_finish<T> cur vec` with checked outcome edges. It first tries to close. On refusal, its loop carries the unread owners forward with `next` and `keep` and then closes the exhausted cursor. The procedure works for non-disposable elements and makes no allocation. The [model theorem](../Vive/Values/Compaction.lean) establishes that one iteration per unread element suffices to return the kept prefix followed by the unread suffix in order. The [migration example](examples/compaction-finish.vive) exercises a refused close and recovers the original capacity. The interpreter charges fuel for the individual instructions. Native descriptor handling and C rendering have separate [executable checks](../bench/vector-compact/README.md).
 
 `slots.len`, `slots.capacity` and `slots.has` accept either `slots<T>` or `ref<slots<T>>`. These observations preserve the storage and its residents and may run while read references are live. They do not permit mutation, movement or release of borrowed storage. The deque and linked-list getters return read references to the original resident slots; those references remain tied to their collection or cursor view.
 
@@ -486,7 +493,7 @@ Without `reverse`, source elements are visited in increasing order. With `revers
 
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
 
-Vector shifts and sparse gap growth compile their ordinary Vive source loops. Algorithm-specific C replacements for these loops and packed-byte maps have been removed. General compiler analyses may simplify instructions and remove checks only with the stated justification; relocation of an algorithm into an emitter is not implementation in Vive. Allocation/growth, occupancy bookkeeping, compaction finish and compiler-derived structural disposal remain native support, as listed in the [runtime boundary](../runtime/README.md). Historical timings from removed replacements do not establish the corrected compiler's performance.
+Vector shifts, sparse gap growth, packed-byte maps and compaction finalization compile their ordinary Vive bodies. General compiler analyses may simplify their instructions when they preserve the observable effects. The native `compact.close` checks the cursor indices and transfers its descriptor on success. Allocation, growth, occupancy bookkeeping and compiler-derived structural disposal use native support. The [runtime boundary](../runtime/README.md) identifies those operations and the scope of historical benchmarks.
 
 The language does not promise a particular optimization, instruction count or benchmark ratio. A missing optional analysis retains the operation/check. `cold` changes placement advice without changing type checking or interpretation. Theorems for an analysis/model do not automatically prove its C rendering, compiler flags, runtime adapter or hardware implementation.
 
@@ -537,7 +544,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth and checked sparse-gap library, explicit resources, derived ordering and stable key sorting; borrowed PackedBytes lookup; separate from concurrent System programs | pending |
+| [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs | pending |
 | [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
@@ -670,4 +677,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/packed_bytes.vive](../std/packed_bytes.vive) |
 | [core/std/owned_hash_map.vive](../std/owned_hash_map.vive) |
 | [core/std/owned_hash_set.vive](../std/owned_hash_set.vive) |
+| [core/Vive/Values/Compaction.lean](../Vive/Values/Compaction.lean) |
+| [core/std/compaction.vive](../std/compaction.vive) |
+| [core/std/dedup.vive](../std/dedup.vive) |
 <!-- sources:end -->

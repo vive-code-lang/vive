@@ -37,6 +37,10 @@ class Vector:
     height: int
     stock_pixels: bytes | None = None
 
+    @property
+    def ffmpeg_pixels(self):
+        return self.pixels if self.stock_pixels is None else self.stock_pixels
+
 
 def chunks(data):
     at = len(SIGNATURE)
@@ -312,8 +316,7 @@ def decode(exe, stock, data):
 
 def expected_output(exe, stock, vector):
     run = decode(exe,stock,vector.data)
-    expected = vector.stock_pixels if stock and vector.stock_pixels is not None else vector.pixels
-    assert run.returncode == 0 and run.stdout == expected, (vector.name,run.returncode,len(run.stdout),run.stderr)
+    assert run.returncode == 0 and run.stdout == vector.ffmpeg_pixels, (vector.name,run.returncode,len(run.stdout),run.stderr)
 
 
 def sanitized_cli(tmp, native, cc):
@@ -348,10 +351,10 @@ def native_driver(tmp, native, cc, sanitized):
     return driver
 
 
-def direct(driver, tmp, name, data, width=0, height=0, pixels=b""):
+def direct(driver, tmp, name, data, width=0, height=0, pixels=b"", ffmpeg=False):
     path = tmp/(name+".png")
     path.write_bytes(data)
-    r = subprocess.run([driver,path,str(width),str(height)],capture_output=True)
+    r = subprocess.run([driver, path, str(width), str(height), *(["ffmpeg"] if ffmpeg else [])], capture_output=True)
     assert r.returncode == 0 and r.stdout == pixels, (name,r.returncode,len(r.stdout),r.stderr.decode(errors="replace"))
     status = dict(item.split("=") for item in r.stderr.decode().strip().split())
     return {"header":bool(int(status["header"])),"workspace_allocations":int(status["allocations"])}
@@ -361,9 +364,9 @@ def transaction(cli, tmp, x):
     inp, out = tmp/"source.png", tmp/"image.rgba"
     inp.write_bytes(x.data)
     named = subprocess.run(output_args(cli,False,inp,out,explicit=False),capture_output=True)
-    assert named.returncode == 0 and not named.stdout and out.read_bytes() == x.pixels, x.name
+    assert named.returncode == 0 and not named.stdout and out.read_bytes() == x.ffmpeg_pixels, x.name
     pipe = subprocess.run(output_args(cli,False,"-",out,explicit=False),input=x.data,capture_output=True)
-    assert pipe.returncode == 0 and not pipe.stdout and out.read_bytes() == x.pixels, x.name
+    assert pipe.returncode == 0 and not pipe.stdout and out.read_bytes() == x.ffmpeg_pixels, x.name
 
 
 def reject_cli(cli, tmp, name, data):
@@ -405,12 +408,19 @@ def suite(args, tmp, driver):
         expected_output(args.reference,True,x)
         entry = dict(name=x.name,width=x.width,height=x.height,input_bytes=len(x.data),
                      rgba_bytes=len(x.pixels),source="independent grid",
-                     matches_stock=x.stock_pixels is None or x.stock_pixels == x.pixels)
+                     png_api_matches_stock=x.ffmpeg_pixels == x.pixels)
+        if x.ffmpeg_pixels != x.pixels:
+            entry["transparent_pixels"] = dict(png=x.pixels[3::4].count(0), ffmpeg=x.ffmpeg_pixels[3::4].count(0))
         if args.cli:
             expected_output(args.cli,False,x)
             transaction(args.cli,tmp,x)
+            entry["ffmpeg_cli_matches_stock"] = True
+        if args.registered:
+            expected_output(args.registered, True, x)
+            entry["registered_matches_stock"] = True
         if driver:
             entry.update(direct(driver,tmp,x.name,x.data,x.width,x.height,x.pixels))
+            entry["ffmpeg_api"] = direct(driver, tmp, x.name, x.data, x.width, x.height, x.ffmpeg_pixels, ffmpeg=True)
         positive.append(entry)
     for group,dest in ((malformed,errors),(unsupported,excluded)):
         for name,data in group.items():
@@ -442,8 +452,12 @@ def suite(args, tmp, driver):
             x = Vector(source.stem,data,stock.stdout,w,h)
             if args.cli:
                 expected_output(args.cli,False,x)
+            if args.registered:
+                expected_output(args.registered, True, x)
+                entry["registered_matches_stock"] = True
             if driver:
                 entry.update(direct(driver,tmp,source.stem,data,w,h,stock.stdout))
+                entry["ffmpeg_api"] = direct(driver, tmp, source.stem, data, w, h, stock.stdout, ffmpeg=True)
         else:
             if args.cli:
                 reject_cli(args.cli,tmp,source.stem,data)
@@ -512,6 +526,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli",type=Path,help="built standalone vive-ffmpeg; omit to check only the fixture oracles")
     parser.add_argument("--reference",type=Path,default=REFERENCE)
+    parser.add_argument("--registered", type=Path, help="also compare FFmpeg built with the checked PNG scanline registration")
     parser.add_argument("--native-c",type=Path,default=ROOT/"core/.lake/build/bin/nativeC")
     parser.add_argument("--cc",default=os.environ.get("CC","cc"))
     parser.add_argument("--fate-images",type=Path,help="stock tests/data/images directory with retained FATE files")
@@ -526,6 +541,10 @@ def main():
     args.reference=args.reference.resolve()
     if args.cli:
         args.cli=args.cli.resolve()
+    if args.registered:
+        args.registered = args.registered.resolve()
+        config = subprocess.check_output([args.registered, "-version"], text=True)
+        assert f"ffmpeg version {RELEASE} " in config and "--enable-libvive-png" in config
     if args.sanitize_cli and (args.cli or args.timing):
         parser.error("--sanitize-cli builds its own CLI and is separate from timing")
     if args.timing and (not args.cli or args.pairs<2):
@@ -549,9 +568,9 @@ def main():
         driver=native_driver(tmp,args.native_c.resolve(),args.cc,args.sanitize) if args.direct or args.sanitize else None
         data=suite(args,tmp,driver)
         data.update(ffmpeg=RELEASE,ffmpeg_revision=REVISION,stock_banner=banner[0],
-                    standalone_cli=bool(args.cli),guarded_native=bool(driver),
+                    standalone_cli=bool(args.cli),registered_scanlines=bool(args.registered),guarded_native=bool(driver),
                     sanitizers=["address","undefined"] if args.sanitize else [],
-                    tested_exports=["vive_png_file_header","vive_png_file_decode"] if driver else [],
+                    tested_exports=["vive_png_file_header","vive_png_file_decode","vive_png_file_decode_ffmpeg"] if driver else [],
                     allocation_scope="all adapter scratch allocations denied separately; zlib uses its own allocator" if driver else None,
                     format_scope="all 15 static PNG color type/depth combinations; ordinary or Adam7, RGBA8 output",
                     source_files=["ports/ffmpeg/png_file.vive","ports/ffmpeg/png_file_raster.vive",

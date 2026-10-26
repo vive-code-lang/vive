@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.6 / contract 5.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fcd03b2592fad1efa7be52eaed414321a0296f8d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.7 / contract 6.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -455,7 +455,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs | pending |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth and checked sparse-gap library, explicit resources, derived ordering and stable key sorting; borrowed PackedBytes lookup; separate from concurrent System programs | pending |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs | pending |
 | [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |

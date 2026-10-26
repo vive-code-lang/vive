@@ -1,0 +1,359 @@
+import header.vive
+import idct.vive
+import stock_idct.vive
+import progressive.vive
+
+private proc jpeg_store_block in state:owner block:owner dst:mutbytes base:word bx:word by:word ac:word ok = err =
+  locals at:word width:word height:word offset:word x0:word y0:word x:word y:word col:word row:word i:word to:word value:word
+  add at base 8
+  owner.load width state at ?
+  add at base 9
+  owner.load height state at ?
+  shl x0 bx 3
+  shl y0 by 3
+  lt x0 width -> check_y done
+check_y:
+  lt y0 height -> visible done
+visible:
+  owner.load at state 10 ?
+  eq at 1 -> equation pinned
+pinned:
+  call jpeg_idct_stock block at ?
+  jump copy
+equation:
+  call jpeg_idct_equation block ac ?
+copy:
+  add at base 7
+  owner.load offset state at ?
+  set row 0
+  set y y0
+row:
+  mul to y width
+  add to to x0
+  add to to offset
+  set x x0
+  set col 0
+pixel:
+  shl i row 3
+  add i i col
+  owner.load value block i ?
+  bytes.store dst to value ?
+  add to to 1
+  add x x 1
+  add col col 1
+  lt x width -> more_col next_row
+more_col:
+  lt col 8 -> pixel next_row
+next_row:
+  add row row 1
+  add y y 1
+  lt y height -> more_row done
+more_row:
+  lt row 8 -> row done
+done:
+  return ok
+end
+
+private proc jpeg_unit in src:bytes state:owner block:owner dst:mutbytes base:word bx:word by:word pos:word byte:word left:word ok = err =
+  locals at:word quant:word dc:word ac:word pred:word nz:word
+  add at base 3
+  owner.load quant state at ?
+  add at quant 16
+  owner.load quant state at ?
+  add at base 4
+  owner.load dc state at ?
+  add at base 5
+  owner.load ac state at ?
+  add at base 6
+  owner.load pred state at ?
+  set nz 0
+  call jpeg_block src quant dc ac pred pos byte left block nz ?
+  owner.store state at pred ?
+  call jpeg_store_block state block dst base bx by nz ?
+  return ok
+end
+
+private proc jpeg_mcu in src:bytes state:owner block:owner coeff:owner dst:mutbytes mx:word my:word pos:word byte:word left:word ok = err =
+  locals ns:word slot:word i:word index:word base:word hf:word vf:word x:word y:word bx:word by:word at:word profile:word
+  owner.load profile state 8 ?
+  owner.load ns state 67 ?
+  set i 0
+  set base 0
+component:
+  add slot i 64
+  owner.load index state slot ?
+  call jpeg_component index base ?
+  eq ns 1 -> single interleaved
+single:
+  set hf 1
+  set vf 1
+  jump start
+interleaved:
+  add at base 1
+  owner.load hf state at ?
+  add at base 2
+  owner.load vf state at ?
+start:
+  set y 0
+row:
+  set x 0
+unit:
+  mul bx mx hf
+  add bx bx x
+  mul by my vf
+  add by by y
+  eq profile 194 -> progressive sequential
+progressive:
+  call jpeg_progress_unit src state coeff index base bx by pos byte left ?
+  jump advance
+sequential:
+  call jpeg_unit src state block dst base bx by pos byte left ?
+advance:
+  add x x 1
+  lt x hf -> unit next_row
+next_row:
+  add y y 1
+  lt y vf -> row next_component
+next_component:
+  add i i 1
+  lt i ns -> component done
+done:
+  return ok
+end
+
+private proc jpeg_grid in state:owner cols:word rows:word ok = err =
+  locals ns:word index:word base:word at:word width:word height:word mh:word mv:word rem:word
+  owner.load ns state 67 ?
+  eq ns 1 -> plane frame
+plane:
+  owner.load index state 64 ?
+  set base 0
+  call jpeg_component index base ?
+  add at base 8
+  owner.load width state at ?
+  add at base 9
+  owner.load height state at ?
+  set mh 1
+  set mv 1
+  jump grid
+frame:
+  owner.load width state 0 ?
+  owner.load height state 1 ?
+  owner.load mh state 5 ?
+  owner.load mv state 6 ?
+grid:
+  shl mh mh 3
+  shl mv mv 3
+  add width width mh
+  sub width width 1
+  divmod cols rem width mh ?
+  add height height mv
+  sub height height 1
+  divmod rows rem height mv ?
+  return ok
+end
+
+private proc jpeg_scan in src:bytes state:owner block:owner coeff:owner dst:mutbytes pos:word ok = err =
+  locals cols:word rows:word x:word y:word byte:word left:word ri:word count:word rst:word marker:word expected:word mask:word done:word eob:word profile:word
+  set cols 0
+  set rows 0
+  call jpeg_grid state cols rows ?
+  owner.load ri state 7 ?
+  set rst 0
+  set count 0
+  set byte 0
+  set left 0
+  set y 0
+  set marker 0
+row:
+  set x 0
+mcu:
+  eq ri 0 -> decode interval
+interval:
+  eq count ri -> restart decode
+restart:
+  owner.load eob state 81 ?
+  eq eob 0 ?
+  call jpeg_align byte left ?
+  call jpeg_marker src pos marker ?
+  add expected rst 208
+  eq marker expected ?
+  add rst rst 1
+  and rst rst 7
+  set count 0
+  owner.store state 38 0 ?
+  owner.store state 48 0 ?
+  owner.store state 58 0 ?
+decode:
+  call jpeg_mcu src state block coeff dst x y pos byte left ?
+  add count count 1
+  add x x 1
+  lt x cols -> mcu next_row
+next_row:
+  add y y 1
+  lt y rows -> row finish
+finish:
+  call jpeg_align byte left ?
+  owner.load eob state 81 ?
+  eq eob 0 ?
+  owner.load profile state 8 ?
+  eq profile 194 -> complete mark
+mark:
+  owner.load mask state 68 ?
+  owner.load done state 69 ?
+  add done done mask
+  owner.store state 69 done ?
+complete:
+  return ok
+end
+
+# Progressive coefficients are dequantized exactly once, after the final scan.
+private proc jpeg_render in src:bytes state:owner block:owner coeff:owner dst:mutbytes ok = err =
+  locals n:word i:word base:word at:word width:word height:word nx:word ny:word bx:word by:word start:word
+  locals k:word value:word quant:word ac:word
+  owner.load n state 2 ?
+  set i 0
+  set base 0
+  set start 0
+plane:
+  shl at i 6
+  add at at 88
+  owner.load value state at ?
+  lt 0 value ?  # Every component must have supplied its initial DC scan.
+  call jpeg_component i base ?
+  add at i 82
+  owner.load quant state at ?
+  add at base 8
+  owner.load width state at ?
+  add at base 9
+  owner.load height state at ?
+  add nx width 7
+  shr nx nx 3
+  add ny height 7
+  shr ny ny 3
+  set by 0
+row:
+  set bx 0
+unit:
+  call jpeg_block_address state i bx by start ?
+  set ac 0
+  set k 0
+sample:
+  add at start k
+  owner.load value coeff at ?
+  eq k 0 -> dequant test
+test:
+  eq value 0 -> dequant nonzero
+nonzero:
+  set ac 1
+dequant:
+  call jpeg_coefficient src quant k value block ?
+  add k k 1
+  lt k 64 -> sample output
+output:
+  call jpeg_store_block state block dst base bx by ac ?
+  add bx bx 1
+  lt bx nx -> unit next_row
+next_row:
+  add by by 1
+  lt by ny -> row next_plane
+next_plane:
+  add i i 1
+  lt i n -> plane done
+done:
+  return ok
+end
+
+proc mjpeg_info in src:bytes width?:word height?:word layout?:word pixel_bytes?:word ok = width height layout pixel_bytes err =
+  locals state:owner pos:word tag:word w:word h:word mode:word size:word
+  bytes.read tag src 0 u16be ?
+  eq tag 0xffd8 ?
+  owner.new state 280 ?
+  set pos 2
+  call jpeg_headers src state pos tag else cleanup
+  eq tag 218 else cleanup
+  owner.load w state 0 else cleanup
+  owner.load h state 1 else cleanup
+  owner.load mode state 3 else cleanup
+  owner.load size state 4 else cleanup
+  drop state
+  set width w
+  set height h
+  set layout mode
+  set pixel_bytes size
+  return ok
+cleanup:
+  drop state
+  return err
+end
+
+private proc jpeg_decode_method in src:bytes dst:mutbytes method:word written?:word consumed?:word ok = written consumed err =
+  locals state:owner block:owner coeff:owner pos:word tag:word count:word done:word mask:word size:word cap:word amount:word profile:word
+  bytes.read tag src 0 u16be ?
+  eq tag 0xffd8 ?
+  owner.new state 280 ?
+  owner.store state 10 method else release_state
+  owner.new block 128 else release_state
+  bytes.len cap dst
+  set pos 2
+  call jpeg_headers src state pos tag else release_block
+  eq tag 218 else release_block
+  owner.load size state 4 else release_block
+  le size cap else release_block
+  owner.load amount state 76 else release_block
+  owner.new coeff amount else release_block
+scan:
+  call jpeg_scan src state block coeff dst pos else cleanup
+  call jpeg_headers src state pos tag else cleanup
+  eq tag 218 -> scan end_image
+end_image:
+  owner.load profile state 8 else cleanup
+  eq profile 194 -> progressive sequential
+progressive:
+  call jpeg_render src state block coeff dst else cleanup
+  jump publish
+sequential:
+  owner.load count state 2 else cleanup
+  shl mask 1 count
+  sub mask mask 1
+  owner.load done state 69 else cleanup
+  eq done mask else cleanup
+publish:
+  drop coeff
+  drop block
+  drop state
+  set written size
+  set consumed pos
+  return ok
+cleanup:
+  drop coeff
+release_block:
+  drop block
+release_state:
+  drop state
+  return err
+end
+
+# The public command selects the pinned integer transform. The equation export
+# permits the same entropy/scan path to be checked against the mathematical IDCT.
+proc mjpeg_decode in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
+  locals method:word
+  set method 0
+  call jpeg_decode_method src dst method written consumed ?
+  return ok
+end
+
+proc mjpeg_decode_equation in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
+  locals method:word
+  set method 1
+  call jpeg_decode_method src dst method written consumed ?
+  return ok
+end
+
+# Compare the portable simple-IDCT separately from a platform's auto selection.
+proc mjpeg_decode_scalar in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
+  locals method:word
+  set method 2
+  call jpeg_decode_method src dst method written consumed ?
+  return ok
+end

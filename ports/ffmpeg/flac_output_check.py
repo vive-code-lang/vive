@@ -1,5 +1,6 @@
 """Decode standalone Vive FLAC files and live streams with FFmpeg and reference libFLAC."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import ctypes as C
 import hashlib
 import json
@@ -22,8 +23,27 @@ from reference import CACHE, RELEASE, REVISION
 BLOCK = 4096
 
 
+def send_bytes(fd, data):
+    try:
+        with os.fdopen(fd, "wb") as pipe:
+            pipe.write(data)
+    except BrokenPipeError:
+        pass
+
+
 def checked(args, **kw):
-    r = subprocess.run(args, capture_output=True, **kw)
+    data = kw.pop("input", None)
+    if data is None:
+        r = subprocess.run(args, capture_output=True, **kw)
+    else:
+        # A full FLAC block can fill both macOS pipes. Drain stdout while
+        # a separate writer feeds stdin, even if a pipe write blocks.
+        read_fd, write_fd = os.pipe()
+        with ThreadPoolExecutor(1) as io:
+            with os.fdopen(read_fd, "rb") as src:
+                sent = io.submit(send_bytes, write_fd, data)
+                r = subprocess.run(args, stdin=src, capture_output=True, **kw)
+            sent.result()
     if r.returncode:
         raise RuntimeError(r.stderr.decode(errors="replace"))
     return r.stdout
@@ -49,12 +69,17 @@ def packet_rows(ffprobe, packet):
     return [(int(p["pts"]),int(p["duration"]),int(p["size"]),int(p["pos"])) for p in j.get("packets",())]
 
 
-def wav(pcm, ch, rate):
+def wav(pcm, ch, rate, bits=16, layout=None):
     # Include a padded ancillary chunk after the PCM data to ensure the stream
     # honors the checked RIFF data length rather than reading through EOF.
-    fmt = struct.pack("<HHIIHH", 1, ch, rate, rate*ch*2, ch*2, 16)
+    align = ch * (bits // 8)
+    fmt = struct.pack("<HHIIHH", 1 if layout is None else 0xfffe, ch, rate, rate*align, align, bits)
+    if layout is not None:
+        pcm_guid = bytes.fromhex("0100000000001000800000aa00389b71")
+        fmt += struct.pack("<HHI", 22, bits, layout) + pcm_guid
     extra = b"JUNK" + struct.pack("<I", 3) + b"abc\0"
-    body = b"WAVEfmt " + struct.pack("<I",len(fmt)) + fmt + b"data" + struct.pack("<I",len(pcm)) + pcm + extra
+    body = (b"WAVEfmt " + struct.pack("<I",len(fmt)) + fmt + b"data" + struct.pack("<I",len(pcm)) +
+            pcm + bytes(len(pcm) & 1) + extra)
     return b"RIFF" + struct.pack("<I",len(body)) + body
 
 
@@ -184,26 +209,30 @@ def direct_header(cli, temp, cc):
     word=C.c_uint64
     call=C.CDLL(str(lib)).vive_flac_output_header
     call.restype=C.c_bool
-    call.argtypes=[C.c_void_p,C.c_size_t,C.c_void_p,C.c_size_t,*([word]*6),C.POINTER(word)]
+    call.argtypes=[C.c_void_p,C.c_size_t,C.c_void_p,C.c_size_t,*([word]*8),C.POINTER(word)]
     digest=bytes(range(16));src=C.create_string_buffer(digest)
-    cases=[("max_fields",42,16,2,1048575,65535,10,0xffffff,(1<<36)-1),
-           ("short_header",41,16,2,44100,4096,0,0,0),("short_digest",42,15,2,44100,4096,0,0,0),
-           ("sample_overflow",42,16,2,44100,4096,1,2,1<<36),("inverted_frame_bounds",42,16,2,44100,4096,17,16,1),
-           ("frame_width",42,16,2,44100,4096,0,1<<24,0),("short_block",42,16,2,44100,15,0,0,0)]
-    for name,cap,dlen,ch,rate,block,lo,hi,total in cases:
-        out=(C.c_uint8*44)(*([165]*44));written=word(0xadcb951237)
-        ok=call(C.byref(out,1),cap,src,dlen,ch,rate,block,lo,hi,total,C.byref(written))
+    cases=[("max_fields",42,16,8,1048575,32,0,65535,10,0xffffff,(1<<36)-1),
+           ("short_header",41,16,2,44100,16,0,4096,0,0,0),("short_digest",42,15,2,44100,16,0,4096,0,0,0),
+           ("sample_overflow",42,16,2,44100,16,0,4096,1,2,1<<36),("inverted_frame_bounds",42,16,2,44100,16,0,4096,17,16,1),
+           ("frame_width",42,16,2,44100,16,0,4096,0,1<<24,0),("short_block",42,16,2,44100,16,0,15,0,0,0),
+           ("short_comment",102,16,1,44100,8,0x20000,4096,0,0,0),
+           ("speaker_count",103,16,1,44100,8,3,4096,0,0,0),("reserved_speaker",103,16,1,44100,24,0x40000,4096,0,0,0),
+           ("depth",103,16,3,44100,20,0,4096,0,0,0),("channels",103,16,9,44100,32,0,4096,0,0,0)]
+    for name,cap,dlen,ch,rate,bits,mask,block,lo,hi,total in cases:
+        out=(C.c_uint8*(cap+2))(*([165]*(cap+2)));written=word(0xadcb951237)
+        ok=call(C.byref(out,1),cap,src,dlen,ch,rate,bits,mask,block,lo,hi,total,C.byref(written))
         if name=="max_fields":
             assert ok and written.value==42 and out[0]==out[-1]==165
             assert streaminfo(bytes(out)[1:-1])==dict(min_block=65535,max_block=65535,min_bytes=10,
-                        max_bytes=(1<<24)-1,rate=1048575,channels=2,bits=16,samples=(1<<36)-1,md5=digest.hex())
+                        max_bytes=(1<<24)-1,rate=1048575,channels=8,bits=32,samples=(1<<36)-1,md5=digest.hex())
         else:
-            assert not ok and written.value==0xadcb951237 and bytes(out)==b"\xa5"*44,name
+            assert not ok and written.value==0xadcb951237 and bytes(out)==b"\xa5"*(cap+2),name
     return [c[0] for c in cases]
 
 
-def sanitized_replay(ffmpeg, ffprobe, flac, temp, cc):
+def sanitized_replay(ffmpeg, ffprobe, flac, temp, cc, release):
     # Build a separate normal standalone host with both sanitizers enabled.
+    from flac_output_wide_check import wide_errors, wide_live, wide_matrix
     driver = temp / "sanitizing-cc"
     driver.write_text("#!/bin/sh\nexec " + shlex.quote(cc) +
                       ' -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer "$@"\n')
@@ -214,11 +243,18 @@ def sanitized_replay(ffmpeg, ffprobe, flac, temp, cc):
     streams = matrix(app, ffmpeg, ffprobe, flac, temp)
     live = pipe_progress(app, ffmpeg, ffprobe, flac, temp)
     refused = errors(app, ffmpeg, ffprobe, flac, temp)
+    wide = wide_matrix(app, ffmpeg, ffprobe, flac, temp)
+    wide_pipe = wide_live(app, ffmpeg, ffprobe, flac, temp)
+    wide_refused = wide_errors(app, temp)
+    assert streams == release["streams"] and live == release["live"] and refused.keys() == release["errors"].keys()
+    assert wide == release["wide_streams"] and wide_pipe == release["wide_live"] and wide_refused == release["wide_errors"]
     return {"sanitizers": ["address", "undefined"], "stream_cases": len(streams),
-            "pipe_before_eof": live, "refusal_cases": len(refused)}
+            "pipe_before_eof": live, "refusal_cases": len(refused),
+            "wide_matched_stream_cases": len(wide), "wide_pipe_before_eof": wide_pipe, "wide_refusals": wide_refused}
 
 
 def main():
+    from flac_output_wide_check import owner_allocation, pcm_guards, wide_errors, wide_live, wide_matrix
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cli",type=Path,default=CACHE/"standalone-flac-output/vive/vive-ffmpeg")
     p.add_argument("--reference",type=Path,default=CACHE/"vive-flac-encode/stock/ffmpeg")
@@ -237,9 +273,12 @@ def main():
         report=dict(ffmpeg=version,ffmpeg_revision=REVISION,libflac=checked([flac,"--version"]).decode().strip(),
                     block_samples=BLOCK,streams=matrix(cli,ffmpeg,ffprobe,flac,temp),
                     live=pipe_progress(cli,ffmpeg,ffprobe,flac,temp),errors=errors(cli,ffmpeg,ffprobe,flac,temp),
-                    metadata_abi=direct_header(cli,temp,a.cc))
+                    metadata_abi=direct_header(cli,temp,a.cc),
+                    wide_streams=wide_matrix(cli,ffmpeg,ffprobe,flac,temp),
+                    wide_live=wide_live(cli,ffmpeg,ffprobe,flac,temp),wide_errors=wide_errors(cli,temp),
+                    pcm_abi_cases=pcm_guards(cli,temp,a.cc),checked_allocation=owner_allocation(cli,temp,a.cc,flac))
         if a.sanitize:
-            report["sanitizer_replay"] = sanitized_replay(ffmpeg, ffprobe, flac, temp, a.cc)
+            report["sanitizer_replay"] = sanitized_replay(ffmpeg, ffprobe, flac, temp, a.cc, report)
     if a.report:a.report.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report["live"]))
 

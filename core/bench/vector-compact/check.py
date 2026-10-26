@@ -91,7 +91,10 @@ def main(sanitize):
             histories=list(cases(pending))
             total += len(histories)
             text=''.join(' '.join(map(str,args))+'\n' for args in histories)
-            rows=subprocess.check_output([exe],input=text,text=True).splitlines()
+            input_file = tmp / 'histories.txt'
+            input_file.write_text(text)
+            with input_file.open() as stdin:
+                rows = subprocess.check_output([exe], stdin=stdin, text=True).splitlines()
             for i,(args,row) in enumerate(zip(histories,rows,strict=True)):
                 ok,h,calls,events,fault=expected(pending,*args)
                 fields=row.split()

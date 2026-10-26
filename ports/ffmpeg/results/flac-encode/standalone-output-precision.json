@@ -1,0 +1,239 @@
+{
+  "host": "macOS arm64",
+  "c_compiler": "Apple Clang 21.0.0 (clang-2100.3.34.2)",
+  "checked_compilers": {
+    "workspace": "core/.lake/build/bin/nativeC",
+    "frozen_core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+    "comparison": "The complete release checker reports were exactly equal for both compilers, excluding the separately requested sanitizer replay."
+  },
+  "reference": {
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "source_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "xiph": "flac 1.5.0"
+  },
+  "reproduce": [
+    "python3 ports/ffmpeg/build.py --audio-only --native-c \"$NATIVEC\" --out \"$BUILD\"",
+    "python3 ports/ffmpeg/flac_output_check.py --cli \"$BUILD/vive-ffmpeg\" --reference \"$FFMPEG\" --libflac \"$FLAC\" --sanitize --report \"$REPORT\""
+  ],
+  "source": {
+    "checked_frame": "ports/ffmpeg/flac_encode.vive / flac_encode_frame_bits",
+    "checked_pcm_header": "ports/ffmpeg/flac_output.vive / flac_output_pcm, flac_output_header",
+    "speaker_masks": [
+      "ports/ffmpeg/flac_layout.vive",
+      "ports/ffmpeg/wav_mux.vive"
+    ],
+    "digest": "core/std/md5.vive",
+    "host": [
+      "ports/ffmpeg/flac_output.c",
+      "ports/ffmpeg/main.c",
+      "ports/ffmpeg/wav_stream.c"
+    ],
+    "independent_checks": [
+      "ports/ffmpeg/flac_output_check.py",
+      "ports/ffmpeg/flac_output_wide_check.py"
+    ]
+  },
+  "input": {
+    "raw_formats": [
+      "u8",
+      "s16le",
+      "s24le",
+      "s24be",
+      "s32le"
+    ],
+    "wave_formats": "8/16/24/32-bit packed PCM, ordinary and extensible fmt chunks",
+    "frame_abi": "Packed signed little-endian interleaved samples, channels, rate, source bits, count, fixed block number; returned PCM bytes consumed and frame bytes produced.",
+    "host_abi": "flac_output(input, output, format, channels, rate, channel_mask, byte_limit); zero mask uses the ordinary raw layout, absent byte_limit reads to EOF.",
+    "streaminfo_md5": "hashlib.md5 over signed little-endian interleaved input, including U8 bias removal and S24BE byte reversal."
+  },
+  "checks": {
+    "legacy_pcm16_cases": 6,
+    "legacy_match": "All six rows, live packet observations and ten failure results match the historical PCM16 receipt.",
+    "wide_cases": 41,
+    "precision_channel_grid": {
+      "bits": [
+        8,
+        16,
+        24,
+        32
+      ],
+      "channels": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "per_grid_cell_samples": "65 + channels"
+    },
+    "empty_cases": [
+      8,
+      16,
+      24,
+      32
+    ],
+    "explicit_wave_masks": [
+      {
+        "bits": 8,
+        "channels": 1,
+        "samples": 1,
+        "mask": "0x20000",
+        "metadata_bytes": 103,
+        "frame_bytes": [
+          11
+        ],
+        "md5": "8d39dd7eef115ea6975446ef4082951f"
+      },
+      {
+        "bits": 16,
+        "channels": 2,
+        "samples": 17,
+        "mask": "0x18000",
+        "metadata_bytes": 103,
+        "frame_bytes": [
+          79
+        ],
+        "md5": "2be0ca7a87d9ef0feb5ad0bbf396998c"
+      },
+      {
+        "bits": 24,
+        "channels": 4,
+        "samples": 4097,
+        "mask": "0x33",
+        "metadata_bytes": 42,
+        "frame_bytes": [
+          49168,
+          27
+        ],
+        "md5": "7d2c645f930ef3b27c3552905ca1d4a8"
+      },
+      {
+        "bits": 24,
+        "channels": 3,
+        "samples": 8193,
+        "mask": "0x103",
+        "metadata_bytes": 101,
+        "frame_bytes": [
+          36879,
+          36879,
+          23
+        ],
+        "md5": "b7d6ae8eaca11daa8780d522c41f805e"
+      },
+      {
+        "bits": 32,
+        "channels": 8,
+        "samples": 4103,
+        "mask": "0x63f",
+        "metadata_bytes": 42,
+        "frame_bytes": [
+          131092,
+          243
+        ],
+        "md5": "3556c0ab014a97e8c62287681bf5bef2"
+      }
+    ],
+    "regular_file_checks": [
+      "hashlib MD5",
+      "exact STREAMINFO sample count and min/max frame bytes",
+      "FFprobe packet offset, PTS, duration and size",
+      "Xiph original signed PCM",
+      "FFmpeg decoded PCM and speaker mask in 32-bit WAVE for nonempty files",
+      "Vive original raw PCM",
+      "Xiph cross-block seek for multiblock files"
+    ],
+    "stream_checks": [
+      "finite WAVE stdin with trailing RIFF chunk",
+      "matching frame and layout bytes on seekable and nonseekable outputs",
+      "zero sample count, frame lengths and MD5 on pipes",
+      "append preserves existing prefix and matches pipe"
+    ],
+    "held_open_input": {
+      "bits": 24,
+      "channels": 3,
+      "metadata_before_input": 99,
+      "first_frame_before_eof": 36877,
+      "final_samples": 4109,
+      "input_formats": [
+        "s24be",
+        "wav"
+      ]
+    },
+    "metadata_abi": [
+      "max_fields",
+      "short_header",
+      "short_digest",
+      "sample_overflow",
+      "inverted_frame_bounds",
+      "frame_width",
+      "short_block",
+      "short_comment",
+      "speaker_count",
+      "reserved_speaker",
+      "depth",
+      "channels"
+    ],
+    "pcm_abi_cases": 6,
+    "refusal": {
+      "incomplete_frames": [
+        [
+          "u8",
+          2
+        ],
+        [
+          "s16le",
+          5
+        ],
+        [
+          "s16le",
+          4
+        ],
+        [
+          "s24le",
+          8
+        ],
+        [
+          "s24le",
+          6
+        ],
+        [
+          "s32le",
+          11
+        ],
+        [
+          "s32le",
+          8
+        ]
+      ],
+      "reserved_mask_refused": true,
+      "append_matches_pipe": true
+    },
+    "allocation": {
+      "regular_files": 3,
+      "vive_owner_allocation_attempts": 0
+    },
+    "sanitizer": {
+      "flags": [
+        "address",
+        "undefined"
+      ],
+      "matched_legacy_streams": 6,
+      "matched_wide_streams": 41,
+      "matched_wide_pipe": {
+        "bits": 24,
+        "channels": 3,
+        "metadata_before_input": 99,
+        "first_frame_before_eof": 36877,
+        "final_samples": 4109,
+        "input_formats": [
+          "s24be",
+          "wav"
+        ]
+      },
+      "legacy_refusal_cases": 10
+    }
+  }
+}

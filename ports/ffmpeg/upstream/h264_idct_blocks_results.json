@@ -1,0 +1,628 @@
+{
+  "ffmpeg_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "linked_checked_exports": [
+    "vive_h264_idct_add",
+    "vive_h264_idct_block",
+    "vive_h264_idct_chroma_dc",
+    "vive_h264_idct_dc_add",
+    "vive_h264_idct_group",
+    "vive_h264_idct_luma_dc"
+  ],
+  "streams": {
+    "baseline": {
+      "pixel_format": "yuv420p",
+      "frames": 48,
+      "raw_bytes": 4423680,
+      "callbacks": {
+        "4x4": {
+          "calls": 22571,
+          "full": 22571,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 652,
+          "full": 0,
+          "dc": 652,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 16484,
+          "full": 0,
+          "dc": 45460,
+          "skipped": 20476
+        },
+        "chroma420_dc_dequant": {
+          "calls": 13907,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 8213,
+          "full": 36923,
+          "dc": 14531,
+          "skipped": 79954
+        },
+        "intra16": {
+          "calls": 230,
+          "full": 3432,
+          "dc": 248,
+          "skipped": 0
+        },
+        "luma_dc_dequant": {
+          "calls": 230,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "high": {
+      "pixel_format": "yuv420p",
+      "frames": 48,
+      "raw_bytes": 4423680,
+      "callbacks": {
+        "4x4": {
+          "calls": 12330,
+          "full": 12330,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 338,
+          "full": 0,
+          "dc": 338,
+          "skipped": 0
+        },
+        "8x8": {
+          "calls": 1222,
+          "full": 1222,
+          "dc": 0,
+          "skipped": 0
+        },
+        "8x8_dc": {
+          "calls": 1037,
+          "full": 0,
+          "dc": 1037,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 5178,
+          "full": 0,
+          "dc": 15442,
+          "skipped": 5270
+        },
+        "chroma420_dc_dequant": {
+          "calls": 4479,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 1369,
+          "full": 8894,
+          "dc": 424,
+          "skipped": 12586
+        },
+        "inter8x8": {
+          "calls": 1394,
+          "full": 2458,
+          "dc": 1425,
+          "skipped": 1693
+        },
+        "intra16": {
+          "calls": 84,
+          "full": 798,
+          "dc": 266,
+          "skipped": 280
+        },
+        "luma_dc_dequant": {
+          "calls": 84,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "high10": {
+      "pixel_format": "yuv420p10le",
+      "frames": 48,
+      "raw_bytes": 8847360,
+      "callbacks": {
+        "4x4": {
+          "calls": 15706,
+          "full": 15706,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 438,
+          "full": 0,
+          "dc": 438,
+          "skipped": 0
+        },
+        "8x8": {
+          "calls": 2068,
+          "full": 2068,
+          "dc": 0,
+          "skipped": 0
+        },
+        "8x8_dc": {
+          "calls": 68,
+          "full": 0,
+          "dc": 68,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 8046,
+          "full": 0,
+          "dc": 20541,
+          "skipped": 11643
+        },
+        "chroma420_dc_dequant": {
+          "calls": 6446,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 1906,
+          "full": 17168,
+          "dc": 3415,
+          "skipped": 9913
+        },
+        "inter8x8": {
+          "calls": 2251,
+          "full": 5520,
+          "dc": 2072,
+          "skipped": 1412
+        },
+        "intra16": {
+          "calls": 7,
+          "full": 74,
+          "dc": 30,
+          "skipped": 8
+        },
+        "luma_dc_dequant": {
+          "calls": 7,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv422p": {
+      "pixel_format": "yuv422p",
+      "frames": 20,
+      "raw_bytes": 307200,
+      "callbacks": {
+        "4x4": {
+          "calls": 529,
+          "full": 529,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 142,
+          "full": 0,
+          "dc": 142,
+          "skipped": 0
+        },
+        "8x8_dc": {
+          "calls": 4,
+          "full": 0,
+          "dc": 4,
+          "skipped": 0
+        },
+        "chroma422": {
+          "calls": 1594,
+          "full": 3401,
+          "dc": 6588,
+          "skipped": 2763
+        },
+        "chroma422_dc_dequant": {
+          "calls": 1391,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 309,
+          "full": 1089,
+          "dc": 225,
+          "skipped": 3630
+        },
+        "inter8x8": {
+          "calls": 163,
+          "full": 170,
+          "dc": 104,
+          "skipped": 378
+        },
+        "intra16": {
+          "calls": 34,
+          "full": 34,
+          "dc": 510,
+          "skipped": 0
+        },
+        "luma_dc_dequant": {
+          "calls": 34,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv422p10le-field": {
+      "pixel_format": "yuv422p10le",
+      "frames": 20,
+      "raw_bytes": 614400,
+      "callbacks": {
+        "4x4": {
+          "calls": 509,
+          "full": 509,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 137,
+          "full": 0,
+          "dc": 137,
+          "skipped": 0
+        },
+        "8x8": {
+          "calls": 36,
+          "full": 36,
+          "dc": 0,
+          "skipped": 0
+        },
+        "8x8_dc": {
+          "calls": 2,
+          "full": 0,
+          "dc": 2,
+          "skipped": 0
+        },
+        "chroma422": {
+          "calls": 1870,
+          "full": 4133,
+          "dc": 6498,
+          "skipped": 4329
+        },
+        "chroma422_dc_dequant": {
+          "calls": 1673,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 403,
+          "full": 1423,
+          "dc": 178,
+          "skipped": 4847
+        },
+        "inter8x8": {
+          "calls": 171,
+          "full": 95,
+          "dc": 205,
+          "skipped": 384
+        },
+        "intra16": {
+          "calls": 42,
+          "full": 14,
+          "dc": 522,
+          "skipped": 136
+        },
+        "luma_dc_dequant": {
+          "calls": 34,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv444p": {
+      "pixel_format": "yuv444p",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "4x4": {
+          "calls": 1508,
+          "full": 1508,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 349,
+          "full": 0,
+          "dc": 349,
+          "skipped": 0
+        },
+        "8x8": {
+          "calls": 24,
+          "full": 24,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 1578,
+          "full": 3346,
+          "dc": 506,
+          "skipped": 21396
+        },
+        "inter8x8": {
+          "calls": 525,
+          "full": 554,
+          "dc": 163,
+          "skipped": 1383
+        },
+        "intra16": {
+          "calls": 114,
+          "full": 136,
+          "dc": 1680,
+          "skipped": 8
+        },
+        "luma_dc_dequant": {
+          "calls": 114,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv444p10le": {
+      "pixel_format": "yuv444p10le",
+      "frames": 20,
+      "raw_bytes": 921600,
+      "callbacks": {
+        "4x4": {
+          "calls": 1410,
+          "full": 1410,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 366,
+          "full": 0,
+          "dc": 366,
+          "skipped": 0
+        },
+        "8x8": {
+          "calls": 24,
+          "full": 24,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 1773,
+          "full": 3752,
+          "dc": 364,
+          "skipped": 24252
+        },
+        "inter8x8": {
+          "calls": 354,
+          "full": 310,
+          "dc": 94,
+          "skipped": 1012
+        },
+        "intra16": {
+          "calls": 117,
+          "full": 226,
+          "dc": 1638,
+          "skipped": 8
+        },
+        "luma_dc_dequant": {
+          "calls": 117,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv420p-lossless": {
+      "pixel_format": "yuv420p",
+      "frames": 20,
+      "raw_bytes": 230400,
+      "callbacks": {
+        "bypass4": {
+          "calls": 9107,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "bypass8": {
+          "calls": 1340,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "yuv444p10le-lossless": {
+      "pixel_format": "yuv444p10le",
+      "frames": 20,
+      "raw_bytes": 921600,
+      "callbacks": {
+        "bypass4": {
+          "calls": 14505,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "bypass8": {
+          "calls": 4896,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "cavlc-sps-9": {
+      "pixel_format": "yuv420p9le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "4x4": {
+          "calls": 568,
+          "full": 568,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 132,
+          "full": 0,
+          "dc": 132,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 1568,
+          "full": 2119,
+          "dc": 2446,
+          "skipped": 1707
+        },
+        "chroma420_dc_dequant": {
+          "calls": 1287,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 323,
+          "full": 942,
+          "dc": 80,
+          "skipped": 4146
+        },
+        "inter8x8": {
+          "calls": 100,
+          "full": 70,
+          "dc": 91,
+          "skipped": 239
+        },
+        "intra16": {
+          "calls": 33,
+          "full": 18,
+          "dc": 510,
+          "skipped": 0
+        },
+        "luma_dc_dequant": {
+          "calls": 33,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "cavlc-sps-12": {
+      "pixel_format": "yuv420p12le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "4x4": {
+          "calls": 568,
+          "full": 568,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 132,
+          "full": 0,
+          "dc": 132,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 1568,
+          "full": 2119,
+          "dc": 2446,
+          "skipped": 1707
+        },
+        "chroma420_dc_dequant": {
+          "calls": 1287,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 323,
+          "full": 942,
+          "dc": 80,
+          "skipped": 4146
+        },
+        "inter8x8": {
+          "calls": 100,
+          "full": 70,
+          "dc": 91,
+          "skipped": 239
+        },
+        "intra16": {
+          "calls": 33,
+          "full": 18,
+          "dc": 510,
+          "skipped": 0
+        },
+        "luma_dc_dequant": {
+          "calls": 33,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    },
+    "cavlc-sps-14": {
+      "pixel_format": "yuv420p14le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "4x4": {
+          "calls": 568,
+          "full": 568,
+          "dc": 0,
+          "skipped": 0
+        },
+        "4x4_dc": {
+          "calls": 132,
+          "full": 0,
+          "dc": 132,
+          "skipped": 0
+        },
+        "chroma420": {
+          "calls": 1568,
+          "full": 2119,
+          "dc": 2446,
+          "skipped": 1707
+        },
+        "chroma420_dc_dequant": {
+          "calls": 1287,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        },
+        "inter16": {
+          "calls": 323,
+          "full": 942,
+          "dc": 80,
+          "skipped": 4146
+        },
+        "inter8x8": {
+          "calls": 100,
+          "full": 70,
+          "dc": 91,
+          "skipped": 239
+        },
+        "intra16": {
+          "calls": 33,
+          "full": 18,
+          "dc": 510,
+          "skipped": 0
+        },
+        "luma_dc_dequant": {
+          "calls": 33,
+          "full": 0,
+          "dc": 0,
+          "skipped": 0
+        }
+      }
+    }
+  },
+  "direct": "5760 leaf, 4800 grouped and 2880 DC dequant comparisons, 18 untouched refusals",
+  "sanitized": true,
+  "encoder": "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers"
+}

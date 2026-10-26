@@ -18,9 +18,10 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
     int channels = s->stream_info.channels;
     enum AVSampleFormat fmt = s->avctx->sample_fmt;
     int planar = av_sample_fmt_is_planar(fmt);
-    int wide = av_get_bytes_per_sample(fmt) == 4;
-    int direct = !HAVE_BIGENDIAN && !wide && (!planar || channels == 1);
-    size_t expected = (size_t)s->blocksize * channels * 2;
+    int width = s->stream_info.bps <= 16 ? 2 : 4;
+    int output_width = av_get_bytes_per_sample(fmt);
+    int direct = !HAVE_BIGENDIAN && width == output_width && (!planar || channels == 1);
+    size_t expected = (size_t)s->blocksize * channels * width;
     uint64_t pcm_bytes, consumed_bytes;
     uint8_t *packed;
     int ret;
@@ -30,8 +31,7 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
     if (ret < 0)
         return ret;
 
-    /* FFmpeg's existing native decode scratch has room for maxBlock S32
-       samples per channel. Packed S16 on little-endian hosts needs no copy. */
+    /* The existing decode scratch holds maxBlock S32 samples per channel. */
     packed = direct ? frame->extended_data[0] : s->decoded_buffer;
     if (!vive_flac_frame(packet->data, packet->size, packed, expected, channels,
                          s->stream_info.samplerate, s->stream_info.bps, s->vive_max_block,
@@ -46,11 +46,12 @@ static int vive_flac_decode(FLACContext *s, AVFrame *frame, const AVPacket *pack
             for (int i = 0; i < s->blocksize; ++i) {
                 size_t index = (size_t)i * channels + ch;
                 size_t dst = planar ? (size_t)i : index;
-                uint16_t value = AV_RL16(packed + 2 * index);
-                if (wide)
-                    AV_WN32(plane + 4 * dst, (uint32_t)value << 16);
+                if (width == 4)
+                    AV_WN32(plane + 4 * dst, AV_RL32(packed + 4 * index));
+                else if (output_width == 4)
+                    AV_WN32(plane + 4 * dst, (uint32_t)AV_RL16(packed + 2 * index) << 16);
                 else
-                    AV_WN16(plane + 2 * dst, value);
+                    AV_WN16(plane + 2 * dst, AV_RL16(packed + 2 * index));
             }
         }
     }

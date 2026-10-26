@@ -44,7 +44,7 @@ end
 
 # FFmpeg's default layouts for one through eight raw channels. A source
 # with known speaker positions can supply its own mask to wav_header_layout.
-private table default_speakers u32
+table wav_default_mask u32
   0x4 0x3 0xb 0x107 0x37 0x3f 0x70f 0x63f
 end
 
@@ -65,7 +65,7 @@ end
 proc wav_header_bits in dst:mutbytes format:word channels:word rate:word bits:word size:word out?:word ok = out err =
   locals mask:word
   sub mask channels 1
-  call default_speakers mask ?
+  call wav_default_mask mask ?
   call wav_header_layout dst format channels rate bits mask size out ?
   return ok
 end

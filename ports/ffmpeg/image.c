@@ -56,7 +56,7 @@ static bool image_decoder(const char *codec, const struct Input *in, struct Imag
         im->decode = vive_qoi_decode;
     } else if ((!codec || !strcmp(codec, "png")) &&
                vive_png_file_header(in->base, in->size, &im->width, &im->height)) {
-        im->decode = vive_png_file_decode;
+        im->decode = vive_png_file_decode_ffmpeg;
     } else if ((!codec || netpbm_codec(codec)) &&
                vive_pnm_info(in->base, in->size, &kind, &im->width, &im->height,
                              &maxval, &raster, &im->size)) {

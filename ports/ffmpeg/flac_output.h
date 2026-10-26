@@ -5,7 +5,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
-/* A byte limit bounds a checked WAVE data chunk. Raw PCM is read to EOF. */
-bool flac_output(FILE *input, FILE *output, unsigned channels, unsigned rate,
-                 const uint64_t *byte_limit);
+/* U8, S16LE, S24LE/BE or S32LE. Zero mask uses the raw PCM default.
+   A byte limit bounds a checked WAVE data chunk. Raw PCM is read to EOF. */
+bool flac_output(FILE *input, FILE *output, unsigned format, unsigned channels,
+                 unsigned rate, uint64_t channel_mask, const uint64_t *byte_limit);
 #endif

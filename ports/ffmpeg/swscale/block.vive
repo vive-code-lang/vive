@@ -1,0 +1,89 @@
+import storage
+import packed.vive
+
+# Two little-endian RGB24 pixels fit in six bytes; insert 0xff as each alpha.
+private proc block_pad_pair in v:word ok = err =
+  locals hi:word
+  shr hi v 24
+  and hi hi 0xffffff
+  shl hi hi 32
+  and v v 0xffffff
+  add v v hi
+  add v v 0xff000000ff000000
+  return ok
+end
+
+private proc block_remove_pair in v:word ok = err =
+  locals hi:word
+  shr hi v 32
+  and hi hi 0xffffff
+  shl hi hi 24
+  and v v 0xffffff
+  add v v hi
+  return ok
+end
+
+proc block_rgb_rgba in src:bytes dst:mutbytes w:word ok = err =
+  locals groups:word tail:word i:word o:word a:word b:word t:word si:word so:word n:word
+  divmod groups tail w 4 ?
+  set i 0
+  set o 0
+next:
+  eq groups 0 -> finish spread
+spread:
+  bytes.read a src i u64le ?
+  add i i 8
+  bytes.read b src i u32le ?
+  add i i 4
+  shr t a 48
+  shl b b 16
+  add b b t
+  call block_pad_pair a ?
+  call block_pad_pair b ?
+  bytes.write dst o u64le a ?
+  add o o 8
+  bytes.write dst o u64le b ?
+  add o o 8
+  sub groups groups 1
+  jump next
+finish:
+  eq tail 0 -> done end
+end:
+  mul si tail 3
+  shl so tail 2
+  call sws_rgb24_rgba src[i,si] dst[o,so] n ?
+done: return ok
+end
+
+proc block_rgba_rgb in src:bytes dst:mutbytes w:word ok = err =
+  locals groups:word tail:word i:word o:word a:word b:word t:word si:word so:word n:word
+  divmod groups tail w 4 ?
+  set i 0
+  set o 0
+next:
+  eq groups 0 -> finish compact
+compact:
+  bytes.read a src i u64le ?
+  add i i 8
+  bytes.read b src i u64le ?
+  add i i 8
+  call block_remove_pair a ?
+  call block_remove_pair b ?
+  and t b 65535
+  shl t t 48
+  add a a t
+  bytes.write dst o u64le a ?
+  add o o 8
+  shr b b 16
+  bytes.write dst o u32le b ?
+  add o o 4
+  sub groups groups 1
+  jump next
+finish:
+  eq tail 0 -> done end
+end:
+  shl si tail 2
+  mul so tail 3
+  call sws_rgba_rgb24 src[i,si] dst[o,so] n ?
+done: return ok
+end

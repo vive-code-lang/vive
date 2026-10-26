@@ -1,0 +1,1559 @@
+{
+  "native_c": ".research-cache/ffmpeg/png-samples-fc5d5d53/core/.lake/build/bin/nativeC",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "stock_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "sanitized_public_decode": true,
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "frames": [
+    {
+      "name": "gray-dc",
+      "stock_stream": {
+        "width": 1,
+        "height": 1,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 329,
+      "stock_pixels": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 1
+      }
+    },
+    {
+      "name": "gray-ac",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 420,
+      "stock_pixels": {
+        "samples": 323,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 323,
+        "different": 6,
+        "max_abs": 1,
+        "sum_abs": 6
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 323,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 323,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 323,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 323,
+        "different": 6,
+        "max_abs": 1,
+        "sum_abs": 6
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 9
+      }
+    },
+    {
+      "name": "gray-restart-wrap",
+      "stock_stream": {
+        "width": 81,
+        "height": 17,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 757,
+      "stock_pixels": {
+        "samples": 1377,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1377,
+        "different": 21,
+        "max_abs": 1,
+        "sum_abs": 21
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1377,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1377,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 1377,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 1377,
+        "different": 21,
+        "max_abs": 1,
+        "sum_abs": 21
+      },
+      "entropy": {
+        "restart": 32,
+        "stuffed": 1,
+        "blocks": 33
+      }
+    },
+    {
+      "name": "444-interleaved-restart",
+      "stock_stream": {
+        "width": 17,
+        "height": 19,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 711,
+      "stock_pixels": {
+        "samples": 969,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 969,
+        "different": 17,
+        "max_abs": 1,
+        "sum_abs": 17
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 969,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 969,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 969,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 969,
+        "different": 17,
+        "max_abs": 1,
+        "sum_abs": 17
+      },
+      "entropy": {
+        "restart": 8,
+        "stuffed": 1,
+        "blocks": 27
+      }
+    },
+    {
+      "name": "422-horizontal",
+      "stock_stream": {
+        "width": 31,
+        "height": 17,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 666,
+      "stock_pixels": {
+        "samples": 1071,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1071,
+        "different": 25,
+        "max_abs": 1,
+        "sum_abs": 25
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1071,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1071,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 1071,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 1071,
+        "different": 25,
+        "max_abs": 1,
+        "sum_abs": 25
+      },
+      "entropy": {
+        "restart": 2,
+        "stuffed": 1,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-interleaved",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 653,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-components-in-reverse-order",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 661,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "entropy": {
+        "restart": 1,
+        "stuffed": 0,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-separate-scans",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 638,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "entropy": {
+        "restart": 14,
+        "stuffed": 2,
+        "blocks": 17
+      }
+    },
+    {
+      "name": "444-split-mixed-scans",
+      "stock_stream": {
+        "width": 21,
+        "height": 19,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 737,
+      "stock_pixels": {
+        "samples": 1197,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1197,
+        "different": 20,
+        "max_abs": 1,
+        "sum_abs": 20
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1197,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1197,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 1197,
+        "different": 1,
+        "max_abs": 1,
+        "sum_abs": 1
+      },
+      "stock_vs_ideal": {
+        "samples": 1197,
+        "different": 19,
+        "max_abs": 1,
+        "sum_abs": 19
+      },
+      "entropy": {
+        "restart": 16,
+        "stuffed": 0,
+        "blocks": 27
+      }
+    },
+    {
+      "name": "sof1-16bit-quantization",
+      "stock_stream": {
+        "width": 17,
+        "height": 11,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 471,
+      "stock_pixels": {
+        "samples": 187,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 187,
+        "different": 4,
+        "max_abs": 1,
+        "sum_abs": 4
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 187,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 187,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "equation_vs_ideal": {
+        "samples": 187,
+        "different": 1,
+        "max_abs": 1,
+        "sum_abs": 1
+      },
+      "stock_vs_ideal": {
+        "samples": 187,
+        "different": 3,
+        "max_abs": 1,
+        "sum_abs": 3
+      },
+      "entropy": {
+        "restart": 5,
+        "stuffed": 0,
+        "blocks": 6
+      }
+    },
+    {
+      "name": "stock-yuvj444p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3148,
+      "stock_pixels": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 3069,
+        "different": 43,
+        "max_abs": 1,
+        "sum_abs": 43
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 3069,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-yuvj444p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 4926,
+      "stock_pixels": {
+        "samples": 6669,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 6669,
+        "different": 108,
+        "max_abs": 1,
+        "sum_abs": 108
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 6669,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 6669,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-yuvj422p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 2260,
+      "stock_pixels": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 2079,
+        "different": 31,
+        "max_abs": 1,
+        "sum_abs": 31
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 2079,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-yuvj422p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3524,
+      "stock_pixels": {
+        "samples": 4485,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 4485,
+        "different": 68,
+        "max_abs": 1,
+        "sum_abs": 68
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 4485,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 4485,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-yuvj420p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 1810,
+      "stock_pixels": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1567,
+        "different": 26,
+        "max_abs": 1,
+        "sum_abs": 26
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1567,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-yuvj420p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 2758,
+      "stock_pixels": {
+        "samples": 3383,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 3383,
+        "different": 52,
+        "max_abs": 1,
+        "sum_abs": 52
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 3383,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 3383,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "progressive-gray",
+      "stock_stream": {
+        "width": 65,
+        "height": 19,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 655,
+      "stock_pixels": {
+        "samples": 1235,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 1235,
+        "different": 22,
+        "max_abs": 1,
+        "sum_abs": 22
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 1235,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 1235,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 1235,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 1235,
+        "different": 22,
+        "max_abs": 1,
+        "sum_abs": 22
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 1,
+        "scans": 7,
+        "longest_eobrun": 5,
+        "new_ac_scans": 2,
+        "ac_refinement_scans": 2,
+        "dc_refinement_scans": 2
+      }
+    },
+    {
+      "name": "progressive-444-restarts",
+      "stock_stream": {
+        "width": 39,
+        "height": 25,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 1399,
+      "stock_pixels": {
+        "samples": 2925,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 2925,
+        "different": 50,
+        "max_abs": 1,
+        "sum_abs": 50
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 2925,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 2925,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 2925,
+        "different": 3,
+        "max_abs": 1,
+        "sum_abs": 3
+      },
+      "stock_vs_ideal": {
+        "samples": 2925,
+        "different": 47,
+        "max_abs": 1,
+        "sum_abs": 47
+      },
+      "entropy": {
+        "restart": 90,
+        "stuffed": 16,
+        "scans": 15,
+        "longest_eobrun": 3,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      }
+    },
+    {
+      "name": "progressive-420-restarts",
+      "stock_stream": {
+        "width": 47,
+        "height": 33,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 1351,
+      "stock_pixels": {
+        "samples": 2367,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 2367,
+        "different": 37,
+        "max_abs": 1,
+        "sum_abs": 37
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 2367,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 2367,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 2367,
+        "different": 1,
+        "max_abs": 1,
+        "sum_abs": 1
+      },
+      "stock_vs_ideal": {
+        "samples": 2367,
+        "different": 36,
+        "max_abs": 1,
+        "sum_abs": 36
+      },
+      "entropy": {
+        "restart": 100,
+        "stuffed": 9,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      }
+    },
+    {
+      "name": "progressive-dc-only",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 444,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "scans": 1,
+        "longest_eobrun": 0,
+        "new_ac_scans": 0,
+        "ac_refinement_scans": 0,
+        "dc_refinement_scans": 0
+      }
+    },
+    {
+      "name": "progressive-partial-spectral",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 543,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 503,
+        "different": 64,
+        "max_abs": 1,
+        "sum_abs": 64
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "equation_vs_ideal": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_vs_ideal": {
+        "samples": 503,
+        "different": 64,
+        "max_abs": 1,
+        "sum_abs": 64
+      },
+      "entropy": {
+        "restart": 10,
+        "stuffed": 2,
+        "scans": 4,
+        "longest_eobrun": 2,
+        "new_ac_scans": 3,
+        "ac_refinement_scans": 0,
+        "dc_refinement_scans": 0
+      }
+    },
+    {
+      "name": "testorig.jpg",
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 5770,
+      "stock_pixels": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 50923,
+        "different": 677,
+        "max_abs": 1,
+        "sum_abs": 677
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 50923,
+        "different": 5,
+        "max_abs": 1,
+        "sum_abs": 5
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.jpg"
+    },
+    {
+      "name": "testimgint.jpg",
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 5756,
+      "stock_pixels": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 50923,
+        "different": 684,
+        "max_abs": 1,
+        "sum_abs": 684
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 50923,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 50923,
+        "different": 6,
+        "max_abs": 1,
+        "sum_abs": 6
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testimgint.jpg"
+    },
+    {
+      "name": "Landscape_5.jpg",
+      "stock_stream": {
+        "width": 1200,
+        "height": 1800,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 351275,
+      "stock_pixels": {
+        "samples": 3240000,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 3240000,
+        "different": 84584,
+        "max_abs": 1,
+        "sum_abs": 84584
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 3240000,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 3240000,
+        "different": 3589,
+        "max_abs": 1,
+        "sum_abs": 3589
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "source": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_5.jpg"
+    },
+    {
+      "name": "video-001.progressive.jpeg",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 20732,
+      "stock_pixels": {
+        "samples": 46350,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 46350,
+        "different": 489,
+        "max_abs": 1,
+        "sum_abs": 489
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 46350,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 46350,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.progressive.jpeg"
+    },
+    {
+      "name": "video-001.q50.420.progressive.jpeg",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3279,
+      "stock_pixels": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 23250,
+        "different": 367,
+        "max_abs": 1,
+        "sum_abs": 367
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 23250,
+        "different": 10,
+        "max_abs": 1,
+        "sum_abs": 10
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.q50.420.progressive.jpeg"
+    },
+    {
+      "name": "video-001.q50.422.progressive.jpeg",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3506,
+      "stock_pixels": {
+        "samples": 30900,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 30900,
+        "different": 682,
+        "max_abs": 1,
+        "sum_abs": 682
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 30900,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 30900,
+        "different": 1,
+        "max_abs": 1,
+        "sum_abs": 1
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.q50.422.progressive.jpeg"
+    },
+    {
+      "name": "video-001.q50.444.progressive.jpeg",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3935,
+      "stock_pixels": {
+        "samples": 46350,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 46350,
+        "different": 1163,
+        "max_abs": 1,
+        "sum_abs": 1163
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 46350,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 46350,
+        "different": 42,
+        "max_abs": 1,
+        "sum_abs": 42
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.q50.444.progressive.jpeg"
+    },
+    {
+      "name": "video-001.separate.dc.progression.progressive.jpeg",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 14312,
+      "stock_pixels": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_stock": {
+        "samples": 23250,
+        "different": 292,
+        "max_abs": 1,
+        "sum_abs": 292
+      },
+      "scalar_vs_stock_simple": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "stock_auto_vs_stock_simple": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      },
+      "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.separate.dc.progression.progressive.jpeg"
+    }
+  ],
+  "refused": [
+    "ac-run-past-63",
+    "empty",
+    "explicit-adobe-rgb",
+    "invalid-padding",
+    "marker-inside-data-unit",
+    "missing-dht",
+    "missing-dqt",
+    "missing-eoi",
+    "missing-required-rst",
+    "missing-soi",
+    "oversubscribed-huffman",
+    "premature-eoi",
+    "progressive-ac-band-end",
+    "progressive-ac-before-dc",
+    "progressive-broken-approximation-step",
+    "progressive-eobrun-across-restart",
+    "progressive-eobrun-beyond-scan",
+    "progressive-interleaved-ac",
+    "progressive-no-chroma-dc",
+    "progressive-no-prior-ac-band",
+    "progressive-refinement-size-two",
+    "progressive-repeated-dc-first",
+    "progressive-reversed-band",
+    "progressive-zrl-beyond-band",
+    "segment-length-one",
+    "segment-length-past-end",
+    "truncated-magnitude",
+    "twelve-bit-sof0",
+    "undefined-sos-component",
+    "unsupported-spectral-range",
+    "wrong-rst-number",
+    "zero-height",
+    "zero-quantizer"
+  ],
+  "cli": {
+    "program": ".research-cache/ffmpeg/full-images-latest/vive-ffmpeg",
+    "refused": {
+      "jpeg-forced-png": 1,
+      "pgm-forced-mjpeg": 1,
+      "jpeg-to-rgb24": 1,
+      "missing-eoi": 1
+    }
+  },
+  "historical_cli": {
+    "program": ".research-cache/ffmpeg/full-jpeg-client/vive-ffmpeg",
+    "refused": {
+      "jpeg-forced-png": 1,
+      "pgm-forced-mjpeg": 1,
+      "jpeg-to-rgb24": 1,
+      "missing-eoi": 1
+    }
+  }
+}

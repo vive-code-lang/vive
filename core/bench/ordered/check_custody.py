@@ -109,7 +109,7 @@ def expected(mode, denied, entry=False):
 
 def main(sanitize):
     with tempfile.TemporaryDirectory() as t:
-        tmp = Path(t)
+        tmp = Path(t).resolve()
         flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         for entry, modes in [('custody',2), ('entry_custody',5)]:
             cases = list(product(range(modes),range(-1,20)))

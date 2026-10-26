@@ -4,6 +4,8 @@ import storage
 # are one. That last pattern means unknown size only in element-size context.
 proc ebml_vint in src:bytes pos:word end:word maximum:word value:word width:word ones:word ok = err =
   locals p:word byte:word marker:word room:word n:word all:word bits:word acc:word
+  lt 0 maximum ?
+  le maximum 8 ?
   lt pos end ?
   bytes.load byte src pos ?
   lt 0 byte ?
@@ -51,6 +53,8 @@ end
 # Matroska assigns 0x80 to ChapterDisplay. Finite bodies fit their parent.
 proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word unknown:word ok = err =
   locals at:word max:word n:word mark:word v:word w:word flag:word last:word size:word
+  bytes.len size src
+  le limit size ?
   set v 0
   set w 0
   set flag 0

@@ -1,0 +1,176 @@
+import storage
+
+# The quantization table and entropy coefficients both use T.81's diagonal
+# scan. The inverse transform needs row-major frequency coordinates.
+private table jpeg_zigzag u8
+  0 1 8 16 9 2 3 10 17 24 32 25 18 11 4 5
+  12 19 26 33 40 48 41 34 27 20 13 6 7 14 21 28
+  35 42 49 56 57 50 43 36 29 22 15 23 30 37 44 51
+  58 59 52 45 38 31 39 46 53 60 61 54 47 55 62 63
+end
+
+# Position points to the next physical byte. An entropy FF consumes its
+# stuffed zero; a real marker may only be taken between complete intervals.
+proc jpeg_bit in src:bytes pos:word byte:word left:word bit:word ok = err =
+  locals stuffed:word
+  eq left 0 -> refill take
+refill:
+  bytes.load byte src pos ?
+  add pos pos 1
+  set left 8
+  eq byte 255 -> escape take
+escape:
+  bytes.load stuffed src pos ?
+  eq stuffed 0 ?
+  add pos pos 1
+take:
+  sub left left 1
+  shr bit byte left
+  and bit bit 1
+  return ok
+end
+
+proc jpeg_align in byte:word left:word ok = err =
+  locals mask:word pad:word
+  shl mask 1 left
+  sub mask mask 1
+  and pad byte mask
+  eq pad mask ?
+  set left 0
+  return ok
+end
+
+proc jpeg_marker in src:bytes pos:word tag:word ok = err =
+  bytes.load tag src pos ?
+  eq tag 255 ?
+fill:
+  add pos pos 1
+  bytes.load tag src pos ?
+  eq tag 255 -> fill done
+done:
+  lt 0 tag ?
+  add pos pos 1
+  return ok
+end
+
+# table points to the sixteen code-length counts. Canonical codes and
+# symbols at each length are contiguous, even if that length has none.
+proc jpeg_huff in src:bytes table:word pos:word byte:word left:word symbol:word ok = err =
+  locals length:word code:word first:word symbols:word count:word bit:word at:word delta:word
+  set length 0
+  set code 0
+  set first 0
+  set bit 0
+  add symbols table 16
+level:
+  call jpeg_bit src pos byte left bit ?
+  shl code code 1
+  add code code bit
+  add at table length
+  bytes.load count src at ?
+  sub delta code first
+  lt delta count -> found longer
+longer:
+  add symbols symbols count
+  add first first count
+  shl first first 1
+  add length length 1
+  lt length 16 ?
+  jump level
+found:
+  add at symbols delta
+  bytes.load symbol src at ?
+  return ok
+end
+
+proc jpeg_extend in src:bytes width:word pos:word byte:word left:word value:word ok = err =
+  locals count:word bit:word threshold:word
+  set count 0
+  set bit 0
+  set value 0
+  eq width 0 -> done read
+read:
+  call jpeg_bit src pos byte left bit ?
+  shl value value 1
+  add value value bit
+  add count count 1
+  lt count width -> read sign
+sign:
+  shl threshold 1 width
+  shr bit threshold 1
+  lt value bit -> negative done
+negative:
+  sub threshold threshold 1
+  sub value value threshold
+done:
+  return ok
+end
+
+proc jpeg_coefficient in src:bytes table:word k:word value:word block:owner ok = err =
+  locals at:word spec:word quant:word natural:word
+  sub at table 1
+  bytes.load spec src at ?
+  lt spec 16 -> narrow wide
+narrow:
+  add at table k
+  bytes.load quant src at ?
+  jump store
+wide:
+  shl at k 1
+  add at at table
+  bytes.read quant src at u16be ?
+store:
+  mul value value quant
+  set natural k
+  call jpeg_zigzag natural ?
+  owner.store block natural value ?
+  return ok
+end
+
+proc jpeg_block in src:bytes quant:word dc:word ac:word predictor:word pos:word byte:word left:word block:owner nonzero:word ok = err =
+  locals k:word zero:word symbol:word value:word bound:word run:word width:word
+  set zero 0
+  set k 0
+clear:
+  owner.store block k zero ?
+  add k k 1
+  lt k 64 -> clear dc_symbol
+dc_symbol:
+  set symbol 0
+  set value 0
+  call jpeg_huff src dc pos byte left symbol ?
+  le symbol 11 ?
+  call jpeg_extend src symbol pos byte left value ?
+  add predictor predictor value
+  add bound predictor 2048
+  le bound 4095 ?
+  set k 0
+  set value predictor
+  call jpeg_coefficient src quant k value block ?
+  set nonzero 0
+  set k 1
+ac_symbol:
+  call jpeg_huff src ac pos byte left symbol ?
+  eq symbol 0 -> done run_length
+run_length:
+  eq symbol 240 -> zeros coefficient
+zeros:
+  add k k 16
+  le k 64 ?
+  jump next
+coefficient:
+  shr run symbol 4
+  and width symbol 15
+  lt 0 width ?
+  le width 10 ?
+  add k k run
+  lt k 64 ?
+  call jpeg_extend src width pos byte left value ?
+  call jpeg_coefficient src quant k value block ?
+  set nonzero 1
+  add k k 1
+next:
+  lt k 64 -> ac_symbol done
+done:
+  return ok
+end

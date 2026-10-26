@@ -1,0 +1,374 @@
+{
+  "scope": "FFmpeg registered FLAC decoder; the encoder in this build is upstream FFmpeg",
+  "standalone_decoder_revision": "2ad3435a33a439c6e013b8b79aeb11885eda201a",
+  "ordinary_core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "run_source_description": "working tree based on 8121729, widened checked FLAC callback and standalone decoder",
+  "upstream_tag": "n8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "versions": {
+    "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "vive": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers"
+  },
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "operating_system": "Darwin 25.6.0",
+  "machine": "arm64",
+  "cpu": "Apple M5 Max",
+  "fate": {
+    "stock": [
+      "fate-acodec-flac",
+      "fate-acodec-flac-exact-rice",
+      "fate-seek-acodec-flac",
+      "fate-flac-16-chmode-indep",
+      "fate-flac-16-chmode-left_side",
+      "fate-flac-16-chmode-mid_side",
+      "fate-flac-16-chmode-right_side",
+      "fate-flac-16-fixed",
+      "fate-flac-16-lpc-cholesky",
+      "fate-flac-16-lpc-levinson",
+      "fate-flac-rice-params",
+      "fate-flac-24-comp-8",
+      "fate-flac-32-wasted-bits"
+    ],
+    "vive": [
+      "fate-acodec-flac",
+      "fate-acodec-flac-exact-rice",
+      "fate-seek-acodec-flac",
+      "fate-flac-16-chmode-indep",
+      "fate-flac-16-chmode-left_side",
+      "fate-flac-16-chmode-mid_side",
+      "fate-flac-16-chmode-right_side",
+      "fate-flac-16-fixed",
+      "fate-flac-16-lpc-cholesky",
+      "fate-flac-16-lpc-levinson",
+      "fate-flac-rice-params",
+      "fate-flac-24-comp-8",
+      "fate-flac-32-wasted-bits"
+    ]
+  },
+  "flacdec_object_uses_checked_export": {
+    "stock": false,
+    "vive": true
+  },
+  "differential": [
+    {
+      "channels": 1,
+      "samples_per_channel": 256,
+      "packets": 8,
+      "packet_bytes": [
+        419,
+        422,
+        420,
+        425,
+        425,
+        426,
+        422,
+        420
+      ],
+      "layouts": [
+        "s16",
+        "s16p",
+        "s32",
+        "s32p"
+      ]
+    },
+    {
+      "channels": 2,
+      "samples_per_channel": 256,
+      "packets": 8,
+      "packet_bytes": [
+        777,
+        778,
+        775,
+        780,
+        781,
+        782,
+        779,
+        775
+      ],
+      "layouts": [
+        "s16",
+        "s16p",
+        "s32",
+        "s32p"
+      ]
+    },
+    {
+      "channels": 1,
+      "samples_per_channel": 4096,
+      "packets": 8,
+      "packet_bytes": [
+        6532,
+        6539,
+        6547,
+        6541,
+        6561,
+        6556,
+        6546,
+        6532
+      ],
+      "layouts": [
+        "s16",
+        "s16p",
+        "s32",
+        "s32p"
+      ]
+    },
+    {
+      "channels": 2,
+      "samples_per_channel": 4096,
+      "packets": 8,
+      "packet_bytes": [
+        11870,
+        11880,
+        11887,
+        11880,
+        11901,
+        11890,
+        11866,
+        11873
+      ],
+      "layouts": [
+        "s16",
+        "s16p",
+        "s32",
+        "s32p"
+      ]
+    }
+  ],
+  "precision": {
+    "depths": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+    ],
+    "channels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "assignments": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "frames": 319,
+    "layouts": [
+      "s16",
+      "s16p",
+      "s32",
+      "s32p"
+    ],
+    "decoded_frames_per_build": 1276,
+    "refused_single_calls": 232
+  },
+  "widened_routes": {
+    "stock_encodes": [
+      {
+        "channels": 2,
+        "bits": 24,
+        "frames": 8,
+        "packet_sizes": [
+          2529,
+          2545,
+          2549,
+          2538,
+          2541,
+          2554,
+          2547,
+          2558
+        ],
+        "packet_and_frame_metadata_matched": true,
+        "forced_calls": 1
+      },
+      {
+        "channels": 3,
+        "bits": 16,
+        "frames": 8,
+        "packet_sizes": [
+          2476,
+          2518,
+          2533,
+          2498,
+          2512,
+          2547,
+          2499,
+          2529
+        ],
+        "packet_and_frame_metadata_matched": true,
+        "forced_calls": 1
+      }
+    ],
+    "short_surround_samples": 1,
+    "refusal_bits": 32,
+    "refusal_channels": 8,
+    "forced_results": [
+      "refuse",
+      "short",
+      "zero",
+      "over",
+      "wide-pcm",
+      "wide-consumed"
+    ],
+    "calls_per_result": 1,
+    "checked_owner_denials": [
+      1,
+      2
+    ],
+    "host_denial_before_callback": true,
+    "bad_crc": true,
+    "unchanged_host_planes": {
+      "s32": 1,
+      "s32p": 8
+    }
+  },
+  "errors": {
+    "refuse": "invalid data",
+    "short": "invalid returned byte count",
+    "zero": "invalid returned byte count",
+    "over": "invalid returned byte count",
+    "wide-pcm": "invalid returned byte count",
+    "wide-consumed": "invalid returned byte count",
+    "host_frame_allocation": "ENOMEM; no frame published in either build",
+    "one_sample_final_frame": "one stereo sample under maxBlock 256",
+    "over_stream_maximum": "both reject a 256-sample frame with maxBlock 128",
+    "crc8": "checked default and strict stock reject",
+    "crc16": "checked default and strict stock reject; default stock emits original samples",
+    "truncated": "checked default and strict stock reject",
+    "inline_streaminfo": "eligible through libavcodec packet metadata",
+    "checked_owner_denials": [
+      1,
+      2
+    ]
+  },
+  "named_outputs": {
+    "order": [
+      "pcmBytes",
+      "consumedBytes"
+    ],
+    "success": [
+      1024,
+      777
+    ],
+    "cases": [
+      "valid",
+      "bad-crc",
+      "short-pcm",
+      "aliased-results",
+      "result-in-pcm",
+      "null-pcm-result",
+      "null-consumed-result"
+    ]
+  },
+  "partition_boundary": [
+    {
+      "partition_order": 6,
+      "predictor_order": 32,
+      "first_partition_residuals": 32,
+      "scope": "RFC 9639",
+      "packets": 8,
+      "first_packet_bytes": 4230,
+      "pcm_bytes": 65536
+    },
+    {
+      "partition_order": 7,
+      "predictor_order": 32,
+      "first_partition_residuals": 0,
+      "scope": "FFmpeg interoperability",
+      "packets": 8,
+      "first_packet_bytes": 4168,
+      "pcm_bytes": 65536
+    }
+  ],
+  "retained_stock_paths": [
+    "missing STREAMINFO, two explicit frames",
+    "upstream legacy LPC option",
+    "unverified STREAMINFO lower bound"
+  ],
+  "sanitizers": {
+    "instrumented": [
+      "registered FFmpeg flacdec.o",
+      "checked flac_frame.o",
+      "AVCodec client"
+    ],
+    "sanitizers": [
+      "address",
+      "undefined"
+    ],
+    "layout_cases": 16,
+    "corrupt_packet_cases": 8,
+    "partition_boundary_cases": 2,
+    "precision": {
+      "depths": [
+        4,
+        16,
+        24,
+        32
+      ],
+      "channels": [
+        1,
+        2,
+        8
+      ],
+      "assignments": [
+        0,
+        1,
+        7,
+        8,
+        9,
+        10
+      ],
+      "frames": 24,
+      "layouts": [
+        "s16",
+        "s16p",
+        "s32",
+        "s32p"
+      ],
+      "decoded_frames_per_build": 96,
+      "refused_single_calls": 0
+    },
+    "wide_crc_untouched": [
+      "s32",
+      "s32p"
+    ]
+  }
+}

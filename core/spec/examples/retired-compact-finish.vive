@@ -1,0 +1,6 @@
+import storage
+
+proc finish_old<T> in cur:compact<T> vec?:buffer<T> ok vec err vec
+  compact.finish vec cur
+  return ok
+end

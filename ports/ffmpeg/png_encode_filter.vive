@@ -1,0 +1,99 @@
+import storage
+
+# Squaring a signed byte difference in wrapping words gives its nonnegative
+# square. The largest distance is 510, so the ordering is exact.
+private proc png_encode_paeth in left:word up:word corner:word value:word ok = err =
+  locals dl:word du:word dc:word closest:word best:word
+  sub dl up corner
+  sub du left corner
+  add dc dl du
+  mul dl dl dl
+  mul du du du
+  mul dc dc dc
+  select.le best dl du left up
+  select.le closest dl du dl du
+  select.lt value dc closest corner best
+  return ok
+end
+
+private proc png_encode_filter in row:bytes prior:bytes scan:mutbytes kind:word bpp:word score?:word ok = score err =
+  locals n:word i:word at:word source:word left:word up:word corner:word prediction:word residual:word magnitude:word cost:word
+  bytes.len n row
+  bytes.store scan 0 kind ?
+  set cost kind
+  set i 0
+loop:
+  bytes.load source row i ?
+  eq kind 0 -> unchanged neighbors
+neighbors:
+  set left 0
+  set corner 0
+  lt i bpp -> upper has_left
+has_left:
+  sub at i bpp
+  bytes.load left row at ?
+  eq kind 4 -> has_corner upper
+has_corner:
+  bytes.load corner prior at ?
+upper:
+  eq kind 1 -> sub_filter has_up
+sub_filter:
+  set prediction left
+  jump diff
+has_up:
+  bytes.load up prior i ?
+  eq kind 2 -> up_filter average_or_paeth
+up_filter:
+  set prediction up
+  jump diff
+average_or_paeth:
+  eq kind 3 -> average paeth
+average:
+  add prediction left up
+  shr prediction prediction 1
+  jump diff
+paeth:
+  set prediction 0
+  call png_encode_paeth left up corner prediction ?
+diff:
+  sub residual source prediction
+  and residual residual 255
+  jump store
+unchanged:
+  set residual source
+store:
+  add i i 1
+  bytes.store scan i residual ?
+  sub magnitude 256 residual
+  select.lt magnitude residual magnitude residual magnitude
+  add cost cost magnitude
+  lt i n -> loop done
+done:
+  set score cost
+  return ok
+end
+
+# Mixed mode minimizes the sum of absolute signed residuals, counting the
+# filter byte. The first filter wins ties. Reuse one scan buffer for trials
+# and regenerate the winner, keeping workspace independent of filter mode.
+proc png_encode_choose in row:bytes prior:bytes scan:mutbytes mode:word bpp:word score?:word ok = score err =
+  locals trial:word best:word cost:word minimum:word
+  eq mode 5 -> mixed fixed
+fixed:
+  call png_encode_filter row prior scan mode bpp score ?
+  return ok
+mixed:
+  set trial 0
+  set best 0
+  set minimum 0xffffffffffffffff
+candidate:
+  call png_encode_filter row prior scan trial bpp cost ?
+  select.lt best cost minimum trial best
+  select.lt minimum cost minimum cost minimum
+  drop cost
+  add trial trial 1
+  lt trial 5 -> candidate chosen
+chosen:
+  call png_encode_filter row prior scan best bpp score ?
+  return ok
+end

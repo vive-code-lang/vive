@@ -1,0 +1,2097 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "profiles": [
+    {
+      "format": "gray",
+      "width": 4,
+      "height": 1,
+      "gop": 0,
+      "frames": 10,
+      "packet_bytes": 140,
+      "packet_sizes": [
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "key_flags": [
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        0,
+        0,
+        1
+      ],
+      "native_bytes_per_decode": 10280,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "gray",
+      "width": 44,
+      "height": 5,
+      "gop": 5,
+      "frames": 10,
+      "packet_bytes": 799,
+      "packet_sizes": [
+        242,
+        7,
+        22,
+        29,
+        37,
+        217,
+        192,
+        22,
+        7,
+        24
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "whole",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        11,
+        6,
+        11
+      ],
+      "native_bytes_per_decode": 12440,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "gray",
+      "width": 2084,
+      "height": 5,
+      "gop": 17,
+      "frames": 10,
+      "packet_bytes": 17741,
+      "packet_sizes": [
+        9954,
+        7,
+        26,
+        49,
+        887,
+        7,
+        6742,
+        34,
+        7,
+        28
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 114440,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "gray",
+      "width": 516,
+      "height": 3,
+      "gop": 3,
+      "frames": 10,
+      "packet_bytes": 4303,
+      "packet_sizes": [
+        1059,
+        7,
+        22,
+        1064,
+        232,
+        7,
+        1024,
+        22,
+        7,
+        859
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        128,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 25720,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "gray",
+      "width": 1020,
+      "height": 3,
+      "gop": -3,
+      "frames": 10,
+      "packet_bytes": 9323,
+      "packet_sizes": [
+        2573,
+        7,
+        22,
+        2578,
+        442,
+        7,
+        1996,
+        22,
+        7,
+        1669
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 40840,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb555be",
+      "width": 1,
+      "height": 1,
+      "gop": 0,
+      "frames": 10,
+      "packet_bytes": 120,
+      "packet_sizes": [
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "key_flags": [
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        0,
+        0,
+        1
+      ],
+      "native_bytes_per_decode": 20,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb555be",
+      "width": 11,
+      "height": 5,
+      "gop": 5,
+      "frames": 10,
+      "packet_bytes": 495,
+      "packet_sizes": [
+        132,
+        7,
+        20,
+        25,
+        29,
+        121,
+        112,
+        20,
+        7,
+        22
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "whole",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        11,
+        6,
+        11
+      ],
+      "native_bytes_per_decode": 1100,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb555be",
+      "width": 521,
+      "height": 5,
+      "gop": 17,
+      "frames": 10,
+      "packet_bytes": 9433,
+      "packet_sizes": [
+        4998,
+        7,
+        24,
+        45,
+        539,
+        7,
+        3752,
+        28,
+        7,
+        26
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 52100,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb555be",
+      "width": 129,
+      "height": 3,
+      "gop": 3,
+      "frames": 10,
+      "packet_bytes": 2345,
+      "packet_sizes": [
+        539,
+        7,
+        20,
+        542,
+        146,
+        7,
+        574,
+        20,
+        7,
+        483
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        128,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 7740,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb555be",
+      "width": 255,
+      "height": 3,
+      "gop": -3,
+      "frames": 10,
+      "packet_bytes": 4977,
+      "packet_sizes": [
+        1297,
+        7,
+        20,
+        1300,
+        272,
+        7,
+        1114,
+        20,
+        7,
+        933
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 15300,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb24",
+      "width": 1,
+      "height": 1,
+      "gop": 0,
+      "frames": 10,
+      "packet_bytes": 130,
+      "packet_sizes": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ],
+      "key_flags": [
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        0,
+        0,
+        1
+      ],
+      "native_bytes_per_decode": 30,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb24",
+      "width": 11,
+      "height": 5,
+      "gop": 5,
+      "frames": 10,
+      "packet_bytes": 647,
+      "packet_sizes": [
+        187,
+        7,
+        21,
+        27,
+        33,
+        169,
+        152,
+        21,
+        7,
+        23
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "whole",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        11,
+        6,
+        11
+      ],
+      "native_bytes_per_decode": 1650,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb24",
+      "width": 521,
+      "height": 5,
+      "gop": 17,
+      "frames": 10,
+      "packet_bytes": 13587,
+      "packet_sizes": [
+        7476,
+        7,
+        25,
+        47,
+        713,
+        7,
+        5247,
+        31,
+        7,
+        27
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 78150,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb24",
+      "width": 129,
+      "height": 3,
+      "gop": 3,
+      "frames": 10,
+      "packet_bytes": 3324,
+      "packet_sizes": [
+        799,
+        7,
+        21,
+        803,
+        189,
+        7,
+        799,
+        21,
+        7,
+        671
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        128,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 11610,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "rgb24",
+      "width": 255,
+      "height": 3,
+      "gop": -3,
+      "frames": 10,
+      "packet_bytes": 7150,
+      "packet_sizes": [
+        1935,
+        7,
+        21,
+        1939,
+        357,
+        7,
+        1555,
+        21,
+        7,
+        1301
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 22950,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "argb",
+      "width": 1,
+      "height": 1,
+      "gop": 0,
+      "frames": 10,
+      "packet_bytes": 140,
+      "packet_sizes": [
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "key_flags": [
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        0,
+        0,
+        1
+      ],
+      "native_bytes_per_decode": 40,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "argb",
+      "width": 11,
+      "height": 5,
+      "gop": 5,
+      "frames": 10,
+      "packet_bytes": 799,
+      "packet_sizes": [
+        242,
+        7,
+        22,
+        29,
+        37,
+        217,
+        192,
+        22,
+        7,
+        24
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "whole",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        11,
+        6,
+        11
+      ],
+      "native_bytes_per_decode": 2200,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "argb",
+      "width": 521,
+      "height": 5,
+      "gop": 17,
+      "frames": 10,
+      "packet_bytes": 17741,
+      "packet_sizes": [
+        9954,
+        7,
+        26,
+        49,
+        887,
+        7,
+        6742,
+        34,
+        7,
+        28
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___",
+        "___"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "partial"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 104200,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "argb",
+      "width": 129,
+      "height": 3,
+      "gop": 3,
+      "frames": 10,
+      "packet_bytes": 4303,
+      "packet_sizes": [
+        1059,
+        7,
+        22,
+        1064,
+        232,
+        7,
+        1024,
+        22,
+        7,
+        859
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        128,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 15480,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    },
+    {
+      "format": "argb",
+      "width": 255,
+      "height": 3,
+      "gop": -3,
+      "frames": 10,
+      "packet_bytes": 9323,
+      "packet_sizes": [
+        2573,
+        7,
+        22,
+        2578,
+        442,
+        7,
+        1996,
+        22,
+        7,
+        1669
+      ],
+      "key_flags": [
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__",
+        "___",
+        "___",
+        "K__"
+      ],
+      "packet_kinds": [
+        "whole",
+        "duplicate",
+        "partial",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole",
+        "partial",
+        "duplicate",
+        "whole"
+      ],
+      "longest_skip_repeat_literal": [
+        254,
+        128,
+        127
+      ],
+      "native_bytes_per_decode": 30600,
+      "reader_pairs": 4,
+      "direct_checks": 14,
+      "held_refs": {
+        "stock-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "stock-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-0": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "vive-1": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ]
+      },
+      "same_avframe_resent_at_ordinal": 1
+    }
+  ],
+  "unsupported": {
+    "stock": {
+      "pal8-16": -22,
+      "gray-7": -22,
+      "rgba-15": -22
+    },
+    "vive": {
+      "pal8-16": -22,
+      "gray-7": -22,
+      "rgba-15": -22
+    }
+  },
+  "dispatch": {
+    "imports": {
+      "stock": [],
+      "vive": [
+        "vive_qtrle_encode",
+        "vive_qtrle_encode_sizes"
+      ]
+    },
+    "refusing_encoder_exit": {
+      "gray": 183,
+      "rgb555be": 183,
+      "rgb24": 183,
+      "argb": 183
+    }
+  },
+  "asan_ubsan_exact_span_calls": 200,
+  "fate": {
+    "stock": "vsynth1-qtrle:0::",
+    "vive": "vsynth1-qtrle:0::"
+  }
+}

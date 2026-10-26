@@ -1,4 +1,4 @@
-"""Build isolated stock and checked PCM16 FLAC encoders from the pinned FFmpeg release."""
+"""Build isolated stock and checked FLAC encoders from the pinned FFmpeg release."""
 import argparse
 import os
 from pathlib import Path
@@ -11,7 +11,11 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 from flac_build import CODECS, FORMATS
 
-OUT = CACHE / "vive-flac-encode"
+OUT = CACHE / "flac-wide-encoder-callback"
+EXPORTS = [(f"flac_encode_{name}", "flac_encode.vive", f"flac_encode_{name}")
+           for name in ("frame", "frame_bits", "frame_mode")]
+EXPORTS += [(f"flac_pack{name}", "pcm/linear.vive", f"pcm_{op}") for name, op in
+            (("24_le", "pack24_ll"), ("24_be", "pack24_bl"), ("16_be", "16_bl"), ("32_be", "32_bl"))]
 
 
 def library(link, native, cc, vive_root, external):
@@ -23,13 +27,16 @@ def library(link, native, cc, vive_root, external):
     if external:
         shutil.copyfile(external, archive)
         return
-    source, obj = link / "flac_encode_frame.c", link / "flac_encode_frame.o"
-    with source.open("w") as out:
-        subprocess.run([native, "export", vive_root / "ports/ffmpeg/flac_encode.vive",
-                        "flac_encode_frame", "vive_flac_encode_frame"], stdout=out, check=True)
-    subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
-                    "-include", include / "flac_encode_vive.h", "-c", source, "-o", obj], check=True)
-    subprocess.run(["ar", "rcs", archive, obj], check=True)
+    objects = []
+    for name, module, entry in EXPORTS:
+        source, obj = link / (name + ".c"), link / (name + ".o")
+        with source.open("w") as out:
+            subprocess.run([native, "export", vive_root / "ports/ffmpeg" / module, entry, "vive_" + name],
+                           stdout=out, check=True, cwd=vive_root / "core")
+        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
+                        "-include", include / "flac_encode_vive.h", "-c", source, "-o", obj], check=True)
+        objects.append(obj)
+    subprocess.run(["ar", "rcs", archive, *objects], check=True)
 
 
 def build(out, archive, mode, native, cc, jobs, vive_root, external):

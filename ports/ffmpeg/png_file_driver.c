@@ -6,8 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern bool vive_png_file_header(const uint8_t *, size_t, uint64_t *, uint64_t *);
-extern bool vive_png_file_decode(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+#include "png_file.h"
 
 static unsigned attempt, deny, resident;
 static void *live[8];
@@ -44,7 +43,9 @@ static void guard_bytes(const uint8_t *data, size_t n)
 
 int main(int argc, char **argv)
 {
-    assert(argc == 4);
+    assert(argc == 4 || (argc == 5 && !strcmp(argv[4], "ffmpeg")));
+    bool (*decode)(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *) =
+        argc == 5 ? vive_png_file_decode_ffmpeg : vive_png_file_decode;
     FILE *file = fopen(argv[1], "rb");
     assert(file && fseek(file, 0, SEEK_END) == 0);
     long file_size = ftell(file);
@@ -71,7 +72,7 @@ int main(int argc, char **argv)
     uint64_t written = untouched;
     memset(out, guard, size + 18);
     attempt = 0;
-    bool ok = vive_png_file_decode(input + 1, n, out + 1, size + 16, &written);
+    bool ok = decode(input + 1, n, out + 1, size + 16, &written);
     assert(resident == 0);
     unsigned allocations = attempt;
     assert(ok == (width != 0));
@@ -87,17 +88,17 @@ int main(int argc, char **argv)
     if (width) {
         memset(out, guard, size + 18);
         written = untouched;
-        assert(!vive_png_file_decode(input + 1, n, out + 1, size-1, &written));
+        assert(!decode(input + 1, n, out + 1, size-1, &written));
         assert(written == untouched);
         guard_bytes(out, size + 18);
         for (deny = 1; deny <= allocations; ++deny) {
             attempt = 0;
-            assert(!vive_png_file_decode(input + 1, n, out + 1, size, &written));
+            assert(!decode(input + 1, n, out + 1, size, &written));
             assert(resident == 0 && written == untouched);
             guard_bytes(out, size + 18);
         }
         deny = 0;
-        assert(vive_png_file_decode(input + 1, n, out + 1, size, &written));
+        assert(decode(input + 1, n, out + 1, size, &written));
         assert(written == size);
         guard_bytes(out, 1);
         guard_bytes(out + size + 1, 17);
@@ -106,9 +107,9 @@ int main(int argc, char **argv)
         uint64_t alias = untouched;
         assert(!vive_png_file_header(input + 1, n, &alias, &alias) && alias == untouched);
         assert(n >= size);
-        assert(!vive_png_file_decode(input + 1, n, input + 1, size, &alias) && alias == untouched);
+        assert(!decode(input + 1, n, input + 1, size, &alias) && alias == untouched);
         memset(out, guard, size + 18);
-        assert(!vive_png_file_decode(input + 1, n, out, size + 8, (uint64_t *)(void *)out));
+        assert(!decode(input + 1, n, out, size + 8, (uint64_t *)(void *)out));
         guard_bytes(out, size + 18);
     }
     assert(memcmp(input, original, n + 2) == 0);

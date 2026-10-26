@@ -57,7 +57,7 @@ end
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
-proc png_file_key in trans:bytes layout:word key?:word ok = key err =
+proc png_file_key in trans:bytes layout:word ffmpeg:word key?:word ok = key err =
   locals size:word color:word depth:word r:word g:word b:word mask:word
   bytes.len size trans
   eq size 0 -> opaque tagged
@@ -72,6 +72,16 @@ unpack:
   and r r mask
   eq color 0 -> gray rgb
 gray:
+  # FFmpeg 8.1.1 skips mono tRNS and compares expanded gray samples at
+  # depths 2 and 4. Only zero can equal its unexpanded key in those depths.
+  eq ffmpeg 0 -> gray_key stock_gray
+stock_gray:
+  eq depth 1 -> opaque not_mono
+not_mono:
+  lt depth 8 -> packed gray_key
+packed:
+  eq r 0 -> gray_key opaque
+gray_key:
   set key r
   return ok
 rgb:

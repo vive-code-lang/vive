@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.6",
+  "edition": "0.1-draft.7",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 5,
-  "core_reviewed_commit": "fcd03b2592fad1efa7be52eaed414321a0296f8d",
+  "contract_revision": 6,
+  "core_reviewed_commit": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -95,7 +95,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage, owner/sparse growth and checked sparse-gap library, explicit resources, derived ordering and stable key sorting; borrowed PackedBytes lookup; separate from concurrent System programs",
+      "core_status": "generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs",
       "connector_status": "pending",
       "profiles": [
         "storage"
@@ -909,6 +909,49 @@
         "VC-014",
         "VC-016"
       ]
+    },
+    {
+      "id": "compaction-custody",
+      "path": "core/bench/vector-compact/trace.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "The native and reference replay observes close success and refusal, owner order and cleanup."
+    },
+    {
+      "id": "retired-compact-finish",
+      "path": "core/spec/examples/retired-compact-finish.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "unknown or malformed instruction 'compact.finish vec cur'",
+      "contracts": [
+        "VC-003",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "compaction-finish",
+      "path": "core/spec/examples/compaction-finish.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 11,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "A refused close preserves the cursor. Checked finish returns the original capacity after carrying its unread word."
     }
   ],
   "surface_development_profile": {

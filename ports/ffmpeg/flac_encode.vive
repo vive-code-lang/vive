@@ -131,7 +131,12 @@ refused:
   return err
 end
 
-private proc enc_header in dst:mutbytes count:word number:word numberWidth:word blockWidth:word rateCode:word rateWidth:word rateArg:word assignment:word ok = err =
+# Low header nibble (including the zero reserved bit) by PCM byte width.
+private table enc_depth_nibble u8
+  0 2 8 12 14
+end
+
+private proc enc_header in dst:mutbytes count:word number:word numberWidth:word blockWidth:word rateCode:word rateWidth:word rateArg:word assignment:word depthCode:word ok = err =
   locals at:word octet:word extra:word start:word crc:word
   bytes.store dst 0 255 else refused
   bytes.store dst 1 248 else refused
@@ -140,7 +145,7 @@ private proc enc_header in dst:mutbytes count:word number:word numberWidth:word 
   add octet octet rateCode
   bytes.store dst 2 octet else refused
   shl octet assignment 4
-  add octet octet 8
+  add octet octet depthCode
   bytes.store dst 3 octet else refused
   set at 4
   call enc_number dst at number numberWidth else refused
@@ -156,21 +161,29 @@ refused:
 end
 
 # Encode one independently decodable frame. The returned extents describe
-# packed S16LE consumed and FLAC bytes produced. Preflight reads PCM and plans
-# both subframes before the first destination write; no heap scratch is needed.
-proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
+# packed signed little-endian PCM consumed and FLAC bytes produced. Preflight
+# every subframe before writing the first destination byte. No heap is needed.
+proc flac_encode_frame_mode in pcm:bytes dst:mutbytes channels:word rate:word bps:word count:word number:word requested:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
   locals stride:word needed:word n:word modeA:word widthA:word kindA:word riceA:word lowA:word bitsA:word
   locals modeB:word widthB:word kindB:word riceB:word lowB:word bitsB:word kind:word rice:word low:word bits:word assignment:word
   locals rateCode:word rateWidth:word rateArg:word blockWidth:word numberWidth:word header:word total:word pos:word
   locals start:word footer:word crc:word pad:word zero:word tried:word rightMode:word rightWidth:word
+  locals unit:word depthCode:word kinds:word rices:word shift:word value:word
   le 1 channels else refused
-  le channels 2 else refused
+  le channels 8 else refused
   le 1 rate else refused
   le rate 0xfffff else refused
   le 1 count else refused
   le count 65535 else refused
   le number 0x7fffffff else refused
-  shl stride channels 1
+  shr unit bps 3
+  le 1 unit else refused
+  le unit 4 else refused
+  shl widthA unit 3
+  eq bps widthA else refused
+  set depthCode unit
+  call enc_depth_nibble depthCode else refused
+  mul stride channels unit
   mul needed count stride
   bytes.len n pcm
   le needed n else refused
@@ -180,11 +193,41 @@ proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:w
   add header numberWidth 5
   add header header blockWidth
   add header header rateWidth
+  eq requested 0 -> automatic forced
+automatic:
+  le channels 2 -> pair many
+forced:
+  eq channels 2 else refused
+  set assignment requested
   set modeA 0
-  set widthA 16
-  call flac_encode_plan pcm stride modeA count widthA kindA riceA lowA bitsA else refused
   set modeB 1
-  set widthB 16
+  set widthA bps
+  set widthB bps
+  eq requested 1 -> plan_pair check_left
+check_left:
+  eq requested 8 -> use_side check_right
+check_right:
+  eq requested 9 -> right_side check_mid
+check_mid:
+  eq requested 10 else refused
+  set modeA 9
+use_side:
+  set modeB 8
+  add widthB bps 1
+  jump plan_pair
+right_side:
+  set modeA 8
+  add widthA bps 1
+plan_pair:
+  call flac_encode_plan pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
+  call flac_encode_plan pcm stride modeB unit count widthB kindB riceB lowB bitsB else refused
+  jump measured
+pair:
+  set modeA 0
+  set widthA bps
+  call flac_encode_plan pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
+  set modeB 1
+  set widthB bps
   set kindB 0
   set riceB 0
   set bitsB 0
@@ -192,7 +235,7 @@ proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:w
   set assignment 0
   eq channels 1 -> measured stereo
 stereo:
-  call flac_encode_plan pcm stride modeB count widthB kind rice low bits else refused
+  call flac_encode_plan pcm stride modeB unit count widthB kind rice low bits else refused
   set kindB kind
   set riceB rice
   set bitsB bits
@@ -201,9 +244,9 @@ stereo:
   drop kind
   drop rice
   drop bits
-  set modeB 2
-  set widthB 17
-  call flac_encode_plan pcm stride modeB count widthB kind rice low bits else refused
+  set modeB 8
+  add widthB bps 1
+  call flac_encode_plan pcm stride modeB unit count widthB kind rice low bits else refused
   # Choose from the intervals when they are disjoint. The original tie
   # rule keeps the independent right channel on equal exact sizes.
   lt bits lowB -> side cannot_prove_side
@@ -211,11 +254,11 @@ cannot_prove_side:
   le bitsB low -> independent resolve_right
 resolve_right:
   set rightMode 1
-  set rightWidth 16
-  call flac_encode_resolve pcm stride rightMode count rightWidth kindB riceB lowB bitsB else refused
+  set rightWidth bps
+  call flac_encode_resolve pcm stride rightMode unit count rightWidth kindB riceB lowB bitsB else refused
   le bitsB low -> independent resolve_side
 resolve_side:
-  call flac_encode_resolve pcm stride modeB count widthB kind rice low bits else refused
+  call flac_encode_resolve pcm stride modeB unit count widthB kind rice low bits else refused
   lt bits bitsB -> side independent
 side:
   set assignment 8
@@ -227,7 +270,7 @@ side:
 independent:
   set assignment 1
   set modeB 1
-  set widthB 16
+  set widthB bps
 measured:
   shl pos header 3
   set tried 0
@@ -244,17 +287,61 @@ tight:
   # destination must accommodate the true count, including final padding.
   eq tried 0 else refused
   set tried 1
-  call flac_encode_resolve pcm stride modeA count widthA kindA riceA lowA bitsA else refused
+  call flac_encode_resolve pcm stride modeA unit count widthA kindA riceA lowA bitsA else refused
   eq channels 1 -> preflight second_size
 second_size:
-  call flac_encode_resolve pcm stride modeB count widthB kindB riceB lowB bitsB else refused
+  call flac_encode_resolve pcm stride modeB unit count widthB kindB riceB lowB bitsB else refused
   jump preflight
 emit:
-  call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment else refused
-  call flac_encode_subframe pcm dst pos stride modeA count widthA kindA riceA else refused
+  call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode else refused
+  call flac_encode_subframe pcm dst pos stride modeA unit count widthA kindA riceA else refused
   eq channels 1 -> finish second
 second:
-  call flac_encode_subframe pcm dst pos stride modeB count widthB kindB riceB else refused
+  call flac_encode_subframe pcm dst pos stride modeB unit count widthB kindB riceB else refused
+  jump finish
+many:
+  # Keep each selected kind and Rice parameter in one of eight slots within
+  # two scalar words. Interleaved input is read directly; no plane is copied.
+  sub assignment channels 1
+  set modeA 0
+  set kinds 0
+  set rices 0
+  shl pos header 3
+  set total pos
+plan_channel:
+  call flac_encode_plan pcm stride modeA unit count bps kind rice low bits else refused
+  call flac_encode_resolve pcm stride modeA unit count bps kind rice low bits else refused
+  add total total bits
+  mul shift modeA 4
+  shl value kind shift
+  xor kinds kinds value
+  mul shift modeA 5
+  shl value rice shift
+  xor rices rices value
+  drop kind
+  drop rice
+  drop low
+  drop bits
+  add modeA modeA 1
+  lt modeA channels -> plan_channel size_many
+size_many:
+  add footer total 7
+  shr footer footer 3
+  add total footer 2
+  bytes.len n dst
+  le total n else refused
+  call enc_header dst count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode else refused
+  set modeA 0
+emit_channel:
+  and kind kinds 15
+  and rice rices 31
+  call flac_encode_subframe pcm dst pos stride modeA unit count bps kind rice else refused
+  drop kind
+  drop rice
+  shr kinds kinds 4
+  shr rices rices 5
+  add modeA modeA 1
+  lt modeA channels -> emit_channel finish
 finish:
   sub pad 0 pos
   and pad pad 7
@@ -272,4 +359,22 @@ finish:
   return ok
 refused:
   return err
+end
+
+# Default compression chooses independent channels, or left/side for stereo
+# when that representation is smaller. Explicit stereo assignments use the
+# same planner, and produce all four RFC stereo layouts.
+proc flac_encode_frame_bits in pcm:bytes dst:mutbytes channels:word rate:word bps:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
+  locals requested:word
+  set requested 0
+  call flac_encode_frame_mode pcm dst channels rate bps count number requested pcmBytes frameBytes ?
+  return ok
+end
+
+# The registered PCM16 profile uses this entry with the same named results.
+proc flac_encode_frame in pcm:bytes dst:mutbytes channels:word rate:word count:word number:word pcmBytes?:word frameBytes?:word ok = pcmBytes frameBytes err =
+  locals bps:word
+  set bps 16
+  call flac_encode_frame_bits pcm dst channels rate bps count number pcmBytes frameBytes ?
+  return ok
 end

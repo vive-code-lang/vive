@@ -1,0 +1,381 @@
+{
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "compiler_archive": "png-samples-fc5d5d53",
+  "machine": "arm64",
+  "system": "macOS-26.7.1-arm64-arm-64bit",
+  "processor": "Apple M5 Max",
+  "sanitized_client": false,
+  "clock": "CLOCK_MONOTONIC",
+  "work": "warm single-thread full-frame call on preallocated aligned AVFrames; allocation, I/O, oracle, compilation excluded",
+  "host_context": "shared workstation; other lanes may run correctness builds",
+  "start_utc": "2026-10-26T19:51:19.570120+00:00",
+  "finish_utc": "2026-10-26T19:51:38.377600+00:00",
+  "logical_cpus": 18,
+  "load_average_1_5_15_before": [
+    10.71142578125,
+    12.11279296875,
+    10.33837890625
+  ],
+  "load_average_1_5_15_after": [
+    9.28857421875,
+    11.69921875,
+    10.23046875
+  ],
+  "order": "even blocks stock then Vive, odd blocks Vive then stock for each direction/size",
+  "blocks": 12,
+  "target_pixels_per_sample": 1000000,
+  "raw_rows": 648,
+  "cases": [
+    {
+      "source": "gray",
+      "destination": "rgba",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.21013684030605576,
+      "vive_ns_per_pixel": 1.7263394966770227,
+      "vive_over_stock_paired_median": 8.24064443057578,
+      "ratio_iqr": [
+        8.141148325358852,
+        8.337378640776699
+      ]
+    },
+    {
+      "source": "gray16be",
+      "destination": "rgba",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.7586040478991343,
+      "vive_ns_per_pixel": 1.9304437004192683,
+      "vive_over_stock_paired_median": 2.5460048641383577,
+      "ratio_iqr": [
+        2.5425249731926183,
+        2.591091350421854
+      ]
+    },
+    {
+      "source": "rgb24",
+      "destination": "rgba",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.03619581938286128,
+      "vive_ns_per_pixel": 1.9369790566967293,
+      "vive_over_stock_paired_median": 53.44444444444444,
+      "ratio_iqr": [
+        52.24324324324325,
+        53.52777777777778
+      ]
+    },
+    {
+      "source": "rgb48be",
+      "destination": "rgba",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 1.7474537246503585,
+      "vive_ns_per_pixel": 5.2127007108456755,
+      "vive_over_stock_paired_median": 2.9806279391249166,
+      "ratio_iqr": [
+        2.942019711850273,
+        3.010601197311696
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "monow",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 1.1763641299429914,
+      "vive_ns_per_pixel": 0.9134417197035964,
+      "vive_over_stock_paired_median": 0.7520845985141926,
+      "ratio_iqr": [
+        0.719181459566075,
+        0.8746735457949047
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.6464975517549946,
+      "vive_ns_per_pixel": 2.5296855990910827,
+      "vive_over_stock_paired_median": 3.902491753969203,
+      "ratio_iqr": [
+        3.738795682043792,
+        3.9501513607774745
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray16be",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.8817703777435928,
+      "vive_ns_per_pixel": 2.768980182788888,
+      "vive_over_stock_paired_median": 3.296428387121745,
+      "ratio_iqr": [
+        3.0409752088446553,
+        3.39546043827367
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb24",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 0.0678671613428649,
+      "vive_ns_per_pixel": 2.0244522868719774,
+      "vive_over_stock_paired_median": 30.021822704658526,
+      "ratio_iqr": [
+        28.4034708249497,
+        30.511363636363633
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb48be",
+      "width": 257,
+      "height": 129,
+      "stock_ns_per_pixel": 1.8178344845614776,
+      "vive_ns_per_pixel": 4.431976995545903,
+      "vive_over_stock_paired_median": 2.4269821817525976,
+      "ratio_iqr": [
+        2.4170078685808942,
+        2.4553122905090006
+      ]
+    },
+    {
+      "source": "gray",
+      "destination": "rgba",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.2001953125,
+      "vive_ns_per_pixel": 1.7697482638888888,
+      "vive_over_stock_paired_median": 8.802173913043479,
+      "ratio_iqr": [
+        8.744652406417114,
+        8.903131682109764
+      ]
+    },
+    {
+      "source": "gray16be",
+      "destination": "rgba",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.7438151041666666,
+      "vive_ns_per_pixel": 2.127278645833333,
+      "vive_over_stock_paired_median": 2.8646626680880027,
+      "ratio_iqr": [
+        2.8398315658140985,
+        2.8730005159958725
+      ]
+    },
+    {
+      "source": "rgb24",
+      "destination": "rgba",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.05750868055555555,
+      "vive_ns_per_pixel": 2.052951388888889,
+      "vive_over_stock_paired_median": 37.8420060331825,
+      "ratio_iqr": [
+        35.04597701149425,
+        38.56122448979592
+      ]
+    },
+    {
+      "source": "rgb48be",
+      "destination": "rgba",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 1.7051866319444446,
+      "vive_ns_per_pixel": 5.045572916666667,
+      "vive_over_stock_paired_median": 2.9560633102205673,
+      "ratio_iqr": [
+        2.941223979376354,
+        2.9684078873514417
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "monow",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.8355034722222222,
+      "vive_ns_per_pixel": 0.6570095486111112,
+      "vive_over_stock_paired_median": 0.7774012869752712,
+      "ratio_iqr": [
+        0.7725527568079328,
+        0.7887781571331405
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.5924479166666667,
+      "vive_ns_per_pixel": 2.4224175347222223,
+      "vive_over_stock_paired_median": 4.096210720887246,
+      "ratio_iqr": [
+        4.027914242978228,
+        4.147002232165402
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray16be",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.7573784722222222,
+      "vive_ns_per_pixel": 2.5141059027777777,
+      "vive_over_stock_paired_median": 3.319799751793189,
+      "ratio_iqr": [
+        3.27670651224977,
+        3.3842141604150333
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb24",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 0.05750868055555555,
+      "vive_ns_per_pixel": 1.9357638888888888,
+      "vive_over_stock_paired_median": 33.82039187227866,
+      "ratio_iqr": [
+        32.45,
+        34.39281674208145
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb48be",
+      "width": 640,
+      "height": 360,
+      "stock_ns_per_pixel": 1.7621527777777777,
+      "vive_ns_per_pixel": 4.181857638888889,
+      "vive_over_stock_paired_median": 2.3771700067586843,
+      "ratio_iqr": [
+        2.3260661562248486,
+        2.4117536717252097
+      ]
+    },
+    {
+      "source": "gray",
+      "destination": "rgba",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.19772376543209877,
+      "vive_ns_per_pixel": 1.876929012345679,
+      "vive_over_stock_paired_median": 9.24225374064838,
+      "ratio_iqr": [
+        9.169298753984354,
+        9.383719922335484
+      ]
+    },
+    {
+      "source": "gray16be",
+      "destination": "rgba",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.7807677469135803,
+      "vive_ns_per_pixel": 1.968557098765432,
+      "vive_over_stock_paired_median": 2.540796701992515,
+      "ratio_iqr": [
+        2.5306923076923074,
+        2.561835007035151
+      ]
+    },
+    {
+      "source": "rgb24",
+      "destination": "rgba",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.05618248456790123,
+      "vive_ns_per_pixel": 1.9977334104938271,
+      "vive_over_stock_paired_median": 35.93156382335148,
+      "ratio_iqr": [
+        34.570035827476914,
+        36.367951127819545
+      ]
+    },
+    {
+      "source": "rgb48be",
+      "destination": "rgba",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 1.753713348765432,
+      "vive_ns_per_pixel": 5.190248842592593,
+      "vive_over_stock_paired_median": 2.96560492550578,
+      "ratio_iqr": [
+        2.789885621546427,
+        3.0162515907325855
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "monow",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 1.011525848765432,
+      "vive_ns_per_pixel": 0.8082561728395061,
+      "vive_over_stock_paired_median": 0.7740581739942354,
+      "ratio_iqr": [
+        0.7625113530515484,
+        0.8883043169764403
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.6756365740740741,
+      "vive_ns_per_pixel": 2.7117091049382713,
+      "vive_over_stock_paired_median": 3.9785191208206765,
+      "ratio_iqr": [
+        3.6542998441869843,
+        4.065009729554893
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "gray16be",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.7494212962962963,
+      "vive_ns_per_pixel": 2.4867380401234565,
+      "vive_over_stock_paired_median": 3.297301561338598,
+      "ratio_iqr": [
+        3.2620910691421257,
+        3.3575922939219423
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb24",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 0.058352623456790126,
+      "vive_ns_per_pixel": 2.0905671296296298,
+      "vive_over_stock_paired_median": 35.2125,
+      "ratio_iqr": [
+        34.377845142934554,
+        36.01795263559969
+      ]
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb48be",
+      "width": 1920,
+      "height": 1080,
+      "stock_ns_per_pixel": 1.822193287037037,
+      "vive_ns_per_pixel": 4.41382137345679,
+      "vive_over_stock_paired_median": 2.4326285497656466,
+      "ratio_iqr": [
+        2.4007087395508737,
+        2.5105187272053646
+      ]
+    }
+  ]
+}

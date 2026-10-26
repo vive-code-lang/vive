@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 UP = HERE / "upstream"
 sys.path.insert(0, str(UP))
 from build import PIN, REPO
-from h264_idct_build import NAMES, OUT, library
+from h264_idct_build import BLOCK_NAMES, NAMES, OUT, library
 from qoi_upstream_check import link_line
 
 
@@ -128,6 +128,10 @@ def trace_binary(tmp, build, cc):
         objects.append(obj)
     capture = link / "capture.o"
     run(cc, "-O3", "-std=c11", "-I", UP, "-c", UP / "h264_idct_capture.c", "-o", capture)
+    # This capture format observes the original 8-bit 4x4 entries. The newer
+    # reconstruction callbacks are still active and use their normal objects.
+    objects.extend(obj for name in BLOCK_NAMES
+                   if (obj := build.parent / "link" / (name + ".o")).is_file())
     run("ar", "rcs", link / "libvive_h264_idct.a", capture, *objects)
     cmd = link_line(build)
     pos = cmd.index("ffmpeg_g")
@@ -227,7 +231,7 @@ if __name__ == "__main__":
         if args.encoder:
             result["h264dsp_references"] = {m: dispatch_symbols(p.resolve()) for m, p in
                                             (("stock", args.stock), ("vive", args.vive))}
-            assert result["h264dsp_references"] == {"stock": [], "vive": sorted("vive_" + n for n in NAMES)}
+            assert result["h264dsp_references"] == {"stock": [], "vive": sorted("vive_" + n for n in (*NAMES, *BLOCK_NAMES))}
             result["streams"] = frames(k, tmp, args.stock.resolve(), args.vive.resolve(),
                                        args.encoder.resolve(), args.cc)
         output = json.dumps(result, indent=2) + "\n"

@@ -1,24 +1,41 @@
-# Checked Matroska packet probe
+# Checked Matroska demux and elementary stream copy
 
-The standalone probe demuxes MPEG-4 Part 2 ASP and little-endian signed 16-bit PCM from a complete Matroska input. It accepts a file or stdin. The checked Vive source reads the EBML header, Segment Info, track entries and media blocks. The C client reads bytes and prints a report after the whole input succeeds. The ordinary macOS executable links only the system C library. [EBML code](ebml.vive) · [Track and header parsing](header.vive) · [Packet iteration](packet.vive) · [EBML specification](https://www.rfc-editor.org/rfc/rfc8794.html) · [Matroska specification](https://www.rfc-editor.org/rfc/rfc9559.html)
+The standalone `vive-ffmpeg` reads one Matroska Segment, selects the first MPEG-4 Part 2 ASP or PCM16 track, and writes its elementary stream. The checked Vive code parses EBML, creates borrowed packet spans, splits laced blocks and supplies their presentation times. The host reads the file or pipe and writes the selected spans. It stages output privately through end of input so that a malformed final block cannot publish a partial file or pipe response. A physical write error after publication begins can still leave a prefix. [CLI adapter](command.c) · [Checked header and track parsing](header.vive) · [Packet iteration](packet.vive)
 
-The four exports borrow the same immutable byte span. They return false on malformed input or a refused profile. Results are published only on success. The caller retains that span for the lifetime of every returned offset. [Native signatures](matroska.h)
+```sh
+vive-ffmpeg -f matroska -i input.mkv -map 0:a:0 -c:a copy -f s16le audio.s16le
+vive-ffmpeg -f matroska -i pipe:0 -map 0:v:0 -c:v copy -f m4v pipe:1
+vive-ffmpeg -f matroska -i input.mkv -map 0:v:0 -c:v copy -bsf:v dump_extra -f m4v video.m4v
+```
 
-1. Call `vive_mkv_open` once for the segment boundary, track table, first cluster, timestamp scale in nanoseconds and optional Segment Duration. A missing duration has width zero. Otherwise the value contains the original 32- or 64-bit IEEE bits in Segment ticks.
-2. Call `vive_mkv_select` for the first video and audio track numbers in file order. `vive_mkv_track` enumerates track dimensions or PCM rate and channels, codec-private spans and default duration in nanoseconds. End of table returns track zero.
-3. Start `vive_mkv_packet` at the returned media offset with cluster end and time both zero. Pass its returned cursor, bound and time to the next call. A nonzero track identifies a borrowed packet span, block position, stored presentation timestamp in ticks, container key flag and optional explicit BlockDuration in ticks. An absent BlockDuration is UINT64_MAX. A negative absolute block time yields the pinned demuxer’s no-timestamp sentinel, INT64_MIN. Track zero means end of input.
+Plain M4V emits the selected packet bytes. Some Matroska inputs keep the MPEG-4 configuration only in CodecPrivate. On the four-picture fixture, stock’s plain 497-byte stream fails elementary decoding without that information. Stock’s explicit `dump_extra` adds the 50-byte configuration to the key packet, and the resulting 547-byte stream decodes to the same 36,864 YUV bytes as the original container. `dump_extra=freq=all` produces 697 bytes on this input. Vive matches those byte streams, including suppression of a prefix already present. The checked filter reads the VOP coding type for initial key-picture admission and for the default keyframe-only mode. [Checked filter](m4v.vive) · [Pinned FFmpeg filter](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/bsf/dump_extradata.c)
 
-This milestone handles one finite or EOF-sized Segment, finite or unknown-size Clusters, un-laced SimpleBlocks and BlockGroups. The probe requires Info and Tracks before the first Cluster, both selected codecs, at most 64 supported tracks, a positive integer PCM sample rate, and one or two PCM channels. It recognizes multiple references and explicit block durations. Decoder reordering, inferred DTS and packet durations, EBML CRC verification, seeking, lacing, encryption/compression, subtitle and other codec tracks, and selected packet side data remain outside this milestone. The file and stdin entry points both read through EOF before reporting.
+## Reader boundary
 
-## Replay
+The native exports borrow the same immutable source span. They publish results only on success. Every returned offset is relative to the start of that span. `vive_mkv_visit` delivers the first video and audio tracks. `vive_mkv_visit_all` delivers every supported track in physical packet order, including additional audio streams. Both use the same checked parser. [Native signatures and callback layout](matroska.h) · [Visitor](reader.c)
+
+1. `vive_mkv_open` returns the segment end, track bounds, first cluster offset, timestamp scale in nanoseconds and optional Segment Duration. A missing duration has width zero. A present value retains its positive finite IEEE-754 bits in Segment ticks.
+2. `vive_mkv_select` returns the first video and audio track numbers in physical track order. Zero denotes an absent kind. `vive_mkv_track` enumerates dimensions or PCM sample rate/channels, CodecPrivate, default duration in nanoseconds and the lacing permission.
+3. `vive_mkv_packet` scans physical blocks from the saved cursor, cluster bound and timestamp. It returns the file position, data range, physical key flag, first PTS, optional explicit BlockDuration and lacing mode. A track of zero marks EOF.
+4. `vive_mkv_laces` validates the whole block before writing any records to caller-owned scratch. Each of at most 256 records uses 32 little-endian bytes for the frame offset, size, PTS and duration. Xiph sizes, fixed partitions, unsigned first sizes and biased signed EBML deltas all run in Vive. The final size consumes the remaining data. Explicit BlockDuration takes priority, followed by track default duration. Fractional ticks are distributed across the laces as in the pinned demuxer. UINT64_MAX denotes missing BlockDuration; INT64_MIN denotes a missing PTS. [Checked lacing](lace.vive) · [Pinned demuxer](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/matroskadec.c)
+
+The profile admits Info and Tracks before the first Cluster, finite or unknown-size Segments and Clusters, SimpleBlock and BlockGroup, up to 64 supported tracks, and mono/stereo little-endian signed PCM16 at an integral rate. Select either track from a single-track file. The primitive reader handles 1–8-byte VINTs and canonical 1–4-byte element IDs, including Matroska ID 0x80. The probe skips finite Cues, Tags and other metadata outside its report. CRC verification, seeking, incremental delivery before EOF, other codec families, track transforms and BlockGroup side data remain open. The M4V key scanner covers a single VOP per access unit. The linked video decoder and its reordered DTS are outside the demux implementation. [EBML reader](ebml.vive) · [EBML specification](https://www.rfc-editor.org/rfc/rfc8794.html) · [Matroska specification](https://www.rfc-editor.org/rfc/rfc9559.html)
+
+## Qualification
 
 ```sh
 python3 ports/ffmpeg/matroska/build.py --native-c "$NATIVEC" --runtime "$CORE/runtime" --out "$WORK/native"
 "$WORK/native/mkv-probe" input.mkv
 python3 ports/ffmpeg/matroska/check.py --app "$WORK/native/mkv-probe" \
-  --stock-build "$FFMPEG_STOCK" --work "$WORK/fixtures" --report "$WORK/ordinary.json"
+  --stock-build "$FFMPEG_STOCK" --work "$WORK/fixtures" --report "$WORK/probe.json"
+python3 ports/ffmpeg/build.py --native-c "$NATIVEC" --out "$WORK/app"
+python3 ports/ffmpeg/matroska/command_check.py --app "$WORK/app/vive-ffmpeg" \
+  --stock-build "$FFMPEG_STOCK" --work "$WORK/cli" --report "$WORK/copy.json" \
+  "$WORK/fixtures/video_first_eof-input.mkv" "$WORK/fixtures/offset_audio-input.mkv" "$WORK/fixtures/laced_mpeg4.mkv"
 ```
 
-Add `--sanitize` to the build command to instrument the standalone probe and checked native exports. The recorded run used the ordinary Core emitter at `fc5d5d53` and FFmpeg 8.1.1 at `239f2c73`. Six real files and two assembled block-order cases matched 87 selected packets and 220,319 payload bytes on both ordinary and ASan/UBSan builds. The six real files also matched 525,312 decoded YUV bytes and 196,976 PCM bytes. The test fed extracted MPEG-4 private data and access units directly to the stock elementary video decoder, then compared its display-order output with stock whole-file decoding. Each of 26 refused fixtures left the failing export's results unchanged and the probe's stdout empty. [Test source](check.py) · [Recorded cases](results.json)
+Add `--sanitize` to either build command for ASan and UBSan. The ordinary probe links only libc on macOS; FFmpeg is an independent test program. The corpus checks selected payloads byte-for-byte, block positions, codec-private bytes, stored PTS, ticks and physical key flags. The raw decoder consumes only the extracted M4V access units and configuration. Display-order YUV and PCM bytes are compared with stock whole-file decoding. A crafted referenced group holds an intra picture. Stock’s demuxer reports it non-key, while its MPEG-4 parser recognizes the picture as key. The packet probe reports the container flag. [Probe checker](check.py) · [Real command checker](command_check.py)
 
-A constructed BlockGroup deliberately wraps an intra-coded picture in a group with references. The stored container flag is non-key. Stock FFprobe agrees with codec parsing disabled and identifies the picture as key when its MPEG-4 parser inspects the payload. The probe reports the container flag.
+On the three-track file, the first-track visitor returned 9 packets. The all-track visitor returned 24 packets with all 161,401 payload bytes matching stock, including the 15 packets from the third track. Pass `--all` to the standalone probe to enumerate them. [All-track results](all-tracks-results.json)
+
+The first no-lacing milestone at `e2cd3813` passed 87 packets and 26 refusals on eight fixtures, including unknown Segment/Cluster boundaries. The later lacing and CLI results are recorded separately. [First milestone](results.json) · [Lacing cases](lacing-results.json) · [Stream-copy cases](copy-results.json)

@@ -62,12 +62,15 @@ def main():
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
-    formats += export("flac_encode", ["flac_encode_frame"]) + export("flac_output", ["flac_output_header"])
+    formats += export("flac_encode", ["flac_encode_frame", "flac_encode_frame_bits"])
+    formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
+        formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy"], PORT / "matroska")
+        host += [PORT / "matroska/command.c", PORT / "matroska/reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])

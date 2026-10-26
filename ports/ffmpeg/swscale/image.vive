@@ -1,0 +1,278 @@
+import storage
+import packed.vive
+import block.vive
+import matrix.vive
+
+# The packed format IDs are shared with image.h. Bit-packed rows round up independently.
+proc sws_row_bytes in format:word width:word out?:word ok = out err =
+  lt 0 width ?
+  le width 0x7fffffff ?
+  le format 1 else byte
+  add out width 7
+  shr out out 3
+  return ok
+byte:
+  eq format 2 else pair
+  set out width
+  return ok
+pair:
+  eq format 3 -> two rgb
+rgb:
+  eq format 4 else wide
+  mul out width 3
+  return ok
+wide:
+  eq format 5 else rgba
+  mul out width 6
+  return ok
+rgba:
+  eq format 6 -> four ya
+ya:
+  eq format 7 -> two ya16
+ya16:
+  eq format 8 ?
+four:
+  shl out width 2
+  return ok
+two:
+  shl out width 1
+  return ok
+end
+
+# Check the last active row by division before multiplying an external stride.
+private proc sws_extent in length:word stride:word row:word height:word out?:word ok = out err =
+  locals room:word last:word rows:word rem:word
+  le row stride ?
+  le row length ?
+  sub room length row
+  sub last height 1
+  divmod rows rem room stride ?
+  le last rows ?
+  mul out last stride
+  add out out row
+  return ok
+end
+
+# Ordered monochrome thresholds. Each row phase XORs the Bayer column rank.
+private table sws_bayer_rows u8
+  34 10 42 0 32 8 40 2
+end
+private table sws_bayer_columns u8
+  0 48 12 60 3 51 15 63
+end
+
+private proc sws_mono_row in src:bytes dst:mutbytes w:word y:word to:word ok = err =
+  locals x:word d:word phase:word col:word rank:word v:word i:word byte:word pixel:word
+  set x 0
+  set d 0
+  and phase y 7
+  call sws_bayer_rows phase ?
+next_byte:
+  lt x w else done
+  set col 0
+  set byte 0
+bit:
+  lt x w else pad
+  shl i x 2
+  bytes.read pixel src i u32be ?
+  call sws_luma14 pixel v ?
+  add v v 32
+  shr v v 6
+  jump choose
+pad:
+  # Stock completes its last byte using neutral samples for unused positions.
+  set v 128
+choose:
+  set rank col
+  call sws_bayer_columns rank ?
+  xor rank rank phase
+  mul rank rank 220
+  add rank rank 32
+  shr rank rank 6
+  add v v rank
+  shl byte byte 1
+  le 234 v else advance
+  add byte byte 1
+advance:
+  drop v
+  add x x 1
+  add col col 1
+  lt col 8 -> bit store
+store:
+  eq to 0 else put
+  xor byte byte 255
+put:
+  bytes.store dst d byte ?
+  add d d 1
+  jump next_byte
+done: return ok
+end
+
+
+private proc sws_expand_mono in src:bytes dst:mutbytes from:word w:word ok = err =
+  locals x:word i:word shift:word v:word
+  set x 0
+pixel:
+  lt x w else done
+  shr i x 3
+  bytes.load v src i ?
+  and shift x 7
+  sub shift 7 shift
+  shr v v shift
+  and v v 1
+  eq from 0 else write
+  xor v v 1
+write:
+  mul v v 0xffffff00
+  add v v 255
+  shl i x 2
+  bytes.write dst i u32be v ?
+  add x x 1
+  jump pixel
+done: return ok
+end
+
+private proc sws_rgb48_rgba in src:bytes dst:mutbytes w:word ok = err =
+  locals x:word i:word r:word g:word b:word wide:word p:word
+  set x 0
+  set wide 1
+pixel:
+  lt x w else done
+  mul i x 6
+  bytes.read g src i u32be ?
+  shr r g 16
+  and g g 65535
+  add i i 4
+  bytes.read b src i u16be ?
+  call sws_wide_rgb r g b wide p ?
+  shl i x 2
+  bytes.write dst i u32be p ?
+  drop p
+  add x x 1
+  jump pixel
+done: return ok
+end
+
+private proc sws_rgba_rgb48 in src:bytes dst:mutbytes w:word ok = err =
+  locals x:word i:word raw:word r:word g:word b:word wide:word p:word
+  set x 0
+  set wide 0
+pixel:
+  lt x w else done
+  shl i x 2
+  bytes.read raw src i u32be ?
+  shr r raw 24
+  shr g raw 16
+  and g g 255
+  shr b raw 8
+  and b b 255
+  call sws_wide_rgb r g b wide p ?
+  mul i x 6
+  shr raw p 16
+  bytes.write dst i u32be raw ?
+  add i i 4
+  and raw p 65535
+  bytes.write dst i u16be raw ?
+  drop p
+  add x x 1
+  jump pixel
+done: return ok
+end
+
+# Fixed-width conversions use the checked byte-map loop. One map handles all
+# contiguous pixels, or a single active row when external strides include padding.
+private proc sws_row in src:bytes dst:mutbytes from:word to:word w:word y:word ok = err =
+  locals n:word
+  eq from 6 -> encode decode
+decode:
+  le from 1 else gray
+  call sws_expand_mono src dst from w ?
+  return ok
+gray:
+  eq from 2 else gray16
+  call sws_gray_rgba src dst n ?
+  return ok
+gray16:
+  eq from 3 else rgb
+  call sws_gray16_rgba src dst n ?
+  return ok
+rgb:
+  eq from 4 else rgb48
+  call block_rgb_rgba src dst w ?
+  return ok
+rgb48:
+  eq from 5 else ya
+  call sws_rgb48_rgba src dst w ?
+  return ok
+ya:
+  eq from 7 else ya16
+  call sws_ya_rgba src dst n ?
+  return ok
+ya16:
+  call sws_ya16_rgba src dst n ?
+  return ok
+encode:
+  le to 1 else to_gray
+  call sws_mono_row src dst w y to ?
+  return ok
+to_gray:
+  eq to 2 else to_gray16
+  call sws_rgba_gray src dst n ?
+  return ok
+to_gray16:
+  eq to 3 else to_rgb
+  call sws_rgba_gray16 src dst n ?
+  return ok
+to_rgb:
+  eq to 4 else to_rgb48
+  call block_rgba_rgb src dst w ?
+  return ok
+to_rgb48:
+  eq to 5 else copy
+  call sws_rgba_rgb48 src dst w ?
+  return ok
+copy:
+  eq to 6 else to_ya
+  call sws_rgba_copy src dst n ?
+  return ok
+to_ya:
+  eq to 7 else to_ya16
+  call sws_rgba_ya src dst n ?
+  return ok
+to_ya16:
+  call sws_rgba_ya16 src dst n ?
+  return ok
+end
+
+proc sws_image in src:bytes dst:mutbytes from:word to:word width:word height:word src_stride:word dst_stride:word written?:word ok = written err =
+  locals size:word sr:word dr:word read:word end:word y:word sb:word db:word count:word
+  lt 0 height ?
+  le height 0x7fffffff ?
+  eq from 6 -> inputs output
+output: eq to 6 ?
+inputs:
+  call sws_row_bytes from width sr ?
+  call sws_row_bytes to width dr ?
+  bytes.len size src
+  call sws_extent size src_stride sr height read ?
+  bytes.len size dst
+  call sws_extent size dst_stride dr height end ?
+  set y 0
+  le from 1 -> row flat
+flat: le to 1 -> row check_stride
+check_stride:
+  eq sr src_stride else row
+  eq dr dst_stride else row
+  mul count width height
+  call sws_row src[0,read] dst[0,end] from to count y ?
+  jump done
+row:
+  lt y height else done
+  mul sb y src_stride
+  mul db y dst_stride
+  call sws_row src[sb,sr] dst[db,dr] from to width y ?
+  add y y 1
+  jump row
+done: set written end
+  return ok
+end

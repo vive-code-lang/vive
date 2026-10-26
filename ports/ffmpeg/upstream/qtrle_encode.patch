@@ -1,0 +1,106 @@
+--- a/libavcodec/qtrleenc.c
++++ b/libavcodec/qtrleenc.c
+@@ -23,4 +23,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/imgutils.h"
+ #include "libavutil/mem.h"
+@@ -29,4 +30,7 @@
+ #include "codec_internal.h"
+ #include "encode.h"
++#if CONFIG_LIBVIVE_QTRLE
++#include "qtrle_encode_adapter.h"
++#endif
+ 
+ /** Maximum RLE code for bulk copy */
+@@ -43,4 +47,8 @@
+     unsigned int max_buf_size;
+     int logical_width;
++#if CONFIG_LIBVIVE_QTRLE
++    uint8_t *work;
++    size_t work_size;
++#else
+     /**
+      * This array will contain at ith position the value of the best RLE code
+@@ -62,4 +70,5 @@
+     uint8_t* skip_table;
+ 
++#endif
+     /** Encoded frame is a key frame */
+     int key_frame;
+@@ -71,7 +80,11 @@
+ 
+     av_frame_free(&s->previous_frame);
++#if CONFIG_LIBVIVE_QTRLE
++    av_free(s->work);
++#else
+     av_free(s->rlecode_table);
+     av_free(s->length_table);
+     av_free(s->skip_table);
++#endif
+     return 0;
+ }
+@@ -111,4 +124,15 @@
+     avctx->bits_per_coded_sample = avctx->pix_fmt == AV_PIX_FMT_GRAY8 ? 40 : s->pixel_size*8;
+ 
++#if CONFIG_LIBVIVE_QTRLE
++    uint64_t workspace, bound;
++    if (!vive_qtrle_encode_sizes(avctx->width, avctx->height, avctx->bits_per_coded_sample,
++                                 &workspace, &bound))
++        return AVERROR(EINVAL);
++    s->work_size = workspace;
++    s->max_buf_size = bound;
++    s->work = av_malloc(s->work_size);
++    if (!s->work)
++        return AVERROR(ENOMEM);
++#else
+     s->rlecode_table = av_mallocz(s->logical_width);
+     s->skip_table    = av_mallocz(s->logical_width);
+@@ -118,4 +142,5 @@
+         return AVERROR(ENOMEM);
+     }
++#endif
+     s->previous_frame = av_frame_alloc();
+     if (!s->previous_frame) {
+@@ -124,12 +149,15 @@
+     }
+ 
++#if !CONFIG_LIBVIVE_QTRLE
+     s->max_buf_size = s->logical_width*s->avctx->height*s->pixel_size*2 /* image base material */
+                       + 15                                            /* header + footer */
+                       + s->avctx->height*2                            /* skip code+rle end */
+                       + s->logical_width/MAX_RLE_BULK + 1             /* rle codes */;
++#endif
+ 
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_QTRLE
+ /**
+  * Compute the best RLE sequence for a line
+@@ -366,4 +394,6 @@
+ }
+ 
++#endif
++
+ static int qtrle_encode_frame(AVCodecContext *avctx, AVPacket *pkt,
+                               const AVFrame *pict, int *got_packet)
+@@ -375,4 +405,11 @@
+         return ret;
+ 
++#if CONFIG_LIBVIVE_QTRLE
++    uint64_t key;
++    ret = vive_qtre_packet(avctx, pkt, pict, s->previous_frame, s->work, s->work_size, &key);
++    if (ret < 0)
++        return ret;
++    s->key_frame = key;
++#else
+     if (avctx->gop_size == 0 || !s->previous_frame->data[0] ||
+         (s->avctx->frame_num % avctx->gop_size) == 0) {
+@@ -385,4 +422,5 @@
+ 
+     pkt->size = encode_frame(s, pict, pkt->data);
++#endif
+ 
+     /* save the current frame */

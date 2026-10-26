@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.6",
-  "contract_revision": 5,
+  "edition": "0.1-draft.7",
+  "contract_revision": 6,
   "passed": true,
-  "git_base": "fc5d5d5307b5efda65744ae73528238c06740a34",
-  "reviewed_core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "git_base": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+  "reviewed_core_revision": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -40,7 +40,10 @@
     "core/bench/byte-windows/native.vive",
     "core/bench/ordered/resident_key.vive",
     "core/bench/optimizer/call-bounds/weave.vive",
-    "core/bench/byte-map/reverse.vive"
+    "core/bench/byte-map/reverse.vive",
+    "core/bench/vector-compact/trace.vive",
+    "core/spec/examples/retired-compact-finish.vive",
+    "core/spec/examples/compaction-finish.vive"
   ],
   "fixtures": [
     {
@@ -252,6 +255,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "compaction-custody",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "retired-compact-finish",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "compaction-finish",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -281,7 +302,9 @@
   ],
   "native_storage_examples": [
     "owned-records",
-    "owned-collections"
+    "owned-collections",
+    "storage-table-arithmetic",
+    "compaction-finish"
   ],
   "native_rust_host_inputs": [
     "0",
@@ -306,6 +329,7 @@
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
+  "compaction": "6160 compaction custody histories, 40 ordinary interpreter cases, 8 interpreter faults and 8 static refusals passed",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",

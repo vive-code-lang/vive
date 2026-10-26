@@ -1,0 +1,427 @@
+import storage
+
+# A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
+# entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
+private proc qtre_layout in width:word height:word depth:word groups?:word unit?:word work?:word bound?:word ok = groups unit work bound err =
+  locals spare:word row:word marks:word g:word u:word scratch:word limit:word
+  lt 0 width ?
+  le width 0x7fffffff ?
+  lt 0 height ?
+  le height 0x7fffffff ?
+  set g width
+  eq depth 40 -> gray other
+gray:
+  divmod g spare width 4 ?
+  eq spare 0 ?
+  set u 4
+  jump sizes
+other:
+  eq depth 16 -> rgb16 wide
+rgb16:
+  set u 2
+  jump sizes
+wide:
+  eq depth 24 -> rgb24 argb
+rgb24:
+  set u 3
+  jump sizes
+argb:
+  eq depth 32 ?
+  set u 4
+sizes:
+  add scratch g 1
+  mul scratch scratch 8
+  mul row g u
+  le row 0x7fffffff ?
+  mul limit row height
+  le limit 0x7fffffff ?
+  mul limit limit 2
+  divmod marks spare g 127 ?
+  add limit limit marks
+  mul marks height 2
+  add limit limit marks
+  add limit limit 16
+  le limit 0x7fffffff ?
+  set groups g
+  set unit u
+  set work scratch
+  set bound limit
+  return ok
+end
+
+proc qtrle_encode_sizes in width:word height:word depth:word work?:word bound?:word ok = work bound err =
+  locals groups:word unit:word
+  call qtre_layout width height depth groups unit work bound ?
+  return ok
+end
+
+private proc qtre_plane in src:bytes height:word row:word pitch:word flipped:word ok = err =
+  locals extent:word n:word
+  le flipped 1 ?
+  le row pitch ?
+  le pitch 0x80000000 ?
+  sub extent height 1
+  mul extent extent pitch
+  add extent extent row
+  bytes.len n src
+  le extent n ?
+  return ok
+end
+
+private proc qtre_offset in y:word height:word pitch:word flipped:word at?:word ok = at err =
+  set at y
+  eq flipped 0 -> offset reverse
+reverse:
+  sub at height y
+  sub at at 1
+offset:
+  mul at at pitch
+  return ok
+end
+
+private proc qtre_equal in src:bytes prev:bytes a:word b:word count:word equal?:word ok = equal err =
+  locals x:word y:word left:word cur:word old:word
+  set left count
+  set cur a
+  set old b
+wide:
+  lt left 8 -> tail next
+next:
+  bytes.read x src cur u64le ?
+  bytes.read y prev old u64le ?
+  eq x y -> advance different
+advance:
+  add cur cur 8
+  add old old 8
+  sub left left 8
+  jump wide
+tail:
+  eq left 0 -> same byte
+byte:
+  bytes.load x src cur ?
+  bytes.load y prev old ?
+  eq x y -> step different
+step:
+  add cur cur 1
+  add old old 1
+  sub left left 1
+  jump tail
+same:
+  set equal 1
+  return ok
+different:
+  set equal 0
+  return ok
+end
+
+private proc qtre_matching_row in src:bytes prev:bytes row:word y:word height:word pitch:word flipped:word oldPitch:word oldFlip:word equal?:word ok = equal err =
+  locals a:word b:word
+  call qtre_offset y height pitch flipped a ?
+  call qtre_offset y height oldPitch oldFlip b ?
+  call qtre_equal src prev a b row equal ?
+  return ok
+end
+
+private proc qtre_pixel in src:bytes at:word unit:word value?:word ok = value err =
+  eq unit 2 -> two wider
+two:
+  bytes.read value src at u16be ?
+  return ok
+wider:
+  eq unit 3 -> three four
+three:
+  bytes.read value src at u24be ?
+  return ok
+four:
+  bytes.read value src at u32be ?
+  return ok
+end
+
+# Work right to left, just as the wire format charges for commands. A leading
+# skip uses one byte. Interior skips use two. On a cost tie a skip beats a
+# repeat, and a newly found literal suffix beats an equally cheap older one.
+private proc qtre_plan in src:bytes prev:bytes work:mutbytes base:word previous:word width:word unit:word key:word ok = err =
+  locals i:word j:word at:word here:word neighbor:word other:word skip:word repeat:word best:word bestAt:word next:word nextAt:word bulk:word cost:word skipcost:word code:word step:word
+  set i width
+  mul at i 8
+  bytes.write work at u32le 0 ?
+  set best 0x3fffffff
+  set next best
+  set bestAt width
+  set nextAt width
+  add bulk unit 1
+  set skip 0
+  set repeat 0
+  set neighbor 0
+reverse:
+  sub i i 1
+  add j i 127
+  lt j bestAt -> expire leading
+expire:
+  set best next
+  set bestAt nextAt
+  set next 0x3fffffff
+  set nextAt width
+leading:
+  eq i 0 -> first price_bulk
+first:
+  add bulk bulk 1
+  add best best 1
+  add next next 1
+price_bulk:
+  add j i 1
+  mul at j 8
+  bytes.read cost work at u32le ?
+  add cost cost bulk
+  le cost next -> contender current
+contender:
+  le cost best -> cheapest runner_up
+cheapest:
+  set next 0x3fffffff
+  set best cost
+  set bestAt j
+  jump current
+runner_up:
+  set next cost
+  set nextAt j
+current:
+  mul at i unit
+  add j base at
+  call qtre_pixel src j unit here ?
+  eq key 1 -> no_skip compare_old
+compare_old:
+  add j previous at
+  call qtre_pixel prev j unit other ?
+  select.eq j here other 1 0
+  drop other
+  eq j 1 -> does_skip no_skip
+does_skip:
+  add skip skip 1
+  select.le skip skip 254 skip 254
+  add at i skip
+  mul at at 8
+  bytes.read skipcost work at u32le ?
+  add skipcost skipcost 2
+  eq i 0 -> first_skip repeated
+first_skip:
+  sub skipcost skipcost 1
+  jump repeated
+no_skip:
+  set skip 0
+  set skipcost 0
+repeated:
+  eq repeat 0 -> one same
+same:
+  eq here neighbor -> more one
+more:
+  add repeat repeat 1
+  select.le repeat repeat 128 repeat 128
+  jump compare
+one:
+  set repeat 1
+  jump skip_or_bulk
+compare:
+  add at i repeat
+  mul at at 8
+  bytes.read cost work at u32le ?
+  add cost cost unit
+  add cost cost 1
+  eq i 0 -> first_repeat decide
+first_repeat:
+  add cost cost 1
+decide:
+  eq skip 0 -> use_repeat compare_cost
+compare_cost:
+  lt cost skipcost -> use_repeat use_skip
+use_repeat:
+  sub code 256 repeat
+  set step repeat
+  jump save
+skip_or_bulk:
+  eq skip 0 -> use_bulk use_skip
+use_skip:
+  set cost skipcost
+  set code 0
+  set step skip
+  jump save
+use_bulk:
+  set cost best
+  sub step bestAt i
+  set code step
+save:
+  mul at i 8
+  bytes.write work at u32le cost ?
+  add at at 4
+  shl code code 8
+  add code code step
+  bytes.write work at u16be code ?
+  set neighbor here
+  drop here
+  add best best unit
+  add next next unit
+  eq i 0 -> done reverse
+done:
+  return ok
+end
+
+private proc qtre_emit in src:bytes work:bytes dst:mutbytes base:word width:word unit:word depth:word pos:word out?:word ok = out err =
+  locals i:word choice:word code:word step:word at:word copies:word value:word
+  set i 0
+  bytes.read choice work 4 u16be ?
+  lt choice 256 -> start_skip start_write
+start_skip:
+  set i choice
+  add choice choice 1
+  bytes.store dst pos choice ?
+  jump start
+start_write:
+  bytes.store dst pos 1 ?
+start:
+  add pos pos 1
+command:
+  eq i width -> endline load
+load:
+  mul at i 8
+  add at at 4
+  bytes.read choice work at u16be ?
+  shr code choice 8
+  and step choice 255
+  bytes.store dst pos code ?
+  add pos pos 1
+  eq code 0 -> skip payload
+skip:
+  add value step 1
+  bytes.store dst pos value ?
+  drop value
+  add pos pos 1
+  jump advance
+payload:
+  select.lt copies code 128 step 1
+  mul at i unit
+  add at at base
+pixel:
+  call qtre_pixel src at unit value ?
+  eq depth 40 -> invert format
+invert:
+  xor value value 0xffffffff
+format:
+  eq unit 2 -> two wider
+two:
+  bytes.write dst pos u16be value ?
+  jump next
+wider:
+  eq unit 3 -> three four
+three:
+  bytes.write dst pos u24be value ?
+  jump next
+four:
+  bytes.write dst pos u32be value ?
+next:
+  drop value
+  add pos pos unit
+  add at at unit
+  sub copies copies 1
+  eq copies 0 -> advance pixel
+advance:
+  add i i step
+  jump command
+endline:
+  bytes.store dst pos 255 ?
+  add out pos 1
+  return ok
+end
+
+# Plan the changed row range and emit a complete packet before the adapter
+# publishes it or replaces the previous AVFrame reference.
+proc qtrle_encode in src:bytes prev:bytes work:mutbytes dst:mutbytes width:word height:word pitch:word flipped:word oldPitch:word oldFlip:word depth:word ordinal:word gop:word size?:word key?:word ok = size key err =
+  locals groups:word unit:word scratch:word bound:word n:word row:word first:word end:word y:word a:word b:word same:word field:word pos:word intra:word newPos:word
+  call qtre_layout width height depth groups unit scratch bound ?
+  bytes.len n work
+  le scratch n ?
+  bytes.len n dst
+  le bound n ?
+  mul row groups unit
+  call qtre_plane src height row pitch flipped ?
+  set first 0
+  set end height
+  bytes.len n prev
+  eq n 0 -> keyframe schedule
+schedule:
+  eq gop 0 -> keyframe gop_at
+gop_at:
+  divmod y field ordinal gop ?
+  eq field 0 -> keyframe delta
+keyframe:
+  set intra 1
+  jump header
+delta:
+  set intra 0
+  call qtre_plane prev height row oldPitch oldFlip ?
+prefix:
+  eq first height -> header compare_first
+compare_first:
+  call qtre_matching_row src prev row first height pitch flipped oldPitch oldFlip same ?
+  set field same
+  drop same
+  eq field 0 -> suffix next_first
+next_first:
+  add first first 1
+  jump prefix
+suffix:
+  sub y end 1
+  call qtre_matching_row src prev row y height pitch flipped oldPitch oldFlip same ?
+  set field same
+  drop same
+  eq field 0 -> header trim
+trim:
+  set end y
+  jump suffix
+header:
+  set pos 6
+  eq first height -> whole full
+full:
+  eq first 0 -> last partial
+last:
+  eq end height -> whole partial
+whole:
+  bytes.write dst 4 u16be 0 ?
+  jump rows
+partial:
+  bytes.write dst 4 u16be 8 ?
+  and field first 65535
+  bytes.write dst 6 u16be field ?
+  bytes.write dst 8 u16be 0 ?
+  sub field end first
+  and field field 65535
+  bytes.write dst 10 u16be field ?
+  bytes.write dst 12 u16be 0 ?
+  set pos 14
+rows:
+  set y first
+line:
+  eq y end -> finish encode_line
+encode_line:
+  call qtre_offset y height pitch flipped a ?
+  eq intra 1 -> key_row previous
+key_row:
+  set b 0
+  jump plan
+previous:
+  call qtre_offset y height oldPitch oldFlip b ?
+plan:
+  call qtre_plan src prev work a b groups unit intra ?
+  call qtre_emit src work dst a groups unit depth pos newPos ?
+  set pos newPos
+  drop newPos
+  drop a
+  drop b
+  add y y 1
+  jump line
+finish:
+  bytes.store dst pos 0 ?
+  add n pos 1
+  bytes.write dst 0 u32be n ?
+  set size n
+  set key intra
+  return ok
+end

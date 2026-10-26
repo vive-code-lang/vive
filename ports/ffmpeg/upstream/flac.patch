@@ -3,7 +3,7 @@
 @@ -226,4 +226,5 @@
    --enable-libcdio         enable audio CD grabbing with libcdio [no]
    --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
-+  --enable-libvive-flac    decode verified PCM16 mono/stereo FLAC frames with Vive [no]
++  --enable-libvive-flac    decode FLAC frames with bounded STREAMINFO using Vive [no]
    --enable-libdav1d        enable AV1 decoding via libdav1d [no]
    --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
 @@ -2017,4 +2018,5 @@
@@ -65,18 +65,17 @@
 +static int decode_frame(FLACContext *s, AVFrame *frame, const AVPacket *packet)
  {
      int i, ret;
-@@ -677,4 +692,10 @@
+@@ -677,4 +692,9 @@
  
  //    dump_headers(s->avctx, &s->stream_info);
 +
 +#if CONFIG_LIBVIVE_FLAC
-+    if (s->vive_max_block && !s->buggy_lpc && s->stream_info.bps == 16 &&
-+        s->stream_info.channels <= 2)
++    if (s->vive_max_block && !s->buggy_lpc)
 +        return vive_flac_decode(s, frame, packet);
 +#endif
  
      /* subframes */
-@@ -751,6 +772,10 @@
+@@ -751,6 +771,10 @@
      if ((ret = init_get_bits8(&s->gb, buf, buf_size)) < 0)
          return ret;
 -    if ((ret = decode_frame(s)) < 0) {

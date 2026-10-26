@@ -1,0 +1,47 @@
+import storage
+
+# FFmpeg uses native U8, S16, S32 and S64 frame lanes. The wire sign bit
+# toggles only when the packet and frame use different signedness.
+private proc bits in sample:word bias:word ok = err =
+  xor sample sample bias
+  return ok
+end
+
+# A 24-bit sample occupies the high three bytes of its native S32 frame lane.
+private proc unpack24 in sample:word bias:word ok = err =
+  xor sample sample bias
+  shl sample sample 8
+  return ok
+end
+
+private proc pack24 in sample:word bias:word ok = err =
+  shr sample sample 8
+  xor sample sample bias
+  return ok
+end
+
+map pcm_u8 u8 u8 bits with word
+
+# The two letters give input and output byte order. Float32/64 use the
+# same word maps with zero bias, preserving NaNs and signed zero exactly.
+map pcm_16_ll u16le u16le bits with word
+map pcm_16_lb u16le u16be bits with word
+map pcm_16_bl u16be u16le bits with word
+map pcm_16_bb u16be u16be bits with word
+map pcm_32_ll u32le u32le bits with word
+map pcm_32_lb u32le u32be bits with word
+map pcm_32_bl u32be u32le bits with word
+map pcm_32_bb u32be u32be bits with word
+map pcm_64_ll u64le u64le bits with word
+map pcm_64_lb u64le u64be bits with word
+map pcm_64_bl u64be u64le bits with word
+map pcm_64_bb u64be u64be bits with word
+
+map pcm_unpack24_ll u24le u32le unpack24 with word
+map pcm_unpack24_lb u24le u32be unpack24 with word
+map pcm_unpack24_bl u24be u32le unpack24 with word
+map pcm_unpack24_bb u24be u32be unpack24 with word
+map pcm_pack24_ll u32le u24le pack24 with word
+map pcm_pack24_lb u32le u24be pack24 with word
+map pcm_pack24_bl u32be u24le pack24 with word
+map pcm_pack24_bb u32be u24be pack24 with word
