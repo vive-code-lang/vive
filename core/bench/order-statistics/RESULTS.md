@@ -1,5 +1,63 @@
 # Sorting and median selection
 
+At `79f61bb`, the forward partition reduced sorting time on 65,536 mixed words by 64% against the previous Vive release. It took 1.71× Rust's time and 0.48× C++'s time. Selecting the median on the same input took 1.29× Rust's time and 41% less time than the previous Vive binary. Mixed owning-key sort and selection took 1.34× and 1.11× Rust's time. Selection on 65,536 owning keys with 32 distinct ranks regressed 5.6% against the previous Vive release. [Checked implementation](../../std/order_statistics.vive) · [Raw timings](results/forward/timings.tsv)
+
+Every cell uses 24 paired blocks with the previous `906ab2c` binary, Rust and C++. All 24 arm orders appear once per cell. Samples cover four complete lifecycles, and all 768 blocks matched the expected result. The 96 fresh allocation audits recorded the expected backing store and every two-word owning payload. [Environment](results/forward/environment.json) · [Allocation audits](results/forward/allocations.tsv)
+
+### Word sort
+
+| Entries | Input | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---:|---|---|---|---|
+| 4,096 | Mixed | 0.388 [0.378–0.393] | 1.738 [1.693–1.792] | 0.511 [0.498–0.529] |
+| 4,096 | 32 ranks | 0.634 [0.617–0.656] | 2.036 [1.937–2.124] | 0.648 [0.608–0.659] |
+| 4,096 | Ascending | 1.010 [0.997–1.017] | 0.931 [0.919–0.949] | 0.351 [0.349–0.360] |
+| 4,096 | Descending | 1.005 [0.995–1.012] | 1.021 [0.990–1.047] | 0.481 [0.471–0.487] |
+| 65,536 | Mixed | 0.357 [0.345–0.372] | 1.708 [1.663–1.775] | 0.484 [0.470–0.515] |
+| 65,536 | 32 ranks | 0.694 [0.678–0.707] | 2.204 [2.152–2.253] | 0.589 [0.581–0.597] |
+| 65,536 | Ascending | 0.993 [0.947–1.025] | 0.994 [0.959–1.016] | 0.284 [0.280–0.288] |
+| 65,536 | Descending | 0.992 [0.975–1.010] | 1.059 [1.050–1.075] | 0.400 [0.385–0.406] |
+
+### Word median
+
+| Entries | Input | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---:|---|---|---|---|
+| 4,096 | Mixed | 0.454 [0.432–0.486] | 1.172 [1.117–1.244] | 0.835 [0.792–0.895] |
+| 4,096 | 32 ranks | 0.743 [0.707–0.768] | 0.883 [0.838–0.901] | 0.645 [0.622–0.672] |
+| 4,096 | Ascending | 0.941 [0.926–0.968] | 0.630 [0.602–0.651] | 0.843 [0.830–0.866] |
+| 4,096 | Descending | 0.717 [0.700–0.735] | 0.718 [0.697–0.751] | 0.941 [0.921–0.961] |
+| 65,536 | Mixed | 0.591 [0.566–0.606] | 1.290 [1.274–1.370] | 0.620 [0.600–0.636] |
+| 65,536 | 32 ranks | 0.922 [0.909–0.960] | 1.591 [1.553–1.627] | 0.793 [0.772–0.813] |
+| 65,536 | Ascending | 0.952 [0.925–0.961] | 0.753 [0.725–0.776] | 0.814 [0.785–0.834] |
+| 65,536 | Descending | 0.751 [0.731–0.780] | 0.815 [0.798–0.860] | 0.862 [0.829–0.907] |
+
+### Owning-key sort
+
+| Entries | Input | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---:|---|---|---|---|
+| 4,096 | Mixed | 0.646 [0.631–0.663] | 1.383 [1.353–1.429] | 0.806 [0.770–0.819] |
+| 4,096 | 32 ranks | 0.938 [0.914–0.960] | 1.090 [1.070–1.107] | 0.616 [0.599–0.621] |
+| 4,096 | Ascending | 0.999 [0.976–1.015] | 1.007 [0.997–1.021] | 0.657 [0.642–0.672] |
+| 4,096 | Descending | 0.989 [0.967–0.997] | 0.996 [0.963–1.018] | 0.685 [0.668–0.705] |
+| 65,536 | Mixed | 0.628 [0.607–0.658] | 1.340 [1.273–1.373] | 0.786 [0.759–0.826] |
+| 65,536 | 32 ranks | 0.913 [0.881–0.926] | 1.010 [0.962–1.040] | 0.605 [0.591–0.627] |
+| 65,536 | Ascending | 1.005 [0.963–1.070] | 1.008 [0.982–1.074] | 0.604 [0.587–0.640] |
+| 65,536 | Descending | 0.999 [0.950–1.062] | 1.023 [0.982–1.068] | 0.686 [0.674–0.704] |
+
+### Owning-key median
+
+| Entries | Input | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---:|---|---|---|---|
+| 4,096 | Mixed | 0.816 [0.805–0.827] | 1.068 [1.038–1.086] | 0.890 [0.878–0.910] |
+| 4,096 | 32 ranks | 0.944 [0.910–0.971] | 1.041 [1.012–1.054] | 0.813 [0.798–0.831] |
+| 4,096 | Ascending | 0.972 [0.959–1.003] | 0.929 [0.896–0.942] | 0.883 [0.846–0.907] |
+| 4,096 | Descending | 1.010 [0.994–1.027] | 0.949 [0.939–0.953] | 0.995 [0.980–1.010] |
+| 65,536 | Mixed | 0.946 [0.904–0.980] | 1.113 [1.079–1.132] | 0.935 [0.884–0.961] |
+| 65,536 | 32 ranks | 1.056 [1.020–1.075] | 1.231 [1.200–1.254] | 0.925 [0.913–0.948] |
+| 65,536 | Ascending | 1.007 [0.971–1.050] | 0.945 [0.916–1.011] | 0.909 [0.873–0.940] |
+| 65,536 | Descending | 0.993 [0.958–1.021] | 0.888 [0.871–0.908] | 0.915 [0.892–0.934] |
+
+## Monotone runs and selection budget
+
 At `906ab2c`, scanning for a monotone input reduced sorting time on 65,536 ascending or descending words by 94–96% against the previous binary. Vive took 0.99× Rust's time on ascending words and 1.07× on descending words. Sorting mixed words still took 4.60× Rust's time. Raising the sampled-selection budget reduced the time for a mixed-word median by 69% and for a 32-rank word median by 72% at the same size. They took 2.25× and 1.76× Rust's time, respectively. On mixed owning keys the median took 1.17× Rust's time. [Workloads and controls](README.md) · [Raw timings](results/adaptive/timings.tsv)
 
 Each of the 24 paired blocks includes both Vive executables with Rust and C++. All 24 method orders occur once per cell. Each sample runs four whole lifecycles. Brackets give the inclusive interquartile range of the within-block ratios. The 96 fresh allocation audits matched the expected result and counted the same owning payloads. [Environment](results/adaptive/environment.json) · [Allocation audits](results/adaptive/allocations.tsv)
