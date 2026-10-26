@@ -1,0 +1,33 @@
+# Observe the short-ID mapping (0), the public reference (1), then its deleted marker (2).
+proc create_admission in stage:word found:bool action flag ok action:word err action:word
+  bool-word flag found
+  eq stage 0 -> short_id check_public
+check_public:
+  eq stage 1 -> public_id check_marker
+check_marker:
+  eq stage 2 -> marker invalid
+short_id:
+  eq flag 0 -> read_public duplicate
+public_id:
+  eq flag 0 -> register read_marker
+marker:
+  eq flag 0 -> duplicate deleted
+read_public:
+  set action 0
+  return ok
+read_marker:
+  set action 1
+  return ok
+register:
+  set action 2
+  return ok
+duplicate:
+  set action 3
+  return ok
+deleted:
+  set action 4
+  return ok
+invalid:
+  set action 0
+  return err
+end

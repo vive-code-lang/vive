@@ -1,0 +1,47 @@
+--- a/crates/db/src/write/autocommit/helpers.rs
++++ b/crates/db/src/write/autocommit/helpers.rs
+@@ -5,6 +5,9 @@
+ use crate::block::builder::BlockResult;
+ use crate::collection::Collection;
+ use datastore::NamespaceView;
++
++#[path = "vive_create_admission.rs"]
++mod create_admission;
+ 
+ #[allow(clippy::too_many_arguments)]
+ pub(crate) async fn write_branchable_collection_block<S: storage::corekv::Store + 'static>(
+@@ -140,33 +143,7 @@
+ ) -> query::error::Result<DocID> {
+     let doc_id_str = &block_result.doc_id;
+ 
+-    if let Some(existing_id) = crate::docid::map::get_doc_id(systemstore, doc_short_id)
+-        .await
+-        .map_err(|e| query::error::QueryError::execution(e.to_string()))?
+-    {
+-        return Err(query::error::QueryError::execution(format!(
+-            "Document with ID {existing_id} already exists"
+-        )));
+-    }
+-
+-    let existing = crate::docid::map::get_doc_ref(systemstore, doc_id_str)
+-        .await
+-        .map_err(|e| query::error::QueryError::execution(e.to_string()))?;
+-    if let Some(doc_ref) = existing {
+-        let is_deleted = collection
+-            .is_deleted(datastore, doc_ref.doc_short_id)
+-            .await
+-            .map_err(|e| query::error::QueryError::execution(e.to_string()))?;
+-        if is_deleted {
+-            return Err(query::error::QueryError::execution(format!(
+-                "a document with the given ID has been deleted. DocID: {doc_id_str}"
+-            )));
+-        }
+-        return Err(query::error::QueryError::execution(format!(
+-            "Document with ID {} already exists",
+-            doc_id_str
+-        )));
+-    }
++    create_admission::check(systemstore, datastore, collection, doc_short_id, doc_id_str).await?;
+ 
+     crate::docid::map::set_doc_id_mapping(
+         systemstore,
