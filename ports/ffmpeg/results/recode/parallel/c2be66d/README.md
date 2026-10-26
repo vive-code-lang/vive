@@ -8,7 +8,7 @@ The two-worker command cut paired wall time by **31.7%** at 320×192 and **33.5%
 |---|---:|---:|---:|---:|---|---|
 | 48×32 | 9 | 13.279 | 13.215 | 13.373 | 1.015 [0.946, 1.052] | 1.001 [0.973, 1.017] |
 | 320×192 | 96 | 53.726 | 80.965 | 54.877 | 0.683 [0.668, 0.694] | 1.027 [0.999, 1.054] |
-| 640×360 | 72 | 126.835 | 195.562 | 131.305 | 0.665 [0.654, 0.676] | 1.030 [1.002, 1.044] |
+| 640×360 | 72 | 126.835 | 195.562 | 131.305 | 0.665 [0.654, 0.676] | 1.030 [1.002, 1.045] |
 
 ![Median whole-command wall-time ratios with 95% paired confidence intervals. At 320×192 and 640×360, the two-worker runs use about two-thirds of serial Vive wall time and finish close to stock. The short-run intervals include one for both baselines.](wall-ratios.png)
 
