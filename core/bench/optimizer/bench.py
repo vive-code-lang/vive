@@ -169,6 +169,8 @@ def main():
     parser.add_argument("--cpu", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True, help="builds, disassembly and results directory")
     parser.add_argument("--records", type=Path, help="also save portable metadata and raw TSV")
+    parser.add_argument("--stem", default="ordinary-linux", help="record filename stem")
+    parser.add_argument("--workload", choices=["walk", "prefix"], help="measure just the selected program")
     parser.add_argument("--cycles", type=int, default=2, help="blocks of balanced method orders")
     args = parser.parse_args()
     out = args.out.resolve()
@@ -178,6 +180,8 @@ def main():
         versions["candidate"] = (args.candidate, args.candidate_runtime)
     versions.update(cpp=(None, args.baseline_runtime), rust=(None, args.baseline_runtime))
     sizes = {name: build(name, compiler, runtime, out) for name, (compiler, runtime) in versions.items()}
+    cases = {name: values for name, values in CASES.items()
+             if args.workload is None or name.startswith(args.workload + "-")}
 
     os.sched_setaffinity(0, {args.cpu})
     for name in versions:
@@ -186,7 +190,7 @@ def main():
         for length, count in [(0, 0), (1, 0), (9, 3), (3, 3), (4, MASK)]:
             sample(out, name, "prefix", length, count, MASK, 1)
         sample(out, name, "prefix", 3, 2, 0, 1, deny=1)
-        for case, (length, count, calls) in CASES.items():
+        for case, (length, count, calls) in cases.items():
             sample(out, name, case.split("-")[0], length, count, 17, max(1, calls // 4))
 
     names = list(versions)
@@ -197,8 +201,8 @@ def main():
         rng.shuffle(orders)
         for j, order in enumerate(orders):
             trial = cycle * len(orders) + j
-            for case in rng.sample(list(CASES), len(CASES)):
-                length, count, calls = CASES[case]
+            for case in rng.sample(list(cases), len(cases)):
+                length, count, calls = cases[case]
                 seed = rng.getrandbits(64)
                 kind = case.split("-")[0]
                 expected(kind, length, count, seed, 0)
@@ -207,7 +211,7 @@ def main():
                     timings.append(dict(case=case, trial=trial, position=position, method=name, seed=seed,
                                         calls=calls, elapsed_ns=ns))
 
-    summary = summarize(CASES, names, timings, "candidate" if args.candidate else "baseline")
+    summary = summarize(cases, names, timings, "candidate" if args.candidate else "baseline")
     report = dict(**host(args.cpu),
                   compilers={k: getattr(args, k + "_revision") for k, (c, _) in versions.items() if c},
                   text_bytes=sizes, text_scope="Retained application .text including ABI adapter; excludes driver/runtime.",
@@ -216,8 +220,8 @@ def main():
                   prefix_controls="C++ and Rust transform min(declared, available) mutable slots, then "
                                   "fail on truncation or traverse that slice backwards. A truncated input "
                                   "has the same privately mutated prefix as the checked Vive error path.",
-                  scope=__doc__, cases=CASES, summary=summary, timings=timings)
-    record(out, args.records, "ordinary-linux", report)
+                  scope=__doc__, cases=cases, summary=summary, timings=timings)
+    record(out, args.records, args.stem, report)
 
 
 if __name__ == "__main__":
