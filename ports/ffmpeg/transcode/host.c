@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "host.h"
+#ifdef VIVE_WITH_QOI_PIPE
+#include "../upstream/qoi_frame.h"
+#endif
 
 #include <errno.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +32,7 @@ extern bool vive_hflip_row(const uint8_t *src, size_t src_len, uint8_t *dst, siz
 
 struct Command {
     const char *input, *output;
-    bool overwrite, hflip, reported;
+    bool overwrite, hflip, qoi, reported;
 #ifdef VIVE_TRANSCODE_TESTS
     bool trace;
     const char *failure;
@@ -37,10 +41,16 @@ struct Command {
 };
 static _Thread_local struct Command command;
 
-struct RawOutput {
+struct VideoOutput {
     FILE *file;
     uint8_t *packed;
     unsigned capacity;
+#ifdef VIVE_WITH_QOI_PIPE
+    uint8_t *packet;
+    unsigned packet_capacity;
+    int qoi_width, qoi_height;
+    bool qoi_linear;
+#endif
 };
 
 #ifdef VIVE_TRANSCODE_TESTS
@@ -230,7 +240,7 @@ bool vt_output_open(uint64_t *out)
 {
     if (inject("output_open", 0))
         return failure("open output", AVERROR(EIO));
-    struct RawOutput *output = av_mallocz(sizeof(*output));
+    struct VideoOutput *output = av_mallocz(sizeof(*output));
     if (!output)
         return failure("allocate output", AVERROR(ENOMEM));
     output->file = open_output();
@@ -246,9 +256,12 @@ bool vt_output_open(uint64_t *out)
 
 bool vt_output_close(uint64_t handle)
 {
-    struct RawOutput *output = (struct RawOutput *)(uintptr_t)handle;
+    struct VideoOutput *output = (struct VideoOutput *)(uintptr_t)handle;
     int rc = fclose(output->file) ? AVERROR(errno) : 0;
     av_free(output->packed);
+#ifdef VIVE_WITH_QOI_PIPE
+    av_free(output->packet);
+#endif
     av_free(output);
     event("release", "output", handle, rc);
     return rc < 0 ? failure("close output", rc) : cleanup("output_close", handle);
@@ -396,9 +409,83 @@ static int pack_frame(uint8_t *dst, int size, const AVFrame *f, enum AVPixelForm
                                    f->linesize, format, f->width, f->height, 1);
 }
 
+static int prepare_packed(struct VideoOutput *out, int size, const AVFrame *f, enum AVPixelFormat format)
+{
+    av_fast_malloc(&out->packed, &out->capacity, size);
+    if (!out->packed)
+        return AVERROR(ENOMEM);
+    return pack_frame(out->packed, size, f, format);
+}
+
+#ifdef VIVE_WITH_QOI_PIPE
+static bool encode_qoi(struct VideoOutput *out, const AVFrame *f, const uint8_t **bytes, int *size)
+{
+    if (out->qoi_width && (out->qoi_width != f->width || out->qoi_height != f->height)) {
+        fprintf(stderr, "vive-ffmpeg: QOI frame dimensions changed from %dx%d to %dx%d\n",
+                out->qoi_width, out->qoi_height, f->width, f->height);
+        command.reported = true;
+        return false;
+    }
+    ViveQOIPlane plane;
+    AVBufferRef *backing = av_frame_get_plane_buffer(f, 0);
+    if (!backing || !vive_qoi_plane(f->width, f->height, f->linesize[0], 3, &plane))
+        return failure("QOI input plane", AVERROR_INVALIDDATA);
+    uintptr_t first = (uintptr_t)f->data[0], start = (uintptr_t)backing->data;
+    if (first < start || first - start < plane.before)
+        return failure("QOI input plane", AVERROR_INVALIDDATA);
+    size_t offset = first - start - plane.before;
+    if (offset > backing->size || plane.span > backing->size - offset)
+        return failure("QOI input plane", AVERROR_INVALIDDATA);
+    const uint8_t *src = backing->data + offset;
+    if (command.hflip) {
+        int rc = prepare_packed(out, *size, f, AV_PIX_FMT_RGB24);
+        if (rc < 0)
+            return failure("horizontal flip", rc);
+        src = out->packed;
+        plane = (ViveQOIPlane){ .span = *size, .stride = (uint64_t)f->width * 3 };
+    }
+
+    uint64_t pixels = (uint64_t)f->width * f->height;
+    if (pixels > (INT_MAX - 22) / 4)
+        return failure("QOI packet size", AVERROR(EINVAL));
+    int capacity = 22 + (int)pixels * 4;
+    av_fast_malloc(&out->packet, &out->packet_capacity, capacity);
+    if (!out->packet)
+        return failure("allocate QOI packet", AVERROR(ENOMEM));
+    bool linear = out->qoi_width ? out->qoi_linear : f->color_trc == AVCOL_TRC_LINEAR;
+    size_t room = inject("qoi_encode", (uintptr_t)f) ? 22 : capacity;
+    uint64_t written;
+    event("encode", "input", (uintptr_t)f, plane.reverse ? -(int64_t)plane.stride : (int64_t)plane.stride);
+    if (!vive_qoi_encode_frame(src, plane.span, out->packet, room, f->width, f->height,
+                               plane.stride, 3, plane.reverse, linear, &written) ||
+        written < 23 || written > room) {
+        event("encode", "refused", (uintptr_t)f, 0);
+        return failure("QOI encoder", AVERROR_EXTERNAL);
+    }
+    if (!out->qoi_width) {
+        /* FFmpeg configures the output encoder from the first displayed frame. */
+        out->qoi_width = f->width;
+        out->qoi_height = f->height;
+        out->qoi_linear = linear;
+    }
+    *bytes = out->packet;
+    *size = (int)written;
+    event("encode", "qoi", (uintptr_t)f, *size);
+    return true;
+}
+#endif
+
+static bool publish_frame(struct VideoOutput *out, const uint8_t *bytes, int size, const char *mode)
+{
+    if (fwrite(bytes, 1, size, out->file) != (size_t)size || (command.qoi && fflush(out->file)))
+        return failure("write frame", AVERROR(errno ? errno : EIO));
+    event("write", mode, (uintptr_t)out, size);
+    return true;
+}
+
 bool vt_write(uint64_t handle, uint64_t frame, uint64_t pixfmt)
 {
-    struct RawOutput *out = (struct RawOutput *)(uintptr_t)handle;
+    struct VideoOutput *out = (struct VideoOutput *)(uintptr_t)handle;
     const AVFrame *f = (const AVFrame *)(uintptr_t)frame;
     enum AVPixelFormat format = pixfmt == 0 ? AV_PIX_FMT_RGB24 : AV_PIX_FMT_YUV420P;
     if (inject("write", handle))
@@ -417,23 +504,24 @@ bool vt_write(uint64_t handle, uint64_t frame, uint64_t pixfmt)
     bool packed = !command.hflip && format == AV_PIX_FMT_RGB24 && f->linesize[0] == 3 * f->width;
     event("layout", "stride", frame, f->linesize[0]);
     const uint8_t *bytes = f->data[0];
+#ifdef VIVE_WITH_QOI_PIPE
+    if (command.qoi) {
+        if (!encode_qoi(out, f, &bytes, &size))
+            return false;
+        return publish_frame(out, bytes, size, "qoi");
+    }
+#endif
     if (!packed) {
-        av_fast_malloc(&out->packed, &out->capacity, size);
-        if (!out->packed)
-            return failure("pack image", AVERROR(ENOMEM));
-        int rc = pack_frame(out->packed, size, f, format);
+        int rc = prepare_packed(out, size, f, format);
         if (rc < 0)
             return failure("pack image", rc);
         bytes = out->packed;
     }
-    if (fwrite(bytes, 1, size, out->file) != (size_t)size)
-        return failure("write frame", AVERROR(errno ? errno : EIO));
-    event("write", command.hflip ? "hflip" : packed ? "packed" : "planes", handle, size);
-    return true;
+    return publish_frame(out, bytes, size, command.hflip ? "hflip" : packed ? "packed" : "planes");
 }
 
 static int run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt,
-                       uint64_t limit, bool hflip)
+                       uint64_t limit, bool hflip, bool qoi)
 {
     struct sigaction previous, ignore = { .sa_handler = SIG_IGN };
     uint64_t frames;
@@ -443,7 +531,7 @@ static int run_command(const char *input, const char *output, bool overwrite, ui
         return 1;
     }
     command = (struct Command){ .input = strcmp(input, "-") == 0 ? "pipe:0" : input,
-                                .output = output, .overwrite = overwrite, .hflip = hflip };
+                                .output = output, .overwrite = overwrite, .hflip = hflip, .qoi = qoi };
 #ifdef VIVE_TRANSCODE_TESTS
     command.trace = getenv("VIVE_TRANSCODE_TRACE") != NULL;
     command.failure = getenv("VIVE_TRANSCODE_FAIL");
@@ -460,13 +548,20 @@ static int run_command(const char *input, const char *output, bool overwrite, ui
 
 int vt_run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt, uint64_t limit)
 {
-    return run_command(input, output, overwrite, pixfmt, limit, false);
+    return run_command(input, output, overwrite, pixfmt, limit, false, false);
 }
 
 #ifdef VIVE_WITH_HFLIP
 int vt_run_hflip_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt,
                          uint64_t limit)
 {
-    return run_command(input, output, overwrite, pixfmt, limit, true);
+    return run_command(input, output, overwrite, pixfmt, limit, true, false);
+}
+#endif
+
+#ifdef VIVE_WITH_QOI_PIPE
+int vt_run_qoi_command(const char *input, const char *output, bool overwrite, uint64_t limit, bool hflip)
+{
+    return run_command(input, output, overwrite, 0, limit, hflip, true);
 }
 #endif

@@ -71,6 +71,8 @@ A separate `vive-ffprobe` command runs a checked packet loop over libavformat. I
 
 Link the optional `vive-ffmpeg` client to the pinned FFmpeg libraries to decode an automatically detected video input to raw RGB24 or YUV420P. Vive selects the first video stream, retries pending packets and drains delayed decoder frames. With `-vf hflip`, checked row code reverses each visible row, including subsampled chroma and bottom-up frames. [Build and examples](transcode/README.md)
 
+For native RGB24 input, `-c:v qoi -f image2pipe` emits one independently decodable QOI image per displayed frame through the checked encoder. The filter and encoder can run together, including on a live pipe. The command keeps the first frame's dimensions and transfer flag. [Supported encoding profile and packet publication](transcode/README.md)
+
 The same program accepts `-copyts -i input.mov -map 0:v:0 -map '0:a:0?' -c copy -f matroska output.mkv`. Vive owns the packet and writer state transitions, including the case where the muxer takes a packet and then returns an error. [Command profile and timestamp evidence](remux/)
 
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)

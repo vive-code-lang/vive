@@ -75,7 +75,8 @@ def main():
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
         formats += export("driver", ["remux"], remux, remux / "mux.vive")
         formats += export("hflip", ["hflip_row"])
-        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_REMUX",
+        formats += export("qoi", ["qoi_encode_frame"])
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX",
                   "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
         if args.transcode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")

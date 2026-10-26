@@ -1,6 +1,6 @@
 # Checked video decode loop
 
-[driver.vive](driver.vive) implements the rawvideo command's control flow. Its entry takes a pixel-format code (0 for RGB24 or 1 for YUV420P) and a maximum frame count. It publishes the count only after all close operations succeed. `UINT64_MAX` selects the full stream. Zero opens and validates the first video decoder, creates the empty output, and reads no packets.
+[driver.vive](driver.vive) implements the control flow for rawvideo and QOI output. Its entry takes a pixel-format code (0 for RGB24 or 1 for YUV420P) and a maximum frame count. It publishes the count only after all close operations succeed. `UINT64_MAX` selects the full stream. Zero opens and validates the first video decoder, creates the empty output, and reads no packets.
 
 Vive inspects stream indices in input order and selects the first video stream for `0:v:0`. It unreferences packets from every other stream. Each selected decoder frame must already have the requested pixel layout. Frames leave in decoder display order, without frame-rate duplication or pixel conversion.
 
@@ -17,6 +17,8 @@ Vive inspects stream indices in input order and selects the first video stream f
 | Write a `Frame` and release it | Returns `EmptyFrame` | Returns `EmptyFrame` |
 
 The native reasons are 0 for EOF, 1 for `EAGAIN`, and 2 for a hard failure. The adapter promises that unref returns an empty native shell even when it reports an error after release. The checker enforces custody across these exits. The native ABI, codec behavior and OS writes remain trusted.
+
+For QOI, the writer borrows the received RGB frame until the synchronous encoder returns. It checks the lowest visible address and last visible byte against the frame's `AVBufferRef`, then passes the checked encoder the stride magnitude and row direction. The filtered path supplies tightly packed RGB from the checked row transform. The writer reuses scratch for the packed filter result and encoded packet; an RGB24 QOI packet needs at most four bytes per pixel plus 22 header and trailer bytes. Only a successful encoder call supplies a length to the image2pipe write. The driver then releases the decoded frame through the same custody transition as raw output.
 
 ## Backpressure and EOF
 

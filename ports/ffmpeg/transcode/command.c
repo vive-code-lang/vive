@@ -13,7 +13,11 @@ bool transcode_requested(int argc, char **argv) {
             input = true;
             ++i;
         } else if (!strcmp(argv[i], "-f")) {
-            return input && !strcmp(argv[i+1], "rawvideo");
+            if (!input) return false;
+#ifdef VIVE_WITH_QOI_PIPE
+            if (!strcmp(argv[i+1], "image2pipe")) return true;
+#endif
+            return !strcmp(argv[i+1], "rawvideo");
         }
     }
     return false;
@@ -25,6 +29,10 @@ static int usage(void) {
           "[-vf hflip] "
 #endif
           "[-frames:v COUNT] -f rawvideo OUTPUT\n", stderr);
+#ifdef VIVE_WITH_QOI_PIPE
+    fputs("       vive-ffmpeg [-y] -i INPUT [-map 0:v:0] [-vf hflip] [-frames:v COUNT] "
+          "-c:v qoi -f image2pipe OUTPUT\n", stderr);
+#endif
     return 2;
 }
 
@@ -32,8 +40,11 @@ int transcode_command(int argc, char **argv) {
     const char *input = NULL, *output = NULL, *format = NULL, *pixel = NULL;
     uint64_t limit = UINT64_MAX;
     bool overwrite = false;
-#ifdef VIVE_WITH_HFLIP
+#if defined(VIVE_WITH_HFLIP) || defined(VIVE_WITH_QOI_PIPE)
     bool hflip = false;
+#endif
+#ifdef VIVE_WITH_QOI_PIPE
+    bool qoi = false;
 #endif
     for (int i = 1; i < argc; ++i) {
         const char *arg = argv[i];
@@ -48,6 +59,11 @@ int transcode_command(int argc, char **argv) {
 #ifdef VIVE_WITH_HFLIP
         } else if (!strcmp(arg, "-vf") && !hflip && i + 1 < argc && !strcmp(argv[i+1], "hflip")) {
             hflip = true;
+            ++i;
+#endif
+#ifdef VIVE_WITH_QOI_PIPE
+        } else if (!strcmp(arg, "-c:v") && input && !qoi && i + 1 < argc && !strcmp(argv[i+1], "qoi")) {
+            qoi = true;
             ++i;
 #endif
         } else if (!strcmp(arg, "-f") && i + 1 < argc) {
@@ -69,7 +85,14 @@ int transcode_command(int argc, char **argv) {
             return usage();
         }
     }
-    if (!input || !output || !format || strcmp(format, "rawvideo") || !pixel) return usage();
+    if (!input || !output || !format) return usage();
+#ifdef VIVE_WITH_QOI_PIPE
+    if (qoi) {
+        if (strcmp(format, "image2pipe") || (pixel && strcmp(pixel, "rgb24"))) return usage();
+        return vt_run_qoi_command(input, output, overwrite, limit, hflip);
+    }
+#endif
+    if (strcmp(format, "rawvideo") || !pixel) return usage();
     uint64_t pixfmt;
     if (!strcmp(pixel, "rgb24")) pixfmt = 0;
     else if (!strcmp(pixel, "yuv420p")) pixfmt = 1;
