@@ -1,0 +1,71 @@
+diff --git a/crates/db/src/index/manager/unique.rs b/crates/db/src/index/manager/unique.rs
+--- a/crates/db/src/index/manager/unique.rs
++++ b/crates/db/src/index/manager/unique.rs
+@@ -32,31 +32,18 @@
+     ) -> std::result::Result<(), storage::corekv::Error> {
+         match index.save(datastore, doc_short_id, values).await {
+             Err(storage::corekv::Error::UniqueConstraintViolation) => {
+-                let IndexType::Unique(unique) = index else {
+-                    return Err(storage::corekv::Error::UniqueConstraintViolation);
+-                };
+-                if self.collection_id.is_empty() {
+-                    return Err(storage::corekv::Error::UniqueConstraintViolation);
++                let (unique, stale_holder) =
++                    stale_unique::select(datastore, index, &self.collection_id, doc_short_id, values)
++                        .await?;
++                if let Some(holder) = stale_holder {
++                    tracing::info!(
++                        collection_id = %self.collection_id,
++                        index = %index.description().name,
++                        stale_doc_short_id = holder,
++                        new_doc_short_id = doc_short_id,
++                        "reclaimed stale unique index entry pointing at a deleted or missing document"
++                    );
+                 }
+-                let Some(holder) = unique.conflicting_doc_id(datastore, values).await? else {
+-                    return Err(storage::corekv::Error::UniqueConstraintViolation);
+-                };
+-                if holder == doc_short_id {
+-                    // Re-indexing the same document with the same values is
+-                    // idempotent, not a conflict (content-addressed docIDs make
+-                    // identical-content recreates land on the same id).
+-                    return unique.save_blind(datastore, doc_short_id, values).await;
+-                }
+-                if doc_is_live(datastore, &self.collection_id, holder).await? {
+-                    return Err(storage::corekv::Error::UniqueConstraintViolation);
+-                }
+-                tracing::info!(
+-                    collection_id = %self.collection_id,
+-                    index = %index.description().name,
+-                    stale_doc_short_id = holder,
+-                    new_doc_short_id = doc_short_id,
+-                    "reclaimed stale unique index entry pointing at a deleted or missing document"
+-                );
+                 unique.save_blind(datastore, doc_short_id, values).await
+             }
+             other => other,
+@@ -204,22 +191,8 @@
+     }
+ }
+ 
+-/// Whether the document a unique index entry points at is still alive: its
+-/// body exists and it carries no logical-deletion marker. Runs against the
+-/// same transactional view as the index write, so the answer is consistent
+-/// with the mutation being attempted.
+-async fn doc_is_live(
+-    datastore: &NamespaceView,
+-    collection_id: &str,
+-    doc_short_id: u64,
+-) -> std::result::Result<bool, storage::corekv::Error> {
+-    let body = storage::keys::doc_key(collection_id, doc_short_id);
+-    if !datastore.has(&body).await? {
+-        return Ok(false);
+-    }
+-    let deleted = storage::keys::deleted_doc_key(collection_id, doc_short_id);
+-    Ok(!datastore.has(&deleted).await?)
+-}
++#[path = "vive_stale_unique.rs"]
++mod stale_unique;
+ 
+ /// Resolve a unique entry holder's node-local short ID to its public DocID via
+ /// the systemstore doc-ID index.

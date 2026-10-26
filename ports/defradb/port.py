@@ -83,6 +83,7 @@ def install(checkout: Path, compiler: Path) -> None:
     plan = checkout / "crates/query/src/plan"
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
+    index = checkout / "crates/db/src/index/manager"
     heads = checkout / "crates/db/src/block/builder"
     head_sets = checkout / "crates/storage/src/backends/regolith/merge"
     autocommit = checkout / "crates/db/src/write/autocommit"
@@ -120,6 +121,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("head_set/operand.vive", "head_set_operand", head_sets / "vive_head_set_operand_generated.rs"),
         ("head_set/compose.vive", "head_set_compose", head_sets / "vive_head_set_compose_generated.rs"),
         ("upsert/action.vive", "upsert_action", plan / "mutation/vive_upsert_generated.rs"),
+        ("stale_unique/action.vive", "stale_unique_action", index / "vive_stale_unique_generated.rs"),
         ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
@@ -137,6 +139,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("head_priority/binding.rs", heads / "vive_head_priority.rs"),
         ("head_set/binding.rs", head_sets / "vive_head_set_operand.rs"),
         ("upsert/binding.rs", plan / "mutation/vive_upsert.rs"),
+        ("stale_unique/binding.rs", index / "vive_stale_unique.rs"),
         ("create_admission/binding.rs", autocommit / "vive_create_admission.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
@@ -145,7 +148,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission", "upsert"):
+    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission", "upsert", "stale_unique"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
