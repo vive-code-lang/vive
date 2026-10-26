@@ -2,6 +2,10 @@
 
 On a 640×360, 72-picture input, stock FFmpeg took **126.20 ms** to decode and re-encode the stream. The checked Vive command took **193.89 ms**. Yet Vive used **3.90 ms less child CPU** in the median paired comparison. Stock’s decoder and encoder ran concurrently. Across four separately sampled stock runs, those two named threads accrued 152.46–163.30 ms of CPU in 89.63–96.76 ms of elapsed time while both were present. The checked command showed one live thread in every sample. Both commands requested one thread per codec. [Thread observations](m5-threads.tsv) · [Thread summary](m5-threads.json)
 
+On the Linux Xeon host, the two longer inputs took 0.957× and 0.977× stock elapsed time on one core and 1.506× and 1.619× on two physical cores. Linux generated and qualified its own inputs and retained its separate process rows. [Linux affinity study, commands and raw samples](linux/README.md)
+
+Replacing only the serial scheduler object with hand-written C gave paired Vive/C wall ratios of 1.009 at 320×192 and 0.986 at 640×360. Stock finished before both serial implementations in every one of the 48 blocks. [Matched C control, faults and timings](../../../authoring/recode/)
+
 ## Complete commands and isolated legs
 
 The two standalone controls use the decoded frames from the actual compressed input. Decode writes YUV420P planes to stdout. Encode reads those planes from a progressive, left-sited, limited-range Y4M file and writes nonseekable Matroska to stdout. Per workload, both decoders wrote identical planes. Both encoders reproduced the complete stock command’s MPEG-4 packet bytes, boundaries, timestamps, duration and stream profile. The three inputs yielded 9, 96 and 72 output pictures, totaling 17,510,727 compressed bytes. [Commands and qualification](m5.json)

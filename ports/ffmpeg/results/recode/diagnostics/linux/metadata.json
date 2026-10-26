@@ -1,0 +1,52 @@
+{
+  "application_revision": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "compiler_revision": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "stock_ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock": "$STOCK",
+  "vive": "$PUBLIC",
+  "diagnostic": "$DIAGNOSTIC",
+  "host": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "topology": "# The following is the parsable format, which can be fed to other\n# programs. Each different item in every column has an unique ID\n# starting usually from zero.\n# CPU,Core,Socket,Node\n0,0,0,0\n1,0,0,0\n2,1,0,0\n3,1,0,0\n4,2,0,0\n5,2,0,0\n6,3,0,0\n7,3,0,0\n8,4,0,0\n9,4,0,0\n10,5,0,0\n11,5,0,0\n12,6,0,0\n13,6,0,0\n14,7,0,0\n15,7,0,0\n16,8,0,0\n17,8,0,0\n18,9,0,0\n19,9,0,0\n20,10,0,0\n21,10,0,0\n22,11,0,0\n23,11,0,0\n24,12,0,0\n25,12,0,0\n26,13,0,0\n27,13,0,0\n28,14,0,0\n29,14,0,0\n30,15,0,0\n31,15,0,0\n32,16,0,0\n33,16,0,0\n34,17,0,0\n35,17,0,0\n36,18,0,0\n37,18,0,0\n38,19,0,0\n39,19,0,0\n40,20,0,0\n41,20,0,0\n42,21,0,0\n43,21,0,0\n44,22,0,0\n45,22,0,0\n46,23,0,0\n47,23,0,0\n48,24,0,1\n49,24,0,1\n50,25,0,1\n51,25,0,1\n52,26,0,1\n53,26,0,1\n54,27,0,1\n55,27,0,1\n56,28,0,1\n57,28,0,1\n58,29,0,1\n59,29,0,1\n60,30,0,1\n61,30,0,1\n62,31,0,1\n63,31,0,1\n64,32,0,1\n65,32,0,1\n66,33,0,1\n67,33,0,1\n68,34,0,1\n69,34,0,1\n70,35,0,1\n71,35,0,1\n72,36,0,1\n73,36,0,1\n74,37,0,1\n75,37,0,1\n76,38,0,1\n77,38,0,1\n78,39,0,1\n79,39,0,1\n80,40,0,1\n81,40,0,1\n82,41,0,1\n83,41,0,1\n84,42,0,1\n85,42,0,1\n86,43,0,1\n87,43,0,1\n88,44,0,1\n89,44,0,1\n90,45,0,1\n91,45,0,1\n92,46,0,1\n93,46,0,1\n94,47,0,1\n95,47,0,1\n",
+  "one_cpu": [
+    72
+  ],
+  "two_cpu": [
+    72,
+    74
+  ],
+  "reserved_siblings": [
+    73,
+    75
+  ],
+  "clock": "perf_counter_ns surrounding taskset process creation and exit",
+  "cpu": "sequential child getrusage user and system",
+  "blocks": 24,
+  "seed": 20261030,
+  "samples": 192,
+  "warmup": "one invocation each arm and case",
+  "qualification": "Full stock/public/diagnostic differential admission in qualification.json",
+  "fixture_generation": "The shared recode bench.py generated and admitted the fixtures with the a096 dependencies.",
+  "attempt": "first prepare interrupted because copied source lacked a096 results/encode and authoring/transcode helper; added both exact git files then successful prepare; no measured cases excluded",
+  "role_sampling": "separate untimed 2ms proc task-stat snapshots, 3 runs/arm, coarse kernel tick, sampling may miss short-lived tasks",
+  "rows_modified_utc": "2026-10-26T15:30:16.394835+00:00",
+  "path_normalization": "Only the original executable and fixture-directory paths in the archived metadata and role argv are replaced by $STOCK, $PUBLIC, $DIAGNOSTIC and $FIXTURES. Internal handoff references are replaced by the corresponding file descriptions.",
+  "runtime_environment": {
+    "process_accounting_ticks_per_second": 100,
+    "python": "3.12.13",
+    "ffmpeg_release": "8.1.1",
+    "compiler": "Ubuntu Clang 18.1.3",
+    "confirmed_stock_configure_flags": [
+      "--disable-autodetect",
+      "--disable-doc",
+      "--disable-debug",
+      "--disable-ffplay",
+      "--enable-pic",
+      "--enable-version3",
+      "--enable-zlib"
+    ],
+    "stock_configuration_note": "These listed flags are the build owner\u2019s confirmed subset.",
+    "hybrid": "Same FFmpeg pin, image2 post-open failure cleanup and twelve checked callbacks. Prebuilt callback archives used Core 4f0088599786dac617866c53603416c915ac46da. Core 07ba336 builds the recode application itself.",
+    "provenance": "Linux run and build owners confirmed these supplemental fields after collection; original per-case qualification JSON omits the optional revision fields."
+  }
+}
