@@ -1,0 +1,2816 @@
+{
+  "status": "passed",
+  "passed": true,
+  "implementation_commit": "56e91f7",
+  "generated_from_surface": false,
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "source_language": "Core",
+      "generated_from_surface": false,
+      "cases": [
+        {
+          "profile": "O0",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        }
+      ],
+      "git_base": "eb0287958c46c5b9efcbf2219857a39d3556a74e",
+      "compiler": "clang version 18.1.8",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "source_paths": [
+        "surface/tests/outcomes/",
+        "core/Vive/Values/Run.lean",
+        "core/Vive/Values/Native.lean"
+      ],
+      "profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "mutation": {
+        "id": "success-tag-changed-to-error",
+        "admitted_by_core": true,
+        "detected": true,
+        "observed": {
+          "input": 1,
+          "ok": true,
+          "outputs": {
+            "tag": 1,
+            "payload": 1
+          },
+          "fault": null
+        }
+      },
+      "limitations": [
+        "Hand-authored Core ABI control, not an implemented Surface Result/resource connector.",
+        "Named-output reference execution uses public runHostObserved; word-only CLI is a distinct single-result route.",
+        "Private Core err represents the candidate trap transport; no actual Core/native fault is injected.",
+        "Caller supplies distinct valid aligned writable pointers; resources and borrowed results are excluded.",
+        "No source-token or deployment-size claim; Git base alone does not attest an executable build."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "source_language": "Core",
+      "generated_from_surface": false,
+      "cases": [
+        {
+          "profile": "O0",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O0",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "O2",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 0,
+          "expected": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 0,
+            "ok": true,
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 1,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 0,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 1,
+          "expected": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 1,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 1
+            },
+            "ok": true,
+            "input": 1,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 2,
+          "expected": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 2,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 2
+            },
+            "ok": true,
+            "input": 2,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 3,
+          "expected": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 3,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 3
+            },
+            "ok": true,
+            "input": 3,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4,
+          "expected": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 4,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 4
+            },
+            "ok": true,
+            "input": 4,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 5,
+          "expected": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 5,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 5
+            },
+            "ok": true,
+            "input": 5,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 6,
+          "expected": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 6,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 6
+            },
+            "ok": true,
+            "input": 6,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 7,
+          "expected": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 7,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 7
+            },
+            "ok": true,
+            "input": 7,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 8,
+          "expected": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 8,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 8
+            },
+            "ok": true,
+            "input": 8,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 9,
+          "expected": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 9,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 9
+            },
+            "ok": true,
+            "input": 9,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 10,
+          "expected": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "native": {
+            "input": 10,
+            "ok": true,
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "fault": null
+          },
+          "reference": {
+            "outputs": {
+              "tag": 0,
+              "payload": 10
+            },
+            "ok": true,
+            "input": 10,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 11,
+          "expected": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 11,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 11,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 12,
+          "expected": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 12,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 12,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4294967295,
+          "expected": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967295,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967295,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 4294967296,
+          "expected": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 4294967296,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 4294967296,
+            "fault": null
+          }
+        },
+        {
+          "profile": "sanitized",
+          "input": 18446744073709551615,
+          "expected": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "native": {
+            "input": 18446744073709551615,
+            "ok": false,
+            "outputs": {},
+            "fault": null
+          },
+          "reference": {
+            "outputs": {},
+            "ok": false,
+            "input": 18446744073709551615,
+            "fault": null
+          }
+        }
+      ],
+      "git_base": "eb0287958c46c5b9efcbf2219857a39d3556a74e",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "lake": "Lake version 5.0.0-6caaee8 (Lean version 4.19.0)",
+      "source_paths": [
+        "surface/tests/outcomes/",
+        "core/Vive/Values/Run.lean",
+        "core/Vive/Values/Native.lean"
+      ],
+      "profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "mutation": {
+        "id": "success-tag-changed-to-error",
+        "admitted_by_core": true,
+        "detected": true,
+        "observed": {
+          "input": 1,
+          "ok": true,
+          "outputs": {
+            "tag": 1,
+            "payload": 1
+          },
+          "fault": null
+        }
+      },
+      "limitations": [
+        "Hand-authored Core ABI control, not an implemented Surface Result/resource connector.",
+        "Named-output reference execution uses public runHostObserved; word-only CLI is a distinct single-result route.",
+        "Private Core err represents the candidate trap transport; no actual Core/native fault is injected.",
+        "Caller supplies distinct valid aligned writable pointers; resources and borrowed results are excluded.",
+        "No source-token or deployment-size claim; Git base alone does not attest an executable build."
+      ]
+    }
+  }
+}

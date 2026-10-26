@@ -285,7 +285,7 @@
       "Admitted wrong-tag mutation detected without changing payload"
     ],
     "remaining": [
-      "Publish outcome control implementation and separate evidence",
+      "Publish tagged outcome evidence",
       "Implement bounded Surface returned alternatives with unchanged scalar ABI",
       "Review resource error/cleanup policy before adding using lowering"
     ],
@@ -478,6 +478,8 @@
       "Err": 1
     },
     "failure": "private Core err publishes neither output; actual machine/native faults untested",
-    "surface_Result_implemented": false
+    "surface_Result_implemented": false,
+    "evidence": "docs/spec/results/surface-outcomes.json",
+    "implementation_commit": "56e91f7"
   }
 }

@@ -132,7 +132,7 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md')) + [SURFACE/'authoring/README.md', SURFACE/'tests/resources/README.md'] + sorted(SPEC_DOCS.glob('*.md'))
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md')) + [SURFACE/'authoring/README.md', SURFACE/'tests/resources/README.md', SURFACE/'tests/outcomes/README.md'] + sorted(SPEC_DOCS.glob('*.md'))
     for source in sources:
         if source.is_relative_to(SURFACE):
             relative = Path('surface') / source.relative_to(SURFACE)

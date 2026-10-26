@@ -11,3 +11,5 @@ python3 surface/tests/outcomes/replay.py --cc clang --lake /path/to/pinned/lake 
 ```
 
 Use Core's pinned toolchain and build `vive` and `nativeC` first. The fixture deliberately uses a private Core `err` path as the candidate trap transport; it does not inject a modeled machine fault or a native fault. The two result pointers are distinct, valid and writable. No resource-valued result, automatic cleanup, production ABI choice or language-level Result implementation is established by this control.
+
+The [retained observations](../../../docs/spec/results/surface-outcomes.json) keep both compiler/reference runs and the mutation result, with their exact finite scope.
