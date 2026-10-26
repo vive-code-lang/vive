@@ -3,9 +3,10 @@ import codec.vive
 # Fill the encoder until send is refused. Each retry must first receive and
 # write one packet; the checked retry ticket preserves the identical AVFrame.
 private proc encode_pump in input:Y4MInput encoder:Mpeg4Encoder writer:EncodeWriter empty:FrameShell slot:PacketShell limit:word frames?:word packets?:word ok input writer empty slot limit frames packets err input writer empty slot limit
-  locals frame:EncodeFrame sent:SentFrame retry:RetryFrame packet:EncodedPacket draining:DrainingMpeg4 why:word accepted:word written:word
+  locals frame:EncodeFrame sent:SentFrame retry:RetryFrame packet:EncodedPacket draining:DrainingMpeg4 why:word accepted:word written:word input_ok:word
   set accepted 0
   set written 0
+  set input_ok 1
 next:
   eq accepted limit -> flush read
 read:
@@ -28,12 +29,15 @@ cancel:
 discard_frame:
   call enc_drop_frame frame empty -> active_error active_error
 input_stopped:
-  eq why 0 -> input_done maybe_again
-maybe_again:
-  eq why 1 -> read_again active_error
+  eq why 1 -> read_again terminal_input
 read_again:
   drop why
   jump read
+terminal_input:
+  eq why 0 -> input_done bad_input
+bad_input:
+  # A bad next frame does not revoke frames the encoder already accepted.
+  set input_ok 0
 input_done:
   drop why
 flush:
@@ -53,6 +57,7 @@ drain:
 drain_stopped:
   eq why 0 else draining_error
   call enc_close_draining draining ?
+  eq input_ok 1 ?
   set frames accepted
   set packets written
   return ok
