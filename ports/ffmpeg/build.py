@@ -95,6 +95,9 @@ def main():
             PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c"]
     libraries = [library]
     if not args.audio_only:
+        from avi.build import EXPORTS as AVI_EXPORTS
+        formats += export("index", AVI_EXPORTS, PORT / "avi")
+        host += [PORT / "avi/command.c", PORT / "avi/reader.c", PORT / "avi/writer.c"]
         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
                                      "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
                                      "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",

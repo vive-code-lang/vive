@@ -6,6 +6,7 @@
 #include "ogg/command.h"
 #ifdef VIVE_WITH_VIDEO
 #include "apng/command.h"
+#include "avi/avi.h"
 #include "matroska/command.h"
 #endif
 #ifdef VIVE_WITH_ENCODE
@@ -349,6 +350,7 @@ int main(int argc, char **argv) {
     if (vive_ogg_requested(argc, argv)) return vive_ogg_command(argc, argv);
     if (vive_aiff_requested(argc, argv)) return vive_aiff_command(argc, argv);
 #ifdef VIVE_WITH_VIDEO
+    if (vive_avi_requested(argc, argv)) return vive_avi_command(argc, argv);
     if (apng_command_requested(argc, argv)) return image_command(argc, argv);
     if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);
 #endif
