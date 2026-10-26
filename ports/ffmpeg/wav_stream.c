@@ -74,8 +74,8 @@ static bool payload(FILE *input, FILE *output, unsigned to, const struct WaveStr
     if (!vive_wav_stream_extent(f->tag, f->channels, f->align, length, &unit)) return false;
     unsigned from = wav_source_format((unsigned)f->tag, (unsigned)f->channels, (unsigned)f->align);
     if (to == FLAC)
-        return from == PCM && flac_output(input, output, (unsigned)f->channels, (unsigned)f->rate,
-                                           length == UINT64_MAX ? NULL : &length);
+        return flac_output(input, output, from, (unsigned)f->channels, (unsigned)f->rate,
+                           f->mask, length == UINT64_MAX ? NULL : &length);
     if (f->tag != IMA_WAV)
         return linear(input, output, from, to, unit, length);
     uint8_t *packet = malloc((size_t)f->align);

@@ -62,7 +62,8 @@ def main():
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
-    formats += export("flac_encode", ["flac_encode_frame"]) + export("flac_output", ["flac_output_header"])
+    formats += export("flac_encode", ["flac_encode_frame", "flac_encode_frame_bits"])
+    formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]

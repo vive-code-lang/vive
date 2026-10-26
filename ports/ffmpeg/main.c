@@ -285,8 +285,9 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
         if (fclose(payload)) ok = false;
         return ok;
     }
-    if (outfmt == FLAC && spec.tag == PCM)
-        return flac_output(in->file, output, spec.channels, spec.rate, NULL);
+    if (outfmt == FLAC && spec.tag != WAV)
+        return flac_output(in->file, output, spec.tag, spec.channels, spec.rate,
+                           spec.channel_mask < 0 ? 0 : (uint64_t)spec.channel_mask, NULL);
     if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to);
     if (outfmt == WAV && spec.tag != WAV && open_wave(output, spec, to))
         return wav_header(output, spec, to, UINT64_MAX) && !fflush(output) && raw_audio(in->file, output, spec, to);
@@ -309,8 +310,8 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             start = info_u32(info + 16); len = info_u32(info + 20);
             if (outfmt == FLAC) {
                 uint64_t bytes = len;
-                return spec.tag == PCM && !fseeko(in->file, (off_t)start, SEEK_SET) &&
-                       flac_output(in->file, output, spec.channels, spec.rate, &bytes);
+                return !fseeko(in->file, (off_t)start, SEEK_SET) &&
+                       flac_output(in->file, output, spec.tag, spec.channels, spec.rate, mask, &bytes);
             }
         }
         uint64_t samples;
@@ -395,7 +396,7 @@ int main(int argc, char **argv) {
     if (!source || !dest || !outfmt || !in.rate || !in.channels || in.channels > 8) return usage();
     unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
     if (outfmt != WAV && to != outfmt) return usage();
-    if ((outfmt == FLAC && in.tag != PCM && in.tag != WAV) || (to == FLAC && outfmt != FLAC)) return usage();
+    if (outfmt == FLAC && in.tag != WAV && (in.tag == ALAW || in.tag == MULAW || !width(in.tag))) return usage();
     if (outfmt == WAV && to == S24BE) return usage();
     struct Input input = { .file = !strcmp(source, "-") ? stdin : fopen(source, "rb") };
     if (!input.file) { perror(source); return 1; }
