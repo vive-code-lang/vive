@@ -1,4 +1,4 @@
-"""Exercise host-selected foreign bindings and file custody through generated C on Linux."""
+"""Exercise host-selected foreign bindings and file custody through generated C on Unix."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
@@ -42,7 +42,7 @@ def emit(source, proc, modules):
 def main():
     cc = os.environ.get("CC", "cc")
     with TemporaryDirectory() as directory:
-        temp = Path(directory)
+        temp = Path(directory).resolve()
         provider = EXAMPLE / "cursor.vive"
         client = EXAMPLE / "read-cursors.vive"
         alias = temp / "alias.vive"
