@@ -1,0 +1,84 @@
+# Input words: order count, index count, then order triples
+# (path length, first field symbol, descending), then index pairs
+# (field symbol, descending). One exact-name symbol table covers both sides.
+# Result: 0 cannot order, 1 forward, 2 reverse. The input owner is returned.
+proc can_be_ordered_by_index in data:owner result order_len index_len cursor order_pos index_pos path field order_dir index_field index_dir mismatches ok data:owner result:word err data:owner result:word
+  set result 0
+  set order_len 0
+  set index_len 0
+  set cursor 0
+  set order_pos 2
+  set index_pos 0
+  set path 0
+  set field 0
+  set order_dir 0
+  set index_field 0
+  set index_dir 0
+  set mismatches 0
+  load order_len data 0 else invalid
+  load index_len data 1 else invalid
+  eq order_len 0 -> finish check_size
+check_size:
+  le order_len index_len -> begin finish
+begin:
+  mul index_pos order_len 3
+  add index_pos index_pos 2
+loop:
+  lt cursor order_len -> compare directions
+compare:
+  load path data order_pos else invalid
+  eq path 1 -> compare_name finish
+compare_name:
+  add order_pos order_pos 1
+  load field data order_pos else invalid
+  load index_field data index_pos else invalid
+  eq field index_field -> compare_direction finish
+compare_direction:
+  add order_pos order_pos 1
+  add index_pos index_pos 1
+  load order_dir data order_pos else invalid
+  load index_dir data index_pos else invalid
+  eq order_dir index_dir -> advance mismatch
+mismatch:
+  add mismatches mismatches 1
+advance:
+  add cursor cursor 1
+  add order_pos order_pos 1
+  add index_pos index_pos 1
+  jump loop
+directions:
+  eq mismatches 0 -> forward check_reverse
+check_reverse:
+  eq mismatches order_len -> reverse finish
+forward:
+  set result 1
+  jump finish
+reverse:
+  set result 2
+finish:
+  clear order_len
+  clear index_len
+  clear cursor
+  clear order_pos
+  clear index_pos
+  clear path
+  clear field
+  clear order_dir
+  clear index_field
+  clear index_dir
+  clear mismatches
+  return ok
+invalid:
+  clear order_len
+  clear index_len
+  clear cursor
+  clear order_pos
+  clear index_pos
+  clear path
+  clear field
+  clear order_dir
+  clear index_field
+  clear index_dir
+  clear mismatches
+  return err
+end

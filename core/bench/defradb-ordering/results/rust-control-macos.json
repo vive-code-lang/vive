@@ -1,0 +1,14 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "rust_function": "crates/query/src/planner/index_selection/conditions.rs::can_be_ordered_by_index",
+  "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+  "host": "macOS-26.7.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "rust_reference_build_ns": 2083373083,
+  "conformance_ns": 2030252416,
+  "cases": 251199,
+  "checks": "251199 cases passed; Vive enabled: false",
+  "candidate_library": "-",
+  "timings": [],
+  "scope": "Rust reference and packed-input controls only; Core not executed; full planner/DB execution is separate"
+}
