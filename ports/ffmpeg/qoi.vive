@@ -2,7 +2,7 @@ import storage
 
 # QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
 # RGBA in big-endian channel order; byte views need no alignment or padding.
-private proc qoi_be32 in src:bytes pos:word value?:word ok src pos value err src pos
+private proc qoi_be32 in src:bytes pos:word value?:word ok = value err =
   locals i:word count:word byte:word acc:word
   set i pos
   set count 0
@@ -24,27 +24,27 @@ end
 # Match FFmpeg's default image-size admission for an unknown pixel format:
 # eight bytes per pixel and 128 pixels of padding in each dimension must
 # fit below INT_MAX. Padded dimensions are multiplied only after bounding them.
-private proc qoi_extent in width:word height:word pixels?:word ok width height pixels err width height
+private proc qoi_extent in width:word height:word pixels?:word ok = pixels err =
   locals n:word padded_w:word padded_h:word
   lt 0 width else failed
   lt 0 height else failed
-  le width 2147483647 else failed
-  le height 2147483647 else failed
+  le width 0x7fffffff else failed
+  le height 0x7fffffff else failed
   add padded_w width 128
   add padded_h height 128
   mul n padded_w padded_h
-  le n 268435455 else failed
+  le n 0x0fffffff else failed
   mul pixels width height
   return ok
 failed:
   return err
 end
 
-private proc qoi_parse in src:bytes width?:word height?:word channels?:word colorspace?:word ok src width height channels colorspace err src
+private proc qoi_parse in src:bytes width?:word height?:word channels?:word colorspace?:word ok = width height channels colorspace err =
   locals pos:word magic:word w:word h:word ch:word space:word n:word
   set pos 0
   call qoi_be32 src pos magic else failed
-  eq magic 1903126886 else failed
+  eq magic 0x716f6966 else failed # "qoif"
   set pos 4
   call qoi_be32 src pos w else failed
   set pos 8
@@ -67,7 +67,7 @@ failed:
 end
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
-proc qoi_header in src:bytes out?:word ok src out err src
+proc qoi_header in src:bytes out?:word ok = out err =
   locals w:word h:word ch:word space:word
   call qoi_parse src w h ch space else failed
   shl out w 32
@@ -77,7 +77,7 @@ failed:
   return err
 end
 
-proc qoi_info in src:bytes out?:word ok src out err src
+proc qoi_info in src:bytes out?:word ok = out err =
   locals w:word h:word channels:word space:word
   call qoi_parse src w h channels space else failed
   shl out channels 8
@@ -89,14 +89,14 @@ end
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
 # The reverse flag puts logical row zero at the high end for negative linesizes.
-private proc qoi_layout in w:word h:word components:word stride:word reverse:word cap:word first?:word ok w h components stride reverse cap first err w h components stride reverse cap
+private proc qoi_layout in w:word h:word components:word stride:word reverse:word cap:word first?:word ok = first err =
   locals row:word span:word offset:word
   eq components 3 -> check four
 four:
   eq components 4 else failed
 check:
   le reverse 1 else failed
-  le stride 2147483648 else failed
+  le stride 0x80000000 else failed
   mul row w components
   le row stride else failed
   sub offset h 1
@@ -114,7 +114,7 @@ failed:
   return err
 end
 
-private proc qoi_pack in r:word g:word b:word a:word px?:word ok r g b a px err r g b a
+private proc qoi_pack in r:word g:word b:word a:word px?:word ok = px err =
   shl px r 8
   add px px g
   shl px px 8
@@ -124,7 +124,7 @@ private proc qoi_pack in r:word g:word b:word a:word px?:word ok r g b a px err 
   return ok
 end
 
-private proc qoi_hash in r:word g:word b:word a:word slot?:word ok r g b a slot err r g b a
+private proc qoi_hash in r:word g:word b:word a:word slot?:word ok = slot err =
   locals term:word
   mul slot r 3
   mul term g 5
@@ -133,7 +133,7 @@ private proc qoi_hash in r:word g:word b:word a:word slot?:word ok r g b a slot 
   add slot slot term
   mul term a 11
   add slot slot term
-  and slot slot 63
+  and slot slot 0x3f
   return ok
 end
 
@@ -174,7 +174,7 @@ end
 
 # Decode directly into the caller's scanlines. RGB-declared frames expand
 # to opaque RGBA; internal alpha always participates in decoding and hashing.
-private proc qoi_decode_rows in src:bytes dst:mutbytes width:word height:word ch:word stride:word components:word reverse:word out?:word ok src dst width height ch stride components reverse out err src dst width height ch stride components reverse
+private proc qoi_decode_rows in src:bytes dst:mutbytes width:word height:word ch:word stride:word components:word reverse:word out?:word ok = out err =
   locals pixels:word limit:word size:word end:word cap:word pos:word written:word offset:word row:word left:word
   locals r:word g:word b:word a:word alpha:word op:word byte:word run:word dg:word tmp:word slot:word px:word table:owner
   bytes.len size src
@@ -191,7 +191,7 @@ private proc qoi_decode_rows in src:bytes dst:mutbytes width:word height:word ch
   set r 0
   set g 0
   set b 0
-  set a 255
+  set a 0xff
   set op 0
   set byte 0
   set written 0
@@ -201,15 +201,15 @@ chunk:
 read:
   call qoi_next src pos end op else discard
   set run 1
-  eq op 254 -> rgb test_rgba
+  eq op 0xfe -> rgb test_rgba
 test_rgba:
-  eq op 255 -> rgba tag
+  eq op 0xff -> rgba tag
 tag:
-  lt op 64 -> index test_diff
+  lt op 0x40 -> index test_diff
 test_diff:
-  lt op 128 -> diff test_luma
+  lt op 0x80 -> diff test_luma
 test_luma:
-  lt op 192 -> luma repeated
+  lt op 0xc0 -> luma repeated
 rgb:
   call qoi_next src pos end r else discard
   call qoi_next src pos end g else discard
@@ -225,46 +225,46 @@ index:
   owner.load tmp table op else discard
   shr r tmp 24
   shr g tmp 16
-  and g g 255
+  and g g 0xff
   shr b tmp 8
-  and b b 255
-  and a tmp 255
+  and b b 0xff
+  and a tmp 0xff
   jump ready
 diff:
   shr tmp op 4
-  and tmp tmp 3
+  and tmp tmp 0x03
   add r r tmp
   sub r r 2
-  and r r 255
+  and r r 0xff
   shr tmp op 2
-  and tmp tmp 3
+  and tmp tmp 0x03
   add g g tmp
   sub g g 2
-  and g g 255
-  and tmp op 3
+  and g g 0xff
+  and tmp op 0x03
   add b b tmp
   sub b b 2
-  and b b 255
+  and b b 0xff
   jump ready
 luma:
   call qoi_next src pos end byte else discard
-  and dg op 63
+  and dg op 0x3f
   sub dg dg 32
   shr tmp byte 4
   add r r dg
   add r r tmp
   sub r r 8
-  and r r 255
+  and r r 0xff
   add g g dg
-  and g g 255
-  and tmp byte 15
+  and g g 0xff
+  and tmp byte 0x0f
   add b b dg
   add b b tmp
   sub b b 8
-  and b b 255
+  and b b 0xff
   jump ready
 repeated:
-  sub run op 191
+  sub run op 0xbf
 ready:
   mul tmp run components
   add tmp tmp written
@@ -277,7 +277,7 @@ ready:
   set alpha a
   eq ch 3 -> opaque emit
 opaque:
-  set alpha 255
+  set alpha 0xff
 emit:
   call qoi_put dst offset r else discard
   call qoi_put dst offset g else discard
@@ -315,7 +315,7 @@ failed:
   return err
 end
 
-proc qoi_decode_frame in src:bytes dst:mutbytes stride:word components:word reverse:word out?:word ok src dst stride components reverse out err src dst stride components reverse
+proc qoi_decode_frame in src:bytes dst:mutbytes stride:word components:word reverse:word out?:word ok = out err =
   locals w:word h:word channels:word space:word
   call qoi_parse src w h channels space else failed
   call qoi_decode_rows src dst w h channels stride components reverse out else failed
@@ -324,7 +324,7 @@ failed:
   return err
 end
 
-proc qoi_decode in src:bytes dst:mutbytes out?:word ok src dst out err src dst
+proc qoi_decode in src:bytes dst:mutbytes out?:word ok = out err =
   locals w:word h:word channels:word space:word stride:word components:word reverse:word
   call qoi_parse src w h channels space else failed
   set components 4
@@ -341,7 +341,7 @@ private proc qoi_write_be32 in dst:mutbytes pos:word value:word ok = err =
   set shift 24
 write:
   shr byte value shift
-  and byte byte 255
+  and byte byte 0xff
   call qoi_put dst pos byte else failed
   eq shift 0 -> done more
 more:
@@ -357,7 +357,7 @@ private proc qoi_flush in dst:mutbytes pos:word run:word ok = err =
   locals tag:word
   eq run 0 -> done flush
 flush:
-  add tag run 191
+  add tag run 0xbf
   call qoi_put dst pos tag else failed
   set run 0
 done:
@@ -384,16 +384,16 @@ delta:
   sub dg g pg
   sub db b pb
   add red dr 2
-  and red red 255
+  and red red 0xff
   add green dg 2
-  and green green 255
+  and green green 0xff
   add blue db 2
-  and blue blue 255
+  and blue blue 0xff
   lt red 4 else try_luma
   lt green 4 else try_luma
   lt blue 4 else try_luma
   shl tag red 4
-  add tag tag 64
+  add tag tag 0x40
   shl green green 2
   add tag tag green
   add tag tag blue
@@ -401,34 +401,34 @@ delta:
   return ok
 try_luma:
   add green dg 32
-  and green green 255
+  and green green 0xff
   lt green 64 else rgb
   sub red dr dg
   add red red 8
-  and red red 255
+  and red red 0xff
   lt red 16 else rgb
   sub blue db dg
   add blue blue 8
-  and blue blue 255
+  and blue blue 0xff
   lt blue 16 else rgb
-  add tag green 128
+  add tag green 0x80
   call qoi_put dst pos tag else failed
   shl tag red 4
   add tag tag blue
   call qoi_put dst pos tag else failed
   return ok
 rgb:
-  set tag 254
+  set tag 0xfe
   call qoi_put dst pos tag else failed
   jump color
 rgba:
-  set tag 255
+  set tag 0xff
   call qoi_put dst pos tag else failed
 color:
   call qoi_put dst pos r else failed
   call qoi_put dst pos g else failed
   call qoi_put dst pos b else failed
-  eq tag 254 -> done alpha
+  eq tag 0xfe -> done alpha
 alpha:
   call qoi_put dst pos a else failed
 done:
@@ -438,7 +438,7 @@ failed:
 end
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
-proc qoi_encode_frame in src:bytes dst:mutbytes width:word height:word stride:word components:word reverse:word space:word out?:word ok src dst width height stride components reverse space out err src dst width height stride components reverse space
+proc qoi_encode_frame in src:bytes dst:mutbytes width:word height:word stride:word components:word reverse:word space:word out?:word ok = out err =
   locals pixels:word size:word cap:word pos:word done:word cursor:word row:word left:word tag:word prev:word run:word r:word g:word b:word a:word
   locals pr:word pg:word pb:word pa:word px:word table:owner i:word
   call qoi_extent width height pixels else failed
@@ -449,7 +449,7 @@ proc qoi_encode_frame in src:bytes dst:mutbytes width:word height:word stride:wo
   le 23 cap else failed
   owner.new table 64 else failed
   set pos 0
-  set tag 1903126886
+  set tag 0x716f6966
   call qoi_write_be32 dst pos tag else discard
   call qoi_write_be32 dst pos width else discard
   call qoi_write_be32 dst pos height else discard
@@ -458,12 +458,12 @@ proc qoi_encode_frame in src:bytes dst:mutbytes width:word height:word stride:wo
   set r 0
   set g 0
   set b 0
-  set a 255
+  set a 0xff
   set pr 0
   set pg 0
   set pb 0
-  set pa 255
-  set prev 255
+  set pa 0xff
+  set prev 0x000000ff
   set run 0
   set done 0
   set cursor row
@@ -535,7 +535,7 @@ end
 
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
-proc qoi_encode in src:bytes dst:mutbytes width:word height:word out?:word ok src dst width height out err src dst width height
+proc qoi_encode in src:bytes dst:mutbytes width:word height:word out?:word ok = out err =
   locals px:word n:word raw:word stride:word components:word reverse:word space:word
   call qoi_extent width height px else failed
   bytes.len n src

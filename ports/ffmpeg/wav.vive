@@ -2,7 +2,7 @@ import ../../core/std/byte_io.vive
 
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
-private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word ok src base extra channels bits tag err src base extra channels bits
+private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word ok = tag err =
   locals at:word valid:word mask:word count:word next:word code:word g1:word g2:word g3:word
   le 22 extra else invalid
   add at base 18
@@ -25,13 +25,13 @@ guid:
   call read_le32 src at code else invalid
   add at base 28
   call read_le32 src at g1 else invalid
-  eq g1 1048576 else invalid
+  eq g1 0x00100000 else invalid
   add at base 32
   call read_le32 src at g2 else invalid
-  eq g2 2852126848 else invalid
+  eq g2 0xaa000080 else invalid
   add at base 36
   call read_le32 src at g3 else invalid
-  eq g3 1905997824 else invalid
+  eq g3 0x719b3800 else invalid
   # PCM carries its full declared precision. For G.711 the extension may
   # instead describe the single encoded sample in each channel's block.
   eq valid 0 -> done precision
@@ -74,7 +74,7 @@ invalid:
   return err
 end
 
-private proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok src base size tag channels rate align err src base size
+private proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
   locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word
   le 14 size else invalid
   call read_le16 src base code else invalid
@@ -148,7 +148,7 @@ end
 # Publish six little-endian uint32s: format tag, channels, rate, block size,
 # data offset and data length. The byte count is 24 on success. No output is
 # written until the entire declared RIFF container and its format are valid.
-proc wav_demux in src:bytes info:mutbytes written?:word ok src info written err src info
+proc wav_demux in src:bytes info:mutbytes written?:word ok = written err =
   locals available:word capacity:word riff:word riff_size:word wave:word end_pos:word pos:word at:word
   locals kind:word size:word payload:word pad:word next:word fmt_pos:word fmt_size:word data_pos:word data_size:word
   locals tag:word channels:word rate:word align:word tail:word
@@ -158,7 +158,7 @@ proc wav_demux in src:bytes info:mutbytes written?:word ok src info written err 
   le 12 available else invalid
   set at 0
   call read_le32 src at riff else invalid
-  eq riff 1179011410 else invalid
+  eq riff 0x46464952 else invalid
   set at 4
   call read_le32 src at riff_size else invalid
   le 4 riff_size else invalid
@@ -166,7 +166,7 @@ proc wav_demux in src:bytes info:mutbytes written?:word ok src info written err 
   le end_pos available else invalid
   set at 8
   call read_le32 src at wave else invalid
-  eq wave 1163280727 else invalid
+  eq wave 0x45564157 else invalid
   set fmt_pos 0
   set fmt_size 0
   set data_pos 0
@@ -184,22 +184,22 @@ chunk:
   add next payload size
   add next next pad
   le next end_pos else invalid
-  eq kind 544501094 -> format is_data
+  eq kind 0x20746d66 -> format is_data
 format:
   eq fmt_pos 0 else invalid
   set fmt_pos payload
   set fmt_size size
   jump advance
 is_data:
-  eq kind 1635017060 -> audio is_fact
+  eq kind 0x61746164 -> audio is_fact
 audio:
   eq data_pos 0 else invalid
-  le payload 4294967295 else invalid
+  le payload 0xffffffff else invalid
   set data_pos payload
   set data_size size
   jump advance
 is_fact:
-  eq kind 1952670054 -> fact advance
+  eq kind 0x74636166 -> fact advance
 fact:
   # fact records stream duration. FFmpeg also decodes the whole last IMA
   # block when its padded samples extend past this count.

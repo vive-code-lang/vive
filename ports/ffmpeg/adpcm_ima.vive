@@ -19,7 +19,7 @@ end
 # Both the declared block and the data length must be whole channel groups.
 # A nonempty final remainder is then large enough to hold its own predictors.
 proc ima_wav_pcm_bytes in size:word block:word channels:word out?:word ok = out err =
-  locals header:word frame:word mask:word invalid:word half:word scaled:word weight:word rest:word blocks:word
+  locals header:word frame:word mask:word invalid:word rest:word blocks:word
   locals covered:word first:word packed:word room:word
   le 1 channels else refused
   le channels 2 else refused
@@ -31,32 +31,7 @@ proc ima_wav_pcm_bytes in size:word block:word channels:word out?:word ok = out 
   eq invalid 0 else refused
   and invalid size mask
   eq invalid 0 else refused
-  # Count full blocks by binary subtraction, then count the final short one.
-  # Only double a scale that still fits in size.
-  set scaled block
-  set weight 1
-  shr half size 1
-scale:
-  le scaled half -> double divide
-double:
-  shl scaled scaled 1
-  shl weight weight 1
-  jump scale
-divide:
-  set rest size
-  set blocks 0
-bit:
-  le scaled rest -> take next
-take:
-  sub rest rest scaled
-  add blocks blocks weight
-next:
-  eq weight 1 -> remainder smaller
-smaller:
-  shr scaled scaled 1
-  shr weight weight 1
-  jump bit
-remainder:
+  divmod blocks rest size block else refused
   eq rest 0 -> measure partial
 partial:
   add blocks blocks 1

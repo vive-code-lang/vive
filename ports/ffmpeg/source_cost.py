@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from importlib.metadata import version
+import subprocess
 import sys
 
 import tiktoken
@@ -27,39 +28,61 @@ def counter(encodings, name, chunks):
             **{enc.name: sum(len(enc.encode(x, disallowed_special=())) for x in chunks) for enc in encodings}}
 
 
+def spelled_exits(source, *, additive_only):
+    result = []
+    for line in source.splitlines(keepends=True):
+        if " proc " in " " + line and " in " in line and " ok " in line and " err " in line:
+            head, exits = line.rstrip("\n").split(" ok ", 1)
+            yes, no = exits.split(" err ", 1)
+            live = [s.partition(":")[0] for s in head.split(" in ", 1)[1].split()
+                    if ":" in s and "?:" not in s]
+
+            def expand(exit_):
+                parts = exit_.split()
+                if parts[0] == "=" and (len(parts) > 1 or not additive_only):
+                    return " ".join(live + parts[1:]) or "-"
+                return exit_
+
+            line = f"{head} ok {expand(yes)} err {expand(no)}\n"
+        result.append(line)
+    return "".join(result)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=CACHE / ("FFmpeg-" + REVISION))
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--revision", help="measure this committed tree instead of current working files")
     args = parser.parse_args()
     encodings = [tiktoken.get_encoding(name) for name in ("o200k_base", "cl100k_base")]
     rows = []
-    for source in [*sorted(PORT.glob("*.vive")), CORE / "std/byte_io.vive", PORT / "main.c", PORT / "image.c", PORT / "media.h"]:
-        rows.append(counter(encodings, str(source.relative_to(CORE.parent)), [source.read_text()]))
+    root = CORE.parent
+    if args.revision:
+        def git(*argv):
+            return subprocess.check_output(["git", *argv], cwd=root, text=True)
+        revision = git("rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").strip()
+        paths = git("ls-tree", "-r", "--name-only", revision, "ports/ffmpeg", "core/std/byte_io.vive").splitlines()
+        read = lambda path: git("show", revision + ":" + path)
+    else:
+        revision = "working tree"
+        paths = [str(p.relative_to(root)) for p in PORT.iterdir()] + ["core/std/byte_io.vive"]
+        read = lambda path: (root / path).read_text()
+    applications = sorted(p for p in paths if p.startswith("ports/ffmpeg/") and p.endswith(".vive") and p.count("/") == 2)
+    host = [p for p in ("core/std/byte_io.vive", "ports/ffmpeg/main.c", "ports/ffmpeg/image.c",
+                        "ports/ffmpeg/video_stream.c", "ports/ffmpeg/media.h") if p in paths]
+    for path in applications + host:
+        rows.append(counter(encodings, path, [read(path)]))
     for source, ranges in REFERENCE.items():
         lines = (args.upstream / source).read_text().splitlines(keepends=True)
         chunks = ["".join(lines[a-1:b]) for a, b in ranges]
         row = counter(encodings, source, chunks)
         row["lines_inclusive"] = ranges
         rows.append(row)
-    # A matched edit on the exact same source. Reconstruct the older, fully
-    # explicit exit lists from shorthand, leaving instructions and comments alone.
-    for source in sorted(PORT.glob("*.vive")):
-        original = source.read_text()
-        spelled = []
-        for line in original.splitlines(keepends=True):
-            if " proc " in " " + line and " in " in line and " ok " in line and " err " in line:
-                head, exits = line.rstrip("\n").split(" ok ", 1)
-                yes, no = exits.split(" err ", 1)
-                live = [s.partition(":")[0] for s in head.split(" in ", 1)[1].split()
-                        if ":" in s and "?:" not in s]
-                def expand(exit_):
-                    parts = exit_.split()
-                    return " ".join((live + parts[1:]) if parts and parts[0] == "=" else parts) or "-"
-                line = f"{head} ok {expand(yes)} err {expand(no)}\n"
-            spelled.append(line)
-        rows.append(counter(encodings, f"{source.name} with fully spelled exit lists", ["".join(spelled)]))
-    report = {"ffmpeg_revision": REVISION, "tiktoken_version": version("tiktoken"), "rows": rows,
+    for path in applications:
+        original = read(path)
+        for label, additive in (("before additive exits", True), ("with fully spelled exit lists", False)):
+            rows.append(counter(encodings, f"{Path(path).name} {label}", [spelled_exits(original, additive_only=additive)]))
+    report = {"ffmpeg_revision": REVISION, "vive_revision": revision, "tiktoken_version": version("tiktoken"), "rows": rows,
               "scope": "Authored text including comments, counted per file or per listed C range. Excludes generated code, prompts, tools, teaching, retries, and billed model tokens."}
     output = json.dumps(report, indent=2) + "\n"
     if args.out: args.out.write_text(output)

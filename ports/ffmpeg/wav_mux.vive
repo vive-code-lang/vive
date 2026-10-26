@@ -33,11 +33,11 @@ stereo:
 mask:
   call wav_append32 dst cursor field else failed
   call wav_append32 dst cursor format else failed
-  set field 1048576     # 00 00 10 00
+  set field 0x00100000     # 00 00 10 00
   call wav_append32 dst cursor field else failed
-  set field 2852126848  # 80 00 00 aa
+  set field 0xaa000080  # 80 00 00 aa
   call wav_append32 dst cursor field else failed
-  set field 1905997824  # 00 38 9b 71
+  set field 0x719b3800  # 00 38 9b 71
   call wav_append32 dst cursor field else failed
   return ok
 failed:
@@ -46,7 +46,7 @@ end
 
 # Emit a RIFF/WAVE header, with a known payload size in bytes.
 # A data chunk's size excludes its pad byte; RIFF's size includes it.
-proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok dst format channels rate size out err dst format channels rate size
+proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok = out err =
   locals block:word shift:word bits:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word scratch:word space:word cursor:word field:word
   le 1 channels else refused
   le channels 2 else refused
@@ -85,10 +85,10 @@ validate:
   eq scratch 0 else refused
   shr frames size shift
   mul rate_bytes block rate
-  le rate_bytes 4294967295 else refused
+  le rate_bytes 0xffffffff else refused
   and pad size 1
   sub riff_size header 8
-  sub limit 4294967295 riff_size
+  sub limit 0xffffffff riff_size
   sub limit limit pad
   le size limit else refused
   add riff_size riff_size size
@@ -97,12 +97,12 @@ validate:
   le header space else refused
 
   set cursor 0
-  set field 1179011410  # RIFF
+  set field 0x46464952  # RIFF
   call wav_append32 dst cursor field else refused
   call wav_append32 dst cursor riff_size else refused
-  set field 1163280727  # WAVE
+  set field 0x45564157  # WAVE
   call wav_append32 dst cursor field else refused
-  set field 544501094  # fmt
+  set field 0x20746d66  # fmt
   call wav_append32 dst cursor field else refused
   call wav_append32 dst cursor fmt_size else refused
   call wav_append16 dst cursor tag else refused
@@ -121,7 +121,7 @@ cb_size:
   set field 0
   call wav_append16 dst cursor field else refused
 fact:
-  set field 1952670054  # fact
+  set field 0x74636166  # fact
   call wav_append32 dst cursor field else refused
   set field 4
   call wav_append32 dst cursor field else refused
@@ -133,7 +133,7 @@ empty_fact:
 fact_count:
   call wav_append32 dst cursor frames else refused
 data:
-  set field 1635017060  # data
+  set field 0x61746164  # data
   call wav_append32 dst cursor field else refused
   call wav_append32 dst cursor size else refused
   set out cursor
