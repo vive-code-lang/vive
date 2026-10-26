@@ -76,10 +76,38 @@ done:
   return ok
 end
 
+# Resolve the rate supplied to libavformat before an audio decoder opens.
+# The input is the body of one TrackEntry, not the enclosing Tracks span.
+proc mkv_track_audio_rate in src:bytes start:word stop:word outRate?:word ok = outRate err =
+  locals id:word audio:word audioEnd:word a:word b:word seekRate:word
+  set id 0xe1
+  set audio 0
+  set audioEnd 0
+  set a 0
+  set b 0
+  call ebml_find src start stop id audio audioEnd ?
+  set id 0x78b5
+  call ebml_find src audio audioEnd id a b ?
+  eq a 0 -> sampling explicit
+sampling:
+  set id 0xb5
+  call ebml_find src audio audioEnd id a b ?
+  eq a 0 -> default_rate explicit
+default_rate:
+  set seekRate 8000
+  jump publish
+explicit:
+  set seekRate 0
+  call mkv_rate src a b seekRate ?
+publish:
+  set outRate seekRate
+  return ok
+end
+
 # A/V demux clocks are in Segment ticks; decoders consume priming in samples.
 # cursor..end contains the just-returned TrackEntry and any preceding siblings.
 proc mkv_track_timing in src:bytes cursor:word end:word scale:word rate:word delayNs?:word delayTicks?:word skipSamples?:word prerollNs?:word prerollSamples?:word ok = delayNs delayTicks skipSamples prerollNs prerollSamples err =
-  locals id:word start:word stop:word zero:word ns:word one:word billion:word near:word ticks:word samples:word preroll:word lead:word audio:word audioEnd:word a:word b:word seekRate:word
+  locals id:word start:word stop:word zero:word ns:word one:word billion:word near:word ticks:word samples:word preroll:word lead:word seekRate:word
   set id 0xae
   set start 0
   set stop 0
@@ -111,26 +139,7 @@ no_preroll:
 seek_rate:
   # The container converts SeekPreRoll at OutputSamplingFrequency, falling
   # back to SamplingFrequency. Opus pre-skip remains on its fixed 48 kHz clock.
-  set id 0xe1
-  set audio 0
-  set audioEnd 0
-  set a 0
-  set b 0
-  call ebml_find src start stop id audio audioEnd ?
-  set id 0x78b5
-  call ebml_find src audio audioEnd id a b ?
-  eq a 0 -> sampling explicit
-sampling:
-  set id 0xb5
-  call ebml_find src audio audioEnd id a b ?
-  eq a 0 -> default_rate explicit
-default_rate:
-  set seekRate 8000
-  jump rescale
-explicit:
-  set seekRate 0
-  call mkv_rate src a b seekRate ?
-rescale:
+  call mkv_track_audio_rate src start stop seekRate ?
   call av_rescale_rnd preroll seekRate billion near lead ?
   le lead 0x7fffffff ?
 publish:
