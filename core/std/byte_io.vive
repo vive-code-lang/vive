@@ -1,5 +1,10 @@
 import storage
 
+# Preserve an element when a byte map only rearranges or re-encodes it.
+proc word_identity in element:word ok = err =
+  return ok
+end
+
 proc read_le16 in src:bytes offset:word value?:word ok = value err =
   bytes.read value src offset u16le else failed
   return ok
