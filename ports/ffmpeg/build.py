@@ -19,14 +19,15 @@ def main():
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
-    parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for automatic video input and raw output")
+    parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decode and Matroska stream copy")
     parser.add_argument("--sanitize", action="store_true", help="instrument the checked program and host with ASan/UBSan")
     parser.add_argument("--transcode-test-hooks", action="store_true", help="enable native decoder lifetime and refusal probes")
+    parser.add_argument("--remux-test-hooks", action="store_true", help="enable native muxer lifetime and refusal probes")
     args = parser.parse_args()
     if args.ffmpeg_build and args.audio_only:
         parser.error("the FFmpeg-linked video command requires video support")
-    if args.transcode_test_hooks and not args.ffmpeg_build:
-        parser.error("transcode test hooks require --ffmpeg-build")
+    if (args.transcode_test_hooks or args.remux_test_hooks) and not args.ffmpeg_build:
+        parser.error("client test hooks require --ffmpeg-build")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     flags = ["-std=c11", "-O3", "-fPIC", "-I", str(CORE / "runtime")]
@@ -70,12 +71,17 @@ def main():
         from avclient import client_link
         ffmpeg = args.ffmpeg_build.resolve()
         transcode = PORT / "transcode"
+        remux = PORT / "remux"
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
+        formats += export("driver", ["remux"], remux, remux / "mux.vive")
         formats += export("hflip", ["hflip_row"])
-        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_REMUX",
+                  "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
         if args.transcode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")
-        host += [transcode / "command.c", transcode / "host.c"]
+        if args.remux_test_hooks:
+            flags.append("-DVIVE_REMUX_TESTS")
+        host += [transcode / "command.c", transcode / "host.c", remux / "command.c", remux / "host.c"]
         link = client_link(ffmpeg)
         link[0] = args.cc
         pos = link.index("ffprobe_g")

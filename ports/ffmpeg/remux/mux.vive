@@ -1,0 +1,192 @@
+import storage
+
+# A pending packet keeps its originating input alive. A mapped packet also
+# holds the output writer, so it cannot be submitted to a different writer.
+resource RemuxInput h:word
+resource RemuxConfig h:word
+resource RemuxWriter h:word
+resource RemuxEnded h:word
+resource RemuxShell h:word
+resource RemuxPending input:word packet:word
+resource RemuxMapped input:word writer:word packet:word
+
+private foreign trusted nounwind proc raw_input c vm_input_open in h?:word ok h err -
+private foreign trusted nounwind proc raw_count c vm_input_streams in h:word n?:word ok = n err =
+private foreign trusted nounwind proc raw_kind c vm_stream_kind in h:word index:word kind?:word ok = kind err =
+private foreign trusted nounwind proc raw_output c vm_output_new in h?:word ok h err -
+private foreign trusted nounwind proc raw_add c vm_add_stream in input:word output:word index:word dest?:word ok = dest err =
+private foreign trusted nounwind proc raw_header c vm_header in h:word ok = err =
+private foreign trusted nounwind proc raw_shell c vm_packet_new in h?:word ok h err -
+private foreign trusted nounwind proc raw_read c vm_read in input:word packet:word index?:word key?:word why?:word ok = index key err = why
+private foreign trusted nounwind proc raw_map c vm_map in input:word writer:word packet:word dest:word ok = err =
+private foreign trusted nounwind proc raw_drop c vm_drop in packet:word ok = err =
+private foreign trusted nounwind proc raw_write c vm_write in writer:word packet:word ok = err =
+private foreign trusted nounwind proc raw_trailer c vm_trailer in writer:word ok = err =
+private foreign trusted nounwind proc raw_free c vm_packet_free in h:word ok - err -
+private foreign trusted nounwind proc raw_close_output c vm_output_close in h:word ok - err -
+private foreign trusted nounwind proc raw_close_input c vm_input_close in h:word ok - err -
+
+proc remux_open in input?:RemuxInput ok input err -
+  locals h:word
+  call raw_input h ?
+  pack input h
+  return ok
+end
+
+proc remux_count in input:RemuxInput n?:word ok = n err =
+  locals h:word
+  unpack input h
+  call raw_count h n else failed
+  pack input h
+  return ok
+failed:
+  pack input h
+  return err
+end
+
+proc remux_kind in input:RemuxInput index:word kind?:word ok = kind err =
+  locals h:word
+  unpack input h
+  call raw_kind h index kind else failed
+  pack input h
+  return ok
+failed:
+  pack input h
+  return err
+end
+
+proc remux_new in config?:RemuxConfig ok config err -
+  locals h:word
+  call raw_output h ?
+  pack config h
+  return ok
+end
+
+proc remux_add in input:RemuxInput config:RemuxConfig index:word dest?:word ok = dest err =
+  locals i:word o:word
+  unpack input i
+  unpack config o
+  call raw_add i o index dest else failed
+  pack input i
+  pack config o
+  return ok
+failed:
+  pack input i
+  pack config o
+  return err
+end
+
+proc remux_header in config:RemuxConfig writer?:RemuxWriter ok writer err config
+  locals h:word
+  unpack config h
+  call raw_header h else failed
+  pack writer h
+  return ok
+failed:
+  pack config h
+  return err
+end
+
+proc remux_packet in shell?:RemuxShell ok shell err -
+  locals h:word
+  call raw_shell h ?
+  pack shell h
+  return ok
+end
+
+# av_read_frame holds a reference on success and leaves the shell blank on
+# any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
+proc remux_read in input:RemuxInput shell:RemuxShell pending?:RemuxPending index?:word key?:word why?:word ok pending index key err input shell why
+  locals i:word p:word
+  unpack input i
+  unpack shell p
+  call raw_read i p index key why else failed
+  pack pending i p
+  return ok
+failed:
+  pack input i
+  pack shell p
+  return err
+end
+
+proc remux_discard in pending:RemuxPending input?:RemuxInput shell?:RemuxShell ok input shell err input shell
+  locals i:word p:word
+  unpack pending i p
+  call raw_drop p else failed
+  pack input i
+  pack shell p
+  return ok
+failed:
+  pack input i
+  pack shell p
+  return err
+end
+
+proc remux_map in pending:RemuxPending writer:RemuxWriter dest:word mapped?:RemuxMapped ok dest mapped err pending writer dest
+  locals i:word o:word p:word
+  unpack pending i p
+  unpack writer o
+  call raw_map i o p dest else retained
+  pack mapped i o p
+  return ok
+retained:
+  pack pending i p
+  pack writer o
+  return err
+end
+
+# av_interleaved_write_frame blanks the packet even on error. Only the empty
+# shell comes back; there is no remaining payload for a caller to retry or drop.
+proc remux_write in mapped:RemuxMapped input?:RemuxInput writer?:RemuxWriter shell?:RemuxShell ok input writer shell err input writer shell
+  locals i:word o:word p:word
+  unpack mapped i o p
+  call raw_write o p else failed
+  pack input i
+  pack writer o
+  pack shell p
+  return ok
+failed:
+  pack input i
+  pack writer o
+  pack shell p
+  return err
+end
+
+proc remux_trailer in writer:RemuxWriter ended?:RemuxEnded ok ended err ended
+  locals h:word
+  unpack writer h
+  call raw_trailer h else failed
+  pack ended h
+  return ok
+failed:
+  pack ended h
+  return err
+end
+
+proc remux_free in shell:RemuxShell ok - err -
+  locals h:word
+  unpack shell h
+  call raw_free h ?
+  return ok
+end
+
+proc remux_abort_setup in config:RemuxConfig ok - err -
+  locals h:word
+  unpack config h
+  call raw_close_output h ?
+  return ok
+end
+
+proc remux_close_output in ended:RemuxEnded ok - err -
+  locals h:word
+  unpack ended h
+  call raw_close_output h ?
+  return ok
+end
+
+proc remux_close_input in input:RemuxInput ok - err -
+  locals h:word
+  unpack input h
+  call raw_close_input h ?
+  return ok
+end

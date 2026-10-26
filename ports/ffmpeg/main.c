@@ -1,6 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
 #include "flac_output.h"
+#ifdef VIVE_WITH_REMUX
+#include "remux/host.h"
+#endif
 
 #include <errno.h>
 #include <stdlib.h>
@@ -245,6 +248,9 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+#ifdef VIVE_WITH_REMUX
+    if (remux_requested(argc, argv)) return remux_command(argc, argv);
+#endif
 #ifdef VIVE_WITH_TRANSCODE
     if (transcode_requested(argc, argv)) return transcode_command(argc, argv);
 #endif

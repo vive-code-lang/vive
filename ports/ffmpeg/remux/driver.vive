@@ -1,0 +1,162 @@
+import mux.vive
+
+# Audio mode: 0 omit, 1 optional, 2 required. Keep the first input index of each type.
+private proc select_streams in input:RemuxInput mode:word video?:word audio?:word ok = video audio err =
+  locals count:word position:word kind:word v:word a:word
+  le mode 2 ?
+  call remux_count input count ?
+  set position 0
+  set v 0xffffffffffffffff
+  set a 0xffffffffffffffff
+next:
+  lt position count -> inspect done
+inspect:
+  call remux_kind input position kind ?
+  eq kind 1 -> is_video consider_audio
+is_video:
+  eq v 0xffffffffffffffff -> keep_video advance
+keep_video:
+  set v position
+  jump advance
+consider_audio:
+  eq kind 2 -> is_audio advance
+is_audio:
+  eq mode 0 -> advance first_audio
+first_audio:
+  eq a 0xffffffffffffffff -> keep_audio advance
+keep_audio:
+  set a position
+advance:
+  drop kind
+  add position position 1
+  jump next
+done:
+  lt v count ?
+  eq mode 2 -> require_audio selected
+require_audio:
+  lt a count ?
+selected:
+  set video v
+  set audio a
+  return ok
+end
+
+# Output stream order follows the mapping request, even if audio appears first in the input.
+private proc configure in input:RemuxInput video:word audio:word config?:RemuxConfig video_out?:word audio_out?:word ok = config video_out audio_out err =
+  locals setup:RemuxConfig v:word a:word
+  call remux_new setup ?
+  call remux_add input setup video v else cleanup
+  eq audio 0xffffffffffffffff -> omit add_audio
+omit:
+  set a 0xffffffffffffffff
+  jump done
+add_audio:
+  call remux_add input setup audio a else cleanup
+done:
+  move setup config
+  set video_out v
+  set audio_out a
+  return ok
+cleanup:
+  call remux_abort_setup setup -> failed failed
+failed:
+  return err
+end
+
+private proc copy_packets in input:RemuxInput writer:RemuxWriter video:word audio:word video_out:word audio_out:word copyinkf:word count?:word ok = count err =
+  locals shell:RemuxShell pending:RemuxPending mapped:RemuxMapped index:word key:word why:word dest:word n:word video_started:word audio_started:word
+  call remux_packet shell ?
+  set n 0
+  # Each output stream independently waits for a key packet unless -copyinkf allows startup.
+  set video_started copyinkf
+  set audio_started copyinkf
+read:
+  call remux_read input shell pending index key why -> packet stopped
+packet:
+  eq index video -> video_packet other
+other:
+  eq audio 0xffffffffffffffff -> skip choose_audio
+choose_audio:
+  eq index audio -> audio_packet skip
+video_packet:
+  eq video_started 1 -> map_video first_video
+first_video:
+  set video_started key
+  eq key 0 -> skip map_video
+map_video:
+  set dest video_out
+  jump map
+audio_packet:
+  eq audio_started 1 -> map_audio first_audio
+first_audio:
+  set audio_started key
+  eq key 0 -> skip map_audio
+map_audio:
+  set dest audio_out
+map:
+  drop index
+  drop key
+  call remux_map pending writer dest mapped else abandon
+  call remux_write mapped input writer shell else failed
+  add n n 1
+  jump read
+skip:
+  drop index
+  drop key
+  call remux_discard pending input shell -> read failed
+abandon:
+  call remux_discard pending input shell -> failed failed
+stopped:
+  eq why 1 -> retry terminal
+retry:
+  drop why
+  jump read
+terminal:
+  eq why 0 -> eof failed
+eof:
+  call remux_free shell ?
+  set count n
+  return ok
+failed:
+  call remux_free shell -> refused refused
+refused:
+  return err
+end
+
+# Try the trailer once after a successful header, including read/write errors,
+# then close both owners. Publish the count only if all stages succeeded.
+proc remux in audio_mode:word copyinkf:word packets?:word ok = packets err =
+  locals input:RemuxInput config:RemuxConfig writer:RemuxWriter ended:RemuxEnded video:word audio:word video_out:word audio_out:word n:word success:word
+  le audio_mode 2 ?
+  le copyinkf 1 ?
+  call remux_open input ?
+  call select_streams input audio_mode video audio else close_input
+  call configure input video audio config video_out audio_out else close_input
+  call remux_header config writer else close_config
+  call copy_packets input writer video audio video_out audio_out copyinkf n -> copied interrupted
+copied:
+  set success 1
+  jump trailer
+interrupted:
+  set n 0
+  set success 0
+trailer:
+  call remux_trailer writer ended -> close_ended trailer_failed
+trailer_failed:
+  set success 0
+close_ended:
+  call remux_close_output ended -> finish output_failed
+output_failed:
+  set success 0
+finish:
+  call remux_close_input input ?
+  eq success 1 ?
+  set packets n
+  return ok
+close_config:
+  call remux_abort_setup config -> close_input close_input
+close_input:
+  call remux_close_input input -> refused refused
+refused:
+  return err
+end
