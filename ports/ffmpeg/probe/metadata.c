@@ -208,3 +208,16 @@ bool probe_wave_tags(struct Probe *p,uint64_t data_at,uint64_t *declared)
     }
     return true;
 }
+
+extern bool vive_probe_aiff_text(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+bool probe_aiff_tags(struct Probe *p,uint64_t end)
+{
+    static const char *keys[]={"title","author","copyright","comment"};
+    for (uint64_t cursor=12; cursor<end;) {
+        uint64_t key,at,length;
+        if (!vive_probe_aiff_text(p->bytes,p->size,cursor,end,&cursor,&key,&at,&length)) return false;
+        if (!key) break;
+        if (!put(&p->tags,literal(keys[key-5]),(struct Text){p->bytes+at,length})) return false;
+    }
+    return true;
+}

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "probe.h"
 #include "../matroska/matroska.h"
+#include <errno.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +45,38 @@ static bool add_packet(struct Probe *p,struct Packet packet)
     p->packets[p->count++] = packet;
     p->streams[packet.stream].packet_count++;
     return true;
+}
+extern bool vive_probe_aiff_header(const uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,
+                                   uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+extern bool vive_probe_aiff_packet(uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+static const char *read_aiff(struct Probe *p)
+{
+    static const enum Codec codecs[]={0,S8,S16BE,S24BE,S32BE,S16LE,U8,F32BE,F64BE};
+    static const char *layouts[]={NULL,NULL,NULL,"2.1","4.0","5.0(side)","5.1(side)","6.1","8 channels (FL+FR+FC+LFE+SL+SR+BL+BR)"};
+    struct Stream *s=add_stream(p);
+    uint64_t codec,tag,align,layout,origin,extent,metadata_end;
+    if (!vive_probe_aiff_header(p->bytes,p->size,p->pipe,&codec,&s->second,&s->first,&s->frames,&tag,&s->bits,
+                                &align,&layout,&origin,&extent,&metadata_end)) return "AIFF header";
+    if (!codec) { p->error_code=-EPERM; return "AIFF sound before COMM on a pipe"; }
+    s->codec=codecs[codec]; s->layout_name=layouts[layout];
+    uint32_t fourcc=(uint32_t)tag;
+    s->tag=(fourcc<<24)|((fourcc&0xff00)<<8)|((fourcc>>8)&0xff00)|(fourcc>>24);
+    if (s->codec==S24BE || s->codec==S32BE) s->raw_bits=s->bits;
+    s->time_num=1; s->time_den=s->first; s->start=p->start_us=0; s->duration=(int64_t)s->frames;
+    if (s->frames) {
+        uint64_t us;
+        if (!vive_probe_rescale(s->frames,1000000,s->first,&us)) return "AIFF duration";
+        p->duration_us=(int64_t)us;
+    }
+    if (!probe_aiff_tags(p,metadata_end)) return "AIFF metadata";
+    for (uint64_t used=0;used<extent;) {
+        uint64_t n,pts,dt;
+        if (!vive_probe_aiff_packet(extent,used,align,&n,&pts,&dt)) return "AIFF packet";
+        if (!add_packet(p,(struct Packet){.pos=origin+used,.at=origin+used,.size=n,.pts=(int64_t)pts,
+                                          .dts=(int64_t)pts,.duration=(int64_t)dt,.key=true})) return "packet allocation";
+        used+=n;
+    }
+    return NULL;
 }
 static const char *read_wave(struct Probe *p)
 {
@@ -221,7 +254,7 @@ const char *probe_media(struct Probe *p)
     p->start_us=p->duration_us=NO_TS;
     if (!vive_probe_format(p->bytes,p->size,&container,&p->score)) return "unknown container";
     p->format=(enum Container)container;
-    const char *error=p->format==WAVE ? read_wave(p) : read_mkv(p);
+    const char *error=p->format==AIFF ? read_aiff(p) : p->format==WAVE ? read_wave(p) : read_mkv(p);
     if (!error && p->chapter_count && !probe_chapter_ends(p)) return "chapter end time";
     if (!error && !p->pipe && p->duration_us>0 &&
         !vive_av_rescale_rnd(p->size,8000000,(uint64_t)p->duration_us,0,&p->bit_rate)) return "container bitrate";

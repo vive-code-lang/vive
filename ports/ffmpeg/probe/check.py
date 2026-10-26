@@ -151,6 +151,8 @@ def main():
     p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
     p.add_argument("--hierarchy", action="store_true", help="compare flat and INI text, hierarchy and escaping")
     p.add_argument("--sections", action="store_true", help="also compare chapter and error records")
+    p.add_argument("--aiff", action="store_true", help="include AIFF and AIFF-C PCM file/pipe records")
+    p.add_argument("--aiff-writer", type=Path, help="actual vive-aiff executable for finite stdout fixtures")
     a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
     stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
     cases = [wave(ffmpeg, a.work, codec, ch, n) for codec,ch,n in (("u8",1,6190),("s16le",2,6190),("s24le",1,6190),("s32le",6,6190))]
@@ -249,6 +251,9 @@ def main():
         report["hierarchical_sections"]=check_sections(run,a.app,stock,ffmpeg,a.work,original,base,writers)
     if a.sections:
         report["sections"]=check_sections(run,a.app,stock,ffmpeg,a.work,original,base)
+    if a.aiff:
+        from aiff_check import check_aiff
+        report["aiff"]=check_aiff(run,a.app,stock,ffmpeg,a.work,a.aiff_writer)
     text=json.dumps(report,indent=2)+"\n"
     if a.report: a.report.write_text(text)
     print(text,end="")

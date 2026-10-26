@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFprobe reads the declared COMM duration separately from the physical SSND
+# packet span. libavformat/aiffdec.c from the pinned upstream is the reference.
+import ../aiff/container.vive
+
+# A declared chunk may extend to physical EOF. Return its logical size for
+# SSND offset interpretation and a separately bounded span for every read.
+private proc probe_aiff_chunk in src:bytes pos:word action?:word body?:word size?:word available?:word next?:word ok = action body size available next err =
+  locals total:word room:word limit:word header:word pad:word rest:word
+  bytes.len total src
+  le pos total ?
+  sub room total pos
+  le 8 room ?
+  set header 8
+  set limit 0x100000010
+  call aiff_chunk src[pos,header] limit action size pad rest ?
+  add body pos 8
+  sub room total body
+  select.lt available room size room size
+  add next body available
+  sub room total next
+  select.lt pad room pad room pad
+  add next next pad
+  return ok
+end
+
+# Publish the real codec, declared duration, visible text boundary and bounded
+# physical sound span. A zero codec means SSND preceded COMM on a pipe.
+proc probe_aiff_header in src:bytes pipe:word codec?:word channels?:word rate?:word frames?:word tag?:word bits?:word align?:word layout?:word origin?:word extent?:word tagsEnd?:word ok = codec channels rate frames tag bits align layout origin extent tagsEnd err =
+  locals total:word formEnd:word kind:word frameBytes:word fmt:word ch:word hz:word declared:word fourcc:word depth:word stride:word chan:word sound:word length:word pos:word cursor:word action:word at:word logical:word count:word after:word skip:word n:word room:word version:word metadataEnd:word
+  bytes.len total src
+  call aiff_form src kind formEnd ?
+  add formEnd formEnd 12
+  select.lt formEnd total formEnd total formEnd
+  set fmt 0
+  set ch 0
+  set hz 0
+  set declared 0
+  set fourcc 0
+  set depth 0
+  set stride 0
+  set chan 0
+  set sound 0
+  set length 0
+  set cursor 12
+scan:
+  set pos cursor
+  le formEnd pos -> done readable
+readable:
+  sub room total pos
+  lt room 8 -> done header
+header:
+  call probe_aiff_chunk src pos action at logical count after ?
+  set cursor after
+  eq action 1 -> comm maybe_sound
+comm:
+  drop fmt
+  drop ch
+  drop hz
+  drop declared
+  drop fourcc
+  call aiff_comm src[at,count] kind logical fmt ch hz declared fourcc ?
+  le declared 0x7fffffff ?
+  drop depth
+  drop stride
+  call aiff_pcm fmt ch depth stride frameBytes ?
+  drop frameBytes
+  eq sound 0 -> advance close
+maybe_sound:
+  eq action 2 -> ssnd maybe_version
+ssnd:
+  call aiff_sound src[at,count] logical skip n ?
+  sub room count 8
+  le skip room ?
+  add sound at 8
+  add sound sound skip
+  sub room total sound
+  select.lt length room n room n
+  drop n
+  drop skip
+  eq pipe 0 -> advance need_comm
+need_comm:
+  eq fmt 0 -> nonseekable close
+nonseekable:
+  set metadataEnd pos
+  jump publish
+maybe_version:
+  eq action 3 -> fver maybe_channel
+fver:
+  call aiff_version src[at,count] version ?
+  drop version
+  jump advance
+maybe_channel:
+  eq action 4 -> chan_chunk advance
+chan_chunk:
+  drop chan
+  call aiff_channel src[at,count] chan ?
+advance:
+  drop action
+  drop at
+  drop logical
+  drop count
+  drop after
+  jump scan
+close:
+  set metadataEnd pos
+  jump validate
+done:
+  set metadataEnd formEnd
+validate:
+  lt 0 fmt ?
+  lt 0 sound ?
+  eq chan 0 -> publish consistent
+consistent:
+  eq ch chan ?
+publish:
+  set codec fmt
+  set channels ch
+  set rate hz
+  set frames declared
+  set tag fourcc
+  set bits depth
+  set align stride
+  set layout chan
+  set origin sound
+  set extent length
+  set tagsEnd metadataEnd
+  return ok
+end
+
+# Iterate visible text in original chunk order. Embedded NUL ends an AIFF text
+# field when exposed via the stock dictionary.
+proc probe_aiff_text in src:bytes cursor:word limit:word next?:word key?:word at?:word length?:word ok = next key at length err =
+  locals action:word body:word logical:word count:word after:word total:word room:word offset:word byte:word
+  bytes.len total src
+scan:
+  le limit cursor -> done header
+header:
+  sub room total cursor
+  lt room 8 -> done inspect
+inspect:
+  call probe_aiff_chunk src cursor action body logical count after ?
+  set cursor after
+  lt action 5 -> advance text
+text:
+  set offset 0
+find_nul:
+  eq offset count -> found byte_at
+byte_at:
+  add room body offset
+  bytes.load byte src room ?
+  eq byte 0 -> found increase
+increase:
+  add offset offset 1
+  jump find_nul
+found:
+  set next cursor
+  set key action
+  set at body
+  set length offset
+  return ok
+advance:
+  drop action
+  drop body
+  drop logical
+  drop count
+  drop after
+  jump scan
+done:
+  set next limit
+  set key 0
+  set at 0
+  set length 0
+  return ok
+end
+
+# Keep the shared block-aligned schedule. A final fractional sample remains
+# visible in the physical packet, without adding a frame to its duration.
+proc probe_aiff_packet in extent:word used:word align:word length?:word pts?:word duration?:word ok = length pts duration err =
+  locals frames:word tail:word bounded:word past:word max:word rem:word
+  lt used extent ?
+  divmod frames tail extent align ?
+  sub bounded extent tail
+  lt used bounded -> aligned fractional
+aligned:
+  divmod max rem 4096 align ?
+  mul max max align
+  call aiff_packet bounded used align length pts duration ?
+  add past used length
+  eq past bounded -> final done
+final:
+  lt length max -> add_tail done
+add_tail:
+  add length length tail
+  return ok
+fractional:
+  eq used bounded ?
+  set pts 0x8000000000000000
+  set length tail
+  set duration 0
+done:
+  return ok
+end

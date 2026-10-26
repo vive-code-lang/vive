@@ -148,7 +148,7 @@ int main(int argc,char **argv)
         if (!o.pipe) fclose(f);
         if (bytes) {
             p.bytes=bytes; errno=0; detail=probe_media(&p);
-            if (detail) code=errno==ENOMEM ? -ENOMEM : -1094995529; /* AVERROR_INVALIDDATA */
+            if (detail) code=p.error_code ? p.error_code : errno==ENOMEM ? -ENOMEM : -1094995529; /* AVERROR_INVALIDDATA */
         }
     }
     bool ok;

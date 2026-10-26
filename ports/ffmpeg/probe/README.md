@@ -1,6 +1,6 @@
 # Standalone Vive ffprobe
 
-`vive-ffprobe` prints packet, stream, chapter and format records for Matroska MPEG-4 Part 2, AVC, PCM S16LE and FLAC, and for integer PCM or G.711 WAVE. It runs the checked Vive container readers and codec-header and timing procedures. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
+`vive-ffprobe` prints packet, stream, chapter and format records for Matroska MPEG-4 Part 2, AVC, PCM S16LE and FLAC, for integer PCM or G.711 WAVE, and for PCM AIFF and AIFF-C. It runs the checked Vive container readers and codec-header and timing procedures. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
 
 ```sh
 python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
@@ -20,6 +20,8 @@ python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
 
 Timing fields can be absent. For example, unseekable WAVE with no declared sample count may have no duration. The MPEG-4 path reads sequence/VOL and one VOP per packet. The AVC path reads one SPS and PPS from the decoder configuration. It checks length-prefixed access units against that configuration and reads cropped dimensions from the sequence header. Constrained Baseline, High and High 10 streams are covered. For profiles that permit B slices, the current parser requires a VUI reorder bound. Changed in-band SPS/PPS and nonzero CodecDelay are outside the admitted profile. Pixel format, color and transform fields, decoded frame records, frame rates inferred from variable packet spacing, program records, packet skip side data, attachments, WAVE ID3 chapters, and nested or language-qualified Matroska tags are outside this slice. WAVE INFO tags are read before data.
 
+AIFF uses its checked FORM, chunk, COMM, SSND, layout and PCM packet readers. It reports the COMM frame count as the stream duration and exposes the physical PCM independently. That matters for zero-count headers, open-ended FORM or SSND sizes, and a final fractional sample. Files can seek back to sound that precedes COMM and can read text or channel layouts after sound. A pipe requires COMM first and finishes header discovery at SSND. The regular stock AIFF mux writes a zero FORM length on nonseekable output, which neither probe admits as a valid AIFF file. Vive’s explicit finite-pipe writer emits the same usable bytes as seekable stock output. The supported AIFF encodings are signed 8/16/24/32-bit big-endian PCM, signed 16-bit little-endian, unsigned 8-bit, and big-endian float32/float64. [Checked AIFF reader](../aiff/README.md)
+
 ## Independent checks
 
 ```sh
@@ -35,6 +37,8 @@ The release and sanitizer checks each matched 396 file/pipe projections across 2
 The AVC/FLAC suite extends that evidence to 28 files. Each build matched 516 JSON comparisons, the 1,050 text comparisons and 706 individual packets on each transport. It covers a cropped SPS, stream-order B pictures, three AVC profiles, genuine FLAC frame durations and 34-byte decoder initialization. [Codec results](codec-results.json)
 
 Each build matched stock on 480 chapter comparisons across 12 fixtures and 72 error comparisons, using all four writers and both file and pipe inputs. It exercises a late Matroska SeekHead target, unindexed chapters, signed IDs and ticks, WAVE cue order, malformed label text, and errors from actual files and pipes. [Section results](section-results.json)
+
+Run `check.py` with `--aiff --aiff-writer "$WORK/aiff/vive-aiff"` to add direct AIFF file and pipe comparisons, including an actual finite mux. The fixture matrix selects complete packet, stream and format records, as well as packet payload bytes. [AIFF probe results](aiff-results.json)
 
 The flat and INI suite adds 1,450 byte-for-byte comparisons per build, including nested sections, empty sections, escaped metadata keys and packet data. [Hierarchical writer results](hierarchy-results.json)
 
