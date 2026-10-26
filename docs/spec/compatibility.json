@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
+  "core_reviewed_commit": "893b6bce08020fab51b496c7eb940a475c671154",
   "surface_implementation": "not-started",
   "automatic_surface_lowering": "not-implemented",
   "contracts": [
@@ -12,7 +12,7 @@
       "id": "VC-001",
       "title": "Meaning and representation",
       "surface_status": "specified-candidate",
-      "core_status": "wrapping System/storage/host words; Surface range guards needed",
+      "core_status": "wrapping System/storage/host words; typed width-specific sign extension and shifts; Surface range guards needed",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -171,7 +171,7 @@
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "specified-candidate",
-      "core_status": "read-only Rust-host export; typed C words, named results and byte-view admission",
+      "core_status": "read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves",
       "connector_status": "pending",
       "profiles": [
         "rust-host",
@@ -742,6 +742,20 @@
         "VC-013"
       ],
       "note": "Conformance also executes the reference and C host-result suite for ordering, transactional publication and aliases."
+    },
+    {
+      "id": "foreign-cursor",
+      "path": "core/examples/resource/read-cursors.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-012",
+        "VC-013"
+      ],
+      "note": "Conformance checks declaring-module grants, reference rejection and C object compilation; real-file execution is a separate Linux fixture."
     }
   ]
 }

@@ -1,6 +1,7 @@
 import Lean
 import Vive
 import Vive.Values.IndexedBuffer
+import Vive.Values.Native
 import Vive.Values.Loans
 import Vive.Values.WindowReference
 import Vive.Values.RangeReference

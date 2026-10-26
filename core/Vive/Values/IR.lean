@@ -166,6 +166,9 @@ structure Proc where
   keyParams : List String := []
   tabulate : Option TableSpec := none
   byteMap : Option MapSpec := none
+  /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
+      of foreign unwinding are trusted assumptions, not a checked body. -/
+  foreignSymbol : Option String := none
   deriving Repr, Inhabited
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

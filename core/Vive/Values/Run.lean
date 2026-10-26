@@ -360,6 +360,8 @@ private def exec (p : Checked) (policy : RunPolicy) :
     | .jump pc => exec p policy fuel { f with pc } stack mem
     | .step (.call name _ args) yes no =>
       let callee ← findProc p name
+      if callee.decl.foreignSymbol.isSome then
+        throw s!"reference execution does not support trusted foreign leaf '{name}'"
       let values := args.map (fun i => f.slots[i]!)
       let saved := moveArgs f.slots args
       let k := Continuation.mk { f with slots := saved } args yes no
@@ -374,6 +376,8 @@ private def exec (p : Checked) (policy : RunPolicy) :
 def runHostObserved (p : Checked) (name : String) (inputs : List HostInput)
     (fuel : Nat := 100000) (policy : RunPolicy := {}) : Result (RunReport × Array ByteArray) := do
   let p ← lowerKeys p name
+  if let some foreign := p.procs.find? (·.decl.foreignSymbol.isSome) then
+    throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   let d := proc.decl
   let outputs ← d.hostEntryResults

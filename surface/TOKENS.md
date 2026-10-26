@@ -57,7 +57,7 @@ Recovered features and guarantees in [FEATURES.md](FEATURES.md) may not silently
 
 Start with a six-task development pilot. Before the held-out run, freeze 24 independent tasks across scalar/domain work, records/owned collections, resource protocols, concurrent work, foreign/query integration and maintenance. Include successful programs and repairs of invalid programs. Cover multiple resource profiles and both ordinary and failure/cancellation paths.
 
-Use at least two pinned model configurations and their named, versioned tokenizers. Record exact prompts, API summaries, tools, settings, dates, repetitions, run ordering and independent test hashes. Keep task selection and budgets independent of which notation wins. Preserve the familiar/compact/structured authoring comparison over the same semantics.
+Use at least two pinned model configurations and their named, versioned tokenizers. Record exact prompts, API summaries, tools, settings, dates, repetitions, run ordering and the Git revisions of independent tests. Keep task selection and budgets independent of which notation wins. Preserve the familiar/compact/structured authoring comparison over the same semantics.
 
 Count model tokens rather than characters, whitespace tokens or lexer tokens. Report input/output, cached/uncached and provider-reported usage separately; hidden reasoning is counted only when observable. Report costs in money only where known. Count automatic rewrites as repair. Distinguish first parse success, first semantic success, first independent-test success and eventual success.
 
@@ -66,6 +66,8 @@ Report per-task and per-family distributions, paired ratios, medians and uncerta
 Predeclare success/non-inferiority criteria and uncertainty reporting before the held-out run. A lower success rate or reduced guarantee coverage cannot buy a token-efficiency pass. Preserve the full cohort and record which delivered capabilities each result covers.
 
 Use cold-start and repeated-use conditions. Include long edits, unfamiliar APIs, public contract changes, token/context limits, cancellation and resource misuse. A source-size win that disappears after teaching, diagnostics or repairs does not pass the whole-task target.
+
+The [PCM24 authoring pilot](../ports/ffmpeg/authoring/README.md) is a reusable development workload with retained first submissions and independent packet checks. It records one C11 and one direct-Core submission before test feedback, plus a later Core version using newly added packed layouts. The later version measures that representation change with results available; it is not another blind submission. This pilot has no Surface implementation or complete agent-token accounting and does not establish S3 acceptance. Use fresh tasks for the held-out Surface study rather than treating these published checks as unseen tests.
 
 ## Runtime and compile-time guardrails
 

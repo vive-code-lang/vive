@@ -1,0 +1,85 @@
+"""Exercise host-selected foreign bindings and file custody through generated C on Linux."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import os
+import shutil
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[1]
+EXAMPLE = CORE / "examples/resource"
+NATIVE = CORE / ".lake/build/bin/nativeC"
+ALIAS = """import cursor.vive
+private foreign trusted nounwind proc duplicate c vf_destroy in handle:word ok - err -
+proc forged in id:word out?:word ok id out err id
+  locals copy:word
+  set copy id
+  call duplicate copy else refused
+  set out 1
+  return ok
+refused: return err
+end
+"""
+RETRY = """import cursor.vive
+proc close_retry in cursor:Cursor ok - err -
+  call {closer} cursor else retry
+  return ok
+retry:
+  call cursor_destroy cursor else refused
+  return ok
+refused: return err
+end
+"""
+
+
+def emit(source, proc, modules):
+    args = [NATIVE, "export", source, proc, "vive_" + proc]
+    for module in modules:
+        args += ["--trust-foreign-module", module]
+    return subprocess.run(args, capture_output=True, text=True)
+
+
+def main():
+    cc = os.environ.get("CC", "cc")
+    with TemporaryDirectory() as directory:
+        temp = Path(directory)
+        provider = EXAMPLE / "cursor.vive"
+        client = EXAMPLE / "read-cursors.vive"
+        alias = temp / "alias.vive"
+        alias.write_text(ALIAS)
+        shutil.copyfile(provider, temp / provider.name)
+        retry = temp / "retry.vive"
+        for closer, accepted in (("cursor_try_destroy", True), ("cursor_destroy", False)):
+            retry.write_text(RETRY.format(closer=closer))
+            r = subprocess.run([CORE / ".lake/build/bin/vive", "check", retry], capture_output=True, text=True)
+            if accepted:
+                r.check_returncode()
+            else:
+                assert r.returncode == 1 and "'cursor' is not definitely live" in r.stderr, r
+        for src, proc, modules, denied in [
+            (client, "walk_pair", [], provider),
+            (client, "walk_pair", [client], provider),
+            (alias, "forged", [temp / provider.name], alias),
+        ]:
+            r = emit(src, proc, modules)
+            assert r.returncode == 1 and not r.stdout, r
+            assert f"requires host trust for declaring module '{denied}'" in r.stderr, r.stderr
+        objects = []
+        for proc in ("walk_pair", "retry_close"):
+            r = emit(client, proc, [provider])
+            r.check_returncode()
+            c, obj = temp / (proc + ".c"), temp / (proc + ".o")
+            c.write_text(r.stdout)
+            subprocess.run([cc, "-std=c11", "-O2", "-I", CORE / "runtime", "-c", c, "-o", obj], check=True)
+            objects.append(obj)
+        subprocess.run(["ar", "rcs", temp / "libvivecursor.a", *objects], check=True)
+        exe = temp / "files"
+        subprocess.run(["rustc", "--edition=2021", "-C", "panic=abort", HERE / "files.rs", "-L", f"native={temp}",
+                        "-l", "static=vivecursor", "-o", exe], check=True)
+        data = temp / "bytes"
+        data.write_bytes(bytes([11, 23, 37, 49]))
+        subprocess.run([exe, data], check=True)
+
+
+if __name__ == "__main__":
+    main()

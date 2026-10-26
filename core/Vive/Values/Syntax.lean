@@ -147,6 +147,7 @@ private structure RawProc where
   body : Array Line := #[]
   byteMap : Option MapSpec := none
   tableWidth : Option WordWidth := none
+  foreignSymbol : Option String := none
   deriving Inhabited
 
 private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
@@ -198,6 +199,8 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [← problemAt loc (rawMap ln true args)] }
       | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
       | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
+      | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
+        doc := { doc with procs := doc.procs ++ [{ header := ln, name, sig, isPrivate := true, foreignSymbol := some symbol }] }
       | "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := false }
       | "private" :: "proc" :: name :: sig => current := some { header := ln, name, sig, isPrivate := true }
       | _ => throw s!"{loc}: expected an import, type, record, resource, procedure, table or map declaration"
@@ -234,6 +237,8 @@ private def procedure (resolve : Resolve) (file : String) (raw : RawProc) : Resu
   if let some spec := raw.byteMap then return spec.elaborate raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
   let mut p ← problemAt loc (header resolve loc file raw.name raw.isPrivate raw.sig)
+  if let some symbol := raw.foreignSymbol then
+    return { p with foreignSymbol := some symbol }
   for ln in raw.body do p ← problemAt ln.location (appendLine resolve p ln)
   if p.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
   if p.labels.any (fun l => l.2 ≥ p.body.size) then throw s!"{loc}: label without an instruction in {p.name}"

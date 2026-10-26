@@ -20,6 +20,8 @@ partial def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Na
     seen := inst :: seen
     let (name, types) := inst
     let some proc := p.procs.find? (·.decl.name == name) | throw s!"unknown value procedure '{name}'"
+    if proc.decl.foreignSymbol.isSome then
+      throw s!"tabulate cannot evaluate trusted foreign leaf '{name}'"
     let bindings := proc.decl.params.zip types
     for slot in proc.decl.slots do
       let ty := slot.ty.subst bindings

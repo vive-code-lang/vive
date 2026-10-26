@@ -1,0 +1,50 @@
+import cursor.vive
+
+# Poll both cursors. One can reach EOF while the other still has values.
+proc walk_pair in start_a:word count_a:word start_b:word count_b:word out?:word ok start_a count_a start_b count_b out err start_a count_a start_b count_b
+  locals a:Cursor b:Cursor item_a:word item_b:word total:word any:word
+  call cursor_open start_a count_a a else refused
+  call cursor_open start_b count_b b else release_a
+  set total 0
+loop:
+  set any 0
+  call cursor_next a item_a else poll_b
+  add total total item_a
+  drop item_a
+  set any 1
+poll_b:
+  call cursor_next b item_b else next_round
+  add total total item_b
+  drop item_b
+  set any 1
+next_round:
+  eq any 0 -> finished loop
+finished:
+  call cursor_destroy a else release_b_error
+  call cursor_destroy b else refused
+  set out total
+  return ok
+release_b_error:
+  call cursor_destroy b -> refused refused
+release_a:
+  call cursor_destroy a -> refused refused
+refused:
+  return err
+end
+
+proc retry_close in start:word count:word out?:word ok start count out err start count
+  locals cursor:Cursor item:word
+  call cursor_open start count cursor else refused
+  call cursor_try_destroy cursor else retained
+  set out 0
+  return ok
+retained:
+  call cursor_next cursor item else eof
+  call cursor_destroy cursor else refused
+  set out item
+  return ok
+eof:
+  call cursor_destroy cursor -> refused refused
+refused:
+  return err
+end

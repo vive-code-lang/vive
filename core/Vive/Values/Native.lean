@@ -1,4 +1,5 @@
 import Vive.Values.CLayout
+import Vive.Values.Foreign
 import Vive.Values.CByteMap
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
@@ -47,19 +48,21 @@ private def shortByteRange (view : String) (layout : ByteLayout) :=
   let width := toString layout.bytes
   view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width
 
+private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
+
 private def binExpr (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
-  | .ashr width => s!"vv_ashr{width.bits}({x}, {y})"
+  | .ashr width => s!"{signedName width}({x}, {y})"
 
 /-- GCC and Clang implement arithmetic right shift for negative signed integers.
     Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
 private def signedHelper (width : WordWidth) : String :=
   let bits := width.bits
   String.intercalate "\n" [
-    "static inline uint64_t vv_ashr" ++ toString bits ++ "(uint64_t raw, uint64_t amount) {",
+    "static inline uint64_t " ++ signedName width ++ "(uint64_t raw, uint64_t amount) {",
     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
     s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
@@ -257,6 +260,66 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
   return ["  " ++ tableDeclaration words spec.width,
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
 
+private def foreignPrototype (d : Proc) (symbol : String) : String :=
+  let args := d.args.map fun s => if s.live then "uint64_t" else "uint64_t *"
+  "extern bool " ++ symbol ++ "(" ++
+    (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
+
+/-- Definition locals cannot capture the external function being called. -/
+private def foreignLocalPrefix (symbol : String) : String := Id.run do
+  let mut stem := "vv_foreign_"
+  while symbol.startsWith stem do stem := stem ++ "_"
+  return stem
+
+private def Emitter.foreignBody (e : Emitter) (symbol : String) : String := Id.run do
+  let args := e.proc.decl.args.zipIdx
+  let outputs := args.filter fun (s, _) => !s.live
+  let stem := foreignLocalPrefix symbol
+  let arg := fun (i : Nat) => stem ++ "arg" ++ toString i
+  let out := fun (i : Nat) => stem ++ "out" ++ toString i
+  let status := stem ++ "status"
+  let params := args.map fun (_, i) => "uint64_t *restrict " ++ arg i
+  let signature := "static inline bool " ++ procName e.names e.proc.decl.name ++ "(" ++
+    (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
+  let temps := outputs.map fun (_, i) => "  uint64_t " ++ out i ++ ";"
+  let actuals := args.map fun (s, i) => if s.live then "*" ++ arg i else "&" ++ out i
+  let copies := fun (names : List String) => outputs.filterMap fun (s, i) =>
+    if names.contains s.name then some ("    *" ++ arg i ++ " = " ++ out i ++ ";") else none
+  return signature ++ " {\n" ++ String.intercalate "\n"
+    (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
+     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");",
+      "  if (" ++ status ++ ") {"] ++ copies e.proc.decl.yes ++ ["  } else {"] ++
+     copies e.proc.decl.no ++ ["  }", "  return " ++ status ++ ";", "}"])
+
+private def usesGeneratedSymbol (proc : CheckedProc) (base symbol : String) : Bool := Id.run do
+  if symbol == base then return true
+  let fast := symbol == base ++ "_range"
+  let fallback := symbol == base ++ "_checked"
+  if !(fast || fallback) || proc.decl.foreignSymbol.isSome || proc.decl.byteMap.isSome then return false
+  let plan := Range.select proc
+  return !plan.guarded.isEmpty && (fast || Range.outlinesFallback plan.guards)
+
+/-- Check names after reachable specialization has fixed the generated symbols.
+    Reused foreign symbols may vary their ordinary occupancy summary, but their
+    C argument shapes must agree. -/
+private def checkForeignSymbols (p : Checked) (names : List String) (widths : List WordWidth)
+    (exported : String) : Result Unit := do
+  let generated := p.procs.zip (names.map (procName names))
+  let mut shapes : List (String × List Bool) := []
+  for proc in p.procs do
+    if let some symbol := proc.decl.foreignSymbol then
+      if symbol == exported then
+        throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+      if widths.any (fun width => signedName width == symbol) ||
+          generated.any (fun (q, base) => usesGeneratedSymbol q base symbol) then
+        throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+      let shape := proc.decl.args.map (·.live)
+      if let some prior := shapes.lookup symbol then
+        unless prior == shape do
+          throw s!"foreign C symbol '{symbol}' has incompatible word/pointer ABI declarations"
+      else
+        shapes := (symbol, shape) :: shapes
+
 private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
     (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
@@ -276,6 +339,7 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     ((← e.tabulation p) ++ locals ++ entry ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+  if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
   if let some spec := e.proc.decl.byteMap then
     let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
     return e.prototype ++ " {\n" ++ body ++ "\n}"
@@ -352,20 +416,44 @@ end Native
 
 /-- Emit a checked FFI entry. All scalar results are written only on success;
     stores to borrowed buffers take effect as the source executes them. -/
-def emitExport (p : Checked) (proc symbol : String) : Result String := do
+def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   let p ← lowerKeys p proc
+  checkForeignOrigins p trustedModules
   let decl ← Native.lookupProc p proc
   let names := p.procs.map (·.decl.name)
+  let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
+    | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
+  Native.checkForeignSymbols p names widths symbol
   let faulty ← p.faultingProcs
   let wrapper ← Native.exportWrapper decl.decl symbol "vv_p_0" (faulty.contains proc)
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
   let types ← layout.emit p
   let definitions ← emitters.mapM (·.emit p)
-  let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
-    | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
+  let foreigns := (p.procs.filterMap fun f =>
+    f.decl.foreignSymbol.map (Native.foreignPrototype f.decl)).eraseDups
   return String.intercalate "\n\n"
     (["#include \"values.h\"\n#include <string.h>", types] ++ widths.map Native.signedHelper ++
+     (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      [String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++ definitions ++ [wrapper]) ++ "\n"
+
+/-- Successful native export authorizes every foreign leaf in the reachable
+    specialization by the leaf's own module identity. The host supplies the
+    module identities for programmatic inputs and the foreign ABI itself. -/
+theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
+    {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)
+    (emitted : emitExport p proc symbol trusted = .ok code) {leaf : CheckedProc}
+    (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
+    leaf.decl.origin ∈ trusted := by
+  cases grant : checkForeignOrigins specialized trusted with
+  | error message =>
+    unfold emitExport at emitted
+    rw [lowered] at emitted
+    change (checkForeignOrigins specialized trusted >>= _) = .ok code at emitted
+    rw [grant] at emitted
+    cases emitted
+  | ok value =>
+    cases value
+    exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
 
 end Vive.Values

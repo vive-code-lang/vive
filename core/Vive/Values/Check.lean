@@ -98,7 +98,22 @@ private def checkDecl (d : Proc) : Result Unit := do
   unique "label" (d.labels.map Prod.fst)
   for (name, pc) in d.labels do
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
-  if d.body.isEmpty then throw "empty procedure"
+  if let some symbol := d.foreignSymbol then
+    unless d.isPrivate && d.params.isEmpty && d.keyParams.isEmpty &&
+        d.args.all (·.ty == .word) && d.locals.isEmpty && d.labels.isEmpty &&
+        d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone do
+      throw "foreign leaves must be private, non-generic, word-only declarations without a body"
+    let alpha := fun c => ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || c == '_'
+    let keywords := ["auto", "break", "case", "char", "const", "continue", "default", "do",
+      "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int",
+      "long", "register", "restrict", "return", "short", "signed", "sizeof", "static",
+      "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while",
+      "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Generic", "_Imaginary",
+      "_Noreturn", "_Static_assert", "_Thread_local"]
+    unless symbol.toList.head?.any alpha &&
+        symbol.toList.all (fun c => alpha c || ('0' ≤ c && c ≤ '9')) && !keywords.contains symbol do
+      throw "foreign symbol must be an ASCII C identifier, not a C keyword"
+  else if d.body.isEmpty then throw "empty procedure"
 
 private def slotIndex (d : Proc) (name : String) : Result Nat :=
   (d.slots.findIdx? (·.name == name)).elim (.error s!"unknown slot '{name}'") .ok
@@ -511,8 +526,9 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     | none => []
     | some live => owners.filter (fun i => live[i]!.present == some true)
 
-/-- Check source programs before native specialization. The only trusted inputs
-    here are the primitive operations' stated move and failure semantics. -/
+/-- Check source programs before native specialization. Primitive move/failure
+    semantics and explicitly declared foreign ABI/exit/no-unwind summaries
+    are trusted; foreign declarations do not have a checked implementation. -/
 def check (p : Program) : Result Checked := do
   -- A map's definition is its canonical loop, even for programmatic clients.
   let p := { p with procs := p.procs.map fun d => match d.byteMap with
@@ -530,6 +546,8 @@ def check (p : Program) : Result Checked := do
         | t => validTy p d.params t
       atSource (s.location.getD d.location) validate
   let procs ← p.procs.mapM fun d => do
+    if d.foreignSymbol.isSome then
+      return { decl := d, code := #[], unwind := #[] : CheckedProc }
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
       code := code.push (← atSource line.location (resolveLine p d pc line))

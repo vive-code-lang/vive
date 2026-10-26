@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
-  "reviewed_core_revision": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
+  "git_base": "893b6bce08020fab51b496c7eb940a475c671154",
+  "reviewed_core_revision": "893b6bce08020fab51b496c7eb940a475c671154",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -28,7 +28,8 @@
     "core/spec/examples/storage-table-arithmetic.vive",
     "core/spec/examples/storage-byte-map.vive",
     "core/spec/examples/storage-borrowed-division.vive",
-    "core/bench/host-results/results.vive"
+    "core/bench/host-results/results.vive",
+    "core/examples/resource/read-cursors.vive"
   ],
   "fixtures": [
     {
@@ -168,6 +169,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "foreign-cursor",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -220,9 +227,12 @@
     "native_host_admission": 4
   },
   "named_host_results": "reference and native: result order, refusal/fault publication, result/view aliases and empty ranges",
+  "packed_byte_reads": "162 inputs through reference, native and forced portable byte order",
+  "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
+  "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "limitations": [
     "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",
-    "Traversal Plan API and all resource adapters are not exercised by this harness."
+    "Traversal Plan API and foreign provider runtime behavior are not exercised by this harness."
   ]
 }

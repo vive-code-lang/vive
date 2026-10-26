@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `893b6bce08020fab51b496c7eb940a475c671154`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -133,7 +133,7 @@ Ordinary bounded arithmetic checks intermediate results in the resolved domain. 
 
 Traps stop the computation under the host policy; they are distinct from recoverable outcomes and do not promise cleanup. Resource-sensitive code SHOULD use library operations returning checked outcomes when recovery is required. Explicit modular and saturating arithmetic are different operations, with named contracts. Optimizers MUST preserve intermediate failure observability.
 
-S0's required numeric family is declared bounded integers. Exact runtime integers, decimal families, floating precision families, units and automatic compact storage remain named extensions requiring their own arithmetic, codec, layout and deployment contracts. No implementation may substitute Core's wrapping word arithmetic for checked Surface arithmetic without establishing that the checks are unnecessary or emitting the required guards.
+S0's required numeric family is declared bounded integers. Exact runtime integers, decimal families, floating precision families, units and automatic compact storage remain named extensions requiring their own arithmetic, codec, layout and deployment contracts. No implementation may substitute Core's wrapping word arithmetic for checked Surface arithmetic without establishing that the checks are unnecessary or emitting the required guards. Core's typed `sext` and `sar` provide explicit-width signed transport and shifts, but do not by themselves implement Surface division, overflow or conversion rules.
 
 ## Bindings, expressions and control flow
 
@@ -319,7 +319,7 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
-The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core also has a separate typed C entry for words and call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It publishes one or more named word results in declaration order only after success; refusal or fault preserves all result pointers even when earlier byte writes remain visible. Multiple result words must be disjoint from each other and from nonempty views. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Automatic Surface connectors remain unimplemented. Retaining views, arbitrary foreign calls and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
+The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core also has a separate typed C entry for words and call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It publishes one or more named word results in declaration order only after success; refusal or fault preserves all result pointers even when earlier byte writes remain visible. Multiple result words must be disjoint from each other and from nonempty views. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Automatic Surface connectors remain unimplemented. The typed C path also permits private, synchronous word-only foreign leaves when the host explicitly grants their declaring modules. Their ABI, output initialization and no-unwind promises remain host/provider obligations. Retaining views, wider foreign interfaces and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
 
 ## Traversal and parallel work
 
@@ -403,7 +403,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; Surface range guards needed | pending |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; typed width-specific sign extension and shifts; Surface range guards needed | pending |
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
@@ -415,7 +415,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
 | [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C words, named results and byte-view admission | pending |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | pending |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
 | [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | pending |

@@ -70,7 +70,17 @@ def front (cmd path : String) (flags : List String) : IO UInt32 :=
 
 def native (path : String) : IO UInt32 := process path standalone
 
-def exportEntry (path proc symbol : String) : IO UInt32 :=
-  process path fun p => emitExport p proc symbol
+private def trustedModulePaths : List String → IO (List String)
+  | [] => pure []
+  | "--trust-foreign-module" :: path :: rest => do
+    let canonical ← IO.FS.realPath path
+    return canonical.toString :: (← trustedModulePaths rest)
+  | _ => throw <| IO.userError "expected --trust-foreign-module FILE after the export symbol"
+
+def exportEntry (path proc symbol : String) (flags : List String := []) : IO UInt32 := do
+  try
+    let modules ← trustedModulePaths flags
+    process path fun p => emitExport p proc symbol modules
+  catch e => IO.eprintln (toString e); return (1 : UInt32)
 
 end Vive.Values.CLI

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `893b6bce08020fab51b496c7eb940a475c671154`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -168,7 +168,9 @@ In a view program, `read start length` grants shared read access and `write star
 
 The separate typed-storage profile supplies read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`; the range must fit the source. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 
-`bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len` and checked `bytes.load`; only `mutbytes` supports `bytes.store`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. An actual may fill several parameters only when every receiving parameter is `bytes`; any writable occurrence requires the actual to occur just once, regardless of argument order. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+`bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`; only `mutbytes` supports `bytes.store`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. An actual may fill several parameters only when every receiving parameter is `bytes`; any writable occurrence requires the actual to occur just once, regardless of argument order. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+
+`bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
 
 `ByteRanges.checked_call_loans` proves loan inheritance and pairwise compatibility for the complete concrete checked argument list, assuming a correctly typed, compatible caller-view assignment. It preserves repeated-reader positions even among non-byte arguments; `callArguments_slots` connects those positions to the resolver's arity-checked builder. `read_descriptor` identifies the read-only downgrade. These results concern call admission; type substitution, execution/return restoration, foreign provenance and native-C refinement retain separate evidence.
 
@@ -210,6 +212,8 @@ Typed word operands accept decimal or `0x`/`0X` hexadecimal literals below `2^64
 
 `divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
 
+`sext dst value width` interprets the low `width` bits as a two's-complement integer and sign-extends it to a 64-bit word. `sar dst value count width` shifts that signed value right by `count % width`, rounding toward negative infinity, and returns its 64-bit encoding. The width must be the literal `8`, `16`, `32` or `64`; values and counts may be word registers or literals. Operands are read before an aliased destination is assigned. These operations belong to typed storage and do not change the ordinary System word operations or choose a Surface numeric default.
+
 ```ebnf
 storage-type = "word" | "owner" | "span" | "bytes" | "mutbytes"
              | NAME, [ "<", storage-type, { ",", storage-type }, ">" ]
@@ -222,6 +226,9 @@ storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-proc = [ "private" ], "proc", GENERIC-NAME, "in", TYPED-SLOTS,
                "ok", LIVE-NAMES, "err", LIVE-NAMES, NL,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-foreign = "private", "foreign", "trusted", "nounwind", "proc", NAME,
+                  "c", C-SYMBOL, "in", TYPED-SLOTS,
+                  "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", ( "u8" | "u16" | "u32" | "u64" ), NAT, NL ;
 table-width = "u8" | "u16" | "u32" | "u64" ;
@@ -239,13 +246,13 @@ storage-map = [ "private" ], "map", NAME,
 
 | Typed-storage family | Source operations and responsibility |
 | --- | --- |
-| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges. `divmod` has two word results and a zero-divisor refusal edge. |
+| Scalars | `set`, `add`, `sub`, `mul`, `xor`, `shl`, `shr`, `sext`, `sar`, `and`, `eq`, `lt`, `le`; wrapping words and explicit comparison edges. `divmod` has two word results and a zero-divisor refusal edge. |
 | Word selection | `select.eq dst a b yes no`, `select.lt`, `select.le`; choose a word without a source branch. All operands must be live, and are read before an aliased destination is assigned. |
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
 | Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.release_empty` |
 | Sparse owned slots | `slots.init`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.release_empty` |
-| Scoped access | `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.store`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
+| Scoped access | `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
 | Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
 | Calls/control | `call f<T> args...`, `jump`, `return ok/err`, explicit `fault`; no ordinary fork/resource capability syntax in this route |
 
@@ -326,7 +333,7 @@ A frame's defining file may use its representation. Other files cannot directly 
 
 Typed private records and resources use their own defining-module boundary. Foreign callers cannot directly pack, unpack or project their hidden representation. An ordinary private record admitted as a key still exposes derived content operations under VC-007; resources are excluded from that key contract.
 
-## Rust-host leaves and callable exports
+## Host leaves and callable exports
 
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
@@ -352,6 +359,14 @@ Generated safe Rust exposes a `Host` trait and a call-lifetime evaluator. It req
 Each byte view crosses as a pointer and byte length. Read-only views may overlap each other; a nonempty writable view must be disjoint from every other active view. Every result word must be disjoint from the other result words and all nonempty views. Signatures containing byte views or multiple results reject null nonempty ranges, address wrap, invalid result ranges and forbidden overlap before executing the body. Empty views need no backing storage and may share a result address. `ByteRanges.export_results_iff` relates these guards to compatible loans in the interval model. The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment.
 
 Entry refusal leaves supplied buffers and results unchanged. Admitted stores take effect in program order; a later refusal or explicit fault may leave earlier writes visible. `bytes.store` refuses an out-of-range index or a value above 255. All scalar results are published only after a successful return. Refusal or fault leaves every result pointer unchanged, including a result declared live on the error exit. The reference API exposes successful named results in `RunReport.outputs`; refusal and fault produce an empty list. The word-only CLI and `RunReport.word` retain their single-result interface. A single-result export without byte views retains its existing host obligations and does not acquire range checks by analogy. These views remain synchronous and never escape to asynchronous work.
+
+A typed native export can call a bodyless leaf declared as `private foreign trusted nounwind proc name c symbol in ... ok ... err ...`. The leaf must be private, nongeneric and word-only, with no body, locals, labels, tabulation or byte-map declaration. Its C function returns `bool`, receives live word formals by value and vacant word formals through writable `uint64_t *` arguments, all in declaration order. The boolean selects the declared `ok` or `err` occupancy. The pointer arguments refer to call-local temporaries: the provider must initialize each output made live on the selected exit and must not retain its pointer. Returned words are copied into Core slots only when that exit declares them live. The public C export still publishes its own result pointers only after success.
+
+The signature and C identifier are checked; the provider's ABI, exit occupancy and absence of unwinding are trusted. A module can wrap raw handle words in an ordinary private resource representation, including an ordinary error outcome that either consumes or retains the resource, but the foreign declaration does not prove the provider obeys that policy. Reference execution and eager table evaluation reject reachable foreign leaves instead of executing them.
+
+Native emission requires a host grant for each reachable foreign leaf's own declaring module after specialization. `nativeC export FILE PROCEDURE C_SYMBOL --trust-foreign-module MODULE` accepts repeated module options and resolves their canonical paths; no modules are granted by default. Trust in an importing entry, intermediary module or C symbol does not authorize another declaring module. The pure emission API accepts host-authenticated origin identities and does not authenticate caller-supplied source-path strings. The host controls the selected files and their provenance. Shape-check acceptance alone grants no foreign execution authority.
+
+`checkForeignOrigins_iff` characterizes the actual grant selector over a checked program. `emitExport_foreign_origin` connects that selector to native export: given the successful `lowerKeys` result and successful export, every foreign leaf in that specialization has its declared origin in the supplied host list. This theorem neither authenticates those origin labels nor proves the generated C or provider behavior.
 
 ## Scoped traversal API
 
@@ -390,7 +405,7 @@ Eliminating a loop or access check must preserve the failing iteration, successf
 
 The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
 
-The typed-storage Range pass can separately prove word loads and owner stores within bounds, including across calls that leave the relevant slots unpassed. It considers at most eight storage/index/limit candidates in a procedure with at most 96 instructions and 32 slots. Unconditional certificates need no new entry test. Guarded specialization requires at least two distinct live owner/span and word-limit pairs and a useful loop check to remove; all selected limits must be within their storage extents before the specialized body runs. Otherwise an outlined checked body runs. The earlier Window pass remains active for word loads; byte accesses retain their existing checks.
+The typed-storage Range pass can separately prove word loads and owner stores within bounds, including across calls that leave the relevant slots unpassed. It considers at most eight storage/index/limit candidates in a procedure with at most 96 instructions and 32 slots. Unconditional certificates need no new entry test. Guarded specialization requires at least two distinct live owner/span and word-limit pairs and a useful loop check to remove; all selected limits must be within their storage extents before the specialized body runs. When all selected bounds use the same limit word, a failed gate continues in the original checked body. With distinct limit words, failure calls an outlined checked helper. The earlier Window pass remains active for word loads; byte accesses retain their existing checks.
 
 `Range.Plan.reference_load` and `Range.Plan.reference_store` relate admitted operations to the original value interpreter along a reachable prefix, assuming the operation's readable operands and storage and, for a specialized path, the selected entry bounds. Calls may return arbitrary values into passed slots on success or refusal; the model uses the interpreter's ordered move/restore operations and preserves facts only where justified. A fault has no continuation in the caller. These theorems do not prove C rendering, compiler behavior or host-pointer validity.
 
@@ -447,7 +462,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; Surface range guards needed | pending |
+| [VC-001](../../surface/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; typed width-specific sign extension and shifts; Surface range guards needed | pending |
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
@@ -459,7 +474,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
 | [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
-| [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C words, named results and byte-view admission | pending |
+| [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | pending |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
 | [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | pending |
@@ -550,6 +565,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Disposal.lean](../Vive/Values/Disposal.lean) |
 | [core/Vive/Values/ByteRanges.lean](../Vive/Values/ByteRanges.lean) |
 | [core/Vive/Values/ByteCalls.lean](../Vive/Values/ByteCalls.lean) |
+| [core/Vive/Values/Foreign.lean](../Vive/Values/Foreign.lean) |
 | [core/Vive/Values/IndexedBuffer.lean](../Vive/Values/IndexedBuffer.lean) |
 | [core/Vive/Values/TableCheck.lean](../Vive/Values/TableCheck.lean) |
 | [core/Vive/Values/Loans.lean](../Vive/Values/Loans.lean) |

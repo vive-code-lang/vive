@@ -246,9 +246,11 @@ def conformance(lake=None):
     subprocess.run(command, cwd=core, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     results = []
 
-    def run(args, expected=0):
+    def run(args, expected=0, diagnostic=None):
         p = subprocess.run([str(a) for a in args], cwd=core, env=env, capture_output=True, text=True, timeout=90)
         assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        if diagnostic:
+            assert diagnostic in p.stderr, p.stderr
         return p.stdout
 
     for fixture in manifest['fixtures']:
@@ -303,6 +305,18 @@ def conformance(lake=None):
         env['CC'] = compiler
         run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         run([sys.executable, core / 'bench/host-results/check.py'])
+        run([sys.executable, core / 'bench/byte-views/packed.py'])
+        run([sys.executable, core / 'bench/signed-words/check.py'])
+        foreign_client = core / 'examples/resource/read-cursors.vive'
+        foreign_provider = core / 'examples/resource/cursor.vive'
+        foreign_export = [binaries['nativeC'], 'export', foreign_client, 'walk_pair', 'vive_walk_pair']
+        for flags in ([], ['--trust-foreign-module', foreign_client]):
+            assert not run(foreign_export + flags, 1, 'requires host trust for declaring module')
+        foreign_c = temporary / 'foreign.c'
+        foreign_c.write_text(run(foreign_export + ['--trust-foreign-module', foreign_provider]))
+        run([compiler, '-std=c11', '-O2', '-Iruntime', '-c', foreign_c, '-o', temporary / 'foreign.o'])
+        run([binaries['nativeC'], 'reference', foreign_client, 'walk_pair', 0, 2, 1, 2], 1,
+            'reference execution does not support trusted foreign leaf')
         versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
     report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
               'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
@@ -313,7 +327,10 @@ def conformance(lake=None):
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
-              'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and all resource adapters are not exercised by this harness.']}
+              'packed_byte_reads': '162 inputs through reference, native and forced portable byte order',
+              'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
+              'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
+              'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
