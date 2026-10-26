@@ -1,0 +1,24 @@
+{
+  "started": "2026-10-26T12:36:38.916496+00:00",
+  "finished": "2026-10-26T12:36:39.430934+00:00",
+  "seed": 20261026,
+  "blocks": 20,
+  "written_target_per_observation": 8388608,
+  "host": "Apple M5 Max, macOS arm64",
+  "compiler": "Apple Clang 21.0.0",
+  "cc_flags": [
+    "-O3",
+    "-fPIC",
+    "-std=c11"
+  ],
+  "raw": "rows-m5.tsv",
+  "comparison": "Five modes, six shapes, twenty matched blocks with a common in-process external ABI row loop. Each arm occurs four times in every schedule position and is immediately followed by every other arm four times per shape. The returned length, guard bytes, full pixel oracle and sampled result were checked.",
+  "baseline_compiler": "3859745a7f5d4e7df23629f502516a61c447a75a",
+  "reverse_compiler_scratch_base": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6",
+  "checked_row_source": "abffd1d6fa7d217657169c0d8a30acccc1e43e0b",
+  "independent_c_source": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6",
+  "ffmpeg_source": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "integrated_reverse_compiler": "31769c3efd6e0a78b51ccdb002dc48a0abd6c404",
+  "integrated_reverse_application_and_identity": "c56d857e867ddf70d6eb23678b0544372bf99bb4",
+  "verification": "An independent export from the integrated release produced exactly the complete C translation unit used for the timed reverse row."
+}

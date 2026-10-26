@@ -1,0 +1,1555 @@
+{
+  "host": "Apple M5 Max, macOS arm64",
+  "warmup_started_utc": "2026-10-26T12:37:24.051856+00:00",
+  "started_utc": "2026-10-26T12:37:24.587916+00:00",
+  "ended_utc": "2026-10-26T12:37:33.402245+00:00",
+  "wall_seconds": 8.814341624965891,
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "baseline_source": "abffd1d6fa7d217657169c0d8a30acccc1e43e0b",
+  "c_source": "a6641913c825a7ade4c8180b6729bba1cdb4bcd6",
+  "baseline_compiler": "3859745a7f5d4e7df23629f502516a61c447a75a",
+  "seed": 20261027,
+  "blocks": 24,
+  "workloads": 5,
+  "observations": 720,
+  "design": "Six-arm Williams counterbalanced orders: each arm in each position four times and each arm immediately precedes every other arm four times per workload. Cases shuffled each block. One untimed command per arm/workload before measuring. Warming, setup outside process, fixed filenames and complete output to /dev/null; each process clock covers launch, decode/filter/output, and exit.",
+  "full_qualified_rgb_yuv_bytes_per_arm": 60839784,
+  "common_objects_reused": 36,
+  "summary": {
+    "qtrle-short": {
+      "median_ns": {
+        "stock": 9721187.5,
+        "c": 9506313.0,
+        "published": 9282541.5,
+        "bound": 9153937.5,
+        "packed4": 9191854.5,
+        "generic": 9015812.5
+      },
+      "paired_q1_median_q3": {
+        "stock/c": [
+          0.9982186700231164,
+          1.0308722277775804,
+          1.0724815663757536
+        ],
+        "published/c": [
+          0.9508023901517656,
+          1.0006676239286643,
+          1.053937223981275
+        ],
+        "bound/c": [
+          0.8979278741317971,
+          0.9473342908634206,
+          1.0061537650909813
+        ],
+        "packed4/c": [
+          0.9316239770628552,
+          0.9707885435050607,
+          1.040033033416754
+        ],
+        "generic/c": [
+          0.9385240848046285,
+          0.9684968918944284,
+          0.9903697964074809
+        ],
+        "c/stock": [
+          0.932421409651686,
+          0.9700568559679086,
+          1.001861555744197
+        ],
+        "published/stock": [
+          0.9277704491669027,
+          0.954494419352605,
+          1.0567394737236047
+        ],
+        "bound/stock": [
+          0.8380530201906087,
+          0.9243875278544096,
+          0.9540984364514551
+        ],
+        "packed4/stock": [
+          0.8866432153345537,
+          0.9429428153431951,
+          0.9969802475640215
+        ],
+        "generic/stock": [
+          0.9011006394353392,
+          0.9323534312660793,
+          0.9909981123049285
+        ],
+        "stock/published": [
+          0.9463307480610609,
+          1.0476856382610906,
+          1.078374525679548
+        ],
+        "c/published": [
+          0.9488507694794619,
+          0.999342977188286,
+          1.0517526461552789
+        ],
+        "bound/published": [
+          0.8907522893695851,
+          0.9527522206334786,
+          0.9973113074952147
+        ],
+        "packed4/published": [
+          0.883843866988082,
+          0.9628553462587623,
+          1.0293277487536692
+        ],
+        "generic/published": [
+          0.9050631304534829,
+          0.9790874113057794,
+          1.0061223926748617
+        ],
+        "stock/bound": [
+          1.0487835988846523,
+          1.0819338153892333,
+          1.1939786033727144
+        ],
+        "c/bound": [
+          0.9939350268572799,
+          1.0556029876955,
+          1.1140008180508747
+        ],
+        "published/bound": [
+          1.0027910938115752,
+          1.0496712466238114,
+          1.1226466853039088
+        ],
+        "packed4/bound": [
+          0.973458833955525,
+          1.026452936439878,
+          1.0717409790198702
+        ],
+        "generic/bound": [
+          0.9473141346013185,
+          0.9988435906009241,
+          1.0647801696968608
+        ]
+      }
+    },
+    "qtrle-delta": {
+      "median_ns": {
+        "stock": 12228187.5,
+        "c": 12480541.5,
+        "published": 13095625.0,
+        "bound": 12688458.0,
+        "packed4": 11875562.5,
+        "generic": 10517479.5
+      },
+      "paired_q1_median_q3": {
+        "stock/c": [
+          0.8672744579877781,
+          0.9749651585010328,
+          1.008145412533584
+        ],
+        "published/c": [
+          1.0091760814677349,
+          1.042490583810157,
+          1.0665785372610341
+        ],
+        "bound/c": [
+          0.9426291385060848,
+          0.9879887992586337,
+          1.025835486771059
+        ],
+        "packed4/c": [
+          0.8750514661150266,
+          0.9234442678994468,
+          0.9784118897306099
+        ],
+        "generic/c": [
+          0.7638911451134135,
+          0.8399656168416034,
+          0.8694005544618133
+        ],
+        "c/stock": [
+          0.991924471745504,
+          1.0256834465841667,
+          1.1531374486703199
+        ],
+        "published/stock": [
+          1.0257825240715617,
+          1.0706287526554894,
+          1.10456485324779
+        ],
+        "bound/stock": [
+          0.9721607336124486,
+          1.0086780443967567,
+          1.0698366192934936
+        ],
+        "packed4/stock": [
+          0.9099310224187185,
+          0.9481187355687966,
+          1.0500332450683436
+        ],
+        "generic/stock": [
+          0.8393962810718859,
+          0.8632916020932475,
+          0.8923661691683517
+        ],
+        "stock/published": [
+          0.9054433724984632,
+          0.9340355030191752,
+          0.9748656529670102
+        ],
+        "c/published": [
+          0.9375775214528383,
+          0.9592482824901225,
+          0.9909073575238754
+        ],
+        "bound/published": [
+          0.9162640684560585,
+          0.9556826899451153,
+          0.9735276460641447
+        ],
+        "packed4/published": [
+          0.8575195701308289,
+          0.8910161830287552,
+          0.9342250775517615
+        ],
+        "generic/published": [
+          0.7712036637656403,
+          0.7989452140511055,
+          0.8269005429887007
+        ],
+        "stock/bound": [
+          0.9352738672807102,
+          0.9914041877999147,
+          1.0286959341466764
+        ],
+        "c/bound": [
+          0.9748156812194743,
+          1.0121809118588367,
+          1.0611774662181532
+        ],
+        "published/bound": [
+          1.0272217259713068,
+          1.046382506845135,
+          1.091457940543748
+        ],
+        "packed4/bound": [
+          0.8856634174028004,
+          0.9598822204705298,
+          0.9894993295441843
+        ],
+        "generic/bound": [
+          0.7880752414259163,
+          0.8532405729202555,
+          0.8741876866593533
+        ]
+      }
+    },
+    "mpeg4-reordered": {
+      "median_ns": {
+        "stock": 14224833.0,
+        "c": 13630646.0,
+        "published": 13735062.5,
+        "bound": 13377625.0,
+        "packed4": 13660020.5,
+        "generic": 13874270.5
+      },
+      "paired_q1_median_q3": {
+        "stock/c": [
+          0.9807250960414176,
+          1.0426324765886075,
+          1.0726370476619613
+        ],
+        "published/c": [
+          0.9665874602484221,
+          1.0347128203715577,
+          1.0757868103843713
+        ],
+        "bound/c": [
+          0.9433257807319495,
+          0.992949850669646,
+          1.0220479421961395
+        ],
+        "packed4/c": [
+          0.958392614384667,
+          0.9841630603161556,
+          1.045227448271936
+        ],
+        "generic/c": [
+          0.9634766689337232,
+          1.0003164410678018,
+          1.0283014688687624
+        ],
+        "c/stock": [
+          0.9322922841761195,
+          0.9591108105803969,
+          1.0196658997834296
+        ],
+        "published/stock": [
+          0.9467916639136114,
+          1.0009203134461349,
+          1.0644997046460087
+        ],
+        "bound/stock": [
+          0.9284730520711059,
+          0.952181172924689,
+          0.9797056261234864
+        ],
+        "packed4/stock": [
+          0.9402613221860298,
+          0.9738539533896331,
+          1.0050726983676472
+        ],
+        "generic/stock": [
+          0.9068169847873699,
+          0.9655705415818986,
+          1.0217352152162784
+        ],
+        "stock/published": [
+          0.9395683428415671,
+          0.9990943986300274,
+          1.0562465997882418
+        ],
+        "c/published": [
+          0.9295548046786232,
+          0.9664611650220836,
+          1.0346230013517288
+        ],
+        "bound/published": [
+          0.9198665013635274,
+          0.9739009682469086,
+          1.0114201180377602
+        ],
+        "packed4/published": [
+          0.9249962175809474,
+          0.9769301170021043,
+          1.0152847277431563
+        ],
+        "generic/published": [
+          0.922814773996919,
+          0.9618021842085829,
+          1.0519748110894036
+        ],
+        "stock/bound": [
+          1.0207190388593252,
+          1.0502210700717138,
+          1.0770389099840056
+        ],
+        "c/bound": [
+          0.9784632383177198,
+          1.007100770923707,
+          1.0600925883160184
+        ],
+        "published/bound": [
+          0.9887105749153066,
+          1.0269329727126533,
+          1.0871193961212273
+        ],
+        "packed4/bound": [
+          0.9917674978180354,
+          1.0173736513958884,
+          1.046696022689285
+        ],
+        "generic/bound": [
+          0.9798369564873886,
+          1.0199442034366917,
+          1.063595598885106
+        ]
+      }
+    },
+    "qtrle-odd": {
+      "median_ns": {
+        "stock": 12460667.0,
+        "c": 12875604.5,
+        "published": 13100500.5,
+        "bound": 12551770.5,
+        "packed4": 11399312.5,
+        "generic": 10503791.0
+      },
+      "paired_q1_median_q3": {
+        "stock/c": [
+          0.916799315433107,
+          0.9619525525674222,
+          1.0330671817402268
+        ],
+        "published/c": [
+          0.9897547575628985,
+          1.0155821123926514,
+          1.032906903294739
+        ],
+        "bound/c": [
+          0.9185428236919829,
+          0.9743052656051678,
+          1.0248967905807023
+        ],
+        "packed4/c": [
+          0.8501827271358595,
+          0.8856056175798481,
+          0.9308546326342017
+        ],
+        "generic/c": [
+          0.7764156341061406,
+          0.8181095510647785,
+          0.8760686471762582
+        ],
+        "c/stock": [
+          0.9681077439480558,
+          1.0395523125113355,
+          1.0907542948035818
+        ],
+        "published/stock": [
+          1.007552232410685,
+          1.0589997211028073,
+          1.0867676448037402
+        ],
+        "bound/stock": [
+          0.9554565086853832,
+          0.9949228472326226,
+          1.0567021190793273
+        ],
+        "packed4/stock": [
+          0.8490535871505979,
+          0.8994089307258524,
+          0.9429302165509934
+        ],
+        "generic/stock": [
+          0.7925088701084164,
+          0.8458836152529368,
+          0.8966443593470119
+        ],
+        "stock/published": [
+          0.9202175502029113,
+          0.9442882237279642,
+          0.9926116674422023
+        ],
+        "c/published": [
+          0.9681430336390271,
+          0.9846581026628898,
+          1.0103624976190644
+        ],
+        "bound/published": [
+          0.908341423209448,
+          0.966799777263847,
+          1.0156997171853885
+        ],
+        "packed4/published": [
+          0.8348130903038311,
+          0.8853977109046869,
+          0.9081820160424083
+        ],
+        "generic/published": [
+          0.7585962277891971,
+          0.8110467850866487,
+          0.8583247828515752
+        ],
+        "stock/bound": [
+          0.9464191362849074,
+          1.0051049897529318,
+          1.0466220874870626
+        ],
+        "c/bound": [
+          0.9757233173529949,
+          1.026390753443339,
+          1.0886861381597321
+        ],
+        "published/bound": [
+          0.9845653683136498,
+          1.0343405599520874,
+          1.100908307149404
+        ],
+        "packed4/bound": [
+          0.8638846100039139,
+          0.9075193034859459,
+          0.9184180344656551
+        ],
+        "generic/bound": [
+          0.8011168793532392,
+          0.8503601264761307,
+          0.8785607303903078
+        ]
+      }
+    },
+    "mpeg4-odd": {
+      "median_ns": {
+        "stock": 14489521.0,
+        "c": 14302166.5,
+        "published": 14300687.5,
+        "bound": 13561271.0,
+        "packed4": 13853063.0,
+        "generic": 14065313.0
+      },
+      "paired_q1_median_q3": {
+        "stock/c": [
+          0.9620869027348616,
+          1.0092671632941554,
+          1.0370534940927938
+        ],
+        "published/c": [
+          0.9244495529787297,
+          1.0059556813502306,
+          1.0443485730037947
+        ],
+        "bound/c": [
+          0.9004619371974589,
+          0.9577282858037608,
+          0.9988500818537789
+        ],
+        "packed4/c": [
+          0.9196361628448956,
+          0.9600462840163628,
+          0.9997170724492217
+        ],
+        "generic/c": [
+          0.8841266536338991,
+          0.9513938897987892,
+          1.0033934186587279
+        ],
+        "c/stock": [
+          0.9642761295717421,
+          0.9908195025535418,
+          1.0394082190490186
+        ],
+        "published/stock": [
+          0.9511547444270596,
+          0.9795107839820476,
+          1.0241177898326794
+        ],
+        "bound/stock": [
+          0.8965892594243257,
+          0.9357436460252239,
+          1.0023163400417527
+        ],
+        "packed4/stock": [
+          0.9397284774501541,
+          0.9632894667184448,
+          0.9900039402753273
+        ],
+        "generic/stock": [
+          0.8982877398898846,
+          0.9502971828049397,
+          0.9980157878608255
+        ],
+        "stock/published": [
+          0.9764600282010376,
+          1.020937964615026,
+          1.051378858032155
+        ],
+        "c/published": [
+          0.9575414436190057,
+          0.9942101190118691,
+          1.0817433920282578
+        ],
+        "bound/published": [
+          0.9006218019052155,
+          0.9498515963093055,
+          1.019491608038797
+        ],
+        "packed4/published": [
+          0.920611716707299,
+          0.9845442883043043,
+          1.0086955938834121
+        ],
+        "generic/published": [
+          0.92685163290422,
+          0.9692367943951224,
+          1.0035052711881145
+        ],
+        "stock/bound": [
+          0.9977265020176409,
+          1.0690341850606608,
+          1.1153453810986813
+        ],
+        "c/bound": [
+          1.0011591114944196,
+          1.0441375264758115,
+          1.1107433751351168
+        ],
+        "published/bound": [
+          0.9812038468485521,
+          1.05279654361971,
+          1.1103650851343994
+        ],
+        "packed4/bound": [
+          0.954672024227937,
+          1.0308986404016593,
+          1.083808325426752
+        ],
+        "generic/bound": [
+          0.9595999019866281,
+          1.0184969296305004,
+          1.0660284601642611
+        ]
+      }
+    }
+  },
+  "all_orders": {
+    "qtrle-short": [
+      [
+        "c",
+        "bound",
+        "stock",
+        "published",
+        "generic",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "generic",
+        "published",
+        "stock",
+        "bound",
+        "c"
+      ],
+      [
+        "stock",
+        "c",
+        "generic",
+        "bound",
+        "packed4",
+        "published"
+      ],
+      [
+        "published",
+        "packed4",
+        "bound",
+        "generic",
+        "c",
+        "stock"
+      ],
+      [
+        "bound",
+        "published",
+        "c",
+        "packed4",
+        "stock",
+        "generic"
+      ],
+      [
+        "generic",
+        "stock",
+        "packed4",
+        "c",
+        "published",
+        "bound"
+      ],
+      [
+        "published",
+        "packed4",
+        "stock",
+        "generic",
+        "c",
+        "bound"
+      ],
+      [
+        "bound",
+        "c",
+        "generic",
+        "stock",
+        "packed4",
+        "published"
+      ],
+      [
+        "generic",
+        "bound",
+        "packed4",
+        "c",
+        "published",
+        "stock"
+      ],
+      [
+        "stock",
+        "published",
+        "c",
+        "packed4",
+        "bound",
+        "generic"
+      ],
+      [
+        "packed4",
+        "generic",
+        "published",
+        "bound",
+        "stock",
+        "c"
+      ],
+      [
+        "c",
+        "stock",
+        "bound",
+        "published",
+        "generic",
+        "packed4"
+      ],
+      [
+        "generic",
+        "packed4",
+        "published",
+        "stock",
+        "bound",
+        "c"
+      ],
+      [
+        "published",
+        "generic",
+        "bound",
+        "packed4",
+        "c",
+        "stock"
+      ],
+      [
+        "bound",
+        "published",
+        "c",
+        "generic",
+        "stock",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "stock",
+        "generic",
+        "c",
+        "published",
+        "bound"
+      ],
+      [
+        "c",
+        "bound",
+        "stock",
+        "published",
+        "packed4",
+        "generic"
+      ],
+      [
+        "stock",
+        "c",
+        "packed4",
+        "bound",
+        "generic",
+        "published"
+      ],
+      [
+        "stock",
+        "published",
+        "packed4",
+        "c",
+        "bound",
+        "generic"
+      ],
+      [
+        "c",
+        "generic",
+        "published",
+        "bound",
+        "stock",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "stock",
+        "bound",
+        "published",
+        "generic",
+        "c"
+      ],
+      [
+        "generic",
+        "bound",
+        "c",
+        "packed4",
+        "published",
+        "stock"
+      ],
+      [
+        "published",
+        "c",
+        "stock",
+        "generic",
+        "packed4",
+        "bound"
+      ],
+      [
+        "bound",
+        "packed4",
+        "generic",
+        "stock",
+        "c",
+        "published"
+      ]
+    ],
+    "qtrle-delta": [
+      [
+        "bound",
+        "c",
+        "packed4",
+        "published",
+        "generic",
+        "stock"
+      ],
+      [
+        "packed4",
+        "bound",
+        "generic",
+        "c",
+        "stock",
+        "published"
+      ],
+      [
+        "generic",
+        "packed4",
+        "stock",
+        "bound",
+        "published",
+        "c"
+      ],
+      [
+        "stock",
+        "generic",
+        "published",
+        "packed4",
+        "c",
+        "bound"
+      ],
+      [
+        "c",
+        "published",
+        "bound",
+        "stock",
+        "packed4",
+        "generic"
+      ],
+      [
+        "published",
+        "stock",
+        "c",
+        "generic",
+        "bound",
+        "packed4"
+      ],
+      [
+        "c",
+        "packed4",
+        "bound",
+        "published",
+        "stock",
+        "generic"
+      ],
+      [
+        "generic",
+        "stock",
+        "published",
+        "bound",
+        "packed4",
+        "c"
+      ],
+      [
+        "packed4",
+        "published",
+        "c",
+        "generic",
+        "bound",
+        "stock"
+      ],
+      [
+        "stock",
+        "bound",
+        "generic",
+        "c",
+        "published",
+        "packed4"
+      ],
+      [
+        "bound",
+        "c",
+        "stock",
+        "packed4",
+        "generic",
+        "published"
+      ],
+      [
+        "published",
+        "generic",
+        "packed4",
+        "stock",
+        "c",
+        "bound"
+      ],
+      [
+        "bound",
+        "stock",
+        "c",
+        "generic",
+        "packed4",
+        "published"
+      ],
+      [
+        "stock",
+        "generic",
+        "bound",
+        "published",
+        "c",
+        "packed4"
+      ],
+      [
+        "generic",
+        "published",
+        "stock",
+        "packed4",
+        "bound",
+        "c"
+      ],
+      [
+        "c",
+        "bound",
+        "packed4",
+        "stock",
+        "published",
+        "generic"
+      ],
+      [
+        "packed4",
+        "c",
+        "published",
+        "bound",
+        "generic",
+        "stock"
+      ],
+      [
+        "published",
+        "packed4",
+        "generic",
+        "c",
+        "stock",
+        "bound"
+      ],
+      [
+        "bound",
+        "published",
+        "c",
+        "generic",
+        "packed4",
+        "stock"
+      ],
+      [
+        "published",
+        "generic",
+        "bound",
+        "stock",
+        "c",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "c",
+        "stock",
+        "bound",
+        "generic",
+        "published"
+      ],
+      [
+        "stock",
+        "packed4",
+        "generic",
+        "c",
+        "published",
+        "bound"
+      ],
+      [
+        "generic",
+        "stock",
+        "published",
+        "packed4",
+        "bound",
+        "c"
+      ],
+      [
+        "c",
+        "bound",
+        "packed4",
+        "published",
+        "stock",
+        "generic"
+      ]
+    ],
+    "mpeg4-reordered": [
+      [
+        "packed4",
+        "c",
+        "bound",
+        "generic",
+        "stock",
+        "published"
+      ],
+      [
+        "c",
+        "generic",
+        "packed4",
+        "published",
+        "bound",
+        "stock"
+      ],
+      [
+        "generic",
+        "published",
+        "c",
+        "stock",
+        "packed4",
+        "bound"
+      ],
+      [
+        "stock",
+        "bound",
+        "published",
+        "packed4",
+        "generic",
+        "c"
+      ],
+      [
+        "bound",
+        "packed4",
+        "stock",
+        "c",
+        "published",
+        "generic"
+      ],
+      [
+        "published",
+        "stock",
+        "generic",
+        "bound",
+        "c",
+        "packed4"
+      ],
+      [
+        "published",
+        "c",
+        "packed4",
+        "bound",
+        "generic",
+        "stock"
+      ],
+      [
+        "c",
+        "bound",
+        "published",
+        "stock",
+        "packed4",
+        "generic"
+      ],
+      [
+        "generic",
+        "packed4",
+        "stock",
+        "published",
+        "bound",
+        "c"
+      ],
+      [
+        "packed4",
+        "published",
+        "generic",
+        "c",
+        "stock",
+        "bound"
+      ],
+      [
+        "stock",
+        "generic",
+        "bound",
+        "packed4",
+        "c",
+        "published"
+      ],
+      [
+        "bound",
+        "stock",
+        "c",
+        "generic",
+        "published",
+        "packed4"
+      ],
+      [
+        "generic",
+        "bound",
+        "published",
+        "c",
+        "stock",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "stock",
+        "c",
+        "published",
+        "bound",
+        "generic"
+      ],
+      [
+        "bound",
+        "c",
+        "generic",
+        "packed4",
+        "published",
+        "stock"
+      ],
+      [
+        "published",
+        "generic",
+        "stock",
+        "bound",
+        "packed4",
+        "c"
+      ],
+      [
+        "c",
+        "packed4",
+        "bound",
+        "stock",
+        "generic",
+        "published"
+      ],
+      [
+        "stock",
+        "published",
+        "packed4",
+        "generic",
+        "c",
+        "bound"
+      ],
+      [
+        "stock",
+        "c",
+        "packed4",
+        "published",
+        "bound",
+        "generic"
+      ],
+      [
+        "c",
+        "published",
+        "stock",
+        "generic",
+        "packed4",
+        "bound"
+      ],
+      [
+        "bound",
+        "packed4",
+        "generic",
+        "stock",
+        "published",
+        "c"
+      ],
+      [
+        "generic",
+        "bound",
+        "published",
+        "packed4",
+        "c",
+        "stock"
+      ],
+      [
+        "packed4",
+        "stock",
+        "bound",
+        "c",
+        "generic",
+        "published"
+      ],
+      [
+        "published",
+        "generic",
+        "c",
+        "bound",
+        "stock",
+        "packed4"
+      ]
+    ],
+    "qtrle-odd": [
+      [
+        "c",
+        "published",
+        "packed4",
+        "generic",
+        "bound",
+        "stock"
+      ],
+      [
+        "published",
+        "generic",
+        "c",
+        "stock",
+        "packed4",
+        "bound"
+      ],
+      [
+        "generic",
+        "stock",
+        "published",
+        "bound",
+        "c",
+        "packed4"
+      ],
+      [
+        "stock",
+        "bound",
+        "generic",
+        "packed4",
+        "published",
+        "c"
+      ],
+      [
+        "bound",
+        "packed4",
+        "stock",
+        "c",
+        "generic",
+        "published"
+      ],
+      [
+        "packed4",
+        "c",
+        "bound",
+        "published",
+        "stock",
+        "generic"
+      ],
+      [
+        "c",
+        "generic",
+        "published",
+        "packed4",
+        "bound",
+        "stock"
+      ],
+      [
+        "stock",
+        "bound",
+        "packed4",
+        "published",
+        "generic",
+        "c"
+      ],
+      [
+        "bound",
+        "published",
+        "stock",
+        "c",
+        "packed4",
+        "generic"
+      ],
+      [
+        "packed4",
+        "stock",
+        "generic",
+        "bound",
+        "c",
+        "published"
+      ],
+      [
+        "generic",
+        "packed4",
+        "c",
+        "stock",
+        "published",
+        "bound"
+      ],
+      [
+        "published",
+        "c",
+        "bound",
+        "generic",
+        "stock",
+        "packed4"
+      ],
+      [
+        "bound",
+        "c",
+        "packed4",
+        "stock",
+        "generic",
+        "published"
+      ],
+      [
+        "c",
+        "stock",
+        "bound",
+        "published",
+        "packed4",
+        "generic"
+      ],
+      [
+        "stock",
+        "published",
+        "c",
+        "generic",
+        "bound",
+        "packed4"
+      ],
+      [
+        "packed4",
+        "bound",
+        "generic",
+        "c",
+        "published",
+        "stock"
+      ],
+      [
+        "published",
+        "generic",
+        "stock",
+        "packed4",
+        "c",
+        "bound"
+      ],
+      [
+        "generic",
+        "packed4",
+        "published",
+        "bound",
+        "stock",
+        "c"
+      ],
+      [
+        "generic",
+        "bound",
+        "stock",
+        "packed4",
+        "published",
+        "c"
+      ],
+      [
+        "c",
+        "published",
+        "packed4",
+        "stock",
+        "bound",
+        "generic"
+      ],
+      [
+        "packed4",
+        "c",
+        "bound",
+        "published",
+        "generic",
+        "stock"
+      ],
+      [
+        "published",
+        "stock",
+        "c",
+        "generic",
+        "packed4",
+        "bound"
+      ],
+      [
+        "stock",
+        "generic",
+        "published",
+        "bound",
+        "c",
+        "packed4"
+      ],
+      [
+        "bound",
+        "packed4",
+        "generic",
+        "c",
+        "stock",
+        "published"
+      ]
+    ],
+    "mpeg4-odd": [
+      [
+        "c",
+        "bound",
+        "published",
+        "packed4",
+        "stock",
+        "generic"
+      ],
+      [
+        "generic",
+        "stock",
+        "packed4",
+        "published",
+        "bound",
+        "c"
+      ],
+      [
+        "bound",
+        "packed4",
+        "c",
+        "generic",
+        "published",
+        "stock"
+      ],
+      [
+        "stock",
+        "published",
+        "generic",
+        "c",
+        "packed4",
+        "bound"
+      ],
+      [
+        "packed4",
+        "generic",
+        "bound",
+        "stock",
+        "c",
+        "published"
+      ],
+      [
+        "published",
+        "c",
+        "stock",
+        "bound",
+        "generic",
+        "packed4"
+      ],
+      [
+        "stock",
+        "c",
+        "published",
+        "packed4",
+        "generic",
+        "bound"
+      ],
+      [
+        "bound",
+        "generic",
+        "packed4",
+        "published",
+        "c",
+        "stock"
+      ],
+      [
+        "generic",
+        "published",
+        "bound",
+        "stock",
+        "packed4",
+        "c"
+      ],
+      [
+        "packed4",
+        "bound",
+        "c",
+        "generic",
+        "stock",
+        "published"
+      ],
+      [
+        "published",
+        "stock",
+        "generic",
+        "c",
+        "bound",
+        "packed4"
+      ],
+      [
+        "c",
+        "packed4",
+        "stock",
+        "bound",
+        "published",
+        "generic"
+      ],
+      [
+        "bound",
+        "generic",
+        "published",
+        "c",
+        "stock",
+        "packed4"
+      ],
+      [
+        "published",
+        "bound",
+        "stock",
+        "generic",
+        "packed4",
+        "c"
+      ],
+      [
+        "generic",
+        "c",
+        "bound",
+        "packed4",
+        "published",
+        "stock"
+      ],
+      [
+        "packed4",
+        "stock",
+        "c",
+        "published",
+        "generic",
+        "bound"
+      ],
+      [
+        "stock",
+        "published",
+        "packed4",
+        "bound",
+        "c",
+        "generic"
+      ],
+      [
+        "c",
+        "packed4",
+        "generic",
+        "stock",
+        "bound",
+        "published"
+      ],
+      [
+        "bound",
+        "packed4",
+        "stock",
+        "c",
+        "generic",
+        "published"
+      ],
+      [
+        "c",
+        "published",
+        "packed4",
+        "generic",
+        "bound",
+        "stock"
+      ],
+      [
+        "published",
+        "generic",
+        "c",
+        "stock",
+        "packed4",
+        "bound"
+      ],
+      [
+        "stock",
+        "bound",
+        "generic",
+        "packed4",
+        "published",
+        "c"
+      ],
+      [
+        "packed4",
+        "c",
+        "bound",
+        "published",
+        "stock",
+        "generic"
+      ],
+      [
+        "generic",
+        "stock",
+        "published",
+        "bound",
+        "c",
+        "packed4"
+      ]
+    ]
+  },
+  "integrated_reverse_compiler": "31769c3efd6e0a78b51ccdb002dc48a0abd6c404",
+  "integrated_reverse_application_and_identity": "c56d857e867ddf70d6eb23678b0544372bf99bb4",
+  "verification": "An independent export from the integrated release produced exactly the complete C translation unit used for the timed reverse row."
+}

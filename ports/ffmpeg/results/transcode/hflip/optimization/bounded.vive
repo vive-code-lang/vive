@@ -1,0 +1,55 @@
+import storage
+
+private proc rgb_reverse in src:bytes dst:mutbytes done?:word ok = done err =
+  locals length:word last:word at:word source:word sample:word
+  bytes.len length dst
+  set at 0
+  lt length 3 -> finish begin
+begin:
+  sub last length 3
+  jump pixel_test
+pixel_test:
+  le at last -> pixel finish
+pixel:
+  sub source last at
+  bytes.read sample src source u24le ?
+  bytes.write dst at u24le sample ?
+  add at at 3
+  jump pixel_test
+finish:
+  set done at
+  return ok
+end
+
+private proc u8_reverse in src:bytes dst:mutbytes done?:word ok = done err =
+  locals length:word at:word source:word sample:word
+  bytes.len length dst
+  set at 0
+  jump u8_reverse_test
+u8_reverse_test:
+  lt at length -> u8_reverse_pixel finish
+u8_reverse_pixel:
+  sub source length at
+  sub source source 1
+  bytes.load sample src source ?
+  bytes.store dst at sample ?
+  add at at 1
+  jump u8_reverse_test
+finish:
+  set done at
+  return ok
+end
+
+proc hflip_row in src:bytes dst:mutbytes pixels:word pixel_bytes:word written?:word ok = written err =
+  locals length:word
+  eq pixel_bytes 1 -> planar rgb
+rgb:
+  eq pixel_bytes 3 ?
+  le pixels 0x5555555555555555 ?
+  mul length pixels 3
+  call rgb_reverse src[0,length] dst[0,length] written ?
+  return ok
+planar:
+  call u8_reverse src[0,pixels] dst[0,pixels] written ?
+  return ok
+end

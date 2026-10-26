@@ -1,5 +1,7 @@
 # Horizontal flip performance
 
+This first comparison uses the original scalar/packed Vive row at `abffd1d`. The current implementation uses a reverse traversal over packed elements. [Five implementation controls, two hosts and whole-command replay](optimization/)
+
 On the M5 Max, the checked filter took the same whole-process time as the independent C filter on the single-frame input, about 6% more on the two longer RGB24 inputs, and within 4% on the reordered YUV420P inputs. The isolated row functions differed more. Checked RGB24 reversal took 1.25–1.37× C’s time and one-byte planar reversal took 2.56–3.45× C’s time. The tables show paired elapsed-time ratios, where a ratio above one means Vive took longer.
 
 ## Public commands

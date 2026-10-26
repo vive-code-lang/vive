@@ -1,0 +1,88 @@
+import storage
+
+private proc reverse_group in src:bytes dst:mutbytes ok = err =
+  locals lo:word hi:word first:word part:word
+  bytes.read lo src 0 u64le ?
+  bytes.read hi src 4 u64le ?
+  # The first eight output bytes contain pixel 3, pixel 2, then RG of pixel 1.
+  shr first hi 40
+  shl part hi 8
+  and part part 0xffffff000000
+  add first first part
+  shl part lo 24
+  and part part 0xffff000000000000
+  add first first part
+  bytes.write dst 0 u64le first ?
+  # The final four bytes contain B of pixel 1, then pixel 0.
+  shr first lo 40
+  and first first 255
+  shl part lo 8
+  and part part 0xffffff00
+  add first first part
+  bytes.write dst 8 u32le first ?
+  return ok
+end
+
+private proc rgb_reverse in src:bytes dst:mutbytes done?:word ok = done err =
+  locals length:word last:word group_last:word at:word source:word sample:word
+  bytes.len length dst
+  set at 0
+  lt length 3 -> finish begin
+begin:
+  sub last length 3
+  lt length 12 -> pixel_test prepare_group
+prepare_group:
+  sub group_last length 12
+  jump group_test
+group_test:
+  le at group_last -> group pixel_test
+group:
+  sub source group_last at
+  call reverse_group src[source,12] dst[at,12] ?
+  add at at 12
+  jump group_test
+pixel_test:
+  le at last -> pixel finish
+pixel:
+  sub source last at
+  bytes.read sample src source u24le ?
+  bytes.write dst at u24le sample ?
+  add at at 3
+  jump pixel_test
+finish:
+  set done at
+  return ok
+end
+
+private proc u8_reverse in src:bytes dst:mutbytes done?:word ok = done err =
+  locals length:word at:word source:word sample:word
+  bytes.len length dst
+  set at 0
+  jump u8_reverse_test
+u8_reverse_test:
+  lt at length -> u8_reverse_pixel finish
+u8_reverse_pixel:
+  sub source length at
+  sub source source 1
+  bytes.load sample src source ?
+  bytes.store dst at sample ?
+  add at at 1
+  jump u8_reverse_test
+finish:
+  set done at
+  return ok
+end
+
+proc hflip_row in src:bytes dst:mutbytes pixels:word pixel_bytes:word written?:word ok = written err =
+  locals length:word
+  eq pixel_bytes 1 -> planar rgb
+rgb:
+  eq pixel_bytes 3 ?
+  le pixels 0x5555555555555555 ?
+  mul length pixels 3
+  call rgb_reverse src[0,length] dst[0,length] written ?
+  return ok
+planar:
+  call u8_reverse src[0,pixels] dst[0,pixels] written ?
+  return ok
+end
