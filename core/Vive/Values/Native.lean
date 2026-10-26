@@ -8,6 +8,9 @@ import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
+import Vive.Values.CursorReference
+import Vive.Values.CursorVacancy
+import Vive.Values.CursorClose
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -28,6 +31,8 @@ private structure Emitter where
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
+  cursors : CursorBounds.Plan proc := []
+  vacancies : CursorVacancy.Plan proc := []
 
 private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
 
@@ -210,17 +215,23 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
   | .compactClose dst src =>
     let c := r src
+    if CursorClose.admits e.proc pc src then
+      return success (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len = " ++ c ++ ".kept;")
     let contiguous := c ++ ".kept == " ++ c ++ ".read || " ++ c ++ ".read == " ++ c ++ ".storage.len"
     return guarded contiguous (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len -= " ++
       c ++ ".read - " ++ c ++ ".kept;")
   | .compactNext i dst =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
-    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
+    let transfer := r dst ++ " = " ++ cell ++ ";"
+    if e.cursors.admits pc i then return success transfer
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
   | .compactKeep i src =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
-    return guarded (c ++ ".kept < " ++ c ++ ".read") (cell ++ " = " ++ r src ++ ";")
+    let transfer := cell ++ " = " ++ r src ++ ";"
+    if e.vacancies.admits pc i then return success transfer
+    return guarded (c ++ ".kept < " ++ c ++ ".read") transfer
   | .compactLast dst i =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
@@ -551,7 +562,9 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,
-       direct := direct.getD w.proc.decl.name [] } : Native.Emitter)
+       direct := direct.getD w.proc.decl.name [],
+       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
+       vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])

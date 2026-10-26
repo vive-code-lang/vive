@@ -7,9 +7,11 @@ proc compact_finish<T> in cur:compact<T> vec?:buffer<T> ok vec err vec
 close:
   compact.close vec cur -> done next
 next:
-  compact.next cur item -> keep close
+  compact.next cur item -> keep exhausted
 keep:
   compact.keep cur item -> next keep
+exhausted:
+  compact.close vec cur -> done exhausted
 done:
   return ok
 end
