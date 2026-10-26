@@ -52,16 +52,29 @@ empty:
 end
 
 private proc inspect in cur:ListCursor<ListPending> id:word ok = err =
-  locals visit:ListVisit<ListPending> item:ListPending data:word
+  locals view:ref<ListCursor<ListPending>> held:ref<ListPending> words:ref<owner> read:word visit:ListVisit<ListPending> item:ListPending data:word
+  ref.local view cur
+  call list_cursor_current<ListPending> view held else ghost
+  ref.field words held data
+  ref.load read words 0 else bad_read
+  drop words
+  drop held
+  drop view
   call list_cursor_open<ListPending> cur visit item else absent
   call pending_id item data -> seen invalid
 seen:
-  set id data
+  eq data read else invalid
+  set id read
 close:
   call list_visit_close<ListPending> visit item cur else close
   return ok
 invalid:
   call list_visit_close<ListPending> visit item cur -> absent invalid
+bad_read:
+  drop words
+  drop held
+ghost:
+  drop view
 absent:
   return err
 end

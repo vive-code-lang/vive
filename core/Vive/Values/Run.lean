@@ -94,8 +94,9 @@ def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   | _ => throw "reference: expected an owner or span"
 
 private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
-  let .indexed n cells ← liveAt slots i | throw "reference: expected indexed storage"
-  return (n, cells)
+  match ← liveAt slots i with
+  | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
+  | _ => throw "reference: expected indexed storage"
 
 private def Value.growth : Value → Option (Nat × (Nat → Value))
   | .buffer cap live => some (cap, fun n => .buffer n live)

@@ -118,7 +118,7 @@ def main(sanitize, entry):
         cc=os.environ.get('CC','gcc')
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         exe=tmp/'shape'
-        subprocess.run([cc,'-std=c11','-O2',*flags,'-I',CORE/'runtime',f'-DSHAPE_ENTRY={int(entry)}',HERE/'shape_driver.c',c,'-o',exe],check=True)
+        subprocess.run([cc,'-std=c11','-O2',*flags,'-I',CORE/'runtime',f'-DSHAPE_ENTRY={int(entry)}',HERE/'shape_driver.c',HERE.parent/'byte_trace_driver.c',c,'-o',exe],check=True)
         cases=operations=max_depth=0
         for ops in histories():
             max_depth=max(max_depth,verify(exe,ops));cases+=1;operations+=len(ops)

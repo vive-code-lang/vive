@@ -10,16 +10,17 @@ end
 
 # Return the current item without changing its position.
 private proc current in cur:ListCursor<word> value:word ok = err =
-  locals visit:ListVisit<word> item:word
-  call list_cursor_open<word> cur visit item else ghost
-  set value item
-  call list_visit_close<word> visit item cur else invalid
+  locals view:ref<ListCursor<word>> item:ref<word>
+  ref.local view cur
+  call list_cursor_current<word> view item else ghost
+  ref.word value item
+  drop item
+  drop view
   return ok
 ghost:
+  drop view
   set value 256
   return ok
-invalid:
-  fault
 end
 
 private proc cursor_op in cur:ListCursor<word> op:word arg:word value:word status:word old:word ok = err =
@@ -122,9 +123,26 @@ invalid_suffix:
 end
 
 private proc snapshot in list:LinkedList<word> out:mutbytes pos:word reverse:word ok = err =
-  locals cur:ListCursor<word> visit:ListVisit<word> n:word item:word
-  call list_len<word> list n else refused
+  locals cur:ListCursor<word> visit:ListVisit<word> view:ref<LinkedList<word>> first:ref<word> last:ref<word> n:word item:word a:word b:word
+  ref.local view list
+  call list_len_ref<word> view n else bad_view
+  call list_front<word> view first else empty
+  call list_back<word> view last else bad_first
+  ref.word a first
+  ref.word b last
+  drop last
+  drop first
+  jump header
+empty:
+  call list_back<word> view last -> bad_last no_ends
+no_ends:
+  set a 256
+  set b 256
+header:
+  drop view
   call emit out pos n else refused
+  call emit out pos a else refused
+  call emit out pos b else refused
   call list_cursor<word> list reverse cur else refused
 next:
   call list_cursor_open<word> cur visit item else close
@@ -134,6 +152,14 @@ next:
 close:
   call list_cursor_close<word> cur list else invalid_cursor
   return ok
+bad_last:
+  drop last
+  jump bad_view
+bad_first:
+  drop first
+bad_view:
+  drop view
+  return err
 invalid_visit:
   fault
 invalid_cursor:

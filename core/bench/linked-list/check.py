@@ -82,18 +82,18 @@ def expected(ops):
         result.extend((status,old,primary[cursor] if cursor is not None else GHOST))
     for reverse in (False,True):
         for items in (primary,donor):
-            result.extend((len(items),*(reversed(items) if reverse else items)))
+            result.extend((len(items), items[0] if items else GHOST, items[-1] if items else GHOST,
+                           *(reversed(items) if reverse else items)))
     return result
 
 
 def main(sanitize):
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t);c=tmp/'unit.c';exe=tmp/'trace'
-        c.write_bytes(subprocess.check_output([CORE/'.lake/build/bin/nativeC','export',HERE/'history.vive','list_trace','vive_list_history']))
+        c.write_bytes(subprocess.check_output([CORE/'.lake/build/bin/nativeC','export',HERE/'history.vive','list_trace','vive_byte_trace']))
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
-        # Reuse the byte-input / byte-output framing from ordered shape traces.
-        subprocess.run([os.environ.get('CC','cc'),'-O2','-std=c11',*flags,'-Dvive_shape=vive_list_history','-I',CORE/'runtime',
-                        CORE/'bench/ordered/shape_driver.c',c,'-o',exe],check=True)
+        subprocess.run([os.environ.get('CC','cc'),'-O2','-std=c11',*flags,'-I',CORE/'runtime',
+                        HERE.parent/'byte_trace_driver.c',c,'-o',exe],check=True)
         total=count=0
         for ops in histories():
             data=bytes(x for op in ops for x in op)
