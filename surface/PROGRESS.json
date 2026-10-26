@@ -270,21 +270,23 @@
   "testing_plan": "surface/TESTING.md",
   "recovery_guide": "surface/STATE.md",
   "active_work": {
-    "status": "in-progress",
+    "status": "verified-checkpoint",
     "owner": "Shahzad/Codex",
     "base_commit": "6d31228",
     "scope": [
       "surface/tests/resources/",
       "Surface contract plan and state"
     ],
-    "step": "Freeze independent synchronous cleanup cases, then implement real-file native replay",
+    "step": "S1 synchronous Core controls pass independent native lifecycle and misuse checks",
     "verified_this_checkpoint": [
-      "Core source admission: 10 typed procedures including existing imported library"
+      "12 frozen cases; 36 native observations per compiler at O0/O2/sanitized",
+      "Three custody violations and two ungranted exports rejected",
+      "Reference foreign calls rejected, not counted as reference replay",
+      "Admitted cleanup-order mutation detected by independent trace"
     ],
     "remaining": [
-      "Freeze cases before implementing adapter runner",
-      "Native lifecycle trace and rejected custody misuse controls",
-      "Coordinate published fixture before Surface resource lowering"
+      "Publish replay implementation and separate evidence",
+      "Hand off current Core fixture and coordinate bounded Surface using/Result profile"
     ],
     "resume_commands": [
       "git status --short",
@@ -440,5 +442,20 @@
       "cl100k_base": 0.9335602363216029
     },
     "whole_agent_cost": "unmeasured"
+  },
+  "resource_control": {
+    "fixture": "surface/tests/resources/pair.vive",
+    "source_language": "Core",
+    "generated_from_surface": false,
+    "oracle_freeze_commit": "8cf1f1a",
+    "literal_cases": 12,
+    "native_observations_per_compiler": 36,
+    "compilers": [
+      "Clang 18",
+      "GCC 14"
+    ],
+    "resource_families": "Synchronous cursor/file custody only; broader 24-profile plan preserved",
+    "reference": "foreign calls reject",
+    "next": "Review a bounded Surface cleanup connector using the existing admitted Core API"
   }
 }

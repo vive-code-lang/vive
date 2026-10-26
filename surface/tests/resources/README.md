@@ -8,4 +8,13 @@ The retry client distinguishes two contracts: `cursor_try_destroy` may refuse wh
 
 `cases.json` fixes literal expected outcomes and adapter event order before the native test harness is implemented. Inputs refer to bytes `[11, 23, 37, 49]`. The controlled host will use actual read-only files and record acquisition, reads and closure. `fail_open` identifies an acquisition attempt; `fail_close` identifies the acquired handle. A simulated close error occurs after consuming that handle. A try-close refusal occurs before any close and preserves the same handle. This is test injection, not evidence of a particular OS error.
 
-The current fixture passes Core source admission. Native replay, adapter instrumentation and the misuse/rejection corpus are the next step; they are not yet a passed Surface integration claim. Native export will require an explicit grant for the defining cursor module, and reference execution must reject its foreign leaves. The trusted adapter remains responsible for the actual external action and accurate outcomes.
+The fixture passes Core source admission. `replay.py` exercises all 12 scenarios at `-O0`, `-O2` and with AddressSanitizer/UndefinedBehaviorSanitizer, using the actual files opened by `adapter.c`. Clang and GCC each passed 36 native observations. The runner also rejects three custody violations, missing and incorrect host grants, and reference execution of foreign leaves. An admitted mutation reverses finalization order while preserving the scalar output and leak count; the independent event oracle detects it.
+
+```sh
+python3 surface/tests/resources/replay.py --cc clang --artifacts /tmp/surface-resource-clang --report /tmp/surface-resource-clang.json
+python3 surface/tests/resources/replay.py --cc gcc --artifacts /tmp/surface-resource-gcc --report /tmp/surface-resource-gcc.json
+```
+
+Build Core's pinned `vive` and `nativeC` first and use fresh artifact directories. Missing compilers or sanitizers fail. The initially attempted negative-fixture imports were absolute, which selected the wrong Core path; the runner now emits required relative imports. That harness failure remains separate from the passing runs.
+
+The result still does not establish a Surface resource connector. These clients deliberately expose one coarse failure outcome; a richer Surface API must declare how primary and cleanup errors combine. The accepted try-close path treats an unexpected OS close failure as a harness error, rather than falsely reporting retained custody. The trusted adapter remains responsible for the actual external action and accurate outcomes; these finite checks do not prove a foreign provider, concurrency policy or every resource family.
