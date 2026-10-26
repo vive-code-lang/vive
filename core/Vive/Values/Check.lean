@@ -1,5 +1,6 @@
 import Vive.Values.Syntax
 import Vive.Values.Disposal
+import Vive.Values.TableCheck
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -430,6 +431,7 @@ def check (p : Program) : Result Checked := do
   let checked : Checked := { records, procs }
   finiteNativeInstantiations checked
   checkDisposal checked
+  checkTables checked
   return checked
 
 end Vive.Values

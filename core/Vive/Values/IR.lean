@@ -78,6 +78,27 @@ structure Line where
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
   deriving Repr, Inhabited
+
+inductive TableWidth where | u8 | u16 | u32 | u64
+  deriving BEq, Repr, Inhabited
+
+def TableWidth.bits : TableWidth → Nat
+  | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
+
+/-- Native code may cache the ordinary result for inputs `0 .. count - 1`.
+    Preserve the author’s name and location through private specialization. -/
+structure TableSpec where
+  count : Nat
+  width : TableWidth
+  sourceName : String := ""
+  location : String := ""
+  deriving Repr, Inhabited
+
+def TableSpec.maxCount : Nat := 65536
+
+def TableSpec.checkCount (n : Nat) : Result Unit :=
+  unless n > 0 && n ≤ maxCount do throw s!"table count must be between 1 and {maxCount}"
+
 structure Proc where
   name : String
   params : List String
@@ -91,6 +112,7 @@ structure Proc where
   origin : String := ""
   isPrivate : Bool := false
   keyParams : List String := []
+  tabulate : Option TableSpec := none
   deriving Repr, Inhabited
 
 def Proc.slots (p : Proc) := p.args ++ p.locals

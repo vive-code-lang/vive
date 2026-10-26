@@ -112,6 +112,16 @@ private def instruction (resolve : Resolve) (params : List String) (ln : Line) :
 
 private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
+  | "tabulate" :: config =>
+    if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
+    unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
+    let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
+    let width ← match storage with
+      | "u8" => pure TableWidth.u8 | "u16" => pure .u16
+      | "u32" => pure .u32 | "u64" => pure .u64
+      | _ => throw s!"unsupported table width '{storage}'; expected u8, u16, u32 or u64"
+    let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
+    return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: ws =>
     unless p.body.isEmpty && p.labels.isEmpty do throw "locals must precede instructions and labels"
     let extra ← (← listOrDash ws).mapM fun token => do

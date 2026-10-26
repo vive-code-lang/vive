@@ -1,5 +1,5 @@
 import Vive.Values.CLayout
-import Vive.Values.KeyLower
+import Vive.Values.Run
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -151,7 +151,28 @@ private def Emitter.prototype (e : Emitter) : String :=
   "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
-private def Emitter.emit (e : Emitter) : Result String := do
+/-- Group small decimal literals into lines. Only 64-bit table entries need
+    an unsigned suffix to represent the entire width in portable C. -/
+private def tableRows (words : Array UInt64) (width : TableWidth) : String := Id.run do
+  let mut rows := #[]
+  let mut row := #[]
+  let suffix := if width == .u64 then "ULL" else ""
+  for w in words do
+    row := row.push (toString w ++ suffix)
+    if row.size == 24 then
+      rows := rows.push ("    " ++ String.intercalate "," row.toList)
+      row := #[]
+  unless row.isEmpty do rows := rows.push ("    " ++ String.intercalate "," row.toList)
+  return String.intercalate ",\n" rows.toList
+
+private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
+  let some spec := e.proc.decl.tabulate | return []
+  let words ← tabulateWords p e.proc.decl.name spec.count spec.width.bits
+  return ["  static const uint" ++ toString spec.width.bits ++ "_t table[] = {\n" ++
+      tableRows words spec.width ++ "\n  };",
+    "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
+
+private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
   let code ← e.proc.reachable
@@ -166,7 +187,8 @@ private def Emitter.emit (e : Emitter) : Result String := do
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
-  return e.prototype ++ " {\n" ++ String.intercalate "\n" (locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
+  return e.prototype ++ " {\n" ++ String.intercalate "\n"
+    ((← e.tabulation p) ++ locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
@@ -224,7 +246,7 @@ def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
   let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
   let types ← layout.emit p
-  let definitions ← emitters.mapM (·.emit)
+  let definitions ← emitters.mapM (·.emit p)
   return String.intercalate "\n\n"
     (["#include \"values.h\"\n#include <string.h>", types, String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++
      definitions ++ [wrapper]) ++ "\n"
