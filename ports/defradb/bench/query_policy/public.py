@@ -7,6 +7,7 @@ are never timed. See PUBLIC_DESIGN.md in the accompanying work packet.
 import argparse
 import base64
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import http.client
 import itertools
 import json
@@ -83,6 +84,8 @@ def server(binary, store, evidence, timeout, server_cpus=None):
                "environment_overrides": SERVER_ENV,
                "requested_cpu_mask": server_cpus}
     with (evidence / "server.log").open("wb") as log:
+        receipt["launch_utc"] = datetime.now(timezone.utc).isoformat()
+        receipt["launch_monotonic_ns"] = time.monotonic_ns()
         process = subprocess.Popen(command, cwd=evidence, stdout=log, stderr=subprocess.STDOUT,
                                    env={**os.environ, **SERVER_ENV})
         receipt["pid"] = process.pid
@@ -99,6 +102,8 @@ def server(binary, store, evidence, timeout, server_cpus=None):
                     if time.monotonic() >= deadline:
                         raise TimeoutError("Server did not open its listening socket")
                     time.sleep(0.05)
+            receipt["ready_monotonic_ns"] = time.monotonic_ns()
+            receipt["ready_utc"] = datetime.now(timezone.utc).isoformat()
             connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
             receipt["effective_cpu_mask"] = sorted(os.sched_getaffinity(process.pid))
             save(evidence / "server.json", receipt)
@@ -117,6 +122,8 @@ def server(binary, store, evidence, timeout, server_cpus=None):
                     process.kill()
                     process.wait()
                     receipt["forced_kill"] = True
+            receipt["finish_monotonic_ns"] = time.monotonic_ns()
+            receipt["finish_utc"] = datetime.now(timezone.utc).isoformat()
             receipt["exit"] = process.returncode
             save(evidence / "server.json", receipt)
     if process.returncode != 0:
@@ -318,21 +325,30 @@ def phase(connection, process, case, count, evidence):
     # The batch interval includes HTTP, response reads and JSON decoding. Expected
     # result comparisons and disk writes happen only after both timing snapshots.
     ticks_before = cpu_ticks(process.pid)
+    utc_before_start = datetime.now(timezone.utc).isoformat()
     start = time.perf_counter_ns()
     completed = []
     try:
         for _ in range(count):
             completed.append(query(connection, case["query"]))
     except Exception as error:
-        wall = time.perf_counter_ns() - start
+        end = time.perf_counter_ns()
+        utc_after_end = datetime.now(timezone.utc).isoformat()
+        wall = end - start
         ticks_after = cpu_ticks(process.pid) if process.poll() is None else None
         save(evidence, {"error": repr(error), "attempted": len(completed) + 1,
                         "completed_transport": len(completed), "wall_ns": wall,
+                        "perf_counter_start_ns": start, "perf_counter_end_ns": end,
+                        "utc_before_start": utc_before_start, "utc_after_end": utc_after_end,
                         "server_cpu_ticks": None if ticks_after is None else ticks_after - ticks_before})
         raise
-    wall = time.perf_counter_ns() - start
+    end = time.perf_counter_ns()
+    utc_after_end = datetime.now(timezone.utc).isoformat()
+    wall = end - start
     ticks_after = cpu_ticks(process.pid)
     result = {"attempted": count, "completed_transport": count, "batch_wall_ns": wall,
+              "perf_counter_start_ns": start, "perf_counter_end_ns": end,
+              "utc_before_start": utc_before_start, "utc_after_end": utc_after_end,
               "request_wall_ns": [item[1] for item in completed],
               "response_bytes": [item[2] for item in completed],
               "client_socket_addresses": [item[3] for item in completed],
@@ -346,7 +362,7 @@ def phase(connection, process, case, count, evidence):
     return {**result, "completed": count, "exact_results_checked": count}
 
 
-def measure(args, binaries):
+def measure(args, binaries, plan=None):
     validated = load(args.work / "validated.json")
     if validated["binaries"] != {k: str(v) for k, v in binaries.items()}:
         raise ValueError("Validate these exact supplied binary paths before measurement")
@@ -355,21 +371,25 @@ def measure(args, binaries):
     measured = args.work / "measured"
     measured.mkdir()
     save(measured / "seek-proof.json", proof)
-    rng = random.Random(args.seed)
-    plan = []
-    for case in cases:
-        orders = list(itertools.permutations(ARMS)) * 4
-        rng.shuffle(orders)
-        plan.extend({"case": case["name"], "block": block, "order": order}
-                    for block, order in enumerate(orders))
-    rng.shuffle(plan)
-    save(measured / "plan.json", {"seed": args.seed, "blocks_per_case": 24, "groups": plan})
+    if plan is None:
+        rng = random.Random(args.seed)
+        plan = []
+        for case in cases:
+            orders = list(itertools.permutations(ARMS)) * 4
+            rng.shuffle(orders)
+            plan.extend({"case": case["name"], "block": block, "order": order}
+                        for block, order in enumerate(orders))
+        rng.shuffle(plan)
+    blocks_per_case = len({group["block"] for group in plan})
+    save(measured / "plan.json", {"seed": args.seed, "blocks_per_case": blocks_per_case, "groups": plan})
     save(measured / "protocol.json", {
-        "blocks": 24, "seed": args.seed, "plan": str(measured / "plan.json"),
+        "blocks": blocks_per_case, "seed": args.seed, "plan": str(measured / "plan.json"),
         "warmups": 3, "repeated_requests": 64, "start_options": START_OPTIONS,
         "server_environment_overrides": SERVER_ENV,
         "binaries": {k: str(v) for k, v in binaries.items()},
         "cpu_ticks_per_second": os.sysconf("SC_CLK_TCK"),
+        "clock_observations": "UTC stamps are adjacent to monotonic/perf-counter endpoints; "
+                              "no cross-clock synchronization is asserted",
         "connection_policy": "One reusable HTTPConnection per fresh server; first request includes connect",
         "cache_policy": "No OS cache flush; same prebuilt fixture copied for each arm/case/block",
         "ordinary_query_scope": "Unindexed payload ASC includes full scan and OrderBy; "

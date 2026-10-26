@@ -212,3 +212,44 @@ bad:
 refused:
   return err
 end
+
+proc ring_rotate in n:word steps:word count:word reverse:word result?:word ok = result err =
+  locals q:Deque<RingPending> item:RingPending i:word h:word
+  call deque_init<RingPending> q n else refused
+  set i 0
+  set h 0
+fill:
+  lt i n else position
+  call make_pending i item else bad
+  call deque_push_back<RingPending> q item else held
+  add i i 1
+  jump fill
+position:
+  eq steps 0 -> direction turn
+turn:
+  call deque_pop_front<RingPending> q item else direction
+  call deque_push_back<RingPending> q item else held
+  sub steps steps 1
+  jump position
+direction:
+  eq reverse 0 -> left right
+left:
+  call deque_rotate_left<RingPending> q count -> success too_far
+right:
+  call deque_rotate_right<RingPending> q count -> success too_far
+success:
+  set h 7
+  jump finish
+too_far:
+  set h 11
+finish:
+  call drain q h else refused
+  set result h
+  return ok
+held:
+  call settle item h -> bad bad
+bad:
+  call drain q h -> refused refused
+refused:
+  return err
+end

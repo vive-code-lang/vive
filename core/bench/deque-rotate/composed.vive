@@ -1,0 +1,27 @@
+import ../../std/owned_deque.vive
+
+proc rotate_method<T> in q:Deque<T> count:word reverse:word ok = err =
+  locals item:T remaining:word
+  set remaining count
+  eq reverse 0 -> left right
+left:
+  eq remaining 0 -> done move_front
+move_front:
+  call deque_pop_front<T> q item else refused
+  call deque_push_back<T> q item else held
+  sub remaining remaining 1
+  jump left
+right:
+  eq remaining 0 -> done move_back
+move_back:
+  call deque_pop_back<T> q item else refused
+  call deque_push_front<T> q item else held
+  sub remaining remaining 1
+  jump right
+done:
+  return ok
+held:
+  drop item
+refused:
+  return err
+end

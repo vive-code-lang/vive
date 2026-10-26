@@ -13,3 +13,5 @@ python3 bench/compact-finish/measure.py --out /tmp/compact-finish \
 ```
 
 The driver checks small inputs with the interpreter, every size against an independent digest, and allocation/free counts in separate native executions. The timing matrix uses 4,096 and 65,536 elements and all 24 execution orders across the four implementations.
+
+[First checked loop timings](RESULTS.md) · [Carry-to-exhaustion timings](carry/README.md)
