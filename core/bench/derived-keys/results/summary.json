@@ -1,0 +1,122 @@
+[
+  {
+    "case": "map",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 1.1169528549710277,
+    "iqr": [
+      1.056727807792702,
+      1.1317264617908525
+    ],
+    "before_ms": 0.715645625,
+    "after_ms": 0.78323725
+  },
+  {
+    "case": "set",
+    "reserved": true,
+    "records": 4096,
+    "after_before_median": 0.8377924680484176,
+    "iqr": [
+      0.8011487976914748,
+      0.882755746641692
+    ],
+    "before_ms": 0.4244884375,
+    "after_ms": 0.353311625
+  },
+  {
+    "case": "deque",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 1.0033802843215456,
+    "iqr": [
+      0.9750276854987858,
+      1.060846913047685
+    ],
+    "before_ms": 0.27688375,
+    "after_ms": 0.2844895625
+  },
+  {
+    "case": "set",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 0.909403457210253,
+    "iqr": [
+      0.8983794581890692,
+      0.9231480460004504
+    ],
+    "before_ms": 10.3571596875,
+    "after_ms": 9.4951418125
+  },
+  {
+    "case": "map",
+    "reserved": true,
+    "records": 4096,
+    "after_before_median": 0.994012710782274,
+    "iqr": [
+      0.9503890361099765,
+      1.045595239769199
+    ],
+    "before_ms": 0.5082538125,
+    "after_ms": 0.5271605
+  },
+  {
+    "case": "map",
+    "reserved": true,
+    "records": 65536,
+    "after_before_median": 0.9939811158127877,
+    "iqr": [
+      0.9644704424366582,
+      1.0042853017934807
+    ],
+    "before_ms": 12.4884485,
+    "after_ms": 12.333385875
+  },
+  {
+    "case": "deque",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 1.0142663845565645,
+    "iqr": [
+      0.9805962536064674,
+      1.0272514934065708
+    ],
+    "before_ms": 3.9769016875,
+    "after_ms": 4.0192859375
+  },
+  {
+    "case": "map",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 0.965578637001193,
+    "iqr": [
+      0.9352353589355107,
+      0.9898185631438997
+    ],
+    "before_ms": 14.491060125,
+    "after_ms": 14.0495515
+  },
+  {
+    "case": "set",
+    "reserved": true,
+    "records": 65536,
+    "after_before_median": 0.8754099899893663,
+    "iqr": [
+      0.856748845078014,
+      0.8938781253438828
+    ],
+    "before_ms": 8.6014773125,
+    "after_ms": 7.4920679375
+  },
+  {
+    "case": "set",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 0.9045225353981143,
+    "iqr": [
+      0.8407915260988992,
+      0.9346252040235556
+    ],
+    "before_ms": 0.6212658125,
+    "after_ms": 0.5384438125
+  }
+]
