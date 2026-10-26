@@ -364,7 +364,7 @@ def conformance(lake=None):
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
-              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
+              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
