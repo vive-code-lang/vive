@@ -130,7 +130,7 @@ def qualify(args):
                 compiler=text(args.cc, "--version").splitlines()[0],
                 encoder=(text(args.encoder, "-version").splitlines()[0] if args.encoder else "retained streams"),
                 ffmpeg_commit=PIN,
-                transform_commit="fba61b1", signed_core_commit="43dbca2", height=HEIGHT, width=WIDTH,
+                transform_commit=args.transform_revision, signed_core_commit="43dbca2", height=HEIGHT, width=WIDTH,
                 frames_per_decode=FRAMES, dispatch=chosen, h264dsp_references=references, streams=streams)
     (work / "qualified.json").write_text(json.dumps(info, indent=2) + "\n")
     print(json.dumps(info, indent=2))
@@ -207,6 +207,7 @@ if __name__ == "__main__":
     p.add_argument("--encoder", type=Path)
     p.add_argument("--fixtures", type=Path, default=HERE / "results/h264-idct/streams",
                    help="retained streams used when no fixture encoder is supplied")
+    p.add_argument("--transform-revision", help="source revision of the linked checked library, if known")
     p.add_argument("--rounds", type=int, default=12)
     p.add_argument("--batches", type=int, default=16384, help="timed 128-block batches per callback sample")
     p.add_argument("--repeats", type=int, default=24, help="48-frame decodes per decoder sample")

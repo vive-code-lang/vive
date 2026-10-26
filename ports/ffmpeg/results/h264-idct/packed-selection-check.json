@@ -1,0 +1,141 @@
+{
+  "baseline": {
+    "source": "frozen-fba61b1",
+    "compiler": "d1d2fe3",
+    "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "direct": 4708,
+    "refusals": 12,
+    "sanitizer": 134,
+    "dispatch": {
+      "8": [
+        "vive_idct_add8",
+        "vive_idct_dc_add8"
+      ],
+      "10": [
+        "ff_h264_idct_add_10_c",
+        "ff_h264_idct_dc_add_10_c"
+      ]
+    },
+    "direct_real_records": [
+      34901,
+      990
+    ],
+    "frames": {
+      "baseline": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6774
+      },
+      "high": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6730
+      },
+      "high10": {
+        "count": 48,
+        "raw_bytes": 8847360,
+        "frame_sample": 11536
+      }
+    }
+  },
+  "selected": {
+    "source": "frozen-selected",
+    "compiler": "d1d2fe3",
+    "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "direct": 4708,
+    "refusals": 12,
+    "sanitizer": 134,
+    "dispatch": {
+      "8": [
+        "vive_idct_add8",
+        "vive_idct_dc_add8"
+      ],
+      "10": [
+        "ff_h264_idct_add_10_c",
+        "ff_h264_idct_dc_add_10_c"
+      ]
+    },
+    "direct_real_records": [
+      34901,
+      990
+    ],
+    "frames": {
+      "baseline": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6774
+      },
+      "high": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6730
+      },
+      "high10": {
+        "count": 48,
+        "raw_bytes": 8847360,
+        "frame_sample": 11536
+      }
+    }
+  },
+  "mixed": {
+    "source": "frozen-mixed",
+    "compiler": "d1d2fe3",
+    "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "direct": 4708,
+    "refusals": 12,
+    "sanitizer": 134,
+    "dispatch": {
+      "8": [
+        "vive_idct_add8",
+        "vive_idct_dc_add8"
+      ],
+      "10": [
+        "ff_h264_idct_add_10_c",
+        "ff_h264_idct_dc_add_10_c"
+      ]
+    },
+    "direct_real_records": [
+      34901,
+      990
+    ],
+    "frames": {
+      "baseline": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6774
+      },
+      "high": {
+        "count": 48,
+        "raw_bytes": 4423680,
+        "frame_sample": 6730
+      },
+      "high10": {
+        "count": 48,
+        "raw_bytes": 8847360,
+        "frame_sample": 11536
+      }
+    }
+  },
+  "assembly_comparison": {
+    "h264_idct_add": {
+      "original_fba61b1_vs_rebuilt": true,
+      "mixed_private_vs_rebuilt": true,
+      "selected_vs_mixed": true,
+      "selected_vs_fba61b1": false
+    },
+    "h264_idct_dc_add": {
+      "original_fba61b1_vs_rebuilt": true,
+      "mixed_private_vs_rebuilt": true,
+      "selected_vs_mixed": false,
+      "selected_vs_fba61b1": true
+    }
+  },
+  "compiler_build": {
+    "source": "git archive d1d2fe3 core",
+    "lean": "4.19.0",
+    "target": "nativeC",
+    "macos_link_deployment_target": "14.0"
+  },
+  "assembly_comparison_method": "Compared every line of otool -tvV on both exported arm64 objects after excluding only the object-path header.",
+  "selection": "Retain the public full-transform packed coefficient stores and fixed 32-byte clear. The original DC source and its emitted instructions remain unchanged."
+}

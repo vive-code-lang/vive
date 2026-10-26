@@ -33,13 +33,9 @@ refused:
 end
 
 private proc store_i16 in block:mutbytes pos:word value:word ok = err =
-  locals at:word byte:word
-  and byte value 255
-  bytes.store block pos byte else refused
-  add at pos 1
-  shr byte value 8
-  and byte byte 255
-  bytes.store block at byte else refused
+  locals bits:word
+  and bits value 0xffff
+  bytes.write block pos u16le bits else refused
   return ok
 refused:
   return err
@@ -128,12 +124,10 @@ pixels_loop:
   add col col 1
   lt col 4 -> pixels_loop clear
 clear:
-  set pos 0
-clear_byte:
-  bytes.store block pos 0 else refused
-  add pos pos 1
-  lt pos 32 -> clear_byte done
-done:
+  bytes.write block 0 u64le 0 else refused
+  bytes.write block 8 u64le 0 else refused
+  bytes.write block 16 u64le 0 else refused
+  bytes.write block 24 u64le 0 else refused
   set out 16
   return ok
 refused:
