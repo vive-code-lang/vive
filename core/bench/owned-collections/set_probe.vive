@@ -1,0 +1,197 @@
+import ../../std/owned_hash_set.vive
+
+# All these distinct keys hash to 2024434218900053567 (low six bits set).
+# Choose the last word to cancel the prefix of the FNV fold before mixing.
+private record ProbeKey id:word payload:owner
+
+private proc probe_word in id:word w?:word ok id w err id
+  xor w 14695981039346656037 id
+  mul w w 1099511628211
+  xor w w 1
+  mul w w 1099511628211
+  xor w w 149
+  return ok
+end
+
+private proc probe_make in id:word key?:ProbeKey ok id key err id
+  locals w:word data:owner tag:word h:word
+  call probe_word id w else failed
+  owner.from data w else failed
+  set tag id
+  pack key tag data
+  value.hash h key
+  eq h 2024434218900053567 else wrong_hash
+  return ok
+wrong_hash:
+  fault
+failed:
+  return err
+end
+
+# Reading the payload proves that custody survived separation of an equal
+# query from a resident. The native driver also observes which address dies.
+private proc probe_read in key:ProbeKey id:word ok id err id
+  locals tag:word data:owner actual:word expected:word
+  unpack key tag data
+  owner.load actual data 0 else broken
+  drop data
+  eq tag id else failed
+  call probe_word id expected else failed
+  eq actual expected else failed
+  return ok
+broken:
+  fault
+failed:
+  return err
+end
+
+private proc probe_erase in set:HashSet<ProbeKey> id:word ok set id err set id
+  locals q:ProbeKey
+  call probe_make id q else no_q
+  call set_erase<ProbeKey> set q else with_q
+  call probe_read q id else no_q
+  return ok
+with_q:
+  drop q
+no_q:
+  return err
+end
+
+private proc probe_take in set:HashSet<ProbeKey> id:word ok set id err set id
+  locals q:ProbeKey saved:ProbeKey
+  call probe_make id q else no_q
+  call set_take<ProbeKey> set q saved else with_q
+  call probe_read saved id else with_q
+  call probe_read q id else no_q
+  return ok
+with_q:
+  drop q
+no_q:
+  return err
+end
+
+proc set_probe in result?:word ok result err -
+  locals set:HashSet<ProbeKey> key:ProbeKey saved:ProbeKey id:word n:word added:word refused:word digest:word
+  set n 0
+  set refused 0
+  set digest 0
+  call set_init<ProbeKey> set n else init_refused
+  set id 1
+fill:
+  call probe_make id key else failed
+  call set_insert<ProbeKey> set key added else growth_refused
+  eq added 1 else failed
+  drop added
+  add id id 1
+  le id 33 -> fill holes
+holes:
+  set id 1
+  call probe_erase set id else failed
+  set id 17
+  call probe_erase set id else failed
+  # Do not declare a duplicate absent just because an earlier slot was erased.
+  set id 33
+  call probe_make id key else failed
+  call set_insert<ProbeKey> set key added else unexpected_key
+  eq added 0 else failed
+  drop added
+  # The same missing query becomes a new resident, reusing one of the holes.
+  set id 34
+  call probe_make id key else failed
+  call set_take<ProbeKey> set key saved -> unexpected_saved insert
+insert:
+  call set_insert<ProbeKey> set key added else unexpected_key
+  eq added 1 else failed
+  jump drain
+growth_refused:
+  # No resident has moved out; the incoming key is still readable by its caller.
+  call probe_read key id else failed
+  set refused id
+  sub id id 1
+drain:
+  eq id 0 -> empty check
+check:
+  eq refused 0 -> skip_holes take
+skip_holes:
+  eq id 1 -> advance middle
+middle:
+  eq id 17 -> advance take
+take:
+  call probe_take set id else failed
+  add digest digest id
+advance:
+  sub id id 1
+  jump drain
+empty:
+  drop n
+  call set_len<ProbeKey> set n else failed
+  eq n 0 else failed
+  call set_drop<ProbeKey> set -> done broken
+done:
+  eq refused 0 -> normal partial
+normal:
+  set result digest
+  return ok
+partial:
+  add result 1000 refused
+  return ok
+init_refused:
+  set result 0
+  return ok
+unexpected_saved:
+  fault
+unexpected_key:
+  fault
+failed:
+  fault
+broken:
+  fault
+end
+
+# Remove two entries before inserting again. Both vacancies must stay usable
+# as the set grows; its final members are 0..17 except 1 and 4.
+proc set_reuse in result?:word ok result err -
+  locals set:HashSet<word> reserve:word id:word key:word added:word size:word found:word
+  set reserve 8
+  set id 0
+  call set_init<word> set reserve else empty
+fill:
+  eq id 8 -> erase insert
+erase:
+  set key 1
+  call set_erase<word> set key else failed
+  set key 4
+  call set_erase<word> set key else failed
+insert:
+  set key id
+  call set_insert<word> set key added else failed
+  eq added 1 else failed
+  drop added
+  add id id 1
+  le id 17 -> fill members
+members:
+  call set_len<word> set size else failed
+  eq size 16 else failed
+  set result 0
+  set id 0
+check:
+  eq id 1 -> advance four
+four:
+  eq id 4 -> advance lookup
+lookup:
+  call set_contains<word> set id found else failed
+  eq found 1 else failed
+  drop found
+  add result result id
+advance:
+  add id id 1
+  le id 17 -> check done
+done:
+  call set_drop<word> set -> ok empty
+ok:
+  return ok
+failed:
+  fault
+empty:
+  fault
+end

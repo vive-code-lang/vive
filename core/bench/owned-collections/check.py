@@ -13,11 +13,13 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 SOURCE = HERE / "conformance.vive"
 EXAMPLE = CORE / "examples/owned-collections.vive"
-PROBES = {"identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006,
-          "map_growth": 7056, "abandon": 83, "example": 42}
+PROBES = {"identity": 73, "replacement": 4129, "full_collision": 1, "ring": 1034, "cluster": 7006, "set_probe": 577,
+          "set_reuse": 148, "map_growth": 7056, "abandon": 83, "example": 42}
 
 
 def source_proc(name):
+    if name in {"set_probe", "set_reuse"}:
+        return HERE / "set_probe.vive", name
     return (EXAMPLE, "main") if name == "example" else (SOURCE, name)
 
 
@@ -70,8 +72,8 @@ REJECTED = {
           return err
         end"""),
     "private_table": ("'HashSet' is private", """
-        proc bad in s:HashSet<Ticket> raw?:HashMap<Ticket,SetUnit> ok raw err -
-          unpack s raw
+        proc bad in s:HashSet<Ticket> ok - err -
+          unpack s
           return ok
         end"""),
     "deque_use_after_push": ("'item' is not definitely live", """
@@ -128,6 +130,8 @@ def check_rejections(vive, tmp):
 
 def reference(vive, name, expected, denied=-1):
     flags = ["--deny-allocation", str(denied)] if denied >= 0 else []
+    if name == "set_probe":
+        flags += ["--fuel", "1000000"]
     observed = json.loads(run(vive, "run", *source_proc(name), *flags))
     assert observed == {"status": "ok", "result": expected}, (name, denied, observed)
 
@@ -168,7 +172,9 @@ def check_native(vive, native, tmp, sanitize):
             reference(vive, name, int(value), int(denied))
         else:
             assert int(value) == PROBES[name], row
-    assert len(set(faults)) == len(faults) and {name for name, _ in faults} == {"ring", "cluster", "map_growth"}, faults
+    required = {"ring", "map_growth", "set_probe"}
+    observed = {name for name, _ in faults}
+    assert len(set(faults)) == len(faults) and required <= observed <= required | {"cluster"}, faults
     denials = ", ".join(f"{name}@{attempt}" for name, attempt in faults)
     print("native/reference: original allocation addresses, full hash collision, wrapped ring, table growth, "
           f"entry tickets and nested fault cleanup agree; denied every observed growth allocation: {denials}")

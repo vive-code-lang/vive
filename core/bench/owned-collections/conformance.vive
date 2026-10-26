@@ -1,5 +1,6 @@
 import storage
 import ../../std/owned_hash_set.vive
+import ../../std/owned_hash_map.vive
 import ../../std/owned_deque.vive
 
 # Equal queries have independently allocated buffers. The C allocator records

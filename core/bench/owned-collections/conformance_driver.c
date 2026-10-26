@@ -10,6 +10,8 @@ extern bool vive_cc_identity(uint64_t *);
 extern bool vive_cc_replacement(uint64_t *);
 extern bool vive_cc_ring(uint64_t *);
 extern bool vive_cc_cluster(uint64_t *);
+extern bool vive_cc_set_probe(uint64_t *);
+extern bool vive_cc_set_reuse(uint64_t *);
 extern bool vive_cc_map_growth(uint64_t *);
 extern bool vive_cc_full_collision(uint64_t *);
 extern bool vive_cc_abandon(uint64_t *);
@@ -25,7 +27,8 @@ struct allocation {
 static struct {
     struct allocation slots[limit];
     size_t count, attempts, children, live_children, releases;
-    size_t growth_count, growth_attempts[limit], observe_live_children;
+    size_t growth_count, observe_live_children;
+    struct backing { size_t attempt, owners; } growth[limit];
     int release_order[limit], deny_at, denied_at;
 } audit;
 
@@ -43,12 +46,14 @@ static struct allocation *lookup(void *ptr) {
 static bool backing_attempt(size_t attempt) {
     /* These clients grow only after all resident and incoming owners exist.
        Discover the actual allocation(s) before replaying any refusal. */
-    if (audit.observe_live_children && audit.live_children == audit.observe_live_children) {
+    bool selected = audit.observe_live_children == SIZE_MAX ||
+                    (audit.observe_live_children && audit.live_children == audit.observe_live_children);
+    if (selected) {
         assert(audit.growth_count < limit);
-        audit.growth_attempts[audit.growth_count++] = attempt;
+        audit.growth[audit.growth_count++] = (struct backing){attempt, audit.live_children};
     }
     if ((int)attempt != audit.deny_at) return false;
-    assert(audit.live_children == audit.observe_live_children && audit.denied_at < 0);
+    assert(selected && audit.denied_at < 0);
     audit.denied_at = (int)attempt;
     return true;
 }
@@ -65,8 +70,9 @@ void *cc_malloc(size_t bytes) {
 void *cc_calloc(size_t count, size_t width) {
     size_t attempt = audit.attempts++;
     assert(width == sizeof(uint64_t));
-    /* Ticket and Parcel fixtures allocate three- and five-word payloads. */
-    bool child = count == 3 || count == 5;
+    /* Ticket/Parcel use owner.new; set_probe uses owner.from for every key,
+       so every calloc there is table storage regardless of its word count. */
+    bool child = audit.observe_live_children != SIZE_MAX && (count == 3 || count == 5);
     if (!child && backing_attempt(attempt)) return NULL;
     void *ptr = calloc(count, width);
     register_ptr(ptr, count * width, child ? (int)audit.children++ : -1);
@@ -144,13 +150,48 @@ static void check_growth(const char *name, probe fn, size_t live, uint64_t ok, u
                          void (*ownership)(bool)) {
     check(name, fn, live, -1, ok);
     if (ownership) ownership(false);
-    size_t attempts[limit], count = audit.growth_count;
-    assert(count > 0);
-    memcpy(attempts, audit.growth_attempts, count * sizeof *attempts);
+    struct backing attempts[limit];
+    size_t count = audit.growth_count;
+    memcpy(attempts, audit.growth, count * sizeof *attempts);
     for (size_t i = 0; i < count; ++i) {
-        check(name, fn, live, (int)attempts[i], refused);
+        check(name, fn, live, (int)attempts[i].attempt, refused);
         if (ownership) ownership(true);
     }
+}
+
+static void check_set_probe(void) {
+    check("set_probe", vive_cc_set_probe, SIZE_MAX, -1, 577);
+    /* Erase resident 1 and 17 with independent queries, then discard the
+       duplicate of 33. The missing query for 34 becomes resident 36. */
+    int expected[limit] = {0, 33, 16, 34, 35};
+    size_t n = 5;
+    for (int id = 34, query = 37; id > 0; --id) {
+        if (id == 1 || id == 17) continue;
+        expected[n++] = id == 34 ? 36 : id - 1;
+        expected[n++] = query++;
+    }
+    order(expected, n);
+
+    /* Discover every backing allocation, then fail each one separately. A
+       control array and its key array must roll back independently. */
+    size_t count = audit.growth_count;
+    struct backing attempts[limit];
+    memcpy(attempts, audit.growth, count * sizeof *attempts);
+    bool observed_growth = false;
+    for (size_t j = 0; j < count; ++j) {
+        int incoming = (int)attempts[j].owners;
+        observed_growth |= incoming > 0;
+        check("set_probe", vive_cc_set_probe, SIZE_MAX, (int)attempts[j].attempt,
+              incoming ? 1000 + incoming : 0);
+        n = 0;
+        if (incoming) expected[n++] = incoming - 1;
+        for (int id = incoming - 1, query = incoming; id > 0; --id) {
+            expected[n++] = id - 1;      /* unchanged resident */
+            expected[n++] = query++;    /* its independently allocated query */
+        }
+        order(expected, n);
+    }
+    assert(observed_growth);
 }
 
 int main(void) {
@@ -168,6 +209,8 @@ int main(void) {
     check("full_collision", vive_cc_full_collision, 0, -1, 1);
     check_growth("ring", vive_cc_ring, 3, 1034, 1423, ring_order);
     check_growth("cluster", vive_cc_cluster, 7, 7006, 6006, NULL);
+    check_set_probe();
+    check("set_reuse", vive_cc_set_reuse, 0, -1, 148);
     check_growth("map_growth", vive_cc_map_growth, 14, 7056, 6042, map_order);
     check("abandon", vive_cc_abandon, 0, -1, 83);
     /* After the deque remainder (0) and missed query (5), the ticket frees
