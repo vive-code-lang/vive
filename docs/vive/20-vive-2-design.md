@@ -239,8 +239,15 @@ I/O in the host while introducing useful components.
 | Resource-bearing execution | Add pull operators, callbacks and transaction/worker handoffs. Account for partial initialization, uncertain commit, cancellation and shutdown on every outcome. |
 | Product deployment | Select feature-equivalent full/lean bundles. Require independent compatibility, persistence/recovery and mixed-node tests before matched throughput, startup, RSS and deployment-size conclusions. |
 
-Ordering has Core source and direct typed Rust-host integration evidence.
-K-means exercises a larger mutable module boundary. Their retained results and
+The direct ordering pilot passes the original Rust host views through
+`HostLeaf.compile`, which invokes `Frontend.elaborate` with read-only host
+rules and renders safe Rust. Rust type checking and integration tests validate
+this route. A preservation proof for those host operations remains open.
+The ordinary `LowLevel.compileSource` entry
+accepts System values. Support for those host views at that entry still needs
+a connector. K-means exercises mutable traversal inside the pinned Rust module.
+[Host renderer](../../core/bench/defradb-ordering/HostLeaf.lean).
+Their retained results and
 reproduction details belong in the
 [ordering integration record](../../core/bench/defradb-ordering/integration/direct/README.md)
 and [scoped-slice benchmark](../../core/bench/defradb-slices/README.md).
@@ -250,8 +257,9 @@ required null/missing, numeric, residual-filter and pagination distinctions.
 
 The next joint handoff is concrete:
 
-1. Surface emits the existing ordering procedure through Core's admitted entry,
-   preserving input ownership, result codes and the separate error exit.
+1. Surface emits one ordering procedure through the admitted `HostLeaf` path,
+   preserving input ownership, result codes and the error exit. Core and
+   Surface can then use that example to test a shared host-entry interface.
 2. Core publishes the traversal plan, callback access, normal-return and host
    failure contracts. Surface maps one mutable-slice operation into that API
    and preserves original logical indices.
