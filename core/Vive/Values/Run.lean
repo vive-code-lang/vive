@@ -98,6 +98,7 @@ private partial def release (v : Value) (mem : Memory) : Memory :=
 private def runBin (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b
   | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
+  | .order => if a < b then 0 else if a == b then 1 else 2
 
 private def runCmp (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b

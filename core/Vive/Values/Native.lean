@@ -39,6 +39,7 @@ private def binExpr (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
+  | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "

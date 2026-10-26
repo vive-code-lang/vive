@@ -119,7 +119,7 @@ structure Program where
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
   deriving Repr, Inhabited
-inductive Bin where | add | sub | mul | xor | shl | shr | band
+inductive Bin where | add | sub | mul | xor | shl | shr | band | order
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
   deriving Repr, Inhabited

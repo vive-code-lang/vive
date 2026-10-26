@@ -36,6 +36,7 @@ CASES = [
     *(("packet_order", (word, tag), (1 + ((8, 13) > (word, tag)) - ((8, 13) < (word, tag))) * 100 + 8 + word, 2, 0)
       for word, tag in [(7, 99), (9, 0), (8, 13), (8, 14)]),
     ("owner_prefix", (0,), 2, 2, 0),
+    ("pending_order", (MASK, 0), 19, 0, 0),
     ("phantom", (), digest([17]), 0, 0),
     ("empty_owners", (0,), (digest([0]) * 2 + 1) & MASK, 0, 2),
     ("empty_owners", (1,), (digest([0]) + digest([1, 0])) & MASK, 1, 1),

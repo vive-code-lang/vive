@@ -3,7 +3,7 @@ import Vive.BufferExport
 import Vive.NativeViews
 import Vive.Optimize.Copy
 import Vive.Optimize.Descriptors
-import Vive.Optimize.LoopVersion
+import Vive.Optimize.RangeVersion
 import Vive.Optimize.Plan
 import Vive.Optimize.ScalarFrame
 import Vive.Optimize.Scratch
@@ -160,34 +160,56 @@ private def retarget (target : Nat → Nat) : Optimize.Constants.Statement → O
   | .fork cut l r yes no => .fork cut l r (target yes) (target no)
   | stmt => stmt
 
+private inductive Gate where
+  | iteration (guard : Optimize.LoopVersion.Guard)
+  | entry (guard : Optimize.RangeVersion.Guard)
+
+private structure Version where
+  header : Nat
+  body : Optimize.LoopVersion.Region
+  gate : Gate
+  captures : List Nat
+  elides : Nat → Optimize.Constants.Statement → Bool
+
+private def versionFor (p : Optimize.Reach.Procedure) (owners : List Nat) : Option Version :=
+  (Optimize.LoopVersion.select p).map (fun v => ⟨v.header,v.body,.iteration v.guard,v.captures owners,v.elides⟩) <|>
+  (Optimize.RangeVersion.select p).map (fun v => ⟨v.region.first,v.region,.entry v.guard,[],v.elides⟩)
+
 private def blockBody (libs : Std.Native.Libraries) (returns : Array (Option Bool)) (layout : Layout)
-    (proc : Optimize.Reach.Procedure) (version : Option (Optimize.LoopVersion.Plan proc)) (capture hot : Bool) :
+    (proc : Optimize.Reach.Procedure) (version : Option Version) (entryGate hot : Bool) :
     Frontend.Result Code := do
   let blocks ← proc.source.blocks.zipIdx.mapM fun ((ctx, _), pc) => do
     if hot && !version.any (·.body.contains pc) then return []
     let some stmt := proc.code[pc]! | return []
     let bounded := proc.bounded[pc]?.getD false || (hot && version.any (·.elides pc stmt))
-    let stmt := version.elim stmt fun p => retarget (p.target capture hot pc) stmt
+    let stmt := version.elim stmt fun p => retarget (p.body.target p.header proc.source.blocks.length entryGate hot pc) stmt
     let label := if hot then proc.source.blocks.length + pc else pc
     let body ← instruction libs returns proc.id layout bounded ctx stmt
     return s!"b{label}:;" :: body.map ("    " ++ ·)
   return blocks.flatten
 
-private def header (layout : Layout) (p : Optimize.LoopVersion.Plan proc) : Code :=
-  let index := layout.register p.guard.index
-  let limit := word layout.register p.guard.limit
-  let lengths := p.guard.owners.map fun s => s!"{index} < {Optimize.Descriptors.length layout.descriptors s}"
-  let test := String.intercalate " && " (s!"{index} < {limit}" :: lengths)
-  let offset := proc.source.blocks.length
-  let separate := match p.guard.owners with
-    | [s,t] => if s != t then
-        let cells := Optimize.Descriptors.cells layout.descriptors
-        ["#ifdef __has_builtin", "#if __has_builtin(__builtin_assume_separate_storage)",
-         s!"        __builtin_assume_separate_storage({cells s}, {cells t});", "#endif", "#endif"]
-      else []
-    | _ => []
-  [s!"b{offset + p.header}:;", s!"    if ({test}) " ++ "{"] ++ separate ++
-    ["        " ++ jump (offset + p.body.first), "    }", "    " ++ jump p.header]
+private def header (layout : Layout) (offset : Nat) (p : Version) : Code :=
+  match p.gate with
+  | .entry g =>
+    let index := layout.register g.index
+    let limit := word layout.register g.limit
+    let length := Optimize.Descriptors.length layout.descriptors g.owner
+    [s!"b{2 * offset + p.header}:;", s!"    if ({index} <= {limit} && {limit} < {length}) " ++ jump (offset + p.header),
+      "    " ++ jump p.header]
+  | .iteration g =>
+    let index := layout.register g.index
+    let limit := word layout.register g.limit
+    let lengths := g.owners.map fun s => s!"{index} < {Optimize.Descriptors.length layout.descriptors s}"
+    let test := String.intercalate " && " (s!"{index} < {limit}" :: lengths)
+    let separate := match g.owners with
+      | [s,t] => if s != t then
+          let cells := Optimize.Descriptors.cells layout.descriptors
+          ["#ifdef __has_builtin", "#if __has_builtin(__builtin_assume_separate_storage)",
+           s!"        __builtin_assume_separate_storage({cells s}, {cells t});", "#endif", "#endif"]
+        else []
+      | _ => []
+    [s!"b{offset + p.header}:;", s!"    if ({test}) " ++ "{"] ++ separate ++
+      ["        " ++ jump (offset + p.body.first), "    }", "    " ++ jump p.header]
 
 private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Option Bool))
     (scratch : Optimize.Scratch.Plan) (promote : Bool) (proc : Optimize.Reach.Procedure) : Frontend.Result Code := do
@@ -197,20 +219,20 @@ private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Optio
   let layout : Layout := ⟨shared, scratch.mayHold id, Optimize.Descriptors.analyze f⟩
   let locals := (f.entry.1.1.zipIdx.drop shared).map fun (kind, i) =>
     if kind == .word then s!"    uint64_t s{i} = w[{i}];" else s!"    uint64_t s{i};"
-  let plan := Optimize.LoopVersion.select proc
-  let extra := plan.elim [] (·.captures layout.descriptors)
-  let capture := !extra.isEmpty
-  let original ← blockBody libs entryReturns layout proc plan capture false
+  let plan := versionFor proc layout.descriptors
+  let extra := plan.elim [] (·.captures)
+  let entryGate := !extra.isEmpty || plan.any (fun p => match p.gate with | .entry _ => true | _ => false)
+  let original ← blockBody libs entryReturns layout proc plan entryGate false
   let blocks ← match plan with
     | none => pure original
     | some p => do
       let offset := f.blocks.length
-      let first := (if capture then 2 else 1) * offset + p.header
+      let first := (if entryGate then 2 else 1) * offset + p.header
       let entry := if p.header == 0 then ["    " ++ jump first] else []
       let hotLayout := {layout with descriptors := layout.descriptors ++ extra}
-      let fast ← blockBody libs entryReturns hotLayout proc plan capture true
-      let region := header hotLayout p ++ fast
-      let region := if capture then
+      let fast ← blockBody libs entryReturns hotLayout proc plan entryGate true
+      let region := header hotLayout offset p ++ fast
+      let region := if !extra.isEmpty then
         [s!"b{first}:;", "    {"] ++ (Optimize.Descriptors.declarations extra).map ("    " ++ ·) ++ region ++ ["    }"]
         else region
       pure (entry ++ original ++ region)

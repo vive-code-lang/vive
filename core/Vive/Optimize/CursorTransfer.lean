@@ -153,17 +153,17 @@ private theorem compare_sound (h : Sound rule facts x) (taken : c.eval (value x 
       exact Order.best_sound (h ..) (tested_sound taken true (h ..))
     · exact h a b
 
-private def hit (rule : Rule) (dst slot : Nat) (idx : Arg) (a b : Term) : Query Order :=
-  if a = .word idx ∧ b = .size slot then .const .strict else forget rule dst a b
+private def hit (old : Rule) (slot : Nat) (idx : Arg) (a b : Term) : Query Order :=
+  if a = .word idx ∧ b = .size slot then .const .strict else old a b
 
-private theorem hit_sound (h : Sound rule facts x) (same : Others dst x y)
-    (bound : (Term.word idx).val y < (Term.size slot).val y) : Sound (hit rule dst slot idx) facts y := by
+private theorem hit_sound (h : Sound old facts y)
+    (bound : (Term.word idx).val y < (Term.size slot).val y) : Sound (hit old slot idx) facts y := by
   intro a b
   simp only [hit]
   split
   · obtain ⟨rfl,rfl⟩ := ‹_ ∧ _›
     exact bound
-  · exact forget_sound h same a b
+  · exact h a b
 
 private def derive (terms : Array Term) (rule : Rule) (a b : Term) : Query Order :=
   let direct := rule a b
@@ -245,7 +245,8 @@ def lower (d : Domain) : Change → Action
       .update (d.compile (increment d.reader (room d.terms d.reader a) dst a)) true else .keep
   | .compare c a b ok => if d.terms.contains (.word a) && d.terms.contains (.word b) then
       .update (d.compile (compare d.reader c ok a b)) true else .keep
-  | .access dst s i => .update (d.compile (hit d.reader dst s i)) true
+  | .access dst s i => .update (d.compile (hit (forget d.reader dst) s i)) true
+  | .store s i => .update (d.compile (hit d.reader s i)) true
 
 theorem lower_sound {c : Change} (valid : Valid d f x) (step : c.permits x y) :
     Valid d ((lower d c).eval (closure d) f) y := by
@@ -269,6 +270,14 @@ theorem lower_sound {c : Change} (valid : Valid d f x) (step : c.permits x y) :
     simp only [lower]; split
     · exact step.1 ▸ closed_sound (d.compile_sound (compare_sound (d.reader_sound valid) step.2))
     · exact step.1 ▸ valid
-  | access dst s i => exact closed_sound (d.compile_sound (hit_sound (d.reader_sound valid) step.1 step.2))
+  | access dst s i => exact closed_sound (d.compile_sound (hit_sound (forget_sound (d.reader_sound valid) step.1) step.2))
+  | store s i =>
+    have kept : Sound d.reader f y := by
+      intro a b
+      rw [step.1 a, step.1 b]
+      exact d.reader_sound valid a b
+    change Valid d ((closure d).eval ((d.compile (hit d.reader s i)).eval f)) y
+    apply closed_sound
+    exact d.compile_sound (hit_sound kept step.2)
 
 end Vive.Optimize.Cursor

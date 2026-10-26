@@ -41,11 +41,6 @@ private def kindName : Keys.Kind → String
   | .seed => "seed" | .finish => "finish"
   | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare"
 
-private def snapshotName (slots : List Slot) : String := Id.run do
-  let mut temp := "key_snapshot"
-  while slots.any (·.name == temp) do temp := temp ++ "_"
-  return temp
-
 private def blockName (pc : Nat) := "block_" ++ toString pc
 
 private def clone (p : Checked) (all : List Instance) (at_ : Instance)
@@ -76,7 +71,8 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
         | .hash dst key =>
           let t := (d.slots[key]!.ty).subst bindings
           if dst == key then
-            let temp := snapshotName (d.slots ++ locals)
+            let mut temp := "key_snapshot"
+            while (d.slots ++ locals).any (·.name == temp) do temp := temp ++ "_"
             pure ([["set", temp, slot key], ["set", slot dst, "0"], ["call", keyName .hash t, temp, slot dst] ++ targets],
               some ({ name := temp, ty := .word } : Slot))
           else pure ([["set", slot dst, "0"], ["call", keyName .hash t, slot key, slot dst] ++ targets], none)
@@ -86,17 +82,12 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
             let t := (d.slots[left]!.ty).subst bindings
             pure ([["call", keyName .equal t, slot left, slot right] ++ targets], none)
         | .compareKeys dst left right =>
-          if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
-          else
-            let t := (d.slots[left]!.ty).subst bindings
-            let compare := keyName .compare t
-            if dst == left || dst == right then
-              let temp := snapshotName (d.slots ++ locals)
-              let input := fun i => if i == dst then temp else slot i
-              pure ([["set", temp, slot dst], ["set", slot dst, "1"],
-                ["call", compare, input left, input right, slot dst] ++ targets],
-                some ({ name := temp, ty := .word } : Slot))
-            else pure ([["set", slot dst, "1"], ["call", compare, slot left, slot right, slot dst] ++ targets], none)
+          let t := (d.slots[left]!.ty).subst bindings
+          if t == .word then
+            pure ([["value.cmp", slot dst, slot left, slot right], ["jump", blockName yes]], none)
+          else if left == right then pure ([["set", slot dst, "1"], ["jump", blockName yes]], none)
+          else pure ([["set", slot dst, "1"],
+            ["call", keyName .compare t, slot left, slot right, slot dst] ++ targets], none)
         | _ =>
           let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
           pure (if op.mayFail then ([raw ++ targets], none)

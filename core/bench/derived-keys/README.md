@@ -2,7 +2,7 @@
 
 `value.hash` and `value.eq` lower to ordinary checked Vive procedures before the interpreter or native emitter runs. [The library](../../std/structural_keys.vive) supplies word/owner folding, equality, the seed and finalizer; the compiler derives record traversal and resolves concrete procedure instances. `CKeys.lean` and `runtime/values_hash.h` are removed. Allocation, layout and destruction still use the C adapter. This is not a full runtime removal or a new compiler-correctness theorem.
 
-`value.cmp out left right` compares structural keys and writes 0, 1 or 2 for less, equal or greater. Words use unsigned order. Owners compare lexicographically and a proper prefix sorts first. Records compare fields in declaration order until the first difference. Both keys remain live. A word result may alias an input, and comparing an input with itself yields 1. The checker applies the same `K:key` restriction as hashing and equality. A comparison of distinct slots conservatively requires the caller to be able to unwind its other live owners.
+`value.cmp out left right` compares structural keys and writes 0, 1 or 2 for less, equal or greater. Words use unsigned order. Owners compare lexicographically and a proper prefix sorts first. Records compare fields in declaration order until the first difference. Both keys remain live. A word result may alias an input, and comparing an input with itself yields 1. The checker applies the same `K:key` restriction as hashing and equality. Concrete word comparison is non-faulting, so it can run while an unrelated resource is live. The checker conservatively applies fault custody to comparison of distinct owner, record or generic slots.
 
 Run from `core/`:
 
@@ -14,7 +14,7 @@ python3 bench/owned-vector/check.py --sanitize
 python3 bench/owned-collections/check.py --sanitize
 ```
 
-The key suite checks 25 cases against fixed known answers and an independent Python hash: empty records, wrapping word hashes, output/input aliasing, self-equality, nested private records, generic and phantom parameters, both equality outcomes, empty owners, structural order and original allocation disposal. `--baseline-bin-dir` also runs it against an archived compiler and its matching runtime. The interpreter now charges fuel for each derived instruction, including array traversal.
+The key suite checks 26 cases against fixed known answers and an independent Python hash: empty records, wrapping word hashes, output/input aliasing, self-equality, nested private records, generic and phantom parameters, both equality outcomes, empty owners, structural order and original allocation disposal. `--baseline-bin-dir` also runs it against an archived compiler and its matching runtime. The interpreter now charges fuel for each derived instruction, including array traversal.
 
 Lake tracks the embedded library as an explicit text input. An isolated [incremental rebuild probe](results/template-rebuild.json) changed only the source hash seed, rebuilt `Vive.Values.Run`, and observed the new result through the actual compiler modules; restoring the source restored the original result. Without the dependency, Lake could keep an old embedded library after a source-only edit. Independently rebuilt Linux code also passed ten fixed hash/ownership cases, and a separate GCC ASan/UBSan sweep of the final generated sources passed all 310 single-allocation denial positions at both O1 and O3.
 

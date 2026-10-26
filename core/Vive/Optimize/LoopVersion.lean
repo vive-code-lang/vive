@@ -125,21 +125,7 @@ theorem Plan.snapshot_sound {plan : Plan p} (selected : s ∈ plan.captures exis
   | capture => rfl
   | step _ covered atPC effect ih => exact (Descriptors.stable_next (plan.stable_at selected covered atPC) effect).trans ih
 
-def Plan.target (plan : Plan p) (capture hot : Bool) (pc dst : Nat) :=
-  let space := if hot then (if dst == plan.header || plan.body.contains dst then 1 else 0)
-               else if dst == plan.header && pc != plan.header && !plan.body.contains pc then (if capture then 2 else 1) else 0
-  space * p.source.blocks.length + dst
-
-/-- The original, hot and capture labels identify the same source successor. -/
-theorem Plan.target_source {plan : Plan p} (present : dst < p.source.blocks.length) :
-    plan.target capture hot pc dst % p.source.blocks.length = dst := by
-  unfold target
-  simp [Nat.add_mod, Nat.mod_eq_of_lt present]
-
-theorem Plan.capture_on_entry {plan : Plan p} (outside : plan.body.contains pc = false) (other : pc ≠ plan.header) :
-    plan.target true false pc plan.header = 2 * p.source.blocks.length + plan.header := by simp [target, outside, other]
-
-private def direct : Constants.Statement → Bool
+def direct : Constants.Statement → Bool
   | .prim (.inl (.system op)) .. => match op with
     | .set .. | .ctz .. | .bin .. | .test .. | .load .. | .store .. | .clear .. => true
     | _ => false

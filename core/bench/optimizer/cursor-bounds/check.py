@@ -105,6 +105,48 @@ def check_guard(backend, runtime, work):
     assert result.returncode == 1 and "library operations (channel)" in result.stderr, result
 
 
+def scan(words):
+    if len(words) < 2: return None
+    cursor, stop = words[:2]
+    result = 17
+    while cursor != stop:
+        cursor = (cursor + 1) & MASK
+        if cursor >= len(words): return result ^ MASK ^ cursor
+        result = ((result * 33) & MASK) ^ words[cursor]
+    return result
+
+
+def check_ranges(backend, runtime, work):
+    source = SUITE / "range-version/scan.vive"
+    fn = entry(backend, runtime, work, source, "scan")
+    assert " <= " in (work / "scan.c").read_text()
+    cases = [(), (0,)]
+    for size in range(2, 10):
+        starts = sorted({0, 1, size - 1, size, MASK - 1, MASK})
+        stops = sorted({0, 1, size - 1, size, size + 1, MASK})
+        for start, stop in product(starts, stops):
+            cases.append((start, stop, *(0x123456789abcdef * j for j in range(size - 2))))
+    for words in cases: check_call(fn, words, scan(words))
+
+    directed = [(), (0,), (2, 2, 9), (1, 3, 5, 7), (1, 0, 9), (MASK, 1, 5), (1, MASK, 9)]
+    assert raw(source, "scan", directed) == [scan(w) for w in directed]
+    # Each mutation can reach the read with an index the entry guard did not
+    # establish. The result exposes the first failing index and partial digest.
+    variants = [
+        ("changed_stop", "  jump loop", "  add stop stop 1\n  jump loop", [(1, 2, 9), (1, 3, 9, 11)]),
+        ("changed_cursor", "  add cursor cursor 1", "  load cursor data 2 else short", [(1, 2, 9), (1, 3, MASK, 7)]),
+        ("bypass", "loop:\n", "  eq cursor stop -> step loop\nloop:\n", [(2, 2, 9), (1, 1, 9)]),
+    ]
+    raw_count = len(directed)
+    for name, before, after, inputs in variants:
+        variant = work / f"{name}.vive"
+        variant.write_text(source.read_text().replace("proc scan ", f"proc {name} ").replace(before, after))
+        fn = entry(backend, runtime, work, variant, name)
+        for words, want in zip(inputs, raw(variant, name, inputs), strict=True): check_call(fn, words, want)
+        raw_count += len(inputs)
+    return len(cases) + sum(len(v[3]) for v in variants), raw_count
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--backend", type=Path)
@@ -117,3 +159,5 @@ if __name__ == "__main__":
         calls, machine = check_exports(backend, opts.runtime.resolve(), Path(tmp))
         check_guard(backend, opts.runtime.resolve(), Path(tmp))
         print(f"{calls} ABI cases matched independent algorithms; {machine} inputs matched raw Core.")
+        calls, machine = check_ranges(backend, opts.runtime.resolve(), Path(tmp))
+        print(f"{calls} equality-loop ABI inputs matched; {machine} also matched raw Core.")
