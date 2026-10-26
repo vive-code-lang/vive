@@ -42,6 +42,8 @@ At `0d2ad30`, a reserved-map lifecycle took 3.137 ms in Vive, 2.298 ms in Rust w
 
 A separate synthetic loop isolates forwarding. With all other emitted statements held fixed, the optimized loop executes one indexed read per iteration in place of three. Whole-call time fell by 51% at 4,096 words and 22% at 131,072 words. [Isolated comparison, source and raw samples](forward-loads/README.md)
 
+An independent application author wrote a run-compaction procedure that compiled on its first attempt, before seeing optimizer results. With the source frozen, `6360df0` cut runtime by 4–8% against the original Vive compiler. Rust still led on all six payloads. [First draft, correctness oracle and timings](holdout/README.md)
+
 The compiler remembers up to 32 owner facts per control-flow edge. On a 1,024-arm join, the unbounded prototype took 12.08 s to compile, the bounded pass took 144 ms and the original compiler took 142 ms. A single known allocation still proved all 1,025 accesses in that program. With a different unknown-range write on each arm, the bounded pass took 206 ms and kept the check on the final reread. [Scaling inputs and results](scaling/RESULTS.md)
 
 Preserving caller-owned rows removed a bounds check and a cell reload that survived Clang `-O3` in a histogram loop. Across 48 timing pairs its runtime showed no consistent improvement. When a callee replaced a prefix owner or changed the index or cached word in its prefix, the compiler retained the load. [Histogram and invalidation cases](call-effects/check.py)

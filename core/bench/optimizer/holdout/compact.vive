@@ -1,0 +1,50 @@
+# Keep one word per adjacent run, then hash the compacted payload backwards.
+proc compact in data:owner digest n read kept previous word ok data:owner digest:word err data:owner digest:word
+  set digest 0
+  set n 0
+  set read 0
+  set kept 0
+  set previous 0
+  set word 0
+  load n data 0 else failed
+  eq n 0 -> done first
+first:
+  load previous data 1 else failed
+  set kept 1
+  set read 1
+scan:
+  eq read n -> compacted next_word
+next_word:
+  add read read 1
+  load word data read else failed
+  eq word previous -> scan keep
+keep:
+  add kept kept 1
+  store data kept word else failed
+  set previous word
+  jump scan
+compacted:
+  set digest kept
+reverse:
+  eq kept 0 -> done mix
+mix:
+  load word data kept else failed
+  mul digest digest 33
+  xor digest digest word
+  sub kept kept 1
+  jump reverse
+done:
+  clear n
+  clear read
+  clear kept
+  clear previous
+  clear word
+  return ok
+failed:
+  clear n
+  clear read
+  clear kept
+  clear previous
+  clear word
+  return err
+end
