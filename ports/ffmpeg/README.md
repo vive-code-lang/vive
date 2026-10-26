@@ -9,7 +9,10 @@ This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Chec
 | QOI v1 | Standalone RGBA images and upstream RGB24/RGBA frames with padding or negative row stride | All six opcode families, all 13 FATE frames, file and pipe FATE, live callback and allocation-refusal checks |
 | IMA ADPCM WAV | Four-bit mono/stereo decoding into interleaved PCM or native FFmpeg S16P planes | 2,878 blocks against stock, all step indices and nibbles, partial final blocks, five FATE cases on each build |
 | YUV4MPEG2 | Progressive 8-bit 4:2:0 streams, odd dimensions, rational rates and frame tags | 83 standalone frames, upstream packet timestamps and seek, two FATE targets, signed frame strides and both wrapped-frame and packet mux paths |
-| Native FLAC | 16-bit mono/stereo decode, constant, verbatim, fixed and LPC subframes, Rice partitions, all four stereo assignments | Reference packet boundaries, RFC examples, CRC failures, allocation refusals, whole-file PCM and WAVE comparisons |
+| Native FLAC | 16-bit mono/stereo decode, constant, verbatim, fixed and LPC subframes, Rice partitions, all four stereo assignments | Reference packet boundaries, RFC examples, CRC failures, allocation refusals, whole-file PCM/WAVE and 13 upstream FATE cases per build |
+| Packed 24-bit PCM | Signed S24BE samples to and from FFmpeg’s left-justified S32LE representation | Mono/stereo stdin/stdout, unaligned buffers and exact packet output; paired C and Core authoring trials |
+| Fixed-point audio volume | Signed 16-bit packed or planar AVFrames in the upstream filter graph | Every S16 input at 17 gain settings, frame sharing, FATE, and shims that refuse before output publication |
+| H.264 and HEVC packet extraction | Start-code scanning, emulation-prevention removal, skipped positions and bit length in real FFmpeg decoders | 12,160 parser inputs and 67 complete decoded frames across five streams; slices and pictures still decoded by FFmpeg |
 
 ## Build and run
 
@@ -26,6 +29,7 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 "$app" -f image2pipe -i frame.qoi -pix_fmt rgba -f rawvideo restored.rgba
 "$app" -f flac -i album.flac -f wav restored.wav
 "$app" -f yuv4mpegpipe -i frames.y4m -f rawvideo frames.yuv
+"$app" -f s24be -ac 2 -i stereo.s24be -f s32le stereo.s32le
 ```
 
 `-` selects stdin or stdout. Raw audio and YUV4MPEG2 process bounded blocks or frames. A Y4M pipe can emit a requested number of frames while the producer remains open. WAVE, standalone FLAC, and complete-image inputs map files or spool pipes to determine their size. FLAC→WAVE measures the decoded payload, so even an unknown STREAMINFO sample count produces a correct RIFF header. Raw `-ar` and `-ac` describe input. FLAC checks frame CRCs and any declared sample count. Stream MD5, FLAC encoding, resampling, remixing, multiple streams, RF64 and RIFX remain outside these CLI profiles.
@@ -50,7 +54,9 @@ python3 ports/ffmpeg/upstream/qoi_upstream_check.py
 
 The audio suite enumerates every signed 16-bit input to each G.711 encoder and every possible codeword to each decoder. The WAV tests compare exact audio, format and framing, and check the complete header where upstream's bit-exact command emits one. Reference outcomes on malformed inputs are recorded separately because FFmpeg sometimes recovers from files the Vive parser explicitly refuses. QOI encoding is tested by comparing decoded pixels in both directions. The 13 FATE images also produced identical compressed packets. [G.711 substitution](upstream/README.md) · [QOI substitution](upstream/QOI.md)
 
-The AVCodec and AVFormat checks exercise the original FFmpeg callback interfaces. Their reports include failure injection and the fallback behavior for inputs outside each checked profile. [IMA WAV](upstream/ima.md) · [YUV4MPEG2](upstream/y4m.md) · [Combined G.711 and QOI builds](upstream/COMBINED.md)
+The upstream checks exercise the registered FFmpeg callback interfaces. Their reports include failure injection and fallback behavior for inputs outside each checked profile. [IMA WAV](upstream/ima.md) · [YUV4MPEG2](upstream/y4m.md) · [FLAC](upstream/flac.md) · [PCM24](upstream/pcm24.md) · [Fixed-point volume](results/mac-volume-original/) · [H.264/HEVC extraction](h264_nal.md)
+
+The [multi-component build](upstream/media.md) installs the eight optional substitutions in one FFmpeg executable. Its end-to-end checks compare complete files and decoded media in both writer/reader directions.
 
 ## Language work
 
@@ -62,4 +68,4 @@ See the [language and measurement notes](language.md) for the source, performanc
 
 ## Remaining coverage
 
-The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. The next acceptance workloads include native FLAC callbacks, audio filtering and H.264 packet processing. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation.
+The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Current work extends H.264 picture reconstruction and the fixed-point filter’s native lowering. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation.

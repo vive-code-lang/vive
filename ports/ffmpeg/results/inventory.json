@@ -9,13 +9,16 @@
         "pcm_mulaw",
         "qoi",
         "adpcm_ima_wav",
-        "flac"
+        "flac",
+        "pcm_s24be"
       ],
       "inside_upstream_ffmpeg": [
         "pcm_alaw",
         "pcm_mulaw",
         "qoi",
-        "adpcm_ima_wav"
+        "adpcm_ima_wav",
+        "flac",
+        "pcm_s24be"
       ]
     },
     {
@@ -24,12 +27,14 @@
       "vive_profiles": [
         "pcm_alaw",
         "pcm_mulaw",
-        "qoi"
+        "qoi",
+        "pcm_s24be"
       ],
       "inside_upstream_ffmpeg": [
         "pcm_alaw",
         "pcm_mulaw",
-        "qoi"
+        "qoi",
+        "pcm_s24be"
       ]
     },
     {
@@ -58,8 +63,12 @@
     {
       "family": "filters",
       "upstream_registered": 593,
-      "vive_profiles": [],
-      "inside_upstream_ffmpeg": []
+      "vive_profiles": [
+        "volume"
+      ],
+      "inside_upstream_ffmpeg": [
+        "volume"
+      ]
     },
     {
       "family": "parsers",
@@ -92,5 +101,8 @@
       "inside_upstream_ffmpeg": []
     }
   ],
+  "partial_components": {
+    "h264,hevc": "Checked NAL extraction in both Annex B and length-prefixed streams. FFmpeg continues to own slice reconstruction and output frames."
+  },
   "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."
 }

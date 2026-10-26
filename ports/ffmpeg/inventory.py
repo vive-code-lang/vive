@@ -12,10 +12,10 @@ from reference import CACHE, REVISION
 
 FAMILIES = ["decoders", "encoders", "demuxers", "muxers", "filters", "parsers", "bsfs", "protocols", "indevs", "outdevs"]
 CODECS = ["pcm_alaw", "pcm_mulaw", "qoi"]
-VIVE = {"decoders": [*CODECS, "adpcm_ima_wav", "flac"], "encoders": CODECS,
-        "demuxers": ["wav", "yuv4mpegpipe", "flac"], "muxers": ["wav", "yuv4mpegpipe"]}
-SUBSTITUTED = {"decoders": [*CODECS, "adpcm_ima_wav"], "encoders": CODECS,
-               "demuxers": ["yuv4mpegpipe"], "muxers": ["yuv4mpegpipe"]}
+VIVE = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be"],
+        "demuxers": ["wav", "yuv4mpegpipe", "flac"], "muxers": ["wav", "yuv4mpegpipe"], "filters": ["volume"]}
+SUBSTITUTED = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be"],
+               "demuxers": ["yuv4mpegpipe"], "muxers": ["yuv4mpegpipe"], "filters": ["volume"]}
 
 
 def main():
@@ -33,6 +33,7 @@ def main():
         rows.append({"family": family, "upstream_registered": len(names),
                      "vive_profiles": implemented, "inside_upstream_ffmpeg": SUBSTITUTED.get(family, [])})
     report = {"upstream": REVISION, "rows": rows,
+              "partial_components": {"h264,hevc": "Checked NAL extraction in both Annex B and length-prefixed streams. FFmpeg continues to own slice reconstruction and output frames."},
               "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."}
     output = json.dumps(report, indent=2) + "\n"
     if args.out: args.out.write_text(output)

@@ -12,6 +12,12 @@ The first G.711 arithmetic implementation spent about 7.4 times stock FFmpeg’s
 
 FLAC uses reusable MSB-first unsigned, signed and bounded unary reads. A failed read leaves the bit cursor untouched. The Rice decoder derives a unary limit from the valid residual range. A malformed 8 KiB zero suffix now refuses within 300 instructions in the reference interpreter. Frame decoding checks the header, padding and CRC before publishing PCM and releases channel scratch on refused allocations. [Bit reader](../../core/std/bit_reader.vive) · [Framing checks](flac_framing_check.py) · [Frame outcomes](results/flac/frames.json)
 
+The frame decoder originally packed two byte counts into halves of one result word. A public checked procedure can now declare separate vacant `word` results. The C export checks all output-pointer ranges before it calls the procedure and publishes them together on success. The reference interpreter identifies each returned word by name. FFmpeg receives the number of PCM bytes written and the number of compressed bytes consumed directly. [Named-result ABI](../../core/bench/host-results/README.md) · [Decoder ABI checks](results/flac/upstream-final.json)
+
+H.264 packet scanning exposed the cost of assembling an unaligned word from eight separately checked byte operations. `bytes.read value view offset layout else short` reads one packed unsigned field in a single checked action. The three-way M5 comparison kept the scalar port, stock FFmpeg and packed port on identical payloads. The packed scanner took 0.95–0.98× stock time on clean 8 KiB payloads, 0.61–0.63× with 40 escapes, and 1.20–1.47× on 24-byte payloads. These measure extraction and bit length. [Packed-read semantics](../../core/bench/byte-views/README.md) · [NAL timing protocol and data](results/h264/README.md)
+
+The packed PCM24 decoder revealed that Apple’s fortified `memcpy` macro kept Clang from vectorizing its already range-checked map. Calling the C function directly preserved unaligned access and let Clang emit a vectorized loop. In 18 balanced three-program blocks on M5, 4,096-sample decode fell from 2.227× stock time to 1.013×. The entire released binary matched the independently measured candidate byte-for-byte. [PCM24 release and controls](upstream/pcm24.md)
+
 ## Source and maintenance cost
 
 | Workload or declaration | Earlier `o200k_base` tokens | Later tokens | Change |
@@ -22,6 +28,8 @@ FLAC uses reusable MSB-first unsigned, signed and bounded unary reads. A failed 
 | QOI, complete codec | 4,211 | 4,197 | Compact exits save 83 tokens; readable hexadecimal tags and masks add back 69 |
 
 `ok = result err =` means the procedure retains its initially live arguments and adds `result` on success. QOI’s six public native exports produced identical C, optimized objects and a shared library before and after its spelling change. The two WAVE exports produced byte-identical C. Token counts include comments. They measure authored source, while agent prompts, troubleshooting turns, wall time to write a change and billed tokens have no matched experiment in these results. [Exact G.711 revisions](results/source-mapped.json) · [IMA declaration](results/ima/step-tokens.json) · [QOI and WAVE spellings](results/source-spelling.json)
+
+The 24-bit PCM pilot measured first-attempt authoring as well as source length. Two independent agents submitted a C11 file and a Core file before seeing compiler diagnostics or held-out vectors. Both built and passed all 228 native checks. The Core version used 457 `o200k_base` tokens against 306 for C. Its agent had to walk three-byte samples manually. With `u24be` and `u24le` accepted by the ordinary checked map, the integrating agent implemented the same two conversions in 103 tokens. The mapped codec passed the same checks and the standalone pipe conversions. [Protocol, exact submissions and outcomes](authoring/README.md)
 
 ## Differences that still matter
 

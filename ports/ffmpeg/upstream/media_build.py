@@ -1,0 +1,159 @@
+"""Build one FFmpeg with all checked media callbacks, and a matching stock control."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+PORT = HERE.parent
+ROOT = PORT.parents[1]
+sys.path.insert(0, str(HERE))
+from build import prepare
+from flac_build import library as flac_library
+from h264_nal_build import library as nal_library
+from ima_build import library as ima_library
+from pcm24_build import library as pcm24_library
+from qoi_build import library as qoi_library
+from volume_build import library as volume_library
+from y4m_build import library as y4m_library
+sys.path.insert(0, str(PORT))
+from reference import CACHE, REVISION, configure_args
+
+PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
+           "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal"}
+# Objects with actual calls, used also to refresh dependencies on the external archives.
+CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be"),
+           "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
+           "libavcodec/qoienc": ("qoi_encode_frame",), "libavcodec/adpcm": ("decode_ima_wav_plane",),
+           "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
+           "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
+           "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
+           "libavfilter/af_volume": ("volume_s16le",)}
+
+
+def run(*args, **kw):
+    return subprocess.run(args, check=True, **kw)
+
+
+def apply_patches(stock, src, out):
+    # Every feature patch is based on the same upstream configure. Apply each to
+    # that common base, then merge the independent option/list/library additions.
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        directory = Path(tmp)
+        base, merged = stock / "configure", directory / "combined"
+        shutil.copyfile(base, merged)
+        for patch_name in PATCHES.values():
+            patch = HERE / (patch_name + ".patch")
+            variant = directory / "configure"
+            shutil.copyfile(base, variant)
+            run("git", "apply", "--include=configure", patch, cwd=directory, env=env)
+            result = run("git", "merge-file", "-p", "--union", merged, base, variant, stdout=subprocess.PIPE)
+            merged.write_bytes(result.stdout)
+            check = subprocess.run(["git", "apply", "--exclude=configure", "--reverse", "--check", patch],
+                                   cwd=src, env=env, capture_output=True)
+            if check.returncode:
+                run("git", "apply", "--exclude=configure", patch, cwd=src, env=env)
+        shutil.copyfile(merged, src / "configure")
+
+
+def libraries(out, compiler, cc):
+    link = out / "link"
+    link.mkdir(exist_ok=True)
+    standalone = out / "standalone"
+    run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
+    shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
+    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library):
+        library(link, compiler, cc)
+    flac_library(link, compiler, cc, ROOT)
+    volume_library(link, compiler, cc, PORT / "volume.vive")
+    return link
+
+
+def symbols(target, mode):
+    found = {}
+    for unit, expected in CALLERS.items():
+        lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
+        seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
+        selected = {s for s in seen if s.startswith("vive_")}
+        wanted = {"vive_" + x for x in expected} if mode == "vive" else set()
+        if selected != wanted:
+            raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
+        found[unit] = sorted(selected)
+    return found
+
+
+def registered(exe):
+    inventory = {}
+    for kind in ("decoders", "encoders", "demuxers", "muxers", "filters"):
+        listing = subprocess.check_output([exe, "-hide_banner", "-" + kind], text=True)
+        table = listing.split("--\n", 1)[1]
+        inventory[kind] = sorted(line.split()[1] for line in table.splitlines() if line.strip())
+    return inventory
+
+
+def build(args):
+    out, archive = args.out.resolve(), args.archive.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    stock = out / "src-stock"
+    prepare(stock, archive)
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
+    modes = ("stock", "vive") if args.mode == "both" else (args.mode,)
+    receipt = {"ffmpeg_revision": REVISION, "vive_revision": args.vive_revision, "profile": args.profile, "system": platform.system(),
+               "architecture": platform.machine(), "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
+               "builds": {}}
+    for mode in modes:
+        src, target = out / ("src-" + mode), out / mode
+        prepare(src, archive)
+        target.mkdir(exist_ok=True)
+        flags = ["--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay"]
+        if args.profile == "checked":
+            flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov", "--enable-muxer=mov",
+                     "--enable-decoder=h264,hevc", "--enable-parser=h264,hevc", "--enable-filter=asetnsamples,asplit,aperms",
+                     "--enable-protocol=md5"]
+        flags += [f"--cc={args.cc}", "--enable-version3"]
+        if mode == "vive":
+            apply_patches(stock, src, out)
+            link = libraries(out, args.native_c.resolve(), args.cc)
+            for unit in CALLERS:
+                (src / (unit + ".c")).touch()
+            flags += [*("--enable-libvive-" + name for name in PATCHES),
+                      f"--extra-cflags=-I{link / 'include'} -I{HERE}", f"--extra-ldflags=-L{link}"]
+        run(src / "configure", *flags, cwd=target, env=env)
+        run("make", f"-j{args.jobs}", "ffmpeg", "ffprobe", cwd=target, env=env)
+        registry = registered(target / "ffmpeg")
+        receipt["builds"][mode] = {"ffmpeg_bytes": (target / "ffmpeg").stat().st_size,
+            "ffprobe_bytes": (target / "ffprobe").stat().st_size, "callback_imports": symbols(target, mode),
+            "registered": {key: len(names) for key, names in registry.items()}}
+        if mode == "vive" and (out / "stock/ffmpeg").is_file():
+            if registry != registered(out / "stock/ffmpeg"):
+                raise RuntimeError("stock and substituted FFmpeg report different available components")
+            receipt["registered_names_match_stock"] = True
+    return receipt
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--mode", choices=("stock", "vive", "both"), default="both")
+    p.add_argument("--profile", choices=("checked", "builtin"), default="checked",
+                   help="build just the acceptance dependencies, or the default built-in FFmpeg software components")
+    p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
+    p.add_argument("--out", type=Path)
+    p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
+    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    p.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8))
+    p.add_argument("--vive-revision", help="Git revision of the supplied checked media sources")
+    p.add_argument("--report", type=Path)
+    args = p.parse_args()
+    if args.out is None:
+        args.out = CACHE / ("vive-media-suite" if args.profile == "checked" else "vive-media-builtin")
+    report = build(args)
+    if args.report:
+        args.report.write_text(json.dumps(report, indent=2) + "\n")
+    print(args.out.resolve())
