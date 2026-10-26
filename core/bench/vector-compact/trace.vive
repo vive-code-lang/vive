@@ -1,4 +1,5 @@
 import ../../std/owned_vector.vive
+import ../../std/compaction.vive
 
 resource Pending data:owner
 
@@ -97,7 +98,19 @@ exhausted:
 unexpected:
   set h 999
 close:
-  compact.finish vec cur
+  eq mode 3 -> try_close carry
+try_close:
+  compact.close vec cur -> contiguous separated
+contiguous:
+  mul h h 33
+  add h h 21
+  jump drain_rest
+separated:
+  mul h h 33
+  add h h 31
+carry:
+  call compact_finish<Pending> cur vec -> drain_rest drain_rest
+drain_rest:
   call drain vec h else refused
   set result h
   return ok

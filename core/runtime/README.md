@@ -35,11 +35,14 @@ did bypass those bodies. Removing a named C helper while emitting the same
 algorithm from the compiler was relocation, not a native-Vive migration. Their
 historical measurements do not describe the corrected compiler.
 
-C implementation remains in allocation/growth, sparse occupancy bookkeeping,
-view admission, compaction finish, and compiler-derived structural disposal.
-In particular, `vv_compact_finish` still moves the unread suffix, and
-`CLayout.emitDrop` still generates container traversal. These are existing
-primitive/runtime implementations, not completed Vive ports. Narrowing those
-boundaries requires real checked-source implementations and separate safety
-and performance validation. Generating C instructions from Vive is the current
-backend; this work does not replace that backend or prove native refinement.
+The checked [compaction procedure](../std/compaction.vive) takes and keeps
+unread elements until the gap is empty or the unread suffix is exhausted.
+`compact.close` then transfers the original buffer descriptor in constant
+time. A refused close preserves the cursor and leaves the output vacant.
+
+Allocation and growth, sparse occupancy bookkeeping, view admission, and
+compiler-derived structural disposal still use C. In particular,
+`CLayout.emitDrop` generates container traversal. The current backend
+generates C instructions from checked Vive. The compaction model proves
+element order. Native ownership and allocation behavior have separate replay
+tests.

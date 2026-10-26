@@ -245,9 +245,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .compactOpen dst src => do
     let (cap, cells) ← readBuffer slots src
     return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.start cells))), mem⟩
-  | .compactFinish dst src => do
+  | .compactClose dst src => do
     let (cap, c) ← readCompact slots src
-    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap c.finish)), mem⟩
+    let some cells := c.close | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
   | .compactNext cursor dst => do
     let (cap, c) ← readCompact slots cursor
     let some (v, updated) := c.next | return ⟨false, slots, mem⟩

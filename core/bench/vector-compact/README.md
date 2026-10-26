@@ -8,13 +8,14 @@ A `compact<T>` owns a vector's backing allocation and its two live regions. Proc
 | `compact.next cur item` | Moves the first unread element to a vacant caller slot. Exhaustion preserves the cursor and output. |
 | `compact.keep cur item` | Transfers a live item into the next vacant slot. If none is available, the caller retains the item. |
 | `compact.last ref cur` | Borrows the last kept element. An empty kept prefix leaves the output vacant. |
-| `compact.finish vec cur` | Returns the vector, preserving the kept prefix and any unread suffix. If necessary, the unread suffix shifts once across the gap. |
+| `compact.close vec cur` | Transfers the original buffer when there are no holes or no unread elements. Otherwise the cursor stays live and the output stays vacant. |
+| `compact_finish<T>` | Checked library procedure that carries unread owners into vacancies and closes the cursor. |
 
-A live reference excludes advancement, insertion, finish and destruction. Closing the cursor retains the original capacity. Destroying one requires a disposable element type and settles only the kept and unread elements. The [Lean model](../../Vive/Values/Compaction.lean) proves conservation on take and keep, preservation of the initialized extent, and equivalence of opening then immediately finishing. The reference interpreter executes those modeled transitions. Native code transfers concrete typed values and closes the gap with one overlap-safe move. [Runtime](../../runtime/values.h)
+A live reference excludes advancement, insertion, close and destruction. Closing retains the original capacity. Destroying a cursor requires a disposable element type and settles only the kept and unread elements. The library finishes a separated cursor by taking and keeping one unread owner at a time. The Lean model proves that this loop returns exactly the kept prefix and unread suffix in order for every cursor. The native close checks two indices and transfers the existing buffer descriptor. [Checked finish](../../std/compaction.vive) · [Compaction model](../../Vive/Values/Compaction.lean)
 
 ```sh
 CC=clang python3 bench/vector-compact/check.py
 CC=gcc python3 bench/vector-compact/check.py --sanitize
 ```
 
-The suite checks 6,100 histories covering empty and exhausted cursors, early finish with overlapping suffixes, replacement with independent owners, failed keeps, refused allocation, and disposal or fault with a partially consumed input. The allocator tracks original addresses through each release. Thirty-nine ordinary exits and eight exceptional exits also run in the interpreter. Eight invalid sources exercise loan, type, vacancy and protocol-obligation checks.
+The suite checks 6,160 histories covering empty and exhausted cursors, early finish with overlapping suffixes, replacement with independent owners, failed keeps, refused allocation, and disposal or fault with a partially consumed input. The allocator tracks original addresses through each release. Forty ordinary exits and eight exceptional exits also run in the interpreter. Eight invalid sources exercise loan, type, vacancy and protocol-obligation checks.

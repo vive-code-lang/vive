@@ -1,0 +1,30 @@
+import workload.vive
+
+proc finish_words_run in n:word mode:word result?:word ok = result err =
+  locals vec:buffer<word> i:word item:word h:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else compact
+  set item i
+  buffer.put vec item else bad
+  add i i 1
+  jump fill
+compact:
+  call remove_prefix<word> vec n mode else bad
+  buffer.len h vec
+drain:
+  buffer.take vec item else done
+  mul h h 33
+  add h h item
+  drop item
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+bad:
+  drop vec
+refused:
+  return err
+end
