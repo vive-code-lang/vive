@@ -281,6 +281,140 @@ def differential(lib, decode, ref, probe, cli, tmp, notes):
     return report, sorted(swept)
 
 
+# Walk the residual fields independently of the codec, without predicting any
+# PCM. This locates the next partition and the padding from the actual bits.
+def lpc32_layout(packet, first, count):
+    cursor = first * 8
+    limit = (len(packet) - 2) * 8
+
+    def bits(width):
+        nonlocal cursor
+        start = cursor
+        cursor += width
+        assert cursor <= limit
+        word = int.from_bytes(packet[start // 8:(cursor + 7) // 8], 'big')
+        return (word >> (-cursor % 8)) & ((1 << width) - 1)
+
+    assert bits(8) == 126  # LPC32, no wasted bits, mono S16.
+    cursor += 32 * 16
+    precision = bits(4) + 1
+    shift = bits(5)
+    cursor += 32 * precision
+    method = bits(2)
+    assert method in (0, 1)
+    partition_bit = cursor
+    order = bits(4)
+    partitions = 1 << order
+    assert count % partitions == 0
+    per_partition = count // partitions
+    first_samples = per_partition - 32
+    assert first_samples >= 0
+    first_parameter_bit = cursor
+    for index in range(partitions):
+        parameter = bits(4 + method)
+        if index == 0:
+            first_parameter = parameter
+        samples = first_samples if index == 0 else per_partition
+        if parameter == (1 << (4 + method)) - 1:
+            raw_width = bits(5)
+            cursor += samples * raw_width
+        else:
+            for _ in range(samples):
+                while not bits(1):
+                    pass
+                cursor += parameter
+        if index == 0:
+            second_parameter_bit = cursor
+    end = cursor
+    assert 0 <= limit - end <= 7 and bits(limit - end) == 0
+    assert footer(packet[:-2]) == packet
+    return {'packet_bytes': len(packet), 'subframe_bit': first * 8, 'predictor_order': 32,
+            'coefficient_precision': precision, 'prediction_shift': shift, 'residual_method': method,
+            'partition_order_bit': partition_bit, 'partition_order': order,
+            'first_parameter_bit': first_parameter_bit, 'first_parameter': first_parameter,
+            'first_residual_count': first_samples, 'second_parameter_bit': second_parameter_bit,
+            'subframe_end_bit': end}
+
+
+def lpc32_files(lib, decode, ref, probe, cli, tmp):
+    count, cycles = 4096, 8
+    pcm = b''.join(struct.pack('<h', (i * 33 % 20000) - 10000) for i in range(count * cycles))
+    cases = []
+    for name, options, want_order in [('ffmpeg_empty_first_partition', [], 7),
+                                      ('rfc_nonempty_first_partition', ['-max_partition_order', 6], 6)]:
+        path = tmp / (name + '.flac')
+        command([ref, '-v', 'error', '-f', 's16le', '-ar', 44100, '-ac', 1, '-i', 'pipe:0',
+                 '-c:a', 'flac', '-compression_level', 8, '-lpc_type', 'levinson', '-min_prediction_order', 32,
+                 '-max_prediction_order', 32, '-frame_size', count, *options, path], input=pcm)
+        stream = path.read_bytes()
+        stock = command([ref, '-v', 'error', '-xerror', '-err_detect', 'crccheck+explode', '-i', path,
+                         '-c:a', 'pcm_s16le', '-f', 's16le', 'pipe:1'])
+        assert stock == pcm
+        if cli:
+            assert cli_pcm(cli, stream) == pcm
+        params, start = stream_info(lib, stream)
+        metadata_bytes = start
+        packets = json.loads(command([probe, '-v', 'error', '-show_packets', '-show_entries',
+                                      'packet=pos,size', '-of', 'json', path]))['packets']
+        assert len(packets) == cycles
+        traces = []
+        for index, row in enumerate(packets):
+            n = int(row['size'])
+            assert start == int(row['pos'])
+            packet = stream[start:start + n]
+            fields, first = header(lib, packet, params)
+            assert fields[0] == count
+            trace = lpc32_layout(packet, first, count)
+            assert trace['partition_order'] == want_order
+            want = pcm[2 * count * index:2 * count * (index + 1)]
+            assert decode(stream[start:], params, len(want))[0] == (len(packet), want)
+            traces.append(trace)
+            if want_order == 7 and index == 0:
+                extension = packet, first, trace
+            start += n
+        assert start == len(stream)
+        cases.append({'name': name, 'metadata_bytes': metadata_bytes, 'decoded_pcm_bytes': len(stock), 'frames': traces})
+
+    packet, first, trace = extension
+    # Recode just the empty first partition as escape-width=5, leaving its zero
+    # values and every subsequent residual untouched. Repack zero padding/CRC.
+    start = trace['first_parameter_bit']
+    bitstream = ''.join(f'{b:08b}' for b in packet[:-2])[:trace['subframe_end_bit']]
+    escaped_bits = bitstream[:start] + '111100101' + bitstream[trace['second_parameter_bit']:]
+    padded = escaped_bits + '0' * (-len(escaped_bits) % 8)
+    escaped = footer(int(padded, 2).to_bytes(len(padded) // 8, 'big'))
+    layout = lpc32_layout(escaped, first, count)
+    assert layout['first_residual_count'] == 0 and layout['second_parameter_bit'] == start + 9
+    assert decode(escaped, (1, 44100, 16, count), count * 2)[0] == (len(escaped), pcm[:count * 2])
+    path = tmp / 'escaped-first-partition.flac'
+    path.write_bytes(stream_for(escaped, count, 1))
+    assert oracle_pcm(ref, path) == pcm[:count * 2]
+    if cli:
+        assert cli_pcm(cli, path.read_bytes()) == pcm[:count * 2]
+
+    # Replace only the four partition-order bits; the first partition would
+    # have 16 positions for 32 warm-ups. A second frame has a 4095 block, which
+    # cannot divide into 128 partitions. Both variants have valid CRCs.
+    at = trace['partition_order_bit']
+    bad_bits = bitstream[:at] + '1000' + bitstream[at + 4:]
+    bad_bits += '0' * (-len(bad_bits) % 8)
+    too_small = footer(int(bad_bits, 2).to_bytes(len(bad_bits) // 8, 'big'))
+    h = packet[:2] + bytes([0x70 | (packet[2] & 15), packet[3], 0]) + (count - 2).to_bytes(2, 'big')
+    indivisible = footer(h + bytes([crc(h, 8, 7)]) + packet[first:-2])
+    bad = {'lpc32-smaller-than-predictor': (too_small, count), 'lpc32-indivisible': (indivisible, count - 1)}
+    streams = {}
+    for name, (bad_packet, block) in bad.items():
+        assert decode(bad_packet, (1, 44100, 16, count), count * 2)[0] is None
+        streams[name] = stream_for(bad_packet, block, 1)
+    refused = corrupt_files(ref, cli, tmp, streams)
+    for item in refused.values():
+        assert item['ffmpeg_pcm_bytes'] == 0
+    return {'source_samples': count * cycles, 'pcm_rule': '(i * 33 % 20000) - 10000',
+            'ffmpeg_version': RELEASE, 'ffmpeg_encoder': 'LPC Levinson, order 32, compression level 8, block 4096, mono 44100 Hz',
+            'extension': 'FFmpeg accepts partition size equal to predictor order; RFC 9639 section 9.2.7 requires strictly larger.',
+            'encoded_cases': cases, 'empty_escape_control': layout, 'malformed_controls': refused}
+
+
 def corrupt_files(reference, cli, tmp, cases):
     result = {}
     for name, stream in cases.items():
@@ -472,12 +606,18 @@ def main():
             probe = ref.with_name('ffprobe')
             assert command([ref, '-version']).decode().splitlines()[0].startswith(f'ffmpeg version {RELEASE} ')
             encodes, allocations = differential(lib, decode, ref, probe, cli, tmp, notes)
-            report['encoded_streams'] = encodes
-            report['ffmpeg_encoded_frame_count'] = sum(x['frames'] for x in encodes)
-            report['ffmpeg_encoded_pcm_bytes'] = sum(x['pcm_bytes'] for x in encodes)
             report['allocator_sweep_channels_and_attempts'] = allocations
             report['malformed_native_files'] = corrupt_files(ref, cli, tmp, rejected)
             report['unsupported_ffmpeg_streams'] = unsupported_files(lib, ref, probe, cli, tmp)
+            boundary = lpc32_files(lib, decode, ref, probe, cli, tmp)
+            for case in boundary['encoded_cases']:
+                encodes.append({'name': case['name'], 'compression_level': 8, 'channels': 1, 'rate': 44100,
+                                'frames': len(case['frames']), 'assignments': [0], 'first_subframe_types': ['lpc'],
+                                'metadata_bytes': case['metadata_bytes'], 'pcm_bytes': case['decoded_pcm_bytes']})
+            report['encoded_streams'] = encodes
+            report['ffmpeg_encoded_frame_count'] = sum(x['frames'] for x in encodes)
+            report['ffmpeg_encoded_pcm_bytes'] = sum(x['pcm_bytes'] for x in encodes)
+            report['lpc32_partition_boundary'] = boundary
             if cli:
                 maximum = max(n for _, n in allocations)
                 report['cli_io_and_failures'] = cli_failures(cli, compiler, cc, tmp, prefixes, maximum, args.sanitize)

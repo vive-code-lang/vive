@@ -218,6 +218,21 @@ def vectors(exe):
         predictive(b, xs, 16, coeffs, fixed=True, params=((0,), (0,)))
         good(b, 0, xs, 16)
 
+    # FFmpeg can emit a first partition consumed entirely by the warm-up.
+    # The partition parameter and any escape width are still present.
+    xs = [-3, 5, 4, -1, 0, 9, -2, -1]
+    for params in ((2, 3, 4, 5), ((7,), 3, 4, 5)):
+        b = Bits(); predictive(b, xs, 16, FIXED[2], fixed=True, params=params)
+        good(b, 0, xs, 16)
+    for param in (4, (0,)):
+        b = Bits(); predictive(b, xs[:2], 16, FIXED[2], fixed=True, params=(param,))
+        good(b, 0, xs[:2], 16)
+    b = Bits(6); b.head(10, 0)
+    for x in xs[:2]:
+        b.put(x, 16)
+    b.put(0, 2); b.put(0, 4); b.put(15, 4)
+    reject(b.packet(), start=6, count=2)  # missing escape width for an empty partition
+
     for order in range(1, 33):
         xs = [(i * 11 % 59) - 30 for i in range(66)]
         coeffs = ([3, -2, -1, 0] * 8)[:order]
@@ -264,7 +279,7 @@ def vectors(exe):
     reject(b"\0\0\0", count=65536, cap=0)
     reject(b"\0\0\0", width=18)
     reject(b"\0\0\0", cap=7)
-    for method, partition, count, order in ((2, 0, 8, 0), (3, 0, 8, 0), (0, 1, 9, 0), (1, 1, 4, 2)):
+    for method, partition, count, order in ((2, 0, 8, 0), (3, 0, 8, 0), (0, 1, 9, 0), (1, 1, 4, 3)):
         b = Bits(); b.head(8 + order, 0)
         for _ in range(order): b.put(0, 16)
         b.put(method, 2); b.put(partition, 4)

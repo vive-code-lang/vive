@@ -115,6 +115,10 @@ def fixture(stock, temp, channels, block, bits=16):
         "-ac", str(channels), *(["-ch_layout", "3.0"] if channels == 3 else []),
         "-i", "pipe:0", "-c:a", "flac", "-frame_size", str(block),
         "-compression_level", "5", file, input=pcm)
+    return encoded_fixture(stock, file, pcm, channels, block, bits)
+
+
+def encoded_fixture(stock, file, pcm, channels, block, bits):
     packets = json.loads(subprocess.check_output([
         stock / "ffprobe", "-v", "error", "-show_packets", "-show_entries", "packet=pos,size",
         "-of", "json", file]))["packets"]
@@ -169,6 +173,41 @@ def valid_matrix(root, clients, temp, fixtures):
         rows.append(dict(channels=item.channels, samples_per_channel=item.block, packets=len(item.frames),
                          packet_bytes=[len(p) for p in item.frames], layouts=formats))
     return rows
+
+
+def partition_boundary(root, clients, temp):
+    stock = root / "stock"
+    pcm = b"".join(struct.pack("<h", (i * 33) % 20000 - 10000) for i in range(8 * 4096))
+    records, fixtures = [], []
+    for partition_order in (6, 7):
+        file = temp / f"lpc32-rice{partition_order}.flac"
+        run(stock / "ffmpeg", "-nostdin", "-v", "error", "-f", "s16le", "-ar", "44100",
+            "-ac", "1", "-i", "pipe:0", "-frame_size", "4096", "-c:a", "flac",
+            "-compression_level", "8", "-lpc_type", "levinson", "-min_prediction_order", "32",
+            "-max_prediction_order", "32", "-min_partition_order", str(partition_order),
+            "-max_partition_order", str(partition_order), file, input=pcm)
+        item = encoded_fixture(stock, file, pcm, 1, 4096, 16)
+        # Inspect only this pinned encoder's first LPC32 header. These fixtures
+        # start at frame number zero and have neither wasted bits nor a side channel.
+        first = item.frames[0]
+        assert first[4] == 0
+        start = 6 + {6: 1, 7: 2}.get(first[2] >> 4, 0) + {12: 1, 13: 2, 14: 2}.get(first[2] & 15, 0)
+        assert first[start] == 0x7e
+        bits = "".join(f"{byte:08b}" for byte in first[start+1:start+140])
+        precision = int(bits[32*16:32*16+4], 2) + 1
+        pos = 32*16 + 4 + 5 + 32 * precision
+        assert int(bits[pos+2:pos+6], 2) == partition_order
+        for kind in ("stock", "vive"):
+            assert success(decode(root / kind / "ffmpeg", item.file)) == pcm
+            target = temp / "partition.pcm"
+            assert observed(api(clients[kind], item.batch, item.info, "s16", target))[1:3] == (8, 32768)
+            assert target.read_bytes() == pcm
+        fixtures.append(item)
+        records.append(dict(partition_order=partition_order, predictor_order=32,
+                            first_partition_residuals=(4096 >> partition_order) - 32,
+                            scope="RFC 9639" if partition_order == 6 else "FFmpeg interoperability",
+                            packets=len(item.frames), first_packet_bytes=len(first), pcm_bytes=len(pcm)))
+    return records, fixtures
 
 
 def named_results(root, cc, temp, item):
@@ -315,7 +354,7 @@ def fallback(root, clients, temp):
     return results
 
 
-def sanitize(root, cc, temp, fixtures, vive_root):
+def sanitize(root, cc, temp, fixtures, vive_root, partition_fixtures):
     # Instrument the real patched decoder object and its checked archive entry.
     # The rest of libavcodec/libavutil stays the ordinary release build.
     build = root / "vive"
@@ -353,9 +392,12 @@ def sanitize(root, cc, temp, fixtures, vive_root):
         for packet in (item.frames[0][:-1], item.frames[0][:-1] + bytes([item.frames[0][-1] ^ 1])):
             rejected(api(exe, batch(temp / "sanitize-bad", [packet]), item.info, "s16", pcm), pcm)
             checks += 1
+    for item in partition_fixtures:
+        assert observed(api(exe, item.batch, item.info, "s16", pcm))[1:3] == (8, 32768)
+        assert pcm.read_bytes() == item.pcm
     return {"instrumented": ["registered FFmpeg flacdec.o", "checked flac_frame.o", "AVCodec client"],
             "sanitizers": ["address", "undefined"], "layout_cases": checks - 2 * len(fixtures),
-            "corrupt_packet_cases": 2 * len(fixtures)}
+            "corrupt_packet_cases": 2 * len(fixtures), "partition_boundary_cases": len(partition_fixtures)}
 
 
 def fate(root, samples):
@@ -436,6 +478,7 @@ def main():
         temp = Path(directory)
         clients, syms = compile_clients(root, args.cc, temp, args.vive_root.resolve())
         fixtures = [fixture(root / "stock", temp, *case) for case in CASES]
+        partition_results, partition_fixtures = partition_boundary(root, clients, temp)
         report = dict(upstream_tag=f"n{RELEASE}", upstream_commit=REVISION, vive_source=args.source_label,
                       versions=versions, configurations=configurations,
                       executable_bytes={name: (root / name / "ffmpeg").stat().st_size for name in versions},
@@ -447,9 +490,10 @@ def main():
                       differential=valid_matrix(root, clients, temp, fixtures),
                       errors=strict_and_refusal(root, clients, temp),
                       named_outputs=named_results(root, args.cc, temp, fixtures[1]),
+                      partition_boundary=partition_results,
                       retained_stock_paths=fallback(root, clients, temp))
         if args.sanitize:
-            report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve())
+            report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve(), partition_fixtures)
         if args.profile:
             report["profile"] = profile(clients, fixtures, args.pairs, args.work)
     if args.report:

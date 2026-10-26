@@ -111,7 +111,7 @@ failed:
   return err
 end
 
-# Build the two one-byte remainder tables from the RFC polynomials.
+# Advance a CRC remainder by one byte using the RFC polynomial.
 private proc flac_remainder in state:word top:word mask:word polynomial:word ok = err =
   locals count:word carry:word
   set count 8
@@ -142,19 +142,6 @@ failed:
   return err
 end
 
-private proc flac_crc16_entry in value:word ok = err =
-  tabulate u16 256
-  locals top:word mask:word polynomial:word
-  shl value value 8
-  set top 32768
-  set mask 65535
-  set polynomial 0x8005
-  call flac_remainder value top mask polynomial -> done failed
-done:
-  return ok
-failed:
-  return err
-end
 
 private proc flac_crc8 in src:bytes start:word stop:word out?:word ok = out err =
   locals p:word acc:word octet:word n:word
@@ -178,25 +165,96 @@ failed:
   return err
 end
 
+# The high bits select how many more zero bytes follow after this byte.
+# One checked table covers all eight positions in a slicing-by-eight update.
+private proc flac_crc16_slice in value:word ok = err =
+  tabulate u16 2048
+  locals count:word top:word mask:word polynomial:word
+  shr count value 8
+  and value value 255
+  shl value value 8
+  set top 32768
+  set mask 65535
+  set polynomial 0x8005
+next:
+  call flac_remainder value top mask polynomial else failed
+  eq count 0 -> done more
+more:
+  sub count count 1
+  jump next
+done:
+  return ok
+failed:
+  return err
+end
+
 # The previous result can seed the next nonoverlapping chunk of a frame.
 proc flac_crc16 in src:bytes start:word stop:word seed:word out?:word ok = out err =
-  locals p:word acc:word octet:word i:word n:word
+  locals p:word acc:word octet:word n:word left:word
+  locals lane7:word lane6:word lane5:word lane4:word lane3:word lane2:word lane1:word lane0:word
   le seed 65535 else failed
   bytes.len n src
   le start stop else failed
   le stop n else failed
   set p start
   set acc seed
+group:
+  sub left stop p
+  lt left 8 -> next eight
+eight:
+  bytes.load octet src p else failed
+  add p p 1
+  shr lane7 acc 8
+  xor lane7 lane7 octet
+  add lane7 lane7 0x700
+  call flac_crc16_slice lane7 else failed
+  bytes.load octet src p else failed
+  add p p 1
+  and lane6 acc 255
+  xor lane6 lane6 octet
+  add lane6 lane6 0x600
+  call flac_crc16_slice lane6 else failed
+  bytes.load lane5 src p else failed
+  add p p 1
+  add lane5 lane5 0x500
+  call flac_crc16_slice lane5 else failed
+  bytes.load lane4 src p else failed
+  add p p 1
+  add lane4 lane4 0x400
+  call flac_crc16_slice lane4 else failed
+  bytes.load lane3 src p else failed
+  add p p 1
+  add lane3 lane3 0x300
+  call flac_crc16_slice lane3 else failed
+  bytes.load lane2 src p else failed
+  add p p 1
+  add lane2 lane2 0x200
+  call flac_crc16_slice lane2 else failed
+  bytes.load lane1 src p else failed
+  add p p 1
+  add lane1 lane1 0x100
+  call flac_crc16_slice lane1 else failed
+  bytes.load lane0 src p else failed
+  add p p 1
+  call flac_crc16_slice lane0 else failed
+  xor acc lane7 lane6
+  xor acc acc lane5
+  xor acc acc lane4
+  xor acc acc lane3
+  xor acc acc lane2
+  xor acc acc lane1
+  xor acc acc lane0
+  jump group
 next:
   eq p stop -> done byte
 byte:
   bytes.load octet src p else failed
-  shr i acc 8
-  xor i i octet
-  call flac_crc16_entry i else failed
+  shr lane7 acc 8
+  xor lane7 lane7 octet
+  call flac_crc16_slice lane7 else failed
   shl acc acc 8
   and acc acc 65535
-  xor acc acc i
+  xor acc acc lane7
   add p p 1
   jump next
 done:

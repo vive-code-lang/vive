@@ -1,0 +1,1268 @@
+{
+  "order_seed": 20261026,
+  "pairs": 12,
+  "target_samples_per_channel_per_observation": 1048576,
+  "output_format": "packed S16",
+  "encoder_seed": 3421,
+  "frames_per_batch": 8,
+  "summary": [
+    {
+      "channels": 1,
+      "frame_samples": 256,
+      "paired_ratios": {
+        "baseline/stock": {
+          "median": 1.8829097573245408,
+          "q25": 1.8638703686035458,
+          "q75": 1.932599981863923,
+          "lower_time_pairs": 0
+        },
+        "optimized/stock": {
+          "median": 1.1343011628964095,
+          "q25": 1.1010895641743303,
+          "q75": 1.1722096853766746,
+          "lower_time_pairs": 0
+        },
+        "optimized/strict_stock": {
+          "median": 0.9513856340973167,
+          "q25": 0.9377321666141493,
+          "q75": 0.9817889333234043,
+          "lower_time_pairs": 10
+        },
+        "optimized/baseline": {
+          "median": 0.597352253752789,
+          "q25": 0.5929515759058652,
+          "q75": 0.6081698174383676,
+          "lower_time_pairs": 12
+        }
+      },
+      "median_ms": {
+        "stock": 6.9205,
+        "strict_stock": 8.163,
+        "baseline": 13.029,
+        "optimized": 7.885
+      }
+    },
+    {
+      "channels": 2,
+      "frame_samples": 256,
+      "paired_ratios": {
+        "baseline/stock": {
+          "median": 1.7488844142061875,
+          "q25": 1.719986887531939,
+          "q75": 1.7962958283283759,
+          "lower_time_pairs": 0
+        },
+        "optimized/stock": {
+          "median": 0.9551999402170237,
+          "q25": 0.934709739212704,
+          "q75": 0.974324911393137,
+          "lower_time_pairs": 10
+        },
+        "optimized/strict_stock": {
+          "median": 0.8357117516351885,
+          "q25": 0.8129638532657075,
+          "q75": 0.8645060857866941,
+          "lower_time_pairs": 12
+        },
+        "optimized/baseline": {
+          "median": 0.5398403723445377,
+          "q25": 0.5246556874169813,
+          "q75": 0.5514409328936465,
+          "lower_time_pairs": 12
+        }
+      },
+      "median_ms": {
+        "stock": 15.7325,
+        "strict_stock": 17.7565,
+        "baseline": 27.4545,
+        "optimized": 15.038
+      }
+    },
+    {
+      "channels": 1,
+      "frame_samples": 4096,
+      "paired_ratios": {
+        "baseline/stock": {
+          "median": 2.0900672772078943,
+          "q25": 2.0297648211660952,
+          "q75": 2.156406588037612,
+          "lower_time_pairs": 0
+        },
+        "optimized/stock": {
+          "median": 1.1399045494431779,
+          "q25": 1.0941177111479126,
+          "q75": 1.2251876205493721,
+          "lower_time_pairs": 2
+        },
+        "optimized/strict_stock": {
+          "median": 0.9747276929360296,
+          "q25": 0.8601392076899517,
+          "q75": 1.000735177603986,
+          "lower_time_pairs": 9
+        },
+        "optimized/baseline": {
+          "median": 0.5486658413034604,
+          "q25": 0.5166801490193997,
+          "q75": 0.5702225862218367,
+          "lower_time_pairs": 12
+        }
+      },
+      "median_ms": {
+        "stock": 5.8115,
+        "strict_stock": 6.981,
+        "baseline": 12.215,
+        "optimized": 6.682
+      }
+    },
+    {
+      "channels": 2,
+      "frame_samples": 4096,
+      "paired_ratios": {
+        "baseline/stock": {
+          "median": 1.7586225869253354,
+          "q25": 1.71230983470796,
+          "q75": 1.80973870266864,
+          "lower_time_pairs": 0
+        },
+        "optimized/stock": {
+          "median": 0.9410568377850003,
+          "q25": 0.9099207701410437,
+          "q75": 1.014684696464976,
+          "lower_time_pairs": 8
+        },
+        "optimized/strict_stock": {
+          "median": 0.8447155236963086,
+          "q25": 0.8079802753690642,
+          "q75": 0.8623791904809516,
+          "lower_time_pairs": 12
+        },
+        "optimized/baseline": {
+          "median": 0.5391459357422839,
+          "q25": 0.5170363581583655,
+          "q75": 0.54206792671567,
+          "lower_time_pairs": 12
+        }
+      },
+      "median_ms": {
+        "stock": 14.8485,
+        "strict_stock": 16.979,
+        "baseline": 26.3615,
+        "optimized": 14.167
+      }
+    }
+  ],
+  "observations": [
+    {
+      "pair": 0,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "baseline",
+        "stock",
+        "strict_stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "baseline": 27116000,
+        "stock": 15509000,
+        "strict_stock": 17757000,
+        "optimized": 14628000
+      }
+    },
+    {
+      "pair": 0,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "baseline",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6034000,
+        "baseline": 11531000,
+        "strict_stock": 7063000,
+        "stock": 6223000
+      }
+    },
+    {
+      "pair": 0,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "stock",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "optimized": 14684000,
+        "stock": 14505000,
+        "strict_stock": 17186000,
+        "baseline": 29047000
+      }
+    },
+    {
+      "pair": 0,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "optimized",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 6716000,
+        "optimized": 8526000,
+        "strict_stock": 8606000,
+        "baseline": 13416000
+      }
+    },
+    {
+      "pair": 1,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "stock",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "optimized": 15645000,
+        "stock": 16146000,
+        "strict_stock": 19275000,
+        "baseline": 29661000
+      }
+    },
+    {
+      "pair": 1,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "strict_stock",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "baseline": 27644000,
+        "strict_stock": 16759000,
+        "stock": 16195000,
+        "optimized": 14289000
+      }
+    },
+    {
+      "pair": 1,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "baseline",
+        "stock",
+        "strict_stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "baseline": 13037000,
+        "stock": 7026000,
+        "strict_stock": 8455000,
+        "optimized": 7986000
+      }
+    },
+    {
+      "pair": 1,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "baseline",
+        "strict_stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "stock": 5662000,
+        "baseline": 12002000,
+        "strict_stock": 7198000,
+        "optimized": 6142000
+      }
+    },
+    {
+      "pair": 2,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "strict_stock",
+        "stock",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "optimized": 12742000,
+        "strict_stock": 16847000,
+        "stock": 15187000,
+        "baseline": 26032000
+      }
+    },
+    {
+      "pair": 2,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "optimized",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "stock": 16474000,
+        "optimized": 13488000,
+        "strict_stock": 17685000,
+        "baseline": 26698000
+      }
+    },
+    {
+      "pair": 2,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "optimized",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 6965000,
+        "optimized": 7240000,
+        "strict_stock": 7864000,
+        "baseline": 12814000
+      }
+    },
+    {
+      "pair": 2,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "baseline",
+        "stock",
+        "strict_stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6577000,
+        "baseline": 11525000,
+        "stock": 5771000,
+        "strict_stock": 6889000
+      }
+    },
+    {
+      "pair": 3,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "stock",
+        "optimized",
+        "strict_stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "baseline": 25868000,
+        "stock": 15560000,
+        "optimized": 14007000,
+        "strict_stock": 17230000
+      }
+    },
+    {
+      "pair": 3,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "baseline",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "optimized": 7784000,
+        "baseline": 12598000,
+        "strict_stock": 7571000,
+        "stock": 6583000
+      }
+    },
+    {
+      "pair": 3,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "baseline",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6694000,
+        "baseline": 11841000,
+        "strict_stock": 6710000,
+        "stock": 5739000
+      }
+    },
+    {
+      "pair": 3,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "strict_stock",
+        "optimized",
+        "baseline",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "strict_stock": 17109000,
+        "optimized": 14788000,
+        "baseline": 27374000,
+        "stock": 17676000
+      }
+    },
+    {
+      "pair": 4,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "strict_stock",
+        "baseline",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "strict_stock": 7430000,
+        "baseline": 12225000,
+        "stock": 5766000,
+        "optimized": 7505000
+      }
+    },
+    {
+      "pair": 4,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "strict_stock",
+        "optimized",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "stock": 14746000,
+        "strict_stock": 17100000,
+        "optimized": 14045000,
+        "baseline": 25910000
+      }
+    },
+    {
+      "pair": 4,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "baseline",
+        "optimized",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "baseline": 28837000,
+        "optimized": 14849000,
+        "strict_stock": 17756000,
+        "stock": 15739000
+      }
+    },
+    {
+      "pair": 4,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "optimized",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 6806000,
+        "optimized": 8017000,
+        "strict_stock": 7965000,
+        "baseline": 13214000
+      }
+    },
+    {
+      "pair": 5,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "strict_stock",
+        "stock",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6969000,
+        "strict_stock": 7134000,
+        "stock": 5382000,
+        "baseline": 12205000
+      }
+    },
+    {
+      "pair": 5,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "strict_stock",
+        "stock",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "optimized": 13902000,
+        "strict_stock": 16613000,
+        "stock": 15224000,
+        "baseline": 25891000
+      }
+    },
+    {
+      "pair": 5,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "strict_stock",
+        "baseline",
+        "optimized",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "strict_stock": 17862000,
+        "baseline": 26241000,
+        "optimized": 14008000,
+        "stock": 15406000
+      }
+    },
+    {
+      "pair": 5,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "baseline",
+        "optimized",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "baseline": 12103000,
+        "optimized": 7198000,
+        "strict_stock": 8293000,
+        "stock": 6479000
+      }
+    },
+    {
+      "pair": 6,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "strict_stock",
+        "baseline",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "strict_stock": 8038000,
+        "baseline": 12870000,
+        "stock": 6782000,
+        "optimized": 7677000
+      }
+    },
+    {
+      "pair": 6,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "baseline",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6670000,
+        "baseline": 12234000,
+        "strict_stock": 6753000,
+        "stock": 5996000
+      }
+    },
+    {
+      "pair": 6,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "strict_stock",
+        "optimized",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "stock": 15454000,
+        "strict_stock": 17320000,
+        "optimized": 15759000,
+        "baseline": 27575000
+      }
+    },
+    {
+      "pair": 6,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "strict_stock",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "baseline": 25714000,
+        "strict_stock": 18127000,
+        "stock": 14741000,
+        "optimized": 13704000
+      }
+    },
+    {
+      "pair": 7,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "baseline",
+        "strict_stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 6970000,
+        "baseline": 13021000,
+        "strict_stock": 8159000,
+        "optimized": 7651000
+      }
+    },
+    {
+      "pair": 7,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "strict_stock",
+        "optimized",
+        "stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "baseline": 26207000,
+        "strict_stock": 16490000,
+        "optimized": 15248000,
+        "stock": 14889000
+      }
+    },
+    {
+      "pair": 7,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "strict_stock",
+        "optimized",
+        "stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "strict_stock": 17961000,
+        "optimized": 15000000,
+        "stock": 15726000,
+        "baseline": 27136000
+      }
+    },
+    {
+      "pair": 7,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "baseline",
+        "strict_stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "stock": 6058000,
+        "baseline": 12116000,
+        "strict_stock": 8012000,
+        "optimized": 6907000
+      }
+    },
+    {
+      "pair": 8,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "strict_stock",
+        "optimized",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 6876000,
+        "strict_stock": 8441000,
+        "optimized": 8047000,
+        "baseline": 13452000
+      }
+    },
+    {
+      "pair": 8,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "baseline",
+        "optimized",
+        "strict_stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "stock": 6123000,
+        "baseline": 12489000,
+        "optimized": 5953000,
+        "strict_stock": 6980000
+      }
+    },
+    {
+      "pair": 8,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "strict_stock",
+        "baseline",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "stock": 14511000,
+        "strict_stock": 16918000,
+        "baseline": 26845000,
+        "optimized": 15601000
+      }
+    },
+    {
+      "pair": 8,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "baseline",
+        "strict_stock",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "baseline": 29738000,
+        "strict_stock": 18874000,
+        "stock": 15501000,
+        "optimized": 15352000
+      }
+    },
+    {
+      "pair": 9,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "stock",
+        "optimized",
+        "baseline",
+        "strict_stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "stock": 7259000,
+        "optimized": 8001000,
+        "baseline": 13550000,
+        "strict_stock": 8427000
+      }
+    },
+    {
+      "pair": 9,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "strict_stock",
+        "baseline",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "strict_stock": 17383000,
+        "baseline": 27327000,
+        "stock": 15518000,
+        "optimized": 15577000
+      }
+    },
+    {
+      "pair": 9,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "strict_stock",
+        "baseline",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "stock": 5742000,
+        "strict_stock": 6872000,
+        "baseline": 13006000,
+        "optimized": 7181000
+      }
+    },
+    {
+      "pair": 9,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "strict_stock",
+        "stock",
+        "optimized"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "baseline": 26516000,
+        "strict_stock": 17288000,
+        "stock": 14978000,
+        "optimized": 13711000
+      }
+    },
+    {
+      "pair": 10,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "strict_stock",
+        "stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "optimized": 7588000,
+        "strict_stock": 8092000,
+        "stock": 7301000,
+        "baseline": 12642000
+      }
+    },
+    {
+      "pair": 10,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "baseline",
+        "stock",
+        "strict_stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "optimized": 15076000,
+        "baseline": 27535000,
+        "stock": 15740000,
+        "strict_stock": 17799000
+      }
+    },
+    {
+      "pair": 10,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "stock",
+        "strict_stock",
+        "optimized",
+        "baseline"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "stock": 14808000,
+        "strict_stock": 16902000,
+        "optimized": 14419000,
+        "baseline": 26600000
+      }
+    },
+    {
+      "pair": 10,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "stock",
+        "baseline",
+        "strict_stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "optimized": 6421000,
+        "stock": 5852000,
+        "baseline": 12388000,
+        "strict_stock": 6602000
+      }
+    },
+    {
+      "pair": 11,
+      "channels": 1,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "stock",
+        "strict_stock",
+        "baseline"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        182100992
+      ],
+      "nanoseconds": {
+        "optimized": 7994000,
+        "stock": 6977000,
+        "strict_stock": 8167000,
+        "baseline": 13463000
+      }
+    },
+    {
+      "pair": 11,
+      "channels": 2,
+      "frame_samples": 4096,
+      "order": [
+        "optimized",
+        "strict_stock",
+        "baseline",
+        "stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        30249920
+      ],
+      "nanoseconds": {
+        "optimized": 15102000,
+        "strict_stock": 17040000,
+        "baseline": 27897000,
+        "stock": 14781000
+      }
+    },
+    {
+      "pair": 11,
+      "channels": 2,
+      "frame_samples": 256,
+      "order": [
+        "optimized",
+        "baseline",
+        "strict_stock",
+        "stock"
+      ],
+      "cycles": 512,
+      "receipt": [
+        4096,
+        1048576,
+        371332608
+      ],
+      "nanoseconds": {
+        "optimized": 15218000,
+        "baseline": 27619000,
+        "strict_stock": 17593000,
+        "stock": 15909000
+      }
+    },
+    {
+      "pair": 11,
+      "channels": 1,
+      "frame_samples": 4096,
+      "order": [
+        "baseline",
+        "optimized",
+        "stock",
+        "strict_stock"
+      ],
+      "cycles": 32,
+      "receipt": [
+        256,
+        1048576,
+        15125088
+      ],
+      "nanoseconds": {
+        "baseline": 16799000,
+        "optimized": 7338000,
+        "stock": 6031000,
+        "strict_stock": 6982000
+      }
+    }
+  ],
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "baseline_codec_revision": "55dce98ac1d82f038bd700472768542fc25f92a1",
+  "abi": "two named scalar outputs, pcmBytes and consumedBytes",
+  "method": "Single-threaded registered AVCodec send/receive with identical pre-encoded packets; complete PCM checked before timing. The default stock decoder omits frame CRC16. strict_stock enables AV_EF_CRCCHECK and AV_EF_EXPLODE. Vive always validates frame CRC16.",
+  "platform": "Darwin 25.6.0 arm64",
+  "cpu": "Apple M5 Max",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)"
+}
