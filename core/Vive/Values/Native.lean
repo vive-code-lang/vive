@@ -31,6 +31,10 @@ private def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
   | .reg i => e.place i
 
+private def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
+  if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
+  return e.place i
+
 private def label (pc : Nat) := "L" ++ toString pc
 private def go (pc : Nat) := "goto " ++ label pc ++ ";"
 private def cond (test : String) (yes no : Nat) :=
@@ -96,18 +100,30 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
   | .load dst i idx | .byteLoad dst i idx =>
-    return guarded (a idx ++ " < " ++ r i ++ ".len")
-      (r dst ++ " = " ++ r i ++ ".data[" ++ a idx ++ "];")
+    let src ← e.contents i
+    return guarded (a idx ++ " < " ++ src ++ ".len")
+      (r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];")
   | .byteStore i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
-  | .openSpan dst src start count =>
-    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ r src ++ ".data, " ++ r src ++ ".len, " ++
+  | .openSpan dst i start count =>
+    let src ← e.contents i
+    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
       a start ++ ", " ++ a count ++ ")") yes no
+  | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
+  | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
+  | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
+  | .borrowCell dst i idx =>
+    let test ← match ← e.typeAt i with
+      | .buf _ => pure (a idx ++ " < " ++ r i ++ ".len")
+      | .slots _ => pure ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
+      | _ => throw "expected element storage"
+    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+    return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .init i n | .reserve i n =>
     let f := match op with | .init .. => "vv_buffer_init" | _ => "vv_buffer_reserve"
     return cond (f ++ "(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
-  | .len dst i | .slen dst i => return success (r dst ++ " = " ++ r i ++ ".len;")
+  | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ r i ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
@@ -150,7 +166,7 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
     return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
-  | .hash .. | .equal .. | .compareKeys .. => throw "native: key derivation was not lowered"
+  | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args =>
     let target := procName e.names name
     let invocation := target ++ "(" ++ String.intercalate ", " (args.map (fun i => "&" ++ r i)) ++ ")"

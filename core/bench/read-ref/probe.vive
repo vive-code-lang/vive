@@ -1,0 +1,63 @@
+import storage
+
+record RefTail words:owner id:word
+record RefKey tag:word tail:RefTail
+
+private proc make_ref_key in tag:word n:word last:word id:word key?:RefKey ok tag n last id key err tag n last id
+  locals data:owner tail:RefTail k:word tag_copy:word id_copy:word
+  owner.new data n else refused
+  eq n 0 -> pack_words store
+store:
+  sub k n 1
+  owner.store data k last else failed
+pack_words:
+  set id_copy id
+  pack tail data id_copy
+  set tag_copy tag
+  pack key tag_copy tail
+  return ok
+failed:
+  drop data
+refused:
+  return err
+end
+
+# The left key lives in a sparse slot, the right in a dense buffer. Open a
+# nested word span through the left key while the two outer loans coexist.
+proc borrowed_order in atag:word an:word alast:word aid:word btag:word bn:word blast:word bid:word result?:word ok atag an alast aid btag bn blast bid result err atag an alast aid btag bn blast bid
+  locals cells:slots<RefKey> vec:buffer<RefKey> key:RefKey a:ref<RefKey> b:ref<RefKey> tail:ref<RefTail> words:ref<owner> view:span length:word
+  slots.init cells 4 else refused
+  buffer.init vec 2 else clean_cells
+  call make_ref_key atag an alast aid key else clean
+  slots.put cells 2 key else clean_key
+  call make_ref_key btag bn blast bid key else clean
+  buffer.put vec key else clean_key
+  slots.borrow a cells 2 else clean
+  buffer.borrow b vec 0 else release_a
+  ref.field tail a tail
+  ref.field words tail words
+  ref.len length words
+  span.open view words 0 length else broken
+  ref.cmp result a b
+  drop view
+  drop words
+  drop tail
+  drop b
+  drop a
+  drop vec
+  drop cells
+  return ok
+broken:
+  fault
+release_a:
+  drop a
+  jump clean
+clean_key:
+  drop key
+clean:
+  drop vec
+clean_cells:
+  drop cells
+refused:
+  return err
+end
