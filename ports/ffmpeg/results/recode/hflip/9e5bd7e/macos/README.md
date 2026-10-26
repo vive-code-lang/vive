@@ -8,7 +8,7 @@ Vive took **3.8% more wall time** than stock FFmpeg on the 320×192 clip and **4
 | 320×192 | 96 | 53.245 | 56.221 | 1.038 [1.032, 1.068] | 70.868 | 68.914 | 0.974 [0.970, 0.978] |
 | 640×360 | 72 | 126.465 | 131.343 | 1.041 [1.027, 1.054] | 187.249 | 185.009 | 0.988 [0.984, 0.994] |
 
-Each process opened a compressed Matroska file, decoded MPEG-4 B pictures, flipped each YUV420P picture horizontally, encoded with native MPEG-4, and wrote a Matroska stream to stdout redirected to the null device. Both programs requested one thread per codec. The timer included process launch, file I/O, filters, codecs, muxing, flushes and process exit. CPU time sums user and system time across the child’s threads. The independent decoder, raw replay and diagnostic program ran before the timers. [All 144 process observations](bench.tsv) · [Timing method, commands and interval estimates](bench.json)
+Each process opened a compressed Matroska file, decoded MPEG-4 B pictures, flipped each YUV420P picture horizontally, encoded with native MPEG-4, and wrote a Matroska stream to stdout redirected to the null device. The Vive executable used Core `07ba3363`’s C-generated reverse-map loop within each row. Both programs requested one thread per codec. The timer included process launch, file I/O, filters, codecs, muxing, flushes and process exit. CPU time sums user and system time across the child’s threads. The independent decoder, raw replay and diagnostic program ran before the timers. [All 144 process observations](bench.tsv) · [Timing method, commands and interval estimates](bench.json)
 
 ## Media comparisons
 

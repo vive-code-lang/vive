@@ -2,6 +2,8 @@
 
 The optional `--enable-libvive-g711` setting routes FFmpeg’s native `pcm_alaw` and `pcm_mulaw` encoders and decoders through the four checked Vive exports. FFmpeg still allocates the packet or frame, validates channel boundaries, and controls scheduling, timestamps, and I/O. The adapter passes exact logical byte lengths and returns an FFmpeg codec error if Vive refuses or reports an unexpected output length.
 
+The arithmetic build (`67e0ba03`) and the table-only build (`03f6e1a1`) traversed packets with explicit Vive loops. The table-only build precomputed four lookup tables from checked scalar procedures. At `63f497a4` the four packet loops became `map` declarations. The reference interpreter ran their checked expansion, while the timed native compiler emitted its own C traversal and called the scalar mapper for each element. The mapped M5 timings belong to that renderer. Core `fc13a806` compiles the expanded loop itself. [AVCodec timing cohorts](../results/README.md)
+
 On little-endian hosts each codec callback makes one bulk call. On big-endian hosts the adapter converts between FFmpeg’s native signed 16-bit samples and the S16LE byte ABI. The encode path converts bounded chunks on the stack and the decode path swaps its output in place.
 
 ## Build and check

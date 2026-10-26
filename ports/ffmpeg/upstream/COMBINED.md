@@ -10,7 +10,7 @@ python3 ports/ffmpeg/upstream/combined.py --report .research-cache/ffmpeg/combin
 
 On x86-64, place NASM on `PATH` for FFmpeg’s assembly optimizations. `--out` selects a new build root. The runner exports all four G.711 procedures unless `--g711-lib` supplies a previously built archive. `--check-only` reruns the tests against an existing pair. The [individual G.711](README.md) and [QOI](QOI.md) builds each have their own directories.
 
-The results below use Vive commit `03f6e1a1c7f4bfe6e516251a53689e27664217cf` and FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. We took the codec sources, runtime headers, both adapters, and their checkers from that Vive revision and added the combined runner. The FFmpeg patches each apply once to a fresh copy of the upstream source.
+The results below use Vive commit `03f6e1a1c7f4bfe6e516251a53689e27664217cf` and FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. We took the codec sources, runtime headers, both adapters, and their checkers from that Vive revision and added the combined runner. At this revision G.711 traversed packets with explicit Vive loops and used `tabulate` for its four scalar lookup tables. The FFmpeg patches each apply once to a fresh copy of the upstream source.
 
 | Family | FATE targets on each executable |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Borrowing one pixel plane from a native frame
 
-The filtered MPEG-4 command at `9e5bd7eff6890479ecba83b62c3e1c100e28e1a7` interprets FFmpeg plane pointers and strides in C and calls a checked horizontal flip for each visible row. This independent experiment moves the row traversal into Core. The measured command continues to use its published implementation. [Native filter](../../../../recode/host.c) · [Checked row](../../../../hflip.vive) · [Native frame-ownership test](../../../../recode/hflip_frame_check.c)
+The filtered MPEG-4 command at `9e5bd7eff6890479ecba83b62c3e1c100e28e1a7` interprets FFmpeg plane pointers and strides in C and calls a checked horizontal flip for each visible row. The experiment puts the outer loop over rows in Core and calls the existing `hflip_row` for the pixels within each row. The timed command used the native outer loop and the historical compiler-generated C reverse-map traversal inside each row. [Native filter](../../../../recode/host.c) · [Checked row](../../../../hflip.vive) · [Native frame-ownership test](../../../../recode/hflip_frame_check.c)
 
 The checked function takes two disjoint byte spans, visible width and row count, two stride magnitudes, and the source row order. Both spans start at their lowest-address visible row. The destination is top-down. Before writing, Core proves each last visible row fits by dividing the remaining length by the stride. This avoids overflow even for very large inputs. It then calls the shipped row filter on bounded windows and returns the row count. [Checked source](rows.vive)
 
