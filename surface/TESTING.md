@@ -60,3 +60,5 @@ Schema/specification checks continue separately. Before changing an expected res
 The experimental [checked editor](EDITING.md) has independent stale/invalid/concurrent/interrupted-write controls and a separate before/after Surface-to-Core/native replay. Run `python3 surface/tests/edit_integration.py --artifacts /tmp/surface-edits --report /tmp/surface-edits.json` after editor or related lowering changes. Missing tools fail; semantic validation alone is not a native integration result.
 
 The [synchronous resource controls](tests/resources/README.md) now provide the first independent S1 lifecycle corpus: partial acquisition, LIFO cleanup, consumed close errors and retained close refusal. These are hand-authored Core/native controls; automatic Surface resource lowering remains pending.
+
+The [tagged-outcome control](tests/outcomes/README.md) checks the prerequisite boundary for returned `Result` alternatives: named tag/payload outputs, private failure without publication, and an independently detected wrong-tag mutation. It is hand-authored Core evidence, not Surface Result implementation.

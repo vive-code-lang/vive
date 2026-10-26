@@ -271,28 +271,27 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "verified-checkpoint",
+    "base_commit": "eb02879",
     "owner": "Shahzad/Codex",
-    "base_commit": "6d31228",
     "scope": [
-      "surface/tests/resources/",
-      "Surface contract plan and state"
+      "surface/tests/outcomes/",
+      "Surface contract plan/state"
     ],
-    "step": "Checked resource reference model and refusal-owner rejection verified",
+    "step": "Named-word tagged outcome control verified; ordinary errors remain distinct from private failure",
     "verified_this_checkpoint": [
-      "24 source/editor/model-independence unit groups",
-      "12 checked reference model cases per compiler replay",
-      "36 native observations per compiler at O0/O2/sanitized",
-      "Four custody misuse and two ungranted exports reject",
-      "Cleanup-order mutation and actual-file/model input sensitivity detected"
+      "16 named-output reference inputs via existing runHostObserved API per compiler run",
+      "48 native observations per compiler at O0/O2/sanitized",
+      "Both result sentinels preserved on private failure",
+      "Admitted wrong-tag mutation detected without changing payload"
     ],
     "remaining": [
-      "Publish checked model evidence",
-      "Define ordinary Result errors versus scalar traps at the callable boundary",
-      "Generate the first bounded resource body only after its contract is reviewed"
+      "Publish tagged outcome evidence",
+      "Implement bounded Surface returned alternatives with unchanged scalar ABI",
+      "Review resource error/cleanup policy before adding using lowering"
     ],
     "resume_commands": [
       "git status --short",
-      "cat surface/tests/resources/README.md"
+      "cat surface/tests/outcomes/README.md"
     ],
     "continue_after_checkpoint": true
   },
@@ -380,27 +379,29 @@
   "previous_checkpoint": {
     "status": "verified-checkpoint",
     "owner": "Shahzad/Codex",
-    "base_commit": "d2f372a",
+    "base_commit": "6d31228",
     "scope": [
-      "surface/tools/edit.py",
-      "surface/tests/test_edits.py",
-      "surface/tests/edit_integration.py",
-      "Surface experiment documentation"
+      "surface/tests/resources/",
+      "Surface contract plan and state"
     ],
-    "step": "Editor implementation committed; record separate format replay and native evidence",
+    "step": "Checked resource reference model and refusal-owner rejection verified",
     "verified_this_checkpoint": [
-      "22 source/editor unit groups",
-      "64 before/after edit strategy cases, Core reference and native O0/O2",
-      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+      "24 source/editor/model-independence unit groups",
+      "12 checked reference model cases per compiler replay",
+      "36 native observations per compiler at O0/O2/sanitized",
+      "Four custody misuse and two ungranted exports reject",
+      "Cleanup-order mutation and actual-file/model input sensitivity detected"
     ],
     "remaining": [
-      "Publish editor and evidence commits",
-      "Begin first concrete resource/lowering fixture with Core design owner"
+      "Publish checked model evidence",
+      "Define ordinary Result errors versus scalar traps at the callable boundary",
+      "Generate the first bounded resource body only after its contract is reviewed"
     ],
     "resume_commands": [
       "git status --short",
-      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ]
+      "cat surface/tests/resources/README.md"
+    ],
+    "continue_after_checkpoint": true
   },
   "token_measurements": {
     "report": "docs/spec/results/surface-authoring.json",
@@ -464,5 +465,21 @@
     "reference_trace_scope": "Scalar outcome only; external cleanup order/count checked independently by native adapter traces",
     "model_limit": "Finite scripts require distinct acquisition offsets",
     "refusal_owner_rejection": true
+  },
+  "outcome_control": {
+    "fixture": "surface/tests/outcomes/tagged.vive",
+    "source_language": "Core",
+    "generated_from_surface": false,
+    "reference_api": "Vive.Values.runHostObserved",
+    "inputs": 16,
+    "native_observations_per_compiler": 48,
+    "variant_encoding": {
+      "Ok": 0,
+      "Err": 1
+    },
+    "failure": "private Core err publishes neither output; actual machine/native faults untested",
+    "surface_Result_implemented": false,
+    "evidence": "docs/spec/results/surface-outcomes.json",
+    "implementation_commit": "56e91f7"
   }
 }
