@@ -1,0 +1,40 @@
+{
+  "native_compiler": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "probe_base": "296b4e8b32bae43de7c01900bd4d20210a012a10",
+  "matroska_reader": "652ff164fa1b8dcf6c7fbb22f6f72c20d13448a8",
+  "platform": "Darwin arm64",
+  "c_compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+  "controls": [
+    "C11 -O2",
+    "C11 -O2 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+  ],
+  "per_build": {
+    "historical_stock_comparisons": 2118,
+    "new_stock_byte_comparisons": 1450,
+    "packet_stream_format": 750,
+    "chapter": 600,
+    "error": 90,
+    "escaped_metadata_keys": 10,
+    "writers": [
+      "flat",
+      "flat=h=0",
+      "flat=s=@",
+      "ini",
+      "ini=h=0"
+    ]
+  },
+  "standalone_release_bytes": 123584,
+  "coverage": [
+    "whole default, reduced-hierarchy and custom-separator writer output",
+    "empty array/row boundaries, stream filtering and nested metadata/dispositions",
+    "punctuation and multibyte tag keys, tabs, quotes, backticks, dollar signs and control bytes",
+    "physical packet and codec-private payload dumps"
+  ],
+  "commands": [
+    "python3 ports/ffmpeg/probe/build.py --native-c \"$NATIVEC\" --out \"$WORK/probe\"",
+    "python3 ports/ffmpeg/probe/build.py --native-c \"$NATIVEC\" --out \"$WORK/probe-asan\" --sanitize",
+    "python3 ports/ffmpeg/probe/check.py --app \"$WORK/probe/vive-ffprobe\" --stock \"$STOCK\" --work \"$WORK/cases\" --writers --codecs --sections --hierarchy --report \"$WORK/report.json\"",
+    "python3 ports/ffmpeg/probe/check.py --app \"$WORK/probe-asan/vive-ffprobe\" --stock \"$STOCK\" --work \"$WORK/asan-cases\" --writers --codecs --sections --hierarchy --report \"$WORK/asan-report.json\""
+  ]
+}

@@ -59,8 +59,7 @@ def wave_chapters(work):
     return out
 
 
-def check_sections(run,app,stock,ffmpeg,work,original,reference):
-    writers=("json","default","compact","csv")
+def check_sections(run,app,stock,ffmpeg,work,original,reference,writers=("json","default","compact","csv")):
     def compare(args,path,pipe,writer):
         got,ref=(run(exe,args,path,pipe,writer) for exe in (app,stock))
         left,right=got.stdout,ref.stdout

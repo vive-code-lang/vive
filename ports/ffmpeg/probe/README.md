@@ -9,7 +9,7 @@ python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
 "$WORK/probe/vive-ffprobe" -select_streams a:0 -show_entries packet=pts_time,duration_time,size,pos -of json pipe:0 < input.wav
 ```
 
-`-show_entries` selects packet, stream, chapter, format and error fields, including `stream_tags`, `chapter_tags`, `format_tags` and `stream_disposition`. `-count_packets` fills `nb_read_packets`, and `-show_data` prints FFmpeg-style hex and ASCII for packet or codec-private bytes. `-select_streams` accepts a global stream index, `v` or `a`, and a type-relative index such as `a:1`. The default writer prints bracketed sections. Select `-of json`, `-of compact`, or `-of csv` for structured JSON or delimited rows. Compact and CSV accept separator, field-name, section-name and escape options. The default writer accepts `nokey` and `noprint_wrappers`. `-show_optional_fields` accepts `auto`, `never`, and `always`. The probe buffers files and stdin before publishing its result. A refused input exits with a nonzero status. `-show_error` includes the negative error code and message in the chosen writer.
+`-show_entries` selects packet, stream, chapter, format and error fields, including `stream_tags`, `chapter_tags`, `format_tags` and `stream_disposition`. `-count_packets` fills `nb_read_packets`, and `-show_data` prints FFmpeg-style hex and ASCII for packet or codec-private bytes. `-select_streams` accepts a global stream index, `v` or `a`, and a type-relative index such as `a:1`. The default writer prints bracketed sections. Select `-of json`, `-of compact`, or `-of csv` for JSON or delimited rows. `-of flat` emits fully qualified keys. `-of ini` groups them under section headers. Both accept `h=0` to omit array names, and flat accepts a one-byte separator such as `-of flat=s=/`. Compact and CSV accept separator, field-name, section-name and escape options. The default writer accepts `nokey` and `noprint_wrappers`. `-show_optional_fields` accepts `auto`, `never`, and `always`. The probe buffers files and stdin before publishing its result. A refused input exits with a nonzero status. `-show_error` includes the negative error code and message in the chosen writer.
 
 | Section | Fields covered |
 | --- | --- |
@@ -23,10 +23,10 @@ Timing fields can be absent. For example, unseekable WAVE with no declared sampl
 ## Independent checks
 
 ```sh
-python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --app "$WORK/probe/vive-ffprobe" \
+python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --hierarchy --app "$WORK/probe/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures" --report "$WORK/probe.json"
 python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe-sanitized" --sanitize
-python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --app "$WORK/probe-sanitized/vive-ffprobe" \
+python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --hierarchy --app "$WORK/probe-sanitized/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures-sanitized" --report "$WORK/probe-sanitized.json"
 ```
 
@@ -35,5 +35,7 @@ The release and sanitizer checks each matched 396 file/pipe projections across 2
 The AVC/FLAC suite extends that evidence to 28 files. Each build matched 516 JSON comparisons, the 1,050 text comparisons and 706 individual packets on each transport. It covers a cropped SPS, stream-order B pictures, three AVC profiles, genuine FLAC frame durations and 34-byte decoder initialization. [Codec results](codec-results.json)
 
 Each build matched stock on 480 chapter comparisons across 12 fixtures and 72 error comparisons, using all four writers and both file and pipe inputs. It exercises a late Matroska SeekHead target, unindexed chapters, signed IDs and ticks, WAVE cue order, malformed label text, and errors from actual files and pipes. [Section results](section-results.json)
+
+The flat and INI suite adds 1,450 byte-for-byte comparisons per build, including nested sections, empty sections, escaped metadata keys and packet data. [Hierarchical writer results](hierarchy-results.json)
 
 The checker compares complete selected JSON records, including individual packet and codec-private bytes. It separately checks every default field emitted on each fixture, and exercises refusal after successful early packets. The generated binary links no FFmpeg decoder or demuxer. FFmpeg-derived timing code retains its license. [LGPL 2.1](../upstream/licenses/COPYING.LGPLv2.1) · [Pinned FFmpeg sources](../upstream/README.md)

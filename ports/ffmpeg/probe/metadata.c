@@ -31,7 +31,7 @@ static bool put(struct Tags *tags,struct Text key,struct Text value)
     for (size_t i=0;i<tags->count;i++) {
         struct Text old=tags->items[i].key;
         if (key.len==old.len && !strncasecmp((const char *)key.data,(const char *)old.data,key.len)) {
-            tags->items[i]=(struct Tag){key,value}; return true;
+            tags->items[i]=tags->items[--tags->count]; break;
         }
     }
     if (tags->count==tags->capacity) {

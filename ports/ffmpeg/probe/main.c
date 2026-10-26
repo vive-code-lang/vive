@@ -7,7 +7,7 @@
 static void usage(FILE *out)
 {
     fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_chapters] [-show_error] [-show_entries sections]\n"
-          "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv] input\n",out);
+          "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv|flat|ini] input\n",out);
 }
 static bool entries(struct Options *o,char *list)
 {
@@ -49,7 +49,10 @@ static bool writer(struct Options *o,char *spec)
         o->writer=JSON_WRITER;
         return !list || !strcmp(list,"compact=1") || !strcmp(list,"compact=0");
     }
+    o->hierarchical=true;
     if (!strcmp(spec,"default")) o->writer=DEFAULT_WRITER;
+    else if (!strcmp(spec,"flat")) { o->writer=FLAT_WRITER; o->separator='.'; }
+    else if (!strcmp(spec,"ini")) { o->writer=INI_WRITER; o->separator='.'; }
     else if (!strcmp(spec,"compact") || !strcmp(spec,"csv")) {
         bool csv=!strcmp(spec,"csv"); o->writer=COMPACT_WRITER;
         o->escape=csv ? CSV_ESCAPE : C_ESCAPE; o->separator=csv ? ',' : '|'; o->no_keys=csv;
@@ -57,7 +60,11 @@ static bool writer(struct Options *o,char *spec)
     while (list) {
         char *next=strchr(list,':'); if (next) *next++=0;
         char *v=strchr(list,'='); if (!v) return false; *v++=0;
-        if (!strcmp(list,"nk") || !strcmp(list,"nokey")) { if (!onoff(v,&o->no_keys)) return false; }
+        if (o->writer==INI_WRITER || o->writer==FLAT_WRITER) {
+            if (!strcmp(list,"h") || !strcmp(list,"hierarchical")) { if (!onoff(v,&o->hierarchical)) return false; }
+            else if (o->writer==FLAT_WRITER && (!strcmp(list,"s") || !strcmp(list,"sep_char")) && *v && !v[1]) o->separator=*v;
+            else return false;
+        } else if (!strcmp(list,"nk") || !strcmp(list,"nokey")) { if (!onoff(v,&o->no_keys)) return false; }
         else if (o->writer==DEFAULT_WRITER && (!strcmp(list,"nw") || !strcmp(list,"noprint_wrappers"))) {
             if (!onoff(v,&o->no_wrappers)) return false;
         } else if (o->writer==COMPACT_WRITER && (!strcmp(list,"p") || !strcmp(list,"print_section"))) {
