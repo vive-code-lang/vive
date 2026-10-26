@@ -17,6 +17,8 @@ The 710 schedules cover empty, full and spare-capacity vectors, front, middle an
 The native emitter compiles the ordinary checked exchange/swap loops. The previous adjacent-loop recognizer substituted a C bulk-move algorithm and has been removed. The 2,226 direct-loop cases still compare the final permutation, outcome and loop words with an independent oracle; 77 also run through the reference interpreter. Empty loops, short ranges, cursor/bound aliases, changed strides and entry into a loop body are included. Historical performance with the removed recognizer is not current-source performance. These are executable checks, not a native-refinement theorem.
 
 
+[Current ordinary-source performance](source-loops/README.md) records the regression exposed by removing the C replacement. The previous [library-loop report](library-loops/README.md) is historical.
+
 ## Native controls
 
 The matched programs reserve a contiguous vector, fill it with records containing two independently allocated word pairs and a scalar tag, perform up to 64 edits, and fold every word in the final order while draining. Ordered edits remove an element and reinsert it at a second position. Swap edits remove an element by moving the tail into its place and push it back. Each runs at the front or at permuted positions on both vector sizes. The Python oracle computes the expected sequence independently. [Vive workload](workload.vive) · [Rust control](controls.rs) · [C++ control](controls.cpp)

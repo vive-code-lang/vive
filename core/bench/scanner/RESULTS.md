@@ -1,5 +1,7 @@
 # Scanning length-prefixed frames
 
+These historical measurements use `scanC`, a specialized Lean model/DSL-to-C emitter, rather than the ordinary `nativeC FILE` compiler for `.vive` procedures. They do not establish that these algorithms were implemented in ordinary Vive. C rendering, host adapters and the native toolchain remain separate trust boundaries.
+
 The first scanner kept a byte index and loaded each header at `data[pos]`. It took **1.21× the C++ time and 1.24× the Rust time** on a short truncated input. All three took about the same time on 4,096 headers. Moving the scanner from ELF offset `0x1050` to `0x1000` removed the short-input penalty. [Original emitted C](evidence/index.c) · [Original 30 paired blocks](evidence/index.tsv) · [Link placement experiment](evidence/placement.tsv)
 
 The revised emitter carries a pointer and remaining byte count. It reads the header, checks the payload fits, and advances the pointer without loading the payload. The loop compiles to **57 bytes**, against 56 for C++ `std::span`, 57 for Rust slices and 60 for the original lowering. All versions have a scalar load and a truncation branch and make no calls. Including the two common callers, each library contains 263 bytes of linked `.text`. Stripped shared objects occupy 13,056 bytes for Vive and C++ and 13,096 for Rust. [Measured symbols and file sizes](evidence/sizes.tsv)

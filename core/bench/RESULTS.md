@@ -1,5 +1,7 @@
 # Native loops
 
+These historical measurements use `kernelC`, a specialized Lean model/DSL-to-C emitter, rather than the ordinary `nativeC FILE` compiler for `.vive` procedures. They do not establish that these algorithms were implemented in ordinary Vive. C rendering, host adapters and the native toolchain remain separate trust boundaries.
+
 The emitted AXPY function had exactly the same machine-code bytes as the C++
 function in both builds. Across the four long-slice stock compiler cases, paired median
 Vive times ranged from 0.989× to 1.000× C++ and 0.979× to 1.028× Rust. All
