@@ -1,19 +1,9 @@
 import frame.vive
+import bands.vive
 
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
 # from FFmpeg 8.1.1 mpegaudiodec_common.c, Copyright (c) 2002 Fabrice Bellard.
-private table mp3_long_bands u16
-  0 2 4 6 8 10 12 15 18 22 26 31 37 45 55 67 81 98 119 144 171 209 288
-  0 2 4 6 8 10 12 15 18 21 25 30 36 44 53 64 78 95 115 138 165 192 288
-  0 2 4 6 8 10 12 15 18 22 27 33 41 51 63 78 97 120 148 182 224 275 288
-  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
-  0 3 6 9 12 15 18 22 27 33 40 48 57 68 81 97 116 139 166 197 232 270 288
-  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
-  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
-  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
-  0 6 12 18 24 30 36 44 54 66 80 96 116 140 168 200 238 283 284 285 286 287 288
-end
 
 private proc mp3_put8 in dst:mutbytes at:word val:word ok = err =
   bytes.store dst at val ?

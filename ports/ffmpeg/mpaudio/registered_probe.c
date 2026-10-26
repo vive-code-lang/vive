@@ -8,19 +8,41 @@
 #define vive_mp3_side_info real_vive_mp3_side_info
 #define vive_mp3_reorder real_vive_mp3_reorder
 #define vive_mp3_antialias_fixed real_vive_mp3_antialias_fixed
+#define vive_mp3_scalefactor_bits real_vive_mp3_scalefactor_bits
+#define vive_mp3_scalefactors real_vive_mp3_scalefactors
+#define vive_mp3_huff_code real_vive_mp3_huff_code
 #include "adapter_vive.h"
+#undef vive_mp3_scalefactor_bits
+#undef vive_mp3_scalefactors
+#undef vive_mp3_huff_code
 #undef vive_mpa_header
 #undef vive_mp3_side_info
 #undef vive_mp3_reorder
 #undef vive_mp3_antialias_fixed
 
-static int active, frame_number;
-void mpa_probe_begin(void) { active = 1; }
+static int active, frame_number, fault_frame;
+static const char *failure;
+static uint64_t books[34], native_books[34], native_scales;
+void mpa_probe_begin(void) {
+    const char *frame = getenv("VIVE_MPA_FAIL_FRAME");
+    active = 1;
+    failure = getenv("VIVE_MPA_FAIL");
+    fault_frame = frame ? atoi(frame) : 0;
+}
+void mpa_probe_fallback(int book) {
+    if (!active) return;
+    if (book < 0) ++native_scales;
+    else ++native_books[book];
+}
+void mpa_probe_end(void) {
+    if (native_scales) fprintf(stderr,"NATIVE_SCALE %llu\n",(unsigned long long)native_scales);
+    for (int b=0;b<34;++b)
+        if (books[b] || native_books[b])
+            fprintf(stderr,"BOOK %d %llu %llu\n",b,(unsigned long long)books[b],(unsigned long long)native_books[b]);
+}
 
 static int fault(const char *name) {
-    const char *f = getenv("VIVE_MPA_FAIL");
-    const char *frame = getenv("VIVE_MPA_FAIL_FRAME");
-    return active && (!frame || atoi(frame) == frame_number) && f && !strcmp(f, name);
+    return active && failure && (!fault_frame || fault_frame == frame_number) && !strcmp(failure, name);
 }
 
 bool vive_mpa_header(const uint8_t *p, size_t n, uint8_t *i, size_t cap, uint64_t *bytes) {
@@ -55,5 +77,37 @@ bool vive_mp3_antialias_fixed(uint8_t *h, size_t n, uint64_t block, uint64_t mix
     bool ok = real_vive_mp3_antialias_fixed(h,n,block,mixed,big,count);
     if (ok && active) fprintf(stderr,"ALIAS %llu %llu %llu\n",(unsigned long long)block,
                               (unsigned long long)mixed,(unsigned long long)*count);
+    return ok;
+}
+
+bool vive_mp3_scalefactor_bits(uint64_t lsf, uint64_t sf, uint64_t block, uint64_t mix,
+                               uint64_t scfsi, uint64_t intensity, uint64_t *bits) {
+    if (active) fprintf(stderr,"CALL P\n");
+    if (fault("scale-plan")) return false;
+    bool ok = real_vive_mp3_scalefactor_bits(lsf,sf,block,mix,scfsi,intensity,bits);
+    if (ok && fault("scale-bits")) *bits = UINT64_MAX;
+    return ok;
+}
+bool vive_mp3_scalefactors(const uint8_t *src,size_t n,const uint8_t *prev,size_t pn,uint8_t *dst,size_t cap,
+                           uint64_t pos,uint64_t part,uint64_t lsf,uint64_t sf,uint64_t block,uint64_t mix,
+                           uint64_t scfsi,uint64_t intensity,uint64_t initial,uint64_t *next,uint64_t *pre) {
+    if (active) fprintf(stderr,"CALL C\n");
+    if (fault("scale")) return false;
+    bool ok = real_vive_mp3_scalefactors(src,n,prev,pn,dst,cap,pos,part,lsf,sf,block,mix,
+                                        scfsi,intensity,initial,next,pre);
+    if (ok && active) fprintf(stderr,"SCALE %llu %llu %llu %llu %llu %llu\n",
+        (unsigned long long)lsf,(unsigned long long)block,(unsigned long long)mix,
+        (unsigned long long)scfsi,(unsigned long long)intensity,(unsigned long long)(*next-pos));
+    if (ok && fault("scale-next")) *next = UINT64_MAX;
+    if (ok && fault("scale-preflag")) *pre = 2;
+    return ok;
+}
+bool vive_mp3_huff_code(const uint8_t *src,size_t n,uint64_t pos,uint64_t limit,uint64_t book,
+                        uint64_t *next,uint64_t *symbol) {
+    if (active) ++books[book];
+    if ((book < 32 && fault("huff-pair")) || (book >= 32 && fault("huff-quad"))) return false;
+    bool ok = real_vive_mp3_huff_code(src,n,pos,limit,book,next,symbol);
+    if (ok && fault("huff-next")) *next = UINT64_MAX;
+    if (ok && fault("huff-symbol")) *symbol = UINT64_MAX;
     return ok;
 }

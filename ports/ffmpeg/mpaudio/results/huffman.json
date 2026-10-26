@@ -1,0 +1,14 @@
+{
+  "core": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "oracle": "FFmpeg get_vlc2 and get_bits1/get_bitsz compared at the original codeword and after sign/linbits",
+  "profiles": [
+    "ordinary",
+    "ASan/UBSan"
+  ],
+  "records": 155026,
+  "symbols": 71365,
+  "symbol_refusals": 83661,
+  "signed_values": 33884,
+  "value_refusals": 121142
+}

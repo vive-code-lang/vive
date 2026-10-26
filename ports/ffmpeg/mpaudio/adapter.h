@@ -76,6 +76,61 @@ static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
     return 0;
 }
 
+/* Return zero only for stock's padded-input/over-budget scalefactor behavior.
+ * An admitted call must succeed or terminate the frame. */
+static int vive_mp3_scales(MPADecodeContext *s, GranuleDef *g, int ch, int pos)
+{
+    int intensity = s->lsf && (s->mode_ext & MODE_EXT_I_STEREO) && ch == 1;
+    int scfsi = s->lsf ? 0 : g->scfsi;
+    uint64_t bits, next, preflag;
+    const uint8_t *prior = NULL;
+    if (!vive_mp3_scalefactor_bits(s->lsf, g->scalefac_compress, g->block_type,
+                                   g->switch_point, scfsi, intensity, &bits))
+        return AVERROR_INVALIDDATA;
+    if (bits > sizeof(g->scale_factors) * CHAR_BIT)
+        return AVERROR_EXTERNAL;
+    if (pos < 0 || pos > s->gb.size_in_bits || bits > g->part2_3_length ||
+        bits > (unsigned)(s->gb.size_in_bits - pos))
+        return 0;
+    if (scfsi && g->block_type != 2)
+        prior = s->granules[ch][0].scale_factors;
+    if (!vive_mp3_scalefactors(s->gb.buffer, s->gb.size_in_bits >> 3, prior,
+                              prior ? sizeof(g->scale_factors) : 0, g->scale_factors,
+                              sizeof(g->scale_factors), pos, g->part2_3_length, s->lsf,
+                              g->scalefac_compress, g->block_type, g->switch_point, scfsi,
+                              intensity, g->preflag, &next, &preflag))
+        return AVERROR_INVALIDDATA;
+    if (next != pos + bits || preflag > 1)
+        return AVERROR_EXTERNAL;
+    skip_bits_long(&s->gb, (int)bits);
+    g->preflag = preflag;
+    return 1;
+}
+
+/* FFmpeg may finish one codeword beyond a granule, then rewind. Its real
+ * reservoir overlaps the next view. Keep the physical view and the original
+ * switch/rewind rules; the longest pair/quad prefix is 19/6 bits. */
+static int vive_mp3_symbol(MPADecodeContext *s, int pos, int end, int book, int *decoded)
+{
+    int width = book < 32 ? 19 : 6;
+    int limit = FFMIN(end + width, s->gb.size_in_bits);
+    uint64_t next, symbol;
+    if (pos < 0 || pos > s->gb.size_in_bits - width)
+        return 0;
+    if (!vive_mp3_huff_code(s->gb.buffer, s->gb.size_in_bits >> 3, pos, limit, book, &next, &symbol))
+        return AVERROR_INVALIDDATA;
+    if (next <= (unsigned)pos || next > (unsigned)limit || symbol > (book < 32 ? 255 : 15))
+        return AVERROR_EXTERNAL;
+    skip_bits_long(&s->gb, (int)next - pos);
+    if (book < 32) {
+        int high = symbol >> 4, low = symbol & 15;
+        *decoded = (high << 5) | ((high && low) << 4) | low;
+    } else {
+        *decoded = symbol;
+    }
+    return 1;
+}
+
 static int vive_mp3_spectral(MPADecodeContext *s, GranuleDef *g)
 {
     uint8_t scratch[3 * 66 * 4];

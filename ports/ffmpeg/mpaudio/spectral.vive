@@ -5,21 +5,7 @@
 # This file is free software; you may redistribute or modify it under the
 # GNU Lesser General Public License, version 2.1 or (at your option) any
 # later version. It comes without warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
-import storage
-
-# One short-window scalefactor band holds this many words in each of three
-# windows. Rows follow FFmpeg's sample-rate index, including MPEG-2.5.
-private table mp3_short_band u8
-  4 4 4 4 6 8 10 12 14 18 22 30 56
-  4 4 4 4 6 6 10 12 14 16 20 26 66
-  4 4 4 4 6 8 12 16 20 26 34 42 12
-  4 4 4 6 6 8 10 14 18 26 32 42 18
-  4 4 4 6 8 10 12 14 18 24 32 44 12
-  4 4 4 6 8 10 12 14 18 24 30 40 18
-  4 4 4 6 8 10 12 14 18 24 30 40 18
-  4 4 4 6 8 10 12 14 18 24 30 40 18
-  8 8 8 12 16 20 24 28 36 2 2 2 26
-end
+import bands.vive
 
 # A band starts as three adjacent windows. Interleave one word from each
 # window in scratch before overwriting any of the original words.
@@ -60,7 +46,7 @@ end
 
 # hybrid contains one 576-word granule. Raw bit patterns move unchanged,
 # including IEEE-754 NaNs and words on a big-endian host. scratch is a
-# distinct caller-owned span of 66 bandside words * 3 windows * 4 bytes.
+# distinct caller-owned span of 66 spectral lines per window * 3 windows * 4 bytes.
 proc mp3_reorder in hybrid:mutbytes scratch:mutbytes rate:word block:word mixed:word bands?:word ok = bands err =
   locals n:word band:word pos:word row:word width:word count:word
   le rate 8 ?

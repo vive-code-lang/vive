@@ -11,9 +11,10 @@ ROOT = HERE.parents[2]
 sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.upstream.build import CACHE, prepare
 
-OUT = CACHE/"mpaudio-registered"
+OUT = CACHE/"mpaudio-registered/layer3"
 EXPORTS = {"mpa_header":"frame", "mp3_side_info":"side_info",
-           "mp3_reorder":"spectral", "mp3_antialias_fixed":"spectral"}
+           "mp3_reorder":"spectral", "mp3_antialias_fixed":"spectral",
+           "mp3_scalefactor_bits":"scalefactors", "mp3_scalefactors":"scalefactors", "mp3_huff_code":"huffman"}
 
 
 def library(out, native, cc):

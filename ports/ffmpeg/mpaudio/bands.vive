@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer III scalefactor-band boundaries and widths derived from
+# FFmpeg 8.1.1 libavcodec/mpegaudiodec_common.c.
+# Copyright (c) 2002 Fabrice Bellard and the FFmpeg contributors.
+# GNU LGPL 2.1 or (at your option) any later version, without warranty.
+# See ../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+# One rate row has 23 long-band boundaries measured in Huffman pairs.
+table mp3_long_bands u16
+  0 2 4 6 8 10 12 15 18 22 26 31 37 45 55 67 81 98 119 144 171 209 288
+  0 2 4 6 8 10 12 15 18 21 25 30 36 44 53 64 78 95 115 138 165 192 288
+  0 2 4 6 8 10 12 15 18 22 27 33 41 51 63 78 97 120 148 182 224 275 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 57 68 81 97 116 139 166 197 232 270 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 3 6 9 12 15 18 22 27 33 40 48 58 70 84 100 119 142 168 198 232 261 288
+  0 6 12 18 24 30 36 44 54 66 80 96 116 140 168 200 238 283 284 285 286 287 288
+end
+
+# One rate row has 13 short-band widths in spectral lines per window.
+table mp3_short_band u8
+  4 4 4 4 6 8 10 12 14 18 22 30 56
+  4 4 4 4 6 6 10 12 14 16 20 26 66
+  4 4 4 4 6 8 12 16 20 26 34 42 12
+  4 4 4 6 6 8 10 14 18 26 32 42 18
+  4 4 4 6 8 10 12 14 18 24 32 44 12
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  8 8 8 12 16 20 24 28 36 2 2 2 26
+end

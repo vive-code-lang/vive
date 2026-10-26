@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer III exponent expansion and preemphasis table adapted from FFmpeg
+# libavcodec/mpegaudiodec_template.c and mpegaudiodec_common.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# GNU LGPL 2.1 or (at your option) any later version, without warranty.
+# See ../upstream/licenses/COPYING.LGPLv2.1.
+import bands.vive
+
+# ff_mpa_pretab for preflag=1. The other row adds zero in every band.
+private table mp3_preemphasis u8
+  0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 2 2 3 3 3 2 0
+end
+
+# The band widths are positive. Each exponent is a native signed 16-bit
+# result, replicated once per spectral line in this band and window.
+private proc mp3_exp_repeat in dst:mutbytes pos:word count:word value:word big:word ok = err =
+  and value value 65535
+  eq big 0 -> little large
+little:
+  bytes.write dst pos u16le value ?
+  add pos pos 2
+  sub count count 1
+  eq count 0 -> done little
+large:
+  bytes.write dst pos u16be value ?
+  add pos pos 2
+  sub count count 1
+  eq count 0 -> done large
+done:
+  return ok
+end
+
+# gain is FFmpeg's adjusted global gain, including its possible MS-only
+# -2 adjustment. The ranges below admit -2..255 as a signed word. With a
+# mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
+proc mp3_exponents in sf:bytes dst:mutbytes rate:word block:word mixed:word gain:word scale:word pre:word g0:word g1:word g2:word big:word written?:word ok = written err =
+  locals n:word pos:word idx:word band:word longEnd:word shortStart:word row:word last:word stop:word width:word
+  locals val:word emphasis:word exponent:word window:word subgain:word run:word
+  le rate 8 ?
+  le block 3 ?
+  le mixed 1 ?
+  add n gain 2
+  le n 257 ?
+  le scale 1 ?
+  le pre 1 ?
+  le g0 7 ?
+  le g1 7 ?
+  le g2 7 ?
+  le big 1 ?
+  bytes.len n sf
+  le 40 n ?
+  bytes.len n dst
+  le 1152 n ?
+  set pos 0
+  set idx 0
+  set band 0
+  set last 0
+  set longEnd 22
+  set shortStart 13
+  add gain gain 190
+  add scale scale 1
+  eq block 2 -> short long_row
+short:
+  set longEnd 0
+  set shortStart 0
+  eq mixed 0 -> short_row mixed_prefix
+mixed_prefix:
+  select.le longEnd rate 2 8 6
+  set shortStart 3
+long_row:
+  mul row rate 23
+long_band:
+  eq band longEnd -> short_row read_long
+read_long:
+  bytes.load val sf idx ?
+  eq pre 0 -> long_value add_pre
+add_pre:
+  set emphasis band
+  call mp3_preemphasis emphasis ?
+  add val val emphasis
+long_value:
+  shl val val scale
+  sub exponent gain val
+  add stop row band
+  add stop stop 1
+  call mp3_long_bands stop ?
+  sub width stop last
+  shl width width 1
+  set last stop
+  call mp3_exp_repeat dst pos width exponent big ?
+  add band band 1
+  add idx idx 1
+  jump long_band
+short_row:
+  set band shortStart
+  mul row rate 13
+short_band:
+  eq band 13 -> done read_width
+read_width:
+  add width row band
+  call mp3_short_band width ?
+  set window 0
+short_window:
+  select.eq subgain window 0 g0 g1
+  select.eq subgain window 2 g2 subgain
+  shl subgain subgain 3
+  bytes.load val sf idx ?
+  shl val val scale
+  sub exponent gain subgain
+  sub exponent exponent val
+  set run width
+  call mp3_exp_repeat dst pos run exponent big ?
+  add idx idx 1
+  add window window 1
+  lt window 3 -> short_window next_band
+next_band:
+  add band band 1
+  jump short_band
+done:
+  set written pos
+  return ok
+end
