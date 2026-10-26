@@ -21,4 +21,6 @@ cat faststart.mp4 | "$PROGRAMS/vive-ffmpeg" -i - -pix_fmt yuv420p -frames:v 3 -f
 
 Stock FFmpeg can scale later pictures to the initial dimensions. This native-pixel profile rejects a dimension change before writing that picture. The host flushes each complete QOI packet before it receives another frame. A filter or encoder refusal leaves earlier completed images in the stream. A physical write error can leave a byte prefix.
 
+The ordinary and sanitizer runs retained stock and Vive packet streams. The timed comparison decoded all 386 images independently and includes the raw process times. [QOI packet and failure checks](../results/transcode/qoi/) · [Whole-command measurements](../results/transcode/qoi/bench.md) · [Paired FFmpeg release](../results/combined/reverse/)
+
 The registered QTRLE and MPEG-4 fixtures exhausted the decoder’s input queue 22 times, including retries of the same packet. The MPEG-4 input had seven B-frames and produced its last picture after flush. The checked loop passed the stock byte comparisons, malformed input and physical sink cases, typed custody rejections, and injected host errors. [Functional and sanitizer results](../results/transcode/) · [Matched C control and timing](../authoring/transcode/)

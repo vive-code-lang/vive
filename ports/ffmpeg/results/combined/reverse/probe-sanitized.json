@@ -1,0 +1,508 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "ffmpeg_version": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+  "linked_profile": "vive",
+  "sanitized_host_and_vive": true,
+  "cases": {
+    "audio_video": {
+      "records": 15,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      },
+      "success": true
+    },
+    "flac": {
+      "records": 8,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 8,
+        "buffer_unref_packet": 8,
+        "unref_packet": 8,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      },
+      "success": true
+    },
+    "h264": {
+      "records": 4,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 4,
+        "buffer_unref_packet": 4,
+        "unref_packet": 4,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      },
+      "success": true
+    },
+    "zero_packet_wave": {
+      "records": 0,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      },
+      "success": true
+    },
+    "empty_input": {
+      "records": 0,
+      "custody": {},
+      "success": false
+    },
+    "malformed": {
+      "records": 0,
+      "custody": {},
+      "success": false
+    },
+    "pipe_mp4": {
+      "records": 15,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "pipe_flac": {
+      "records": 8,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 8,
+        "buffer_unref_packet": 8,
+        "unref_packet": 8,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "video": {
+      "records": 6,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "audio_first_two": {
+      "records": 2,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 4,
+        "buffer_unref_packet": 4,
+        "unref_packet": 4,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "first_three": {
+      "records": 3,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 3,
+        "buffer_unref_packet": 3,
+        "unref_packet": 3,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "zero_limit": {
+      "records": 0,
+      "custody": {
+        "acquire_demux": 1,
+        "release_demux": 1
+      }
+    },
+    "absent_stream": {
+      "records": 0,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    }
+  },
+  "packets": {
+    "audio_video": [
+      {
+        "stream_index": 0,
+        "pts": 0,
+        "dts": -1024,
+        "duration": 1024,
+        "size": "1192",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 1,
+        "pts": -1024,
+        "dts": -1024,
+        "duration": 1024,
+        "size": "453",
+        "flags": "KD_"
+      },
+      {
+        "stream_index": 0,
+        "pts": 3072,
+        "dts": 0,
+        "duration": 1024,
+        "size": "918",
+        "flags": "___"
+      },
+      {
+        "stream_index": 1,
+        "pts": 0,
+        "dts": 0,
+        "duration": 1024,
+        "size": "592",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 1,
+        "pts": 1024,
+        "dts": 1024,
+        "duration": 1024,
+        "size": "445",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 1024,
+        "dts": 1024,
+        "duration": 1024,
+        "size": "1180",
+        "flags": "___"
+      },
+      {
+        "stream_index": 1,
+        "pts": 2048,
+        "dts": 2048,
+        "duration": 1024,
+        "size": "514",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 2048,
+        "dts": 2048,
+        "duration": 1024,
+        "size": "1115",
+        "flags": "___"
+      },
+      {
+        "stream_index": 1,
+        "pts": 3072,
+        "dts": 3072,
+        "duration": 1024,
+        "size": "533",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 5120,
+        "dts": 3072,
+        "duration": 1024,
+        "size": "1361",
+        "flags": "___"
+      },
+      {
+        "stream_index": 1,
+        "pts": 4096,
+        "dts": 4096,
+        "duration": 1024,
+        "size": "534",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 1,
+        "pts": 5120,
+        "dts": 5120,
+        "duration": 1024,
+        "size": "498",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 4096,
+        "dts": 4096,
+        "duration": 1024,
+        "size": "1070",
+        "flags": "___"
+      },
+      {
+        "stream_index": 1,
+        "pts": 6144,
+        "dts": 6144,
+        "duration": 1024,
+        "size": "516",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 1,
+        "pts": 7168,
+        "dts": 7168,
+        "duration": 832,
+        "size": "519",
+        "flags": "K__"
+      }
+    ],
+    "flac": [
+      {
+        "stream_index": 0,
+        "pts": 0,
+        "dts": 0,
+        "duration": 1024,
+        "size": "1025",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 1024,
+        "dts": 1024,
+        "duration": 1024,
+        "size": "1069",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 2048,
+        "dts": 2048,
+        "duration": 1024,
+        "size": "1017",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 3072,
+        "dts": 3072,
+        "duration": 1024,
+        "size": "979",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 4096,
+        "dts": 4096,
+        "duration": 1024,
+        "size": "1046",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 5120,
+        "dts": 5120,
+        "duration": 1024,
+        "size": "972",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 6144,
+        "dts": 6144,
+        "duration": 1024,
+        "size": "932",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "pts": 7168,
+        "dts": 7168,
+        "duration": 832,
+        "size": "800",
+        "flags": "K__"
+      }
+    ],
+    "h264": [
+      {
+        "stream_index": 0,
+        "duration": 100000,
+        "size": "174",
+        "flags": "K__"
+      },
+      {
+        "stream_index": 0,
+        "duration": 100000,
+        "size": "9",
+        "flags": "___"
+      },
+      {
+        "stream_index": 0,
+        "duration": 100000,
+        "size": "10",
+        "flags": "___"
+      },
+      {
+        "stream_index": 0,
+        "duration": 100000,
+        "size": "16",
+        "flags": "___"
+      }
+    ],
+    "zero_packet_wave": [],
+    "empty_input": [],
+    "malformed": []
+  },
+  "failures": {
+    "open:1": {
+      "records": 0,
+      "custody": {}
+    },
+    "info:1": {
+      "records": 0,
+      "custody": {
+        "acquire_demux": 1,
+        "release_demux": 1
+      }
+    },
+    "alloc:1": {
+      "records": 0,
+      "custody": {
+        "acquire_demux": 1,
+        "release_demux": 1
+      }
+    },
+    "read:2": {
+      "records": 1,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 1,
+        "buffer_unref_packet": 1,
+        "unref_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "fields:2": {
+      "records": 1,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "unref:2": {
+      "records": 1,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "write:2": {
+      "records": 1,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 2,
+        "buffer_unref_packet": 2,
+        "unref_packet": 2,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "free:1": {
+      "records": 15,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "close:1": {
+      "records": 15,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 15,
+        "buffer_unref_packet": 15,
+        "unref_packet": 15,
+        "eof_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "early_stop_free": {
+      "records": 3,
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 3,
+        "buffer_unref_packet": 3,
+        "unref_packet": 3,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    },
+    "closed_stdout": {
+      "custody": {
+        "acquire_demux": 1,
+        "acquire_packet": 1,
+        "read_packet": 1,
+        "buffer_unref_packet": 1,
+        "unref_packet": 1,
+        "release_packet": 1,
+        "release_demux": 1
+      }
+    }
+  },
+  "rejected": [
+    "drop_session",
+    "drop_packet",
+    "double_readout",
+    "read_empty",
+    "forget_shell",
+    "double_close",
+    "forge_packet",
+    "untrusted_export"
+  ],
+  "library_build": {
+    "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "vive_revision": "fc65c01c0218edebe81aa1181edcd720a85448f2",
+    "profile": "builtin",
+    "system": "Darwin",
+    "architecture": "arm64",
+    "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)"
+  }
+}

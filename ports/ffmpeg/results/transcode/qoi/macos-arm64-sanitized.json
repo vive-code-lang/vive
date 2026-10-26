@@ -1,0 +1,1961 @@
+{
+  "client_revision": "e8fa3ab15fe8870058a99dba674c7db2ae39c569",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_version": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "sanitizers_on_client": [
+    "address",
+    "undefined"
+  ],
+  "qtrle_packet_kinds": [
+    "key",
+    "partial-line delta",
+    "duplicate",
+    "partial-line delta",
+    "partial-line delta",
+    "key",
+    "duplicate",
+    "partial-line delta",
+    "partial-line delta",
+    "duplicate",
+    "key",
+    "partial-line delta",
+    "partial-line delta"
+  ],
+  "unsupported_native_reordered_stream": {
+    "stream": {
+      "codec_name": "mpeg4",
+      "width": 35,
+      "height": 23,
+      "has_b_frames": 1,
+      "pix_fmt": "yuv420p"
+    },
+    "packet_pts_dts": [
+      [
+        0,
+        -1024
+      ],
+      [
+        3072,
+        0
+      ],
+      [
+        1024,
+        1024
+      ],
+      [
+        2048,
+        2048
+      ],
+      [
+        6144,
+        3072
+      ],
+      [
+        4096,
+        4096
+      ],
+      [
+        5120,
+        5120
+      ],
+      [
+        9216,
+        6144
+      ],
+      [
+        7168,
+        7168
+      ],
+      [
+        8192,
+        8192
+      ],
+      [
+        11264,
+        9216
+      ],
+      [
+        10240,
+        10240
+      ]
+    ],
+    "picture_types": [
+      "I",
+      "B",
+      "B",
+      "P",
+      "B",
+      "B",
+      "P",
+      "B",
+      "B",
+      "P",
+      "B",
+      "P"
+    ],
+    "frame_bytes": 1237,
+    "stock_frame_pts_after_last_packet": [
+      10240,
+      11264
+    ]
+  },
+  "comparisons": {
+    "qtrle_plain_file": {
+      "decoded_frames_match": 13,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970,
+        2829,
+        2748,
+        2748,
+        2694,
+        2580,
+        2580,
+        2548,
+        2494,
+        2383
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970,
+        2829,
+        2748,
+        2748,
+        2694,
+        2580,
+        2580,
+        2548,
+        2494,
+        2383
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 8361,
+        "index": 1523,
+        "diff": 282,
+        "run": 363,
+        "luma": 3
+      },
+      "checked_opcodes": {
+        "rgb": 8361,
+        "index": 1523,
+        "diff": 282,
+        "run": 363,
+        "luma": 3
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2970,
+          2829,
+          2748,
+          2748,
+          2694,
+          2580,
+          2580,
+          2548,
+          2494,
+          2383
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 13,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 14,
+          "1": 13
+        },
+        "send_ok": 13,
+        "send_again": 12,
+        "retried_ok": 6,
+        "receive_again": 1,
+        "receive_ok": 13,
+        "stdio_bytes": 35904,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_plain_one_file": {
+      "decoded_frames_match": 1,
+      "stock_packet_sizes": [
+        3186
+      ],
+      "checked_packet_sizes": [
+        3186
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 771,
+        "index": 80
+      },
+      "checked_opcodes": {
+        "rgb": 771,
+        "index": 80
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_plain_stdin_file": {
+      "decoded_frames_match": 13,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970,
+        2829,
+        2748,
+        2748,
+        2694,
+        2580,
+        2580,
+        2548,
+        2494,
+        2383
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970,
+        2829,
+        2748,
+        2748,
+        2694,
+        2580,
+        2580,
+        2548,
+        2494,
+        2383
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 8361,
+        "index": 1523,
+        "diff": 282,
+        "run": 363,
+        "luma": 3
+      },
+      "checked_opcodes": {
+        "rgb": 8361,
+        "index": 1523,
+        "diff": 282,
+        "run": 363,
+        "luma": 3
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2970,
+          2829,
+          2748,
+          2748,
+          2694,
+          2580,
+          2580,
+          2548,
+          2494,
+          2383
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 13,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 14,
+          "1": 13
+        },
+        "send_ok": 13,
+        "send_again": 12,
+        "retried_ok": 6,
+        "receive_again": 1,
+        "receive_ok": 13,
+        "stdio_bytes": 35904,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_plain_zero": {
+      "decoded_frames_match": 0,
+      "stock_packet_sizes": [],
+      "checked_packet_sizes": [],
+      "header_colorspaces": [],
+      "same_encoded_bytes": [],
+      "stock_opcodes": {},
+      "checked_opcodes": {},
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1
+        }
+      }
+    },
+    "qtrle_plain_first_four": {
+      "decoded_frames_match": 4,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2970
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 2948,
+        "index": 372,
+        "diff": 24,
+        "run": 24
+      },
+      "checked_opcodes": {
+        "rgb": 2948,
+        "index": 372,
+        "diff": 24,
+        "run": 24
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2970
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 4,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 5,
+          "1": 5
+        },
+        "send_ok": 4,
+        "send_again": 4,
+        "retried_ok": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 4,
+        "stdio_bytes": 12300,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_flipped_file": {
+      "decoded_frames_match": 13,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967,
+        2826,
+        2739,
+        2739,
+        2691,
+        2577,
+        2577,
+        2545,
+        2497,
+        2386
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967,
+        2826,
+        2739,
+        2739,
+        2691,
+        2577,
+        2577,
+        2545,
+        2497,
+        2386
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 8351,
+        "index": 1533,
+        "run": 363,
+        "diff": 282,
+        "luma": 3
+      },
+      "checked_opcodes": {
+        "rgb": 8351,
+        "index": 1533,
+        "run": 363,
+        "diff": 282,
+        "luma": 3
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2967,
+          2826,
+          2739,
+          2739,
+          2691,
+          2577,
+          2577,
+          2545,
+          2497,
+          2386
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 13,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 299
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 14,
+          "1": 13
+        },
+        "send_ok": 13,
+        "send_again": 12,
+        "retried_ok": 6,
+        "receive_again": 1,
+        "receive_ok": 13,
+        "stdio_bytes": 35874,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_flipped_one_file": {
+      "decoded_frames_match": 1,
+      "stock_packet_sizes": [
+        3186
+      ],
+      "checked_packet_sizes": [
+        3186
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 771,
+        "index": 80
+      },
+      "checked_opcodes": {
+        "rgb": 771,
+        "index": 80
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 23
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_flipped_stdin_file": {
+      "decoded_frames_match": 13,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967,
+        2826,
+        2739,
+        2739,
+        2691,
+        2577,
+        2577,
+        2545,
+        2497,
+        2386
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967,
+        2826,
+        2739,
+        2739,
+        2691,
+        2577,
+        2577,
+        2545,
+        2497,
+        2386
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 8351,
+        "index": 1533,
+        "run": 363,
+        "diff": 282,
+        "luma": 3
+      },
+      "checked_opcodes": {
+        "rgb": 8351,
+        "index": 1533,
+        "run": 363,
+        "diff": 282,
+        "luma": 3
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2967,
+          2826,
+          2739,
+          2739,
+          2691,
+          2577,
+          2577,
+          2545,
+          2497,
+          2386
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 13,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 299
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 14,
+          "1": 13
+        },
+        "send_ok": 13,
+        "send_again": 12,
+        "retried_ok": 6,
+        "receive_again": 1,
+        "receive_ok": 13,
+        "stdio_bytes": 35874,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "qtrle_flipped_zero": {
+      "decoded_frames_match": 0,
+      "stock_packet_sizes": [],
+      "checked_packet_sizes": [],
+      "header_colorspaces": [],
+      "same_encoded_bytes": [],
+      "stock_opcodes": {},
+      "checked_opcodes": {},
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1
+        }
+      }
+    },
+    "qtrle_flipped_first_four": {
+      "decoded_frames_match": 4,
+      "stock_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967
+      ],
+      "checked_packet_sizes": [
+        3186,
+        3072,
+        3072,
+        2967
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 2947,
+        "index": 373,
+        "run": 24,
+        "diff": 24
+      },
+      "checked_opcodes": {
+        "rgb": 2947,
+        "index": 373,
+        "run": 24,
+        "diff": 24
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2967
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 4,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 92
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 5,
+          "1": 5
+        },
+        "send_ok": 4,
+        "send_again": 4,
+        "retried_ok": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 4,
+        "stdio_bytes": 12297,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "bottom_up_plain_file": {
+      "decoded_frames_match": 3,
+      "stock_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "checked_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 45
+      },
+      "checked_opcodes": {
+        "rgb": 45
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          82,
+          82,
+          82
+        ],
+        "encoder_input_strides": [
+          -16
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 246,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          -16
+        ]
+      }
+    },
+    "bottom_up_plain_one_file": {
+      "decoded_frames_match": 1,
+      "stock_packet_sizes": [
+        82
+      ],
+      "checked_packet_sizes": [
+        82
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 15
+      },
+      "checked_opcodes": {
+        "rgb": 15
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          82
+        ],
+        "encoder_input_strides": [
+          -16
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 82,
+        "native_line_sizes": [
+          -16
+        ]
+      }
+    },
+    "bottom_up_flipped_file": {
+      "decoded_frames_match": 3,
+      "stock_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "checked_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 45
+      },
+      "checked_opcodes": {
+        "rgb": 45
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          82,
+          82,
+          82
+        ],
+        "encoder_input_strides": [
+          15
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 9
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 246,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          -16
+        ]
+      }
+    },
+    "bottom_up_flipped_one_file": {
+      "decoded_frames_match": 1,
+      "stock_packet_sizes": [
+        82
+      ],
+      "checked_packet_sizes": [
+        82
+      ],
+      "header_colorspaces": [
+        0
+      ],
+      "same_encoded_bytes": [
+        true
+      ],
+      "stock_opcodes": {
+        "rgb": 15
+      },
+      "checked_opcodes": {
+        "rgb": 15
+      },
+      "trace": {
+        "encoded_packet_sizes": [
+          82
+        ],
+        "encoder_input_strides": [
+          15
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 3
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 82,
+        "native_line_sizes": [
+          -16
+        ]
+      }
+    }
+  },
+  "transfer": {
+    "bt709": {
+      "header_colorspace": 0,
+      "decoded_frames_match": 1,
+      "packet_sizes": {
+        "stock": 3186,
+        "public": 3186,
+        "diagnostic": 3186
+      },
+      "same_encoded_bytes": true,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "linear": {
+      "header_colorspace": 1,
+      "decoded_frames_match": 1,
+      "packet_sizes": {
+        "stock": 3186,
+        "public": 3186,
+        "diagnostic": 3186
+      },
+      "same_encoded_bytes": true,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    }
+  },
+  "mixed_transfers": {
+    "unknown_first_plain": {
+      "input_transfers": [
+        "unknown",
+        "linear",
+        "linear"
+      ],
+      "decoded_frames_match": 3,
+      "packet_width": 5,
+      "packet_height": 3,
+      "header_colorspaces": {
+        "stock": [
+          0,
+          0,
+          0
+        ],
+        "public": [
+          0,
+          0,
+          0
+        ],
+        "diagnostic": [
+          0,
+          0,
+          0
+        ]
+      },
+      "stock_packet_sizes": [
+        80,
+        80,
+        80
+      ],
+      "checked_packet_sizes": [
+        80,
+        80,
+        80
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "trace": {
+        "encoded_packet_sizes": [
+          80,
+          80,
+          80
+        ],
+        "encoder_input_strides": [
+          48
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 240,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    },
+    "unknown_first_flipped": {
+      "input_transfers": [
+        "unknown",
+        "linear",
+        "linear"
+      ],
+      "decoded_frames_match": 3,
+      "packet_width": 5,
+      "packet_height": 3,
+      "header_colorspaces": {
+        "stock": [
+          0,
+          0,
+          0
+        ],
+        "public": [
+          0,
+          0,
+          0
+        ],
+        "diagnostic": [
+          0,
+          0,
+          0
+        ]
+      },
+      "stock_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "checked_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "trace": {
+        "encoded_packet_sizes": [
+          82,
+          82,
+          82
+        ],
+        "encoder_input_strides": [
+          15
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 9
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 246,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    },
+    "linear_first_plain": {
+      "input_transfers": [
+        "linear",
+        "unknown",
+        "unknown"
+      ],
+      "decoded_frames_match": 3,
+      "packet_width": 5,
+      "packet_height": 3,
+      "header_colorspaces": {
+        "stock": [
+          1,
+          1,
+          1
+        ],
+        "public": [
+          1,
+          1,
+          1
+        ],
+        "diagnostic": [
+          1,
+          1,
+          1
+        ]
+      },
+      "stock_packet_sizes": [
+        80,
+        80,
+        80
+      ],
+      "checked_packet_sizes": [
+        80,
+        80,
+        80
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "trace": {
+        "encoded_packet_sizes": [
+          80,
+          80,
+          80
+        ],
+        "encoder_input_strides": [
+          48
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 240,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    },
+    "linear_first_flipped": {
+      "input_transfers": [
+        "linear",
+        "unknown",
+        "unknown"
+      ],
+      "decoded_frames_match": 3,
+      "packet_width": 5,
+      "packet_height": 3,
+      "header_colorspaces": {
+        "stock": [
+          1,
+          1,
+          1
+        ],
+        "public": [
+          1,
+          1,
+          1
+        ],
+        "diagnostic": [
+          1,
+          1,
+          1
+        ]
+      },
+      "stock_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "checked_packet_sizes": [
+        82,
+        82,
+        82
+      ],
+      "same_encoded_bytes": [
+        true,
+        true,
+        true
+      ],
+      "trace": {
+        "encoded_packet_sizes": [
+          82,
+          82,
+          82
+        ],
+        "encoder_input_strides": [
+          15
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 9
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 3,
+        "send_again": 2,
+        "retried_ok": 1,
+        "receive_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 246,
+        "read_eof": 1,
+        "flush_ok": 1,
+        "receive_eof": 1,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    }
+  },
+  "geometry_change": {
+    "plain": {
+      "input_extents": [
+        [
+          5,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "stock_output_extents": [
+        [
+          5,
+          3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "stock_scaled_frames": 3,
+      "stock_packet_sizes": [
+        80,
+        64,
+        80
+      ],
+      "checked_status": 1,
+      "checked_output_extents": [
+        [
+          5,
+          3
+        ]
+      ],
+      "checked_prefix_bytes": 80,
+      "first_packet_same_encoded_bytes": true,
+      "trace": {
+        "encoded_packet_sizes": [
+          80
+        ],
+        "encoder_input_strides": [
+          48
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 2,
+        "unsent_after_again": 1,
+        "receive_ok": 2,
+        "stdio_bytes": 80,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    },
+    "flipped": {
+      "input_extents": [
+        [
+          5,
+          3
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "stock_output_extents": [
+        [
+          5,
+          3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          5,
+          3
+        ]
+      ],
+      "stock_scaled_frames": 3,
+      "stock_packet_sizes": [
+        82,
+        64,
+        82
+      ],
+      "checked_status": 1,
+      "checked_output_extents": [
+        [
+          5,
+          3
+        ]
+      ],
+      "checked_prefix_bytes": 82,
+      "first_packet_same_encoded_bytes": true,
+      "trace": {
+        "encoded_packet_sizes": [
+          82
+        ],
+        "encoder_input_strides": [
+          15
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 3
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3
+        },
+        "send_ok": 2,
+        "send_again": 2,
+        "unsent_after_again": 1,
+        "receive_ok": 2,
+        "stdio_bytes": 82,
+        "native_line_sizes": [
+          48
+        ]
+      }
+    }
+  },
+  "live_pipe": {
+    "stock": {
+      "first_packet_before_eof": 3186,
+      "input_bytes_withheld": 4096,
+      "frames": 13
+    },
+    "public": {
+      "first_packet_before_eof": 3186,
+      "input_bytes_withheld": 4096,
+      "frames": 13
+    },
+    "diagnostic": {
+      "first_packet_before_eof": 3186,
+      "input_bytes_withheld": 4096,
+      "frames": 13
+    }
+  },
+  "files": {
+    "stock": {
+      "existing_file_preserved_without_y": true,
+      "without_y_status": 0,
+      "replacement_bytes": 82
+    },
+    "public": {
+      "existing_file_preserved_without_y": true,
+      "without_y_status": 1,
+      "replacement_bytes": 82,
+      "same_inode_preserved_with_y": true
+    },
+    "diagnostic": {
+      "existing_file_preserved_without_y": true,
+      "without_y_status": 1,
+      "replacement_bytes": 82,
+      "same_inode_preserved_with_y": true
+    }
+  },
+  "rejections": {
+    "truncated_video": {
+      "stock_status": 183,
+      "stock_packets": 5,
+      "checked_status": 1,
+      "checked_packets": 5,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072,
+          2967,
+          2826
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 5,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 115
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 6,
+          "1": 6
+        },
+        "send_ok": 5,
+        "send_again": 4,
+        "retried_ok": 2,
+        "receive_again": 1,
+        "receive_ok": 5,
+        "stdio_bytes": 15123,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "truncated_header": {
+      "stock_status": 234,
+      "stock_packets": 0,
+      "checked_status": 1,
+      "checked_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1
+        }
+      }
+    },
+    "audio_only": {
+      "stock_status": 234,
+      "stock_packets": 0,
+      "checked_status": 1,
+      "checked_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1
+        }
+      }
+    },
+    "empty": {
+      "stock_status": 183,
+      "stock_packets": 0,
+      "checked_status": 1,
+      "checked_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0
+      }
+    },
+    "native_argb": {
+      "stock_status": 0,
+      "stock_packets": 1,
+      "checked_status": 1,
+      "checked_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 1
+        },
+        "send_ok": 1,
+        "receive_ok": 1,
+        "read_eof": 1
+      }
+    },
+    "reordered_native_yuv": {
+      "stock_status": 0,
+      "stock_packets": 12,
+      "checked_status": 1,
+      "checked_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [],
+        "encoder_input_strides": [],
+        "encoder_calls": 0,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 4
+        },
+        "send_ok": 3,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1
+      }
+    },
+    "requested_yuv": {
+      "checked_status": 2,
+      "checked_packets": 0
+    },
+    "qoi_encode:2": {
+      "checked_packets": 1,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 2,
+        "encoder_refusals": 1,
+        "filter_rows_by_plane": {
+          "0": 46
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 2,
+        "unsent_after_again": 1,
+        "receive_ok": 2,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "write:2": {
+      "checked_packets": 1,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 23
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 2,
+        "unsent_after_again": 1,
+        "receive_ok": 2,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    },
+    "hflip_row:25": {
+      "checked_packets": 1,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          111
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "filter_rows_by_plane": {
+          "0": 24
+        },
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 2,
+        "unsent_after_again": 1,
+        "receive_ok": 2,
+        "stdio_bytes": 3186,
+        "native_line_sizes": [
+          144
+        ]
+      }
+    }
+  },
+  "sink_failures": {
+    "regular_file_limit": {
+      "accepted_bytes": 6258,
+      "complete_packets": 2,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186,
+          3072,
+          3072
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 3,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 5,
+          "1": 5
+        },
+        "send_ok": 4,
+        "send_again": 3,
+        "retried_ok": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 3,
+        "stdio_bytes": 6258,
+        "native_line_sizes": [
+          144
+        ],
+        "output_close_status": -27
+      }
+    },
+    "closed_pipe": {
+      "complete_packets": 0,
+      "trace": {
+        "encoded_packet_sizes": [
+          3186
+        ],
+        "encoder_input_strides": [
+          144
+        ],
+        "encoder_calls": 1,
+        "encoder_refusals": 0,
+        "handles_acquired_and_released": {
+          "input": 1,
+          "decoder": 1,
+          "output": 1,
+          "packet": 1,
+          "frame": 1
+        },
+        "reads_by_stream": {
+          "0": 3,
+          "1": 3
+        },
+        "send_ok": 2,
+        "send_again": 1,
+        "unsent_after_again": 1,
+        "receive_ok": 1,
+        "native_line_sizes": [
+          144
+        ],
+        "output_close_status": -32
+      }
+    }
+  }
+}
