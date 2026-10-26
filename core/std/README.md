@@ -1,6 +1,10 @@
-# Word collections
+# Core libraries
 
-These are ordinary procedures for Vive's checked System dialect. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
+Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
+
+## Word collections
+
+These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
 
 | Import | Public procedures | Behavior |
 | --- | --- | --- |
@@ -38,4 +42,4 @@ Start with vacant slots and call the constructor. For `*_with_capacity`, first s
 
 Map operations take expected O(1) under a well-distributed hash and O(n) in the worst case. The table groups eight key/value pairs with two metadata words: eight fingerprint bytes and a count of entries displaced beyond the group. One word operation tests all eight fingerprints; a full key comparison resolves matches. Lookup stops when the overflow count is zero or it has traversed every group. Erase decrements the counts on the removed key's probe path, so deletions leave no tombstones. Capacity doubles at a 3/4 load factor. The table stores a reversible 64-bit mix instead of the original key, so rehashing reuses the mixed key; [Lean proves that distinct keys have distinct encodings](../Vive/WordHash.lean). Occupancy is separate from keys and values, so zero and all other 64-bit words are usable. This fixed hash is for trusted inputs; it has no secret seed.
 
-All elements are unsigned 64-bit words. The language checks ownership, representation and memory bounds. Frame descriptors are visible in this dialect: callers should pass them intact. There is no nominal container type, borrowed element reference, generic element destructor or proof of the full collection algorithm. The [model tests](../bench/collections/check.py) check behavior against independent lists, dictionaries and expected set membership. [Native comparisons](../bench/collections/RESULTS.md) use the same workloads in C++ and Rust.
+All elements are unsigned 64-bit words. The language checks ownership, representation and memory bounds. Callers pass the visible frame descriptors intact. There is no nominal container type, borrowed element reference, generic element destructor or proof of the full collection algorithm. The [model tests](../bench/collections/check.py) check behavior against independent lists, dictionaries and expected set membership. [Native comparisons](../bench/collections/RESULTS.md) use the same workloads in C++ and Rust.

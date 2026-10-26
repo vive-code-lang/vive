@@ -1,0 +1,11 @@
+{
+  "source_commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "profile": "super-dev",
+  "observed_diagnostic_lines": [
+    "thread 'defra-worker-0' (1753650) panicked at crates/query/src/planner/index_selection/conditions.rs:399:22:",
+    "attempt to subtract with overflow",
+    "2026-10-25T23:00:43.427238Z  WARN workers::worker::local: a task panicked; its caller gets the error and the worker goes on task=\"defra_http::handlers::graphql::query::graphql_transactional::{{closure}}::{{closure}}\" worker=0 attempt to subtract with overflow"
+  ],
+  "full_log": "/root/code/jeffniu-codex-workdir/work/2026-10-25/defralens-vive-defradb-design/semantic-probes/probe-node-valid.log",
+  "host_survival_evidence": "results-valid.json records the successful post-panic query."
+}

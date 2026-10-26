@@ -1,21 +1,21 @@
 # Writing a .vive program
 
-From the project root, run `lake exe vive check examples/handoff.vive` or
+From `core/`, run `lake exe vive check examples/handoff.vive` or
 `lake exe vive run examples/handoff.vive`. The latter interprets the program on
 the core machine. For this example, `--allocation-fails` exercises its first
-allocation failure. The System interpreter visits the left child first. Both
-interpreters choose the first arm of an external `branch` by default and report
-if execution exceeds 100,000 steps. Data comparisons always use their operands. Pass `--branch-false` to follow the second external arm.
+allocation failure. The interpreter alternates between unfinished siblings, takes the first arm of an external `branch` by default, and reports when execution exceeds 100,000 steps. Pass `--branch-false` to choose the second arm. Word comparisons use their operands.
 
-Leading `import path/to/library.vive` directives resolve relative to the importing file. Each dependency is linked once, and the linked procedures are checked together. See the [word collections](../std/README.md) for a runnable example.
+A Surface frontend can emit `.vive` text and run `lake exe vive check-exe FILE` or `lake exe nativeC FILE`. A frontend written in Lean can also give `LowLevel.compileSource` a named procedure table with resolved block and procedure indices. The table has type `List (String × LowLevel.Procedure)`. Both paths infer block contexts and check the same instructions. [Frontend entry points](../Vive/LowLevel.lean) · [Runnable direct-IR example](check-low-level.lean)
+
+Use `import channel`, `import publication`, or `import transaction` at the top of a file to use that library’s names. Relative `.vive` imports bring in ordinary procedures. Each file is loaded once and resolves builtin names under its own imports. The linked procedures share a single name table. [Word collections](../std/README.md)
 
 A procedure's `in` list names the ordered slots of its frame. A slot holds a
 word, an owner, or starts vacant. A bare input name denotes a vacant local.
 The `ok` and `err` lists name live result slots and their types. All other
-slots must be vacant at that exit. Use `-` for an empty list, or `=` in a System exit to reuse its input types. For example,
+slots must be vacant at that exit. Use `-` for an empty list, or `=` to reuse all input slot types and capabilities on that exit. For example,
 `proc fill in buf:owner index:word result ok result:word err -` names three
 slots. A caller must supply the buffer and index. To run a program from the CLI,
-define a `main` with vacant inputs that discharges its owners on both exits.
+define a `main` with vacant word/buffer slots. Its entry may also request fresh library capabilities. Both exits must release all heap owners and discharge the requested library obligations.
 
 Put each instruction on its own line. Define a jump destination with `label:`.
 A line beginning with `#` is a comment. An ordinary primitive continues on
@@ -47,10 +47,9 @@ infers the context at each label. [handoff.vive](handoff.vive) exercises cleanup
 success and allocation failure. [double-release.vive](double-release.vive) attempts
 to release an owner a child has already discharged.
 
-
 A procedure can place `cold` after its name to keep infrequent work out of its callers’ native instruction stream. It does not affect checking or interpretation.
 
-`call f else failed` infers the prefix length from `f`’s declaration; the same checker verifies the split and both return contexts.
+`call f else failed` passes the slot prefix and capabilities declared by `f`. Other slots and capabilities stay in the caller’s frame. A word-only helper needs no knowledge of a transaction or channel held by its caller.
 
 ## Programs to run
 
@@ -72,29 +71,24 @@ A procedure can place `cold` after its name to keep infrequent work out of its c
 - [owner-result.vive](owner-result.vive) passes `check` as a library. Run
   `check-exe` to see the diagnostic for returning a live owner from `main`.
 
-## A bounded channel
+## Resource libraries
 
-[relay.vive](relay.vive) selects the channel package with the first non-comment
-line `language channel`. Run it with `lake exe vive run examples/relay.vive`.
-The host starts one empty, capacity-one FIFO and supplies its send and receive
-permissions to `main`. Signature and cut markers `@tx` and `@rx` identify
-those permissions independently of the word and owner slots. A fork can send
-the transmitter to one child and the receiver to its sibling. The interpreter
-alternates siblings. Both exit signatures of an executable must discharge all
-heap owners and both channel permissions. [relay-overwrite.vive](relay-overwrite.vive)
-attempts to receive a word into a slot holding a buffer owner and is rejected.
+| Import | Entry grant | Examples of operations | Obligation on either exit from main |
+| --- | --- | --- | --- |
+| `channel` | `@tx`, `@rx`, or both | `channel.send`, `channel.recv`, `channel.try-send`, `channel.try-recv`, `channel.close-tx`, `channel.close-rx` | Close each granted end. An omitted end starts closed. |
+| `publication` | `@pub:root` | `publication.publish N`, `publication.acquire`, `publication.read` | Return `@pub:observed`. A writer and a reader can split the root. |
+| `transaction` | `@txn:fresh` | `transaction.submit`, `transaction.reconcile`, `transaction.poll-cancel`, `transaction.abandon`, `transaction.finish-applied`, `transaction.finish-unapplied` | Return `@txn:settled` with one receipt. An uncertain submission must be reconciled. |
 
-## A service with memory, channels, publication and settlement
+The host supplies only the capabilities declared by `main`. A fork can give `@tx` to the left child and leave `@rx` with the right, pass an entire publication or transaction with a `left` or `right` cut, or use `@pub:split` for the writer and reader. The checker verifies each child’s entry and both outcomes. [FIFO relay](relay.vive) · [Rejected receive into a live buffer](relay-overwrite.vive) · [Vector, FIFO and transaction together](../bench/native/vector-channel.vive)
 
-[service.vive](service.vive) uses `language standard`. Its entry receives both FIFO endpoints, a publication handle and a fresh transaction. A fork can keep an entire handle with one child or split it according to that library's rules. The publication's writer and reader share the same cell history. Transaction states distinguish fresh, uncertain, committed, abandoned and settled operations.
+[service.vive](service.vive) imports all three libraries. Its sender publishes a cell and sends the word 713. Its receiver puts that word in an owned buffer, releases the buffer and submits a transaction. The interpreter and an observation-enabled native build report the received word, publication value 29, heap release and settlement receipt. Cancellation before submission returns an abort receipt. Losing the acknowledgment after submission reconciles to one finish receipt.
 
 ```sh
 lake exe vive check-exe examples/service.vive
 lake exe vive run examples/service.vive --lost-ack
-lake exe vive run examples/service.vive --cancel
-lake exe vive check examples/service-retry.vive
+lake exe nativeC examples/service.vive > /tmp/vive-service.c
+clang -O2 -std=c11 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
+/tmp/vive-service --lost-ack
 ```
 
-The first run reconciles an applied transaction whose acknowledgment was lost. It returns the received word 713, the published value 29, a buffer release and one finish receipt. The second polls cancellation before submission and returns one abort receipt. [service-retry.vive](service-retry.vive) changes the recovery operation to a fresh submission. The checker rejects it while the original attempt is still uncertain.
-
-The CLI chooses a representative schedule and a fixed publication ticket. The executable theorem quantifies over every finite schedule and permitted external outcome. This package runs on the common interpreter. The ordinary native emitter accepts the System source package. [Executable guarantee](../Vive/StandardFrontend.lean)
+The [rejection example](service-retry.vive) tries to resubmit an uncertain transaction. The [executable theorem](../Vive/LowLevel.lean) covers every finite schedule of the checked machine. The [native backend](../bench/native/README.md) gives the standalone executable a bounded word FIFO, a single-writer publication and an in-process transaction adapter.

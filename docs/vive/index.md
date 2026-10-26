@@ -4,6 +4,8 @@ Current design direction: [first-principles agent-first review](17-first-princip
 
 Pursue a small, statically checked systems core as a research candidate, and keep restricted Rust with equivalent agent tooling as its required competitor. The central question is whether the complete cost of producing correct software improves enough to justify a new language and ecosystem.
 
+The [DefraDB source study](19-defradb-language-design.md) now connects that direction to both database implementations and the current Vive core. It recommends an initial index-planner and probe-policy port through a generated C boundary, with Rust retaining storage and execution. The [decision ledger](research/defradb-2026-10-25/language-decisions.md) maps the findings to existing requirements; the [first-port contract](research/defradb-2026-10-25/first-port-contract.md) makes the proposed interface and acceptance gates concrete.
+
 The proposed design uses familiar source, local inference, declared module interfaces, explicit options/results/effects, unique ownership, checked cleanup obligations, bounded structured tasks, and independent native/Wasm host profiles. Those mechanisms are explained in [the provisional specification](06-language-specification.md), with alternatives and reversibility in [the architecture decisions](04-architecture.md).
 
 ## Delivered evidence

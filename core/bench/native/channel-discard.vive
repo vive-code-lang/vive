@@ -1,0 +1,29 @@
+import channel
+
+# A failed try-send leaves the first word queued. Closing the receiver discards it.
+proc main in value @tx @rx ok value:word err value:word
+  set value 19
+  channel.try-recv value -> fail_open empty
+empty:
+  channel.peer-closed -> fail_open enqueue
+enqueue:
+  channel.send value -> sent fail_open
+sent:
+  set value 20
+  channel.try-send value -> fail_open full
+full:
+  channel.peer-closed -> fail_open discard
+discard:
+  channel.close-rx
+  channel.try-send value -> fail_closed closed
+closed:
+  channel.peer-closed -> done fail_closed
+done:
+  channel.close-tx
+  return ok
+fail_open:
+  channel.close-rx
+fail_closed:
+  channel.close-tx
+  return err
+end

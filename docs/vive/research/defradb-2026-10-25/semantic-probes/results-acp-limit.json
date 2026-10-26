@@ -1,0 +1,202 @@
+{
+  "command": [
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+    "start",
+    "--rootdir",
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/acp-limit-node",
+    "--url",
+    "127.0.0.1:19114",
+    "--store",
+    "memory",
+    "--no-p2p",
+    "--no-keyring",
+    "--workers",
+    "1",
+    "--document-acp-type",
+    "local",
+    "--log-level",
+    "error",
+    "--no-log-color"
+  ],
+  "node_exit": 0,
+  "records": [
+    {
+      "label": "add_policy",
+      "args": [
+        "acp",
+        "document",
+        "policy",
+        "add",
+        "name: query_limit_test\ndescription: Local probe policy\nresources:\n  - name: users\n    permissions:\n      - name: read\n        expr: reader\n      - name: update\n        expr: updater\n      - name: delete\n        expr: deleter\n    relations:\n      - name: reader\n        types: [actor]\n      - name: updater\n        types: [actor]\n      - name: deleter\n        types: [actor]\n"
+      ],
+      "identity": "owner",
+      "exit_code": 0,
+      "stdout": "{\n  \"PolicyID\": \"2e2024db3a984303647b97b4aa1bbcedf211e804bb2534de071a02c45ffa5e83\"\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "add_schema",
+      "args": [
+        "collection",
+        "add",
+        "type Users @policy(id:\"2e2024db3a984303647b97b4aa1bbcedf211e804bb2534de071a02c45ffa5e83\", resource:\"users\") { name: String age: Int }"
+      ],
+      "identity": "owner",
+      "exit_code": 0,
+      "stdout": "[\n  {\n    \"CollectionID\": \"bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq\",\n    \"Fields\": [\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreihqzhiz3iwro4jozp6kphq4sosg6ccoqcbiaf7rg5dmvea7aux55a\",\n        \"IsPrimary\": false,\n        \"Kind\": 1,\n        \"Name\": \"_docID\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 0\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreiefugdbpc563kqcjoe4pjrgavtv3ysbhpzp5smdwb4stxeldmronm\",\n        \"IsPrimary\": false,\n        \"Kind\": 4,\n        \"Name\": \"age\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreiaezc5g33yzhyzcgbyiv476lovyztyoliotzksdfogoep5ktgpedq\",\n        \"IsPrimary\": false,\n        \"Kind\": 11,\n        \"Name\": \"name\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      }\n    ],\n    \"IsActive\": true,\n    \"IsBranchable\": false,\n    \"IsEmbeddedOnly\": false,\n    \"IsMaterialized\": true,\n    \"IsPlaceholder\": false,\n    \"Name\": \"Users\",\n    \"Policy\": {\n      \"ID\": \"2e2024db3a984303647b97b4aa1bbcedf211e804bb2534de071a02c45ffa5e83\",\n      \"ResourceName\": \"users\"\n    },\n    \"VectorEmbeddings\": [],\n    \"VersionID\": \"bafyreihsneodeja4lfer5puptim3lkwvketyckrmkhfpgxm67ch5wenjwq\"\n  }\n]\n",
+      "stderr": ""
+    },
+    {
+      "label": "add_public",
+      "query": "mutation { add_Users(input:{name:\"Zpublic\",age:2}){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Users": [
+            {
+              "age": 2,
+              "name": "Zpublic"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "add_private",
+      "args": [
+        "query",
+        "mutation { add_Users(input:{name:\"Aprivate\",age:1}){name age} }"
+      ],
+      "identity": "owner",
+      "exit_code": 0,
+      "stdout": "{\n  \"data\": {\n    \"add_Users\": [\n      {\n        \"age\": 1,\n        \"name\": \"Aprivate\"\n      }\n    ]\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "before_index",
+      "query": "{ Users(order:{name:ASC},limit:1){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Users": [
+            {
+              "age": 2,
+              "name": "Zpublic"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "before_index_unlimited",
+      "query": "{ Users(order:{name:ASC}){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Users": [
+            {
+              "age": 2,
+              "name": "Zpublic"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "create_index",
+      "args": [
+        "index",
+        "new",
+        "--collection",
+        "Users",
+        "--fields",
+        "name"
+      ],
+      "identity": "anonymous",
+      "exit_code": 0,
+      "stdout": "{\n  \"name\": \"Users_name_ASC\",\n  \"collection\": \"Users\",\n  \"fields\": [\n    {\n      \"name\": \"name\",\n      \"direction\": \"ASC\"\n    }\n  ],\n  \"unique\": false,\n  \"kind\": {\n    \"Kind\": 0,\n    \"KindDescription\": {\n      \"Unique\": false\n    }\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "after_index",
+      "query": "{ Users(order:{name:ASC},limit:1){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Users": []
+        }
+      }
+    },
+    {
+      "label": "after_index_explain",
+      "query": "query @explain(type: execute) { Users(order:{name:ASC},limit:1){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "limitNode": {
+                    "iterations": 1,
+                    "permissionFilterNode": {
+                      "selectNode": {
+                        "filterMatches": 1,
+                        "iterations": 2,
+                        "scanNode": {
+                          "docFetches": 1,
+                          "fieldFetches": 2,
+                          "indexFetches": 1,
+                          "iterations": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "after_index_unlimited",
+      "query": "{ Users(order:{name:ASC}){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Users": [
+            {
+              "age": 2,
+              "name": "Zpublic"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "after_index_owner",
+      "args": [
+        "query",
+        "{ Users(order:{name:ASC},limit:1){name age} }"
+      ],
+      "identity": "owner",
+      "exit_code": 0,
+      "stdout": "{\n  \"data\": {\n    \"Users\": [\n      {\n        \"age\": 1,\n        \"name\": \"Aprivate\"\n      }\n    ]\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "after_index_repeat",
+      "query": "{ Users(order:{name:ASC},limit:1){name age} }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Users": []
+        }
+      }
+    }
+  ]
+}

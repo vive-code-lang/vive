@@ -16,7 +16,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NATIVE = ROOT / 'bench/native'
+RUNTIME = ROOT / 'runtime'
 APPS = ('vive', 'cpp', 'rust')
 CASES = {'short': (17, 8191, 1024, []), 'long': (197, 4194303, 4, ['--branch-false'])}
 
@@ -36,7 +36,7 @@ def build(out, apps):
     cxx = os.environ.get('CXX') or shutil.which('clang++', path=os.defpath)
     rustc = os.environ.get('RUSTC', 'rustc')
     source = output(backend, HERE / 'walk.vive')
-    c_objects = {'runtime': NATIVE / 'runtime.c', 'host': HERE / 'host.c', 'clock': HERE / 'clock.c'}
+    c_objects = {'runtime': RUNTIME / 'runtime.c', 'host': HERE / 'host.c', 'clock': HERE / 'clock.c'}
     if 'vive-restrict' in apps:
         signature = r'(procedure_\d+\(struct vive_row \*)(?:restrict )?r(?=,)'
         baseline, count = re.subn(signature, r'\1r', source)
@@ -48,7 +48,8 @@ def build(out, apps):
     else:
         (out / 'vive.c').write_text(source)
     c_objects['vive'] = out / 'vive.c'
-    opts = ['-O3', '-march=x86-64-v3', '-fno-pie', '-ffunction-sections', '-fdata-sections', '-I', NATIVE]
+    opts = ['-O3', '-march=x86-64-v3', '-fno-pie', '-ffunction-sections', '-fdata-sections',
+            '-DVIVE_OBSERVE=1', '-I', RUNTIME]
     for name, path in c_objects.items():
         run(cc, *opts, '-std=c11', '-c', path, '-o', out / f'{name}.o')
     run(cxx, *opts, '-std=c++20', '-fno-exceptions', '-fno-rtti', '-c', HERE / 'walk.cpp', '-o', out / 'cpp.o')

@@ -1,0 +1,712 @@
+{
+  "version": {
+    "version": "0.5.0",
+    "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "commitDate": "2026-10-25",
+    "httpAPI": "v0",
+    "docIdVersions": "1",
+    "netProtocol": "/defra/0.0.1",
+    "rust": "1.98 linux/x86_64",
+    "goCompat": {
+      "commit": "53f0e76a3",
+      "branch": "develop",
+      "tag": ""
+    }
+  },
+  "setup_A": {
+    "query": "mutation{add_Rows(input:{name:\"A\",rank:0}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Rows": [
+          {
+            "name": "A"
+          }
+        ]
+      }
+    }
+  },
+  "setup_tie_A": {
+    "query": "mutation{add_Ties(input:{name:\"A\",rank:0}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Ties": [
+          {
+            "name": "A"
+          }
+        ]
+      }
+    }
+  },
+  "setup_tie_B": {
+    "query": "mutation{add_Ties(input:{name:\"B\",rank:0}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Ties": [
+          {
+            "name": "B"
+          }
+        ]
+      }
+    }
+  },
+  "setup_tie_C": {
+    "query": "mutation{add_Ties(input:{name:\"C\",rank:0}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Ties": [
+          {
+            "name": "C"
+          }
+        ]
+      }
+    }
+  },
+  "setup_D": {
+    "query": "mutation{add_Rows(input:{name:\"D\",rank:3}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Rows": [
+          {
+            "name": "D"
+          }
+        ]
+      }
+    }
+  },
+  "setup_tie_D": {
+    "query": "mutation{add_Ties(input:{name:\"D\",rank:1}){name}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Ties": [
+          {
+            "name": "D"
+          }
+        ]
+      }
+    }
+  },
+  "visible_before_index": {
+    "query": "{Rows(order:{rank:ASC}){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": [
+          {
+            "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+            "name": "A",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+            "name": "D",
+            "rank": 3
+          }
+        ]
+      }
+    }
+  },
+  "limit_two_before_index": {
+    "query": "{Rows(order:{rank:ASC},limit:2){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": [
+          {
+            "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+            "name": "A",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+            "name": "D",
+            "rank": 3
+          }
+        ]
+      }
+    }
+  },
+  "offset_one_before_index": {
+    "query": "{Rows(order:{rank:ASC},offset:1,limit:1){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": [
+          {
+            "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+            "name": "D",
+            "rank": 3
+          }
+        ]
+      }
+    }
+  },
+  "visible_after_index": {
+    "query": "{Rows(order:{rank:ASC}){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": [
+          {
+            "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+            "name": "A",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+            "name": "D",
+            "rank": 3
+          }
+        ]
+      }
+    }
+  },
+  "limit_two_after_index": {
+    "query": "{Rows(order:{rank:ASC},limit:2){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": [
+          {
+            "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+            "name": "A",
+            "rank": 0
+          }
+        ]
+      }
+    }
+  },
+  "offset_one_after_index": {
+    "query": "{Rows(order:{rank:ASC},offset:1,limit:1){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Rows": []
+      }
+    }
+  },
+  "owner_after_index": {
+    "data": {
+      "Rows": [
+        {
+          "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+          "name": "A",
+          "rank": 0
+        },
+        {
+          "_docID": "bae-8e80393a-f525-5a48-a249-81d86a08cfd8",
+          "name": "B",
+          "rank": 1
+        },
+        {
+          "_docID": "bae-72e48b78-6449-5ea1-81bd-3ccdd4d0e49a",
+          "name": "C",
+          "rank": 2
+        },
+        {
+          "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+          "name": "D",
+          "rank": 3
+        }
+      ]
+    }
+  },
+  "visible_page_one": {
+    "query": "{_cursor{Rows(order:{rank:ASC},first:1){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Rows": [
+            {
+              "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+              "name": "A",
+              "rank": 0
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLThlZjIyZTkzLTU2YmUtNTZmYy1hMjdlLTM1OTJmYzYwYmQxOCIsImsiOnsicmFuayI6MH0sIm8iOiIifQ",
+            "hasNext": true
+          }
+        }
+      }
+    }
+  },
+  "visible_page_two_even_if_no_next": {
+    "query": "{_cursor{Rows(order:{rank:ASC},first:1,after:\"eyJkIjoiYmFlLThlZjIyZTkzLTU2YmUtNTZmYy1hMjdlLTM1OTJmYzYwYmQxOCIsImsiOnsicmFuayI6MH0sIm8iOiIifQ\"){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Rows": [
+            {
+              "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+              "name": "D",
+              "rank": 3
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLWY5OWRkYTFlLWEzZWYtNTBhZC04YTlmLTBhZWEyOGUyZTQ3OCIsImsiOnsicmFuayI6M30sIm8iOiIifQ",
+            "hasNext": false
+          }
+        }
+      }
+    }
+  },
+  "visible_page_size_two": {
+    "query": "{_cursor{Rows(order:{rank:ASC},first:2){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Rows": [
+            {
+              "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+              "name": "A",
+              "rank": 0
+            },
+            {
+              "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+              "name": "D",
+              "rank": 3
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLWY5OWRkYTFlLWEzZWYtNTBhZC04YTlmLTBhZWEyOGUyZTQ3OCIsImsiOnsicmFuayI6M30sIm8iOiIifQ",
+            "hasNext": false
+          }
+        }
+      }
+    }
+  },
+  "visible_wide_page": {
+    "query": "{_cursor{Rows(order:{rank:ASC},first:4){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Rows": [
+            {
+              "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+              "name": "A",
+              "rank": 0
+            },
+            {
+              "_docID": "bae-f99dda1e-a3ef-50ad-8a9f-0aea28e2e478",
+              "name": "D",
+              "rank": 3
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLWY5OWRkYTFlLWEzZWYtNTBhZC04YTlmLTBhZWEyOGUyZTQ3OCIsImsiOnsicmFuayI6M30sIm8iOiIifQ",
+            "hasNext": false
+          }
+        }
+      }
+    }
+  },
+  "visible_page_one_repeat": {
+    "query": "{_cursor{Rows(order:{rank:ASC},first:1){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Rows": [
+            {
+              "_docID": "bae-8ef22e93-56be-56fc-a27e-3592fc60bd18",
+              "name": "A",
+              "rank": 0
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLThlZjIyZTkzLTU2YmUtNTZmYy1hMjdlLTM1OTJmYzYwYmQxOCIsImsiOnsicmFuayI6MH0sIm8iOiIifQ",
+            "hasNext": true
+          }
+        }
+      }
+    }
+  },
+  "ties_unlimited": {
+    "query": "{Ties(order:{rank:ASC}){_docID name rank}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Ties": [
+          {
+            "_docID": "bae-a88fd69e-bdcd-50b6-81fa-2eca8d180965",
+            "name": "A",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-f5e947e0-1a24-55b6-a072-d0ac227648c6",
+            "name": "B",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-711eb017-cc8f-546f-a9cc-37ee47a22281",
+            "name": "C",
+            "rank": 0
+          },
+          {
+            "_docID": "bae-0ef78e9e-6367-5d38-987e-3d148fe50a7e",
+            "name": "D",
+            "rank": 1
+          }
+        ]
+      }
+    }
+  },
+  "ties_1": {
+    "query": "{_cursor{Ties(order:{rank:ASC},first:1){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Ties": [
+            {
+              "_docID": "bae-a88fd69e-bdcd-50b6-81fa-2eca8d180965",
+              "name": "A",
+              "rank": 0
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLWE4OGZkNjllLWJkY2QtNTBiNi04MWZhLTJlY2E4ZDE4MDk2NSIsImsiOnsicmFuayI6MH0sIm8iOiIifQ",
+            "hasNext": true
+          }
+        }
+      }
+    }
+  },
+  "ties_2": {
+    "query": "{_cursor{Ties(order:{rank:ASC},first:1,after:\"eyJkIjoiYmFlLWE4OGZkNjllLWJkY2QtNTBiNi04MWZhLTJlY2E4ZDE4MDk2NSIsImsiOnsicmFuayI6MH0sIm8iOiIifQ\"){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Ties": [
+            {
+              "_docID": "bae-f5e947e0-1a24-55b6-a072-d0ac227648c6",
+              "name": "B",
+              "rank": 0
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLWY1ZTk0N2UwLTFhMjQtNTViNi1hMDcyLWQwYWMyMjc2NDhjNiIsImsiOnsicmFuayI6MH0sIm8iOiIifQ",
+            "hasNext": true
+          }
+        }
+      }
+    }
+  },
+  "ties_3": {
+    "query": "{_cursor{Ties(order:{rank:ASC},first:1,after:\"eyJkIjoiYmFlLWY1ZTk0N2UwLTFhMjQtNTViNi1hMDcyLWQwYWMyMjc2NDhjNiIsImsiOnsicmFuayI6MH0sIm8iOiIifQ\"){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Ties": [
+            {
+              "_docID": "bae-711eb017-cc8f-546f-a9cc-37ee47a22281",
+              "name": "C",
+              "rank": 0
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLTcxMWViMDE3LWNjOGYtNTQ2Zi1hOWNjLTM3ZWU0N2EyMjI4MSIsImsiOnsicmFuayI6MH0sIm8iOiIifQ",
+            "hasNext": true
+          }
+        }
+      }
+    }
+  },
+  "ties_4": {
+    "query": "{_cursor{Ties(order:{rank:ASC},first:1,after:\"eyJkIjoiYmFlLTcxMWViMDE3LWNjOGYtNTQ2Zi1hOWNjLTM3ZWU0N2EyMjI4MSIsImsiOnsicmFuayI6MH0sIm8iOiIifQ\"){_docID name rank} _pageInfo{hasNext endCursor}}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "_cursor": {
+          "Ties": [
+            {
+              "_docID": "bae-0ef78e9e-6367-5d38-987e-3d148fe50a7e",
+              "name": "D",
+              "rank": 1
+            }
+          ],
+          "_pageInfo": {
+            "endCursor": "eyJkIjoiYmFlLTBlZjc4ZTllLTYzNjctNWQzOC05ODdlLTNkMTQ4ZmU1MGE3ZSIsImsiOnsicmFuayI6MX0sIm8iOiIifQ",
+            "hasNext": false
+          }
+        }
+      }
+    }
+  },
+  "setup_float_x": {
+    "query": "mutation{add_Numbers(input:{name:\"x\",value:0.5}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          }
+        ]
+      }
+    }
+  },
+  "setup_float_y": {
+    "query": "mutation{add_Numbers(input:{name:\"y\",value:0.5000000000000001}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Numbers": [
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          }
+        ]
+      }
+    }
+  },
+  "setup_float_z": {
+    "query": "mutation{add_Numbers(input:{name:\"z\",value:0.5000000000000002}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "add_Numbers": [
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "float_before_x": {
+    "query": "{Numbers(filter:{value:{_eq:0.5}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          },
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          }
+        ]
+      }
+    }
+  },
+  "float_before_y": {
+    "query": "{Numbers(filter:{value:{_eq:0.5000000000000001}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          },
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          },
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "float_explain_before": {
+    "query": "query @explain(type:execute){Numbers(filter:{value:{_eq:0.5000000000000001}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "explain": {
+          "executionSuccess": true,
+          "operationNode": [
+            {
+              "selectTopNode": {
+                "selectNode": {
+                  "filterMatches": 3,
+                  "iterations": 4,
+                  "scanNode": {
+                    "docFetches": 3,
+                    "fieldFetches": 6,
+                    "indexFetches": 0,
+                    "iterations": 4
+                  }
+                }
+              }
+            }
+          ],
+          "planExecutions": 2,
+          "sizeOfResult": 1
+        }
+      }
+    }
+  },
+  "float_before_z": {
+    "query": "{Numbers(filter:{value:{_eq:0.5000000000000002}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          },
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "float_all_before": {
+    "query": "{Numbers{_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          },
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          },
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "float_after_x": {
+    "query": "{Numbers(filter:{value:{_eq:0.5}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          }
+        ]
+      }
+    }
+  },
+  "float_after_y": {
+    "query": "{Numbers(filter:{value:{_eq:0.5000000000000001}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          }
+        ]
+      }
+    }
+  },
+  "float_explain_after": {
+    "query": "query @explain(type:execute){Numbers(filter:{value:{_eq:0.5000000000000001}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "explain": {
+          "executionSuccess": true,
+          "operationNode": [
+            {
+              "selectTopNode": {
+                "selectNode": {
+                  "filterMatches": 1,
+                  "iterations": 2,
+                  "scanNode": {
+                    "docFetches": 1,
+                    "fieldFetches": 2,
+                    "indexFetches": 1,
+                    "iterations": 2
+                  }
+                }
+              }
+            }
+          ],
+          "planExecutions": 2,
+          "sizeOfResult": 1
+        }
+      }
+    }
+  },
+  "float_after_z": {
+    "query": "{Numbers(filter:{value:{_eq:0.5000000000000002}}){_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "float_all_after": {
+    "query": "{Numbers{_docID name value}}",
+    "status": 200,
+    "body": {
+      "data": {
+        "Numbers": [
+          {
+            "_docID": "bae-3c2c7356-6593-5a91-898f-df71b328e081",
+            "name": "x",
+            "value": 0.5
+          },
+          {
+            "_docID": "bae-4b79214b-b636-5876-8563-b4c9e5bdcb5f",
+            "name": "y",
+            "value": 0.5000000000000001
+          },
+          {
+            "_docID": "bae-92c54243-b323-5f0a-8312-1c4593bd8a9c",
+            "name": "z",
+            "value": 0.5000000000000002
+          }
+        ]
+      }
+    }
+  },
+  "node_exit": 0
+}

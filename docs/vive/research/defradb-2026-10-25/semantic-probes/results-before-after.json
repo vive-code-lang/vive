@@ -1,0 +1,581 @@
+{
+  "node_command": [
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+    "start",
+    "--rootdir",
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/before-after-node",
+    "--url",
+    "127.0.0.1:19113",
+    "--store",
+    "memory",
+    "--no-p2p",
+    "--no-keyring",
+    "--workers",
+    "1",
+    "--log-level",
+    "error",
+    "--no-log-color"
+  ],
+  "node_exit": 0,
+  "records": [
+    {
+      "command": [
+        "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+        "--url",
+        "127.0.0.1:19113",
+        "client",
+        "collection",
+        "add",
+        "type Arr { name: String scores: [Int] } type Num { value: Int tag: String } type Txt { value: String }"
+      ],
+      "exit_code": 0,
+      "stdout": "[\n  {\n    \"CollectionID\": \"bafyreibl3b3amo2yx7j2e4n6efkhgoe44dogzog7st2o7marst55xajehi\",\n    \"Fields\": [\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreihqzhiz3iwro4jozp6kphq4sosg6ccoqcbiaf7rg5dmvea7aux55a\",\n        \"IsPrimary\": false,\n        \"Kind\": 1,\n        \"Name\": \"_docID\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 0\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreiaezc5g33yzhyzcgbyiv476lovyztyoliotzksdfogoep5ktgpedq\",\n        \"IsPrimary\": false,\n        \"Kind\": 11,\n        \"Name\": \"name\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreiesqlzvoajmsinhqb4pwqqtdhkscjkje4crhg7w2c6dtqkte3bggy\",\n        \"IsPrimary\": false,\n        \"Kind\": 19,\n        \"Name\": \"scores\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      }\n    ],\n    \"IsActive\": true,\n    \"IsBranchable\": false,\n    \"IsEmbeddedOnly\": false,\n    \"IsMaterialized\": true,\n    \"IsPlaceholder\": false,\n    \"Name\": \"Arr\",\n    \"VectorEmbeddings\": [],\n    \"VersionID\": \"bafyreibl3b3amo2yx7j2e4n6efkhgoe44dogzog7st2o7marst55xajehi\"\n  },\n  {\n    \"CollectionID\": \"bafyreifb6vzvgc6izlrxlsf2jhtxfyxtp7dblz7cttfbypiwapdhplv43i\",\n    \"Fields\": [\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreihqzhiz3iwro4jozp6kphq4sosg6ccoqcbiaf7rg5dmvea7aux55a\",\n        \"IsPrimary\": false,\n        \"Kind\": 1,\n        \"Name\": \"_docID\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 0\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreihufkcehqm3elwg2yjdsewbcrotrpu4q6m624scmssogb6yubojcq\",\n        \"IsPrimary\": false,\n        \"Kind\": 11,\n        \"Name\": \"tag\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreigitlgfee52iokpf4nwl3ukirxs6vxs5q3x4bupfeqibi7l66x5wy\",\n        \"IsPrimary\": false,\n        \"Kind\": 4,\n        \"Name\": \"value\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      }\n    ],\n    \"IsActive\": true,\n    \"IsBranchable\": false,\n    \"IsEmbeddedOnly\": false,\n    \"IsMaterialized\": true,\n    \"IsPlaceholder\": false,\n    \"Name\": \"Num\",\n    \"VectorEmbeddings\": [],\n    \"VersionID\": \"bafyreifb6vzvgc6izlrxlsf2jhtxfyxtp7dblz7cttfbypiwapdhplv43i\"\n  },\n  {\n    \"CollectionID\": \"bafyreie44ws374hbwaeykj5dsw5djztib45sf3hevsyvvomwttlr74qzh4\",\n    \"Fields\": [\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreihqzhiz3iwro4jozp6kphq4sosg6ccoqcbiaf7rg5dmvea7aux55a\",\n        \"IsPrimary\": false,\n        \"Kind\": 1,\n        \"Name\": \"_docID\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 0\n      },\n      {\n        \"DefaultValue\": null,\n        \"FieldID\": \"bafyreidvhff5arqxlzygbiqaxqdrp5nfhk77wkrtwl37axq6ia3fvoixfq\",\n        \"IsPrimary\": false,\n        \"Kind\": 11,\n        \"Name\": \"value\",\n        \"RelationName\": null,\n        \"Size\": 0,\n        \"Typ\": 1\n      }\n    ],\n    \"IsActive\": true,\n    \"IsBranchable\": false,\n    \"IsEmbeddedOnly\": false,\n    \"IsMaterialized\": true,\n    \"IsPlaceholder\": false,\n    \"Name\": \"Txt\",\n    \"VectorEmbeddings\": [],\n    \"VersionID\": \"bafyreie44ws374hbwaeykj5dsw5djztib45sf3hevsyvvomwttlr74qzh4\"\n  }\n]\n",
+      "stderr": ""
+    },
+    {
+      "label": "setup_Arr_empty",
+      "query": "mutation { add_Arr(input: {name: \"empty\", scores: []}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "empty",
+              "scores": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "setup_Arr_high",
+      "query": "mutation { add_Arr(input: {name: \"high\", scores: [101]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "setup_Arr_low",
+      "query": "mutation { add_Arr(input: {name: \"low\", scores: [1]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "low",
+              "scores": [
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "setup_Num_9007199254740992",
+      "query": "mutation { add_Num(input: {value: 9007199254740992, tag: \"9007199254740992\"}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Num": [
+            {
+              "tag": "9007199254740992",
+              "value": 9007199254740992
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "setup_Num_9007199254740993",
+      "query": "mutation { add_Num(input: {value: 9007199254740993, tag: \"9007199254740993\"}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Num": [
+            {
+              "tag": "9007199254740993",
+              "value": 9007199254740993
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "setup_Txt",
+      "query": "mutation { add_Txt(input: {value: \"2024-01-01T00:00:00Z\"}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Arr_before",
+      "query": "{ Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Arr": [
+            {
+              "name": "empty",
+              "scores": []
+            },
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Arr_before_explain",
+      "query": "query @explain(type: execute) { Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 2,
+                    "iterations": 3,
+                    "scanNode": {
+                      "docFetches": 3,
+                      "fieldFetches": 6,
+                      "indexFetches": 0,
+                      "iterations": 3
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "command": [
+        "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+        "--url",
+        "127.0.0.1:19113",
+        "client",
+        "index",
+        "new",
+        "--collection",
+        "Arr",
+        "--fields",
+        "scores"
+      ],
+      "exit_code": 0,
+      "stdout": "{\n  \"name\": \"Arr_scores_ASC\",\n  \"collection\": \"Arr\",\n  \"fields\": [\n    {\n      \"name\": \"scores\",\n      \"direction\": \"ASC\"\n    }\n  ],\n  \"unique\": false,\n  \"kind\": {\n    \"Kind\": 0,\n    \"KindDescription\": {\n      \"Unique\": false\n    }\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Arr_after",
+      "query": "{ Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Arr": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Arr_after_explain",
+      "query": "query @explain(type: execute) { Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 1,
+                    "iterations": 2,
+                    "scanNode": {
+                      "docFetches": 1,
+                      "fieldFetches": 2,
+                      "indexFetches": 1,
+                      "iterations": 2
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "Arr_unfiltered_after",
+      "query": "{ Arr { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Arr": [
+            {
+              "name": "empty",
+              "scores": []
+            },
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            },
+            {
+              "name": "low",
+              "scores": [
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Arr_after_repeat",
+      "query": "{ Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Arr": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Num_before",
+      "query": "{ Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": []
+        }
+      }
+    },
+    {
+      "label": "Num_before_explain",
+      "query": "query @explain(type: execute) { Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 0,
+                    "iterations": 1,
+                    "scanNode": {
+                      "docFetches": 2,
+                      "fieldFetches": 4,
+                      "indexFetches": 0,
+                      "iterations": 1
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "command": [
+        "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+        "--url",
+        "127.0.0.1:19113",
+        "client",
+        "index",
+        "new",
+        "--collection",
+        "Num",
+        "--fields",
+        "value"
+      ],
+      "exit_code": 0,
+      "stdout": "{\n  \"name\": \"Num_value_ASC\",\n  \"collection\": \"Num\",\n  \"fields\": [\n    {\n      \"name\": \"value\",\n      \"direction\": \"ASC\"\n    }\n  ],\n  \"unique\": false,\n  \"kind\": {\n    \"Kind\": 0,\n    \"KindDescription\": {\n      \"Unique\": false\n    }\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Num_after",
+      "query": "{ Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": []
+        }
+      }
+    },
+    {
+      "label": "Num_after_explain",
+      "query": "query @explain(type: execute) { Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 0,
+                    "iterations": 1,
+                    "scanNode": {
+                      "docFetches": 1,
+                      "fieldFetches": 2,
+                      "indexFetches": 1,
+                      "iterations": 1
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "Num_unfiltered_after",
+      "query": "{ Num { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": [
+            {
+              "value": 9007199254740992
+            },
+            {
+              "value": 9007199254740993
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Num_after_repeat",
+      "query": "{ Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": []
+        }
+      }
+    },
+    {
+      "label": "Txt_before",
+      "query": "{ Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Txt_before_explain",
+      "query": "query @explain(type: execute) { Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 1,
+                    "iterations": 2,
+                    "scanNode": {
+                      "docFetches": 1,
+                      "fieldFetches": 1,
+                      "indexFetches": 0,
+                      "iterations": 2
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "command": [
+        "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+        "--url",
+        "127.0.0.1:19113",
+        "client",
+        "index",
+        "new",
+        "--collection",
+        "Txt",
+        "--fields",
+        "value"
+      ],
+      "exit_code": 0,
+      "stdout": "{\n  \"name\": \"Txt_value_ASC\",\n  \"collection\": \"Txt\",\n  \"fields\": [\n    {\n      \"name\": \"value\",\n      \"direction\": \"ASC\"\n    }\n  ],\n  \"unique\": false,\n  \"kind\": {\n    \"Kind\": 0,\n    \"KindDescription\": {\n      \"Unique\": false\n    }\n  }\n}\n",
+      "stderr": ""
+    },
+    {
+      "label": "Txt_after",
+      "query": "{ Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": []
+        }
+      }
+    },
+    {
+      "label": "Txt_after_explain",
+      "query": "query @explain(type: execute) { Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 0,
+                    "iterations": 1,
+                    "scanNode": {
+                      "docFetches": 0,
+                      "fieldFetches": 0,
+                      "indexFetches": 0,
+                      "iterations": 1
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "Txt_unfiltered_after",
+      "query": "{ Txt { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Txt_exact_after",
+      "query": "{ Txt(filter: {value: {_eq:\"2024-01-01T00:00:00Z\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "label": "Txt_exact_after_explain",
+      "query": "query @explain(type: execute) { Txt(filter: {value: {_eq:\"2024-01-01T00:00:00Z\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "explain": {
+            "executionSuccess": true,
+            "operationNode": [
+              {
+                "selectTopNode": {
+                  "selectNode": {
+                    "filterMatches": 1,
+                    "iterations": 2,
+                    "scanNode": {
+                      "docFetches": 1,
+                      "fieldFetches": 1,
+                      "indexFetches": 1,
+                      "iterations": 2
+                    }
+                  }
+                }
+              }
+            ],
+            "planExecutions": 2,
+            "sizeOfResult": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "Txt_after_repeat",
+      "query": "{ Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": []
+        }
+      }
+    }
+  ]
+}

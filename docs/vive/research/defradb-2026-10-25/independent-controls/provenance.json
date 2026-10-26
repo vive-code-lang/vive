@@ -1,0 +1,14 @@
+{
+  "source": "Independent Vive Core review",
+  "source_workdir": "/root/code/jeffniu-codex-workdir/work/2026-10-25/01a16eb3-ab62-74a2-a03f-3ed9abd3dc2b-defradb-core-review",
+  "inspected_commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "binary": "Previously retrieved exact-head super-dev CI binary selected by DEFRA_PROBE_BINARY; recorded version confirms source commit.",
+  "configuration": "One worker, memory store, no P2P/keyring, local document ACP, dynamic loopback port, fresh temporary directory.",
+  "new_defect_family": "Float64 predicate equality is nontransitive and disagrees with exact index candidate lookup.",
+  "refined_family": "Ordinary limit/offset before authorization underfills; tested cursor path produces the visible rows correctly.",
+  "raw_observations": "cursor-results.json",
+  "driver": "cursor_probe.py",
+  "node_exit": 0,
+  "formal_model": "PlannerLaw.lean is an independent finite-list study model. It does not certify physical scans or database integration. The originating review reports checking it under Lean 4.19; this study did not rerun that checker.",
+  "secrets": "Owner identity generated in memory; no private key or authorization header in copied result JSON."
+}

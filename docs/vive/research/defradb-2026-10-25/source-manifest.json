@@ -1,0 +1,85 @@
+{
+  "study_started_utc": "2026-10-25T22:51:19Z",
+  "requested_duration_minutes": 30,
+  "repositories": [
+    {
+      "name": "sourcenetwork/defradb",
+      "branch": "develop",
+      "commit": "a19570c8200a4e4d98fb572183157e828379cb98",
+      "local": "/root/code/vive-code-lang/.research-cache/defradb-go-20261025"
+    },
+    {
+      "name": "sourcenetwork/defradb.rs",
+      "branch": "main",
+      "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+      "local": "/root/code/vive-code-lang/.research-cache/defradb-rust-20261025"
+    },
+    {
+      "name": "vive-code-lang/vive",
+      "commit": "24c01c056e8c6a5c406d775234351200fd46a930",
+      "local": "/root/code/vive-code-lang",
+      "note": "Local checkout inspected; no claim that it is a freshly fetched remote tip."
+    },
+    {
+      "name": "sourcenetwork/regolith",
+      "commit": "3c3607082c96c84c33a4afef0c7ceb981edfaf54",
+      "local": "/root/code/vive-code-lang/.research-cache/regolith-20261025",
+      "note": "Exact dependency revision patched into the inspected Rust DefraDB source."
+    }
+  ],
+  "rust_compatibility_inputs": {
+    "go_runtime_commit": "53f0e76a32d1761e3396a88ce607ebc3e37baa5a",
+    "go_ffi_test_corpus_commit": "c4b4e2c623b8c25e22f7972370bf2ffdcdfd30d1",
+    "source": "crates/defra-version/src/lib.rs"
+  },
+  "historical_vive_measurements": {
+    "rust_commit": "53981f6b4b1b73bdcb5acfa793e49c1aeca01b14",
+    "go_commit": "a19570c8200a4e4d98fb572183157e828379cb98",
+    "note": "Historical artifacts have differing capability bundles. They are not fresh measurements or a parity-normalized language comparison."
+  },
+  "local_semantic_probes": {
+    "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "ci_run": 40167502467,
+    "artifact_id": 12588654493,
+    "profile": "super-dev",
+    "compiler_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13), verified in exact build job 121091475543.",
+    "configuration": "Memory store, one worker, loopback HTTP, no P2P, no keyring; local ACP for the authorization case.",
+    "confirmed_cases": 5,
+    "evidence": "semantic-probes.md and semantic-probes/",
+    "binary_rust_field": "Package MSRV 1.98, not actual compiler version."
+  },
+  "go_helper_probes": {
+    "commit": "a19570c8200a4e4d98fb572183157e828379cb98",
+    "compiler": "go1.27.0 linux/amd64",
+    "scope": "Original internal/connor package with temporary test overlay, not a Go database/HTTP/GraphQL execution.",
+    "cases_passed": 6,
+    "evidence": "go-helper-probes.md and go-helper-probes/"
+  },
+  "method": "Pinned source and tests, focused independent traces, live upstream CI evidence, exact-head prebuilt-node semantic probes, current-Go helper execution, synthesis and adversarial review. No new full database builds or performance measurements.",
+  "additional_dependency_sources": [
+    {
+      "name": "sourcenetwork/lens",
+      "commit": "434867b1b2f16495a02320729a77b5c99eac0642",
+      "version": "host-go/v0.11.0",
+      "scope": "Go Wasmtime/Wazero bridge, stream protocol and Rust SDK; read via GitHub."
+    },
+    {
+      "name": "bm25",
+      "version": "2.3.2",
+      "scope": "Cached dependency tokenizer source; deeper segmentation, stemming and transliteration dependencies not audited."
+    }
+  ],
+  "research_coverage": {
+    "specialist_investigations": 12,
+    "independent_adversarial_review": true,
+    "implementation_changes": false
+  },
+  "independent_followup": {
+    "source": "Vive Core review",
+    "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "evidence": "independent-controls.md and independent-controls/",
+    "additional_defect_families": 1,
+    "positive_controls": "Visible-row cursor pages and tied-key identity/multiplicity on one quiescent dataset.",
+    "formal_scope": "Finite-list model supplied by independent review, not physical scan or compiler certification; checker not rerun by this study."
+  }
+}

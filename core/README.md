@@ -2,11 +2,13 @@
 
 Vive is an experimental systems language with a Lean-checked core. Every procedure declares the resources it accepts and what comes back on success and failure. The checker infers the state at individual instructions. A caller can keep part of its state private, pass ownership to a worker, and get the worker's declared result back at join.
 
-Lean proves that every finite execution of an accepted core program preserves its library invariants. This covers arbitrary recursion and scheduler choices. The raw machine can really lose an owner, read an uninitialized publication or apply a transaction twice when run unchecked. For an admitted memory executable, the proof counts actual allocations across tasks and call frames and accounts for every one at return or at a synchronous unwind. [Whole-program theorem](Vive/Language.lean) · [Executable guarantee](Vive/Executable.lean) · [Design and scope](DESIGN.md)
+Lean proves that every finite execution of an accepted core program preserves its library invariants. This covers arbitrary recursion and scheduler choices. The raw machine can really lose an owner, read an uninitialized publication or apply a transaction twice when run unchecked. For an admitted executable, the proof tracks actual heap allocations across tasks and call frames. Each has exactly one holder or receipt, and a synchronous heap unwind accounts for every allocation even while other resources are pending. [Whole-program theorem](Vive/Language.lean) · [Executable guarantee](Vive/LowLevel.lean) · [Design and scope](DESIGN.md)
 
 The common control language runs recursive graph traversals, stateful indirect calls and the resource-managing host of a parallel batch indexer. A verified compiler from counter machines establishes computational universality under the usual unbounded-storage model. A separate native experiment compares the indexer's generated file, thread, cleanup and scanning code with handwritten C, C++ and Rust on the same output. [Expressiveness proof](Vive/SystemCounters.lean) · [Systems programs](design/expressiveness.md) · [Native measurements](bench/host/RESULTS.md)
 
-Vive ships [checked word collections](std/README.md): a vector/stack, deque/FIFO, hash map and hash set. Their algorithms are written in Vive. [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
+Surface targets one Core language. It can emit `.vive` source or supply named procedures to `LowLevel.compileSource`. Channels, publication and transaction settlement are separately imported libraries. Each defines its operations and capability transitions. They share one call convention, one fork instruction, one checker and one native backend. [Source format and library operations](examples/README.md) · [Lean entry points](Vive/LowLevel.lean)
+
+Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked procedures. Their algorithms are written in Vive. [Word collections](std/README.md) [Runnable vector example](examples/collections.vive) · [C++ and Rust timings](bench/collections/RESULTS.md)
 
 ## Try it
 
@@ -25,14 +27,14 @@ lake exe vive check examples/double-release.vive
 The service combines the FIFO, a published cell, an owned buffer and a transaction. A lost acknowledgment reconciles to one finish receipt. Cancellation before the submission produces an abort receipt. The relay sends the word 713 to a worker over a bounded FIFO. The worker writes that word into its owned buffer and the parent reloads it after join. The graph walk returns digest 284 after visiting four nodes. The last command demonstrates the diagnostic for releasing a buffer a second time. The source syntax and the runnable library packages are described in the [examples guide](examples/README.md).
 
 ```sh
-lake exe nativeC examples/chain.vive > /tmp/vive-chain.c
-clang -std=c11 -O2 -pthread -Ibench/native /tmp/vive-chain.c bench/native/runtime.c -o /tmp/vive-chain
-/tmp/vive-chain
+lake exe nativeC examples/service.vive > /tmp/vive-service.c
+clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
+/tmp/vive-service --lost-ack
 python3 bench/native/check.py
 python3 bench/collections/check.py
 ```
 
-The ordinary C backend lowers checked System programs. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. On an ordinary compiled table walk, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)
+The ordinary C backend lowers the checked Core program, including its resource-library operations. The example enables observations to print receipts. A default build retains only the pending FIFO word and returns its success or failure in the process exit status. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. In the recorded table-walk benchmark, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)
 
 The earlier Vive compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview).
 

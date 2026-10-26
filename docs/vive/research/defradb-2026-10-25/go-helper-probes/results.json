@@ -1,0 +1,40 @@
+{
+  "source_commit": "a19570c8200a4e4d98fb572183157e828379cb98",
+  "test": "TestDefraLensGoHelperProbe",
+  "compiler": "go1.27.0 linux/amd64",
+  "result": "PASS",
+  "cases": [
+    {
+      "case": "int64_gt_above_2pow53",
+      "got": true,
+      "want": true
+    },
+    {
+      "case": "different_strings_same_rfc3339_instant",
+      "got": false,
+      "want": false
+    },
+    {
+      "case": "mixed_numeric_equality_above_2pow53",
+      "got": false,
+      "want": false
+    },
+    {
+      "case": "all_gt100_empty_array",
+      "got": true,
+      "want": true
+    },
+    {
+      "case": "all_gt100_matching_array",
+      "got": true,
+      "want": true
+    },
+    {
+      "case": "all_gt100_nonmatching_array",
+      "got": false,
+      "want": false
+    }
+  ],
+  "full_log": "/root/code/jeffniu-codex-workdir/work/2026-10-25/defralens-vive-defradb-design/go-helper-probes/go-test.log",
+  "scope": "Original internal/connor package with temporary Go test overlay; no database node."
+}

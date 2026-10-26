@@ -1,4 +1,6 @@
-language standard
+import channel
+import publication
+import transaction
 # The sender publishes a cell before sending the command. The receiver owns the transaction.
 proc main in packet received buffer @tx @rx @pub:root @txn:fresh ok packet:word received:word @pub:observed @txn:settled err packet:word received:word @pub:observed @txn:settled
   set packet 713
@@ -13,17 +15,17 @@ end
 proc sender in packet:word @tx @pub:root ok packet:word @pub:observed err packet:word @pub:observed
   fork writer reader with packet @tx @pub:split @txn:left -> send close_failed
 send:
-  send-word packet -> close_sent close_failed
+  channel.send packet -> close_sent close_failed
 close_sent:
-  close-tx
+  channel.close-tx
   return ok
 close_failed:
-  close-tx
+  channel.close-tx
   return err
 end
 
 proc receiver in received:word buffer @rx @txn:fresh ok received:word @txn:settled err received:word @txn:settled
-  recv-word received -> allocate close_failed
+  channel.recv received -> allocate close_failed
 allocate:
   alloc buffer 1 -> store_command close_failed
 store_command:
@@ -33,25 +35,25 @@ release_used:
 release_failed:
   release buffer -> close_failed close_failed
 close_received:
-  close-rx
-  poll-cancel -> attempt abandon_attempt
+  channel.close-rx
+  transaction.poll-cancel -> attempt abandon_attempt
 recover:
-  reconcile -> finish_applied abandon_attempt
+  transaction.reconcile -> finish_applied abandon_attempt
 close_failed:
-  close-rx -> abandon_attempt abandon_attempt
+  channel.close-rx -> abandon_attempt abandon_attempt
 finish_applied:
-  finish-applied
+  transaction.finish-applied
   return ok
 abandon_attempt:
-  abandon
-  finish-unapplied
+  transaction.abandon
+  transaction.finish-unapplied
   return err
 attempt:
-  submit -> finish_applied recover
+  transaction.submit -> finish_applied recover
 end
 
 proc writer in packet:word @tx @pub:writer ok packet:word @tx @pub:writer err packet:word @tx @pub:writer
-  publish 29 -> published failed
+  publication.publish 29 -> published failed
 published:
   return ok
 failed:
@@ -60,8 +62,8 @@ end
 
 proc reader in @pub:reader ok @pub:observed err @pub:observed
 poll:
-  acquire-publication -> read poll
+  publication.acquire -> read poll
 read:
-  read-published
+  publication.read
   return ok
 end

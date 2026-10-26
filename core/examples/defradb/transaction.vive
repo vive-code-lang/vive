@@ -1,0 +1,48 @@
+import transaction
+
+# The empty sibling can run while the owner awaits settlement.
+proc main in @txn:fresh ok @txn:settled err @txn:settled
+  fork attempt idle with @txn:left -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc idle in - ok - err -
+  return ok
+end
+
+proc attempt in @txn:fresh ok @txn:settled err @txn:settled
+  transaction.poll-cancel -> submit abandon
+submit:
+  transaction.submit -> finish pending
+finish:
+  transaction.finish-applied
+  return ok
+pending:
+  transaction.poll-cancel -> recover cancelled
+recover:
+  call resolve with @txn:left -> done failed
+cancelled:
+  call resolve with @txn:left -> failed failed
+abandon:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+done:
+  return ok
+failed:
+  return err
+end
+
+proc resolve in @txn:uncertain ok @txn:settled err @txn:settled
+  transaction.reconcile -> applied unapplied
+applied:
+  transaction.finish-applied
+  return ok
+unapplied:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+end

@@ -1,0 +1,1704 @@
+{
+  "source_repository": "sourcenetwork/defradb.rs",
+  "source_commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "run_id": 40167502469,
+  "run_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502469",
+  "run_started_at": "2026-10-25T05:59:44Z",
+  "run_completed_at": "2026-10-25T06:28:43Z",
+  "retrieved_at": "2026-10-25T22:55:21.605549+00:00",
+  "retrieval": "GitHub connector artifact download; ZIP members read without building the source",
+  "artifacts": {
+    "size": {
+      "artifact_id": 12589995382,
+      "github_artifact_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502469/artifacts/12589995382",
+      "members": {
+        "bench-size.jsonl": [
+          {
+            "family": "artifact_size",
+            "data": {
+              "title": "Artifact size",
+              "note": "What each shipped artifact weighs. The browser bundle is also reported compressed, because that is what a browser downloads.",
+              "trust": "clean",
+              "deterministic": true,
+              "groups": [
+                {
+                  "name": "Shipped artifacts",
+                  "unit": "B",
+                  "lower_is_better": true,
+                  "rows": [
+                    {
+                      "name": "defra, raw",
+                      "value": 60409504
+                    },
+                    {
+                      "name": "defra-wasm, raw",
+                      "value": 11828667
+                    },
+                    {
+                      "name": "defra-wasm, gzip",
+                      "value": 4680196
+                    },
+                    {
+                      "name": "defra-wasm, brotli",
+                      "value": 3351431
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "loadguard.json": {
+          "passed": false,
+          "cores": 4,
+          "loadavg": [
+            2.35546875,
+            1.98974609375,
+            1.1376953125
+          ],
+          "ceiling": 2.0,
+          "note": "one-minute load 2.36 on 4 core(s) exceeds the 2.00 ceiling, so timing families are marked contaminated. Binary size, allocation counts and other deterministic families stay comparable."
+        }
+      }
+    },
+    "planner": {
+      "artifact_id": 12589045673,
+      "github_artifact_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502469/artifacts/12589045673",
+      "members": {
+        "loadguard.json": {
+          "passed": true,
+          "cores": 4,
+          "loadavg": [
+            1.705078125,
+            0.6669921875,
+            0.24609375
+          ],
+          "ceiling": 2.0,
+          "note": "one-minute load 1.71 on 4 core(s), at or under the 2.00 ceiling: the host was quiet."
+        },
+        "bench-planner.jsonl": [],
+        "criterion-out/planner/planner/nested_join/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 5526.1344583356495,
+              "upper_bound": 5900.205141371477
+            },
+            "point_estimate": 5652.054819594492,
+            "standard_error": 121.127593329245
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 5523.9947763734635,
+              "upper_bound": 5527.188312977857
+            },
+            "point_estimate": 5526.223908327796,
+            "standard_error": 0.8598398452571127
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1.5893622297511278,
+              "upper_bound": 6.766820699319702
+            },
+            "point_estimate": 4.233973267966573,
+            "standard_error": 1.3220087536730976
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 5524.096861757094,
+              "upper_bound": 5532.276581224073
+            },
+            "point_estimate": 5527.369902019302,
+            "standard_error": 2.115127231970969
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4.395934438420274,
+              "upper_bound": 1124.0451840534581
+            },
+            "point_estimate": 672.1734062378359,
+            "standard_error": 408.0462943750385
+          }
+        },
+        "criterion-out/planner/planner/simple_scan/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1205.4489819473326,
+              "upper_bound": 1212.5584456098477
+            },
+            "point_estimate": 1209.119602735988,
+            "standard_error": 1.8202786424666708
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1206.0545608021691,
+              "upper_bound": 1216.0205631904748
+            },
+            "point_estimate": 1215.2660154202079,
+            "standard_error": 2.4972222603982055
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1.566580622856961,
+              "upper_bound": 14.69520400191044
+            },
+            "point_estimate": 3.319116319435196,
+            "standard_error": 3.0932933614393083
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1214.222895772845,
+              "upper_bound": 1216.5149067715593
+            },
+            "point_estimate": 1215.5897746049195,
+            "standard_error": 0.5858532816833794
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 7.870159718761051,
+              "upper_bound": 11.320112555000154
+            },
+            "point_estimate": 10.165316267378998,
+            "standard_error": 0.8873297396688699
+          }
+        },
+        "criterion-out/planner/planner/with_equality_filter/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 3305.6387685531367,
+              "upper_bound": 3317.5077031648398
+            },
+            "point_estimate": 3310.7328805318384,
+            "standard_error": 3.0549913297351203
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 3303.7448399089053,
+              "upper_bound": 3309.817116668278
+            },
+            "point_estimate": 3308.126033663617,
+            "standard_error": 1.75292184545144
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4.732325696206187,
+              "upper_bound": 14.425139174379938
+            },
+            "point_estimate": 7.441589426633751,
+            "standard_error": 2.700959746480447
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 3306.7251748358167,
+              "upper_bound": 3316.3036767700573
+            },
+            "point_estimate": 3312.0596831579687,
+            "standard_error": 2.446109214705785
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 7.3397288836107855,
+              "upper_bound": 26.224521526005805
+            },
+            "point_estimate": 17.11754991245696,
+            "standard_error": 5.781634932071964
+          }
+        },
+        "criterion-out/planner/planner/with_range_filter/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 3985.3102192373244,
+              "upper_bound": 4009.066065486021
+            },
+            "point_estimate": 3996.854750111727,
+            "standard_error": 6.072445562056433
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 3969.0345290619607,
+              "upper_bound": 4012.46078078613
+            },
+            "point_estimate": 4009.555708267211,
+            "standard_error": 13.57573136210773
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 5.414328768929819,
+              "upper_bound": 60.51665125884351
+            },
+            "point_estimate": 36.98181106413999,
+            "standard_error": 15.574377479935405
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4003.467195274724,
+              "upper_bound": 4015.1088534365326
+            },
+            "point_estimate": 4009.4938386450585,
+            "standard_error": 2.9287302880956547
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24.50107630883785,
+              "upper_bound": 41.63080976487423
+            },
+            "point_estimate": 33.807332112247416,
+            "standard_error": 4.477290836558876
+          }
+        }
+      }
+    },
+    "query": {
+      "artifact_id": 12589150868,
+      "github_artifact_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502469/artifacts/12589150868",
+      "members": {
+        "bench-query_e2e.jsonl": [],
+        "loadguard.json": {
+          "passed": true,
+          "cores": 4,
+          "loadavg": [
+            1.00830078125,
+            0.25,
+            0.080078125
+          ],
+          "ceiling": 2.0,
+          "note": "one-minute load 1.01 on 4 core(s), at or under the 2.00 ceiling: the host was quiet."
+        },
+        "criterion-out/query_e2e/query_e2e/filter_eq/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 522502.7804743778,
+              "upper_bound": 528366.0075539653
+            },
+            "point_estimate": 524969.5423476484,
+            "standard_error": 1528.361599789111
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 522069.4293563579,
+              "upper_bound": 524524.5267857143
+            },
+            "point_estimate": 522817.57048872183,
+            "standard_error": 592.7790204297634
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 768.5314149272853,
+              "upper_bound": 4723.45761614179
+            },
+            "point_estimate": 2431.7419443279937,
+            "standard_error": 878.9144975725081
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 522146.1300800993,
+              "upper_bound": 534069.4027605631
+            },
+            "point_estimate": 526632.0328272772,
+            "standard_error": 3488.9888077843525
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2059.852826702479,
+              "upper_bound": 10738.189915848314
+            },
+            "point_estimate": 7040.633763496451,
+            "standard_error": 2560.6572010694736
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_eq/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4702534.53775235,
+              "upper_bound": 4708764.170296678
+            },
+            "point_estimate": 4705615.074668489,
+            "standard_error": 1590.5183981607945
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4701801.991758242,
+              "upper_bound": 4707437.5674019605
+            },
+            "point_estimate": 4704594.89513889,
+            "standard_error": 1673.1979531425995
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 956.7711830134558,
+              "upper_bound": 12073.880573940773
+            },
+            "point_estimate": 4600.219876247716,
+            "standard_error": 2504.448356142202
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4704516.168769201,
+              "upper_bound": 4710427.271007647
+            },
+            "point_estimate": 4707440.658013937,
+            "standard_error": 1516.8399672466685
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4760.0473680067935,
+              "upper_bound": 9157.015696129596
+            },
+            "point_estimate": 7309.346159875376,
+            "standard_error": 1118.959704436621
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_eq/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24226681.08288926,
+              "upper_bound": 24404366.364382252
+            },
+            "point_estimate": 24309081.136233352,
+            "standard_error": 45450.39148278842
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24181551.316964284,
+              "upper_bound": 24351152.5
+            },
+            "point_estimate": 24231953.57222222,
+            "standard_error": 44558.7701633788
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 63000.09468788792,
+              "upper_bound": 257425.6125497807
+            },
+            "point_estimate": 140827.6161896349,
+            "standard_error": 56977.215001367425
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24166242.014963303,
+              "upper_bound": 24250384.741433457
+            },
+            "point_estimate": 24201624.155749127,
+            "standard_error": 21561.014215823165
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 117692.40358687786,
+              "upper_bound": 270756.31654734764
+            },
+            "point_estimate": 207918.8848479088,
+            "standard_error": 39742.54585501727
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_order_limit/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 530126.6251617755,
+              "upper_bound": 532255.5512806879
+            },
+            "point_estimate": 531032.9030843216,
+            "standard_error": 552.3657192733539
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 529919.7015250544,
+              "upper_bound": 531420.5555555555
+            },
+            "point_estimate": 531039.708553792,
+            "standard_error": 487.7965461720965
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 465.88782283994374,
+              "upper_bound": 2052.129301432786
+            },
+            "point_estimate": 1469.725933166527,
+            "standard_error": 399.80370588531366
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 529988.816765667,
+              "upper_bound": 531121.838456684
+            },
+            "point_estimate": 530503.9448703058,
+            "standard_error": 291.3878045423667
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 967.6136473904531,
+              "upper_bound": 3939.448765576457
+            },
+            "point_estimate": 2536.366966989719,
+            "standard_error": 903.1275403548377
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_order_limit/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4696126.032360683,
+              "upper_bound": 4703505.779155306
+            },
+            "point_estimate": 4699897.862224594,
+            "standard_error": 1876.0449696569817
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4697324.677083334,
+              "upper_bound": 4704288.677083334
+            },
+            "point_estimate": 4702235.95,
+            "standard_error": 2002.5629686396278
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1280.9458591341977,
+              "upper_bound": 11009.268494545586
+            },
+            "point_estimate": 4455.539378013621,
+            "standard_error": 2580.3911738123456
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4700452.570405728,
+              "upper_bound": 4703691.170221872
+            },
+            "point_estimate": 4702394.329355401,
+            "standard_error": 826.0635487686719
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 5135.68842320448,
+              "upper_bound": 11184.199740804599
+            },
+            "point_estimate": 8610.152108076638,
+            "standard_error": 1529.4790508156825
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_order_limit/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24077920.50240881,
+              "upper_bound": 24142164.075275134
+            },
+            "point_estimate": 24109402.491696134,
+            "standard_error": 16391.273315271665
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24068900.552083336,
+              "upper_bound": 24143325.96791444
+            },
+            "point_estimate": 24098345.690384615,
+            "standard_error": 19207.89632937639
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 34144.20869458969,
+              "upper_bound": 112261.37350071406
+            },
+            "point_estimate": 66687.7582817707,
+            "standard_error": 20024.37844613797
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24089921.36034383,
+              "upper_bound": 24135532.952898674
+            },
+            "point_estimate": 24111534.8,
+            "standard_error": 11522.580417532026
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 49268.58438280224,
+              "upper_bound": 96079.55638843928
+            },
+            "point_estimate": 75470.593397806,
+            "standard_error": 12072.810428309194
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_range/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 524429.6345911575,
+              "upper_bound": 526705.0238862253
+            },
+            "point_estimate": 525370.9770837501,
+            "standard_error": 593.9829060715285
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 524288.7679738563,
+              "upper_bound": 525490.6625431099
+            },
+            "point_estimate": 525022.4925925926,
+            "standard_error": 390.88075383639614
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 507.7005212429363,
+              "upper_bound": 2145.0602781568873
+            },
+            "point_estimate": 1164.7525268378702,
+            "standard_error": 386.44392754244984
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 524691.2240086771,
+              "upper_bound": 527005.1708870385
+            },
+            "point_estimate": 525584.0682926829,
+            "standard_error": 604.9403896092962
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 935.7086328891755,
+              "upper_bound": 4259.055170676405
+            },
+            "point_estimate": 2715.4818720593535,
+            "standard_error": 1036.720455152962
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_range/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4793060.752525463,
+              "upper_bound": 4806097.275448928
+            },
+            "point_estimate": 4798380.832990159,
+            "standard_error": 3421.3879270654165
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4793965.446153846,
+              "upper_bound": 4798122.371212121
+            },
+            "point_estimate": 4795580.777777778,
+            "standard_error": 1358.6224570040188
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2016.490401699909,
+              "upper_bound": 9207.792154028275
+            },
+            "point_estimate": 3768.1663588587758,
+            "standard_error": 1838.7954891186862
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4793626.157470164,
+              "upper_bound": 4798176.041324036
+            },
+            "point_estimate": 4795708.295470383,
+            "standard_error": 1157.9376267056523
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4411.933756281441,
+              "upper_bound": 24812.12148067256
+            },
+            "point_estimate": 15621.568809758428,
+            "standard_error": 6335.108142806568
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/filter_range/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24802708.927555513,
+              "upper_bound": 24960597.407775275
+            },
+            "point_estimate": 24875690.356027324,
+            "standard_error": 40520.50422895912
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24751652.56111111,
+              "upper_bound": 24875419.61904762
+            },
+            "point_estimate": 24827480.242424242,
+            "standard_error": 32203.68276848629
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 49541.25770613254,
+              "upper_bound": 204044.79410440224
+            },
+            "point_estimate": 126780.6980684292,
+            "standard_error": 40850.92771498332
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 24743552.544681598,
+              "upper_bound": 24803341.98235237
+            },
+            "point_estimate": 24768153.90662021,
+            "standard_error": 15266.066575380608
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 90506.99260075617,
+              "upper_bound": 241585.8912827248
+            },
+            "point_estimate": 186386.24224177733,
+            "standard_error": 37993.39414259638
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/offset_page/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 497794.1247044358,
+              "upper_bound": 499198.8497334769
+            },
+            "point_estimate": 498487.1874131417,
+            "standard_error": 358.7477120736625
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 497084.22819472617,
+              "upper_bound": 499214.43697318004
+            },
+            "point_estimate": 498541.9738491998,
+            "standard_error": 510.17163959089993
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 720.9348587018544,
+              "upper_bound": 2983.487781515249
+            },
+            "point_estimate": 2161.2536689527305,
+            "standard_error": 624.0532006816713
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 497855.61021729157,
+              "upper_bound": 499276.44290878635
+            },
+            "point_estimate": 498565.4142977292,
+            "standard_error": 362.0619070156263
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1207.1223011575792,
+              "upper_bound": 1922.3170035640355
+            },
+            "point_estimate": 1641.408648954007,
+            "standard_error": 182.61550655954238
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/offset_page/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1072281.7830652222,
+              "upper_bound": 1075579.3476445712
+            },
+            "point_estimate": 1073846.1318956933,
+            "standard_error": 840.227507360013
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1071515.2519623234,
+              "upper_bound": 1075220.2954545454
+            },
+            "point_estimate": 1072549.78125,
+            "standard_error": 916.6248066687543
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1179.2340176402029,
+              "upper_bound": 5642.348958161667
+            },
+            "point_estimate": 3056.3280991483825,
+            "standard_error": 1146.7016758458092
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1071490.8453131826,
+              "upper_bound": 1075546.5407069663
+            },
+            "point_estimate": 1073320.4593827776,
+            "standard_error": 1077.4596259584748
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2471.7376267361847,
+              "upper_bound": 4753.734885720241
+            },
+            "point_estimate": 3861.9012406504394,
+            "standard_error": 581.0880940071662
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/offset_page/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1103402.7339632425,
+              "upper_bound": 1107243.0321670296
+            },
+            "point_estimate": 1105175.4903217158,
+            "standard_error": 978.5442761223511
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1102874.3017482518,
+              "upper_bound": 1106226.8221153845
+            },
+            "point_estimate": 1104688.72008547,
+            "standard_error": 800.8810319533859
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1403.648933122237,
+              "upper_bound": 5515.683345508944
+            },
+            "point_estimate": 3105.8872802441174,
+            "standard_error": 1063.8828784554685
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1103589.9878400387,
+              "upper_bound": 1106736.1034242713
+            },
+            "point_estimate": 1105170.7077995175,
+            "standard_error": 799.6114057274236
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2392.0801228282476,
+              "upper_bound": 6257.297846580628
+            },
+            "point_estimate": 4474.120011217482,
+            "standard_error": 1063.289757924153
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/order_limit/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 536278.1344374595,
+              "upper_bound": 537426.9027431641
+            },
+            "point_estimate": 536839.7980693725,
+            "standard_error": 293.82196818593144
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 535691.3924836601,
+              "upper_bound": 537524.3217592592
+            },
+            "point_estimate": 536938.3196759259,
+            "standard_error": 489.50706897633154
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 583.8228956391192,
+              "upper_bound": 2341.9031735463745
+            },
+            "point_estimate": 1674.654183377172,
+            "standard_error": 447.1362186054573
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 536105.5847242209,
+              "upper_bound": 537131.256300879
+            },
+            "point_estimate": 536637.919873532,
+            "standard_error": 260.51937826537437
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 968.9471766116102,
+              "upper_bound": 1611.4044720828308
+            },
+            "point_estimate": 1344.929716469782,
+            "standard_error": 165.35319295754007
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/order_limit/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4898580.433250164,
+              "upper_bound": 4906813.304231291
+            },
+            "point_estimate": 4902392.065669278,
+            "standard_error": 2101.5283513647582
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4898217.593117408,
+              "upper_bound": 4903782.263888888
+            },
+            "point_estimate": 4900789.797619048,
+            "standard_error": 1481.337181682742
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2851.472174375329,
+              "upper_bound": 9055.226439238055
+            },
+            "point_estimate": 4992.567896780562,
+            "standard_error": 1613.795734680096
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4896791.443032956,
+              "upper_bound": 4902989.956740794
+            },
+            "point_estimate": 4899611.606387921,
+            "standard_error": 1591.344523354949
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4179.944554845698,
+              "upper_bound": 13985.348825670237
+            },
+            "point_estimate": 9631.590559975064,
+            "standard_error": 2657.004968588994
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/order_limit/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 25750627.49703257,
+              "upper_bound": 25826590.145801462
+            },
+            "point_estimate": 25787282.339746963,
+            "standard_error": 19427.340438592993
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 25737078.083333336,
+              "upper_bound": 25824628.4125
+            },
+            "point_estimate": 25765964.25,
+            "standard_error": 25616.6720648473
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 34305.97382859931,
+              "upper_bound": 129310.97826208024
+            },
+            "point_estimate": 86720.51564790308,
+            "standard_error": 22969.376740649914
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 25735605.04494099,
+              "upper_bound": 25807346.581103995
+            },
+            "point_estimate": 25770987.903832752,
+            "standard_error": 18371.374416368897
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 58403.44887317843,
+              "upper_bound": 111940.56505603522
+            },
+            "point_estimate": 89501.41928264803,
+            "standard_error": 13658.725928655087
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/scan_all/100/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 533423.2793386525,
+              "upper_bound": 539977.1566955446
+            },
+            "point_estimate": 535962.2738085244,
+            "standard_error": 1780.8615258424438
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 533218.7563973065,
+              "upper_bound": 534949.4172839506
+            },
+            "point_estimate": 533592.7649911817,
+            "standard_error": 416.3653593016224
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 418.88155922998857,
+              "upper_bound": 2868.1038344513854
+            },
+            "point_estimate": 1421.669690686226,
+            "standard_error": 652.389905358556
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 533688.9459106721,
+              "upper_bound": 544935.8536214968
+            },
+            "point_estimate": 538080.5865401988,
+            "standard_error": 3039.3595615457575
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1288.5857955673075,
+              "upper_bound": 12988.812190415509
+            },
+            "point_estimate": 8157.957292779743,
+            "standard_error": 3697.174894993707
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/scan_all/1000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4968013.790839785,
+              "upper_bound": 4982370.930943601
+            },
+            "point_estimate": 4974870.586223584,
+            "standard_error": 3667.076047312418
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4964057.5784313725,
+              "upper_bound": 4980563.197222222
+            },
+            "point_estimate": 4970689.641025641,
+            "standard_error": 4309.744593989564
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 2951.0905376077617,
+              "upper_bound": 26191.549360006586
+            },
+            "point_estimate": 10854.882555653166,
+            "standard_error": 5679.480814246279
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 4962531.17585858,
+              "upper_bound": 4970524.160824059
+            },
+            "point_estimate": 4966139.495470383,
+            "standard_error": 2031.821552842401
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 11121.267178033695,
+              "upper_bound": 20658.309780182917
+            },
+            "point_estimate": 16824.190736610733,
+            "standard_error": 2428.562430670647
+          }
+        },
+        "criterion-out/query_e2e/query_e2e/scan_all/5000/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 26016453.008948863,
+              "upper_bound": 26166025.076434076
+            },
+            "point_estimate": 26085400.35831361,
+            "standard_error": 38306.31463217379
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 25978283.600877192,
+              "upper_bound": 26125825.333333336
+            },
+            "point_estimate": 26025750.8627451,
+            "standard_error": 39849.527426312015
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 47724.819022713986,
+              "upper_bound": 216359.64896076935
+            },
+            "point_estimate": 123623.5347652439,
+            "standard_error": 45187.27970152894
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 25984390.16245617,
+              "upper_bound": 26078364.53699527
+            },
+            "point_estimate": 26022540.876655053,
+            "standard_error": 23945.11488558632
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 95592.26467497763,
+              "upper_bound": 230905.50515003793
+            },
+            "point_estimate": 175942.39403998843,
+            "standard_error": 35058.21583717455
+          }
+        },
+        "criterion-out/query_e2e/query_e2e_mutation/create/new/estimates.json": {
+          "mean": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 182034.08916062268,
+              "upper_bound": 183965.56516330375
+            },
+            "point_estimate": 182983.37744859298,
+            "standard_error": 492.3657236658465
+          },
+          "median": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 181602.2185302391,
+              "upper_bound": 184231.13554852322
+            },
+            "point_estimate": 182747.59303797467,
+            "standard_error": 660.487664884274
+          },
+          "median_abs_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1208.8146382017073,
+              "upper_bound": 3567.6865071039288
+            },
+            "point_estimate": 2833.4877183664107,
+            "standard_error": 629.4342801097956
+          },
+          "slope": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 183278.52899833687,
+              "upper_bound": 185353.79189320555
+            },
+            "point_estimate": 184335.0747497023,
+            "standard_error": 531.282890713946
+          },
+          "std_dev": {
+            "confidence_interval": {
+              "confidence_level": 0.95,
+              "lower_bound": 1599.2010720327237,
+              "upper_bound": 2744.948832908943
+            },
+            "point_estimate": 2262.0855051523304,
+            "standard_error": 294.2177392276187
+          }
+        }
+      }
+    },
+    "platform": {
+      "artifact_id": 12589326860,
+      "github_artifact_url": "https://github.com/sourcenetwork/defradb.rs/actions/runs/40167502469/artifacts/12589326860",
+      "members": {
+        "platform-x86_64-unknown-linux-gnu.json": {
+          "commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+          "families": {
+            "allocs": {
+              "deterministic": true,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "per operation",
+                  "note": "Allocations observed across the whole process while performing the operation, divided by how many were performed. A ceiling on the operation's own cost, not an attribution of it.",
+                  "rows": [
+                    {
+                      "name": "document create",
+                      "value": 1224.01
+                    },
+                    {
+                      "name": "document get by id",
+                      "value": 149.0
+                    },
+                    {
+                      "name": "document to map",
+                      "value": 36.0
+                    },
+                    {
+                      "name": "document from json",
+                      "value": 76.0
+                    }
+                  ],
+                  "unit": "allocations/op"
+                }
+              ],
+              "note": "How many allocations each path makes, averaged over 200 operations. Deterministic: a count does not move because the runner was busy, so this is comparable across every run whatever the load guard said.",
+              "title": "Allocations per operation",
+              "trust": "clean"
+            },
+            "artifact_size": {
+              "deterministic": true,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "Shipped artifacts",
+                  "rows": [
+                    {
+                      "name": "defra, raw",
+                      "value": 60409504
+                    },
+                    {
+                      "name": "defra-wasm, raw",
+                      "value": 11828667
+                    },
+                    {
+                      "name": "defra-wasm, gzip",
+                      "value": 4680196
+                    },
+                    {
+                      "name": "defra-wasm, brotli",
+                      "value": 3351431
+                    }
+                  ],
+                  "unit": "B"
+                }
+              ],
+              "note": "What each shipped artifact weighs. The browser bundle is also reported compressed, because that is what a browser downloads.",
+              "title": "Artifact size",
+              "trust": "clean"
+            },
+            "criterion_planner": {
+              "deterministic": false,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "planner",
+                  "rows": [
+                    {
+                      "max": 5527.188312977857,
+                      "min": 5523.9947763734635,
+                      "name": "nested_join",
+                      "value": 5526.223908327796
+                    },
+                    {
+                      "max": 1216.0205631904748,
+                      "min": 1206.0545608021691,
+                      "name": "simple_scan",
+                      "value": 1215.2660154202079
+                    },
+                    {
+                      "max": 3309.817116668278,
+                      "min": 3303.7448399089053,
+                      "name": "with_equality_filter",
+                      "value": 3308.126033663617
+                    },
+                    {
+                      "max": 4012.46078078613,
+                      "min": 3969.0345290619607,
+                      "name": "with_range_filter",
+                      "value": 4009.555708267211
+                    }
+                  ],
+                  "unit": "ns/iter"
+                }
+              ],
+              "note": "Median wall time per iteration, harvested from the sample sets criterion wrote for the `planner` bench target. Lower is better. Criterion was driven with `--warm-up-time 1 --measurement-time 3 --sample-size 30`.",
+              "title": "planner benchmarks",
+              "trust": "contaminated"
+            },
+            "criterion_query_e2e": {
+              "deterministic": false,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "query_e2e",
+                  "rows": [
+                    {
+                      "max": 524524.5267857143,
+                      "min": 522069.4293563579,
+                      "name": "filter_eq/100",
+                      "value": 522817.57048872183
+                    },
+                    {
+                      "max": 4707437.5674019605,
+                      "min": 4701801.991758242,
+                      "name": "filter_eq/1000",
+                      "value": 4704594.89513889
+                    },
+                    {
+                      "max": 24351152.5,
+                      "min": 24181551.316964284,
+                      "name": "filter_eq/5000",
+                      "value": 24231953.57222222
+                    },
+                    {
+                      "max": 531420.5555555555,
+                      "min": 529919.7015250544,
+                      "name": "filter_order_limit/100",
+                      "value": 531039.708553792
+                    },
+                    {
+                      "max": 4704288.677083334,
+                      "min": 4697324.677083334,
+                      "name": "filter_order_limit/1000",
+                      "value": 4702235.95
+                    },
+                    {
+                      "max": 24143325.96791444,
+                      "min": 24068900.552083336,
+                      "name": "filter_order_limit/5000",
+                      "value": 24098345.690384615
+                    },
+                    {
+                      "max": 525490.6625431099,
+                      "min": 524288.7679738563,
+                      "name": "filter_range/100",
+                      "value": 525022.4925925926
+                    },
+                    {
+                      "max": 4798122.371212121,
+                      "min": 4793965.446153846,
+                      "name": "filter_range/1000",
+                      "value": 4795580.777777778
+                    },
+                    {
+                      "max": 24875419.61904762,
+                      "min": 24751652.56111111,
+                      "name": "filter_range/5000",
+                      "value": 24827480.242424242
+                    },
+                    {
+                      "max": 499214.43697318004,
+                      "min": 497084.22819472617,
+                      "name": "offset_page/100",
+                      "value": 498541.9738491998
+                    },
+                    {
+                      "max": 1075220.2954545454,
+                      "min": 1071515.2519623234,
+                      "name": "offset_page/1000",
+                      "value": 1072549.78125
+                    },
+                    {
+                      "max": 1106226.8221153845,
+                      "min": 1102874.3017482518,
+                      "name": "offset_page/5000",
+                      "value": 1104688.72008547
+                    },
+                    {
+                      "max": 537524.3217592592,
+                      "min": 535691.3924836601,
+                      "name": "order_limit/100",
+                      "value": 536938.3196759259
+                    },
+                    {
+                      "max": 4903782.263888888,
+                      "min": 4898217.593117408,
+                      "name": "order_limit/1000",
+                      "value": 4900789.797619048
+                    },
+                    {
+                      "max": 25824628.4125,
+                      "min": 25737078.083333336,
+                      "name": "order_limit/5000",
+                      "value": 25765964.25
+                    },
+                    {
+                      "max": 534949.4172839506,
+                      "min": 533218.7563973065,
+                      "name": "scan_all/100",
+                      "value": 533592.7649911817
+                    },
+                    {
+                      "max": 4980563.197222222,
+                      "min": 4964057.5784313725,
+                      "name": "scan_all/1000",
+                      "value": 4970689.641025641
+                    },
+                    {
+                      "max": 26125825.333333336,
+                      "min": 25978283.600877192,
+                      "name": "scan_all/5000",
+                      "value": 26025750.8627451
+                    }
+                  ],
+                  "unit": "ns/iter"
+                },
+                {
+                  "lower_is_better": true,
+                  "name": "query_e2e_mutation",
+                  "rows": [
+                    {
+                      "max": 184231.13554852322,
+                      "min": 181602.2185302391,
+                      "name": "create",
+                      "value": 182747.59303797467
+                    }
+                  ],
+                  "unit": "ns/iter"
+                }
+              ],
+              "note": "Median wall time per iteration, harvested from the sample sets criterion wrote for the `query_e2e` bench target. Lower is better. Criterion was driven with `--warm-up-time 1 --measurement-time 3 --sample-size 30`.",
+              "title": "query_e2e benchmarks",
+              "trust": "contaminated"
+            },
+            "disk_footprint": {
+              "deterministic": true,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "on disk, server",
+                  "rows": [
+                    {
+                      "name": "0 collections",
+                      "value": 836.0,
+                      "x": 0.0
+                    },
+                    {
+                      "name": "1 collections",
+                      "value": 220118.0,
+                      "x": 1.0
+                    },
+                    {
+                      "name": "10 collections",
+                      "value": 220994.0,
+                      "x": 10.0
+                    },
+                    {
+                      "name": "100 collections",
+                      "value": 242317.0,
+                      "x": 100.0
+                    }
+                  ],
+                  "unit": "B",
+                  "x_label": "collections"
+                },
+                {
+                  "lower_is_better": true,
+                  "name": "on disk, embedded",
+                  "rows": [
+                    {
+                      "name": "0 collections",
+                      "value": 836.0,
+                      "x": 0.0
+                    },
+                    {
+                      "name": "1 collections",
+                      "value": 241219.0,
+                      "x": 1.0
+                    },
+                    {
+                      "name": "10 collections",
+                      "value": 244414.0,
+                      "x": 10.0
+                    },
+                    {
+                      "name": "100 collections",
+                      "value": 265523.0,
+                      "x": 100.0
+                    }
+                  ],
+                  "unit": "B",
+                  "x_label": "collections"
+                }
+              ],
+              "note": "What a database occupies after 200 documents, per store profile and collection count. Blocks, heads, indexes and the log, everything the directory holds.",
+              "title": "Disk footprint",
+              "trust": "clean"
+            },
+            "memory": {
+              "deterministic": true,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "server profile",
+                  "rows": [
+                    {
+                      "name": "baseline",
+                      "value": 9658368.0
+                    },
+                    {
+                      "name": "open",
+                      "value": 18391040.0
+                    },
+                    {
+                      "name": "seed",
+                      "value": 34553856.0
+                    },
+                    {
+                      "name": "scan",
+                      "value": 38842368.0
+                    }
+                  ],
+                  "unit": "B"
+                },
+                {
+                  "lower_is_better": true,
+                  "name": "embedded profile",
+                  "rows": [
+                    {
+                      "name": "baseline",
+                      "value": 10035200.0
+                    },
+                    {
+                      "name": "open",
+                      "value": 16113664.0
+                    },
+                    {
+                      "name": "seed",
+                      "value": 23887872.0
+                    },
+                    {
+                      "name": "scan",
+                      "value": 32505856.0
+                    }
+                  ],
+                  "unit": "B"
+                },
+                {
+                  "lower_is_better": true,
+                  "name": "memory profile",
+                  "rows": [
+                    {
+                      "name": "baseline",
+                      "value": 10018816.0
+                    },
+                    {
+                      "name": "open",
+                      "value": 18321408.0
+                    },
+                    {
+                      "name": "seed",
+                      "value": 42864640.0
+                    },
+                    {
+                      "name": "scan",
+                      "value": 44883968.0
+                    }
+                  ],
+                  "unit": "B"
+                }
+              ],
+              "note": "Peak resident set size of a process that ran one workload and nothing else. Each row is its own child process, because peak RSS only ever rises and cases sharing a process would all report the largest of them. baseline is the process floor, to be subtracted from the rest; open is an empty database opened and closed; seed writes 1000 documents; scan writes them and reads every one back.",
+              "title": "Resident memory",
+              "trust": "clean"
+            },
+            "startup": {
+              "deterministic": false,
+              "groups": [
+                {
+                  "lower_is_better": true,
+                  "name": "cold open, server",
+                  "note": "Lower is better. The x axis is how many collections the open has to load.",
+                  "rows": [
+                    {
+                      "max": 0.000520165,
+                      "min": 0.000446814,
+                      "name": "0 collections",
+                      "value": 0.000459613,
+                      "x": 0.0
+                    },
+                    {
+                      "max": 0.000703982,
+                      "min": 0.000575939,
+                      "name": "1 collections",
+                      "value": 0.00061609,
+                      "x": 1.0
+                    },
+                    {
+                      "max": 0.000851775,
+                      "min": 0.000718715,
+                      "name": "10 collections",
+                      "value": 0.00074258,
+                      "x": 10.0
+                    },
+                    {
+                      "max": 0.001858855,
+                      "min": 0.001666475,
+                      "name": "100 collections",
+                      "value": 0.001706125,
+                      "x": 100.0
+                    }
+                  ],
+                  "unit": "s",
+                  "x_label": "collections"
+                },
+                {
+                  "lower_is_better": true,
+                  "name": "cold open, embedded",
+                  "note": "Lower is better. The x axis is how many collections the open has to load.",
+                  "rows": [
+                    {
+                      "max": 0.000496119,
+                      "min": 0.000411291,
+                      "name": "0 collections",
+                      "value": 0.000442437,
+                      "x": 0.0
+                    },
+                    {
+                      "max": 0.001652353,
+                      "min": 0.000956664,
+                      "name": "1 collections",
+                      "value": 0.001133591,
+                      "x": 1.0
+                    },
+                    {
+                      "max": 0.000890974,
+                      "min": 0.000818094,
+                      "name": "10 collections",
+                      "value": 0.000844164,
+                      "x": 10.0
+                    },
+                    {
+                      "max": 0.004317175,
+                      "min": 0.003621515,
+                      "name": "100 collections",
+                      "value": 0.00365133,
+                      "x": 100.0
+                    }
+                  ],
+                  "unit": "s",
+                  "x_label": "collections"
+                }
+              ],
+              "note": "Cold open of a database already on disk: the store's recovery plus loading every collection. The largest collection carries 200 documents, so the open replays real content rather than an empty log.",
+              "title": "Startup",
+              "trust": "contaminated"
+            }
+          },
+          "host": {
+            "arch": "x86_64",
+            "cores": 4,
+            "cpu": "AMD EPYC 9V74 80-Core Processor",
+            "os": "linux",
+            "ram_gib": 15.6,
+            "store": null
+          },
+          "label": "main",
+          "loadguard": {
+            "detail": {
+              "ceiling": 2.0,
+              "cores": 4,
+              "loadavg": [
+                2.35546875,
+                1.98974609375,
+                1.1376953125
+              ],
+              "note": "one-minute load 2.36 on 4 core(s) exceeds the 2.00 ceiling, so timing families are marked contaminated. Binary size, allocation counts and other deterministic families stay comparable.",
+              "passed": false
+            },
+            "note": "one-minute load 2.36 on 4 core(s) exceeds the 2.00 ceiling, so timing families are marked contaminated. Binary size, allocation counts and other deterministic families stay comparable.",
+            "passed": false
+          },
+          "schema_version": 1,
+          "target": "x86_64-unknown-linux-gnu",
+          "timestamp": "2026-10-25T06:28:15Z",
+          "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+        }
+      }
+    }
+  },
+  "jobs": {
+    "size": 121091491821,
+    "planner": 121091492272,
+    "query_e2e": 121091492289,
+    "collect": 121096306650
+  },
+  "size_job_log_excerpt": [
+    "2026-10-25T06:00:14.8661342Z   stable-x86_64-unknown-linux-gnu updated - rustc 1.99.1 (58cf8f9c3 2026-10-13) (from rustc 1.99.0 (b940084d7 2026-09-28))",
+    "2026-10-25T06:00:14.9463384Z   stable-x86_64-unknown-linux-gnu unchanged - rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "2026-10-25T06:00:15.2996747Z rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "2026-10-25T06:00:54.1488817Z \u001b[36;1mcargo build --release -p cli\u001b[0m",
+    "2026-10-25T06:09:26.2813504Z \u001b[1m\u001b[92m    Finished\u001b[0m `release` profile [optimized] target(s) in 8m 31s",
+    "2026-10-25T06:10:27.1612069Z \u001b[1m\u001b[92m    Finished\u001b[0m `release` profile [optimized] target(s) in 58.21s"
+  ],
+  "scope_notes": [
+    "Default CLI, not release-full: perf.yml lines 285-299.",
+    "Wasm bytes cover defra_wasm_bg.wasm only, not generated JS or complete deployment.",
+    "Each benchmark matrix family runs separately. Aggregate host metadata describes collection job, not proven identity of every benchmark worker.",
+    "Aggregate timing trust is contaminated if any platform runner loadguard failed; individual planner/query guards passed.",
+    "No Rust-versus-Go or Vive comparison exists in these artifacts.",
+    "Allocation counts cover process work in controlled single-thread fixture, not exclusive function attribution."
+  ]
+}

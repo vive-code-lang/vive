@@ -1,7 +1,8 @@
-import Vive.Frontend
+import Vive.LowLevel
 import Vive.NativeViews
+import Vive.Std.Native
 
-/-! Linux LP64 C probe of ordinary System procedures. The checker supplies
+/-! Linux LP64 C lowering for the common low-level language. The checker supplies
     each block's input kinds. The renderer uses those facts for cleanup, so
     native slots have no runtime ownership tag. Frames have separate contiguous arrays
     for scalar words and ownership rows.
@@ -59,7 +60,7 @@ theorem static_cleanup_correct (rows : State) :
       simp [shape, releases, dispose, Row.kill, Row.close?, Val.kind, Val.liveEpochs, h] at ih ⊢ <;>
       simp_all
 
-private def primitive (ctx : Ctx) (yes no : Nat) : Op → Code
+private def systemOp (ctx : Ctx) (yes no : Nat) : Op → Code
   | .set dst v => [s!"w[{dst}] = {word v};", jump yes]
   | .ctz dst a => [s!"w[{dst}] = vive_ctz({word a});", jump yes]
   | .bin f dst a b => [s!"w[{dst}] = {binExpr (word a) (word b) f};", jump yes]
@@ -88,54 +89,92 @@ private def primitive (ctx : Ctx) (yes no : Nat) : Op → Code
   | .restore dst slot => decideEdge s!"vive_restore(&r[{slot}], &w[{dst}])" yes no
   | .views slot body => NativeViews.emit slot yes no body
 
-private def instruction (proc : Nat) (ctx : Ctx) : Instr Op Nat → Code
-  | .prim op yes no => primitive ctx yes no op
-  | .jump target => [jump target]
-  | .branch yes no => decideEdge "vive_branch" yes no
-  | .ret true => ["return true;"]
-  | .ret false => ["return false;"]
-  | .call _ callee yes no => decideEdge s!"procedure_{callee}(r, w)" yes no
+private def instruction (libs : Std.Native.Libraries) (proc : Nat) (ctx : Standard.Ctx) :
+    Instr Standard.Op Standard.Cut → Frontend.Result Code
+  | .prim op yes no => do
+    match ← Std.Native.lower op with
+    | .system op => return systemOp ctx.1.1 yes no op
+    | .test expr => return decideEdge expr yes no
+    | .step code ok => return code ++ [jump (if ok then yes else no)]
+  | .jump target => return [jump target]
+  | .branch yes no => return decideEdge "vive_branch" yes no
+  | .ret true => return ["return true;"]
+  | .ret false => return ["return false;"]
+  | .call _ callee yes no => return decideEdge (libs.call s!"procedure_{callee}" "r, w") yes no
   | .tail callee =>
-    [if callee == proc then jump 0
+    return [if callee == proc then jump 0
       else s!"__attribute__((musttail)) return procedure_{callee}(r, w);"]
   | .fork cut left right yes no =>
-    decideEdge s!"vive_fork(procedure_{left}, procedure_{right}, r, w, {cut})" yes no
+    return decideEdge s!"{libs.fork}(procedure_{left}, procedure_{right}, r, w, {cut.1.1})" yes no
 
-private def procedure (id : Nat) (f : Proc Ctx Op Nat) : Code :=
-  let blocks := f.blocks.zipIdx.flatMap fun ((ctx, stmt), pc) =>
-    s!"b{pc}:;" :: (instruction id ctx stmt).map ("    " ++ ·)
-  [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++ blocks ++ ["}", ""]
+private def procedure (libs : Std.Native.Libraries) (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) :
+    Frontend.Result Code := do
+  let blocks ← f.blocks.zipIdx.mapM fun ((ctx, stmt), pc) => do
+    let code ← instruction libs id ctx stmt
+    return s!"b{pc}:;" :: code.map ("    " ++ ·)
+  return [s!"static bool procedure_{id}(struct vive_row *r, uint64_t *restrict w)" ++ " {"] ++
+    blocks.flatten ++ ["}", ""]
 
 private def wordMask (ctx : Ctx) : String :=
   if ctx.isEmpty then "0" else String.intercalate ", " (ctx.map fun k => if k == .word then "1" else "0")
 
+private def callees : Instr α β → List Nat
+  | .call _ id .. | .tail id => [id]
+  | .fork _ left right .. => [left, right]
+  | _ => []
+
+/-- Each procedure enters the worklist once. Dispatch already consists of
+    ordinary calls or tails, so their targets are visible here too. -/
+private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cut) (main : Nat) :=
+  Id.run do
+    let blocks := p.toArray.map (·.blocks)
+    let mut seen : _root_.Std.HashSet Nat := {main}
+    let mut pending := [main]
+    for _ in [:blocks.size] do
+      let id :: rest := pending | break
+      pending := rest
+      for (_, stmt) in blocks[id]! do
+        for callee in callees stmt do
+          unless seen.contains callee do
+            seen := seen.insert callee
+            pending := callee :: pending
+    return p.zipIdx.filter fun (_, id) => seen.contains id
+
 /-- Both the executable boundary and the instructions below come from the
     admitted core program. C source printing and the C toolchain remain trusted. -/
-def emit (p : Frontend.Checked) (entry : Frontend.Executable p) : String :=
-  let declarations := (List.range p.core.length).map fun i =>
+def emit (p : StandardFrontend.Checked) (entry : LowLevel.Executable p) : Frontend.Result String := do
+  let procedures := reachable p.core entry.mainId
+  let ops := procedures.flatMap fun (proc, _) => proc.blocks.filterMap fun (_, ins) =>
+    match ins with
+    | .prim op .. => some op
+    | _ => none
+  let libs := Std.Native.link entry.grants ops
+  let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
+  let declarations := procedures.map fun (_, i) =>
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
-  let definitions := p.core.zipIdx.flatMap fun (proc, i) => procedure i proc
-  let count := entry.decl.entry.length
+  let definitions ← procedures.mapM fun (proc, i) => procedure libs i proc
+  let count := entry.grants.slots
+  let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
+    [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
+    libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
   let main := ["int main(int argc, char **argv) {",
     "    if (!vive_config(argc, argv)) return 2;",
     s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",
     s!"    uint64_t words[{max 1 count}];",
-    "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1 ++ "};",
-    "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2 ++ "};",
-    s!"    vive_init(rows, {count});",
-    s!"    bool ok = procedure_{entry.mainId}(rows, words);",
-    "    const unsigned char *mask = ok ? yes : no;",
-    s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];",
-    s!"    vive_report(ok, rows, {count}, mask);", "    return 0;", "}", ""]
-  String.intercalate "\n" (["#include \"runtime.h\"", ""] ++ declarations ++ [""] ++
-    definitions ++ main)
+    s!"    vive_init(rows, {count});"] ++ (libs.init entry.grants).map ("    " ++ ·) ++
+    [s!"    bool ok = procedure_{entry.mainId}(rows, words);",
+     "#if VIVE_OBSERVE",
+     "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
+     "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
+     "    const unsigned char *mask = ok ? yes : no;",
+     s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++
+    report ++ ["    return 0;", "#else", s!"    vive_dispose(rows, {count});", "    return ok ? 0 : 1;",
+      "#endif", "}", ""]
+  return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ main)
 
 def compile (source : String) : Except String String := do
-  let doc ← Frontend.parse source
-  unless doc.language == "system" do
-    throw s!"no native lowering for the '{doc.language}' library dialect"
-  let p ← Frontend.compileWith Frontend.systemDialect doc
-  return emit p (← Frontend.checkExecutable p)
+  let p ← LowLevel.compile source
+  emit p (← LowLevel.checkExecutable p)
 
 end Vive.Native

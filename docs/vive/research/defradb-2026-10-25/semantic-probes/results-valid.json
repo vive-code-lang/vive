@@ -1,0 +1,332 @@
+{
+  "command": [
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/defra",
+    "start",
+    "--rootdir",
+    "/root/code/vive-code-lang/.research-cache/semantic-probes/node-valid",
+    "--url",
+    "127.0.0.1:19112",
+    "--store",
+    "memory",
+    "--no-p2p",
+    "--no-keyring",
+    "--workers",
+    "1",
+    "--log-level",
+    "error",
+    "--no-log-color"
+  ],
+  "node_exit": 0,
+  "results": [
+    {
+      "name": "setup_Arr_empty",
+      "query": "mutation { add_Arr(input: {name: \"empty\", scores: []}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "empty",
+              "scores": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Arr_high",
+      "query": "mutation { add_Arr(input: {name: \"high\", scores: [101]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Arr_low",
+      "query": "mutation { add_Arr(input: {name: \"low\", scores: [1]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Arr": [
+            {
+              "name": "low",
+              "scores": [
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_ArrScan_empty",
+      "query": "mutation { add_ArrScan(input: {name: \"empty\", scores: []}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_ArrScan": [
+            {
+              "name": "empty",
+              "scores": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_ArrScan_high",
+      "query": "mutation { add_ArrScan(input: {name: \"high\", scores: [101]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_ArrScan": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_ArrScan_low",
+      "query": "mutation { add_ArrScan(input: {name: \"low\", scores: [1]}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_ArrScan": [
+            {
+              "name": "low",
+              "scores": [
+                1
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Txt",
+      "query": "mutation { add_Txt(input: {value: \"2024-01-01T00:00:00Z\"}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_TxtScan",
+      "query": "mutation { add_TxtScan(input: {value: \"2024-01-01T00:00:00Z\"}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_TxtScan": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Num_9007199254740992",
+      "query": "mutation { add_Num(input: {value: 9007199254740992, tag: \"9007199254740992\"}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Num": [
+            {
+              "tag": "9007199254740992",
+              "value": 9007199254740992
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Num_9007199254740993",
+      "query": "mutation { add_Num(input: {value: 9007199254740993, tag: \"9007199254740993\"}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Num": [
+            {
+              "tag": "9007199254740993",
+              "value": 9007199254740993
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "setup_Wide",
+      "query": "mutation { add_Wide(input: {f0:0,f1:0,f2:0,f3:0,f4:0,f5:0,f6:0,f7:0,f8:0,f9:0,f10:0,f11:0}) { f0 } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "add_Wide": [
+            {
+              "f0": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "array_indexed_all",
+      "query": "{ Arr(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Arr": [
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "array_scan_all",
+      "query": "{ ArrScan(filter: {scores: {_all: {_gt:100}}}) { name scores } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "ArrScan": [
+            {
+              "name": "empty",
+              "scores": []
+            },
+            {
+              "name": "high",
+              "scores": [
+                101
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "numeric_gt",
+      "query": "{ Num(filter: {value: {_gt:9007199254740992}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": []
+        }
+      }
+    },
+    {
+      "name": "numeric_eq",
+      "query": "{ Num(filter: {value: {_eq:9007199254740993}}) { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": [
+            {
+              "tag": "9007199254740993",
+              "value": 9007199254740993
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "string_indexed_eq",
+      "query": "{ Txt(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": []
+        }
+      }
+    },
+    {
+      "name": "string_scan_eq",
+      "query": "{ TxtScan(filter: {value: {_eq:\"2023-12-31T19:00:00-05:00\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "TxtScan": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "string_exact_indexed_eq",
+      "query": "{ Txt(filter: {value: {_eq:\"2024-01-01T00:00:00Z\"}}) { value } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Txt": [
+            {
+              "value": "2024-01-01T00:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wide_composite_prefix11",
+      "query": "{ Wide(filter: {f0:{_eq:0},f1:{_eq:0},f2:{_eq:0},f3:{_eq:0},f4:{_eq:0},f5:{_eq:0},f6:{_eq:0},f7:{_eq:0},f8:{_eq:0},f9:{_eq:0},f10:{_eq:0}}) { f0 } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Wide": [
+            {
+              "f0": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "wide_composite",
+      "query": "{ Wide(filter: {f0:{_eq:0},f1:{_eq:0},f2:{_eq:0},f3:{_eq:0},f4:{_eq:0},f5:{_eq:0},f6:{_eq:0},f7:{_eq:0},f8:{_eq:0},f9:{_eq:0},f10:{_eq:0},f11:{_eq:0}}) { f0 } }",
+      "status": 500,
+      "body": "{\"error\":\"the request failed on an internal error; see the node's log\"}"
+    },
+    {
+      "name": "post_wide_health_query",
+      "query": "{ Num { value tag } }",
+      "status": 200,
+      "body": {
+        "data": {
+          "Num": [
+            {
+              "tag": "9007199254740992",
+              "value": 9007199254740992
+            },
+            {
+              "tag": "9007199254740993",
+              "value": 9007199254740993
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

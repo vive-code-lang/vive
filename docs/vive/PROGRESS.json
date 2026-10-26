@@ -9,7 +9,7 @@
   },
   "architecture": "Three alternatives documented; B recommended as research design, A required as competing experiment",
   "implementation_scope": "Python numeric-domain frontend and independent Lean-checked systems core; no integrated production compiler",
-  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. For the implemented System collection library, see core/std/README.md and core/bench/collections/RESULTS.md.",
+  "resume": "Read core/README.md, core/DESIGN.md, 18-domain-frontend.md and AGENTS.md. The verified core is available under core/; integration with the Python numeric frontend and DefraDB parity remain future work. Independent formal-model checkpoint: read 19-lean-core.md and run make proof. For the checked Core collections, see core/std/README.md and core/bench/collections/RESULTS.md.",
   "evidence_gaps": [
     16,
     19,
@@ -32,7 +32,7 @@
   "production_compiler": "Research frontend 0.2 implements monomorphic domain inference and checked native/Wasm lowering; no production compiler",
   "defradb_parity": "Full database parity unrun; scalar controls and added Int64 native FFI/reference fixtures passed",
   "prototypes": {
-    "word_collections": "Independent checked System dialect: word vector, ring deque, hash map and set. Native timings and model traces are in core/bench/collections/.",
+    "word_collections": "Checked Core procedure libraries: word vector, ring deque, hash map and set. Native timings and model traces are in core/bench/collections/.",
     "arithmetic": "v2: checked native multiplication intrinsic, LLD preferred, three-choice release-size search, explicit export/unwind controls; Linux shared kernel and bare Wasm; explicit wrapping_add for Int64 operands",
     "resource_ir_fixtures": 20,
     "controlled_ssh_fault_scenarios": 9,
@@ -192,7 +192,36 @@
     "native_conformance": "24 runs matched the raw machine and independent results/receipts; two invalid sources rejected",
     "socket_replay": "155 prefixes across echo, early EOF and cancellation; each descriptor closed once",
     "measurement_provenance": "Imported raw benchmark tables and captured C/assembly/IR/diffs unchanged; timings were not rerun",
-    "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim."
+    "limits": "Theorems cover the modeled core. C rendering, C compiler and OS adapters remain trusted. No full DefraDB parity claim.",
+    "unified_target": {
+      "entry": "core/Vive/LowLevel.lean",
+      "source": "One .vive procedure language with file-local named imports and relative procedure libraries. The text reader and direct named IR entry target the same checked graph.",
+      "libraries": [
+        "channel",
+        "publication",
+        "transaction"
+      ],
+      "native": "C11 on Linux LP64 with Clang and pthreads. Default executables omit FIFO histories and release receipt ledgers. VIVE_OBSERVE=1 enables differential observations.",
+      "conformance": "47 observed native executions matched reference observations and independent oracles. 9 invalid sources were rejected, 2 pthread admission faults and 3 default-mode runs passed. Collection traces and the DefraDB cursor and settlement fixtures passed.",
+      "limits": "One capacity-one word FIFO, one publication ticket reader and one in-process transaction adapter per executable. The C backend has differential tests rather than a compiler correctness theorem.",
+      "proof_audit": "3529 public theorem declarations checked with propext, Quot.sound, and Classical.choice.",
+      "defradb": "The cursor library proves borrowed-row and settlement rules against a snapshot model. The native transaction adapter executes the settlement fixtures, including cancellation after an unacknowledged submission.",
+      "size_sample": "Clang 18.1.3, Linux x86-64, -Os -pthread -s, dynamically linked: default service ELF 14712 bytes, .text 2912 bytes. Observed service ELF 18840 bytes, .text 3883 bytes."
+    }
+  },
+  "defradb_design_study": {
+    "date": "2026-10-25",
+    "document": "19-defradb-language-design.md",
+    "research": "research/defradb-2026-10-25/",
+    "go_source": "a19570c8200a4e4d98fb572183157e828379cb98",
+    "rust_source": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+    "regolith_source": "3c3607082c96c84c33a4afef0c7ceb981edfaf54",
+    "recommended_first_port": "Pure index eligibility, selection and ordering helpers, then probe policy; Rust retains execution, storage and context-specific orchestration.",
+    "language_priorities": "One callable checked pipeline for records, sums, spans, numeric policies and recoverable results; generated C/Rust boundary; library-owned resource outcomes.",
+    "decisions_mapped_to_requirements": 18,
+    "local_validation": "Five semantic defects reproduced with exact-head prebuilt super-dev Rust CLI; sixth Float64 equality/index defect and positive cursor/tied-key controls from independent Vive Core experiment; six current-Go helper controls via test overlay. No new full database build or benchmark.",
+    "implementation_changed": false,
+    "limits": "Research recommendations and focused observations; no Vive planner port, full parity result, release-profile validation or language-level performance win."
   },
   "formal_verification": {
     "toolchain": "Lean 4.35.0",
