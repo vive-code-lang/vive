@@ -1,0 +1,9 @@
+module tests.export_zero;
+
+domain Tiny = 0..10;
+
+pub zero_success() -> Tiny { return 3; }
+pub zero_trap() -> Tiny {
+    n := 10;
+    return n + 1;
+}
