@@ -1,8 +1,8 @@
 """Link the checked packet loop and host adapter against an existing FFmpeg 8.1.1 build."""
 import argparse
 from pathlib import Path
-import shlex
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
@@ -10,18 +10,13 @@ ROOT = HERE.parents[2]
 CORE = ROOT / "core"
 DEFAULT_BUILD = ROOT / ".research-cache/ffmpeg/vive-media-builtin/vive"
 NATIVE = CORE / ".lake/build/bin/nativeC"
+sys.path.insert(0, str(HERE.parent / "upstream"))
+from avclient import client_link
 
 
 def build(exe, ffmpeg, native=NATIVE, test_hooks=False, sanitize=False, source_dir=HERE):
     ffmpeg, exe = ffmpeg.resolve(), exe.resolve()
-    version = subprocess.check_output([ffmpeg / "ffprobe", "-version"], text=True).splitlines()[0]
-    if not version.startswith("ffprobe version 8.1.1 "):
-        raise ValueError(f"expected the pinned FFmpeg 8.1.1 build, found {version}")
-    lines = subprocess.check_output(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"],
-                                    cwd=ffmpeg, text=True).splitlines()
-    link, = [shlex.split(line) for line in lines if " -o ffprobe_g " in line]
-    # Use the platform and archive flags from the configured build, without the FFmpeg CLI.
-    link = [arg for arg in link if not (arg.startswith("fftools/") and arg.endswith(".o"))]
+    link = client_link(ffmpeg)
     flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
     exe.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="vive-ffprobe-") as tmp:

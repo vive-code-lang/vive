@@ -245,6 +245,9 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+#ifdef VIVE_WITH_TRANSCODE
+    if (transcode_requested(argc, argv)) return transcode_command(argc, argv);
+#endif
 #ifdef VIVE_WITH_VIDEO
     for (int i = 1; i + 1 < argc; ++i)
         if (!strcmp(argv[i], "-f") && !strcmp(argv[i+1], "yuv4mpegpipe")) return video_stream_command(argc, argv);

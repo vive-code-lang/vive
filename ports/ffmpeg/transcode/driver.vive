@@ -1,0 +1,159 @@
+import media.vive
+
+private proc first_video in input:Input chosen?:word ok = chosen err =
+  locals n:word i:word video:word
+  call stream_count input n else failed
+  set i 0
+next:
+  lt i n else failed
+  call stream_video input i video else failed
+  eq video 1 -> found skip
+skip:
+  drop video
+  add i i 1
+  jump next
+found:
+  set chosen i
+  return ok
+failed: return err
+end
+
+# Success means one frame was written. On refusal, 0 = EOF, 1 = AGAIN, 2 = error.
+private proc emit_one in decoder:Decoder output:Output shell:EmptyFrame fmt:word why?:word ok = err = why
+  locals frame:Frame
+  call frame_receive decoder shell frame why else failed
+  call frame_output output frame fmt shell else write_failed
+  return ok
+write_failed: set why 2
+failed: return err
+end
+
+private proc pump in input:Input decoder:Decoder output:Output empty:EmptyPacket shell:EmptyFrame chosen:word fmt:word limit:word frames?:word ok = frames err =
+  locals packet:Packet sent:SentPacket index:word why:word total:word
+  set total 0
+read:
+  call packet_read input empty packet index why else input_ended
+  eq index chosen -> selected skip
+skip:
+  drop index
+  call discard_packet packet empty else failed
+  jump read
+selected:
+  drop index
+send:
+  call packet_send decoder packet sent why else not_sent
+  call release_sent sent empty else failed
+  jump read
+not_sent:
+  eq why 1 -> make_room hard_packet_error
+make_room:
+  drop why
+  call emit_one decoder output shell fmt why else discard_error
+  add total total 1
+  eq total limit -> stop_pending send
+stop_pending:
+  call discard_packet packet empty else failed
+  jump done
+discard_error: call discard_packet packet empty -> failed failed
+hard_packet_error:
+  call discard_packet packet empty else failed
+  jump finish_prefix
+
+# An input error does not turn into a successful EOF. Emit only already available frames.
+input_ended: eq why 0 -> eof finish_prefix
+finish_prefix:
+  drop why
+error_frames:
+  call emit_one decoder output shell fmt why else failed
+  add total total 1
+  eq total limit -> failed error_frames
+
+# Empty the ready queue before NULL so delayed frames follow the already accepted input.
+eof:
+  drop why
+ready:
+  call emit_one decoder output shell fmt why else ready_ended
+  add total total 1
+  eq total limit -> done ready
+ready_ended: eq why 1 -> start_flush maybe_done
+maybe_done: eq why 0 -> done failed
+start_flush:
+  drop why
+flush:
+  call decoder_flush decoder why else not_flushed
+  jump drain
+not_flushed:
+  eq why 1 -> flush_room already_flushing
+flush_room:
+  drop why
+  call emit_one decoder output shell fmt why else failed
+  add total total 1
+  eq total limit -> done flush
+already_flushing:
+  eq why 0 else failed
+  drop why
+drain:
+  call emit_one decoder output shell fmt why else drain_ended
+  add total total 1
+  eq total limit -> done drain
+drain_ended: eq why 0 -> done failed
+done:
+  set frames total
+  return ok
+failed: return err
+end
+
+private proc decode_frames in input:Input decoder:Decoder output:Output chosen:word fmt:word limit:word frames?:word ok = frames err =
+  locals empty:EmptyPacket shell:EmptyFrame total:word
+  eq limit 0 -> zero allocate
+allocate:
+  call packet_new empty else failed
+  call frame_new shell else free_packet_error
+  call pump input decoder output empty shell chosen fmt limit total else free_both_error
+  call frame_free shell else free_packet_error
+  call packet_free empty else failed
+  move total frames
+  return ok
+free_both_error: call frame_free shell -> free_packet_error free_packet_error
+free_packet_error: call packet_free empty -> failed failed
+zero:
+  set frames 0
+  return ok
+failed: return err
+end
+
+private proc write_video in input:Input decoder:Decoder chosen:word fmt:word limit:word frames?:word ok = frames err =
+  locals output:Output total:word
+  call output_open output else failed
+  call decode_frames input decoder output chosen fmt limit total else close_error
+  call output_close output else failed
+  move total frames
+  return ok
+close_error: call output_close output -> failed failed
+failed: return err
+end
+
+private proc decode_video in input:Input chosen:word fmt:word limit:word frames?:word ok = frames err =
+  locals decoder:Decoder total:word
+  call decoder_open input chosen decoder else failed
+  call write_video input decoder chosen fmt limit total else close_error
+  call decoder_close decoder else failed
+  move total frames
+  return ok
+close_error: call decoder_close decoder -> failed failed
+failed: return err
+end
+
+# fmt 0 selects native RGB24, 1 selects native YUV420P. UINT64_MAX is an unlimited count.
+proc transcode in fmt:word limit:word frames?:word ok = frames err =
+  locals input:Input chosen:word total:word
+  lt fmt 2 else failed
+  call input_open input else failed
+  call first_video input chosen else close_error
+  call decode_video input chosen fmt limit total else close_error
+  call input_close input else failed
+  move total frames
+  return ok
+close_error: call input_close input -> failed failed
+failed: return err
+end

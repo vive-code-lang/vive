@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 
 PORT = Path(__file__).resolve().parent
@@ -18,18 +19,29 @@ def main():
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
+    parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for automatic video input and raw output")
+    parser.add_argument("--sanitize", action="store_true", help="instrument the checked program and host with ASan/UBSan")
+    parser.add_argument("--transcode-test-hooks", action="store_true", help="enable native decoder lifetime and refusal probes")
     args = parser.parse_args()
+    if args.ffmpeg_build and args.audio_only:
+        parser.error("the FFmpeg-linked video command requires video support")
+    if args.transcode_test_hooks and not args.ffmpeg_build:
+        parser.error("transcode test hooks require --ffmpeg-build")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     flags = ["-std=c11", "-O3", "-fPIC", "-I", str(CORE / "runtime")]
+    if args.sanitize:
+        flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
-    def export(module, entries, directory=PORT):
+    def export(module, entries, directory=PORT, trusted=None):
         objects = []
         for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
             with source.open("w") as stream:
-                subprocess.run([args.native_c.resolve(), "export", directory / (module + ".vive"),
-                                name, "vive_" + name], cwd=CORE, stdout=stream, check=True)
+                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), name, "vive_" + name]
+                if trusted:
+                    command += ["--trust-foreign-module", trusted]
+                subprocess.run(command, cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
         return objects
@@ -53,7 +65,23 @@ def main():
         libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]
-    subprocess.run([args.cc, *flags, *host, *formats, *libraries, "-o", out / "vive-ffmpeg"], check=True)
+    if args.ffmpeg_build:
+        sys.path.insert(0, str(PORT / "upstream"))
+        from avclient import client_link
+        ffmpeg = args.ffmpeg_build.resolve()
+        transcode = PORT / "transcode"
+        formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
+        flags += ["-DVIVE_WITH_TRANSCODE", "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
+        if args.transcode_test_hooks:
+            flags.append("-DVIVE_TRANSCODE_TESTS")
+        host += [transcode / "command.c", transcode / "host.c"]
+        link = client_link(ffmpeg)
+        link[0] = args.cc
+        pos = link.index("ffprobe_g")
+        link[pos:pos+1] = [out / "vive-ffmpeg", *flags, *host, *formats, *libraries]
+        subprocess.run(link, cwd=ffmpeg, check=True)
+    else:
+        subprocess.run([args.cc, *flags, *host, *formats, *libraries, "-o", out / "vive-ffmpeg"], check=True)
     print(out / "vive-ffmpeg")
 
 

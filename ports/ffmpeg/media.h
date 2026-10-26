@@ -41,4 +41,8 @@ bool wav_stream_audio(FILE *input, FILE *output, unsigned to);
 int image_command(int argc, char **argv);
 int video_stream_command(int argc, char **argv);
 #endif
+#ifdef VIVE_WITH_TRANSCODE
+bool transcode_requested(int argc, char **argv);
+int transcode_command(int argc, char **argv);
+#endif
 #endif
