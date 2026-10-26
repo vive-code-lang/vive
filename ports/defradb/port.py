@@ -84,6 +84,7 @@ def install(checkout: Path, compiler: Path) -> None:
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
     heads = checkout / "crates/db/src/block/builder"
+    head_sets = checkout / "crates/storage/src/backends/regolith/merge"
     keys = checkout / "crates/storage/src/keys/utils"
     docid = checkout / "crates/defra-core/src"
 
@@ -115,6 +116,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("cursor/backward.vive", "backward_row", plan / "vive_cursor_backward_row.rs"),
         ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
         ("head_priority/decode.vive", "head_priority", heads / "vive_head_priority_generated.rs"),
+        ("head_set/operand.vive", "head_set_operand", head_sets / "vive_head_set_operand_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
@@ -129,6 +131,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("counter_delta/binding.rs", crdt / "vive_counter_delta_binding.rs"),
         ("field_validation/binding.rs", collection / "vive_field_validation_binding.rs"),
         ("head_priority/binding.rs", heads / "vive_head_priority.rs"),
+        ("head_set/binding.rs", head_sets / "vive_head_set_operand.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
@@ -136,7 +139,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority"):
+    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -161,6 +164,7 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view
         cargo("-p", "db", "--test", "docid")
     if "db" in suites:
         cargo("-p", "db", "--test", "vive_query_port", "--test", "vive_head_priority")
+        cargo("-p", "db", "--test", "block", "document_heads::")
         cargo("-p", "db", "--test", "vive_field_validation")
         if surface:
             cargo("-p", "db", "--test", "vive_doc_stream")
