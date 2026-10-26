@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-inference-and-source-pilot-verified",
+  "phase": "shared-scalar-calls-verified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -13,7 +13,8 @@
     "generated System Core with public admission/reference/native C",
     "source diagnostics/maps and public contract fingerprints",
     "callable scalar word exports through Core admission with runtime inputs",
-    "monomorphic private parameter inference and selective closed API retrieval"
+    "monomorphic private parameter inference and selective closed API retrieval",
+    "optional shared scalar procedures with unchanged callable ABI"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -270,6 +271,102 @@
   "recovery_guide": "surface/STATE.md",
   "active_work": {
     "status": "verified-checkpoint",
+    "base_commit": "d82423b0e4ca01781cc841cbef3bd00a36876470",
+    "owner": "Shahzad/Codex",
+    "scope": [
+      "surface/compiler/",
+      "surface/tests/",
+      "Surface and paired spec documentation"
+    ],
+    "step": "Compare optional shared private Core procedures with current inline export lowering",
+    "resume_commands": [
+      "git status --short",
+      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
+    ],
+    "verified_this_checkpoint": [
+      "391 standalone cases at reference/-O0/-O2",
+      "393 callable cases in both modes with Clang and GCC",
+      "47 sharing-probe inputs plus seven capacity inputs per compiler"
+    ],
+    "remaining": [
+      "Publish verified sharing checkpoint",
+      "Continue revision-checked edit experiment"
+    ],
+    "continue_after_checkpoint": true
+  },
+  "surface_conformance_report": "docs/spec/results/surface-scalar.json",
+  "next_work": [
+    {
+      "priority": 1,
+      "task": "Extend independent S1 value, outcome, resource and concurrency contracts before implementing each admitted slice",
+      "guardrail": "Preserve all 24 RP profiles including SSH; do not claim generic phase/instance guarantees beyond Core admission."
+    },
+    {
+      "priority": 2,
+      "task": "Prototype revision-checked function-body edits with independent stale/invalid/concurrent tests and complete request-cost measurement",
+      "guardrail": "Source pilot missed minimum; include revision/schema/request overhead; no S3 or whole-agent-cost pass."
+    },
+    {
+      "priority": 3,
+      "task": "Coordinate the reviewed Rust-host ordering/traversal entry and richer-value Surface lowering with Core owners",
+      "guardrail": "Keep profiles separate; require independent full-flow native integration for each new capability."
+    }
+  ],
+  "verification": {
+    "source_oracle_groups": 11,
+    "independent_inputs": 391,
+    "execution_profiles": [
+      "Core reference",
+      "native C -O0",
+      "native C -O2"
+    ],
+    "mutation_controls": 2,
+    "source_edit_controls": true,
+    "public_cli_controls": true,
+    "surface_report": "docs/spec/results/surface-scalar.json",
+    "core_report": "docs/spec/results/conformance.json",
+    "browser_report": "docs/spec/results/browser.json",
+    "remote_ci": "workflow updated; hosted execution not yet observed",
+    "not_established": [
+      "General Surface compiler correctness proof",
+      "Resource/concurrency lowering",
+      "Rust-host/traversal Surface integration",
+      "Token-efficiency target",
+      "Deployment-size or performance superiority",
+      "Full application parity"
+    ],
+    "integrated_run_status": "passed",
+    "source_revision": "Working-tree sharing checkpoint on d82423b; see report Git bases",
+    "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
+    "browser_report_revision": "Current paired draft.4 content checked with Chromium CDP",
+    "atlas_report_revision": "Current 183-page atlas; 31,066 local links checked",
+    "artifact_retention": "Standalone and callable Core/map/C/native witnesses retained privately; public reports contain portable case observations",
+    "direct_exports": {
+      "report": "docs/spec/results/surface-exports.json",
+      "source_revision": "Working-tree sharing checkpoint on d82423b",
+      "exports": 26,
+      "independent_inputs": 393,
+      "native_compilers": [
+        "Clang 18",
+        "GCC 14"
+      ],
+      "reference_calls": 786,
+      "rust_calls": 786,
+      "runtime_object_linked": false
+    },
+    "shared_exports": {
+      "report": "docs/spec/results/surface-shared-exports.json",
+      "exports": 26,
+      "independent_inputs": 393,
+      "native_profiles": [
+        "Clang 18 -O2",
+        "GCC 14 -O0"
+      ]
+    }
+  },
+  "surface_export_report": "docs/spec/results/surface-exports.json",
+  "previous_checkpoint": {
+    "status": "verified-checkpoint",
     "base_commit": "58450412c838a3e33d4b22b0227e13429923bbc1",
     "owner": "Shahzad/Codex",
     "scope": [
@@ -297,101 +394,6 @@
     ],
     "continue_after_checkpoint": true
   },
-  "surface_conformance_report": "docs/spec/results/surface-scalar.json",
-  "next_work": [
-    {
-      "priority": 1,
-      "task": "Extend independent S1 value, outcome, resource and concurrency contracts before implementing each admitted slice",
-      "guardrail": "Preserve all 24 RP profiles including SSH; do not claim generic phase/instance guarantees beyond Core admission."
-    },
-    {
-      "priority": 2,
-      "task": "Prepare the six-task development pilot using the implemented scalar compiler and idiomatic direct Core controls",
-      "guardrail": "Count context, edits, diagnostics, failures and tool calls; at least 2x remains unmeasured and the pilot is not an S3 pass."
-    },
-    {
-      "priority": 3,
-      "task": "Coordinate the reviewed Rust-host ordering/traversal entry and richer-value Surface lowering with Core owners",
-      "guardrail": "Keep profiles separate; require independent full-flow native integration for each new capability."
-    }
-  ],
-  "verification": {
-    "source_oracle_groups": 11,
-    "independent_inputs": 367,
-    "execution_profiles": [
-      "Core reference",
-      "native C -O0",
-      "native C -O2"
-    ],
-    "mutation_controls": 2,
-    "source_edit_controls": true,
-    "public_cli_controls": true,
-    "surface_report": "docs/spec/results/surface-scalar.json",
-    "core_report": "docs/spec/results/conformance.json",
-    "browser_report": "docs/spec/results/browser.json",
-    "remote_ci": "workflow updated; hosted execution not yet observed",
-    "not_established": [
-      "General Surface compiler correctness proof",
-      "Resource/concurrency lowering",
-      "Rust-host/traversal Surface integration",
-      "Token-efficiency target",
-      "Deployment-size or performance superiority",
-      "Full application parity"
-    ],
-    "integrated_run_status": "passed",
-    "source_revision": "Working-tree implementation on a484519; published with this checkpoint",
-    "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
-    "browser_report_revision": "Current paired draft.4 content checked with Chromium CDP",
-    "atlas_report_revision": "Current 182-page local atlas checked",
-    "artifact_retention": "Standalone and callable Core/map/C/native witnesses retained privately; public reports contain portable case observations",
-    "direct_exports": {
-      "report": "docs/spec/results/surface-exports.json",
-      "source_revision": "Working-tree inference change on a484519; see report Git base and limitations",
-      "exports": 24,
-      "independent_inputs": 369,
-      "native_compilers": [
-        "Clang 18",
-        "GCC 14"
-      ],
-      "reference_calls": 738,
-      "rust_calls": 738,
-      "runtime_object_linked": false
-    }
-  },
-  "surface_export_report": "docs/spec/results/surface-exports.json",
-  "previous_checkpoint": {
-    "status": "verified-checkpoint",
-    "base_commit": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
-    "canonical_scalar_commit": "0aef7a728433c27b89af3a0007a163f1d06dfc4a",
-    "owner": "Jeff/Vive Sync f89",
-    "scope": [
-      "Surface/Core paired metadata",
-      "source-map and test provenance",
-      "integrated validation"
-    ],
-    "step": "Normal merge and artifact fixes verified through independent scalar/Core/native checks, paired browser checks and atlas links.",
-    "resume_commands": [
-      "git status --short",
-      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v",
-      "python3 surface/tests/integration.py --lake /path/to/pinned/lake --report /path/to/report.json --artifacts /path/to/new-witness-directory",
-      ".venv/bin/python scripts/specs.py --check --conformance"
-    ],
-    "verified_this_checkpoint": [
-      "Seven source/oracle test groups; semantic frontend and independent corpus unchanged from canonical 0aef7a7",
-      "341 independent input cases through public Core admission/reference and native -O0/-O2 on 5320efe; source/cosmetic edits, both mutations and public CLI controls passed",
-      "Retained per-case Core/source-map/C/native witnesses and nine distinct control directories",
-      "Core regression at 0f7d2b2: 24 fixtures including one explicit known gap, 23 oracle inputs, storage/host, packed read/write and signed-word suites, foreign admission boundaries",
-      "Paired specs: 20 contracts, 42 retained features, 24 resource profiles, 62 reviewed sources and five grammar examples",
-      "Chromium 139 at e3c0af2: 16 theme/viewport cases plus keyboard, reader, motion, clipboard, offline and local-file flows; unchanged paired HTML in later fixes",
-      "Atlas at 5320efe: 181 HTML pages and 30,671 local links checked"
-    ],
-    "remaining": [
-      "Broader Surface resource/concurrency/value coverage",
-      "Rust-host and traversal Surface connectors",
-      "Held-out authoring/token study and deployment comparisons"
-    ],
-    "publication_tracking": "Use Git history and the bridge/canonical ref receipts for publication state; retained evidence does not by itself claim canonical delivery."
-  },
   "token_measurements": {
     "report": "docs/spec/results/surface-authoring.json",
     "kind": "six-task complete-source development probe",
@@ -408,6 +410,14 @@
         "all_exports": 538,
         "selected_export": 97
       }
-    }
+    },
+    "api_response_source_revision": "55facdc; 21-export fixture before later call-copy controls"
+  },
+  "call_sharing": {
+    "report": "docs/spec/results/surface-call-sharing.json",
+    "default": "inline",
+    "shared": "opt-in",
+    "complete_executable_size_win": false,
+    "capacity_control": "32 calls pass shared; inline reaches slot budget"
   }
 }
