@@ -158,7 +158,7 @@ def refusals():
     invalid = relabel(packet,b"CMYK",0)
     sof=invalid.index(b"\xff\xc0")
     sos=invalid.index(b"\xff\xda")
-    high,_,_=make(12,9,[(2,2),(1,1),(1,1),(1,1)],precision=12,sof=193)
+    high,_,_=make(12,9,[(2,1),(1,1),(1,1),(1,1)],precision=12,sof=193)
     pg,_,_=make_progressive(16,9,[(1,1)]*4)
     pg=relabel(pg,b"CMYK",0)
     later=pg.index(b"\xff\xda",pg.index(b"\xff\xda")+2)
@@ -166,7 +166,7 @@ def refusals():
         "adobe-repeated-frame-id":(invalid[:sof+13]+b"C"+invalid[sof+14:],False),
         "adobe-undefined-scan-id":(invalid[:sos+7]+b"X"+invalid[sos+8:],False),
         "adobe-ten-plus-samples-per-mcu":(invalid[:sof+11]+b"\x44"+invalid[sof+12:],False),
-        "unsupported-high-depth-subsampled-fourth-plane":(relabel(high,b"CMYK",0),False),
+        "unsupported-four-component-horizontal-422":(relabel(high,b"CMYK",0),False),
         "adobe-conflicting-transform-between-scans":(
             pg[:later]+segment(238,b"Adobe\x00\x64\0\0\0\0\2")+pg[later:],True),
     }

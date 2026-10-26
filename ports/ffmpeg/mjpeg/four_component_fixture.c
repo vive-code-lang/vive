@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     jpeg_set_quality(&c, 83, FALSE);
     for (int i = 0; i < channels; ++i) {
         c.comp_info[i].h_samp_factor = c.comp_info[i].v_samp_factor =
-            sampled && (i == 0 || i == 3) ? 2 : 1;
+            sampled && (i == 0 || (i == 3 && sampled == 1)) ? 2 : 1;
         if (!marked)
             c.comp_info[i].component_id = i + 1;
     }

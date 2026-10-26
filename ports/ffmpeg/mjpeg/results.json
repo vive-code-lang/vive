@@ -6593,6 +6593,256 @@
       }
     },
     {
+      "name": "alpha-12-small-k",
+      "process": "Four-component DCT and component identifiers",
+      "stock_stream": {
+        "width": 27,
+        "height": 21,
+        "pix_fmt": "yuva420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "frame_header": {
+        "marker": "SOF1",
+        "precision": 12,
+        "components": [
+          {
+            "id": 1,
+            "sampling": [
+              2,
+              2
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 2,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 3,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 4,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          }
+        ]
+      },
+      "sample_precision": 12,
+      "raw_bytes": 2884,
+      "bytes_consumed": 1046,
+      "detail": {
+        "restart": 1,
+        "stuffed": 2,
+        "blocks": 28
+      },
+      "stock_pixels": {
+        "samples": 1442,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "alpha_storage_words_with_low_four_bits_set": 124,
+      "fourth_channel_range": [
+        0,
+        4095
+      ],
+      "known_component_equation_scope": "Y, Cb, Cr",
+      "equation_vs_known_components_max_abs": 1,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "alpha-12-small-k-cmyk",
+      "process": "Four-component DCT and component identifiers",
+      "stock_stream": {
+        "width": 27,
+        "height": 21,
+        "pix_fmt": "yuva420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "frame_header": {
+        "marker": "SOF1",
+        "precision": 12,
+        "components": [
+          {
+            "id": 67,
+            "sampling": [
+              2,
+              2
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 77,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 89,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 75,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          }
+        ]
+      },
+      "sample_precision": 12,
+      "raw_bytes": 2884,
+      "bytes_consumed": 1049,
+      "detail": {
+        "restart": 8,
+        "stuffed": 4,
+        "blocks": 24
+      },
+      "stock_pixels": {
+        "samples": 1442,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "alpha_storage_words_with_low_four_bits_set": 124,
+      "fourth_channel_range": [
+        0,
+        4095
+      ],
+      "known_component_equation_scope": "Y, Cb, Cr",
+      "equation_vs_known_components_max_abs": 1,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "alpha-12-small-k-ycck",
+      "process": "Four-component DCT and component identifiers",
+      "stock_stream": {
+        "width": 27,
+        "height": 21,
+        "pix_fmt": "yuva420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "frame_header": {
+        "marker": "SOF2",
+        "precision": 12,
+        "components": [
+          {
+            "id": 1,
+            "sampling": [
+              2,
+              2
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 2,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 3,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 4,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          }
+        ]
+      },
+      "sample_precision": 12,
+      "raw_bytes": 2884,
+      "bytes_consumed": 1147,
+      "detail": {
+        "restart": 35,
+        "stuffed": 4,
+        "scans": 19,
+        "longest_eobrun": 2,
+        "new_ac_scans": 8,
+        "ac_refinement_scans": 8,
+        "dc_refinement_scans": 2
+      },
+      "stock_pixels": {
+        "samples": 1442,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "alpha_storage_words_with_low_four_bits_set": 120,
+      "fourth_channel_range": [
+        0,
+        4095
+      ],
+      "known_component_equation_scope": "Y, Cb, Cr",
+      "equation_vs_known_components_max_abs": 1,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
       "name": "arbitrary-three-ids-beginning-R",
       "process": "Four-component DCT and component identifiers",
       "stock_stream": {
@@ -7291,6 +7541,182 @@
         "forced_file_exit": 1,
         "auto_pipe_exit": 1
       }
+    },
+    {
+      "name": "libjpeg-photo-small-k-cmyk",
+      "process": "Four-component DCT and component identifiers",
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuva420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "frame_header": {
+        "marker": "SOF1",
+        "precision": 12,
+        "components": [
+          {
+            "id": 67,
+            "sampling": [
+              2,
+              2
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 77,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 89,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 75,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 0
+          }
+        ]
+      },
+      "sample_precision": 12,
+      "raw_bytes": 5804,
+      "bytes_consumed": 1117,
+      "detail": {
+        "external_encoder": "libjpeg-turbo",
+        "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320",
+        "photo": "testorig.ppm",
+        "fixture_arguments": [
+          12,
+          0,
+          2,
+          0,
+          1
+        ],
+        "coded_fourth_sampling": "1x1"
+      },
+      "stock_pixels": {
+        "samples": 2902,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "alpha_storage_words_with_low_four_bits_set": 302,
+      "fourth_channel_range": [
+        0,
+        1824
+      ],
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "libjpeg-photo-small-k-ycck",
+      "process": "Four-component DCT and component identifiers",
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuva420p16le",
+        "color_range": "pc",
+        "bits_per_raw_sample": "12"
+      },
+      "frame_header": {
+        "marker": "SOF2",
+        "precision": 12,
+        "components": [
+          {
+            "id": 1,
+            "sampling": [
+              2,
+              2
+            ],
+            "quantizer": 0
+          },
+          {
+            "id": 2,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 3,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 1
+          },
+          {
+            "id": 4,
+            "sampling": [
+              1,
+              1
+            ],
+            "quantizer": 0
+          }
+        ]
+      },
+      "sample_precision": 12,
+      "raw_bytes": 5804,
+      "bytes_consumed": 1567,
+      "detail": {
+        "external_encoder": "libjpeg-turbo",
+        "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320",
+        "photo": "testorig.ppm",
+        "fixture_arguments": [
+          12,
+          1,
+          2,
+          1,
+          1
+        ],
+        "coded_fourth_sampling": "1x1"
+      },
+      "stock_pixels": {
+        "samples": 2902,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "alpha_storage_words_with_low_four_bits_set": 302,
+      "fourth_channel_range": [
+        0,
+        1824
+      ],
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
     }
   ],
   "standard_stock_differences": [
@@ -7414,7 +7840,8 @@
       "coded_samples": 120,
       "expanded_samples": 437,
       "stock_different_from_component_interpolation": 0,
-      "first_difference": null
+      "first_difference": null,
+      "checked_stock_raw_equal": true
     },
     "12": {
       "frame": [
@@ -7433,7 +7860,102 @@
         "y": 1,
         "stock_storage_word": 63108,
         "interpolated_word": 63236
-      }
+      },
+      "checked_stock_raw_equal": true,
+      "padded_gray": [
+        16,
+        16
+      ],
+      "padded_gray_samples": 256,
+      "independent_native_byte_projection_equal": true
+    },
+    "wide_geometry_sweep": {
+      "dimensions": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          16,
+          15
+        ],
+        [
+          17,
+          17
+        ],
+        [
+          18,
+          20
+        ],
+        [
+          19,
+          23
+        ],
+        [
+          27,
+          21
+        ],
+        [
+          31,
+          33
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          33,
+          31
+        ],
+        [
+          48,
+          31
+        ],
+        [
+          63,
+          49
+        ],
+        [
+          64,
+          64
+        ],
+        [
+          71,
+          53
+        ]
+      ],
+      "scan_orders": [
+        "interleaved",
+        "separate",
+        "progressive"
+      ],
+      "frames": 57,
+      "native_raw_bytes": 269508,
+      "different_bytes": 0
     }
   },
   "refused": [
@@ -7485,7 +8007,7 @@
     "undefined-sos-component",
     "unsupported-12bit-411",
     "unsupported-12bit-440",
-    "unsupported-high-depth-subsampled-fourth-plane",
+    "unsupported-four-component-horizontal-422",
     "unsupported-spectral-range",
     "wrong-rst-number",
     "zero-height",
@@ -7497,7 +8019,7 @@
     "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
   },
   "cli": {
-    "program": ".research-cache/ffmpeg/mjpeg-qa/alpha-live-cli/vive-ffmpeg",
+    "program": ".research-cache/ffmpeg/mjpeg-qa/highalpha-live-cli/vive-ffmpeg",
     "refused": {
       "jpeg-forced-png": 1,
       "pgm-forced-mjpeg": 1,
@@ -7510,7 +8032,7 @@
         "missing-eoi": 1
       }
     },
-    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/alpha-live-cli-sanitized/vive-ffmpeg"
+    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/highalpha-live-cli-sanitized/vive-ffmpeg"
   },
   "historical_cli": {
     "program": ".research-cache/ffmpeg/full-jpeg-client/vive-ffmpeg",
