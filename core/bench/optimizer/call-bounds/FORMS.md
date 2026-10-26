@@ -8,7 +8,7 @@ The comparison uses compiler `00b020f` and its parent `6122e05`. The measured pa
 |---|---:|---|---:|---:|---:|---:|---:|
 | Reverse branch | 4,096 | Balanced | 8.858 | 8.468 | 7.050 | 7.392 | 0.941 [0.914, 0.961] |
 | Reverse branch | 4,096 | Short left | 8.522 | 7.915 | 6.147 | 6.932 | 0.907 [0.880, 0.946] |
-| Reverse branch | 65,536 | Balanced | 349.161 | 347.927 | 324.742 | 391.691 | 0.997 [0.993, 1.008] |
+| Reverse branch | 65,536 | Balanced | 349.161 | 347.927 | 324.742 | 391.691 | 0.996 [0.993, 1.008] |
 | Reverse branch | 65,536 | Short left | 346.612 | 345.490 | 338.822 | 389.545 | 0.995 [0.984, 1.008] |
 | Inclusive branch | 4,096 | Balanced | 8.845 | 8.265 | 7.071 | 7.417 | 0.927 [0.920, 0.960] |
 | Inclusive branch | 4,096 | Short left | 8.527 | 7.931 | 6.186 | 6.958 | 0.926 [0.892, 0.959] |
@@ -19,7 +19,7 @@ Times are medians of 24 complete blocks per cell. Each cell uses four balanced m
 
 ## Compiler cost and coverage
 
-The three newly recognized compilation requests took 5–6% longer. Median paired candidate/parent ratios were 1.061 [1.051, 1.075] for the reverse branch, 1.054 [1.026, 1.075] for the inclusive branch, and 1.061 [1.032, 1.084] for literal widths. Search-slice was 1.019 [1.003, 1.035]. The 14 remaining requests had interquartile ranges spanning 1. Each compiler ran in a fresh process, with 12 paired blocks in each order. [864 compiler observations](results/forms-compile.tsv)
+The three newly recognized compilation requests took 5–6% longer. Median paired candidate/parent ratios were 1.061 [1.051, 1.075] for the reverse branch, 1.054 [1.026, 1.075] for the inclusive branch, and 1.061 [1.032, 1.084] for literal widths. Search-slice was 1.019 [1.003, 1.034]. The 14 remaining requests had interquartile ranges spanning 1. Each compiler ran in a fresh process, with 12 paired blocks in each order. [864 compiler observations](results/forms-compile.tsv)
 
 All 730 pre-existing compilation requests retained their exit status, standard output and diagnostics, including 220 successes and 510 rejections. Eight of the eleven new sources selected a direct worker. The maximum, wrong branch, and shared-target cases kept the checked call. Parent and candidate each passed 7,337 native calls and 440 interpreter calls against the unsigned endpoint model in each GCC and Clang run. [Compilation comparison](results/forms-corpus.tsv) · [Source generator and model](check_forms.py)
 
