@@ -1,0 +1,31 @@
+proc encode_uvarint in value:word prefix payload width high ok prefix:word payload:word width:word err prefix:word payload:word width:word
+  lt value 240 -> single others
+single:
+  set prefix value
+  set payload 0
+  set width 0
+  return ok
+others:
+  le value 2287 -> compact long
+compact:
+  sub payload value 240
+  shr high payload 8
+  add prefix 240 high
+  and payload payload 255
+  set width 1
+  return ok
+long:
+  # Values above 2287 occupy at least two payload bytes.
+  set payload value
+  set width 2
+  shr high value 16
+count:
+  eq high 0 -> finish more
+more:
+  add width width 1
+  shr high high 8
+  jump count
+finish:
+  add prefix 247 width
+  return ok
+end

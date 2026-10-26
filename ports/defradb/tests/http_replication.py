@@ -1,7 +1,7 @@
 """Compare the same GraphQL write, replication, and pagination on two DefraDB binaries."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 import socket
@@ -13,20 +13,25 @@ from urllib.request import Request, urlopen
 
 
 @contextmanager
-def node(binary):
-    with tempfile.TemporaryDirectory(prefix="vive-defra-node-") as root:
+def node(binary, root=None):
+    if root is None:
+        directory = tempfile.TemporaryDirectory(prefix="vive-defra-node-")
+        options = ["--store", "memory", "--p2paddr", "/ip4/127.0.0.1/tcp/0"]
+    else:
+        directory = nullcontext(root)
+        options = ["--store", "regolith", "--no-p2p"]
+    with directory as root:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         address = f"127.0.0.1:{port}"
         with (Path(root) / "node.log").open("w+") as log:
             process = subprocess.Popen([
-                binary, "start", "--rootdir", root, "--url", address, "--store", "memory",
-                "--p2paddr", "/ip4/127.0.0.1/tcp/0", "--no-keyring", "--workers", "2",
+                binary, "start", "--rootdir", root, "--url", address, *options, "--no-keyring", "--workers", "2",
                 "--document-acp-type", "none", "--no-telemetry", "--log-level", "error",
             ], stdout=log, stderr=subprocess.STDOUT)
             try:
-                deadline = time.monotonic() + 20
+                deadline = time.monotonic() + 30
                 while time.monotonic() < deadline:
                     if process.poll() is not None:
                         log.seek(0)
@@ -42,10 +47,14 @@ def node(binary):
             finally:
                 process.terminate()
                 try:
-                    process.wait(timeout=8)
+                    status = process.wait(timeout=20)
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+                    raise
+                if status:
+                    log.seek(0)
+                    raise RuntimeError(f"Node exited with {status}: {log.read()}")
 
 
 def request(node_url, path, body=None):

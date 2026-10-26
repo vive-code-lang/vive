@@ -1,0 +1,63 @@
+--- a/crates/storage/src/keys/utils/mod.rs
++++ b/crates/storage/src/keys/utils/mod.rs
+@@ -6,6 +6,9 @@
+ 
+ #[cfg(test)]
+ mod tests;
++
++#[path = "vive_uvarint_binding.rs"]
++mod vive_uvarint;
+ 
+ /// Key separator character
+ pub const SEPARATOR: u8 = b'/';
+@@ -62,48 +65,13 @@
+ /// - Values 0-239: single byte (0x00-0xEF)
+ /// - Values 240-2287: two bytes (0xF0-0xF7)
+ /// - Larger values: marker byte + big-endian bytes
+-pub fn encode_uvarint_ascending(mut buf: Vec<u8>, value: u64) -> Vec<u8> {
+-    if value < 240 {
+-        buf.push(value as u8);
+-    } else if value <= 2287 {
+-        let v = value - 240;
+-        buf.push(0xF0 + (v >> 8) as u8);
+-        buf.push((v & 0xFF) as u8);
+-    } else {
+-        // Determine number of bytes needed
+-        let bytes_needed = (64 - value.leading_zeros()).div_ceil(8) as usize;
+-        buf.push(0xF7 + bytes_needed as u8);
+-
+-        // Encode big-endian
+-        for i in (0..bytes_needed).rev() {
+-            buf.push((value >> (i * 8)) as u8);
+-        }
+-    }
+-    buf
+-}
++pub use vive_uvarint::encode_uvarint_ascending;
+ 
+ /// The width and value of the uvarint `buf` starts with, or `None` when
+ /// `buf` is empty or too short to hold it. The one reader of the encoding:
+ /// it allocates nothing, so a caller that only needs to know where a value
+ /// ends can afford it anywhere.
+-pub(crate) fn read_uvarint(buf: &[u8]) -> Option<(usize, u64)> {
+-    let first = *buf.first()?;
+-    match first {
+-        0..=0xEF => Some((1, u64::from(first))),
+-        0xF0..=0xF7 => {
+-            let low = *buf.get(1)?;
+-            Some((2, 240 + (u64::from(first - 0xF0) << 8) + u64::from(low)))
+-        }
+-        _ => {
+-            let width = 1 + usize::from(first - 0xF7);
+-            let value = buf
+-                .get(1..width)?
+-                .iter()
+-                .fold(0, |value, byte| (value << 8) | u64::from(*byte));
+-            Some((width, value))
+-        }
+-    }
+-}
++pub(crate) use vive_uvarint::read_uvarint;
+ 
+ /// The length of the uvarint `buf` starts with, or `None` when `buf` is
+ /// empty or too short to hold it. Allocates nothing.
