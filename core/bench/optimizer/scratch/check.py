@@ -11,17 +11,24 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-WRAPPED = ["malloc", "calloc", "free", "vive_restore", "vive_forget_saved", "vive_dispose"]
+ALLOCATORS = ("malloc", "calloc", "free")
+SCRATCH_CALLS = ("vive_restore", "vive_forget_saved", "vive_dispose")
+
+
+def trace_calls(names):
+    return '#include "calls.h"\n' + "".join(f"#define {name} probe_{name}\n" for name in names)
 
 
 def compile_native(backend, runtime, work, args, observe, *, extra=()):
     generated = work / "generated.c"
-    generated.write_text(subprocess.check_output([backend, *args], text=True))
+    generated.write_text(trace_calls(ALLOCATORS + SCRATCH_CALLS) +
+                         subprocess.check_output([backend, *args], text=True))
+    traced_runtime = work / "traced-runtime.c"
+    traced_runtime.write_text(trace_calls(ALLOCATORS) + '#include "runtime.c"\n')
     exe = work / "program"
     subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-pthread",
-                    f"-I{runtime}", f"-DVIVE_OBSERVE={int(observe)}", generated, runtime / "runtime.c",
-                    HERE / "calls.c", *extra, *(f"-Wl,--wrap={name}" for name in WRAPPED),
-                    "-o", exe], check=True)
+                    f"-I{runtime}", f"-I{HERE}", f"-DVIVE_OBSERVE={int(observe)}", generated,
+                    traced_runtime, HERE / "calls.c", *extra, "-o", exe], check=True)
     return exe
 
 

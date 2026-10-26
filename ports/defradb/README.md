@@ -36,6 +36,7 @@ python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to
 python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/indexed_like.py /path/to/original/defra /path/to/ported/defra
 ```
 
 The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.
@@ -48,7 +49,8 @@ The cursor probe creates five documents under a local access-control policy. The
 
 - A directly constructed `LimitNode(Some(0))` returns no rows and never polls its child. The GraphQL planner translates `limit: 0` to unlimited. In the stored-document fixture, that query returns all five non-null strings.
 - An existing upstream issue affects pagination when a rank index caps candidates before access checks. With A and D visible out of four documents, both original and ported CLIs returned A and D before indexing and only A after indexing for `limit: 2`. The unbounded query still returned A and D. [Reproduction and cursor controls](../../docs/vive/research/defradb-2026-10-25/independent-controls.md#2-ordinary-limitoffset-and-cursor-pagination-differ)
-- A negated LIKE on a null or non-string value passes the residual filter but fails the index value filter. The shared matcher sees strings only.
+- A negated LIKE on a null or non-string value passes the residual filter but fails the index value filter. The public probe observes the absent and explicitly null rows for `_nlike: "%%"` only before indexing.
+- In pinned Rust, `_ilike: "A%B"` matches `ab` and `AB` with and without the string index. The public LIKE probe checks the index reads in each plan. At Go revisions `a19570c8` (current), `53f0e76a` (compatibility) and `c4b4e2c6` (FFI corpus), the same HTTP query returns both rows on a collection scan and neither on the indexed path.
 - On an equal LWW priority, only strictly greater bytes win. An empty incoming value deletes the stored value when applied. A later nonempty value at that same priority can resurrect it.
 - The `storage::keys::utils` codec emits `00` for zero and `F9 08 F0` for 2288. It also accepts noncanonical inputs, including `F8 00` for zero. DefraDB's separate `storage::encoding` codec emits `88` for zero and retains its original implementation.
 - Document IDs use a separate LEB128 version prefix. For an overlong encoding of version 1, Rust takes the UUID from binary offset 1. Rust rejects version 65,537 and reports `InvalidVersion(1)`; Go at `a19570c8` accepts it after narrowing. A canonical version-1 binary ID has 17 bytes in pinned Rust and 19 bytes in that Go revision.
