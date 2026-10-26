@@ -1,0 +1,23 @@
+import storage
+
+# FFmpeg 8.1.1 converts full-range 8-bit YUV420P to limited range through
+# a 15-bit intermediate. Folding the Q14 coefficient, endpoint offset and
+# constant final rounding into one shift preserves the pinned scaler's bytes.
+# Y spans 16..235. Chroma spans 16..240. Codes 37 and 218 distinguish this
+# fixed-point conversion from rounding 224*x/255 to the nearest integer.
+private proc limit_luma in sample:word ok = err =
+  mul sample sample 14071
+  add sample sample 270391
+  shr sample sample 14
+  return ok
+end
+
+private proc limit_chroma in sample:word ok = err =
+  mul sample sample 14393
+  add sample sample 270201
+  shr sample sample 14
+  return ok
+end
+
+map range_luma inplace u8 limit_luma
+map range_chroma inplace u8 limit_chroma

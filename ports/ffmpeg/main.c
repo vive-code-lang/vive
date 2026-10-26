@@ -1,6 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
 #include "flac_output.h"
+#ifdef VIVE_WITH_ENCODE
+#include "encode/encode.h"
+#endif
 #ifdef VIVE_WITH_REMUX
 #include "remux/host.h"
 #endif
@@ -248,6 +251,9 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+#ifdef VIVE_WITH_ENCODE
+    if (encode_requested(argc, argv)) return encode_command(argc, argv);
+#endif
 #ifdef VIVE_WITH_REMUX
     if (remux_requested(argc, argv)) return remux_command(argc, argv);
 #endif

@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "encode.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+bool encode_requested(int argc, char **argv)
+{
+    /* This profile requests the encoder explicitly. The Y4M rawvideo
+       command and Matroska stream copy continue using their own selectors. */
+    for (int i = 1; i + 1 < argc; ++i)
+        if ((!strcmp(argv[i], "-c:v") || !strcmp(argv[i], "-vcodec")) && !strcmp(argv[i+1], "mpeg4"))
+            return true;
+    return false;
+}
+
+static int usage(void)
+{
+    fputs("usage: vive-ffmpeg [-y] [-xerror] -f yuv4mpegpipe -i INPUT [-an] -c:v mpeg4 "
+          "-bf 2 -g 12 -q:v 3 [-threads:v 1] [-frames:v N] -f matroska OUTPUT\n", stderr);
+    return 2;
+}
+
+int encode_command(int argc, char **argv)
+{
+    const char *input = NULL, *output = NULL;
+    bool overwrite = false, xerror = false, y4m = false, mkv = false, encoder = false, bf = false, gop = false, q = false;
+    uint64_t limit = UINT64_MAX;
+    int threads = 0;
+    for (int i = 1; i < argc; ++i) {
+        const char *a = argv[i];
+        if (!strcmp(a, "-y")) overwrite = true;
+        else if (!strcmp(a, "-xerror")) xerror = true;
+        else if (!strcmp(a, "-nostdin") || !strcmp(a, "-hide_banner") || !strcmp(a, "-an")) continue;
+        else if ((!strcmp(a, "-v") || !strcmp(a, "-loglevel")) &&
+                 i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
+        else if (!strcmp(a, "-f") && !input && i+1 < argc && !strcmp(argv[i+1],"yuv4mpegpipe")) {
+            y4m = true; ++i;
+        } else if (!strcmp(a, "-i") && !input && i+1 < argc) input = argv[++i];
+        else if ((!strcmp(a, "-c:v") || !strcmp(a, "-vcodec")) && input && i+1 < argc && !strcmp(argv[i+1],"mpeg4")) {
+            encoder = true; ++i;
+        } else if (!strcmp(a,"-bf") && input && i+1 < argc && !strcmp(argv[i+1],"2")) {
+            bf = true; ++i;
+        } else if (!strcmp(a,"-g") && input && i+1 < argc && !strcmp(argv[i+1],"12")) {
+            gop = true; ++i;
+        } else if (!strcmp(a,"-q:v") && input && i+1 < argc && !strcmp(argv[i+1],"3")) {
+            q = true; ++i;
+        } else if ((!strcmp(a,"-threads:v") || !strcmp(a,"-threads")) && i+1 < argc && !strcmp(argv[i+1],"1")) {
+            if (input) threads = 1;
+            ++i;
+        } else if (!strcmp(a,"-frames:v") && input && i+1 < argc) {
+            const char *n = argv[++i]; char *end;
+            if (*n < '0' || *n > '9') return usage();
+            errno = 0;
+            limit = strtoull(n,&end,10);
+            if (errno || *end) return usage();
+        } else if (!strcmp(a,"-f") && input && i+1 < argc && !strcmp(argv[i+1],"matroska")) {
+            mkv = true; ++i;
+        } else if (input && !output && (a[0] != '-' || !strcmp(a,"-"))) output = a;
+        else return usage();
+    }
+    if (!input || !output || !y4m || !mkv || !encoder || !bf || !gop || !q) return usage();
+    return ve_run_command(input,output,overwrite,xerror,threads,limit);
+}

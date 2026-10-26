@@ -75,6 +75,8 @@ For native RGB24 input, `-c:v qoi -f image2pipe` emits one independently decodab
 
 The same program accepts `-copyts -i input.mov -map 0:v:0 -map '0:a:0?' -c copy -f matroska output.mkv`. Vive owns the packet and writer state transitions, including the case where the muxer takes a packet and then returns an error. [Command profile and timestamp evidence](remux/)
 
+For progressive YUV420P Y4M input, `-c:v mpeg4 -bf 2 -g 12 -q:v 3 -f matroska` runs the buffered encoder loop in Vive. Checked resource states enforce which frame can be retried, when to flush the codec and when an encoded packet has been consumed. MPEG-4 compression and the Matroska writer use FFmpeg. [Command, ownership and failure behavior](encode/)
+
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 
 ## Language work

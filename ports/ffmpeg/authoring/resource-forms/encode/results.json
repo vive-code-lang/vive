@@ -1,0 +1,113 @@
+{
+  "source_revision": "d857e378f3ed3dfe55671739db659902c1de56ca",
+  "forms_revision": "9f6f6f58882aac311e2981fc0d569d793bb5f4f4",
+  "compiler_revision": "4f0088599786dac617866c53603416c915ac46da",
+  "scope": "source and code generation; no media run",
+  "encoding_note": "Entire files include comments; isolated uncovered bodies joined by a blank line and final newline.",
+  "counts": {
+    "codec_baseline": {
+      "bytes": 8636,
+      "o200k_base": 2296,
+      "cl100k_base": 2299
+    },
+    "codec_authored": {
+      "bytes": 7889,
+      "o200k_base": 2036,
+      "cl100k_base": 2039
+    },
+    "scheduler_driver": {
+      "bytes": 4507,
+      "o200k_base": 1081,
+      "cl100k_base": 1083
+    },
+    "codec_plus_driver_baseline": {
+      "bytes": 13143,
+      "o200k_base": 3377,
+      "cl100k_base": 3382
+    },
+    "codec_plus_driver_authored": {
+      "bytes": 12396,
+      "o200k_base": 3117,
+      "cl100k_base": 3122
+    },
+    "uncovered_bodies_only": {
+      "bytes": 4200,
+      "o200k_base": 1180,
+      "cl100k_base": 1182
+    },
+    "same_handle_on_both_exits_only": {
+      "bytes": 859,
+      "o200k_base": 240,
+      "cl100k_base": 240
+    },
+    "existing_library_forms": {
+      "bytes": 355,
+      "o200k_base": 123,
+      "cl100k_base": 123
+    }
+  },
+  "matches": {
+    "acquire": [
+      "enc_input",
+      "enc_output",
+      "enc_frame",
+      "enc_packet"
+    ],
+    "consume": [
+      "enc_free_frame",
+      "enc_free_packet",
+      "enc_close_input",
+      "enc_close_encoder",
+      "enc_close_draining",
+      "enc_abort_setup",
+      "enc_close_output"
+    ]
+  },
+  "uncovered": [
+    "enc_open",
+    "enc_header",
+    "enc_read",
+    "enc_send",
+    "enc_retry_receive",
+    "enc_cancel_send",
+    "enc_flush",
+    "enc_receive",
+    "enc_drain",
+    "enc_release_sent",
+    "enc_drop_frame",
+    "enc_drop_packet",
+    "enc_write",
+    "enc_trailer"
+  ],
+  "same_handle_on_both_exits": [
+    "enc_release_sent",
+    "enc_drop_frame",
+    "enc_drop_packet",
+    "enc_trailer"
+  ],
+  "rejected_form_uses": {
+    "retained_handle_on_unref": "private local nounwind leaf and both return shapes must match",
+    "multiword_retry_owner": "resource must have the declared field types in this module",
+    "additional_live_encoder_input": "private local nounwind leaf and both return shapes must match"
+  },
+  "qualification": {
+    "ordinary_codec_byte_identical": true,
+    "checked": {
+      "baseline": "checked 49 typed procedures",
+      "candidate": "checked 49 typed procedures"
+    },
+    "wrong_or_absent_foreign_grant_rejected": true,
+    "generated_c_byte_identical": true,
+    "generated_c_bytes": 24451,
+    "foreign_leaves_declared": 20,
+    "foreign_leaves_emitted": 19,
+    "foreign_leaves_unreachable_from_scheduler": [
+      "ve_packet_unref"
+    ],
+    "object_byte_identical": {
+      "optimized": 2176,
+      "sanitized": 5888
+    },
+    "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)"
+  }
+}
