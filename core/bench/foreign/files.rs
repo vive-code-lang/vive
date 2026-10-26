@@ -2,6 +2,8 @@ use std::cell::RefCell;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::os::fd::{AsRawFd, RawFd};
+mod fd_probe;
+use fd_probe::fd_open;
 
 struct Cursor {
     file: File,
@@ -64,14 +66,8 @@ unsafe extern "C" fn vf_try_destroy(handle: u64) -> bool {
 }
 
 extern "C" {
-    fn dup(fd: RawFd) -> RawFd;
     fn vive_walk_pair(a: u64, na: u64, b: u64, nb: u64, out: *mut u64) -> bool;
     fn vive_retry_close(start: u64, count: u64, out: *mut u64) -> bool;
-}
-
-fn dup_errno(fd: RawFd) -> Option<i32> {
-    assert_eq!(unsafe { dup(fd) }, -1, "descriptor {fd} is still open");
-    std::io::Error::last_os_error().raw_os_error()
 }
 
 fn case(trace: Trace, expected: Option<u64>, acquired: usize, run: impl FnOnce(*mut u64) -> bool) {
@@ -85,7 +81,7 @@ fn case(trace: Trace, expected: Option<u64>, acquired: usize, run: impl FnOnce(*
         assert_eq!((s.fds.len(), s.destroys), (acquired, acquired));
         if let [a, b] = s.fds.as_slice() { assert_ne!(a, b); }
         for fd in &s.fds {
-            assert_eq!(dup_errno(*fd), dup_errno(-1));
+            assert!(!fd_open(*fd), "descriptor {fd} is still open");
         }
     });
 }
