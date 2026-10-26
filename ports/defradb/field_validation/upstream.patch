@@ -1,0 +1,192 @@
+diff --git a/crates/db/src/collection/validation.rs b/crates/db/src/collection/validation.rs
+index d4e0472..5d5c8da 100644
+--- a/crates/db/src/collection/validation.rs
++++ b/crates/db/src/collection/validation.rs
+@@ -1,5 +1,8 @@
+ use super::*;
+ 
++#[path = "vive_field_validation_binding.rs"]
++mod field_validation;
++
+ impl Collection {
+     /// Matches Go's validateCollectionFieldDefaultValue.
+     pub(crate) fn validate_default_values(schema: &CollectionVersion) -> Result<()> {
+@@ -32,47 +35,7 @@ impl Collection {
+     /// Unknown fields (not in schema) are allowed for flexibility.
+     pub fn validate_document(&self, doc: &Document) -> Result<()> {
+         for field_def in &self.def.fields {
+-            // Skip _docID field - it's handled separately
+-            if field_def.name == "_docID" {
+-                continue;
+-            }
+-
+-            match doc.get(&field_def.name) {
+-                Some(value) if value.is_nil() && !field_def.kind.is_nillable() => {
+-                    return Err(Error::InvalidDocument(format!(
+-                        "null value provided for non-nillable field. Name: {}",
+-                        field_def.name
+-                    )));
+-                }
+-                Some(value) if !is_value_compatible_with_kind(value, &field_def.kind) => {
+-                    return Err(Error::InvalidDocument(format!(
+-                        "Field '{}' has incompatible type: expected {:?}, got {:?}",
+-                        field_def.name, field_def.kind, value
+-                    )));
+-                }
+-                Some(value)
+-                    if field_def.size != 0
+-                        // Go only enforces `size` on scalar-array kinds; a JSON
+-                        // (or other non-array) field may still hold an array.
+-                        && matches!(field_def.kind, FieldKind::ScalarArray(_))
+-                        && value
+-                            .scalar_array_len()
+-                            .is_some_and(|len| len != field_def.size) =>
+-                {
+-                    return Err(Error::InvalidDocument(format!(
+-                        "array size mismatch. Actual: {}, Expected: {}",
+-                        value.scalar_array_len().unwrap_or_default(),
+-                        field_def.size
+-                    )));
+-                }
+-                None if !field_def.kind.is_nillable() => {
+-                    return Err(Error::InvalidDocument(format!(
+-                        "value not provided for non-nillable field. Name: {}",
+-                        field_def.name
+-                    )));
+-                }
+-                _ => {}
+-            }
++            field_validation::validate(field_def, doc)?;
+         }
+         Ok(())
+     }
+@@ -141,7 +104,7 @@ fn is_value_compatible_with_kind(value: &NormalValue, kind: &FieldKind) -> bool
+ 
+     match kind {
+         FieldKind::Scalar(scalar) => is_value_compatible_with_scalar(value, *scalar),
+-        FieldKind::ScalarArray(array) => is_value_compatible_with_array(value, *array),
++        FieldKind::ScalarArray(array) => field_validation::array_compatible(value, *array),
+         // Relations are stored as document IDs (strings) or nested documents
+         FieldKind::Relation { is_array, .. }
+         | FieldKind::SelfRef { is_array, .. }
+@@ -242,120 +205,3 @@ fn is_value_compatible_with_scalar(value: &NormalValue, scalar: ScalarKind) -> b
+         _ => false,
+     }
+ }
+-
+-/// Check if a NormalValue is compatible with a ScalarArrayKind.
+-fn is_value_compatible_with_array(value: &NormalValue, array: ScalarArrayKind) -> bool {
+-    // Accept empty arrays of any type (JSON can't infer type from empty array)
+-    if is_empty_array(value) {
+-        return true;
+-    }
+-
+-    match array {
+-        ScalarArrayKind::BoolArray => matches!(value, NormalValue::BoolArray(_)),
+-        ScalarArrayKind::IntArray => matches!(value, NormalValue::IntArray(_)),
+-        ScalarArrayKind::Float64Array => {
+-            // Accept Int and Float32 arrays for Float64 fields (JSON might parse as ints,
+-            // embedding providers may return f32 vectors)
+-            matches!(
+-                value,
+-                NormalValue::Float64Array(_)
+-                    | NormalValue::Float32Array(_)
+-                    | NormalValue::IntArray(_)
+-            )
+-        }
+-        ScalarArrayKind::Float32Array => {
+-            // Accept Int and Float64 arrays for Float32 fields
+-            matches!(
+-                value,
+-                NormalValue::Float32Array(_)
+-                    | NormalValue::Float64Array(_)
+-                    | NormalValue::IntArray(_)
+-            )
+-        }
+-        ScalarArrayKind::StringArray => matches!(value, NormalValue::StringArray(_)),
+-        ScalarArrayKind::DateTimeArray => matches!(value, NormalValue::TimeArray(_)),
+-        // Nillable arrays: also accept the non-nillable version
+-        ScalarArrayKind::NillableBoolArray => {
+-            matches!(
+-                value,
+-                NormalValue::NillableBoolArray(_)
+-                    | NormalValue::NillableBoolElementArray(_)
+-                    | NormalValue::BoolArray(_)
+-            )
+-        }
+-        ScalarArrayKind::NillableIntArray => {
+-            matches!(
+-                value,
+-                NormalValue::NillableIntArray(_)
+-                    | NormalValue::NillableIntElementArray(_)
+-                    | NormalValue::IntArray(_)
+-            )
+-        }
+-        ScalarArrayKind::NillableFloat64Array => {
+-            matches!(
+-                value,
+-                NormalValue::NillableFloat64Array(_)
+-                    | NormalValue::NillableFloat64ElementArray(_)
+-                    | NormalValue::Float64Array(_)
+-                    | NormalValue::IntArray(_)
+-            )
+-        }
+-        ScalarArrayKind::NillableFloat32Array => {
+-            matches!(
+-                value,
+-                NormalValue::NillableFloat32Array(_)
+-                    | NormalValue::NillableFloat32ElementArray(_)
+-                    | NormalValue::Float32Array(_)
+-                    | NormalValue::Float64Array(_)
+-                    | NormalValue::IntArray(_)
+-            )
+-        }
+-        ScalarArrayKind::NillableStringArray => {
+-            matches!(
+-                value,
+-                NormalValue::NillableStringArray(_)
+-                    | NormalValue::NillableStringElementArray(_)
+-                    | NormalValue::StringArray(_)
+-            )
+-        }
+-        ScalarArrayKind::NillableDateTimeArray => {
+-            matches!(
+-                value,
+-                NormalValue::NillableTimeArray(_)
+-                    | NormalValue::NillableTimeElementArray(_)
+-                    | NormalValue::TimeArray(_)
+-            )
+-        }
+-        _ => false,
+-    }
+-}
+-
+-/// Check if a NormalValue is an empty array of any type.
+-fn is_empty_array(value: &NormalValue) -> bool {
+-    match value {
+-        NormalValue::BoolArray(arr) => arr.is_empty(),
+-        NormalValue::IntArray(arr) => arr.is_empty(),
+-        NormalValue::Float32Array(arr) => arr.is_empty(),
+-        NormalValue::Float64Array(arr) => arr.is_empty(),
+-        NormalValue::StringArray(arr) => arr.is_empty(),
+-        NormalValue::TimeArray(arr) => arr.is_empty(),
+-        // NillableXxxArray wraps Option<Vec<_>>
+-        NormalValue::NillableBoolArray(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        NormalValue::NillableIntArray(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        NormalValue::NillableFloat32Array(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        NormalValue::NillableFloat64Array(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        NormalValue::NillableStringArray(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        NormalValue::NillableTimeArray(opt) => opt.as_ref().is_none_or(|v| v.is_empty()),
+-        // NillableXxxElementArray wraps Vec<Option<_>>
+-        NormalValue::NillableBoolElementArray(arr) => arr.is_empty(),
+-        NormalValue::NillableIntElementArray(arr) => arr.is_empty(),
+-        NormalValue::NillableFloat32ElementArray(arr) => arr.is_empty(),
+-        NormalValue::NillableFloat64ElementArray(arr) => arr.is_empty(),
+-        NormalValue::NillableStringElementArray(arr) => arr.is_empty(),
+-        NormalValue::NillableTimeElementArray(arr) => arr.is_empty(),
+-        // Stored values decode without their kind, so every empty array reads
+-        // back as an empty JSON array.
+-        NormalValue::JsonArray(arr) => arr.is_empty(),
+-        _ => false,
+-    }
+-}

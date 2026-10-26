@@ -1,0 +1,31 @@
+# Elements use the pinned ScalarKind identifiers (Int=4, Float64=6, Float32=8).
+# Wrapped values have nillable elements or come from a nillable array variant.
+proc field_validation_array in expected:word nullable_elements:word actual:word wrapped:word empty:word compatible ok compatible:bool err compatible:bool
+  eq empty 1 -> accept shape
+shape:
+  eq wrapped 0 -> plain nillable
+nillable:
+  eq nullable_elements 1 -> exact reject
+exact:
+  eq actual expected -> accept reject
+plain:
+  eq actual expected -> accept numeric
+numeric:
+  eq expected 8 -> float32 float64_kind
+float32:
+  eq actual 6 -> accept integer
+float64_kind:
+  eq expected 6 -> float64 reject
+float64:
+  eq nullable_elements 1 -> integer widened
+widened:
+  eq actual 8 -> accept integer
+integer:
+  eq actual 4 -> accept reject
+accept:
+  bool-set compatible true
+  return ok
+reject:
+  bool-set compatible false
+  return ok
+end
