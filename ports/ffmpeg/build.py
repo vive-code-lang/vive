@@ -59,6 +59,10 @@ def main():
     formats += export("wav_mux", ["wav_header", "wav_header_bits", "wav_header_layout"])
     formats += export("wav_pcm", ["wav_pcm_convert"])
     formats += export("wav_stream", ["wav_stream_start", "wav_stream_chunk", "wav_stream_extent", "wav_stream_frames"])
+    formats += export("wav_container", ["wav_demux_info", "wav_ffmpeg_info", "wav_ffmpeg_pipe_info", "wav_ffmpeg_audio_info",
+                                       "wav_container_start", "wav_ds64_size", "wav_ds64", "wav_validate_table",
+                                       "wav_table_done", "wav_stream_step", "wav_wire_audio", "wav_rifx_format", "wav_swap_pcm"])
+    formats += export("wav_wide_mux", ["wav_rf64_header", "wav_ffmpeg_header", "wav_rifx_header", "wav_ffmpeg_pad"])
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])

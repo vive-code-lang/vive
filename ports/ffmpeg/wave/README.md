@@ -13,7 +13,7 @@ The checked writer follows FFmpeg 8.1.1’s `-bitexact` integer header choices. 
 
 Narrowing integer samples drops the low bits. Widening preserves amplitude by left-aligning the sample in the destination. The checked converter centers unsigned 8-bit silence at 128. A short destination or partial source sample leaves both the destination and the reported byte count untouched. [Sample conversion](../wav_pcm.vive)
 
-An extensible precision of zero uses the full container width. Smaller valid widths are accepted when rounding them to whole bytes gives the container width, including 12-in-16, 20-in-24 and 28-in-32. The pinned decoder chooses different framing for widths that round to fewer bytes. In particular, it treats 24 valid bits in a 32-bit word as Cool Edit floating point. This integer path refuses that form, the float16 marker used by Cool Edit, IEEE float subtypes and integer containers other than 8, 16, 24 or 32 bits. RF64/BW64, big-endian RIFX and other WAVE codecs require separate format or codec support.
+An extensible precision of zero uses the full container width. Smaller valid widths are accepted when rounding them to whole bytes gives the container width, including 12-in-16, 20-in-24 and 28-in-32. The pinned decoder chooses different framing for widths that round to fewer bytes. In particular, it treats 24 valid bits in a 32-bit word as Cool Edit floating point. This integer path refuses that form, the float16 marker used by Cool Edit, IEEE float subtypes and integer containers other than 8, 16, 24 or 32 bits. RF64/BW64 and big-endian RIFX have a separate, 64-bit reader and checked writers. [Wide containers and FFmpeg behavior](wide.md)
 
 ## Replay
 

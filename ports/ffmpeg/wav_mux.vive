@@ -1,4 +1,5 @@
 import ../../core/std/byte_io.vive
+import wav_layout.vive
 
 # Advance the byte cursor only after the complete field is written.
 private proc wav_append16 in dst:mutbytes cursor:word value:word ok = err =
@@ -99,7 +100,6 @@ maybe_mulaw:
 g711:
   le channels 2 ?
   eq bits 8 ?
-  set fmt_size 18
   set header 40
   jump layout
 pcm:
@@ -107,7 +107,6 @@ pcm:
   le bits 32 ?
   and tail bits 7
   eq tail 0 ?
-  set fmt_size 16
   set header 28
 layout:
   set tag format
@@ -115,18 +114,10 @@ layout:
   mul block channels width
   mul rate_bytes block rate
   le rate_bytes 0xffffffff ?
-  lt 48000 rate -> extend precision
-precision:
-  lt 16 bits -> extend layout_mask
-layout_mask:
-  eq mask 0 -> size_header standard_mono
-standard_mono:
-  eq mask 4 -> size_header standard_stereo
-standard_stereo:
-  eq mask 3 -> size_header extend
+  call wav_fmt_size format rate bits mask fmt_size ?
+  eq fmt_size 40 -> extend size_header
 extend:
   set tag 65534
-  set fmt_size 40
 size_header:
   add header header fmt_size
   bytes.len space dst

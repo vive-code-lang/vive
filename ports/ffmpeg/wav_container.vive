@@ -1,0 +1,748 @@
+import wav.vive
+import wav_stream.vive
+import wav_layout.vive
+
+# kind 0 RIFF, 1 RF64, 2 BW64, 3 RIFX. The returned size excludes
+# the first 12 bytes. Wide containers get their real bound from ds64.
+proc wav_container_start in src:bytes strict:word kind?:word left?:word ok = kind left err =
+  locals tag:word size:word form:word k:word n:word
+  bytes.read tag src 0 u32le ?
+  bytes.read form src 8 u32le ?
+  eq form 0x45564157 ?
+  eq tag 0x46464952 -> riff rf
+rf:
+  eq tag 0x34364652 -> rf64 bw
+bw:
+  eq tag 0x34365742 -> bw64 rifx
+rf64:
+  set k 1
+  jump wide
+bw64:
+  set k 2
+wide:
+  bytes.read size src 4 u32le ?
+  eq strict 0 -> open marker
+marker:
+  eq size 0xffffffff ?
+  jump open
+rifx:
+  eq tag 0x58464952 ?
+  set k 3
+  bytes.read size src 4 u32be ?
+  jump sized
+riff:
+  set k 0
+  bytes.read size src 4 u32le ?
+sized:
+  eq size 0xffffffff -> open finite
+finite:
+  le 4 size ?
+  sub n size 4
+  jump done
+open:
+  set n 0xffffffffffffffff
+done:
+  set kind k
+  set left n
+  return ok
+end
+
+proc wav_chunk_head in src:bytes kind:word tag?:word size?:word ok = tag size err =
+  locals k:word n:word
+  bytes.read k src 0 u32le ?
+  eq kind 3 -> big little
+big:
+  bytes.read n src 4 u32be ?
+  jump done
+little:
+  bytes.read n src 4 u32le ?
+done:
+  set tag k
+  set size n
+  return ok
+end
+
+# Validate ds64's fixed prefix and table extent before an entry is read.
+# riff/data zero are FFmpeg's unpatched nonseekable header. The strict reader
+# consumes to EOF in that case; stock treats the zero as an empty data chunk.
+proc wav_ds64 in src:bytes size:word strict:word left?:word data?:word samples?:word rows?:word ok = left data samples rows err =
+  locals riff:word n:word count:word entries:word needed:word padded:word lower:word rem:word
+  le 24 size ?
+  bytes.read riff src 0 u64le ?
+  bytes.read n src 8 u64le ?
+  bytes.read count src 16 u64le ?
+  eq strict 0 -> registered full
+registered:
+  # wavdec reads only dataSize and sampleCount, both as signed offsets.
+  # It ignores ds64's outer size and optional table, even on malformed input.
+  le n 0x7fffffffffffffff ?
+  le count 0x7fffffffffffffff ?
+  set rem 0xffffffffffffffff
+  set entries 0
+  jump done
+full:
+  le 28 size ?
+  bytes.read entries src 24 u32le ?
+  mul needed entries 12
+  add needed needed 28
+  le needed size ?
+  eq riff 0 -> open riff_sentinel
+riff_sentinel:
+  eq riff 0xffffffffffffffff -> open finite
+finite:
+  le riff 0x7fffffffffffffff ?
+  and padded size 1
+  add lower size padded
+  add lower lower 12
+  le lower riff ?
+  sub rem riff lower
+  le n rem ?
+  jump done
+open:
+  set rem 0xffffffffffffffff
+  eq strict 0 -> done unknown
+unknown:
+  eq n 0 -> indefinite done
+indefinite:
+  set n 0xffffffffffffffff
+done:
+  set left rem
+  set data n
+  set samples count
+  set rows entries
+  return ok
+end
+
+# The ordered table includes occurrences of non-data chunks. ID ordering
+# across different names is unrestricted. Repeated names match by occurrence.
+private proc wav_match_entry in src:bytes pos:word entries:word used:owner id:word result?:word ok = result err =
+  locals i:word posn:word tag:word index:word bit:word mark:word seen:word n:word
+  set i 0
+  set posn pos
+scan:
+  lt i entries ?
+  bytes.read tag src posn u32le ?
+  eq tag id -> marks next
+marks:
+  shr index i 6
+  and bit i 63
+  shl bit 1 bit
+  owner.load mark used index ?
+  and seen mark bit
+  eq seen 0 -> found next
+found:
+  add posn posn 4
+  bytes.read n src posn u64le ?
+  le n 0x7fffffffffffffff ?
+  xor mark mark bit
+  owner.store used index mark ?
+  set result n
+  return ok
+next:
+  drop tag
+  add posn posn 12
+  add i i 1
+  jump scan
+end
+
+# Settle a whole encoded audio extent. Stock includes a seekable odd RF64
+# pad in dataSize. A valid RF64 sample count identifies that single pad.
+proc wav_payload_extent in kind:word strict:word count:word length:word frame:word size?:word ok = size err =
+  locals frames:word tail:word prior:word odd:word
+  eq length 0xffffffffffffffff -> unknown finite
+unknown:
+  set size length
+  return ok
+finite:
+  eq kind 1 -> rf bw
+bw:
+  eq kind 2 -> stock aligned
+rf:
+  eq strict 0 -> rounded maybe_pad
+maybe_pad:
+  eq count 0 -> aligned nonempty
+nonempty:
+  lt 0 length -> try_pad aligned
+try_pad:
+  sub prior length 1
+  and odd prior 1
+  eq odd 1 -> count_samples aligned
+count_samples:
+  divmod frames tail prior frame ?
+  eq tail 0 -> compare aligned
+compare:
+  eq frames count -> trimmed aligned
+trimmed:
+  set size prior
+  return ok
+stock:
+  eq strict 0 -> rounded aligned
+rounded:
+  divmod frames tail length frame ?
+  sub size length tail
+  return ok
+aligned:
+  divmod frames tail length frame ?
+  eq tail 0 ?
+  set size length
+  return ok
+end
+
+proc wav_rifx_format in src:bytes base:word size:word strict:word tag?:word channels?:word rate?:word align?:word mask?:word ok = tag channels rate align mask err =
+  locals at:word code:word ch:word hz:word average:word block:word bits:word width:word expected:word extra:word
+  le 14 size ?
+  bytes.read code src base u16be ?
+  add at base 2
+  bytes.read ch src at u16be ?
+  le 1 ch ?
+  le ch 8 ?
+  add at base 4
+  bytes.read hz src at u32be ?
+  le 1 hz ?
+  le hz 0x7fffffff ?
+  add at base 8
+  bytes.read average src at u32be ?
+  add at base 12
+  bytes.read block src at u16be ?
+  eq size 14 -> legacy depth
+legacy:
+  set bits 8
+  jump codec
+depth:
+  le 16 size ?
+  add at base 14
+  bytes.read bits src at u16be ?
+  eq size 16 -> codec extended
+extended:
+  # libavformat refuses RIFX WAVEFORMATEX. The strict parser accepts a
+  # checked classic PCM extension with no private payload.
+  eq strict 1 ?
+  le 18 size ?
+  add at base 16
+  bytes.read extra src at u16be ?
+  eq extra 0 ?
+codec:
+  eq code 1 -> pcm law
+pcm:
+  le 8 bits ?
+  le bits 32 ?
+  and expected bits 7
+  eq expected 0 ?
+  shr width bits 3
+  jump framing
+law:
+  eq code 6 -> g711 mulaw
+mulaw:
+  eq code 7 ?
+g711:
+  le ch 2 ?
+  eq bits 8 ?
+  set width 1
+framing:
+  mul expected width ch
+  eq expected block ?
+  mul expected hz block
+  eq expected average ?
+  set tag code
+  set channels ch
+  set rate hz
+  set align block
+  set mask 0
+  return ok
+end
+
+proc wav_demux_info in src:bytes tag?:word ch?:word rate?:word align?:word mask?:word offset?:word size?:word big?:word ok = tag ch rate align mask offset size big err =
+  locals strict:word pipe:word audio:word
+  set strict 1
+  set audio 1
+  set pipe 0
+  call wav_scan_info src strict pipe audio tag ch rate align mask offset size big ?
+  return ok
+end
+
+proc wav_ffmpeg_info in src:bytes tag?:word ch?:word rate?:word align?:word mask?:word offset?:word size?:word big?:word ok = tag ch rate align mask offset size big err =
+  locals strict:word pipe:word audio:word
+  set strict 0
+  set audio 0
+  set pipe 0
+  call wav_scan_info src strict pipe audio tag ch rate align mask offset size big ?
+  return ok
+end
+
+proc wav_ffmpeg_pipe_info in src:bytes tag?:word ch?:word rate?:word align?:word mask?:word offset?:word size?:word big?:word ok = tag ch rate align mask offset size big err =
+  locals strict:word pipe:word audio:word
+  set strict 0
+  set audio 0
+  set pipe 1
+  call wav_scan_info src strict pipe audio tag ch rate align mask offset size big ?
+  return ok
+end
+
+proc wav_ffmpeg_audio_info in src:bytes tag?:word ch?:word rate?:word align?:word mask?:word offset?:word size?:word big?:word ok = tag ch rate align mask offset size big err =
+  locals strict:word pipe:word audio:word
+  set strict 0
+  set audio 1
+  set pipe 0
+  call wav_scan_info src strict pipe audio tag ch rate align mask offset size big ?
+  return ok
+end
+
+private proc wav_scan_info in src:bytes strict:word pipe:word audio_result:word tag?:word ch?:word rate?:word align?:word mask?:word offset?:word size?:word big?:word ok = tag ch rate align mask offset size big err =
+  locals cap:word kind:word left:word id:word raw:word pos:word end:word room:word payload:word n:word pad:word calculated_pad:word next:word table:word rows:word checked_count:word marks:word used:owner matched:word dsdata:word facts:word wide:word
+  locals fmt:word fmt_size:word data:word data_len:word code:word channels:word hz:word frame:word speakers:word unit:word out_bytes:word endian:word
+  bytes.len cap src
+  le 12 cap ?
+  call wav_container_start src strict kind left ?
+  set pos 12
+  set wide 0
+  set table 0
+  set rows 0
+  set dsdata 0
+  set facts 0
+  eq kind 1 -> ds kind_bw
+kind_bw:
+  eq kind 2 -> ds bounded
+ds:
+  set wide 1
+  call wav_chunk_head src[12,8] kind id raw ?
+  eq id 0x34367364 ?
+  and pad raw 1
+  add pos raw pad
+  add pos pos 20
+  le pos cap ?
+  drop left
+  drop dsdata
+  drop facts
+  drop rows
+  call wav_ds64 src[20,raw] raw strict left dsdata facts rows ?
+  set table 48
+  drop id
+  drop raw
+bounded:
+  eq left 0xffffffffffffffff -> open finite
+open:
+  set end cap
+  jump allocate
+finite:
+  sub room cap pos
+  le left room ?
+  add end pos left
+allocate:
+  eq strict 0 -> no_marks check_entries
+no_marks:
+  set marks 0
+  jump init
+check_entries:
+  add marks rows 63
+  shr marks marks 6
+  eq rows 0 -> init has_table
+has_table:
+  mul n rows 12
+  call wav_validate_table src[table,n] checked_count ?
+  drop n
+init:
+  owner.new used marks ?
+  set matched 0
+  set fmt 0
+  set data 0
+  set fmt_size 0
+  set data_len 0
+chunk:
+  eq pos end -> finish read
+read:
+  sub room end pos
+  le 8 room else fail
+  call wav_chunk_head src[pos,8] kind id raw else fail
+  add payload pos 8
+  sub room room 8
+  eq id 0x61746164 -> data_rule other
+data_rule:
+  eq data 0 else fail
+  eq pipe 0 -> data_size pipe_format
+pipe_format:
+  lt 0 fmt else fail
+data_size:
+  eq wide 0 -> declared choose_wide
+choose_wide:
+  eq strict 0 -> use_ds sentinel
+sentinel:
+  eq raw 0xffffffff -> use_ds declared
+use_ds:
+  set n dsdata
+  eq n 0xffffffffffffffff -> last known_data
+known_data:
+  eq n 0 -> zero_ds sized
+zero_ds:
+  eq left 0xffffffffffffffff -> stock_zero sized
+stock_zero:
+  # The stock RF64 reader treats an unpatched dataSize=0 as no audio, even
+  # when the bytes after the data header contain full sample frames.
+  set data payload
+  set data_len 0
+  jump finish
+other:
+  eq id 0x34367364 -> duplicate_ds other_size
+duplicate_ds:
+  eq wide 0 else fail
+other_size:
+  eq raw 0xffffffff -> table_size declared
+table_size:
+  eq wide 1 else fail
+  eq strict 0 -> literal resolve_table
+resolve_table:
+  call wav_match_entry src table rows used id n else fail
+  add matched matched 1
+  jump sized
+declared:
+  eq raw 0xffffffff -> open_data literal
+open_data:
+  eq id 0x61746164 else fail
+  eq left 0xffffffffffffffff else fail
+last:
+  set n room
+  set next end
+  jump classify
+literal:
+  set n raw
+sized:
+  le n room -> fits truncated
+truncated:
+  eq wide 1 else fail
+  eq strict 0 else fail
+  eq id 0x61746164 else fail
+  set n room
+  set next end
+  jump classify
+fits:
+  sub room room n
+  call wav_chunk_pad kind strict id n calculated_pad else fail
+  move calculated_pad pad
+  le pad room -> after_pad missing_pad
+missing_pad:
+  eq wide 1 else fail
+  eq strict 0 else fail
+  eq id 0x61746164 else fail
+  set pad 0
+after_pad:
+  add next payload n
+  add next next pad
+classify:
+  eq id 0x20746d66 -> format data_kind
+format:
+  eq fmt 0 else fail
+  set fmt payload
+  set fmt_size n
+  jump advance
+data_kind:
+  eq id 0x61746164 -> audio fact_kind
+audio:
+  set data payload
+  set data_len n
+  jump advance
+fact_kind:
+  eq id 0x74636166 -> fact advance
+fact:
+  le 4 n else fail
+advance:
+  drop id
+  drop raw
+  drop n
+  set pos next
+  jump chunk
+finish:
+  lt 0 fmt else fail
+  lt 0 data else fail
+  eq strict 0 -> format_order all_entries
+all_entries:
+  eq matched rows else fail
+format_order:
+  eq kind 3 -> big_fmt little_fmt
+big_fmt:
+  call wav_rifx_format src fmt fmt_size strict code channels hz frame speakers else fail
+  set endian strict
+  jump frame_unit
+little_fmt:
+  call wav_format_layout src fmt fmt_size code channels hz frame speakers else fail
+  set endian 0
+frame_unit:
+  eq code 17 -> ima linear
+ima:
+  mul unit channels 4
+  jump measure
+linear:
+  set unit frame
+measure:
+  eq audio_result 0 -> wire samples
+wire:
+  set out_bytes data_len
+  jump publish
+samples:
+  call wav_payload_extent kind strict facts data_len unit out_bytes else fail
+  eq strict 0 -> partial publish
+partial:
+  eq data_len 0 -> publish complete_sample
+complete_sample:
+  lt 0 out_bytes else fail
+publish:
+  drop used
+  set tag code
+  set ch channels
+  set rate hz
+  set align frame
+  set mask speakers
+  set offset data
+  set size out_bytes
+  set big endian
+  return ok
+fail:
+  drop used
+  return err
+end
+
+# Only strict RIFX audio needs byte reversal. The maps reverse each sample
+# without changing the channel order or its valid-bit alignment.
+private map wav_swap8 u8 u8 word_identity
+private map wav_swap16 u16be u16le word_identity
+private map wav_swap24 u24be u24le word_identity
+private map wav_swap32 u32be u32le word_identity
+
+proc wav_swap_pcm in src:bytes dst:mutbytes bits:word written?:word ok = written err =
+  eq bits 8 -> u8 s16
+u8:
+  call wav_swap8 src dst written ?
+  return ok
+s16:
+  eq bits 16 -> use16 s24
+use16:
+  call wav_swap16 src dst written ?
+  return ok
+s24:
+  eq bits 24 -> use24 s32
+use24:
+  call wav_swap24 src dst written ?
+  return ok
+s32:
+  eq bits 32 ?
+  call wav_swap32 src dst written ?
+  return ok
+end
+
+proc wav_ds64_size in src:bytes size?:word ok = size err =
+  locals id:word n:word
+  bytes.read id src 0 u32le ?
+  eq id 0x34367364 ?
+  bytes.read n src 4 u32le ?
+  le 24 n ?
+  set size n
+  return ok
+end
+
+# Stream work holds exactly the table bytes. Each resolved occurrence clears
+# its ID only after the chunk fits the RIFF boundary. EOF rejects unused rows.
+proc wav_table_done in table:bytes entries?:word ok = entries err =
+  locals n:word at:word id:word
+  bytes.len n table
+  set at 0
+next:
+  eq at n -> done more
+more:
+  bytes.read id table at u32le ?
+  eq id 0 ?
+  add at at 12
+  jump next
+done:
+  divmod entries id at 12 ?
+  return ok
+end
+
+private proc wav_table_find in table:mutbytes id:word at?:word n?:word ok = at n err =
+  locals cap:word pos:word code:word field:word value:word
+  bytes.len cap table
+  set pos 0
+next:
+  lt pos cap ?
+  bytes.read code table pos u32le ?
+  eq code id -> found advance
+advance:
+  drop code
+  add pos pos 12
+  jump next
+found:
+  add field pos 4
+  bytes.read value table field u64le ?
+  le value 0x7fffffffffffffff ?
+  set at pos
+  set n value
+  return ok
+end
+
+proc wav_stream_step in src:bytes table:mutbytes kind:word strict:word left:word seen:word data64:word action?:word length?:word pad?:word next?:word flags?:word ok = action length pad next flags err =
+  locals available:word id:word raw:word n:word mask:word after:word p:word rest:word slot:word found_slot:word matched:word room:word op:word
+  eq kind 0 -> riff other
+riff:
+  call wav_stream_chunk src left seen action length pad next flags ?
+  return ok
+other:
+  bytes.len available src
+  eq available 0 -> end read
+end:
+  eq seen 3 ?
+  eq left 0 -> complete end_open
+end_open:
+  eq left 0xffffffffffffffff ?
+complete:
+  set action 3
+  set length 0
+  set pad 0
+  set next 0
+  set flags seen
+  return ok
+read:
+  call wav_chunk_head src kind id raw ?
+  set matched 0
+  set slot 0
+  eq id 0x20746d66 -> fmt is_data
+fmt:
+  set op 1
+  jump select
+is_data:
+  eq id 0x61746164 -> data misc
+data:
+  set op 2
+  jump select
+misc:
+  eq id 0x34367364 -> again meta
+again:
+  eq kind 3 ?
+meta:
+  set op 0
+select:
+  and mask seen op
+  eq mask 0 ?
+  xor after seen op
+  eq kind 3 -> declared wide
+wide:
+  eq op 2 -> data_rule else_size
+data_rule:
+  eq strict 0 -> ds maybe_ds
+maybe_ds:
+  eq raw 0xffffffff -> ds declared
+ds:
+  set n data64
+  eq n 0xffffffffffffffff -> open zero
+zero:
+  eq n 0 -> zero_data sized
+zero_data:
+  eq left 0xffffffffffffffff -> stock_empty sized
+stock_empty:
+  eq seen 1 ?
+  set op 5
+  set rest 0
+  set p 0
+  jump publish
+else_size:
+  eq raw 0xffffffff -> sentinel literal
+sentinel:
+  eq strict 0 -> literal find
+find:
+  call wav_table_find table id found_slot n ?
+  set slot found_slot
+  set matched 1
+  jump sized
+declared:
+  eq raw 0xffffffff -> open literal
+literal:
+  set n raw
+sized:
+  call wav_chunk_pad kind strict id n p ?
+  eq left 0xffffffffffffffff -> unbounded bounded
+unbounded:
+  set rest left
+  jump classify
+bounded:
+  le 8 left ?
+  sub room left 8
+  le n room ?
+  sub room room n
+  le p room ?
+  sub rest room p
+  eq rest 0 -> classify more_headers
+more_headers:
+  le 8 rest ?
+  jump classify
+open:
+  eq op 2 ?
+  eq seen 1 ?
+  eq left 0xffffffffffffffff ?
+  set n 0xffffffffffffffff
+  set p 0
+  set rest 0
+  jump publish
+classify:
+  eq id 0x74636166 -> fact save
+fact:
+  le 4 n ?
+save:
+  eq op 2 -> data_seen found
+data_seen:
+  eq seen 0 -> save_data found
+save_data:
+  eq strict 1 ?
+  set op 4
+found:
+  eq matched 1 -> consume publish
+consume:
+  bytes.write table slot u32le 0 ?
+publish:
+  set action op
+  set length n
+  set pad p
+  set next rest
+  set flags after
+  return ok
+end
+
+
+proc wav_validate_table in table:bytes entries?:word ok = entries err =
+  locals pos:word cap:word id:word size:word at:word
+  bytes.len cap table
+  set pos 0
+next:
+  eq pos cap -> done more
+more:
+  bytes.read id table pos u32le ?
+  lt 0 id ?
+  eq id 0x61746164 -> bad length
+length:
+  add at pos 4
+  bytes.read size table at u64le ?
+  le size 0x7fffffffffffffff ?
+  drop id
+  drop size
+  add pos pos 12
+  jump next
+done:
+  divmod entries id pos 12 ?
+  return ok
+bad:
+  return err
+end
+
+proc wav_wire_audio in kind:word strict:word samples:word tag:word channels:word align:word wire:word n?:word unit?:word ok = n unit err =
+  locals quantum:word amount:word
+  eq wire 0xffffffffffffffff -> indefinite known
+indefinite:
+  eq tag 1 ?
+known:
+  eq tag 17 -> ima pcm
+ima:
+  mul quantum channels 4
+  jump measured
+pcm:
+  set quantum align
+measured:
+  call wav_payload_extent kind strict samples wire quantum amount ?
+  set n amount
+  set unit quantum
+  return ok
+end
