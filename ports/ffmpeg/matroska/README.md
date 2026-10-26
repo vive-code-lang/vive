@@ -30,7 +30,9 @@ For native `V_FFV1`, the reader passes the configuration record unchanged. It ch
 
 For `A_AAC`, the supported configuration has audio object type 2 (LC), an indexed sampling frequency, a standard channel configuration and 1,024 samples per frame. The reader checks the two-byte form and FFmpeg’s five-byte implicit SBR-off form against Track sampling rate and channel count. A decoder receives the original AudioSpecificConfig. For a track with CodecDelay, checked integer rescaling produces the delay in Segment ticks and samples using nearest rounding. Visitors receive those as track columns 13–15 (`ns, ticks, samples`) and frame column 4 carries the initial sample skip once, including on laced blocks. Packet timestamps include the delay and may be negative. A missing timestamp remains the signed minimum word. The mapped and streaming visitors share that logic. [Track configuration and clock](aac_ffv1.vive) · [Laced timestamps](lace.vive) · [Matroska codec delay](https://www.rfc-editor.org/rfc/rfc9559.html)
 
-The AAC profile currently refuses BlockGroup DiscardPadding, nonzero SeekPreRoll, program-config-element channel layouts and active SBR/PS. A manufactured one-millisecond DiscardPadding at 44.1 kHz is a distinct packet field. FFmpeg exposes it as a 44-sample leading or trailing trim according to its sign. [End-to-end decoder fixtures](ffv1_aac_check.py) · [FFV1/AAC results](ffv1-aac-results.json)
+The AAC profile refuses nonzero SeekPreRoll, program-config-element channel layouts and active SBR/PS. The initial FFV1/AAC report records the earlier reader’s eight configuration refusals. The current probe separately checks that FFV1’s original CodecPrivate position and normalized initialization position agree. [End-to-end decoder fixtures](ffv1_aac_check.py) · [Initial FFV1/AAC results](ffv1-aac-results.json)
+
+BlockGroup DiscardPadding is a signed big-endian duration in nanoseconds. The detailed block visitor retains the original word in column 11. Frame columns 4–6 give leading samples, trailing samples and whether skip side data exists. A nonzero stored duration can round to zero samples. On our matched 44.1 kHz AAC file, +1 ms trims 44 trailing samples and −1 ms trims 44 leading samples. FFmpeg applies a group’s value to each lace. On the first packet of a track with codec priming, the initial skip replaces both group trims. For a video-only track, zero sample rate produces present side data with zero audio samples. Unrepresentable 32-bit sample counts refuse before any frame of that block is published. The data mux emits original compressed bytes. The test-only decoder consumes both trim values. The pipe harness feeds stdin independently while it drains stdout and stderr. This lets both ends make progress when their kernel buffers fill. [Pipe test helper](../pipe_test.py) · [Checked trim arithmetic](lace.vive) · [Pinned demuxer](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/matroskadec.c#L4067) · [Initial-skip precedence](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/demux.c#L1548) · [Real decoder comparisons](padding_check.py) · [Padding results](padding-results.json)
 
 ## Reading a pipe
 
@@ -59,6 +61,10 @@ python3 ports/ffmpeg/matroska/stream_check.py --probe "$WORK/native/mkv-probe" \
 python3 ports/ffmpeg/matroska/ffv1_aac_check.py --probe "$WORK/native/mkv-probe" \
   --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
   --work "$WORK/ffv1-aac" --report "$WORK/ffv1-aac.json" \
+  --media "$WORK/fixtures/video_first_eof-input.mkv"
+python3 ports/ffmpeg/matroska/padding_check.py --probe "$WORK/native/mkv-probe" \
+  --client "$WORK/app/vive-ffmpeg" --stock-build "$FFMPEG_STOCK" \
+  --work "$WORK/padding" --report "$WORK/padding.json" \
   --media "$WORK/fixtures/video_first_eof-input.mkv"
 ```
 

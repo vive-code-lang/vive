@@ -58,7 +58,7 @@ enum ViveMkvCodec {
 struct ViveMkvVisitor {
     bool (*header)(void *context, const uint64_t header[7], const uint64_t selected[2]);
     bool (*track)(void *context, const uint64_t track[16]);
-    bool (*frame)(void *context, const uint64_t block[11], const uint64_t frame[5]);
+    bool (*frame)(void *context, const uint64_t block[12], const uint64_t frame[7]);
 };
 /* Visit checked, borrowed spans in file order. NULL means success. */
 const char *vive_mkv_visit(const uint8_t *src, size_t size, const struct ViveMkvVisitor *visitor,
@@ -70,9 +70,11 @@ struct ViveMkvBorrowVisitor {
     bool (*header)(void *ctx, const uint8_t *metadata, size_t bytes, const uint64_t header[7],
                    const uint64_t selected[2]);
     bool (*track)(void *ctx, const uint64_t track[16]);
-    bool (*frame)(void *ctx, const uint8_t *payload, size_t size, const uint64_t block[11],
-                  const uint64_t frame[5]);
+    bool (*frame)(void *ctx, const uint8_t *payload, size_t size, const uint64_t block[12],
+                  const uint64_t frame[7]);
 };
+/* At block[11] is signed DiscardPadding in nanoseconds. Frame words 4, 5 and
+   6 give leading samples, trailing samples and presence of skip side data. */
 /* Header metadata remains valid until the visitor returns. A frame borrow ends with its callback.
    Offsets in callback records always refer to the physical input stream. */
 const char *vive_mkv_visit_borrowed(const uint8_t *src, size_t size, bool all,

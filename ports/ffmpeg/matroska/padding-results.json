@@ -1,0 +1,450 @@
+{
+  "source_base": "3132a91934b520e6e60fba5a34dc3df073726925, with original-lace DiscardPadding, the FFV1 raw-offset fix and the shared build registration",
+  "compiler": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "26.7.1 arm64",
+  "arms": [
+    "ordinary full standalone",
+    "ASan/UBSan full standalone"
+  ],
+  "totals": {
+    "files": 14,
+    "packets": 39,
+    "packet_bytes": 34112,
+    "decoded_bytes": 277120,
+    "malformed_refusals": 3
+  },
+  "method": "Pinned stock demux supplies Skip Samples side-data presence and values, physical positions/timestamps, and packet bytes. Independent AVCodec receives only the returned configuration, dimensions, original access units and trims and compares decoded audio or pixels. Trims are [leading samples, trailing samples, side data present, original signed ns]. Raw copy equality was checked from named input and stdin. The seekable and streaming Vive visits agree.",
+  "ffv1_offset_correction": "The checksum scan at 3132a919 advanced the raw native FFV1 CodecPrivate position while leaving the normalized decoder-init position correct. Both positions are now checked for equality against the real stored configuration.",
+  "cases": {
+    "plain-tail": {
+      "packets": 1,
+      "packet_bytes": 328,
+      "decoded_bytes": 7840,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          44,
+          1,
+          1000000
+        ]
+      ]
+    },
+    "plain-head": {
+      "packets": 1,
+      "packet_bytes": 328,
+      "decoded_bytes": 7840,
+      "codec": "aac",
+      "trims": [
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ]
+      ]
+    },
+    "xiph-initial-tail": {
+      "packets": 3,
+      "packet_bytes": 1084,
+      "decoded_bytes": 15680,
+      "codec": "aac",
+      "trims": [
+        [
+          1024,
+          0,
+          1,
+          1000000
+        ],
+        [
+          0,
+          44,
+          1,
+          1000000
+        ],
+        [
+          0,
+          44,
+          1,
+          1000000
+        ]
+      ]
+    },
+    "xiph-initial-head": {
+      "packets": 3,
+      "packet_bytes": 1084,
+      "decoded_bytes": 15680,
+      "codec": "aac",
+      "trims": [
+        [
+          1024,
+          0,
+          1,
+          -1000000
+        ],
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ],
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ]
+      ]
+    },
+    "fixed-later-tail": {
+      "packets": 4,
+      "packet_bytes": 1549,
+      "decoded_bytes": 23520,
+      "codec": "aac",
+      "trims": [
+        [
+          1024,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          44,
+          1,
+          1000000
+        ],
+        [
+          0,
+          44,
+          1,
+          1000000
+        ],
+        [
+          0,
+          44,
+          1,
+          1000000
+        ]
+      ]
+    },
+    "ebml-later-head": {
+      "packets": 4,
+      "packet_bytes": 1431,
+      "decoded_bytes": 23520,
+      "codec": "aac",
+      "trims": [
+        [
+          1024,
+          0,
+          1,
+          0
+        ],
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ],
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ],
+        [
+          44,
+          0,
+          1,
+          -1000000
+        ]
+      ]
+    },
+    "tiny-stored": {
+      "packets": 3,
+      "packet_bytes": 1084,
+      "decoded_bytes": 24576,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          1,
+          1
+        ]
+      ]
+    },
+    "negative-tiny-stored": {
+      "packets": 3,
+      "packet_bytes": 1084,
+      "decoded_bytes": 24576,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          0,
+          1,
+          -1
+        ],
+        [
+          0,
+          0,
+          1,
+          -1
+        ],
+        [
+          0,
+          0,
+          1,
+          -1
+        ]
+      ]
+    },
+    "literal-zero": {
+      "packets": 3,
+      "packet_bytes": 984,
+      "decoded_bytes": 24576,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "half-sample-up": {
+      "packets": 2,
+      "packet_bytes": 1640,
+      "decoded_bytes": 16376,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          1,
+          62500
+        ]
+      ]
+    },
+    "half-sample-down": {
+      "packets": 4,
+      "packet_bytes": 3250,
+      "decoded_bytes": 32744,
+      "codec": "aac",
+      "trims": [
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          -62500
+        ],
+        [
+          1,
+          0,
+          1,
+          -62500
+        ],
+        [
+          1,
+          0,
+          1,
+          -62500
+        ]
+      ]
+    },
+    "stock-remux-tail": {
+      "packets": 4,
+      "packet_bytes": 1549,
+      "decoded_bytes": 23520,
+      "codec": "aac",
+      "trims": [
+        [
+          1024,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          44,
+          1,
+          997732
+        ],
+        [
+          0,
+          44,
+          1,
+          997732
+        ],
+        [
+          0,
+          44,
+          1,
+          997732
+        ]
+      ]
+    },
+    "flac-laced-padding": {
+      "packets": 2,
+      "packet_bytes": 17253,
+      "decoded_bytes": 18240,
+      "codec": "flac",
+      "trims": [
+        [
+          0,
+          48,
+          1,
+          1000000
+        ],
+        [
+          0,
+          48,
+          1,
+          1000000
+        ]
+      ]
+    },
+    "ffv1-laced-padding": {
+      "packets": 2,
+      "packet_bytes": 1464,
+      "decoded_bytes": 18432,
+      "codec": "ffv1",
+      "trims": [
+        [
+          0,
+          0,
+          1,
+          1000000
+        ],
+        [
+          0,
+          0,
+          1,
+          1000000
+        ]
+      ]
+    }
+  },
+  "refusals": [
+    "duplicate",
+    "nine-byte",
+    "sample-count-overflow"
+  ],
+  "previous_per_arm": {
+    "ffv1_aac_cases": 10,
+    "ffv1_aac_refusals": 8,
+    "avc_flac_cases": 4,
+    "codec_private_refusals": 10,
+    "static_files": 15,
+    "static_refusals": 35,
+    "legacy_commands": 9,
+    "streamed_files": 30,
+    "streamed_packets": 981,
+    "held_producers": 7
+  },
+  "ffv1_offset_observation": {
+    "3132a919": {
+      "raw_offset": 458,
+      "raw_size": 42,
+      "decoder_init_offset": 416,
+      "decoder_init_size": 42
+    },
+    "corrected": {
+      "raw_offset": 416,
+      "raw_size": 42,
+      "decoder_init_offset": 416,
+      "decoder_init_size": 42
+    }
+  },
+  "physical_duplex": {
+    "original_mkv_input_bytes": 1765,
+    "stock_raw_bytes": 1640,
+    "actuals": {
+      "stock": [
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640
+      ],
+      "original_stalled_executable": [
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640
+      ],
+      "final_ordinary": [
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640
+      ],
+      "final_asan_ubsan": [
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640,
+        1640
+      ]
+    },
+    "initial_observation": "Old single-thread input/output capture on macOS was observed waiting in Python write(stdin) and CLI fflush(stdout). Both sampled stacks are retained with the rejected attempt. The same original executable and fixture completed with a concurrent producer."
+  },
+  "final_maintained_checker_duplex_per_arm": {
+    "input_bytes": 1765,
+    "output_bytes": 1640,
+    "replays": 8
+  }
+}

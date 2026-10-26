@@ -96,11 +96,11 @@ const char *vive_mkv_visit_stream(FILE *input,bool all,const struct ViveMkvBorro
             if (size>BLOCK_LIMIT || !reserve(&body,(size_t)size,BLOCK_LIMIT)) { error="block limit"; break; }
             body.size=(size_t)size;
             if (!read_exact(input,body.ptr,body.size)) { error="block read"; break; }
-            uint64_t b[11], emit;
+            uint64_t b[12], emit;
             pos=origin+size;
             b[0]=pos; b[1]=bound; b[2]=clock;
-            if (!vive_mkv_block(body.ptr,body.size,0,size,op==SIMPLE_BLOCK,clock,
-                                b+3,b+4,b+5,b+6,b+7,b+8,b+9,b+10) ||
+            if (!vive_mkv_block_detail(body.ptr,body.size,0,size,op==SIMPLE_BLOCK,clock,
+                                b+3,b+4,b+5,b+6,b+7,b+8,b+9,b+10,b+11) ||
                 !vive_mkv_pick(header.ptr,header.size,r.header[1],r.header[2],b[3],
                                r.selected[0],r.selected[1],all,clock,&emit)) { error="packet"; break; }
             if (emit && (error=mkv_deliver_block(&r,body.ptr,body.size,origin,b))) break;

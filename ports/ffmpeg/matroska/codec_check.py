@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parent
 sys.path.insert(0,str(PORT))
 from matroska.check import compare, run_probe
+from pipe_test import pipe_output
 from remux.check import good, same
 from upstream.avclient import client_link
 
@@ -64,7 +65,7 @@ def grade(stock, app, client, oracle, path):
         same("packet-only stream copy",output,b"".join(frames))
         init = source[at:at+size]
         envelope = struct.pack("<I",len(init))+init+b"".join(struct.pack("<I",len(f))+f for f in frames)
-        from_packets = good([oracle,codec_name],data=envelope).stdout
+        from_packets = pipe_output([oracle,codec_name],envelope)
         if codec==3:
             opts=["-map","0:v:0","-fps_mode","passthrough","-pix_fmt",s["pix_fmt"],"-c:v","rawvideo",
                   "-threads:v","1","-f","rawvideo"]

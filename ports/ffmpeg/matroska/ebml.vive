@@ -204,3 +204,19 @@ present:
   call ebml_uint src a b value ?
   return ok
 end
+
+# EBML signed integers are big-endian two's-complement at their stored width.
+proc ebml_sint in src:bytes start:word end:word value:word ok = err =
+  locals n:word sign:word
+  call ebml_uint src start end value ?
+  sub n end start
+  eq n 0 -> done signed
+signed:
+  mul n n 8
+  sub n n 1
+  shl sign 1 n
+  xor value value sign
+  sub value value sign
+done:
+  return ok
+end

@@ -11,6 +11,7 @@ import time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from matroska.check import ABSENT, NO_TIME, block, cluster, document, element, tracks, vint
 from matroska.command_check import args
+from pipe_test import drain_while_feeding, pipe_output
 from remux.check import good, probe, same
 
 UNKNOWN=(1<<64)-1
@@ -21,7 +22,7 @@ def rows(app, path, *, stream, all_tracks):
     out=good([app,*flags,"-" if stream else path],data=path.read_bytes() if stream else None).stdout
     lines=[line.split() for line in out.splitlines()]
     return {key:[list(map(int,ln[1:])) for ln in lines if ln[0]==key.encode()]
-            for key in ("header","selected","track","packet","delay","skip")}
+            for key in ("header","selected","track","packet","delay","skip","trim")}
 
 
 def compare(ffmpeg, probe_app, client, path):
@@ -47,7 +48,7 @@ def compare(ffmpeg, probe_app, client, path):
         if not sel: continue
         field="v" if slot==0 else "a"
         argv=["-v","error","-f","matroska","-i","-","-map","0:"+field+":0","-c:"+field,"copy","-f","data","-"]
-        same("real data mux from a pipe",good([client,*argv],data=payload).stdout,good([ffmpeg,*argv],data=payload).stdout)
+        same("real data mux from a pipe",pipe_output([client,*argv],payload),pipe_output([ffmpeg,*argv],payload))
     return {"bytes":len(payload),"packets":len(original["packet"]),"payload_bytes":sum(p[8] for p in original["packet"])}
 
 
@@ -76,7 +77,7 @@ def held(client,probe_app,ffmpeg,path,mode):
         latency_us=(time.monotonic_ns()-begin)//1000
         assert prefix and child.poll() is None
         same("physical selected bytes before producer EOF",prefix,reference[:len(prefix)])
-        rest,err=child.communicate(data[end:],timeout=15)
+        rest,err=drain_while_feeding(child,data[end:])
         assert child.returncode==0 and not err,(child.returncode,err)
         same("full output after producer completion",prefix+rest,reference)
     return {"input_prefix_bytes":end,"output_read_before_eof":len(prefix),"output_bytes":len(reference),
@@ -125,8 +126,8 @@ def refusals(client,work,good_data):
         assert b"Sanitizer" not in r.stderr and b"runtime error:" not in r.stderr
     # A skipped optional body can exceed the metadata budget without buffering it.
     padded=document(tracks(include_video=False),first+element(0xec,bytes(17*1024*1024))+first)
-    result=good(args(client,"-","-","pcm"),data=padded)
-    same("bounded drain of optional post-Cluster Void",result.stdout,b"abcdabcd")
+    result=pipe_output(args(client,"-","-","pcm"),padded)
+    same("bounded drain of optional post-Cluster Void",result,b"abcdabcd")
     return [*variants,"late stdout retains complete predecessor","late named output preserves sentinel","17 MiB optional body drains past metadata budget"]
 
 

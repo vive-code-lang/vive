@@ -87,8 +87,8 @@ static bool select_codec(void *ctx, const uint64_t t[16])
     return true;
 }
 
-static bool copy_frame(void *ctx, const uint8_t *payload, size_t size, const uint64_t b[11],
-                       const uint64_t frame[5])
+static bool copy_frame(void *ctx, const uint8_t *payload, size_t size, const uint64_t b[12],
+                       const uint64_t frame[7])
 {
     (void)frame;
     struct Output *o=ctx;
