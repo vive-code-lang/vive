@@ -1,0 +1,473 @@
+{
+  "cpu": 68,
+  "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections",
+    "-fPIC",
+    "-std=c11"
+  ],
+  "rustflags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Cpanic=abort",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Ccodegen-units=1",
+    "-Crelocation-model=pic"
+  ],
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "observed": false,
+  "scope": "Compare complete calls on two already-owned buffers, including partial failures.",
+  "comparison": "eq",
+  "baseline_revision": "0bef5ed9d0a44099340f9303a0ce6618be1e687a",
+  "candidate_revision": "8cd1bcc33e7cdb605e5993e81a0eb25a552483fa",
+  "native_cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cppflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections",
+    "-fPIC",
+    "-std=c++20",
+    "-fno-exceptions",
+    "-fno-rtti"
+  ],
+  "link_flags": [
+    "-Wl,--gc-sections",
+    "-pthread",
+    "-lm",
+    "-ldl"
+  ],
+  "cases": {
+    "zero": [
+      0,
+      0,
+      0,
+      262144
+    ],
+    "one": [
+      1,
+      1,
+      1,
+      131072
+    ],
+    "small-15": [
+      15,
+      15,
+      15,
+      65536
+    ],
+    "small-32": [
+      32,
+      32,
+      32,
+      32768
+    ],
+    "full-4096": [
+      4096,
+      4096,
+      4096,
+      256
+    ],
+    "full-131072": [
+      131072,
+      131072,
+      131072,
+      16
+    ],
+    "src-late": [
+      4096,
+      4095,
+      4096,
+      256
+    ],
+    "dst-late": [
+      4095,
+      4096,
+      4096,
+      256
+    ],
+    "both-late": [
+      4095,
+      4095,
+      4096,
+      256
+    ],
+    "max-request": [
+      17,
+      16,
+      18446744073709551615,
+      65536
+    ]
+  },
+  "untimed_cases": {
+    "baseline": 1100,
+    "candidate": 1100,
+    "rust": 1100,
+    "cpp": 1100
+  },
+  "codegen": {
+    "baseline": {
+      "symbol_bytes": {
+        "transform": 623
+      },
+      "packed_adds": 24
+    },
+    "candidate": {
+      "symbol_bytes": {
+        "transform": 646
+      },
+      "packed_adds": 24
+    },
+    "rust": {
+      "symbol_bytes": {
+        "transform": 654
+      },
+      "packed_adds": 15
+    },
+    "cpp": {
+      "symbol_bytes": {
+        "transform": 287
+      },
+      "packed_adds": 12
+    }
+  },
+  "cycles": 6,
+  "summary": {
+    "zero": {
+      "median_ns": {
+        "baseline": 2.3370227813720703,
+        "candidate": 2.337045669555664,
+        "rust": 2.336893081665039,
+        "cpp": 2.0032386779785156
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9999838935916839,
+        "candidate": 1.0,
+        "rust": 1.016424138885646,
+        "cpp": 1.1728358649499846
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.8891137167515394,
+          1.3545878332561583
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9999310381307608,
+          1.0474146104959132
+        ],
+        "cpp": [
+          1.1665631273400299,
+          1.2056076002493448
+        ]
+      }
+    },
+    "one": {
+      "median_ns": {
+        "baseline": 3.3393020629882812,
+        "candidate": 2.9517440795898438,
+        "rust": 3.339191436767578,
+        "cpp": 2.0040817260742188
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.8690815637219009,
+        "candidate": 1.0,
+        "rust": 0.868587556392419,
+        "cpp": 1.4345847784233938
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.8000509531906566,
+          0.8982632610144652
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.8000766583445966,
+          0.8985486263740201
+        ],
+        "cpp": [
+          1.333105199121877,
+          1.4992086386599235
+        ]
+      }
+    },
+    "small-15": {
+      "median_ns": {
+        "baseline": 14.02117919921875,
+        "candidate": 10.015853881835938,
+        "rust": 5.353874206542969,
+        "cpp": 6.9610137939453125
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.7143583955330062,
+        "candidate": 1.0,
+        "rust": 1.8707703704625132,
+        "cpp": 1.4454997109458851
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.7142740160147742,
+          0.7316818544044629
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.8676494622907531,
+          1.8718421828543905
+        ],
+        "cpp": [
+          1.428459425953741,
+          1.4994582904088605
+        ]
+      }
+    },
+    "small-32": {
+      "median_ns": {
+        "baseline": 14.522872924804688,
+        "candidate": 6.0341033935546875,
+        "rust": 5.98284912109375,
+        "cpp": 5.4514617919921875
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.41510575743561307,
+        "candidate": 1.0,
+        "rust": 1.009476746367839,
+        "cpp": 1.1067804572847577
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.40592010401526396,
+          0.42408924708483053
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          1.0001215883089354,
+          1.0187580814799926
+        ],
+        "cpp": [
+          1.0963704304828474,
+          1.11630915809322
+        ]
+      }
+    },
+    "full-4096": {
+      "median_ns": {
+        "baseline": 916.958984375,
+        "candidate": 916.341796875,
+        "rust": 917.880859375,
+        "cpp": 913.55859375
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9996043543323285,
+        "candidate": 1.0,
+        "rust": 0.9975506793149858,
+        "cpp": 1.0023545075275795
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9926435837727046,
+          1.002646422854374
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9845321708911108,
+          1.0020102802226794
+        ],
+        "cpp": [
+          0.9973106316152167,
+          1.006241375005248
+        ]
+      }
+    },
+    "full-131072": {
+      "median_ns": {
+        "baseline": 48933.59375,
+        "candidate": 47488.5,
+        "rust": 47837.8125,
+        "cpp": 47878.5625
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9899735496778677,
+        "candidate": 1.0,
+        "rust": 0.9914274937252865,
+        "cpp": 0.9888633108845172
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9561399649688964,
+          1.025252735154356
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9776557795108334,
+          1.0244852150235948
+        ],
+        "cpp": [
+          0.9746984449813891,
+          1.0328447223370927
+        ]
+      }
+    },
+    "src-late": {
+      "median_ns": {
+        "baseline": 917.009765625,
+        "candidate": 918.87109375,
+        "rust": 916.212890625,
+        "cpp": 916.12109375
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.0023799167042422,
+        "candidate": 1.0,
+        "rust": 1.0018092669113843,
+        "cpp": 1.0031252261171737
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9969942182427577,
+          1.0071011874785474
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9940556593074881,
+          1.005629010607095
+        ],
+        "cpp": [
+          0.9991883890462232,
+          1.006945243099276
+        ]
+      }
+    },
+    "dst-late": {
+      "median_ns": {
+        "baseline": 855.650390625,
+        "candidate": 855.4140625,
+        "rust": 853.31640625,
+        "cpp": 852.96875
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.9992996960389662,
+        "candidate": 1.0,
+        "rust": 1.0041617498971418,
+        "cpp": 1.0035396122863827
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9967271124769023,
+          1.0039329101058612
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9961908595387348,
+          1.0067418253329872
+        ],
+        "cpp": [
+          1.0004851204399874,
+          1.0068224825844698
+        ]
+      }
+    },
+    "both-late": {
+      "median_ns": {
+        "baseline": 855.076171875,
+        "candidate": 855.55078125,
+        "rust": 853.51171875,
+        "cpp": 852.80078125
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.0001535742978251,
+        "candidate": 1.0,
+        "rust": 1.0026857385070755,
+        "cpp": 1.0044400006401406
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9964800794799584,
+          1.0023729117064657
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9956197352294558,
+          1.0273890054355936
+        ],
+        "cpp": [
+          0.9997195887655614,
+          1.0189478034119241
+        ]
+      }
+    },
+    "max-request": {
+      "median_ns": {
+        "baseline": 15.356063842773438,
+        "candidate": 4.172492980957031,
+        "rust": 4.209312438964844,
+        "cpp": 4.341514587402344
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.2701238929065258,
+        "candidate": 1.0,
+        "rust": 0.9800658838095879,
+        "cpp": 0.959945275364752
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.2605474831871579,
+          0.27866751209078006
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "rust": [
+          0.9617948501715058,
+          0.9967527975131546
+        ],
+        "cpp": [
+          0.8962475727633634,
+          1.0455615870867636
+        ]
+      }
+    }
+  },
+  "raw_samples": "transform-eq-linux.tsv"
+}
