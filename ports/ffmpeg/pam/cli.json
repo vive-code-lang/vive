@@ -1,0 +1,17 @@
+{
+  "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "layouts": [
+    "monob",
+    "gray",
+    "gray16be",
+    "ya8",
+    "ya16be",
+    "rgb24",
+    "rgb48be",
+    "rgba",
+    "rgba64be"
+  ],
+  "file_and_pipe_decodes": 18,
+  "stock_identical_encodes": 9,
+  "refused_short_image_preserves_destination": true
+}

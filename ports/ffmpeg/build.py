@@ -68,6 +68,8 @@ def main():
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
+        formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
+        formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
         host.append(PORT / "png_file.c")
