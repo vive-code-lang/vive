@@ -12,23 +12,29 @@ from build import CACHE, REPO, prepare
 FLAGS = ['--disable-everything', '--disable-autodetect', '--disable-doc', '--disable-debug',
          '--disable-ffplay', '--enable-ffmpeg', '--enable-ffprobe', '--enable-protocol=file,pipe',
          '--enable-demuxer=wav,pcm_s16le,pcm_u8,nut', '--enable-muxer=wav,pcm_s16le,pcm_u8,nut,framecrc',
-         '--enable-decoder=pcm_s16le,pcm_u8,pcm_s32le', '--enable-encoder=pcm_s16le,pcm_u8,pcm_s32le',
-         '--enable-filter=aresample,aformat,anull']
+         '--enable-decoder=pcm_s16le,pcm_u8,pcm_s32le,pcm_f32le,pcm_f64le', '--enable-encoder=pcm_s16le,pcm_u8,pcm_s32le,pcm_f32le,pcm_f64le',
+         '--enable-filter=aresample,aformat,anull,atrim,asetpts,asetnsamples,sine,aeval,amerge']
 
 
 def library(out, native, runtime, cc, observed=False):
     out.mkdir(parents=True, exist_ok=True)
-    source = out / 'fir.c'
-    with source.open('w') as stream:
-        subprocess.run([native, 'export', HERE / 'fir.vive', 'swr_fir_s16', 'vive_swr_fir_s16'],
-                       stdout=stream, check=True)
-    objects = [out / 'fir.o']
-    cpp = ['-Dvive_swr_fir_s16=observed_fir_s16'] if observed else []
-    subprocess.run([cc, '-O3', '-std=c11', '-fPIC', *cpp, '-I', runtime, '-c', source, '-o', objects[0]], check=True)
+    entries = [('fir', 'swr_fir_s16'), ('integer', 'swr_fir_integer'), ('point', 'swr_point')]
+    objects = []
+    for module, entry in entries:
+        source = out / (entry + '.c')
+        with source.open('w') as stream:
+            subprocess.run([native, 'export', HERE / (module + '.vive'), entry, 'vive_' + entry],
+                           stdout=stream, check=True)
+        obj = source.with_suffix('.o')
+        rename = [f'-Dvive_{entry}=observed_{entry}'] if observed else []
+        subprocess.run([cc, '-O3', '-std=c11', '-fPIC', *rename, '-I', runtime, '-c', source, '-o', obj], check=True)
+        objects.append(obj)
     if observed:
-        objects.append(out / 'trace.o')
-        subprocess.run([cc, '-O2', '-std=c11', '-fPIC', '-c', HERE / 'trace.c', '-o', objects[-1]], check=True)
+        obj = out / 'swr_trace.o'
+        subprocess.run([cc, '-O2', '-std=c11', '-fPIC', '-c', HERE / 'trace.c', '-o', obj], check=True)
+        objects.append(obj)
     lib = out / 'libvive_swr.a'
+    lib.unlink(missing_ok=True)
     subprocess.run(['ar', 'rcs', lib, *objects], check=True)
     return lib
 

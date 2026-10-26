@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "apng/command.h"
 #include "mjpeg/codec.h"
 #include "pam/codec.h"
 #include "png_file.h"
@@ -91,7 +92,8 @@ static bool image_decoder(const char *codec, const struct Input *in, struct Imag
                vive_mjpeg_info(in->base, in->size, &im->width, &im->height, &kind, &im->size)) {
         static const char *const layouts[] = {"gray", "yuvj444p", "yuvj422p", "yuvj420p",
                                               "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le",
-                                              "bgr24", "abgr", "bgr48le", "rgba64le"};
+                                              "bgr24", "abgr", "bgr48le", "rgba64le",
+                                              "gbrp", "gbrp16le", "gbrap", "yuva444p"};
         if (kind >= sizeof layouts / sizeof *layouts) return false;
         im->format = layouts[kind];
         im->decode = mjpeg_picture;
@@ -120,6 +122,7 @@ static int usage(void) {
 }
 
 int image_command(int argc, char **argv) {
+    if (apng_command_requested(argc, argv)) return apng_command(argc, argv);
     const char *source = NULL, *dest = NULL, *from = NULL, *to = NULL, *decoder = NULL, *encoder = NULL;
     const char *raw = NULL;
     struct Image im = {0};

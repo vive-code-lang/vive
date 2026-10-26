@@ -1,0 +1,155 @@
+import clock.vive
+
+# Port of FFmpeg 8.1.1 libswresample/resample_template.c, S16P and S32P.
+# Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+# start and row are byte offsets into a planar input and a bank of signed Q15 taps.
+private proc swr_int_dot in src:bytes bank:bytes start:word row:word taps:word unit:word big:word dot?:word ok = dot err =
+  locals even:word odd:word x:word w:word i:word offset:word a:word b:word parity:word
+  select.eq even unit 2 16384 536870912
+  set odd 0
+  set i 0
+loop:
+  mul offset i unit
+  add a start offset
+  add b row offset
+  eq unit 2 -> short long
+short: eq big 0 -> little large
+little:
+  bytes.read x src a u16le ?
+  bytes.read w bank b u16le ?
+  jump short_signed
+large:
+  bytes.read x src a u16be ?
+  bytes.read w bank b u16be ?
+short_signed:
+  sext x x 16
+  sext w w 16
+  jump multiply
+long: eq big 0 -> long_le long_be
+long_le:
+  bytes.read x src a u32le ?
+  bytes.read w bank b u32le ?
+  jump long_signed
+long_be:
+  bytes.read x src a u32be ?
+  bytes.read w bank b u32be ?
+long_signed:
+  sext x x 32
+  sext w w 32
+multiply:
+  mul x x w
+  and parity i 1
+  eq parity 0 -> add_even add_odd
+add_even: add even even x
+  jump advance
+add_odd: add odd odd x
+advance:
+  add i i 1
+  lt i taps -> loop finish
+finish:
+  # The scalar common kernel sign-extends its two int32 accumulators before adding them.
+  eq unit 2 -> narrow sum
+narrow:
+  sext even even 32
+  sext odd odd 32
+sum:
+  add dot even odd
+  return ok
+end
+
+# Signed division truncates toward zero. FFmpeg's S16 scales the unsigned
+# accumulator difference before division; S32 divides its signed difference first.
+private proc swr_int_interpolate in a:word b:word fraction:word denom:word unit:word out?:word ok = out err =
+  locals delta:word sign:word q:word rem:word
+  sub delta b a
+  eq unit 2 -> s16 divide
+s16:
+  sext delta delta 32
+  mul delta delta fraction
+divide:
+  sar sign delta 63 64
+  xor delta delta sign
+  sub delta delta sign
+  divmod q rem delta denom ?
+  xor q q sign
+  sub q q sign
+  eq unit 2 -> s16_result s32_result
+s16_result:
+  add q a q
+  sext out q 32
+  return ok
+s32_result:
+  mul q q fraction
+  add out a q
+  return ok
+end
+
+# Each call processes one channel. Every channel starts with the same phase
+# and fraction. The caller commits the returned cursor after the final plane.
+proc swr_fir_integer in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word unit:word logical:word used?:word next?:word tail?:word ok = used next tail err =
+  locals source:word index:word f:word i:word row:word start:word a:word b:word value:word bias:word sign:word offset:word
+  eq unit 2 -> window unit4
+unit4: eq unit 4 ?
+window:
+  call swr_fir_window src bank dst count taps stride phases phase fraction denom step remainder linear big unit logical source index ?
+  set f fraction
+  eq count 0 -> finish begin
+begin: set i 0
+sample:
+  mul start source unit
+  mul row index stride
+  mul row row unit
+  call swr_int_dot src bank start row taps unit big a ?
+  eq linear 0 -> common interpolate
+common:
+  set value a
+  jump scale
+interpolate:
+  mul offset stride unit
+  add row row offset
+  call swr_int_dot src bank start row taps unit big b ?
+  call swr_int_interpolate a b f denom unit value ?
+  drop b
+scale:
+  drop a
+  eq unit 2 -> scale16 scale32
+scale16:
+  sar value value 15 64
+  add bias value 32768
+  le bias 65535 -> write16 clip16
+clip16:
+  sar sign value 63 64
+  xor value sign 32767
+write16:
+  shl offset i 1
+  and value value 65535
+  eq big 0 -> little16 large16
+little16: bytes.write dst offset u16le value ?
+  jump advance
+large16: bytes.write dst offset u16be value ?
+  jump advance
+scale32:
+  sar value value 30 64
+  add bias value 0x80000000
+  le bias 0xffffffff -> write32 clip32
+clip32:
+  sar sign value 63 64
+  xor value sign 0x7fffffff
+write32:
+  shl offset i 2
+  and value value 0xffffffff
+  eq big 0 -> little32 large32
+little32: bytes.write dst offset u32le value ?
+  jump advance
+large32: bytes.write dst offset u32be value ?
+advance:
+  drop value
+  call swr_fir_step source index f denom step remainder phases ?
+  add i i 1
+  lt i count -> sample finish
+finish:
+  set used source
+  set next index
+  set tail f
+  return ok
+end

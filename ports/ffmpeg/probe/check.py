@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from recode.av.check import CASES, make_input
 from matroska.check import laced_files, manufactured
+from matroska.codec_check import make as make_codec_tracks
 from remux.check import probe
 
 FORMAT = "filename,nb_streams,nb_programs,nb_stream_groups,format_name,format_long_name,start_time,duration,size,bit_rate,probe_score"
@@ -95,12 +96,55 @@ def wave(ffmpeg, work, codec, channels, samples):
     return f
 
 
+def codec_cases(ffmpeg, stock, work, original):
+    made=make_codec_tracks(ffmpeg,work,original)
+    paths=list(made.values())
+    high=work/"avc-high-pcm.mkv"
+    def fields(section, keys):
+        cmd=[stock,"-v","error","-of","json","-select_streams","v:0","-show_entries",section+"="+keys,high]
+        return json.loads(subprocess.check_output(cmd))[section+"s"]
+    frames=fields("frame","pkt_pos")
+    packets=fields("packet","pos,pts")
+    assert len(packets)==len(frames) and len({f["pkt_pos"] for f in frames})==len(packets)
+    display={int(f["pkt_pos"]):i*40 for i,f in enumerate(frames)}
+    data=bytearray(high.read_bytes()); clocks=[]
+    for packet in packets:
+        pos=int(packet["pos"]); offset=pos+9-data[pos].bit_length(); stamp=display[pos]
+        relative=int.from_bytes(data[offset:offset+2],"big",signed=True)
+        data[offset:offset+2]=(relative+stamp-packet["pts"]).to_bytes(2,"big",signed=True)
+        clocks.append(stamp)
+    assert any(a>b for a,b in zip(clocks,clocks[1:]))
+    reordered=work/"real-display-order.mkv"; reordered.write_bytes(data); paths.append(reordered)
+    cropped=work/"cropped-sps.mkv"
+    subprocess.run([ffmpeg,"-v","error","-y","-i",high,"-map","0","-c","copy","-bsf:v",
+                    "h264_metadata=crop_right=2:crop_bottom=2",cropped],check=True)
+    paths.append(cropped)
+    return paths
+
+
+def corrupt_codec_packet(stock, source, kind, changed_sps=False):
+    # Use the first elementary-unit position and size from independently
+    # demuxed stock data. Locate that complete packet uniquely in the input.
+    packet=json.loads(subprocess.check_output([stock,"-v","error","-of","json","-select_streams",kind,
+            "-show_entries","packet=data,size","-show_data",source]))["packets"][0]
+    from remux.check import dump_bytes
+    payload=dump_bytes(packet["data"]); data=bytearray(source.read_bytes())
+    at=data.find(payload); assert at>=0 and data.find(payload,at+1)<0
+    if changed_sps:
+        assert payload[4]&31==7
+        data[at+7]^=1  # Modify the in-band SPS level only. CodecPrivate is unchanged.
+    elif kind=="v": data[at:at+4]=(len(payload)+1).to_bytes(4,"big")
+    else: data[at]=0
+    return bytes(data)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--app", type=Path, required=True)
     p.add_argument("--stock", type=Path, required=True, help="directory containing ffprobe and ffmpeg")
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--report", type=Path)
+    p.add_argument("--codecs", action="store_true", help="include AVC/FLAC fixtures, reorder and crop")
     p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
     a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
     stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
@@ -131,6 +175,8 @@ def main():
     odd=a.work/"odd-width-rf64.wav"
     subprocess.run([ffmpeg,"-v","error","-y","-f","s24le","-ar","48000","-ac","1","-i","pipe:0","-rf64","always","-c","copy",odd],input=bytes(range(9)),check=True)
     cases.extend((rf64,bw64,rifx,odd))
+    additional=codec_cases(ffmpeg,stock,a.work,original) if a.codecs else []
+    cases.extend(additional)
     projections = [
         ("all", ["-show_entries", f"format={FORMAT}:stream={STREAM}:packet={PACKET}"], False),
         ("audio", ["-select_streams", "a:0", "-show_entries", f"stream={STREAM}:packet={PACKET}"], False),
@@ -156,8 +202,17 @@ def main():
     damaged=bytearray(original.read_bytes()); pos=int(packets[-1]["pos"])
     track_width=9-damaged[pos].bit_length(); damaged[pos+track_width+2]|=0x10
     refusals={}
-    for name,data in (("unknown",b"not media"),("short_ebml",b"\x1aE\xdf\xa3\x00"),
-                      ("short_wav",b"RIFF\xff\xff\xff\xffWAVE"),("late_matroska",bytes(damaged))):
+    invalid=[("unknown",b"not media"),("short_ebml",b"\x1aE\xdf\xa3\x00"),
+             ("short_wav",b"RIFF\xff\xff\xff\xffWAVE"),("late_matroska",bytes(damaged))]
+    if a.codecs:
+        coded=a.work/"avc-baseline-flac.mkv"
+        invalid.extend((("overlong_avc_nal",corrupt_codec_packet(stock,coded,"v")),
+                        ("bad_flac_sync",corrupt_codec_packet(stock,coded,"a")),
+                        ("changed_inband_sps",corrupt_codec_packet(stock,coded,"v",changed_sps=True))))
+        for path in additional:
+            for pipe in (False,True):
+                match(a.app,stock,["-show_entries","stream=index,codec_name,profile,level,mime_codec_string,has_b_frames,bits_per_sample,bits_per_raw_sample,nal_length_size,is_avc,avg_frame_rate,r_frame_rate"],path,pipe)
+    for name,data in invalid:
         path=a.work/(name+".bin"); path.write_bytes(data)
         r=run(a.app,["-show_packets","-show_streams","-show_format"],path)
         if r.returncode==0 or json.loads(r.stdout)!={}: raise AssertionError((name,r.returncode,r.stdout[:200]))
@@ -166,6 +221,8 @@ def main():
     report={"stock":subprocess.check_output([stock,"-version"],text=True).splitlines()[0],
             "cases":summary,"matching_projections":len(projections)*2*len(cases),
             "projections":[x[0] for x in projections],"refusals":refusals}
+    if a.codecs:
+        report["codec_field_projections"]=2*len(additional)
     if a.writers:
         report["text_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd])
     text=json.dumps(report,indent=2)+"\n"

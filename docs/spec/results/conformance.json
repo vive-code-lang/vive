@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.7",
-  "contract_revision": 6,
+  "edition": "0.1-draft.8",
+  "contract_revision": 7,
   "passed": true,
-  "git_base": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
-  "reviewed_core_revision": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+  "git_base": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
+  "reviewed_core_revision": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -28,6 +28,8 @@
     "core/spec/examples/map-invalid-mapper.vive",
     "core/spec/examples/storage-table-arithmetic.vive",
     "core/spec/examples/storage-byte-map.vive",
+    "core/spec/examples/storage-layout-family.vive",
+    "core/spec/examples/duplicate-layout-tag.vive",
     "core/spec/examples/storage-borrowed-division.vive",
     "core/bench/host-results/results.vive",
     "core/examples/resource/read-cursors.vive",
@@ -177,6 +179,18 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "storage-layout-family",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "duplicate-layout-tag",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     },
     {
       "id": "storage-borrowed-division",
@@ -330,6 +344,7 @@
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "compaction": "6160 compaction custody histories, 40 ordinary interpreter cases, 8 interpreter faults and 8 static refusals passed",
+  "cursor_vacancies": "40 cursor vacancy custody cases pass oracle/reference/native/ASan+UBSan; artifacts: /private/tmp/vive-spec-8b0b55pg/cursor-vacancy",
   "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
   "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "resident_key_reads": "186 resident-key scans agree, 7 invalid clients or declarations rejected",

@@ -1,0 +1,114 @@
+import storage
+
+# VP8L writes integer fields least-significant bit first. The output position
+# is an absolute bit index. Preserve existing low bits in a partially used byte.
+proc webp_put in dst:mutbytes pos:word value:word width:word ok = err =
+  locals at:word offset:word old:word bits:word byte:word room:word
+  le width 8 ?
+  eq width 0 -> done start
+start:
+  shr at pos 3
+  and offset pos 7
+  set old 0
+  eq offset 0 -> combine previous
+previous:
+  bytes.load old dst at ?
+combine:
+  shl bits value offset
+  add byte old bits
+  and byte byte 255
+  bytes.store dst at byte ?
+  sub room 8 offset
+  le width room -> advance spill
+spill:
+  shr byte value room
+  add at at 1
+  bytes.store dst at byte ?
+advance:
+  add pos pos width
+done:
+  return ok
+end
+
+# Canonical Huffman literal codes are consumed most-significant bit first,
+# while fields use least-significant bit order. Reverse an eight-bit code.
+private proc webp_reverse_entry in value:word ok = err =
+  tabulate u8 256
+  locals v:word n:word bit:word
+  set v value
+  set value 0
+  set n 8
+next:
+  and bit v 1
+  shl value value 1
+  add value value bit
+  shr v v 1
+  sub n n 1
+  lt 0 n -> next done
+done:
+  return ok
+end
+
+proc webp_literal in dst:mutbytes pos:word pixel:word variable:word shift:word ok = err =
+  locals active:word ch:word width:word
+  shr active variable shift
+  and active active 255
+  eq active 0 -> done write
+write:
+  shr ch pixel shift
+  and ch ch 255
+  call webp_reverse_entry ch ?
+  set width 8
+  call webp_put dst pos ch width ?
+done:
+  return ok
+end
+
+# Constant channels are simple single-symbol trees (no pixel bits). A varying
+# channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
+# code-length tree contains only symbol 8; it costs no bits per length.
+proc webp_tree in dst:mutbytes pos:word first:word variable:word shift:word ok = err =
+  locals active:word ch:word w:word v:word i:word
+  shr active variable shift
+  and active active 255
+  eq active 0 -> single full
+single:
+  shr ch first shift
+  and ch ch 255
+  set v 1
+  set w 2
+  call webp_put dst pos v w ?
+  select.lt v ch 2 0 1
+  set w 1
+  call webp_put dst pos v w ?
+  select.eq w v 0 1 8
+  call webp_put dst pos ch w ?
+  return ok
+full:
+  # Normal code, 12 code-length-code lengths; only the 12th (symbol 8) is 1.
+  set v 0
+  set w 1
+  call webp_put dst pos v w ?
+  set v 8
+  set w 4
+  call webp_put dst pos v w ?
+  set v 0
+  set w 3
+  set i 0
+length:
+  call webp_put dst pos v w ?
+  add i i 1
+  lt i 11 -> length last
+last:
+  set v 1
+  call webp_put dst pos v w ?
+  set w 1
+  call webp_put dst pos v w ?
+  set v 3
+  set w 3
+  call webp_put dst pos v w ?
+  set v 254
+  set w 8
+  call webp_put dst pos v w ?
+  return ok
+end

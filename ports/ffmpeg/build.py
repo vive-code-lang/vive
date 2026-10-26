@@ -20,6 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
+    parser.add_argument("--single-export", action="store_true", help="check each procedure separately for a compiler comparison")
     parser.add_argument("--cc", default=os.environ.get("CC", "cc"))
     parser.add_argument("--audio-only", action="store_true")
     parser.add_argument("--ffmpeg-build", type=Path, help="link pinned FFmpeg libraries for video decoding, encoding and Matroska copy")
@@ -42,16 +43,25 @@ def main():
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
+    native = args.native_c.resolve()
+    batch = not args.single_export and b"export-many" in subprocess.run([native], capture_output=True).stderr
+
     def export(module, entries, directory=PORT, *trusted_modules, procedures=None):
+        module_path = directory / (module + ".vive")
+        grants = [arg for trusted in trusted_modules for arg in ("--trust-foreign-module", trusted)]
+        names = [(name, (procedures or {}).get(name, name), "vive_" + name) for name in entries]
+        if batch:
+            pairs = [arg for name, procedure, symbol in names for arg in (procedure, symbol)]
+            subprocess.run([native, "export-many", module_path, out, *pairs, *grants], cwd=CORE, check=True)
         objects = []
-        for name in entries:
+        for name, procedure, symbol in names:
             source, obj = out / (name + ".c"), out / (name + ".o")
-            with source.open("w") as stream:
-                procedure = (procedures or {}).get(name, name)
-                command = [args.native_c.resolve(), "export", directory / (module + ".vive"), procedure, "vive_" + name]
-                for trusted in trusted_modules:
-                    command += ["--trust-foreign-module", trusted]
-                subprocess.run(command, cwd=CORE, stdout=stream, check=True)
+            if batch:
+                (out / (symbol + ".c")).replace(source)
+            else:
+                with source.open("w") as stream:
+                    subprocess.run([native, "export", module_path, procedure, symbol, *grants],
+                                   cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
             objects.append(obj)
         return objects
@@ -68,6 +78,8 @@ def main():
                                        "wav_table_done", "wav_stream_step", "wav_wire_audio", "wav_rifx_format", "wav_swap_pcm"])
     formats += export("wav_wide_mux", ["wav_rf64_header", "wav_ffmpeg_header", "wav_rifx_header", "wav_ffmpeg_pad"])
     formats += export("output", ["wav_cli_header"], PORT / "wave")
+    from aiff.build import EXPORTS as AIFF_EXPORTS
+    formats += export("mux", AIFF_EXPORTS, PORT / "aiff")
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -76,13 +88,14 @@ def main():
     formats += export("flac_output", ["flac_output_header", "flac_output_pcm"])
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
-    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
+    host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
+            PORT / "aiff/command.c", PORT / "aiff/stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
                                      "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
                                      "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
-                                     "mkv_m4v_views", "mkv_data_views"], PORT / "matroska")
+                                     "mkv_m4v_views", "mkv_data_views", "mkv_track_delay", "mkv_laced_frames"], PORT / "matroska")
         host += [PORT / "matroska/command.c", PORT / "matroska/reader.c", PORT / "matroska/stream_reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
         formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
@@ -99,6 +112,14 @@ def main():
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
                                         "png_encode_row", "png_encode_chunk"])
         host += [PORT / "png_file.c", PORT / "png_output.c"]
+        apng = PORT / "apng"
+        formats += export("parse", ["apng_info", "apng_plan", "apng_frame"], apng)
+        formats += export("extract", ["apng_static"], apng)
+        formats += export("compose", ["apng_compose", "apng_reset", "apng_mode"], apng)
+        formats += export("encode", ["apng_prefix", "apng_encode_control", "apng_encode_data"], apng)
+        formats += export("cli", ["apng_pipe_count", "apng_pipe_fix", "apng_fraction", "apng_schedule",
+                                 "apng_mux_header", "apng_mux_control", "apng_probe"], apng)
+        host += [apng / "decode.c", apng / "encode.c", apng / "command.c"]
         libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]

@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer III spectral reordering, antialias coefficients and arithmetic adapted
+# from FFmpeg libavcodec/mpegaudiodec_{common,fixed,template}.c.
+# Copyright (c) 2001, 2002 Fabrice Bellard and the FFmpeg contributors.
+# This file is free software; you may redistribute or modify it under the
+# GNU Lesser General Public License, version 2.1 or (at your option) any
+# later version. It comes without warranty. See ../upstream/licenses/COPYING.LGPLv2.1.
+import storage
+
+# One short-window scalefactor band holds this many words in each of three
+# windows. Rows follow FFmpeg's sample-rate index, including MPEG-2.5.
+private table mp3_short_band u8
+  4 4 4 4 6 8 10 12 14 18 22 30 56
+  4 4 4 4 6 6 10 12 14 16 20 26 66
+  4 4 4 4 6 8 12 16 20 26 34 42 12
+  4 4 4 6 6 8 10 14 18 26 32 42 18
+  4 4 4 6 8 10 12 14 18 24 32 44 12
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  4 4 4 6 8 10 12 14 18 24 30 40 18
+  8 8 8 12 16 20 24 28 36 2 2 2 26
+end
+
+# A band starts as three adjacent windows. Interleave one word from each
+# window in scratch before overwriting any of the original words.
+private proc mp3_reorder_band in hybrid:mutbytes scratch:mutbytes pos:word width:word ok = err =
+  locals a:word b:word c:word span:word at:word x:word y:word z:word end:word
+  shl span width 2
+  set a pos
+  add b a span
+  add c b span
+  set at 0
+gather:
+  bytes.read x hybrid a u32le ?
+  bytes.read y hybrid b u32le ?
+  bytes.read z hybrid c u32le ?
+  bytes.write scratch at u32le x ?
+  add at at 4
+  bytes.write scratch at u32le y ?
+  add at at 4
+  bytes.write scratch at u32le z ?
+  add at at 4
+  add a a 4
+  add b b 4
+  add c c 4
+  sub width width 1
+  eq width 0 -> gathered gather
+gathered:
+  set end at
+  set at 0
+copy_back:
+  bytes.read x scratch at u32le ?
+  bytes.write hybrid pos u32le x ?
+  add pos pos 4
+  add at at 4
+  lt at end -> copy_back done
+done:
+  return ok
+end
+
+# hybrid contains one 576-word granule. Raw bit patterns move unchanged,
+# including IEEE-754 NaNs and words on a big-endian host. scratch is a
+# distinct caller-owned span of 66 bandside words * 3 windows * 4 bytes.
+proc mp3_reorder in hybrid:mutbytes scratch:mutbytes rate:word block:word mixed:word bands?:word ok = bands err =
+  locals n:word band:word pos:word row:word width:word count:word
+  le rate 8 ?
+  le block 3 ?
+  le mixed 1 ?
+  bytes.len n hybrid
+  le 2304 n ?
+  set count 0
+  eq block 2 -> short done
+short:
+  bytes.len n scratch
+  le 792 n ?
+  set band 0
+  set pos 0
+  eq mixed 0 -> bands switch
+switch:
+  set band 3
+  select.eq pos rate 8 288 144
+bands:
+  sub count 13 band
+  mul row rate 13
+next_band:
+  add width row band
+  call mp3_short_band width ?
+  call mp3_reorder_band hybrid scratch pos width ?
+  add band band 1
+  lt band 13 -> next_band done
+done:
+  set bands count
+  return ok
+end
+
+# Fixed decoder csa_table columns 0, 2, 3, in the order used by AA(j).
+private table mp3_csa_fixed u32
+  0x36e129f8 0x15f3aa4e 0xa831565e
+  0x386e75f2 0x1a3d9a97 0xa960aeb3
+  0x3cc6b73a 0x28b856e0 0xaf2ae86c
+  0x3eeea054 0x334a2910 0xb56ce868
+  0x3fb6905c 0x39a90f74 0xba3beebc
+  0x3ff23f20 0x3d531104 0xbd6e92c4
+  0x3ffe5932 0x3f15b816 0xbf1905b2
+  0x3fffe34a 0x3fc34479 0xbfc37de5
+end
+
+# MULH converts both arguments to signed 32-bit words, multiplies in 64
+# bits and returns the high word. In particular, the sum can wrap before MULH.
+private proc mp3_mulh in x:word coefficient:word product?:word ok = product err =
+  sar x x 0 32
+  sar coefficient coefficient 0 32
+  mul x x coefficient
+  shr product x 32
+  return ok
+end
+
+private proc mp3_native_read in hybrid:bytes at:word big:word x?:word ok = x err =
+  eq big 0 -> little large
+little:
+  bytes.read x hybrid at u32le ?
+  return ok
+large:
+  bytes.read x hybrid at u32be ?
+  return ok
+end
+
+private proc mp3_native_write in hybrid:mutbytes at:word big:word x:word ok = err =
+  and x x 0xffffffff
+  eq big 0 -> little large
+little:
+  bytes.write hybrid at u32le x ?
+  return ok
+large:
+  bytes.write hybrid at u32be x ?
+  return ok
+end
+
+# Antialias the two groups of eight lines which face each subband boundary.
+# A pure short block has no such boundary. Mixed short blocks have one,
+# including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
+proc mp3_antialias_fixed in hybrid:mutbytes block:word mixed:word big:word boundaries?:word ok = boundaries err =
+  locals n:word count:word total:word base:word left:word right:word j:word coeff:word i:word
+  locals x:word y:word sum:word mid:word a:word b:word
+  le block 3 ?
+  le mixed 1 ?
+  le big 1 ?
+  bytes.len n hybrid
+  le 2304 n ?
+  set total 31
+  eq block 2 -> short start
+short:
+  set total mixed
+  eq mixed 0 -> done start
+start:
+  set count total
+  set base 72
+boundary:
+  sub left base 4
+  set right base
+  set j 0
+  set i 0
+butterfly:
+  call mp3_native_read hybrid left big x ?
+  call mp3_native_read hybrid right big y ?
+  add sum x y
+  set coeff i
+  call mp3_csa_fixed coeff ?
+  call mp3_mulh sum coeff mid ?
+  add coeff i 1
+  call mp3_csa_fixed coeff ?
+  call mp3_mulh y coeff a ?
+  sub a mid a
+  shl a a 2
+  call mp3_native_write hybrid left big a ?
+  add coeff i 2
+  call mp3_csa_fixed coeff ?
+  call mp3_mulh x coeff b ?
+  add b mid b
+  shl b b 2
+  call mp3_native_write hybrid right big b ?
+  drop x
+  drop y
+  drop mid
+  drop a
+  drop b
+  sub left left 4
+  add right right 4
+  add i i 3
+  add j j 1
+  lt j 8 -> butterfly next_boundary
+next_boundary:
+  add base base 72
+  sub count count 1
+  eq count 0 -> done boundary
+done:
+  set boundaries total
+  return ok
+end

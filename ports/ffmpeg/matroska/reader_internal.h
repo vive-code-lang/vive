@@ -3,7 +3,7 @@
 #define VIVE_MKV_READER_INTERNAL_H
 #include "matroska.h"
 
-struct MkvTrack { uint64_t number, pcm_channels, default_ns, lacing; };
+struct MkvTrack { uint64_t number, pcm_channels, default_ns, lacing, delay_ticks, pending_skip; };
 struct MkvReader {
     const struct ViveMkvBorrowVisitor *visitor;
     void *ctx;

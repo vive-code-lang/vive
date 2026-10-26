@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../flac_framing.vive
+import ../flac_layout.vive
+
+proc probe_flac_info in extra:bytes channels:word maxBlock?:word mask?:word ok = maxBlock mask err =
+  locals n:word limit:word
+  bytes.len n extra
+  eq n 34 ?
+  bytes.read limit extra 2 u16be ?
+  call flac_layout_default channels ?
+  set maxBlock limit
+  set mask channels
+  return ok
+end
+
+proc probe_flac_samples in packet:bytes channels:word rate:word depth:word maxBlock:word samples?:word ok = samples err =
+  locals zero:word block:word mode:word strategy:word number:word first:word
+  set zero 0
+  call flac_parse_frame_header packet zero channels rate depth maxBlock block mode strategy number first ?
+  set samples block
+  return ok
+end

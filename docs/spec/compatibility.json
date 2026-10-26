@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.7",
+  "edition": "0.1-draft.8",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 6,
-  "core_reviewed_commit": "941042fba85e33f7236c38ab817157e5b30e6892",
+  "contract_revision": 7,
+  "core_reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -189,7 +189,7 @@
       "id": "VC-014",
       "title": "Structured traversal preserves access and indices",
       "surface_status": "specified-candidate",
-      "core_status": "admitted traversal Plan and Rust adapter; serial forward/reverse byte maps; Surface connector pending",
+      "core_status": "admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending",
       "connector_status": "pending",
       "profiles": [
         "traversal",
@@ -744,6 +744,32 @@
         "VC-013",
         "VC-016"
       ]
+    },
+    {
+      "id": "storage-layout-family",
+      "path": "core/spec/examples/storage-layout-family.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-001",
+        "VC-012",
+        "VC-014",
+        "VC-016"
+      ],
+      "note": "four concrete endian combinations of one checked mapper; reference and native storage replay verify their outputs"
+    },
+    {
+      "id": "duplicate-layout-tag",
+      "path": "core/spec/examples/duplicate-layout-tag.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-012",
+        "VC-014"
+      ],
+      "diagnostic": "duplicate layout tag 'little'"
     },
     {
       "id": "storage-borrowed-division",

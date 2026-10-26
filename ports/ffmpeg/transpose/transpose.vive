@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Copy exactly one opaque pixel or packed group. Reading and writing with the
+# same layout preserves every bit on either host byte order, including NaNs.
+private proc pixel in src:bytes dst:mutbytes from:word to:word unit:word ok = err =
+  locals value:word tail:word s:word d:word
+  eq unit 1 -> one test2
+one:
+  bytes.load value src from ?
+  bytes.store dst to value ?
+  return ok
+test2:
+  eq unit 2 -> two test3
+two:
+  bytes.read value src from u16le ?
+  bytes.write dst to u16le value ?
+  return ok
+test3:
+  eq unit 3 -> three test4
+three:
+  bytes.read value src from u24le ?
+  bytes.write dst to u24le value ?
+  return ok
+test4:
+  eq unit 4 -> four test6
+four:
+  bytes.read value src from u32le ?
+  bytes.write dst to u32le value ?
+  return ok
+test6:
+  eq unit 6 -> six test8
+six:
+  add s from 4
+  add d to 4
+  bytes.read value src from u32le ?
+  bytes.read tail src s u16le ?
+  bytes.write dst to u32le value ?
+  bytes.write dst d u16le tail ?
+  return ok
+test8:
+  eq unit 8 -> eight wide
+wide:
+  add s from 8
+  add d to 8
+  bytes.read value src from u64le ?
+  eq unit 12 -> twelve sixteen
+twelve:
+  bytes.read tail src s u32le ?
+  bytes.write dst to u64le value ?
+  bytes.write dst d u32le tail ?
+  return ok
+sixteen:
+  bytes.read tail src s u64le ?
+  bytes.write dst to u64le value ?
+  bytes.write dst d u64le tail ?
+  return ok
+eight:
+  bytes.read value src from u64le ?
+  bytes.write dst to u64le value ?
+  return ok
+end
+
+# The caller passes the input plane and only this job's output rows, each
+# starting at its lowest address. srcNeg/dstNeg describe the original logical
+# line strides. Validate both complete rectangles before the first store.
+proc transpose_slice in src:bytes dst:mutbytes width:word height:word first:word end:word unit:word srcPitch:word dstPitch:word srcNeg:word dstNeg:word dir:word written?:word ok = written err =
+  locals sourceLen:word targetLen:word row:word count:word span:word k:word flip:word srcStep:word dstStep:word colStep:word srcBase:word colBase:word dstBase:word yt:word ye:word xt:word xe:word y:word x:word sourceRow:word targetRow:word at:word to:word advance:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 0x7fffffff ?
+  le height 0x7fffffff ?
+  le first end ?
+  le end width ?
+  le dir 3 ?
+  le srcNeg 1 ?
+  le dstNeg 1 ?
+  le srcPitch 0x80000000 ?
+  le dstPitch 0x80000000 ?
+  eq unit 6 -> shape test8
+test8:
+  eq unit 8 -> shape test12
+test12:
+  eq unit 12 -> shape test16
+test16:
+  eq unit 16 -> shape small
+small:
+  lt 0 unit ?
+  le unit 4 ?
+shape:
+  mul row width unit
+  le row srcPitch ?
+  sub k height 1
+  mul span k srcPitch
+  add span span row
+  bytes.len sourceLen src
+  le span sourceLen ?
+  mul row height unit
+  le row dstPitch ?
+  sub count end first
+  eq count 0 -> finish target
+target:
+  sub k count 1
+  mul span k dstPitch
+  add span span row
+  bytes.len targetLen dst
+  le span targetLen ?
+  and flip dir 1
+  xor flip flip srcNeg
+  eq flip 0 -> source_forward source_backward
+source_forward:
+  set srcBase 0
+  set srcStep srcPitch
+  jump columns
+source_backward:
+  sub k height 1
+  mul srcBase k srcPitch
+  sub srcStep 0 srcPitch
+columns:
+  and flip dir 2
+  eq flip 0 -> column_forward column_backward
+column_forward:
+  mul colBase first unit
+  set colStep unit
+  jump output
+column_backward:
+  sub k width 1
+  sub k k first
+  mul colBase k unit
+  sub colStep 0 unit
+output:
+  eq dstNeg 0 -> target_forward target_backward
+target_forward:
+  set dstBase 0
+  set dstStep dstPitch
+  jump begin
+target_backward:
+  sub k count 1
+  mul dstBase k dstPitch
+  sub dstStep 0 dstPitch
+begin:
+  set yt first
+tile_rows:
+  lt yt end else finish
+  add ye yt 8
+  select.lt ye end ye end ye
+  set xt 0
+tile_cols:
+  lt xt height else next_rows
+  add xe xt 8
+  select.lt xe height xe height xe
+  mul k xt srcStep
+  add sourceRow srcBase k
+  add sourceRow sourceRow colBase
+  mul k xt unit
+  add targetRow dstBase k
+  set y yt
+rows:
+  lt y ye else next_cols
+  set at sourceRow
+  set to targetRow
+  set x xt
+pixels:
+  lt x xe else next_row
+  call pixel src dst at to unit ?
+  add at at srcStep
+  add to to unit
+  add x x 1
+  jump pixels
+next_row:
+  add sourceRow sourceRow colStep
+  add targetRow targetRow dstStep
+  add y y 1
+  jump rows
+next_cols:
+  set xt xe
+  jump tile_cols
+next_rows:
+  sub advance ye yt
+  mul k advance colStep
+  add colBase colBase k
+  mul k advance dstStep
+  add dstBase dstBase k
+  set yt ye
+  jump tile_rows
+finish:
+  mul written count row
+  return ok
+end

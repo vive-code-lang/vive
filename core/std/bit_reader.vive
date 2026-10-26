@@ -46,6 +46,18 @@ failed:
   return err
 end
 
+# Read one field within a logical substream. The containing byte may also hold
+# padding or another field. Refusal preserves the bit cursor, including when
+# the supplied physical view ends before the logical limit.
+proc bits_read_bounded in src:bytes pos:word limit:word width:word value?:word ok = value err =
+  locals room:word
+  le pos limit ?
+  sub room limit pos
+  le width room ?
+  call bits_read src pos width value ?
+  return ok
+end
+
 # A signed field is sign-extended to a word. Zero bits produce zero.
 proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
   locals raw:word bit:word sign:word

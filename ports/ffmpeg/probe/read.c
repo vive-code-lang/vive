@@ -6,6 +6,11 @@
 #include <string.h>
 
 extern bool vive_av_rescale_rnd(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_probe_avc_info(const uint8_t *,size_t,uint8_t *,size_t,uint8_t *,size_t,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
+extern bool vive_probe_avc_packet(const uint8_t *,size_t,const uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_probe_avc_clock(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *);
+extern bool vive_probe_flac_info(const uint8_t *,size_t,uint64_t,uint64_t *,uint64_t *);
+extern bool vive_probe_flac_samples(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_probe_wave_duration(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *);
 extern bool vive_probe_format(const uint8_t *,size_t,uint64_t *,uint64_t *);
 extern bool vive_probe_wave_stream(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
@@ -83,22 +88,36 @@ static bool header(void *ctx,const uint64_t h[7],const uint64_t selected[2])
     }
     return true;
 }
-static bool track(void *ctx,const uint64_t t[13])
+static bool track(void *ctx,const uint64_t t[16])
 {
     struct Probe *p=ctx;
-    if (t[9]!=VIVE_MKV_MPEG4 && t[9]!=VIVE_MKV_PCM_S16LE) return false;
     struct Stream *s=add_stream(p);
     if (!s) return false;
-    s->track=t[1]; s->codec=t[9]==VIVE_MKV_MPEG4 ? MPEG4 : S16LE;
-    s->first=t[3]; s->second=t[4]; s->private_at=t[11]; s->private_size=t[12];
-    s->default_ns=t[7]; s->bits=s->codec==MPEG4 ? 0 : 16;
-    s->profile=16;
+    switch (t[9]) {
+    case VIVE_MKV_MPEG4: s->codec=MPEG4; break;
+    case VIVE_MKV_PCM_S16LE: s->codec=S16LE; break;
+    case VIVE_MKV_H264: s->codec=AVC; break;
+    case VIVE_MKV_FLAC: s->codec=FLAC; break;
+    default: return false;
+    }
+    if (t[13]) return false;  /* CodecDelay and Skip Samples are separate packet metadata. */
+    s->track=t[1]; s->video=t[2]==1; s->first=t[3]; s->second=t[4];
+    s->private_at=t[11]; s->private_size=t[12]; s->default_ns=t[7];
+    s->bits=s->codec==S16LE ? 16 : 0; s->profile=16;
+    if (s->video && !vive_probe_video_rate(s->default_ns,&s->fps_num,&s->fps_den)) return false;
     if (s->codec==MPEG4) {
-        uint64_t reorder;
         if (!vive_probe_m4v_profile(p->bytes,p->size,s->private_at,s->private_size,&s->profile,&s->level) ||
-            !vive_probe_m4v_vol(p->bytes,p->size,s->private_at,s->private_size,&reorder,&s->sar_num,&s->sar_den) ||
-            !vive_probe_video_rate(s->default_ns,&s->fps_num,&s->fps_den)) return false;
-        s->reordered=reorder!=0;
+            !vive_probe_m4v_vol(p->bytes,p->size,s->private_at,s->private_size,&s->reorder,&s->sar_num,&s->sar_den)) return false;
+    } else if (s->codec==AVC) {
+        uint8_t *workspace=malloc(s->private_size);
+        if (!workspace) return false;
+        bool ok=vive_probe_avc_info(p->bytes+s->private_at,s->private_size,workspace,s->private_size,NULL,0,
+                                    &s->profile,&s->constraints,&s->level,&s->nal_width,&s->raw_bits,&s->chroma,&s->reorder,&s->first,&s->second);
+        free(workspace);
+        if (!ok) return false;
+    } else if (s->codec==FLAC) {
+        s->raw_bits=t[10];
+        if (!vive_probe_flac_info(p->bytes+s->private_at,s->private_size,s->second,&s->max_block,&s->mask)) return false;
     }
     if (!probe_mkv_track_fields(p,s)) return false;
     uint64_t a=p->scale,b=1000000000;
@@ -106,20 +125,27 @@ static bool track(void *ctx,const uint64_t t[13])
     s->time_num=p->scale/a; s->time_den=1000000000/a;
     return true;
 }
-static bool frame(void *ctx,const uint64_t block[11],const uint64_t f[4])
+static bool frame(void *ctx,const uint64_t block[11],const uint64_t f[5])
 {
     struct Probe *p=ctx;
     size_t i=0;
     while (i<p->stream_count && p->streams[i].track!=block[3]) i++;
     if (i==p->stream_count) return false;
     struct Stream *s=&p->streams[i];
-    uint64_t picture=4;
-    if (s->codec==MPEG4 && !vive_mkv_m4v_picture(p->bytes,p->size,f[0],f[1],&picture)) return false;
-    if (picture==2) s->reordered=true;
-    else if (s->codec==MPEG4 && picture<4 && f[2]!=(uint64_t)NO_TS) s->anchors++;
+    uint64_t picture=4,key=block[5],samples=0;
+    if (s->codec==MPEG4) {
+        if (!vive_mkv_m4v_picture(p->bytes,p->size,f[0],f[1],&picture)) return false;
+        if (picture==2) s->reorder=1;
+        else if (picture<4 && f[2]!=(uint64_t)NO_TS) s->anchors++;
+        if (picture!=4) key=picture==0;
+    } else if (s->codec==AVC) {
+        if (!vive_probe_avc_packet(p->bytes+f[0],f[1],p->bytes+s->private_at,s->private_size,s->nal_width,key,&key)) return false;
+    } else if (s->codec==FLAC) {
+        if (!vive_probe_flac_samples(p->bytes+f[0],f[1],s->second,s->first,s->raw_bits,s->max_block,&samples)) return false;
+    }
     if (f[2]!=(uint64_t)NO_TS && (s->start==NO_TS || s->start>(int64_t)f[2])) s->start=(int64_t)f[2];
     return add_packet(p,(struct Packet){.stream=i,.at=f[0],.size=f[1],.pts=(int64_t)f[2],
-        .duration=(int64_t)f[3],.pos=block[6],.picture=picture,.key=picture==4 ? block[5]!=0 : picture==0});
+        .duration=(int64_t)f[3],.pos=block[6],.picture=picture,.key=key!=0,.samples=samples});
 }
 static const char *read_mkv(struct Probe *p)
 {
@@ -131,13 +157,24 @@ static const char *read_mkv(struct Probe *p)
     for (size_t i=0;i<p->stream_count;i++) previous[i]=(uint64_t)NO_TS;
     for (size_t i=0;i<p->count;i++) {
         struct Packet *q=&p->packets[i]; struct Stream *s=&p->streams[q->stream];
-        uint64_t dts,dt,ref;
-        if (!vive_probe_mkv_clock(s->codec==MPEG4,q->picture,s->reordered,s->anchors,(uint64_t)q->pts,previous[q->stream],(uint64_t)q->duration,q->size,s->first,s->second,p->scale,&dts,&dt,&ref)) return "packet timing";
-        q->dts=(int64_t)dts; q->duration=(int64_t)dt; previous[q->stream]=ref;
+        uint64_t dts,dt=(uint64_t)q->duration;
+        if (s->codec==AVC) {
+            if (!vive_probe_avc_clock(s->dts_window,sizeof(s->dts_window),!s->window_started,s->reorder,(uint64_t)q->pts,&dts)) return "AVC reorder";
+            s->window_started=true;
+        } else if (s->codec==FLAC) {
+            dts=(uint64_t)q->pts;
+            if (!dt && (p->scale>INT64_MAX/s->first ||
+                !vive_av_rescale_rnd(q->samples,1000000000,s->first*p->scale,0,&dt))) return "FLAC duration";
+        } else {
+            uint64_t ref;
+            if (!vive_probe_mkv_clock(s->video,q->picture,s->reorder,s->anchors,(uint64_t)q->pts,previous[q->stream],dt,q->size,s->first,s->second,p->scale,&dts,&dt,&ref)) return "packet timing";
+            previous[q->stream]=ref;
+        }
+        q->dts=(int64_t)dts; q->duration=(int64_t)dt;
     }
     for (size_t i=0;i<p->stream_count;i++) {
         struct Stream *s=&p->streams[i];
-        if (s->codec!=MPEG4) {
+        if (!s->video) {
             uint64_t initial=0,clock=(uint64_t)NO_TS; bool leading=true;
             for (size_t j=0;j<p->count;j++) if (p->packets[j].stream==i && p->packets[j].duration) {
                 initial=(uint64_t)p->packets[j].duration; break;
@@ -149,7 +186,7 @@ static const char *read_mkv(struct Probe *p)
                 q->pts=q->dts=(int64_t)pts; q->duration=(int64_t)dt;
             }
         }
-        if (s->reordered && s->anchors<2) s->start=NO_TS;
+        if (s->codec==MPEG4 && s->reorder && s->anchors<2) s->start=NO_TS;
         if (s->start==NO_TS) continue;
         uint64_t us;
         if (!vive_av_rescale_rnd((uint64_t)s->start,p->scale,1000,5,&us)) return "stream start time";
@@ -159,7 +196,7 @@ static const char *read_mkv(struct Probe *p)
         uint64_t rate=0;
         for (size_t i=0;i<p->stream_count;i++) {
             const struct Stream *s=&p->streams[i];
-            if (s->codec==MPEG4 && s->packet_count>1) { rate=0; break; }
+            if (s->video && s->packet_count>1) { rate=0; break; }
             rate+=s->first*s->second*s->bits;
         }
         p->bit_rate=rate;

@@ -17,7 +17,9 @@ static const struct CodecName codecs[] = {
     [S16BE]={"pcm_s16be","PCM signed 16-bit big-endian","s16"},
     [S24BE]={"pcm_s24be","PCM signed 24-bit big-endian","s32"},
     [S32BE]={"pcm_s32be","PCM signed 32-bit big-endian","s32"},
-    [MPEG4]={"mpeg4","MPEG-4 part 2",NULL}
+    [MPEG4]={"mpeg4","MPEG-4 part 2",NULL},
+    [AVC]={"h264","H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",NULL},
+    [FLAC]={"flac","FLAC (Free Lossless Audio Codec)",NULL}
 };
 struct Object { FILE *out; const char *fields; bool comma; const struct Options *options; const char *prefix; bool emitted; };
 static void quoted_byte(FILE *out,unsigned c)
@@ -164,7 +166,7 @@ static void dump(struct Object *o,const char *k,const uint8_t *p,size_t n)
     if (quote) fputc('"',o->out);
     end_field(o);
 }
-static const char *type(const struct Stream *s) { return s->codec==MPEG4 ? "video" : "audio"; }
+static const char *type(const struct Stream *s) { return s->video ? "video" : "audio"; }
 static const char *layout(uint64_t mask)
 {
     switch (mask) {
@@ -180,10 +182,10 @@ static bool selected(const struct Probe *p,size_t index,const char *selector)
     if (!selector) return true;
     if (*selector!='a' && *selector!='v') return index==(size_t)strtoull(selector,NULL,10);
     bool video=*selector=='v';
-    if ((p->streams[index].codec==MPEG4)!=video) return false;
+    if (p->streams[index].video!=video) return false;
     if (!selector[1]) return true;
     size_t ordinal=0;
-    for (size_t i=0;i<index;i++) ordinal+=((p->streams[i].codec==MPEG4)==video);
+    for (size_t i=0;i<index;i++) ordinal+=(p->streams[i].video==video);
     return ordinal==(size_t)strtoull(selector+2,NULL,10);
 }
 static void packet(struct Object *o,const struct Probe *p,const struct Packet *q,const struct Options *opts)
@@ -210,19 +212,37 @@ static const char *profiles[]={"Simple Profile","Simple Scalable Profile","Core 
     "N-bit Profile","Scalable Texture Profile","Simple Face Animation Profile","Basic Animated Texture Profile",
     "Hybrid Profile","Advanced Real Time Simple Profile","Code Scalable Profile","Advanced Coding Profile",
     "Advanced Core Profile","Advanced Scalable Texture Profile","Simple Studio Profile","Advanced Simple Profile"};
+static const char *avc_profile(const struct Stream *s)
+{
+    switch (s->profile) {
+    case 66: return s->constraints&0x40 ? "Constrained Baseline" : "Baseline";
+    case 77: return "Main"; case 88: return "Extended"; case 100: return "High";
+    case 110: return s->constraints&0x10 ? "High 10 Intra" : "High 10";
+    case 122: return s->constraints&0x10 ? "High 4:2:2 Intra" : "High 4:2:2";
+    case 244: return s->constraints&0x10 ? "High 4:4:4 Intra" : "High 4:4:4 Predictive";
+    case 44: return "CAVLC 4:4:4"; case 118: return "Multiview High"; case 128: return "Stereo High";
+    default: return NULL;
+    }
+}
 static void stream(struct Object *o,const struct Probe *p,size_t i,const struct Options *opts)
 {
     const struct Stream *s=&p->streams[i]; const struct CodecName *c=&codecs[s->codec]; char buf[100];
     num(o,"index",i); str(o,"codec_name",c->name); str(o,"codec_long_name",c->long_name);
-    if (s->codec==MPEG4 && s->profile<16) str(o,"profile",profiles[s->profile]);
+    const char *profile=s->codec==AVC ? avc_profile(s) : s->codec==MPEG4 && s->profile<16 ? profiles[s->profile] : NULL;
+    if (profile) str(o,"profile",profile);
     else if (opts->optional==1 || (opts->optional==-1 && !json(o))) str(o,"profile","unknown");
     str(o,"codec_type",type(s));
     snprintf(buf,sizeof(buf),"[%" PRIu64 "][0][0][0]",s->tag); str(o,"codec_tag_string",buf);
     snprintf(buf,sizeof(buf),"0x%04" PRIx64,s->tag); str(o,"codec_tag",buf);
-    if (s->codec==MPEG4) {
-        str(o,"mime_codec_string","mp4v.20"); num(o,"width",s->first); num(o,"height",s->second);
-        num(o,"coded_width",s->first); num(o,"coded_height",s->second); num(o,"has_b_frames",s->reordered);
-        if (s->profile<16) num(o,"level",s->level);
+    if (s->video) {
+        if (s->codec==AVC) {
+            snprintf(buf,sizeof(buf),"avc1.%02" PRIx64 "%02" PRIx64 "%02" PRIx64,s->profile,s->constraints,s->level);
+            str(o,"mime_codec_string",buf);
+        } else str(o,"mime_codec_string","mp4v.20");
+        num(o,"width",s->first); num(o,"height",s->second);
+        num(o,"coded_width",s->first); num(o,"coded_height",s->second); num(o,"has_b_frames",s->reorder);
+        if (profile) num(o,"level",s->level);
+        if (s->codec==AVC) { str(o,"is_avc","true"); number_string(o,"nal_length_size",s->nal_width); }
         if (s->fps_den || s->packet_count==1) {
             snprintf(buf,sizeof(buf),"%" PRIu64 "/%" PRIu64,s->fps_num,s->fps_den);
             char nominal[100];
@@ -231,7 +251,8 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
             str(o,"avg_frame_rate",buf);
         }
     } else {
-        str(o,"sample_fmt",c->sample_fmt); number_string(o,"sample_rate",s->first); num(o,"channels",s->second);
+        if (s->codec==FLAC) str(o,"mime_codec_string","flac");
+        str(o,"sample_fmt",s->codec==FLAC ? (s->raw_bits<=16 ? "s16" : "s32") : c->sample_fmt); number_string(o,"sample_rate",s->first); num(o,"channels",s->second);
         const char *channels=layout(s->mask); if (channels) str(o,"channel_layout",channels);
         num(o,"bits_per_sample",s->bits); num(o,"initial_padding",0);
         str(o,"r_frame_rate","0/0"); str(o,"avg_frame_rate","0/0");
@@ -240,6 +261,8 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
     ticks(o,"start_pts",s->start); timestamp(o,"start_time",s->start,s->time_num,s->time_den);
     ticks(o,"duration_ts",s->duration); timestamp(o,"duration",s->duration,s->time_num,s->time_den);
     if (s->bits) number_string(o,"bit_rate",s->first*s->second*s->bits);
+    else missing(o,"bit_rate");
+    if (s->raw_bits) number_string(o,"bits_per_raw_sample",s->raw_bits);
     if ((opts->count || opts->section[PACKET]) && s->packet_count) number_string(o,"nb_read_packets",s->packet_count);
     else missing(o,"nb_read_packets");
     if (opts->data) dump(o,"extradata",p->bytes+s->private_at,s->private_size);

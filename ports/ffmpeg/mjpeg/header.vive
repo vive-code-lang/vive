@@ -1,6 +1,13 @@
 import entropy.vive
 import lossless.vive
 
+private table jpeg_rgb_ids u8
+  82 71 66
+end
+private table jpeg_cmyk_ids u8
+  67 77 89 75
+end
+
 # Frame state. 0..8: width, height, component count, layout, output bytes,
 # maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
 # 10 is the IDCT profile, and 11 is the JPEG sample precision.
@@ -8,15 +15,15 @@ import lossless.vive
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
 # offsets, DC predictor, plane offset, width and height.
 # 67 is scan count, 68 its component mask, 69 the finished component mask.
-# SOF2 uses 70..72 for component coefficient offsets, 73..75 for block strides,
-# 76 for total coefficient words and 77..81 for Ss, Se, Ah, Al and EOBRUN.
-# 82..84 retain initial quantization offsets. 88+64*i+k records Al+1 or zero.
-# Lossless restart MCU row is 85. Component four, used only by packed SOF3,
-# starts at 280; SOS order uses 290..293. Lossless row buffers start at 296.
+# 76 is the progressive coefficient or lossless ring allocation. 77..81 hold
+# Ss, Se, Ah, Al and EOBRUN. 85 is the lossless restart MCU row. 88+64*i+k
+# holds Al+1 for each progressive band. Tables at 344/348/352/356 contain
+# coefficient offsets, block strides, quantizer offsets and scan order.
+# Lossless row buffers use 360/364/368. Component four starts at 380.
 proc jpeg_component in index:word base:word ok = err =
   eq index 3 -> fourth common
 fourth:
-  set base 280
+  set base 380
   return ok
 common:
   mul base index 10
@@ -225,11 +232,11 @@ plane:
   owner.load vf state at ?
   mul cols nx hf
   add ring_rows vf 1
-  add at i 296
+  add at i 360
   owner.store state at total ?
-  add at i 300
+  add at i 364
   owner.store state at cols ?
-  add at i 304
+  add at i 368
   owner.store state at ring_rows ?
   mul amount ring_rows cols
   add total total amount
@@ -265,9 +272,9 @@ plane:
   add at base 2
   owner.load vf state at ?
   mul cols nx hf
-  add at i 73
+  add at i 348
   owner.store state at cols ?
-  add at i 70
+  add at i 344
   owner.store state at total ?
   mul amount ny vf
   mul amount amount cols
@@ -337,7 +344,6 @@ packet_extent:
 color:
   eq n 3 -> shape fourth
 fourth:
-  eq tag 195 ?
   eq n 4 ?
 shape:
   mul expected n 3
@@ -371,9 +377,24 @@ grayscale:
   set y 1
   jump store
 color_ids:
-  le first 1 ?
+  le first 1 -> numeric names
+numeric:
   add expected first i
   eq id expected ?
+  jump store
+names:
+  eq tag 195 -> invalid named_dct
+named_dct:
+  set expected i
+  eq n 3 -> rgb cmyk
+rgb:
+  call jpeg_rgb_ids expected ?
+  eq id expected ?
+  jump store
+cmyk:
+  call jpeg_cmyk_ids expected ?
+  eq id expected ?
+  owner.store state 9 1 ?    # CMYK identifiers imply Adobe transform zero.
 store:
   add at base 1
   owner.store state at x ?
@@ -466,7 +487,7 @@ baseline:
   bytes.load byte src at ?
   lt byte 16 ?
 latch:
-  add at index 82
+  add at index 352
   owner.load offset state at ?
   eq offset 0 -> store_q selectors
 store_q:
@@ -507,8 +528,136 @@ done:
   return ok
 end
 
+# Admit the pinned stock native DCT views. Layout is finalized at SOS because
+# APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
+private proc jpeg_dct_color_layout in state:owner n:word ok = err =
+  locals mode:word adobe:word id:word precision:word w:word h:word size:word base:word i:word at:word hf:word vf:word mh:word mv:word t:word
+  owner.load at state 86 ?
+  eq at 0 -> latch done
+latch:
+  owner.store state 86 1 ?
+  eq n 1 -> done color
+color:
+  owner.load mode state 3 ?
+  owner.load adobe state 9 ?
+  owner.load precision state 11 ?
+  owner.load id state 32 ?
+  eq n 4 -> four three
+three:
+  le adobe 2 ?
+  eq id 82 -> rgb adobe_rgb
+adobe_rgb:
+  eq adobe 1 -> rgb done
+rgb:
+  eq mode 1 -> rgb8 high
+high:
+  eq mode 5 -> rgb12 subsampled
+subsampled:
+  # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
+  # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
+  eq id 82 -> named_sub done
+named_sub:
+  eq mode 2 -> rgb8 unsupported_wide
+unsupported_wide:
+  eq mode 6 -> invalid_rgb done
+invalid_rgb:
+  return err
+rgb12:
+  set mode 13
+  owner.store state 3 mode ?
+  return ok
+rgb8:
+  owner.store state 3 12 ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  mul size w h
+  shl t size 1
+  owner.store state 39 t ?  # source R -> GBR plane 2
+  owner.store state 49 0 ?  # source G -> GBR plane 0
+  owner.store state 59 size ?
+  mul size size 3
+  owner.store state 4 size ?
+  return ok
+four:
+  eq precision 8 ?
+  # Match the four-component layouts the stock decoder identifies: full
+  # sampling or 4:2:0 with K sampled like luma or chroma.
+  owner.load mh state 5 ?
+  owner.load mv state 6 ?
+  owner.load hf state 381 ?
+  owner.load vf state 382 ?
+  eq hf mh -> full_k sampled_k
+full_k:
+  eq vf mv ?
+  eq mode 1 -> adobe4 sampled
+sampled_k:
+  owner.load t state 43 ?
+  eq hf t ?
+  owner.load t state 44 ?
+  eq vf t ?
+sampled:
+  eq mode 3 ?
+adobe4:
+  eq adobe 1 -> cmyk ycck
+cmyk:
+  set mode 14
+  jump four_planes
+ycck:
+  eq adobe 3 ?
+  set mode 15
+four_planes:
+  owner.store state 3 mode ?
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  mul size w h
+  set base 0
+  set i 0
+plane:
+  call jpeg_component i base ?
+  add at base 1
+  owner.load hf state at ?
+  add at base 2
+  owner.load vf state at ?
+  eq hf mh -> vertical double_h
+double_h:
+  shl t hf 1
+  eq t mh ?
+vertical:
+  eq vf mv -> offset double_v
+double_v:
+  shl t vf 1
+  eq t mv ?
+offset:
+  mul t size i
+  add at base 7
+  owner.store state at t ?
+  add i i 1
+  lt i n -> plane total
+total:
+  shl size size 2
+  owner.store state 4 size ?
+done:
+  return ok
+end
+
+# Scan IDs are labels. RGB and CMYK use ASCII component names in many files.
+private proc jpeg_scan_component in state:owner n:word id:word index:word base:word ok = err =
+  locals named:word
+  set index 0
+search:
+  call jpeg_component index base ?
+  owner.load named state base ?
+  eq named id -> done next
+next:
+  add index index 1
+  lt index n ?
+  jump search
+done:
+  return ok
+end
+
 private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
-  locals n:word ns:word i:word id:word first:word index:word base:word at:word byte:word spec:word
+  locals n:word ns:word i:word id:word index:word base:word at:word byte:word spec:word
   locals mask:word used:word bit:word tag:word ss:word se:word ah:word al:word
   owner.load n state 2 ?
   owner.load tag state 8 ?
@@ -570,15 +719,14 @@ fields:
   owner.store state 79 ah ?
   owner.store state 80 al ?
   owner.store state 81 0 ?
-  owner.load first state 32 ?
   owner.load used state 69 ?
   set mask 0
   set base 0
   set i 0
 component:
   bytes.load id src pos ?
-  sub index id first
-  lt index n ?
+  set index 0
+  call jpeg_scan_component state n id index base ?
   shl bit 1 index
   and at mask bit
   eq at 0 ?
@@ -591,9 +739,8 @@ progression:
   call jpeg_progression state index ss se ah al ?
 select:
   add mask mask bit
-  add at i 290
+  add at i 356
   owner.store state at index ?
-  call jpeg_component index base ?
   add at base 6
   owner.store state at 0 ?
   add pos pos 1
@@ -605,18 +752,23 @@ select:
 finish:
   owner.store state 67 ns ?
   owner.store state 68 mask ?
+  eq tag 195 -> lossless_color dct_color
+lossless_color:
   owner.load byte state 9 ?
-  eq n 1 -> done adobe
-adobe:
-  eq byte 0 -> done transform
-transform:
+  eq n 1 -> done lossless_adobe
+lossless_adobe:
+  eq byte 0 -> done lossless_transform
+lossless_transform:
   owner.load at state 3 ?
-  le 8 at -> adobe_rgb adobe_yuv
-adobe_rgb:
+  le 8 at -> lossless_rgb lossless_yuv
+lossless_rgb:
   eq byte 1 ?
   jump done
-adobe_yuv:
+lossless_yuv:
   eq byte 2 ?
+  jump done
+dct_color:
+  call jpeg_dct_color_layout state n ?
 done:
   return ok
 end
@@ -637,6 +789,13 @@ adobe:
   add at pos 11
   bytes.load value src at ?
   add value value 1
+  owner.load at state 86 ?
+  eq at 0 -> record consistent
+consistent:
+  owner.load at state 9 ?
+  eq at value ?
+  jump done
+record:
   owner.store state 9 value ?
 done:
   return ok

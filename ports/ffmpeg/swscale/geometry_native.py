@@ -14,12 +14,14 @@ sys.path.insert(0,str(HERE.parent/'upstream'))
 from avclient import client_link
 
 
-def build_caller(cc,build,work,sanitize):
+def build_caller(cc,build,work,sanitize,control=None,candidate=HERE):
     units=[]
-    for name,file in [('sws_resize','resize.vive'),('sws_row_bytes','image.vive')]:
-        unit=work/(name+'.c'); units.append(unit)
+    exports=[(candidate/'resize.vive','sws_resize','vive_sws_resize'),(candidate/'image.vive','sws_row_bytes','vive_sws_row_bytes')]
+    if control:exports.append((control/'resize.vive','sws_resize','vive_sws_original'))
+    for source,name,symbol in exports:
+        unit=work/(symbol+'.c'); units.append(unit)
         with unit.open('wb') as sink:
-            subprocess.run([cc,'export',HERE/file,name,'vive_'+name],stdout=sink,check=True)
+            subprocess.run([cc,'export',source,name,symbol],stdout=sink,check=True)
     hook=work/'hooks.h'
     hook.write_text('#include <stddef.h>\nvoid *geometry_calloc(size_t,size_t);\nvoid geometry_free(void *);\n'
                     '#define VV_CALLOC geometry_calloc\n#define VV_FREE geometry_free\n')
@@ -27,6 +29,7 @@ def build_caller(cc,build,work,sanitize):
     pos=cmd.index('ffprobe_g')
     exe=work/'geometry'
     flags=['-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer','-include',hook] if sanitize else ['-O3']
+    if control:flags.append('-DGEOMETRY_COMPARE')
     cmd[pos:pos+1]=[exe,'-std=c11',*flags,'-I',HERE,'-I',cc.parents[3]/'runtime','-I',build,
                     '-I',(build/'src').resolve(),HERE/'geometry_native.c',*units]
     subprocess.run(cmd,cwd=build,check=True)

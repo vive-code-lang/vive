@@ -1,4 +1,4 @@
-import ebml.vive
+import aac_ffv1.vive
 
 # The Matroska CodecID names the compressed data; TrackType alone cannot say
 # whether audio is PCM or whether video is an MPEG-4 Part 2 access unit.
@@ -7,6 +7,16 @@ proc mkv_codec in src:bytes start:word end:word type:word codec:word ok = err =
   sub len end start
   eq type 1 -> video audio
 video:
+  eq len 6 -> ffv1 mpeg
+ffv1:
+  bytes.read first src start u32be ?
+  eq first 0x565f4646 ?
+  add at start 4
+  bytes.read last src at u16be ?
+  eq last 0x5631 ?
+  set codec 5
+  return ok
+mpeg:
   eq len 15 ?
   bytes.read first src start u64be ?
   eq first 0x565f4d504547342f ?
@@ -22,6 +32,16 @@ avc:
   return ok
 audio:
   eq type 2 ?
+  eq len 5 -> aac other_audio
+aac:
+  bytes.read first src start u32be ?
+  eq first 0x415f4141 ?
+  add at start 4
+  bytes.load last src at ?
+  eq last 0x43 ?
+  set codec 6
+  return ok
+other_audio:
   eq len 6 -> flac pcm
 pcm:
   eq len 13 ?
@@ -158,7 +178,19 @@ end
 # Once started, every selected packet is copied without interpreting it.
 proc mkv_data_views in src:bytes private:bytes pos:word size:word privateAt:word privateLen:word key:word started:word codec:word emit?:word ok = emit err =
   locals n:word room:word end:word at:word field:word width:word length:word nal:word idr:word
-  eq codec 3 -> avc emit_packet
+  eq codec 3 -> avc other
+other:
+  eq codec 5 -> ffv1 emit_packet
+ffv1:
+  eq started 0 -> frame_key emit_packet
+frame_key:
+  # Initial FFV1 range is 0xff00, split at state 128 for the first key bit.
+  le 2 size ?
+  bytes.read nal src pos u16be ?
+  lt nal 0x7f80 -> skip emit_packet
+skip:
+  set emit 0
+  return ok
 avc:
   eq started 0 -> scan emit_packet
 scan:

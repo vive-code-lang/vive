@@ -1,0 +1,106 @@
+import ebml.vive
+import ../avutil/time/time.vive
+
+private table mkv_aac_rate u32
+  96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
+end
+
+# AAC-LC GASpecificConfig, indexed frequency, standard channel configuration,
+# 1024-sample frames. FFmpeg also writes a three-byte implicit SBR-off extension.
+proc mkv_aac_private in src:bytes at:word size:word rate:word channels:word ok = err =
+  locals config:word cell:word
+  eq size 2 -> config_size extended
+extended:
+  eq size 5 ?
+  add cell at 2
+  bytes.read config src cell u16be ?
+  eq config 0x56e5 ?
+  add cell cell 2
+  bytes.load config src cell ?
+  eq config 0 ?
+config_size:
+  bytes.read config src at u16be ?
+  shr cell config 11
+  eq cell 2 ?
+  and cell config 7
+  eq cell 0 ?
+  shr cell config 7
+  and cell cell 15
+  call mkv_aac_rate cell ?
+  eq cell rate ?
+  shr cell config 3
+  and cell cell 15
+  lt 0 cell ?
+  le cell 7 ?
+  eq cell 7 -> eight match
+eight:
+  set cell 8
+match:
+  eq cell channels ?
+  return ok
+end
+
+# RFC 9043 section 4.3. Check the whole configuration record's IEEE CRC
+# before lending it to the codec. Versions 0 and 1 carry no private header.
+proc mkv_ffv1_private in src:bytes at:word size:word ok = err =
+  locals end:word crc:word octet:word bits:word top:word
+  eq size 0 -> done present
+present:
+  lt 4 size ?
+  add end at size
+  set crc 0
+next:
+  eq at end -> residue byte
+byte:
+  bytes.load octet src at ?
+  shl octet octet 24
+  xor crc crc octet
+  set bits 8
+bit:
+  shr top crc 31
+  shl crc crc 1
+  and crc crc 0xffffffff
+  eq top 0 -> advance polynomial
+polynomial:
+  xor crc crc 0x04c11db7
+advance:
+  sub bits bits 1
+  eq bits 0 -> position bit
+position:
+  add at at 1
+  jump next
+residue:
+  eq crc 0 ?
+done:
+  return ok
+end
+
+# A/V demux clocks are in Segment ticks; decoders consume priming in samples.
+# cursor..end contains the just-returned TrackEntry and any preceding siblings.
+proc mkv_track_delay in src:bytes cursor:word end:word scale:word rate:word delayNs?:word delayTicks?:word skipSamples?:word ok = delayNs delayTicks skipSamples err =
+  locals id:word start:word stop:word zero:word ns:word one:word billion:word near:word ticks:word samples:word
+  set id 0xae
+  set start 0
+  set stop 0
+  set zero 0
+  set ns 0
+  call ebml_find src cursor end id start stop ?
+  lt 0 start ?
+  set id 0x56aa
+  call ebml_field src start stop id zero ns ?
+  le ns 0x7fffffffffffffff ?
+  lt 0 scale ?
+  le scale 0x7fffffffffffffff ?
+  lt 0 rate ?
+  set one 1
+  set billion 1000000000
+  set near 5
+  call av_rescale_rnd ns one scale near ticks ?
+  le ticks 0x7fffffffffffffff ?
+  call av_rescale_rnd ns rate billion near samples ?
+  le samples 0x7fffffff ?
+  set delayNs ns
+  set delayTicks ticks
+  set skipSamples samples
+  return ok
+end

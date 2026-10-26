@@ -14,13 +14,14 @@ CORE = HERE.parents[3] / "core"
 EXPORTS = ("dvd_decode", "dvd_encode", "bluray_decode", "bluray_encode")
 
 
-def library(link, core, cc):
+def library(link, core, cc, native=None):
+    native = Path(native) if native is not None else core / ".lake/build/bin/nativeC"
     link.mkdir(exist_ok=True)
     objs = []
     for name in EXPORTS:
         source = link / (name + ".c")
         with source.open("w") as out:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "disc.vive", name, "vive_" + name],
+            subprocess.run([native, "export", HERE / "disc.vive", name, "vive_" + name],
                            cwd=core, check=True, stdout=out)
         obj = source.with_suffix(".o")
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", core / "runtime", "-c", source, "-o", obj], check=True)

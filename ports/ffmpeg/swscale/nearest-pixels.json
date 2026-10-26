@@ -1,0 +1,307 @@
+{
+  "stock_frames": 30,
+  "guarded_outputs": 60,
+  "mismatches": 0,
+  "cases": [
+    {
+      "format": "rgb24",
+      "geometry": [
+        4,
+        3,
+        1,
+        5
+      ],
+      "oracle_bytes": 15
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        4,
+        3,
+        1,
+        5
+      ],
+      "oracle_bytes": 30
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        4,
+        3,
+        1,
+        5
+      ],
+      "oracle_bytes": 20
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        8,
+        7,
+        4,
+        5
+      ],
+      "oracle_bytes": 60
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        8,
+        7,
+        4,
+        5
+      ],
+      "oracle_bytes": 120
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        8,
+        7,
+        4,
+        5
+      ],
+      "oracle_bytes": 80
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        32,
+        11,
+        15,
+        7
+      ],
+      "oracle_bytes": 315
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        32,
+        11,
+        15,
+        7
+      ],
+      "oracle_bytes": 630
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        32,
+        11,
+        15,
+        7
+      ],
+      "oracle_bytes": 420
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        32,
+        11,
+        16,
+        9
+      ],
+      "oracle_bytes": 432
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        32,
+        11,
+        16,
+        9
+      ],
+      "oracle_bytes": 864
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        32,
+        11,
+        16,
+        9
+      ],
+      "oracle_bytes": 576
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        32,
+        11,
+        17,
+        9
+      ],
+      "oracle_bytes": 459
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        32,
+        11,
+        17,
+        9
+      ],
+      "oracle_bytes": 918
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        32,
+        11,
+        17,
+        9
+      ],
+      "oracle_bytes": 612
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        46,
+        19,
+        9,
+        7
+      ],
+      "oracle_bytes": 189
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        46,
+        19,
+        9,
+        7
+      ],
+      "oracle_bytes": 378
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        46,
+        19,
+        9,
+        7
+      ],
+      "oracle_bytes": 252
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        64,
+        19,
+        5,
+        23
+      ],
+      "oracle_bytes": 345
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        64,
+        19,
+        5,
+        23
+      ],
+      "oracle_bytes": 690
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        64,
+        19,
+        5,
+        23
+      ],
+      "oracle_bytes": 460
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        126,
+        7,
+        41,
+        9
+      ],
+      "oracle_bytes": 1107
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        126,
+        7,
+        41,
+        9
+      ],
+      "oracle_bytes": 2214
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        126,
+        7,
+        41,
+        9
+      ],
+      "oracle_bytes": 1476
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        129,
+        13,
+        32,
+        7
+      ],
+      "oracle_bytes": 672
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        129,
+        13,
+        32,
+        7
+      ],
+      "oracle_bytes": 1344
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        129,
+        13,
+        32,
+        7
+      ],
+      "oracle_bytes": 896
+    },
+    {
+      "format": "rgb24",
+      "geometry": [
+        70,
+        3,
+        70,
+        3
+      ],
+      "oracle_bytes": 630
+    },
+    {
+      "format": "rgb48be",
+      "geometry": [
+        70,
+        3,
+        70,
+        3
+      ],
+      "oracle_bytes": 1260
+    },
+    {
+      "format": "rgba",
+      "geometry": [
+        70,
+        3,
+        70,
+        3
+      ],
+      "oracle_bytes": 840
+    }
+  ]
+}

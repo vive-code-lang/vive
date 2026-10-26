@@ -1,0 +1,231 @@
+import storage
+
+# The ABI carries the four native context fields in one word, independent of
+# host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
+private proc rice_context in state:word bits:word k?:word drift?:word bias?:word count?:word ok = k drift bias count err =
+  locals n:word error:word magnitude:word shift:word
+  lt 0 bits ?
+  le bits 19 ?
+  shr n state 56
+  lt 0 n ?
+  le n 128 ?
+  and error state 0xffffffff
+  set magnitude n
+  set shift 0
+power:
+  le error magnitude -> ready double
+double:
+  shl magnitude magnitude 1
+  add shift shift 1
+  jump power
+ready:
+  set k shift
+  set count n
+  shr drift state 32
+  sext drift drift 16
+  shr bias state 48
+  sext bias bias 8
+  return ok
+end
+
+private proc rice_fold in value:word bits:word folded?:word ok = folded err =
+  locals sign:word mask:word
+  set sign 1
+  sub mask bits 1
+  shl sign sign mask
+  shl mask sign 1
+  sub mask mask 1
+  and folded value mask
+  xor folded folded sign
+  sub folded folded sign
+  return ok
+end
+
+# FFV1 complements the signed code if twice the context drift plus its count
+# is negative. The same operation reverses that choice on decode.
+private proc rice_flip in value:word drift:word count:word out?:word ok = out err =
+  locals test:word
+  shl test drift 1
+  add test test count
+  sar test test 63 64
+  xor out value test
+  return ok
+end
+
+private proc rice_update in state:word value:word drift:word bias:word count:word out?:word ok = out err =
+  locals error:word abs:word sign:word d:word b:word n:word tmp:word floor:word a:word cmp:word
+  and error state 0xffffffff
+  sar sign value 63 64
+  xor abs value sign
+  sub abs abs sign
+  add error error abs
+  and error error 0xffffffff
+  add d drift value
+  set n count
+  set b bias
+  eq n 128 -> halve incr
+halve:
+  shr n n 1
+  sar d d 1 64
+  shr error error 1
+incr:
+  add n n 1
+  add tmp d n
+  eq tmp 0 -> negative sign_at
+sign_at:
+  lt 0x7fffffffffffffff tmp -> negative positive_at
+negative:
+  eq b 0xffffffffffffff80 -> clamp_bias down
+down:
+  sub b b 1
+clamp_bias:
+  sub floor 1 n
+  xor a tmp 0x8000000000000000
+  xor cmp floor 0x8000000000000000
+  select.le d a cmp floor tmp
+  jump pack
+positive_at:
+  eq d 0 -> pack below
+below:
+  lt d 0x8000000000000000 -> positive pack
+positive:
+  eq b 127 -> adjust up
+up:
+  add b b 1
+adjust:
+  sub d d n
+  lt d 0x8000000000000000 -> zero pack
+zero:
+  set d 0
+pack:
+  and d d 65535
+  shl d d 32
+  and b b 255
+  shl b b 48
+  shl n n 56
+  add out error d
+  add out out b
+  add out out n
+  return ok
+end
+
+# Produce the codeword right-aligned and its full bit length, including the
+# zero prefix. Only publish it and the new context if it fits the sink.
+proc ffv1_rice_put in value:word bits:word state:word available:word wire?:word length?:word next?:word ok = wire length next err =
+  locals k:word drift:word bias:word count:word v:word signed:word mapped:word sign:word quotient:word code:word n:word mask:word updated:word
+  call rice_context state bits k drift bias count ?
+  sub mapped value bias
+  call rice_fold mapped bits v ?
+  call rice_flip v drift count signed ?
+  sar sign signed 63 64
+  shl mapped signed 1
+  xor mapped mapped sign
+  shr quotient mapped k
+  lt quotient 12 -> unary escape
+unary:
+  set mask 1
+  shl mask mask k
+  sub code mask 1
+  and code mapped code
+  add code code mask
+  add n quotient k
+  add n n 1
+  jump fits
+escape:
+  sub code mapped 11
+  add n bits 12
+fits:
+  le n 31 ?
+  le n available ?
+  call rice_update state v drift bias count updated ?
+  set wire code
+  set length n
+  set next updated
+  return ok
+end
+
+# Read the suffix in byte fragments. The caller has separately established
+# the exact bit limit even if the last byte also contains padding.
+private proc rice_suffix in src:bytes start:word stop:word width:word value?:word ok = value err =
+  locals pos:word left:word acc:word avail:word n:word off:word byte:word shift:word mask:word
+  sub avail stop start
+  le width avail ?
+  set pos start
+  set left width
+  set acc 0
+part:
+  eq left 0 -> done fetch
+fetch:
+  shr off pos 3
+  bytes.load byte src off ?
+  and avail pos 7
+  sub avail 8 avail
+  select.le n left avail left avail
+  sub shift avail n
+  shr byte byte shift
+  set mask 1
+  shl mask mask n
+  sub mask mask 1
+  and byte byte mask
+  shl acc acc n
+  add acc acc byte
+  add pos pos n
+  sub left left n
+  jump part
+done:
+  set value acc
+  return ok
+end
+
+proc ffv1_rice_get in src:bytes start:word stop:word bits:word state:word value?:word consumed?:word next?:word ok = value consumed next err =
+  locals k:word drift:word bias:word count:word pos:word physical:word need:word extra:word zeros:word off:word byte:word shift:word suffix:word n:word mapped:word sign:word v:word result:word updated:word
+  call rice_context state bits k drift bias count ?
+  le start stop ?
+  bytes.len physical src
+  shr need stop 3
+  and extra stop 7
+  select.eq extra extra 0 0 1
+  add need need extra
+  le need physical ?
+  select.le k k bits k bits
+  set zeros 0
+  set pos start
+prefix:
+  eq zeros 12 -> escape prefix_bit
+prefix_bit:
+  lt pos stop ?
+  shr off pos 3
+  bytes.load byte src off ?
+  and shift pos 7
+  sub shift 7 shift
+  shr byte byte shift
+  and byte byte 1
+  add pos pos 1
+  eq byte 1 -> unary more
+more:
+  add zeros zeros 1
+  jump prefix
+unary:
+  set n k
+  shl mapped zeros k
+  jump suffix_bits
+escape:
+  set n bits
+  set mapped 11
+suffix_bits:
+  call rice_suffix src pos stop n suffix ?
+  add mapped mapped suffix
+  add pos pos n
+  and sign mapped 1
+  sub sign 0 sign
+  shr mapped mapped 1
+  xor mapped mapped sign
+  call rice_flip mapped drift count v ?
+  add mapped v bias
+  call rice_fold mapped bits result ?
+  call rice_update state v drift bias count updated ?
+  set value result
+  sub consumed pos start
+  set next updated
+  return ok
+end

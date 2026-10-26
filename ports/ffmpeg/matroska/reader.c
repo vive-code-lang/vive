@@ -30,7 +30,7 @@ static uint64_t le64(const uint8_t *p)
 
 const char *mkv_read_metadata(struct MkvReader *r, const uint8_t *src, size_t len, bool prefix)
 {
-    uint64_t *h=r->header, *selected=r->selected, t[13];
+    uint64_t *h=r->header, *selected=r->selected, t[16];
     PREPARE(r->header);
     if (!(prefix ? vive_mkv_open_prefix : vive_mkv_open)(src,len,h,h+1,h+2,h+3,h+4,h+5,h+6)) {
         CHECK(r->header); return "header";
@@ -45,9 +45,12 @@ const char *mkv_read_metadata(struct MkvReader *r, const uint8_t *src, size_t le
             CHECK(t); return "track";
         }
         if (!t[1]) return NULL;
+        if (t[9]==VIVE_MKV_AAC) {
+            if (!vive_mkv_track_delay(src,len,cursor,t[0],h[3],t[3],t+13,t+14,t+15)) return "codec delay";
+        } else t[13]=t[14]=t[15]=0;
         /* mkv_select already checked the at-most-64 unique track numbers. */
         if (r->all || t[1] == selected[t[2]-1])
-            r->tracks[r->track_count++] = (struct MkvTrack){t[1], t[9] == VIVE_MKV_PCM_S16LE ? t[4] : 0, t[7], t[8]};
+            r->tracks[r->track_count++] = (struct MkvTrack){t[1], t[9] == VIVE_MKV_PCM_S16LE ? t[4] : 0, t[7], t[8], t[14], t[15]};
         if (!r->visitor->track(r->ctx,t)) return "output";
         cursor=t[0];
     }
@@ -61,26 +64,29 @@ const char *mkv_deliver_block(struct MkvReader *r, const uint8_t *src, size_t si
     size_t i=0;
     while (i<r->track_count && r->tracks[i].number!=b[3]) ++i;
     if (i==r->track_count) return "track";
-    const struct MkvTrack *t=&r->tracks[i];
+    struct MkvTrack *t=&r->tracks[i];
     PREPARE(table); PREPARE(count);
     size_t capacity=sizeof(table);
 #ifdef VIVE_MKV_REFUSAL_TEST
     const char *short_table=getenv("VIVE_TEST_MKV_TABLE_BYTES");
     if (short_table) { size_t n=strtoul(short_table,NULL,10); if (n<capacity) capacity=n; }
 #endif
-    if (!vive_mkv_laces(src,size,b[7],b[8],b[10],t->pcm_channels,t->lacing,b[4],
-                        b[9],t->default_ns,r->header[3],table,capacity,&count)) {
+    if (!vive_mkv_laced_frames(src,size,b[7],b[8],b[10],t->pcm_channels,t->lacing,b[4],
+                        b[9],t->default_ns,r->header[3],t->delay_ticks,table,capacity,&count)) {
         CHECK(table); CHECK(count); return "lace";
     }
     uint64_t block[11];
     memcpy(block,b,sizeof(block));
+    block[4]=le64(table+16);
     for (unsigned j=6;j<=8;j++) block[j]+=origin;
     for (i=0;i<count;i++) {
-        uint64_t f[4];
+        uint64_t f[5];
         for (unsigned j=0;j<4;j++) f[j]=le64(table+i*32+j*8);
         const uint8_t *payload=src+f[0];
         f[0]+=origin;
+        f[4]=t->pending_skip;
         if (!r->visitor->frame(r->ctx,payload,(size_t)f[1],block,f)) return "output";
+        t->pending_skip=0;
     }
     return NULL;
 }
@@ -112,12 +118,12 @@ static bool offset_header(void *opaque,const uint8_t *src,size_t len,const uint6
     struct OffsetVisitor *o=opaque;
     return o->v->header(o->ctx,h,s);
 }
-static bool offset_track(void *opaque,const uint64_t t[13])
+static bool offset_track(void *opaque,const uint64_t t[16])
 {
     struct OffsetVisitor *o=opaque;
     return o->v->track(o->ctx,t);
 }
-static bool offset_frame(void *opaque,const uint8_t *src,size_t len,const uint64_t b[11],const uint64_t f[4])
+static bool offset_frame(void *opaque,const uint8_t *src,size_t len,const uint64_t b[11],const uint64_t f[5])
 {
     (void)src; (void)len;
     struct OffsetVisitor *o=opaque;

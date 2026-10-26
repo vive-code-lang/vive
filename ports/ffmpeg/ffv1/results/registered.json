@@ -1,0 +1,642 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "imports": {
+    "stock": {
+      "ffv1enc": [],
+      "ffv1dec": []
+    },
+    "checked": {
+      "ffv1enc": [
+        "vive_ffv1_rice_put"
+      ],
+      "ffv1dec": [
+        "vive_ffv1_rice_get"
+      ]
+    }
+  },
+  "profiles": [
+    {
+      "name": "v0-gray",
+      "format": "gray",
+      "width": 65,
+      "height": 37,
+      "version": 0,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 14430,
+      "packet_bytes": 8113,
+      "packet_sizes": [
+        2597,
+        2466,
+        9,
+        73,
+        2834,
+        134
+      ],
+      "extradata_bytes": 0,
+      "checked_symbols_per_direction_by_width": {
+        "8": 8184
+      }
+    },
+    {
+      "name": "v2-yuv",
+      "format": "yuv420p",
+      "width": 65,
+      "height": 37,
+      "version": 2,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 21954,
+      "packet_bytes": 26759,
+      "packet_sizes": [
+        4685,
+        4895,
+        3732,
+        5434,
+        4145,
+        3868
+      ],
+      "extradata_bytes": 41,
+      "checked_symbols_per_direction_by_width": {
+        "8": 21948
+      }
+    },
+    {
+      "name": "v3-yuva",
+      "format": "yuva420p",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 4,
+      "threads": 2,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 36384,
+      "packet_bytes": 22418,
+      "packet_sizes": [
+        7203,
+        6238,
+        105,
+        233,
+        8096,
+        543
+      ],
+      "extradata_bytes": 42,
+      "checked_symbols_per_direction_by_width": {
+        "8": 20676
+      }
+    },
+    {
+      "name": "v3-ya",
+      "format": "ya8",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 28860,
+      "packet_bytes": 18746,
+      "packet_sizes": [
+        5978,
+        4921,
+        82,
+        180,
+        7048,
+        537
+      ],
+      "extradata_bytes": 42,
+      "checked_symbols_per_direction_by_width": {
+        "8": 17694
+      }
+    },
+    {
+      "name": "v3-bgr0",
+      "format": "bgr0",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 4,
+      "threads": 2,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 57720,
+      "packet_bytes": 27599,
+      "packet_sizes": [
+        8894,
+        7780,
+        95,
+        257,
+        9844,
+        729
+      ],
+      "extradata_bytes": 42,
+      "checked_symbols_per_direction_by_width": {
+        "9": 23249
+      }
+    },
+    {
+      "name": "v3-bgra",
+      "format": "bgra",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 57720,
+      "packet_bytes": 39582,
+      "packet_sizes": [
+        12914,
+        10474,
+        107,
+        356,
+        14393,
+        1338
+      ],
+      "extradata_bytes": 42,
+      "checked_symbols_per_direction_by_width": {
+        "9": 34277
+      }
+    },
+    {
+      "name": "v4-gray10",
+      "format": "gray10le",
+      "width": 32,
+      "height": 32,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": true,
+      "frames": 2,
+      "native_bytes_per_cross_decode": 4096,
+      "packet_bytes": 335,
+      "packet_sizes": [
+        171,
+        164
+      ],
+      "extradata_bytes": 52,
+      "checked_symbols_per_direction_by_width": {
+        "10": 2047
+      }
+    },
+    {
+      "name": "v4-yuv12",
+      "format": "yuv422p12le",
+      "width": 128,
+      "height": 64,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": true,
+      "frames": 2,
+      "native_bytes_per_cross_decode": 65536,
+      "packet_bytes": 4720,
+      "packet_sizes": [
+        2403,
+        2317
+      ],
+      "extradata_bytes": 52,
+      "checked_symbols_per_direction_by_width": {
+        "12": 32767
+      }
+    },
+    {
+      "name": "v4-yuv16",
+      "format": "yuv444p16le",
+      "width": 256,
+      "height": 256,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": true,
+      "frames": 2,
+      "native_bytes_per_cross_decode": 786432,
+      "packet_bytes": 178785,
+      "packet_sizes": [
+        90729,
+        88056
+      ],
+      "extradata_bytes": 52,
+      "checked_symbols_per_direction_by_width": {
+        "16": 391690
+      }
+    },
+    {
+      "name": "v4-grayf16",
+      "format": "grayf16le",
+      "width": 256,
+      "height": 256,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": true,
+      "frames": 2,
+      "native_bytes_per_cross_decode": 262144,
+      "packet_bytes": 46025,
+      "packet_sizes": [
+        29298,
+        16727
+      ],
+      "extradata_bytes": 52,
+      "checked_symbols_per_direction_by_width": {
+        "16": 130562
+      }
+    },
+    {
+      "name": "v4-gbrpf16",
+      "format": "gbrpf16le",
+      "width": 256,
+      "height": 256,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 1,
+      "threads": 1,
+      "remap_option": true,
+      "frames": 2,
+      "native_bytes_per_cross_decode": 786432,
+      "packet_bytes": 66822,
+      "packet_sizes": [
+        33744,
+        33078
+      ],
+      "extradata_bytes": 52,
+      "checked_symbols_per_direction_by_width": {
+        "16": 131055,
+        "17": 1034
+      }
+    },
+    {
+      "name": "v3-high-fallback",
+      "format": "yuv422p10le",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "rice",
+      "contexts": 1,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 58164,
+      "packet_bytes": 23528,
+      "packet_sizes": [
+        7855,
+        5031,
+        111,
+        156,
+        10025,
+        350
+      ],
+      "extradata_bytes": 200,
+      "checked_symbols_per_direction_by_width": {}
+    },
+    {
+      "name": "v4-high-fallback",
+      "format": "yuv444p12le",
+      "width": 65,
+      "height": 37,
+      "version": 4,
+      "coder": "rice",
+      "contexts": 0,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 86580,
+      "packet_bytes": 35165,
+      "packet_sizes": [
+        10516,
+        8720,
+        146,
+        165,
+        15115,
+        503
+      ],
+      "extradata_bytes": 201,
+      "checked_symbols_per_direction_by_width": {}
+    },
+    {
+      "name": "range-default",
+      "format": "gray",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "range_def",
+      "contexts": 0,
+      "slices": 4,
+      "threads": 1,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 14430,
+      "packet_bytes": 9205,
+      "packet_sizes": [
+        3048,
+        2483,
+        64,
+        91,
+        3377,
+        142
+      ],
+      "extradata_bytes": 42,
+      "checked_symbols_per_direction_by_width": {}
+    },
+    {
+      "name": "range-custom",
+      "format": "bgra",
+      "width": 65,
+      "height": 37,
+      "version": 3,
+      "coder": "range_tab",
+      "contexts": 1,
+      "slices": 4,
+      "threads": 2,
+      "remap_option": false,
+      "frames": 6,
+      "native_bytes_per_cross_decode": 57720,
+      "packet_bytes": 30650,
+      "packet_sizes": [
+        9887,
+        6339,
+        195,
+        243,
+        13654,
+        332
+      ],
+      "extradata_bytes": 191,
+      "checked_symbols_per_direction_by_width": {}
+    }
+  ],
+  "forced_refusal": {
+    "v3-yuva": {
+      "encode_exit": 183,
+      "decode_exit": 183,
+      "emitted_packets": 0,
+      "emitted_pixel_bytes": 0,
+      "reject_put_calls": 16,
+      "reject_get_calls": 16
+    },
+    "v4-gray10": {
+      "encode_exit": 183,
+      "decode_exit": 183,
+      "emitted_packets": 0,
+      "emitted_pixel_bytes": 0,
+      "reject_put_calls": 1,
+      "reject_get_calls": 1
+    },
+    "v3-high-fallback": {
+      "encode_exit": 0,
+      "decode_exit": 0,
+      "emitted_packets": 1,
+      "emitted_pixel_bytes": 9694,
+      "reject_put_calls": 0,
+      "reject_get_calls": 0
+    },
+    "range-default": {
+      "encode_exit": 0,
+      "decode_exit": 0,
+      "emitted_packets": 1,
+      "emitted_pixel_bytes": 2405,
+      "reject_put_calls": 0,
+      "reject_get_calls": 0
+    },
+    "range-custom": {
+      "encode_exit": 0,
+      "decode_exit": 0,
+      "emitted_packets": 1,
+      "emitted_pixel_bytes": 9620,
+      "reject_put_calls": 0,
+      "reject_get_calls": 0
+    }
+  },
+  "experimental_v2_flat_transition": {
+    "format": "yuv420p",
+    "width": 65,
+    "height": 37,
+    "version": 2,
+    "context": 1,
+    "slices": 4,
+    "stock_and_checked_packet_bytes_equal": true,
+    "per_packet_sizes": [
+      4685,
+      3722,
+      55,
+      152,
+      5431,
+      409
+    ],
+    "readers": {
+      "stock": [
+        {
+          "exit": 0,
+          "emitted_frames": 6,
+          "matches_authored_frame": [
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "exit": 0,
+          "emitted_frames": 6,
+          "matches_authored_frame": [
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "exit": 0,
+          "emitted_frames": 6,
+          "matches_authored_frame": [
+            true,
+            true,
+            true,
+            false,
+            false,
+            false
+          ]
+        }
+      ],
+      "checked": [
+        {
+          "exit": 183,
+          "emitted_frames": 3,
+          "matches_authored_frame": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "exit": 183,
+          "emitted_frames": 3,
+          "matches_authored_frame": [
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "exit": 183,
+          "emitted_frames": 3,
+          "matches_authored_frame": [
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  },
+  "truncated_v3_slice": {
+    "format": "gray",
+    "native_frame_bytes": 2405,
+    "original_packet_bytes": 2584,
+    "original_entropy_and_header_bytes": 2581,
+    "slice_crc": false,
+    "rows": [
+      {
+        "removed_entropy_bytes": 2,
+        "stock": {
+          "exit": 0,
+          "emitted_pixel_bytes": 2405,
+          "matches_original": false
+        },
+        "checked": {
+          "exit": 183,
+          "emitted_pixel_bytes": 0,
+          "matches_original": false
+        }
+      },
+      {
+        "removed_entropy_bytes": 3,
+        "stock": {
+          "exit": 0,
+          "emitted_pixel_bytes": 2405,
+          "matches_original": false
+        },
+        "checked": {
+          "exit": 183,
+          "emitted_pixel_bytes": 0,
+          "matches_original": false
+        }
+      },
+      {
+        "removed_entropy_bytes": 8,
+        "stock": {
+          "exit": 0,
+          "emitted_pixel_bytes": 2405,
+          "matches_original": false
+        },
+        "checked": {
+          "exit": 183,
+          "emitted_pixel_bytes": 0,
+          "matches_original": false
+        }
+      },
+      {
+        "removed_entropy_bytes": 63,
+        "stock": {
+          "exit": 0,
+          "emitted_pixel_bytes": 2405,
+          "matches_original": false
+        },
+        "checked": {
+          "exit": 183,
+          "emitted_pixel_bytes": 0,
+          "matches_original": false
+        }
+      }
+    ],
+    "two_bytes_removed_from_delta_then_key": {
+      "stock": {
+        "1": {
+          "exit": 0,
+          "authored_frame_ordinals": [
+            0,
+            null,
+            2
+          ]
+        },
+        "2": {
+          "exit": 0,
+          "authored_frame_ordinals": [
+            0,
+            null,
+            2
+          ]
+        }
+      },
+      "checked": {
+        "1": {
+          "exit": 0,
+          "authored_frame_ordinals": [
+            0,
+            2
+          ]
+        },
+        "2": {
+          "exit": 0,
+          "authored_frame_ordinals": [
+            0,
+            2
+          ]
+        }
+      }
+    }
+  },
+  "fate": {
+    "stock": {
+      "vsynth1-ffv1": "vsynth1-ffv1:0::",
+      "vsynth1-ffv1-v0": "vsynth1-ffv1-v0:0::",
+      "vsynth1-ffv1-v2": "vsynth1-ffv1-v2:0::",
+      "vsynth1-ffv1-v3-yuv420p": "vsynth1-ffv1-v3-yuv420p:0::",
+      "vsynth1-ffv1-v3-yuv422p10": "vsynth1-ffv1-v3-yuv422p10:0::",
+      "vsynth1-ffv1-v3-bgr0": "vsynth1-ffv1-v3-bgr0:0::",
+      "vsynth1-ffv1-2pass": "vsynth1-ffv1-2pass:0::"
+    },
+    "checked": {
+      "vsynth1-ffv1": "vsynth1-ffv1:0::",
+      "vsynth1-ffv1-v0": "vsynth1-ffv1-v0:0::",
+      "vsynth1-ffv1-v2": "vsynth1-ffv1-v2:0::",
+      "vsynth1-ffv1-v3-yuv420p": "vsynth1-ffv1-v3-yuv420p:0::",
+      "vsynth1-ffv1-v3-yuv422p10": "vsynth1-ffv1-v3-yuv422p10:0::",
+      "vsynth1-ffv1-v3-bgr0": "vsynth1-ffv1-v3-bgr0:0::",
+      "vsynth1-ffv1-2pass": "vsynth1-ffv1-2pass:0::"
+    }
+  }
+}

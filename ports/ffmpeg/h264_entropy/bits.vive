@@ -17,11 +17,7 @@ partial:
 end
 
 proc h264_field in src:bytes pos:word limit:word width:word value?:word ok = value err =
-  locals room:word
-  le pos limit ?
-  sub room limit pos
-  le width room ?
-  call bits_read src pos width value ?
+  call bits_read_bounded src pos limit width value ?
   return ok
 end
 
@@ -35,7 +31,7 @@ proc h264_prefix in src:bytes pos:word limit:word cap:word zeros?:word ok = zero
   return ok
 end
 
-private proc h264_code_num in src:bytes pos:word limit:word value?:word ok = value err =
+proc h264_code_num in src:bytes pos:word limit:word value?:word ok = value err =
   locals cap:word zeros:word suffix:word base:word
   set cap 63
   call h264_prefix src pos limit cap zeros ?

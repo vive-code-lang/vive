@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "941042fba85e33f7236c38ab817157e5b30e6892",
+  "reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -91,6 +91,9 @@
       "path": "core/Vive/Values/ByteMap.lean"
     },
     {
+      "path": "core/Vive/Values/LayoutFamilies.lean"
+    },
+    {
       "path": "core/Vive/Values/CByteIO.lean"
     },
     {
@@ -110,6 +113,9 @@
     },
     {
       "path": "core/Vive/Values/WindowReference.lean"
+    },
+    {
+      "path": "core/std/byte_layouts.vive"
     },
     {
       "path": "core/std/owned-vector.md"
@@ -286,5 +292,5 @@
       "path": "core/std/dedup.vive"
     }
   ],
-  "review_reason": "Reviewed 941042fb generic cursor bounds/vacancy/exhausted-close certificates on actual Reference histories, ordinary Native transfers and checked compaction control flow. Source admission, custody/refusal contracts, ABI and Surface scalar lowering remain unchanged; C rendering and performance retain separate validation."
+  "review_reason": "Reviewed the finite layout-set parser and mapper expansion at e7c2ebc4, the standard endian sets and their ordinary map elaboration. Paired source pin 0ff5c79f includes the previously reviewed cursor certificates and changes no reviewed implementation file relative to 941042fb. This additive Core grammar preserves existing map outcomes, the callable ABI and Surface scalar lowering."
 }

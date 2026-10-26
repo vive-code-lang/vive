@@ -16,6 +16,11 @@ static const char *const formats[] = {
 static const int flags[] = {SWS_POINT, SWS_BILINEAR, SWS_BICUBIC};
 static size_t attempts, refuse_at, live;
 
+#ifdef GEOMETRY_COMPARE
+extern bool vive_sws_original(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
+                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+#endif
+
 void *geometry_calloc(size_t n, size_t size)
 {
     if (++attempts == refuse_at) return NULL;
@@ -95,6 +100,9 @@ int main(int argc, char **argv)
     int sw=atoi(argv[3]), sh=atoi(argv[4]), dw=atoi(argv[5]), dh=atoi(argv[6]);
     AVFrame *src=frame(fmt,sw,sh), *stock=frame(fmt,dw,dh), *vive=frame(fmt,dw,dh);
     AVFrame *fresh=argc==11 ? frame(fmt,dw,dh) : NULL;
+#ifdef GEOMETRY_COMPARE
+    AVFrame *control=frame(fmt,dw,dh);
+#endif
     SwsContext *ctx=sws_alloc_context();
     int rc=1;
     uint64_t sr,dr;
@@ -118,30 +126,51 @@ int main(int argc, char **argv)
             attempts!=n || live || written!=91 || !sentinel(vive,0)) goto done;
     }
     if (argc==11) {
+#ifdef GEOMETRY_COMPARE
+        static const int order[4][4]={{0,1,3,2},{1,2,0,3},{2,3,1,0},{3,0,2,1}};
+        static const char *const labels[4]={"stock_reused","stock_fresh","vive","original"};
+        if (!control) goto done;
+        memset(control->data[0],0xb3,ds*dh);
+        if (!vive_sws_original(src->data[0],ns,control->data[0],nd,fmt,mode,sw,sh,dw,dh,ss,ds,&written) ||
+            written!=nd || !file_rows(control,argv[8],dr,false) || !sentinel(control,dr)) goto done;
+#else
         static const int order[6][3]={{0,1,2},{1,2,0},{2,0,1},{2,1,0},{1,0,2},{0,2,1}};
         static const char *const labels[3]={"stock_reused","stock_fresh","vive"};
+#endif
+        int arms=(int)(sizeof(order[0])/sizeof(order[0][0]));
+        int orders=(int)(sizeof(order)/sizeof(order[0]));
         int repeats=atoi(argv[9]), blocks=atoi(argv[10]);
         if (!fresh || !fresh_frame(fresh,src,mode) || !file_rows(fresh,argv[8],dr,false)) goto done;
         for (int block=0;block<blocks;++block) {
-            for (int position=0;position<3;++position) {
-                int arm=order[block%6][position];
+            for (int position=0;position<arms;++position) {
+                int arm=order[block%orders][position];
                 uint64_t start=clock_ns();
                 for (int i=0;i<repeats;++i) {
                     if (arm==0 && sws_scale_frame(ctx,stock,src)<0) goto done;
                     if (arm==1 && !fresh_frame(fresh,src,mode)) goto done;
                     if (arm==2 && (!vive_sws_resize(src->data[0],ns,vive->data[0],nd,fmt,mode,sw,sh,dw,dh,
                                                     ss,ds,&written) || written!=nd)) goto done;
+#ifdef GEOMETRY_COMPARE
+                    if (arm==3 && (!vive_sws_original(src->data[0],ns,control->data[0],nd,fmt,mode,sw,sh,dw,dh,
+                                                      ss,ds,&written) || written!=nd)) goto done;
+#endif
                 }
                 printf("%d\t%d\t%s\t%d\t%" PRIu64 "\n",block,position,labels[arm],repeats,clock_ns()-start);
             }
         }
         if (!file_rows(stock,argv[8],dr,false) || !file_rows(fresh,argv[8],dr,false) ||
-            !file_rows(vive,argv[8],dr,false)) goto done;
+            !file_rows(vive,argv[8],dr,false) || !sentinel(vive,dr)) goto done;
+#ifdef GEOMETRY_COMPARE
+        if (!file_rows(control,argv[8],dr,false) || !sentinel(control,dr)) goto done;
+#endif
     } else {
         printf("%zu\n",allocations);
     }
     rc=0;
 done:
+#ifdef GEOMETRY_COMPARE
+    av_frame_free(&control);
+#endif
     av_frame_free(&fresh);
     av_frame_free(&src);
     av_frame_free(&stock);

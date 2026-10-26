@@ -112,10 +112,11 @@ end
 # UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
-proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word table:mutbytes out?:word ok = out err =
+proc mkv_laced_frames in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word delay:word table:mutbytes out?:word ok = out err =
   locals align:word count:word data:word total:word cap:word needed:word left:word rnd:word step:word max:word
   locals index:word last:word read:word at:word size:word pos:word residue:word before:word after:word stamp:word dt:word
   lt 0 scale ?
+  le delay 0x7fffffffffffffff ?
   le channels 2 ?
   eq channels 0 -> video audio
 video:
@@ -191,6 +192,7 @@ later:
   lt total count -> no_time dated
 dated:
   add stamp time before
+  sub stamp stamp delay
   jump publish
 no_time:
   set stamp 0x8000000000000000
@@ -210,5 +212,12 @@ publish:
   jump next
 done:
   set out count
+  return ok
+end
+
+proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word table:mutbytes out?:word ok = out err =
+  locals noDelay:word
+  set noDelay 0
+  call mkv_laced_frames src start end mode channels allow time duration defaultNs scale noDelay table out ?
   return ok
 end

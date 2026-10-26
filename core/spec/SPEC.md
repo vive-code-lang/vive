@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.7 / contract 6.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `941042fba85e33f7236c38ab817157e5b30e6892`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.8 / contract 7.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -487,6 +487,10 @@ A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instruction
 
 `[private] map name [reverse] input-layout output-layout mapper` defines a nongeneric procedure with `src:bytes`, `dst:mutbytes` and a vacant word result. `[private] map name inplace layout mapper` instead takes one exclusive `plane:mutbytes` and updates each element in that layout. `reverse` is permitted only for a separate-output map. Both forms optionally end in `with word`, adding a live `context:word` before the result. The named mapper must be nongeneric and retain its live element word, plus the captured word when present, on both normal exits; it may allocate, refuse or fault. Each element receives a fresh copy of the original context, so changes by one mapper call do not affect the next call or the caller's context.
 
+`layouts Name tag:layout ...` declares a nonempty finite set of concrete byte layouts. Tags are unique within a set. Set names are unique across the linked modules. A map binds a layout parameter with `I:Name` and can use `I` again for the same choice. Independent parameters expand over every combination. In the procedure name, `{I}` expands to the selected tag. Each expanded name must pass ordinary identifier, scope and uniqueness checks.
+
+For example, `map reorder_{I}_{O} I:U16Order O:U16Order increment` imports the two 16-bit byte orders from `std/byte_layouts.vive`. It declares four ordinary procedures. Each has concrete byte layouts and uses the same checked mapper and map ABI as an individually declared map. The reference and native examples exercise all four with an increment that distinguishes the input order, output order and carry. [Layout-family example](examples/storage-layout-family.vive)
+
 Maps read unsigned elements in the declared byte order and write the mapped values in the output layout. The 24-bit layouts access exactly three bytes per element. Incomplete input elements or insufficient separate output capacity refuse before any mapper call or write. A mapper refusal, fault or value wider than the output element leaves that element untouched and preserves the completed destination prefix. Success returns the number of bytes written; an unused output suffix is unchanged. Empty input succeeds with zero without calling the mapper. Borrowed views remain live on normal returns. Separate source and destination views must satisfy the host's disjointness rule; an in-place map uses one exclusive view. Core elaborates each declaration into a checked scalar source loop and compiles that same body through the ordinary instruction emitter. Its preflight, byte accesses and mapper calls are source instructions; there is no separate C map implementation. Fixed-width byte load/store primitives retain their ordinary native lowering. This introduces no new ownership ABI.
 
 Without `reverse`, source elements are visited in increasing order. With `reverse`, element `i` of the destination is mapped from source element `count - 1 - i`; the destination cursor still increases. Reversal changes element visitation, not byte order within an element. Captured words, mapper effects, refusal and fault follow this visitation order. Reverse in-place declarations and repeated mutable actuals are rejected, including two windows of the same mutable view; the existing host-entry overlap checks remain in force. `reverseElementBounds` proves the mirrored index identity and that its element lies within the input, assuming `i < count` and `count * width ≤ length`. This arithmetic result does not establish interpreter/native correspondence or C-renderer correctness. The [reverse-map replay](../bench/byte-map/README.md) separately exercises reference and native behavior.
@@ -551,7 +555,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
 | [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; scoped per-field read grants; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | scalar-0-only |
-| [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps; Surface connector pending | pending |
+| [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
 | [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and forward/reverse byte maps; backend trust boundaries retained | scalar-0-only |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
@@ -620,6 +624,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) |
 | [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
 | [core/Vive/Values/ByteMap.lean](../Vive/Values/ByteMap.lean) |
+| [core/Vive/Values/LayoutFamilies.lean](../Vive/Values/LayoutFamilies.lean) |
 | [core/Vive/Values/CByteIO.lean](../Vive/Values/CByteIO.lean) |
 | [core/Vive/Values/BytePrefix.lean](../Vive/Values/BytePrefix.lean) |
 | [core/Vive/Values/LiteralTable.lean](../Vive/Values/LiteralTable.lean) |
@@ -627,6 +632,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
 | [core/Vive/Values/WindowBounds.lean](../Vive/Values/WindowBounds.lean) |
 | [core/Vive/Values/WindowReference.lean](../Vive/Values/WindowReference.lean) |
+| [core/std/byte_layouts.vive](../std/byte_layouts.vive) |
 | [core/std/owned-vector.md](../std/owned-vector.md) |
 | [core/std/owned-collections.md](../std/owned-collections.md) |
 | [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) |

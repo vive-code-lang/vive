@@ -1,0 +1,110 @@
+import ../../../core/std/bit_reader.vive
+
+# ISO/IEC 11172-3 and 13818-3 frame headers. One row per version family/layer.
+private table mpa_kbps u16
+  0 32 64 96 128 160 192 224 256 288 320 352 384 416 448
+  0 32 48 56 64 80 96 112 128 160 192 224 256 320 384
+  0 32 40 48 56 64 80 96 112 128 160 192 224 256 320
+  0 32 48 56 64 80 96 112 128 144 160 176 192 224 256
+  0 8 16 24 32 40 48 56 64 80 96 112 128 144 160
+  0 8 16 24 32 40 48 56 64 80 96 112 128 144 160
+end
+
+# Rate index includes version scaling; 0..2 are MPEG-1, 3..5 MPEG-2, 6..8 MPEG-2.5.
+proc mpa_codes in raw:word layer?:word rateIndex?:word lsf?:word channels?:word modeExt?:word crc?:word ok = layer rateIndex lsf channels modeExt crc err =
+  locals sync:word ver:word shift:word code:word layerCode:word mode:word
+  shr sync raw 21
+  eq sync 2047 ?
+  shr ver raw 19
+  and ver ver 3
+  eq ver 1 -> fail version
+version:
+  select.eq shift ver 3 0 1
+  select.eq shift ver 0 2 shift
+  shr layerCode raw 17
+  and layerCode layerCode 3
+  lt 0 layerCode ?
+  shr code raw 12
+  and code code 15
+  lt code 15 ?
+  shr code raw 10
+  and code code 3
+  lt code 3 ?
+  select.eq lsf shift 0 0 1
+  sub layer 4 layerCode
+  mul rateIndex shift 3
+  add rateIndex rateIndex code
+  shr mode raw 6
+  and mode mode 3
+  select.eq channels mode 3 1 2
+  shr modeExt raw 4
+  and modeExt modeExt 3
+  shr crc raw 16
+  and crc crc 1
+  xor crc crc 1
+  return ok
+fail:
+  return err
+end
+
+private table mpa_rate u16
+  44100 48000 32000 22050 24000 16000 11025 12000 8000
+end
+
+# frame=0 marks free format: this header is valid, but carries no packet length.
+proc mpa_header in src:bytes info:mutbytes frame?:word ok = frame err =
+  locals n:word raw:word layer:word rateIndex:word lsf:word channels:word modeExt:word crc:word
+  locals mode:word pad:word version:word rate:word index:word code:word kbps:word bitrate:word samples:word numerator:word denominator:word multiplier:word rem:word size:word
+  bytes.len n info
+  le 48 n ?
+  bytes.read raw src 0 u32be ?
+  call mpa_codes raw layer rateIndex lsf channels modeExt crc ?
+  set rate rateIndex
+  call mpa_rate rate ?
+  select.eq version lsf 0 1 2
+  select.le version 6 rateIndex 25 version
+  shr mode raw 6
+  and mode mode 3
+  shr pad raw 9
+  and pad pad 1
+  shr code raw 12
+  and code code 15
+  mul index lsf 3
+  add index index layer
+  sub index index 1
+  mul index index 15
+  add kbps index code
+  call mpa_kbps kbps ?
+  mul bitrate kbps 1000
+  select.eq samples layer 1 384 1152
+  set denominator rate
+  eq layer 3 -> layer3 geometry
+layer3:
+  shr samples samples lsf
+  shl denominator denominator lsf
+geometry:
+  set size 0
+  eq kbps 0 -> publish sized
+sized:
+  select.eq multiplier layer 1 12000 144000
+  mul numerator kbps multiplier
+  divmod size rem numerator denominator ?
+  add size size pad
+  select.eq multiplier layer 1 4 1
+  mul size size multiplier
+publish:
+  bytes.write info 0 u32le layer ?
+  bytes.write info 4 u32le rate ?
+  bytes.write info 8 u32le bitrate ?
+  bytes.write info 12 u32le samples ?
+  bytes.write info 16 u32le channels ?
+  bytes.write info 20 u32le rateIndex ?
+  bytes.write info 24 u32le lsf ?
+  bytes.write info 28 u32le mode ?
+  bytes.write info 32 u32le modeExt ?
+  bytes.write info 36 u32le crc ?
+  bytes.write info 40 u32le version ?
+  bytes.write info 44 u32le pad ?
+  set frame size
+  return ok
+end

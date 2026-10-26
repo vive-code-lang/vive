@@ -1,4 +1,4 @@
-"""Exercise the difference between a partial unary prefix, completion and refusal."""
+"""Exercise bounded bit fields, fragmented unary codes, and transactional refusal."""
 import argparse
 import ctypes as C
 import os
@@ -34,6 +34,20 @@ done:
   set out pos
   return ok
 end
+proc field in src:bytes pos:word limit:word width:word status?:word cursor?:word value?:word ok = status cursor value err =
+  locals raw:word
+  call bits_read_bounded src pos limit width raw -> accepted refused
+accepted:
+  set status 1
+  set value raw
+  jump done
+refused:
+  set status 0
+  set value 0
+done:
+  set cursor pos
+  return ok
+end
 '''
 
 
@@ -48,7 +62,7 @@ def main (args : List String) : IO Unit := do
     let fields := line.splitOn " "
     let some (index :: name :: values) := some fields | throw (IO.userError "case fields")
     let some words := values.mapM String.toNat? | throw (IO.userError line)
-    let count := if name == "observe" then 3 else 2
+    let count := if name == "bounded" then 2 else 3
     let src ← IO.FS.readBinFile (dir / index)
     let inputs := [.bytes src] ++ (words.take count).map (fun w => HostInput.word w.toUInt64)
     let (r, _) ← IO.ofExcept <| runHostObserved program name inputs 1000 {}
@@ -68,7 +82,7 @@ def main():
         probe = tmp/'probe.vive'
         probe.write_text(f'import {os.path.relpath(CORE/"std/bit_reader.vive", tmp)}\n' + PROBE)
         srcs = []
-        for name in ('observe', 'bounded'):
+        for name in ('observe', 'bounded', 'field'):
             src = tmp/(name + '.c')
             with src.open('wb') as out:
                 subprocess.run([args.native_c.resolve(), 'export', probe, name, 'vive_'+name], stdout=out, check=True)
@@ -80,7 +94,7 @@ def main():
         cases = []
 
         def call(name, data, *args):
-            n = 3 if name == 'observe' else 2
+            n = 2 if name == 'bounded' else 3
             fn = getattr(lib, 'vive_'+name)
             fn.argtypes = [C.c_void_p, C.c_size_t, *([WORD]*len(args)), *([C.POINTER(WORD)]*n)]
             fn.restype = C.c_bool
@@ -107,12 +121,23 @@ def main():
         assert call('observe', b'\x80', 0, 0, 1) == (2, 0, 1)
         assert call('observe', b'', 0, 0, 0) == (0, 0, 0)
         assert call('observe', b'', 2**64-1, 4, 0) == (0, 2**64-1, 0)
+        data = bytes.fromhex('d33a085aed17091f47')
+        bits = ''.join(f'{b:08b}' for b in data)
+        # Cross byte boundaries, the logical limit inside a byte, full words,
+        # logical end beyond the supplied physical fragment and u64 overflow.
+        for pos, limit, width in ((3, 12, 9), (3, 11, 9), (4, 68, 64),
+                                 (0, 72, 65), (71, 80, 2), (72, 72, 0),
+                                 (73, 80, 0), (8, 7, 0), (0, 2**64-1, 8),
+                                 (2**64-1, 2**64-1, 1), (0, 0, 0)):
+            ok = width <= 64 and pos + width <= min(limit, len(bits))
+            val = int(bits[pos:pos+width] or '0', 2) if ok else 0
+            assert call('field', data, pos, limit, width) == (ok, pos+width if ok else pos, val)
         if args.lake:
             (tmp/'cases').write_text('\n'.join(cases))
             lean = tmp/'Unary.lean'
             lean.write_text(LEAN)
             subprocess.run([args.lake.resolve(), 'env', 'lean', '--run', lean, tmp], cwd=CORE, check=True)
-    print('Fragmented unary completion, exact bounds, EOF and transactional cursor refusal passed.')
+    print('Bounded fields, fragmented unary completion, EOF and transactional cursor refusal passed.')
 
 
 if __name__ == '__main__':

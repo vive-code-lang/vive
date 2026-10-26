@@ -4,11 +4,11 @@ import entropy.vive
 # sample. Coded padding remains in a small row ring until its MCU is done.
 private proc jpeg_lossless_address in state:owner index:word x:word y:word address:word ok = err =
   locals at:word cols:word rows:word offset:word row:word quotient:word
-  add at index 296
+  add at index 360
   owner.load offset state at ?
-  add at index 300
+  add at index 364
   owner.load cols state at ?
-  add at index 304
+  add at index 368
   owner.load rows state at ?
   divmod quotient row y rows ?
   mul address row cols

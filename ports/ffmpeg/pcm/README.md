@@ -60,7 +60,7 @@ The patch retains short upstream configure and codec context under FFmpeg's LGPL
 
 ## Complete PCM registry
 
-One FFmpeg build enabled the G.711, previous S24BE, linear PCM, special PCM and disc PCM patches together. The public AVCodec fixture opened and exercised all 31 encoders and 35 decoders named `pcm_*` in FFmpeg 8.1.1. The unmodified stock build advertised the same names. The test checks bytes and metadata as well as registration. Disc header parsing, FFmpeg object ownership and packet boundaries remain in the upstream integration. [Combined receipt](registry.json)
+One FFmpeg build enabled the G.711, previous S24BE, linear PCM, special PCM and disc PCM patches together. The public AVCodec fixture opened and exercised all 31 encoders and 35 decoders named `pcm_*` in FFmpeg 8.1.1. The unmodified stock build advertised the same names. The test checks bytes and metadata as well as registration. This receipt uses the disc payload option. The additional checked disc framing option controls header interpretation, packet sizing and DVD pending-byte handling; FFmpeg retains AV object allocation and context fields. The registry fixture verifies the exact disc object symbols for the selected configuration. [Payload-only receipt](registry.json) · [Disc-framing receipt](registry-framing.json) · [Disc framing](disc/framing/README.md)
 
 The combined diagnostic build takes the five patches in G.711, PCM24, linear PCM, special PCM and disc PCM order and enables both `VIVE_LINEAR_PCM_TESTS` and `VIVE_SPECIAL_PCM_TESTS`. With an uninstrumented linear-only and special-only build as controls, rerun the public tests with:
 

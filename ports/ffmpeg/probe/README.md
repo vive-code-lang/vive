@@ -1,6 +1,6 @@
 # Standalone Vive ffprobe
 
-`vive-ffprobe` prints packet, stream and format records for Matroska MPEG-4 Part 2 and PCM S16LE, and for integer PCM or G.711 WAVE. It runs the checked Vive container readers, packet timing and MPEG-4 header code. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
+`vive-ffprobe` prints packet, stream and format records for Matroska MPEG-4 Part 2, AVC, PCM S16LE and FLAC, and for integer PCM or G.711 WAVE. It runs the checked Vive container readers and codec-header and timing procedures. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
 
 ```sh
 python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
@@ -12,22 +12,24 @@ python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
 
 | Section | Fields covered |
 | --- | --- |
-| Packets | Stream index, media type, PTS, DTS and duration in native ticks and seconds, file position, encoded size, parsed key flag and optional payload. Matroska timestamps can differ from decode order for B-pictures. |
-| Streams | Codec names and tags, checked Matroska MPEG-4 profile/level and dimensions, picture reordering, supported PCM sample format and depth, channels and known speaker layouts, time base, observed start and duration, packet count, codec-private bytes, dispositions, and stream tags. A declared Matroska DefaultDuration supplies its reduced average frame rate. |
+| Packets | Stream index, media type, PTS, DTS and duration in native ticks and seconds, file position, encoded size, parsed key flag and optional payload. Matroska timestamps can differ from decode order for B-pictures. AVC buffers presentation timestamps according to the SPS reorder depth. FLAC packets derive their duration from each compressed frame’s block size. |
+| Streams | Codec names and tags, checked MPEG-4 and AVC profile/level and dimensions, picture reordering, supported PCM sample format and depth, channels and known speaker layouts, time base, observed start and duration, packet count, codec-private bytes (including the 34-byte FLAC STREAMINFO), dispositions, and stream tags. A declared Matroska DefaultDuration supplies its reduced average frame rate. |
 | Format | Input name, format names, stream/program/group counts, timing and bitrate when available, size for seekable inputs, probe score and container tags. WAVE file/pipe selection follows the checked RIFF/RIFX/RF64/BW64 reader. |
 
-Timing fields can be absent. For example, unseekable WAVE with no declared sample count may have no duration. The probe reads MPEG-4 sequence/VOL and one VOP per packet. Pixel format, color and transform fields, decoded frame records, frame rates inferred from variable packet spacing, chapter/program records, attachments, and nested or language-qualified Matroska tags are outside this slice. Tags currently cover the Matroska header before the first Cluster and the WAVE INFO list before data.
+Timing fields can be absent. For example, unseekable WAVE with no declared sample count may have no duration. The MPEG-4 path reads sequence/VOL and one VOP per packet. The AVC path reads one SPS and PPS from the decoder configuration. It checks length-prefixed access units against that configuration and reads cropped dimensions from the sequence header. Constrained Baseline, High and High 10 streams are covered. For profiles that permit B slices, the current parser requires a VUI reorder bound. Changed in-band SPS/PPS and nonzero CodecDelay are outside the admitted profile. Pixel format, color and transform fields, decoded frame records, frame rates inferred from variable packet spacing, chapter/program records, attachments, and nested or language-qualified Matroska tags are outside this slice. Tags currently cover the Matroska header before the first Cluster and the WAVE INFO list before data.
 
 ## Independent checks
 
 ```sh
-python3 ports/ffmpeg/probe/check.py --writers --app "$WORK/probe/vive-ffprobe" \
+python3 ports/ffmpeg/probe/check.py --writers --codecs --app "$WORK/probe/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures" --report "$WORK/probe.json"
 python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe-sanitized" --sanitize
-python3 ports/ffmpeg/probe/check.py --writers --app "$WORK/probe-sanitized/vive-ffprobe" \
+python3 ports/ffmpeg/probe/check.py --writers --codecs --app "$WORK/probe-sanitized/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures-sanitized" --report "$WORK/probe-sanitized.json"
 ```
 
 The release and sanitizer checks each matched 396 file/pipe projections across 22 fixtures and 425 packets per transport. A separate 2^42-tick input matched stock’s microsecond start and duration. The writer suite adds 1,050 byte-for-byte text output comparisons per build across five of these inputs. [JSON results](results.json) · [Text results](writer-results.json)
+
+The AVC/FLAC suite extends that evidence to 28 files. Each build matched 516 JSON comparisons, the 1,050 text comparisons and 706 individual packets on each transport. It covers a cropped SPS, stream-order B pictures, three AVC profiles, genuine FLAC frame durations and 34-byte decoder initialization. [Codec results](codec-results.json)
 
 The checker compares complete selected JSON records, including individual packet and codec-private bytes. It separately checks every default field emitted on each fixture, and exercises refusal after successful early packets. The generated binary links no FFmpeg decoder or demuxer. FFmpeg-derived timing code retains its license. [LGPL 2.1](../upstream/licenses/COPYING.LGPLv2.1) · [Pinned FFmpeg sources](../upstream/README.md)

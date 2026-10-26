@@ -1,0 +1,132 @@
+{
+  "core_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "direct": {
+    "mpeg_headers": {
+      "accepted": 3240,
+      "refused": 10
+    },
+    "layer_iii_side_information": {
+      "accepted": 144,
+      "refused": 42
+    }
+  },
+  "physical_reader": {
+    "profiles": [
+      "ordinary",
+      "ASan/UBSan"
+    ],
+    "generated": {
+      "file_and_pipe_cases": 26,
+      "held_open_first_frame_bytes": 417,
+      "largest_frame_bytes": 2881
+    },
+    "real_files": [
+      {
+        "input": "compl.bit",
+        "physical": 217,
+        "logical": 217,
+        "bytes": 41495,
+        "terminal_short_bytes": 23
+      },
+      {
+        "input": "he_32khz.bit",
+        "physical": 150,
+        "logical": 150,
+        "bytes": 95760,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "he_44khz.bit",
+        "physical": 410,
+        "logical": 410,
+        "bytes": 166661,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "he_48khz.bit",
+        "physical": 150,
+        "logical": 150,
+        "bytes": 63840,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "hecommon.bit",
+        "physical": 30,
+        "logical": 30,
+        "bytes": 12538,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "si.bit",
+        "physical": 118,
+        "logical": 118,
+        "bytes": 24659,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "si_block.bit",
+        "physical": 64,
+        "logical": 64,
+        "bytes": 13374,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg1-joint-crc.mp3",
+        "physical": 41,
+        "logical": 40,
+        "bytes": 17135,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg1-mono.mp3",
+        "physical": 30,
+        "logical": 29,
+        "bytes": 10800,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg1-stereo-vbr.mp3",
+        "physical": 44,
+        "logical": 43,
+        "bytes": 17472,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg2-joint.mp3",
+        "physical": 42,
+        "logical": 41,
+        "bytes": 8776,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg2-mono-crc.mp3",
+        "physical": 45,
+        "logical": 45,
+        "bytes": 6480,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg25-joint-crc.mp3",
+        "physical": 23,
+        "logical": 22,
+        "bytes": 7209,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "mpeg25-mono.mp3",
+        "physical": 18,
+        "logical": 17,
+        "bytes": 5184,
+        "terminal_short_bytes": 0
+      },
+      {
+        "input": "extra_overread.mp3",
+        "physical": 384,
+        "logical": 383,
+        "bytes": 239862,
+        "terminal_short_bytes": 0
+      }
+    ]
+  }
+}

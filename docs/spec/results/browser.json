@@ -309,10 +309,10 @@
   ],
   "errors": [],
   "requestOrigins": [
-    "http://127.0.0.1:59332"
+    "http://127.0.0.1:52227"
   ],
-  "git_base": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
-  "reviewed_core_revision": "bd01da5f38a3a80228766e9cd4baabfb79b5a61e",
+  "git_base": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
+  "reviewed_core_revision": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "checks": [
     "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
     "Both specs in both themes at four viewport widths",

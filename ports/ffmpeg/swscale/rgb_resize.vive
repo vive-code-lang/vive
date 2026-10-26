@@ -56,16 +56,8 @@ private proc rgb_chroma in r:word g:word b:word bias:word shift:word u?:word v?:
   return ok
 end
 
-private proc rgb_input in src:bytes image:owner fmt:word sw:word sh:word stride:word half:word bpp:word ok = err =
-  locals x:word y:word pos:word p:word next:word r:word g:word b:word a:word yy:word u:word v:word tmp:word bias:word shift:word index:word
-  set y 0
-row: lt y sh else done
-  set x 0
-pixel: lt x sw else next_row
-  mul pos y stride
-  mul tmp x bpp
-  add pos pos tmp
-  call rgb_source src fmt pos p ?
+private proc rgb_luma in p:word fmt:word yy?:word a?:word ok = yy a err =
+  locals r:word g:word b:word tmp:word bias:word shift:word
   shr r p 48
   shr g p 32
   and g g 65535
@@ -84,12 +76,19 @@ pixel: lt x sw else next_row
   select.eq shift fmt 5 15 9
   add yy yy bias
   shr yy yy shift
+  return ok
+end
+
+# Chroma uses adjacent source pixels when the input grid is subsampled.
+private proc rgb_uv in p:word next:word fmt:word half:word u?:word v?:word ok = u v err =
+  locals r:word g:word b:word tmp:word bias:word shift:word
+  shr r p 48
+  shr g p 32
+  and g g 65535
+  shr b p 16
+  and b b 65535
   eq half 0 -> full pair
 pair:
-  and tmp x 1
-  eq tmp 0 else luma
-  add pos pos bpp
-  call rgb_source src fmt pos next ?
   shr tmp next 48
   add r r tmp
   shr tmp next 32
@@ -98,7 +97,6 @@ pair:
   shr tmp next 16
   and tmp tmp 65535
   add b b tmp
-  drop next
   eq fmt 5 -> average pair8
 average:
   add r r 1
@@ -116,6 +114,30 @@ full:
   select.eq bias fmt 5 1073758208 4194560
   select.eq shift fmt 5 15 9
 uv: call rgb_chroma r g b bias shift u v ?
+  return ok
+end
+
+private proc rgb_input in src:bytes image:owner fmt:word sw:word sh:word stride:word half:word bpp:word ok = err =
+  locals x:word y:word pos:word p:word next:word a:word yy:word u:word v:word tmp:word index:word
+  set y 0
+row: lt y sh else done
+  set x 0
+pixel: lt x sw else next_row
+  mul pos y stride
+  mul tmp x bpp
+  add pos pos tmp
+  call rgb_source src fmt pos p ?
+  call rgb_luma p fmt yy a ?
+  eq half 0 -> full pair
+pair:
+  and tmp x 1
+  eq tmp 0 else luma
+  add pos pos bpp
+  call rgb_source src fmt pos next ?
+  jump uv
+full: set next 0
+uv: call rgb_uv p next fmt half u v ?
+  drop next
   jump save
 luma:
   set u 0
@@ -130,6 +152,8 @@ save:
   mul index y sw
   add index index x
   owner.store image index p ?
+  drop yy
+  drop a
   drop u
   drop v
   drop p
@@ -263,6 +287,73 @@ rgba:
   return ok
 end
 
+# Nearest selects luma and chroma on independent 16.16 grids. Convert only
+# the output's selected pixels. A half-width chroma cell reads its two neighbors.
+private proc rgb_point in src:bytes dst:mutbytes fmt:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word cw:word cx:word half:word bpp:word ok = err =
+  locals x:word y:word xpos:word ypos:word cpos:word row:word index:word pos:word tmp:word lastx:word lastc:word lasty:word shift:word zero:word p:word c:word d:word yy:word u:word v:word a:word
+  sub lastx sw 1
+  sub lastc cw 1
+  sub lasty sh 1
+  select.eq shift fmt 5 15 13
+  set zero 0
+  set y 0
+  shr ypos ys 1
+row: lt y dh else done
+  shr row ypos 16
+  select.le row row lasty row lasty
+  mul row row ss
+  shr xpos xs 1
+  shr cpos cx 1
+  set x 0
+pixel: lt x dw else next_row
+  shr index xpos 16
+  select.le index index lastx index lastx
+  mul pos index bpp
+  add pos pos row
+  call rgb_source src fmt pos p ?
+  call rgb_luma p fmt yy a ?
+  eq half 0 -> full pair
+full:
+  set c p
+  set d 0
+  jump chroma
+pair:
+  shr index cpos 16
+  select.le index index lastc index lastc
+  shl index index 1
+  mul pos index bpp
+  add pos pos row
+  call rgb_source src fmt pos c ?
+  add pos pos bpp
+  call rgb_source src fmt pos d ?
+chroma:
+  call rgb_uv c d fmt half u v ?
+  shl yy yy shift
+  shl u u shift
+  shl v v shift
+  shl a a shift
+  mul pos y ds
+  mul tmp x bpp
+  add pos pos tmp
+  call rgb_store dst fmt pos yy u v a zero ?
+  drop p
+  drop c
+  drop d
+  drop yy
+  drop u
+  drop v
+  drop a
+  add xpos xpos xs
+  add cpos cpos cx
+  add x x 1
+  jump pixel
+next_row:
+  add ypos ypos ys
+  add y y 1
+  jump row
+done: return ok
+end
+
 private proc rgb_vertical in dst:mutbytes mid:owner plan:owner fmt:word dw:word dh:word stride:word pitch:word taps:word bpp:word ok = err =
   locals y:word x:word j:word base:word first:word yy:word u:word v:word a:word val:word w:word pos:word cell:word bias:word tmp:word
   set y 0
@@ -343,6 +434,10 @@ plan:
   call sws_resize_step cw dw cx ?
   select.eq bpp fmt 4 3 4
   select.eq bpp fmt 5 6 bpp
+  eq mode 0 else filters
+  call rgb_point src dst fmt sw sh dw dh ss ds xs ys cw cx half bpp ?
+  return ok
+filters:
   set unit 16384
   call sws_axis sw dw xs mode unit xplan px nx ?
   call sws_axis cw dw cx mode unit chroma pc nc else drop_x

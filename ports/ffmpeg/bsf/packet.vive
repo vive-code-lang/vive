@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
+import storage
+
+proc bsf_chomp in packet:bytes used?:word ok = used err =
+  locals n:word at:word byte:word
+  bytes.len n packet
+next:
+  eq n 0 -> done inspect
+inspect:
+  sub at n 1
+  bytes.load byte packet at ?
+  eq byte 0 -> trim done
+trim:
+  set n at
+  jump next
+done:
+  set used n
+  return ok
+end
+
+# Decide whether extradata needs to precede a packet. Slice offsets also
+# allow the Matroska reader to use this policy without copying either input.
+proc bsf_prefix in packet:bytes at:word size:word extra:bytes start:word length:word all:word key:word prefix?:word ok = prefix err =
+  locals cap:word room:word i:word p:word q:word a:word b:word
+  bytes.len cap packet
+  le at cap ?
+  sub room cap at
+  le size room ?
+  bytes.len cap extra
+  le start cap ?
+  sub room cap start
+  le length room ?
+  eq all 1 -> active check_key
+check_key:
+  eq key 0 -> unchanged active
+active:
+  eq length 0 -> unchanged compare_size
+compare_size:
+  lt size length -> prepend compare
+compare:
+  set i 0
+next:
+  eq i length -> unchanged inspect
+inspect:
+  add p at i
+  add q start i
+  bytes.load a packet p ?
+  bytes.load b extra q ?
+  eq a b -> advance prepend
+advance:
+  add i i 1
+  jump next
+prepend:
+  lt length 0x7fffffff ?
+  sub room 0x7fffffff length
+  lt size room ?
+  set prefix length
+  return ok
+unchanged:
+  set prefix 0
+  return ok
+end
+
+private proc bsf_copy in src:bytes dst:mutbytes start:word ok = err =
+  locals size:word i:word pos:word value:word
+  bytes.len size src
+  set i 0
+next:
+  eq i size -> done write
+write:
+  bytes.load value src i ?
+  add pos start i
+  bytes.store dst pos value ?
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+proc bsf_prepend in extra:bytes packet:bytes dst:mutbytes used?:word ok = used err =
+  locals cap:word length:word size:word room:word zero:word
+  bytes.len cap dst
+  bytes.len length extra
+  bytes.len size packet
+  le length cap ?
+  sub room cap length
+  le size room ?
+  set zero 0
+  call bsf_copy extra dst zero ?
+  call bsf_copy packet dst length ?
+  add used length size
+  return ok
+end
