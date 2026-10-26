@@ -1,0 +1,65 @@
+# Borrowed ordering experiment
+
+The first pilot spends most of its time rebuilding a name map and packed
+buffer, then copying that buffer into Core-owned memory. This iteration moves
+exact-name IDs to prepared schema/query data and evaluates two read-only token
+slices. The original pilot and its measurements remain separate controls.
+
+## Representation
+
+A field token is `(symbol_id << 2) | (non_simple_path << 1) | descending`.
+Index tokens always have `non_simple_path = 0`. A schema-local table assigns
+distinct IDs to exact index field names. Query preparation looks up its first
+path component; missing names use a reserved ID outside the schema's assigned
+range. Empty and nested paths set the non-simple bit. No case folding, Unicode
+normalization, dotted-name splitting or duplicate removal is performed.
+
+Preparation does not test whether an index supplies the requested ordering.
+Core rejects an empty ordering or a longer ordering than index. It XORs the
+first token pair: only zero (forward) and one (reverse) are valid. Every remaining
+pair must have that same XOR. Distinct IDs differ above the two flag bits;
+non-simple paths differ in the path flag. Neither can be mistaken for a
+direction-only difference. Mixed relative directions terminate early.
+
+Two independent input slices avoid concatenating the query with each index.
+The requested native boundary is:
+
+```c
+bool vive_ordering_borrowed(const uint64_t *order, size_t order_count,
+                            const uint64_t *index, size_t index_count,
+                            uint64_t *result);
+```
+
+Both slices may overlap. The caller keeps them valid and immutable until the
+synchronous call returns; result storage is valid and disjoint. The compiler
+must admit a read-only borrow explicitly, with no write, free, ownership
+conversion or escape. Casting these pointers to mutable owned storage is not
+an implementation of that contract.
+
+## Lifetimes and comparison
+
+DefraDB's planner is recreated per query. Prepared schema data therefore must
+follow the actual immutable schema snapshot, not a planner-global cache or a
+version ID that can outlive index changes. The independent Rust integration
+work owns and checks that lifetime decision.
+
+`borrowed.py` builds the unchanged upstream Rust helper plus three prepared
+decision paths: compact Rust, compact Rust through the same C ABI, and the
+borrowed Core export. It separately measures query preparation with schema
+reuse and full preparation. All methods use the same semantic inputs; the
+Rust controls do not call Core and no adapter computes the ordering result.
+
+The workload set contains forward, reverse, first/last-name rejection and
+mixed-relative-direction cases at 1, 2, 4, 16 and 64 fields. A one-field
+direction change is valid reverse ordering, rather than a mixed rejection.
+Method order rotates across repeats. Raw per-call denominators are retained.
+
+The fresh-call and prepared-call results answer different questions. A win
+with prepared inputs does not establish that first-query setup is free, nor
+that whole database throughput improved. Small wins require longer sample
+blocks and repeat stability. Static linking or cross-language optimization,
+if measured, must be reported separately from dynamic-library calls.
+
+The initial compact algorithm passed all 251,199 cases through the existing
+copy-in export on macOS. Borrowed code generation, its independent native
+checks and performance measurements are still in progress.

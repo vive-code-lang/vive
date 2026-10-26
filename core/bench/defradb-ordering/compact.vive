@@ -1,0 +1,57 @@
+# Prepared words: order count, index count, then order and index tokens.
+# A token is (shared exact-name symbol << 2) | (non-simple path << 1) | descending.
+# Index tokens have non-simple path = 0. Preparation does not compare fields.
+proc ordering_compact in data:owner result order_len index_len cursor index_pos order_token index_token polarity delta ok data:owner result:word err data:owner result:word
+  set result 0
+  set order_len 0
+  set index_len 0
+  set cursor 2
+  set index_pos 0
+  set order_token 0
+  set index_token 0
+  set polarity 0
+  set delta 0
+  load order_len data 0 else invalid
+  load index_len data 1 else invalid
+  eq order_len 0 -> finish check_size
+check_size:
+  le order_len index_len -> first finish
+first:
+  add index_pos order_len 2
+  load order_token data cursor else invalid
+  load index_token data index_pos else invalid
+  xor polarity order_token index_token
+  le polarity 1 -> next finish
+next:
+  add cursor cursor 1
+  add index_pos index_pos 1
+  sub order_len order_len 1
+  eq order_len 0 -> success compare
+compare:
+  load order_token data cursor else invalid
+  load index_token data index_pos else invalid
+  xor delta order_token index_token
+  eq delta polarity -> next finish
+success:
+  add result polarity 1
+finish:
+  clear order_len
+  clear index_len
+  clear cursor
+  clear index_pos
+  clear order_token
+  clear index_token
+  clear polarity
+  clear delta
+  return ok
+invalid:
+  clear order_len
+  clear index_len
+  clear cursor
+  clear index_pos
+  clear order_token
+  clear index_token
+  clear polarity
+  clear delta
+  return err
+end
