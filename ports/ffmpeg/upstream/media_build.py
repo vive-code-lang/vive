@@ -16,6 +16,7 @@ ROOT = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import prepare
 from flac_build import library as flac_library
+from h264_idct_build import NAMES as IDCT_NAMES, library as idct_library
 from h264_nal_build import library as nal_library
 from ima_build import library as ima_library
 from pcm24_build import library as pcm24_library
@@ -26,12 +27,13 @@ sys.path.insert(0, str(PORT))
 from reference import CACHE, REVISION, configure_args
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
-           "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal"}
+           "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct"}
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",), "libavcodec/adpcm": ("decode_ima_wav_plane",),
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
+           "libavcodec/h264dsp": IDCT_NAMES,
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",)}
@@ -69,7 +71,7 @@ def libraries(out, compiler, cc):
     standalone = out / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
-    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library):
+    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library, idct_library):
         library(link, compiler, cc)
     flac_library(link, compiler, cc, ROOT)
     volume_library(link, compiler, cc, PORT / "volume.vive")
@@ -82,7 +84,8 @@ def symbols(target, mode):
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
-        wanted = {"vive_" + x for x in expected} if mode == "vive" else set()
+        enabled = mode == "vive" and (unit != "libavcodec/h264dsp" or sys.byteorder == "little")
+        wanted = {"vive_" + x for x in expected} if enabled else set()
         if selected != wanted:
             raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
         found[unit] = sorted(selected)

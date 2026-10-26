@@ -10,9 +10,10 @@ This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Chec
 | IMA ADPCM WAV | Four-bit mono/stereo decoding into interleaved PCM or native FFmpeg S16P planes | 2,878 blocks against stock, all step indices and nibbles, partial final blocks, five FATE cases on each build |
 | YUV4MPEG2 | Progressive 8-bit 4:2:0 streams, odd dimensions, rational rates and frame tags | 83 standalone frames, upstream packet timestamps and seek, two FATE targets, signed frame strides and both wrapped-frame and packet mux paths |
 | Native FLAC | 16-bit mono/stereo decode, constant, verbatim, fixed and LPC subframes, Rice partitions, all four stereo assignments | Reference packet boundaries, RFC examples, CRC failures, allocation refusals, whole-file PCM/WAVE and 13 upstream FATE cases per build |
-| Packed 24-bit PCM | Signed S24BE samples to and from FFmpeg’s left-justified S32LE representation | Mono/stereo stdin/stdout, unaligned buffers and exact packet output; paired C and Core authoring trials |
+| Packed 24-bit PCM | Signed S24BE samples to and from FFmpeg’s left-justified S32 representation | All 16,777,216 wire values in both registered codecs, MOV FATE, unaligned buffers, and paired C and Core authoring trials |
 | Fixed-point audio volume | Signed 16-bit packed or planar AVFrames in the upstream filter graph | Every S16 input at 17 gain settings, frame sharing, FATE, and shims that refuse before output publication |
-| H.264 and HEVC packet extraction | Start-code scanning, emulation-prevention removal, skipped positions and bit length in real FFmpeg decoders | 12,160 parser inputs and 67 complete decoded frames across five streams; slices and pictures still decoded by FFmpeg |
+| H.264 and HEVC packet extraction | Start-code scanning, emulation-prevention removal, skipped positions and bit length in real FFmpeg decoders | 12,160 parser inputs and 67 complete decoded frames across five streams |
+| H.264 picture reconstruction | Full and DC-only 4×4 inverse transforms for 8-bit pictures on little-endian hosts | Both checked callbacks replayed against stock on 1,155 real calls from Baseline and High streams. High 10 retained upstream dispatch. |
 
 ## Build and run
 
@@ -54,9 +55,9 @@ python3 ports/ffmpeg/upstream/qoi_upstream_check.py
 
 The audio suite enumerates every signed 16-bit input to each G.711 encoder and every possible codeword to each decoder. The WAV tests compare exact audio, format and framing, and check the complete header where upstream's bit-exact command emits one. Reference outcomes on malformed inputs are recorded separately because FFmpeg sometimes recovers from files the Vive parser explicitly refuses. QOI encoding is tested by comparing decoded pixels in both directions. The 13 FATE images also produced identical compressed packets. [G.711 substitution](upstream/README.md) · [QOI substitution](upstream/QOI.md)
 
-The upstream checks exercise the registered FFmpeg callback interfaces. Their reports include failure injection and fallback behavior for inputs outside each checked profile. [IMA WAV](upstream/ima.md) · [YUV4MPEG2](upstream/y4m.md) · [FLAC](upstream/flac.md) · [PCM24](upstream/pcm24.md) · [Fixed-point volume](results/mac-volume-original/) · [H.264/HEVC extraction](h264_nal.md)
+The upstream checks exercise the registered FFmpeg callback interfaces. Their reports include failure injection and fallback behavior for inputs outside each checked profile. [IMA WAV](upstream/ima.md) · [YUV4MPEG2](upstream/y4m.md) · [FLAC](upstream/flac.md) · [PCM24](upstream/pcm24.md) · [Fixed-point volume](results/mac-volume-signed/) · [H.264/HEVC extraction](h264_nal.md) · [H.264 inverse transform](upstream/h264_idct.md)
 
-The [multi-component build](upstream/media.md) installs the eight optional substitutions in one FFmpeg executable. Its end-to-end checks compare complete files and decoded media in both writer/reader directions.
+The multi-component build installs these optional substitutions in one FFmpeg executable. Its end-to-end checks compare complete files and decoded media in both writer/reader directions. [Build and reproduce](upstream/media.md)
 
 ## Language work
 

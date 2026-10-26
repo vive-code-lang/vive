@@ -18,6 +18,8 @@ H.264 packet scanning exposed the cost of assembling an unaligned word from eigh
 
 The packed PCM24 decoder revealed that Apple’s fortified `memcpy` macro kept Clang from vectorizing its already range-checked map. Calling the C function directly preserved unaligned access and let Clang emit a vectorized loop. In 18 balanced three-program blocks on M5, 4,096-sample decode fell from 2.227× stock time to 1.013×. The entire released binary matched the independently measured candidate byte-for-byte. [PCM24 release and controls](upstream/pcm24.md)
 
+The fixed-point volume filter and H.264 inverse transform both need signed arithmetic at a declared width. `sext` extends the low 8, 16, 32 or 64 bits of a word, and `sar` shifts its signed value by a count modulo that width. This removed manual sign decoding and rounding from the volume filter. At 4,096 samples and Q8 gain 384, the M5 filter took 0.521× stock time on writable packed frames and 0.525× on writable planar frames. Shared frames took 2.233× and 2.161×. H.264 uses the same operations for signed coefficients and rounding inside its two-pass transform. [Word semantics and native controls](../../core/bench/signed-words/README.md) · [Volume measurements and controls](results/mac-volume-controls/README.md) · [H.264 transform comparisons](upstream/h264_idct.md)
+
 ## Source and maintenance cost
 
 | Workload or declaration | Earlier `o200k_base` tokens | Later tokens | Change |
