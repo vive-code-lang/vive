@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -239,6 +239,7 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-h264-idct  use checked Vive for 8-bit H.264 4x4 IDCT [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+@@ -2010,6 +2011,7 @@
+ EXTERNAL_LIBRARY_VERSION3_LIST="
+     gmp
+     libaribb24
++    libvive_h264_idct
+     liblensfun
+     libopencore_amrnb
+     libopencore_amrwb
+@@ -7280,6 +7282,9 @@
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_h264_idct && { require libvive_h264_idct h264_idct.h vive_h264_idct_add -lvive_h264_idct &&
++                               require libvive_h264_idct h264_idct.h vive_h264_idct_dc_add -lvive_h264_idct || die "ERROR: libvive_h264_idct not found";
++                               avcodec_extralibs="$avcodec_extralibs libvive_h264_idct_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+--- a/libavcodec/h264dsp.c
++++ b/libavcodec/h264dsp.c
+@@ -34,6 +34,10 @@
+ #include "h264idct.h"
+ #include "startcode.h"
+ #include "libavutil/common.h"
++
++#if CONFIG_LIBVIVE_H264_IDCT && !HAVE_BIGENDIAN
++#include "h264_idct_adapter.h"
++#endif
+ 
+ #define BIT_DEPTH 8
+ #include "h264dsp_template.c"
+@@ -167,4 +171,10 @@
+ #elif ARCH_LOONGARCH
+     ff_h264dsp_init_loongarch(c, bit_depth, chroma_format_idc);
+ #endif
++#if CONFIG_LIBVIVE_H264_IDCT && !HAVE_BIGENDIAN
++    if (bit_depth == 8) {
++        c->idct_add    = vive_idct_add8;
++        c->idct_dc_add = vive_idct_dc_add8;
++    }
++#endif
+ }

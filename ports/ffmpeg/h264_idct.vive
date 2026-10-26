@@ -1,0 +1,168 @@
+import storage
+
+# 8-bit H.264 inverse transforms, adapted from FFmpeg's h264idct_template.c.
+# Copyright (c) 2004-2011 Michael Niedermayer. LGPL-2.1-or-later.
+# pixels starts at the lowest-address row. stride is a signed byte displacement.
+private proc geometry in pixels:bytes block:bytes stride:word origin?:word ok = origin err =
+  locals n:word magnitude:word limit:word rem:word span:word
+  bytes.len n block
+  lt n 32 -> refused pixel_span
+pixel_span:
+  bytes.len n pixels
+  lt n 4 -> refused capacity
+capacity:
+  sub n n 4
+  divmod limit rem n 3 else refused
+  sub magnitude 0 stride
+  select.lt magnitude stride 0x8000000000000000 stride magnitude
+  lt limit magnitude -> refused ready
+ready:
+  mul span magnitude 3
+  select.lt origin stride 0x8000000000000000 0 span
+  return ok
+refused:
+  return err
+end
+
+private proc coefficient in block:bytes pos:word value?:word ok = value err =
+  bytes.read value block pos u16le else refused
+  sext value value 16
+  return ok
+refused:
+  return err
+end
+
+private proc store_i16 in block:mutbytes pos:word value:word ok = err =
+  locals at:word byte:word
+  and byte value 255
+  bytes.store block pos byte else refused
+  add at pos 1
+  shr byte value 8
+  and byte byte 255
+  bytes.store block at byte else refused
+  return ok
+refused:
+  return err
+end
+
+# Both passes use the same transform. The first pass stores its results in
+# signed 16-bit coefficients; the second keeps them wide through pixel rounding.
+private proc transform in block:bytes pos:word step:word a?:word b?:word c?:word d?:word ok = a b c d err =
+  locals x0:word x1:word x2:word x3:word z0:word z1:word z2:word z3:word at:word
+  call coefficient block pos x0 else refused
+  add at pos step
+  call coefficient block at x1 else refused
+  add at at step
+  call coefficient block at x2 else refused
+  add at at step
+  call coefficient block at x3 else refused
+  add z0 x0 x2
+  sub z1 x0 x2
+  sar z2 x1 1 16
+  sub z2 z2 x3
+  sar z3 x3 1 16
+  add z3 x1 z3
+  add a z0 z3
+  add b z1 z2
+  sub c z1 z2
+  sub d z0 z3
+  return ok
+refused:
+  return err
+end
+
+private proc add_pixel in pixels:mutbytes at:word residual:word ok = err =
+  locals v:word delta:word
+  bytes.load v pixels at else refused
+  sar delta residual 6 32
+  add v v delta
+  select.lt delta v 256 v 255
+  select.lt v v 0x8000000000000000 delta 0
+  bytes.store pixels at v else refused
+  return ok
+refused:
+  return err
+end
+
+proc h264_idct_add in pixels:mutbytes block:mutbytes stride:word out?:word ok = out err =
+  locals origin:word pos:word at:word col:word step:word bias:word a:word b:word c:word d:word
+  call geometry pixels block stride origin else refused
+  set pos 0
+  call coefficient block pos bias else refused
+  add bias bias 32
+  call store_i16 block pos bias else refused
+  set step 8
+columns:
+  call transform block pos step a b c d else refused
+  call store_i16 block pos a else refused
+  add at pos 8
+  call store_i16 block at b else refused
+  add at at 8
+  call store_i16 block at c else refused
+  add at at 8
+  call store_i16 block at d else refused
+  drop a
+  drop b
+  drop c
+  drop d
+  add pos pos 2
+  lt pos 8 -> columns rows
+rows:
+  set col 0
+  set step 2
+pixels_loop:
+  mul pos col 8
+  call transform block pos step a b c d else refused
+  add at origin col
+  call add_pixel pixels at a else refused
+  add at at stride
+  call add_pixel pixels at b else refused
+  add at at stride
+  call add_pixel pixels at c else refused
+  add at at stride
+  call add_pixel pixels at d else refused
+  drop a
+  drop b
+  drop c
+  drop d
+  add col col 1
+  lt col 4 -> pixels_loop clear
+clear:
+  set pos 0
+clear_byte:
+  bytes.store block pos 0 else refused
+  add pos pos 1
+  lt pos 32 -> clear_byte done
+done:
+  set out 16
+  return ok
+refused:
+  return err
+end
+
+proc h264_idct_dc_add in pixels:mutbytes block:mutbytes stride:word out?:word ok = out err =
+  locals origin:word row:word col:word at:word dc:word pos:word
+  call geometry pixels block stride origin else refused
+  set pos 0
+  call coefficient block pos dc else refused
+  add dc dc 32
+  bytes.store block 0 0 else refused
+  bytes.store block 1 0 else refused
+  set row 0
+next_row:
+  set col 0
+pixel:
+  add at origin col
+  call add_pixel pixels at dc else refused
+  add col col 1
+  lt col 4 -> pixel advance
+advance:
+  add origin origin stride
+  add row row 1
+  lt row 4 -> next_row done
+done:
+  set out 16
+  return ok
+refused:
+  return err
+end
