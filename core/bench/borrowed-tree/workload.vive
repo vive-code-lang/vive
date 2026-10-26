@@ -1,0 +1,42 @@
+import ../../std/btree_set.vive
+import ../ordered/order.vive
+
+proc borrow_pair in rank:word data?:owner ok rank data err rank
+  locals other:word
+  xor other rank 90
+  owner.from data rank other else refused
+  return ok
+refused:
+  return err
+end
+
+proc borrow_fold in data:ref<owner> h:word ok = err =
+  locals a:word b:word
+  ref.load a data 0 else broken
+  ref.load b data 1 else broken
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  return ok
+broken:
+  fault
+end
+
+proc borrow_rank in n:word mode:word i:word query:word rank:word ok = err =
+  locals mixed:word hits:word lane:word
+  and mixed mode 1
+  call ordered_index n mixed i rank else bad
+  add rank rank rank
+  eq query 0 -> done probe
+probe:
+  select.lt hits mode 2 3 1
+  and lane i 3
+  lt lane hits -> done miss
+miss:
+  add rank rank 1
+done:
+  return ok
+bad:
+  return err
+end
