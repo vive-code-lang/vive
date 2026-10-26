@@ -1,4 +1,5 @@
 import Vive.Optimize.Constants
+import Vive.Optimize.SavedWords
 
 namespace Vive.Optimize.Reach
 
@@ -10,6 +11,10 @@ structure Procedure where
   id : Nat
   source : Proc Standard.Ctx Standard.Op Standard.Cut
   code : Array (Option Constants.Statement)
+
+private def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Procedure :=
+  let code := Constants.optimize f
+  ⟨id, f, code.map fun stmt => stmt.map (SavedWords.rewrite code)⟩
 
 private def callees : Constants.Statement → List Nat
   | .call _ id .. | .tail id => [id]
@@ -40,7 +45,7 @@ private def visit (program : Array (Proc Standard.Ctx Standard.Op Standard.Cut))
     match program[id]? with
     | none => .error s!"unknown procedure {id}"
     | some f =>
-      let p := ⟨id, f, Constants.optimize f⟩
+      let p := compileProcedure id f
       visit program n (enqueue ⟨known, rest⟩ p.targets) (p :: done)
 
 /-- Each ID is enqueued once, including recursive and mutually recursive
@@ -112,7 +117,7 @@ private theorem visit_closed {program q done kept n}
       split at finished
       · contradiction
       · rename_i f lookup
-        let p : Procedure := ⟨id, f, Constants.optimize f⟩
+        let p := compileProcedure id f
         let next : Queue := ⟨seen, rest⟩
         have pop : ∀ i, Covered done ⟨seen, id :: rest⟩ i → Covered (p :: done) next i := by
           intro i h

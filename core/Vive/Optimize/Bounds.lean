@@ -1,4 +1,5 @@
 import Vive.LowLevel
+import Vive.Optimize.CallEffects
 import Vive.Optimize.Flow
 
 namespace Vive.Optimize.Bounds
@@ -396,6 +397,25 @@ private def depends (f : Fact) (dst : Nat) : Bool :=
 
 private def forget (dst : Nat) (facts : Facts) := facts.filter (!depends · dst)
 
+private def Fact.retained (width : Nat) : Fact → Bool
+  | .length s _ => width ≤ s
+  | .access s i | .floor s i => decide (width ≤ s) && CallEffects.retainsArg width i
+
+private theorem retained_sound (valid : Holds facts x) (frame : CallEffects.PreservesSuffix width x y) :
+    Holds (facts.filter (Fact.retained width)) y := by
+  intro f member
+  obtain ⟨found,retained⟩ := List.mem_filter.mp member
+  have holds := valid f found
+  cases f with
+  | length s n =>
+    simpa only [Fact.holds, LengthIs, frame.row s (of_decide_eq_true retained)] using holds
+  | access s i =>
+    obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
+    simpa only [Fact.holds, InBounds, frame.row s (of_decide_eq_true owner), frame.arg index] using holds
+  | floor s i =>
+    obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
+    simpa only [Fact.holds, AtLeast, LengthIs, frame.row s (of_decide_eq_true owner), frame.arg index] using holds
+
 private theorem forget_sound (valid : Holds facts x)
     (unchanged : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
   intro f member
@@ -608,18 +628,21 @@ private abbrev Block := Standard.Ctx × Instr Standard.Op Standard.Cut
 inductive Effect where
   | unchanged
   | system (op : Op) (ok : Bool)
+  | call (width : Nat)
   | unknown
 
 private def Effect.transfer (used : Nat → Arg → Bool) : Effect → Facts → Facts
   | .unchanged, f => f
   | .system op b, f => transferOp op f b used
+  | .call width, f => f.filter (Fact.retained width)
   | .unknown, _ => []
 
-/-- Calls, forks and linked primitives may arbitrarily change the local state.
-The checked primitive rules identify feasible outcomes of each System block. -/
+/-- Both call exits restore the caller's suffix. Forks and linked primitives
+may change any tracked row. -/
 def Effect.permits : Effect → State → State → Prop
   | .unchanged, x, y => y = x
   | .system op b, x, y => ∃ env, exec op x env = some (b, y)
+  | .call width, x, y => CallEffects.PreservesSuffix width x y
   | .unknown, _, _ => True
 
 private theorem Effect.sound (effect : Effect) (valid : Holds facts x) (taken : effect.permits x y) :
@@ -627,6 +650,7 @@ private theorem Effect.sound (effect : Effect) (valid : Holds facts x) (taken : 
   cases effect with
   | unchanged => exact taken ▸ valid
   | system op b => obtain ⟨env,step⟩ := taken; exact transferOp_sound valid step
+  | call width => exact retained_sound valid taken
   | unknown => exact fun _ member => by cases member
 
 private def outgoing (block : Block) : List (Nat × Effect) :=
@@ -639,7 +663,8 @@ private def outgoing (block : Block) : List (Nat × Effect) :=
       ((arms.1.map fun _ => (yes, .system op true)).toList ++
        (arms.2.map fun _ => (no, .system op false)).toList)
     | none => []
-  | .prim _ yes no | .call _ _ yes no | .fork _ _ _ yes no => [(yes, .unknown), (no, .unknown)]
+  | .call cut _ yes no => [(yes, .call cut.1.1), (no, .call cut.1.1)]
+  | .prim _ yes no | .fork _ _ _ yes no => [(yes, .unknown), (no, .unknown)]
   | .tail _ | .ret _ => []
 
 abbrev Graph := Array (List (Nat × Effect))
@@ -667,6 +692,19 @@ theorem system_step {f : Proc Standard.Ctx Standard.Op Standard.Cut}
     (ran : exec op x env = some (b, y)) : Step (graph f) pc x (pick (yes,no) b) y := by
   refine ⟨.system op b, ?_, env, ran⟩
   simpa [graph, Array.getElem?_map, atPC] using system_outcome ctx checked rep ran (yes := yes) (no := no)
+
+/-- The callee can return arbitrary words and owners in its assigned prefix.
+Its exit representation preserves the number of rows, so each caller row is
+restored at its original index on either return arm. -/
+theorem call_step {f : Proc Standard.Ctx Standard.Op Standard.Cut} {tk : Publish.Ticket bits}
+    (atPC : f.blocks[pc]? = some (ctx, .call cut callee yes no))
+    (split : (Standard.runtime cap tk).split cut x = some (args,frame))
+    (joined : (Standard.runtime cap tk).join cut returned frame = some y)
+    (enter : Rep d t args.1.1) (leave : Rep d u returned.1.1) :
+    Step (graph f) pc x.1.1 (pick (yes,no) b) y.1.1 := by
+  refine ⟨.call cut.1.1, ?_, CallEffects.fromCall
+    (Constants.checkedCall (callee := callee) (yes := yes) (no := no) (b := b) split joined enter leave)⟩
+  cases b <;> simp [graph, Array.getElem?_map, atPC, outgoing, pick]
 
 /-- Only promote facts for accesses that can consume them in this procedure. -/
 private def accesses (graph : Graph) : _root_.Std.HashSet (Nat × Arg) := Id.run do

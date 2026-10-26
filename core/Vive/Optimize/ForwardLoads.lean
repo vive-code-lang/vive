@@ -38,6 +38,8 @@ private def transferOp (op : Op) (facts : Facts) (ok : Bool) : Facts :=
 private def effect : Bounds.Effect → Facts → Facts
   | .unchanged, facts => facts
   | .system op ok, facts => transferOp op facts ok
+  | .call width, facts => facts.filter fun c =>
+    width ≤ c.owner && CallEffects.retainsArg width c.index && CallEffects.retainsArg width c.value
   | .unknown, _ => []
 
 private def transfer (g : Bounds.Graph) (pc : Nat) (facts : Facts) :=
@@ -54,7 +56,8 @@ private def replacement (facts : Facts) (block : Standard.Ctx × Instr Standard.
   | _ => none
 
 /-- At most one word per original load PC. An absent or incomplete solution
-leaves all loads checked. Calls, forks and library effects erase all values. -/
+leaves all loads checked. A call retains cells whose owner, index and value
+survive in its caller's frame. Forks and library effects erase all values. -/
 def analyze (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Array (Option Arg) :=
   match solve (Bounds.graph f) with
   | none => Array.replicate f.blocks.length none
@@ -170,6 +173,15 @@ private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken 
   cases e with
   | unchanged => exact taken ▸ valid
   | unknown => exact empty
+  | call width =>
+    intro c member index v hi hv
+    obtain ⟨mem, keep⟩ := List.mem_filter.mp member
+    have ⟨owner, idx, val⟩ : width ≤ c.owner ∧ CallEffects.retainsArg width c.index ∧
+        CallEffects.retainsArg width c.value := by simpa [and_assoc] using keep
+    have frame : CallEffects.PreservesSuffix width x y := taken
+    obtain ⟨row, atSlot, live, read⟩ := valid c mem index v
+      ((frame.arg idx).symm.trans hi) ((frame.arg val).symm.trans hv)
+    exact ⟨row, (frame.row _ owner).trans atSlot, live, read⟩
   | system op b =>
     obtain ⟨env,step⟩ := taken
     cases op <;> try first

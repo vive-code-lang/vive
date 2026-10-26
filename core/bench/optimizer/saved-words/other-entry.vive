@@ -1,0 +1,29 @@
+# Both paths enter pop. The adjacent push sees 73. The other predecessor
+# overwrites source, but must still pop the 37 saved before the branch.
+proc main in row source prior tag ok row:word source:word prior:word tag:word err -
+  set row 11
+  set source 37
+  set prior 0
+  set tag 0
+  save row source
+  branch adjacent overwrite
+adjacent:
+  set source 73
+  save row source -> pop failed
+overwrite:
+  set source 99
+  jump pop
+pop:
+  restore row row -> older failed
+older:
+  restore prior row -> full empty
+full:
+  set tag 1
+  return ok
+empty:
+  set tag 2
+  return ok
+failed:
+  cleanup
+  return err
+end

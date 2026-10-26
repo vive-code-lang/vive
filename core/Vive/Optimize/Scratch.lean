@@ -1,4 +1,5 @@
 import Vive.BufferExport
+import Vive.Optimize.Reach
 
 namespace Vive.Optimize.Scratch
 
@@ -19,7 +20,7 @@ def Plan.mayHold (plan : Plan) (proc slot : Nat) : Bool :=
   | .marked slots => slots.contains (proc, slot)
   | .all => true
 
-private abbrev Code := List (Proc Standard.Ctx Standard.Op Standard.Cut × Nat)
+private abbrev Code := List Reach.Procedure
 
 /-- Only pushes introduce saved words and only row swaps move them to a
     different slot. Keep this match exhaustive as the primitive set grows. -/
@@ -40,10 +41,10 @@ private def localFlow : Standard.Op → LocalFlow
 
 private def pushes (code : Code) : Slots := Id.run do
   let mut slots : Slots := {}
-  for (p, id) in code do
-    for (_, i) in p.blocks do
-      if let .prim op .. := i then
-        if let .push s := localFlow op then slots := slots.insert (id, s)
+  for p in code do
+    for ins in p.code do
+      if let some (.prim op ..) := ins then
+        if let .push s := localFlow op then slots := slots.insert (p.id, s)
   return slots
 
 private def connect (adj : Adjacent) (a b : Slot) : Adjacent :=
@@ -54,17 +55,18 @@ private def connect (adj : Adjacent) (a b : Slot) : Adjacent :=
     and saved words; the destination may itself have saved words while vacant. -/
 private def aliases (code : Code) : Adjacent := Id.run do
   let mut adj := {}
-  for (p, id) in code do
-    let width := p.entry.1.1.length
+  for p in code do
+    let width := p.source.entry.1.1.length
     let bind := fun (g : Adjacent) (callee offset count : Nat) => Id.run do
       let mut g := g
       for i in [:count] do
-        g := connect g (id, offset + i) (callee, i)
+        g := connect g (p.id, offset + i) (callee, i)
       return g
-    for (_, i) in p.blocks do
+    for ins in p.code do
+      let some i := ins | continue
       match i with
       | .prim op .. =>
-        if let .swap s d := localFlow op then adj := connect adj (id, s) (id, d)
+        if let .swap s d := localFlow op then adj := connect adj (p.id, s) (p.id, d)
       | .call cut callee .. => adj := bind adj callee 0 cut.1.1
       | .tail callee => adj := bind adj callee 0 width
       | .fork cut l r .. =>

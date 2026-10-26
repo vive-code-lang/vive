@@ -183,7 +183,7 @@ private def wordMask (ctx : Ctx) : String :=
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
     (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
   let procedures ← Optimize.Reach.plan p.core id
-  let scratch := Optimize.Scratch.analyze (procedures.map fun proc => (proc.source, proc.id))
+  let scratch := Optimize.Scratch.analyze procedures
   let ops := procedures.flatMap Optimize.Reach.Procedure.ops
   let libs := Std.Native.link grants ops
   let forget := (List.range grants.slots).filterMap fun i =>

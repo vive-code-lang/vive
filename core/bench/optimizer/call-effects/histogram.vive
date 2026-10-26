@@ -1,0 +1,81 @@
+# Follow a table of links and update a weighted histogram. The update routine
+# owns only the histogram and its three argument slots. The link table and
+# cursor stay in the caller's frame on both returns.
+proc main in bins delta bucket old links cursor remaining digest before after ok digest:word err -
+  alloc bins 16 else denied
+  alloc links 256 else partial
+  set cursor 0
+  set before 1
+fill:
+  store links cursor before else fill_failed
+  add cursor cursor 1
+  add before before 5
+  and before before 255
+  lt cursor 256 -> fill ready
+ready:
+  set delta 0
+  set bucket 0
+  set old 0
+  set cursor 17
+  set digest 0
+  set before 0
+  set after 0
+  branch short long
+short:
+  set remaining 127
+  jump start
+long:
+  set remaining 1048573
+start:
+  call walk with bins delta bucket old links cursor remaining digest before after -> done drop
+done:
+  release bins
+  release links
+  clear delta
+  clear bucket
+  clear old
+  clear cursor
+  clear remaining
+  clear before
+  clear after
+  return ok
+drop:
+  cleanup
+  return err
+fill_failed:
+  cleanup
+  return err
+partial:
+  release bins
+denied:
+  return err
+end
+
+proc walk in bins:owner delta:word bucket:word old:word links:owner cursor:word remaining:word digest:word before:word after:word ok = err =
+loop:
+  load before links cursor else invalid
+  and bucket before 15
+  add delta before 1
+  call bump with bins delta bucket old -> resumed invalid
+resumed:
+  load after links cursor else invalid
+  mul digest digest 33
+  xor digest digest delta
+  add digest digest after
+  set cursor after
+  sub remaining remaining 1
+  eq remaining 0 -> done loop
+done:
+  return ok
+invalid:
+  return err
+end
+
+proc bump in bins:owner delta:word bucket:word old:word ok = err =
+  load old bins bucket else invalid
+  add delta delta old
+  store bins bucket delta else invalid
+  return ok
+invalid:
+  return err
+end

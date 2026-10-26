@@ -1,0 +1,61 @@
+proc main in work index carrier kept result observed ok result:word err -
+  alloc work 1 else denied
+  alloc kept 2 else one
+  store kept 0 13 else two
+  store kept 1 37 else two
+  set index 0
+  set carrier 0
+  set result 0
+  set observed 0
+  call exercise -> finish fail
+finish:
+  release work
+  release kept
+  clear index
+  clear carrier
+  clear observed
+  return ok
+fail:
+  cleanup
+  return err
+two:
+  release kept
+one:
+  release work
+denied:
+  return err
+end
+
+# The memory belongs to the caller on both exits, but the cell index and
+# an old result carrier are both in the callee's mutable argument prefix.
+proc exercise in work:owner index:word carrier:word kept:owner result:word observed:word ok = err =
+  load carrier kept 0 else failed
+  load observed kept index else failed
+  call mutate with work index carrier -> inspect inspect
+inspect:
+  load result kept 0 else failed
+  mul result result 100
+  load observed kept index -> done missing
+missing:
+  add observed observed 1000
+done:
+  add result result observed
+  return ok
+failed:
+  return err
+end
+
+proc mutate in work:owner index:word carrier:word ok = err =
+  branch normal rejected
+normal:
+  set index 1
+  set carrier 71
+  store work 0 carrier else failure
+  return ok
+rejected:
+  set index 2
+  set carrier 91
+  store work 0 carrier else failure
+failure:
+  return err
+end
