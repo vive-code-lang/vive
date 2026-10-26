@@ -320,4 +320,72 @@ theorem readOnly_reborrow (v : View) :
     child.reborrow v.loan ∧ child.compatible child := by
   simp [View.loan, Loan.reborrow, Span.within, Loan.grants, Loan.compatible]
 
+/-- Empty byte and word views add no address or alias constraints. Results
+    still go through their ordinary checks, including result/result aliases. -/
+theorem empty_view_checks (v : View) (empty : v.size = 0) (outs : List UInt64) :
+    ExportChecks overlapOffset id [v] outs ↔ ExportChecks overlapOffset id [] outs := by
+  simp [ExportChecks, guardRows, valid, overlapOffset, empty]
+
+theorem empty_word_view (base : UInt64) (alignment : Nat) :
+    wordView? base 0 alignment = some ⟨base,0,.read⟩ := by
+  simp [wordView?]
+
+/-- A size_t subtraction can combine a required minimum with the upper
+    representable word count. Wrapped smaller counts fall above the interval. -/
+theorem unsigned_between (x lo hi : UInt64) (ordered : lo ≤ hi) :
+    x - lo ≤ hi - lo ↔ lo ≤ x ∧ x ≤ hi := by
+  have cap := UInt64.toNat_lt hi
+  have bot := UInt64.toNat_lt lo
+  have value := UInt64.toNat_lt x
+  rw [UInt64.le_iff_toNat_le] at ordered
+  simp only [UInt64.le_iff_toNat_le, UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr ordered)]
+  rw [UInt64.toNat_sub]
+  rw [@mod_once (2^64 - lo.toNat + x.toNat) (2^64) (by omega)]
+  split <;> omega
+
+private abbrev wordLimit : UInt64 := UInt64.ofNat ((UInt64.size-1)/8)
+
+/-- Admission used for a mandatory host word span on the 64-bit ABI. -/
+def requiredCount (count last : UInt64) : Bool :=
+  last < wordLimit && decide (count - (last+1) ≤ wordLimit - (last+1))
+
+theorem requiredCount_iff (count last : UInt64) :
+    requiredCount count last = true ↔
+      last.toNat < count.toNat ∧ count.toNat ≤ (UInt64.size-1)/8 := by
+  have limit : wordLimit.toNat = (UInt64.size-1)/8 := by decide
+  by_cases inside : last < wordLimit
+  · have small := UInt64.lt_iff_toNat_lt.mp inside
+    have below : wordLimit.toNat < 2^64 := UInt64.toNat_lt _
+    have next : (last+1).toNat = last.toNat + 1 := by
+      rw [UInt64.toNat_add, Nat.mod_eq_of_lt (by change last.toNat + 1 < 2^64; omega)]
+      rfl
+    have ordered : last+1 ≤ wordLimit := UInt64.le_iff_toNat_le.mpr (next ▸ (show last.toNat+1 ≤ wordLimit.toNat by omega))
+    simp only [requiredCount, Bool.and_eq_true, decide_eq_true_eq,
+      unsigned_between count (last+1) wordLimit ordered, UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt,
+      next, limit]
+    omega
+  · have outside : ¬ last.toNat < wordLimit.toNat := fun h => inside (UInt64.lt_iff_toNat_lt.mpr h)
+    have no : requiredCount count last = false := by
+      simp only [requiredCount, decide_eq_false inside, Bool.false_and]
+    rw [no]
+    constructor
+    · intro h; cases h
+    · rintro ⟨lt, cap⟩
+      have upper : count.toNat ≤ wordLimit.toNat := by simpa only [limit] using cap
+      exact (outside (Nat.lt_of_lt_of_le lt upper)).elim
+
+/-- Replacing the alignment/count conversion with the required interval keeps
+    exactly the original admitted word views whose last required element exists. -/
+theorem required_word_view (base count last : UInt64) (alignment : Nat) :
+    (requiredCount count last = true ∧ base.toNat % alignment = 0) ↔
+      last.toNat < count.toNat ∧ ∃ v, wordView? base count alignment = some v := by
+  rw [requiredCount_iff]
+  constructor
+  · rintro ⟨⟨fits,cap⟩,aligned⟩
+    exact ⟨fits,_,wordView_some_iff.mpr ⟨cap,Or.inr aligned,rfl⟩⟩
+  · rintro ⟨fits,v,entry⟩
+    obtain ⟨cap,empty | aligned,_⟩ := wordView_some_iff.mp entry
+    · simp [empty] at fits
+    · exact ⟨⟨fits,cap⟩,aligned⟩
+
 end Vive.Values.ByteRanges

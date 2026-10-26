@@ -27,6 +27,11 @@ CASES += [('many',n) for n in (0,3,15,16,17,18,19,31)]
 
 @cache
 def digest(case,n,calls):
+    if (case == 'limit' and n < 5) or (case == 'cursor' and n < 4):
+        value = 0
+        for _ in range(calls):
+            value = (33*value + MASK) & MASK
+        return value
     if case in ('limit','cursor','lower'):
         return expected(case,n,calls)
     data=[(i//3)*2 for i in range(n)]
@@ -113,7 +118,10 @@ def main(args):
         ns,d=map(int,run(out/arm/f'{case}-{pad}',str(kind),str(n),str(calls)).stdout.split())
         assert d==digest(case,n,calls),(arm,case,n,pad,d)
         return ns,d
-    cells=[(t,n,pad) for t,n in CASES for pad in PADS]
+    cases = list(CASES)
+    if args.short_frames:
+        cases += [('limit', n) for n in (0,1,4)] + [('cursor', n) for n in (0,1,3)]
+    cells=[(t,n,pad) for t,n in cases for pad in PADS]
     for t,n,pad in cells:
         for arm in ARMS: call(arm,t,n,pad,8192)
     rng=random.Random(SEED)
@@ -134,7 +142,7 @@ def main(args):
             for (task,pad),(pos,size) in positions[arm].items():w.writerow([arm,task,pad,pos,size])
     env=dict(parent=args.parent_revision,candidate=args.candidate_revision,port=args.port_revision,cpu=args.cpu,
              seed=SEED,cc=run(cc,'--version').stdout.splitlines()[0],flags=['-std=c11','-O3','-march=x86-64-v3'],
-             started=started,finished=datetime.now(timezone.utc).isoformat())
+             short_frames=args.short_frames,started=started,finished=datetime.now(timezone.utc).isoformat())
     (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
 
 
@@ -143,4 +151,5 @@ if __name__ == '__main__':
     for name in ('parent','candidate','ports','out'):p.add_argument('--'+name,type=Path,required=True)
     for name in ('parent','candidate','port'):p.add_argument('--'+name+'-revision',required=True)
     p.add_argument('--cpu',type=int,required=True)
+    p.add_argument('--short-frames',action='store_true',help='also time incomplete limit and cursor inputs')
     main(p.parse_args())

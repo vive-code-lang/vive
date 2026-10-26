@@ -69,6 +69,18 @@ static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t 
     return true;
 }
 
+/* The leading reads require element last. The word count is
+   between last + 1 and the largest count convertible to a byte extent. */
+static inline bool vv_word_span_required(const uint64_t *data, size_t count,
+                                         uint64_t last, size_t *bytes) {
+    const size_t limit = SIZE_MAX / sizeof *data;
+    if (last >= limit) return false;
+    const size_t first = (size_t)last + 1;
+    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
+    *bytes = count * sizeof *data;
+    return true;
+}
+
 /* Each view is validated before a call runs. For nonempty valid ranges, the
    last byte of b is within [a, a + n + m - 1) exactly when they overlap.
    A width too large for uintptr_t makes overlap unavoidable. */

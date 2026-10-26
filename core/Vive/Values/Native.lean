@@ -457,7 +457,8 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
 
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
-private def guardHostRanges (views : List (Slot × Nat)) (results : List String) : List String := Id.run do
+private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+    (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
   let wordRange := fun n => n ++ ", sizeof *" ++ n
   let invalid := fun r => "!vv_byte_range_valid(" ++ r ++ ")"
@@ -469,16 +470,25 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let spanSizes := views.flatMap fun (s, i) =>
     if s.ty != .span then [] else
       let n := toString i
-      ["  size_t b" ++ n ++ ";", reject ("!vv_word_span_size(p" ++ n ++ ", n" ++ n ++ ", &b" ++ n ++ ")")]
+      let (helper, bound) := match minimum.filter (·.source == i) with
+        | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
+        | none => ("vv_word_span_size", "")
+      ["  size_t b" ++ n ++ ";", reject ("!" ++ helper ++ "(p" ++ n ++ ", n" ++ n ++ bound ++ ", &b" ++ n ++ ")")]
   let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
   let viewRange := fun (s : Slot) i => "p" ++ toString i ++ ", " ++
     (if s.ty == .span then "b" else "n") ++ toString i
-  return guards ++ spanSizes ++ rows.flatMap fun ((s, i), partners) =>
+  let viewGuards := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
     let r := viewRange s i
     let checks := invalid r :: results.map (fun n => overlaps r (wordRange n))
     reject (String.intercalate " || " checks) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
+  if fixedReads && minimum.isNone then
+    if let [(arg, i)] := views then
+      if arg.ty == .span then
+        return guards ++ ["  if (n" ++ toString i ++ ") {"] ++ viewGuards.map ("  " ++ ·) ++ ["  }"]
+  return guards ++ viewGuards
 
-private def exportWrapper (layout : Layout) (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
+private def exportWrapper (layout : Layout) (proc : CheckedProc) (symbol target : String) (mayFault fixedReads : Bool) : Result String := do
+  let entry := proc.decl
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
   let outputs ← entry.hostEntryResults
   let single := outputs.length == 1
@@ -496,9 +506,23 @@ private def exportWrapper (layout : Layout) (entry : Proc) (symbol target : Stri
   let locals := outputs.map fun (_,i) => "  uint64_t x" ++ toString i ++ ";"
   let stores := (outputs.zip results).map fun ((_,i), n) => "  *" ++ n ++ " = x" ++ toString i ++ ";"
   return "bool " ++ symbol ++ "(" ++ String.intercalate ", " (inputs ++ results.map ("uint64_t *" ++ ·)) ++ ") {\n" ++
-    String.intercalate "\n" (guardHostRanges views results ++ descriptors ++ locals) ++ "\n" ++
+    String.intercalate "\n" (guardHostRanges views results fixedReads (if fixedReads then LoadRuns.entryMinimum? proc else none) ++ descriptors ++ locals) ++ "\n" ++
     "  if (" ++ failed ++ ") return false;\n" ++
     String.intercalate "\n" stores ++ "\n  return true;\n}"
+
+/-- Collect the symbol widths and fixed-read policy in the same pass over the
+    specialized procedures. Dynamic-only span searches retain their usual ABI code. -/
+private def exportUses (p : Checked) : List WordWidth × Bool := Id.run do
+  let mut widths := #[]
+  let mut fixedReads := false
+  for proc in p.procs do
+    for ins in proc.code do
+      match ins with
+      | .step (.bin (.ashr width) ..) .. =>
+        unless widths.contains width do widths := widths.push width
+      | .step (.load _ _ (.lit _)) .. => fixedReads := true
+      | _ => pure ()
+  return (widths.toList, fixedReads)
 
 end Native
 
@@ -509,13 +533,12 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   checkForeignOrigins p trustedModules
   let decl ← Native.lookupProc p proc
   let names := p.procs.map (·.decl.name)
-  let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
-    | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
+  let (widths, fixedReads) := Native.exportUses p
   let workers := CallBounds.plan p
   Native.checkForeignSymbols p names widths symbol workers
   let faulty ← p.faultingProcs
   let layout ← Native.Layout.make p (p.procs.flatMap (·.decl.slots.map (·.ty)))
-  let wrapper ← Native.exportWrapper layout decl.decl symbol "vv_p_0" (faulty.contains proc)
+  let wrapper ← Native.exportWrapper layout decl symbol "vv_p_0" (faulty.contains proc) fixedReads
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,

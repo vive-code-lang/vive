@@ -1,0 +1,54 @@
+import storage
+
+proc frame in mode:word dst:mutbytes words:span sum?:word echo?:word ok = sum echo err =
+  locals a:word b:word c:word
+  span.load a words 4 ?
+  span.load b words 2 ?
+  span.load c words 1 ?
+  bytes.store dst 0 a ?
+  eq mode 1 -> refused next
+next:
+  eq mode 2 -> aborted done
+done:
+  add sum b c
+  set echo a
+  return ok
+refused:
+  return err
+aborted:
+  fault
+end
+
+proc written_first in dst:mutbytes words:span out?:word ok = out err =
+  locals a:word b:word c:word
+  bytes.store dst 0 19 ?
+  span.load a words 4 ?
+  span.load b words 2 ?
+  span.load c words 1 ?
+  add out a b
+  add out out c
+  return ok
+end
+
+proc huge in words:span out?:word ok = out err =
+  locals a:word b:word c:word
+  span.load a words 1 ?
+  span.load b words 18446744073709551615 ?
+  span.load c words 0 ?
+  add out a b
+  add out out c
+  return ok
+end
+
+proc recover in words:span out?:word ok = out err =
+  locals a:word b:word c:word
+  set a 37
+  span.load a words 0 else short
+  span.load b words 2 else short
+  span.load c words 1 else short
+  add a a b
+  add a a c
+short:
+  set out a
+  return ok
+end
