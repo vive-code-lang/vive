@@ -93,4 +93,51 @@ theorem no_conflict (ok : compatible a b = true) (left : a.loan.covers e)
     (right : b.loan.covers f) : ¬e.races f :=
   compatible_noRace ((compatible_iff a b).mp ok) left right
 
+/-- Each formal gets one row. Its partners are the later formals that need
+    an overlap check with it. The emitter checks the result word in every row. -/
+def guardRows (writes : α → Bool) : List α → List (α × List α)
+  | [] => []
+  | a :: rest =>
+    (a, rest.filter fun b => writes a || writes b) :: guardRows writes rest
+
+/-- All per-view checks occur, and every pair containing a writer is checked. -/
+theorem guardRows_iff (writes : α → Bool) (single : α → Prop) (pair : α → α → Prop)
+    (args : List α) :
+    (∀ row ∈ guardRows writes args, single row.1 ∧ ∀ b ∈ row.2, pair row.1 b) ↔
+      (∀ a ∈ args, single a) ∧ args.Pairwise (fun a b => (writes a || writes b) → pair a b) := by
+  induction args with
+  | nil => simp [guardRows]
+  | cons a rest ih =>
+    simp only [guardRows, List.forall_mem_cons, List.mem_filter, List.pairwise_cons, ih]
+    constructor
+    · rintro ⟨⟨ha, checks⟩, singles, pairs⟩
+      exact ⟨⟨ha, singles⟩, (fun b hb w => checks b ⟨hb,w⟩), pairs⟩
+    · rintro ⟨⟨ha, singles⟩, checks, pairs⟩
+      exact ⟨⟨ha, (fun b hb => checks b hb.1 hb.2)⟩, singles, pairs⟩
+
+private theorem writerPair (a b : View) :
+    ((a.mode == .write || b.mode == .write) → overlap a b = false) ↔
+      a.loan.compatible b.loan := by
+  cases ha : a.mode <;> cases hb : b.mode <;>
+    simp [ha, hb, no_overlap_iff, Loan.compatible, View.loan]
+
+private theorem withResult (v : View) (out : UInt64) :
+    overlap v (resultAt out) = false ↔ (resultAt out).loan.compatible v.loan := by
+  rw [no_overlap_iff]
+  simp [Loan.compatible, resultAt, View.loan, Span.disjoint, or_assoc, or_left_comm, or_comm]
+
+/-- The conditions rendered for a byte-view export accept exactly the calls
+    admitted by the memory model, for any number and ordering of arguments. -/
+theorem export_guards_iff (view : α → View) (args : List α) (out : UInt64) :
+    (valid (resultAt out) = true ∧
+      ∀ row ∈ guardRows (fun a => (view a).mode == .write) args,
+        (valid (view row.1) = true ∧ overlap (view row.1) (resultAt out) = false) ∧
+        ∀ b ∈ row.2, overlap (view row.1) (view b) = false) ↔
+      admit (resultAt out :: args.map view) = true := by
+  rw [guardRows_iff (fun a => (view a).mode == .write)
+       (fun a => valid (view a) = true ∧ overlap (view a) (resultAt out) = false)
+       (fun a b => overlap (view a) (view b) = false) args, admit_iff]
+  simp only [valid_iff, withResult, writerPair, List.forall_mem_cons, List.forall_mem_map,
+             List.pairwise_cons, List.pairwise_map, forall_and, and_assoc]
+
 end Vive.Values.ByteRanges

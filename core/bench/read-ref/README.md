@@ -1,0 +1,9 @@
+# Scoped references to typed elements
+
+`ref<T>` grants read access to one live value. `ref.local out item` borrows a local slot. `buffer.borrow out buf i else missing` and `slots.borrow out cells i else missing` borrow an initialized element. A missing index leaves `out` vacant. Multiple local references can observe the same owner or element.
+
+`ref.field out record field` projects a field with its declared type and visibility. `ref.word` reads a scalar. `ref.len`, `ref.load`, and `span.open` read an owned word sequence through a reference. `ref.cmp` compares structural keys as unsigned words, lexicographic word sequences and records in declaration order. The compiler derives and checks read-only comparison procedures. Their expansion must be non-faulting, including when the caller holds an unrelated unsettled resource.
+
+Each local loan retains its immediate parent. The checker rejects moving, dropping, overwriting, passing for mutation, or reallocating that parent while any read loan is live. It also checks writes to scalar slots. A borrowed input must remain live on both exits. References cannot become record fields, container elements or new return values. Dropping a local reference releases its loan without destroying the referent. The model proves that any path of live projections protects the root from the checker's mutation test. Native C uses typed const pointers. The proof covers the loan test within a frame. [Loan model](../../Vive/Values/Loans.lean)
+
+Run `CC=clang python3 bench/read-ref/check.py` from `core/`. The suite compares sparse and dense residents, nested owner fields, empty and common-prefix sequences, and unsigned extremes to an independent tuple oracle. It also exercises rejected programs at the source boundary. [Reference and native probe](probe.vive) · [Conformance runner](check.py)

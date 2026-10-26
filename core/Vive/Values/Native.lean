@@ -1,5 +1,6 @@
 import Vive.Values.CLayout
 import Vive.Values.CByteMap
+import Vive.Values.ByteRanges
 import Vive.Values.Run
 
 /-! Emit a reachable specialization of checked Core values. There is no
@@ -30,6 +31,10 @@ private def Emitter.place (e : Emitter) (i : Nat) : String :=
 private def Emitter.arg (e : Emitter) : Arg → String
   | .lit w => "UINT64_C(" ++ toString w ++ ")"
   | .reg i => e.place i
+
+private def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
+  if let .ref _ ← e.typeAt i then return "(*" ++ e.place i ++ ")"
+  return e.place i
 
 private def label (pc : Nat) := "L" ++ toString pc
 private def go (pc : Nat) := "goto " ++ label pc ++ ";"
@@ -114,18 +119,30 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     return guarded (a idx ++ " < " ++ r i ++ ".len")
       (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
   | .load dst i idx | .byteLoad dst i idx =>
-    return guarded (a idx ++ " < " ++ r i ++ ".len")
-      (r dst ++ " = " ++ r i ++ ".data[" ++ a idx ++ "];")
+    let src ← e.contents i
+    return guarded (a idx ++ " < " ++ src ++ ".len")
+      (r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];")
   | .byteStore i idx val =>
     return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
-  | .openSpan dst src start count =>
-    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ r src ++ ".data, " ++ r src ++ ".len, " ++
+  | .openSpan dst i start count =>
+    let src ← e.contents i
+    return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
       a start ++ ", " ++ a count ++ ")") yes no
+  | .borrowLocal dst src => return success (r dst ++ " = &" ++ r src ++ ";")
+  | .borrowField dst src f => return success (r dst ++ " = &" ++ r src ++ "->f" ++ toString f ++ ";")
+  | .readRef dst src => return success (r dst ++ " = *" ++ r src ++ ";")
+  | .borrowCell dst i idx =>
+    let test ← match ← e.typeAt i with
+      | .buf _ => pure (a idx ++ " < " ++ r i ++ ".len")
+      | .slots _ => pure ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")")
+      | _ => throw "expected element storage"
+    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
+    return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .init i n | .reserve i n =>
     let f := match op with | .init .. => "vv_buffer_init" | _ => "vv_buffer_reserve"
     return cond (f ++ "(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
-  | .len dst i | .slen dst i => return success (r dst ++ " = " ++ r i ++ ".len;")
+  | .len dst i | .slen dst i => return success (r dst ++ " = " ++ (← e.contents i) ++ ".len;")
   | .capacity dst i | .scap dst i => return success (r dst ++ " = " ++ r i ++ ".cap;")
   | .put i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) (r i ++ ".len++")
@@ -168,7 +185,7 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
     return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
-  | .hash .. | .equal .. | .compareKeys .. => throw "native: key derivation was not lowered"
+  | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args =>
     let target := procName e.names name
     let invocation := target ++ "(" ++ String.intercalate ", " (args.map (fun i => "&" ++ r i)) ++ ")"
@@ -224,16 +241,15 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
     are rejected; the scalar result is itself a writable range. -/
 private def guardViews (views : List (Slot × Nat)) : List String := Id.run do
   if views.isEmpty then return []
-  let mut guards := ["  if (!vv_byte_range_valid(result, sizeof *result)) return false;"]
-  for (s,i) in views do
-    let range := "p" ++ toString i ++ ", n" ++ toString i
-    guards := guards ++ ["  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
-      range ++ ", result, sizeof *result)) return false;"]
-    for (t,j) in views do
-      if i < j && (s.ty == .mutbytes || t.ty == .mutbytes) then
-        guards := guards ++ ["  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
-          ", n" ++ toString j ++ ")) return false;"]
-  return guards
+  let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
+  return "  if (!vv_byte_range_valid(result, sizeof *result)) return false;" ::
+    rows.flatMap fun ((_, i), partners) =>
+      let range := "p" ++ toString i ++ ", n" ++ toString i
+      let check := "  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
+        range ++ ", result, sizeof *result)) return false;"
+      check :: partners.map fun (_, j) =>
+        "  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
+        ", n" ++ toString j ++ ")) return false;"
 
 private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"

@@ -10,11 +10,13 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 [Deque<T>, HashMap<K,V>, and HashSet<K>](owned-collections.md) use checked moves for owned elements, keys, and values. Deques support both ends and indexed edits; maps and sets compare keys by content. Failed growth preserves the inputs, and removal transfers the original resident value. [Example](../examples/owned-collections.vive) · [C++ and Rust comparison](../bench/owned-collections/README.md).
 
-[BinaryHeap<T>](binary_heap.vive) uses a contiguous array of indexed slots. `heap_push` moves in a structural key and preserves it on allocation refusal. `heap_pop` returns the largest original item and fails on an empty heap. Push and pop take O(log n) comparisons. Growing the backing array moves its initialized entries.
+[BinaryHeap<T>](binary_heap.vive) stores its elements in a dense vector. It borrows residents for each comparison and swaps complete values to restore heap order. `heap_push` preserves the incoming item on allocation refusal. `heap_pop` returns the largest original item and fails on an empty heap. Push and pop take O(log n) comparisons.
 
 [Sorted word search](search.vive) supplies `lower_bound`, `upper_bound` and `binary_search` on a read-only span. Indices are relative to the span, including a nonzero-offset subspan. Binary search returns the first equal index on success and the insertion index on a miss. All three use O(log n) comparisons.
 
 [Vector range algorithms](rearrange.vive) reverse `[first,end)` or rotate it around `middle` without allocation. They accept move-only elements, including resources that require explicit settlement. Invalid bounds leave the original order intact. Both operations take O(n) time and constant auxiliary space.
+
+[Stable sorting by key](stable_sort.vive) sorts a `Vector<KeyValue<K,V>>` using only `K:key`. Equal keys retain their original payload order. Payloads can own data or carry unsettled resources. An already sorted vector takes one scan and no scratch allocation. Other inputs use O(n log n) comparisons and two O(n) index arrays. If either allocation fails, the original vector and its order remain intact. [Resource and refusal checks](../bench/algorithms/check_stable.py)
 
 ## Word collections
 

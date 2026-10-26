@@ -1,0 +1,5 @@
+# Rejected: ordinary word literals must be below 2^64.
+proc main in result ok result:word err -
+  set result 18446744073709551616
+  return ok
+end

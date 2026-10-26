@@ -33,7 +33,7 @@ private structure Edge where
 private partial def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
   match t with
   | .var n => [(n, wrapped)]
-  | .buf e | .slots e => variables e true
+  | .buf e | .slots e | .ref e => variables e true
   | .named _ args => args.flatMap (fun a => variables a true)
   | _ => []
 

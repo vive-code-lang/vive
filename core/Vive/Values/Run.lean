@@ -38,6 +38,7 @@ private inductive Value where
   | owner (id : Nat) (cells : Array UInt64)
   | span (cells : Subarray UInt64)
   | byteView (region : Nat)
+  | reference (target : Value)
   | record (fields : List Value)
   | buffer (capacity : Nat) (live : Array Value)
   | indexed (count : Nat) (cells : Array (Option Value))
@@ -62,6 +63,7 @@ private def readWords (slots : Slots) (i : Nat) : Result (Subarray UInt64) := do
   match ← liveAt slots i with
   | .owner _ cells => return cells.toSubarray
   | .span cells => return cells
+  | .reference (.owner _ cells) => return cells.toSubarray
   | _ => throw "reference: expected an owner or span"
 
 private def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value)) := do
@@ -89,7 +91,7 @@ private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memo
     without relying on the C layout or on raw bits left after a move. -/
 private partial def release (v : Value) (mem : Memory) : Memory :=
   match v with
-  | .word _ | .span _ | .byteView _ => mem
+  | .word _ | .span _ | .byteView _ | .reference _ => mem
   | .owner id cells => { mem with held := mem.held - cells.size, released := mem.released.push id }
   | .record fields => fields.foldr release mem
   | .buffer cap elems => elems.foldr release { mem with held := mem.held - cap }
@@ -177,6 +179,23 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let count := (← readArg slots count).toNat
     let some view := Span.project cells start count | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.span view)), mem⟩
+  | .borrowLocal dst source => do
+    return ⟨true, slots.set! dst (.some (.reference (← liveAt slots source))), mem⟩
+  | .borrowCell dst store index => do
+    let i := (← readArg slots index).toNat
+    let value ← match ← liveAt slots store with
+      | .buffer _ cells => pure cells[i]?
+      | .indexed _ cells => pure (cells[i]?.join)
+      | _ => throw "reference: expected element storage"
+    let some v := value | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+  | .borrowField dst source field => do
+    let .reference (.record fields) ← liveAt slots source | throw "reference: expected a borrowed record"
+    let some v := fields[field]? | throw "reference: invalid field"
+    return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
+  | .readRef dst source => do
+    let .reference (.word v) ← liveAt slots source | throw "reference: expected a borrowed word"
+    return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .init dst capacity => do
     let n := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem n
@@ -192,6 +211,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
   | .len dst buf => do
     let size ← match ← liveAt slots buf with
       | .owner _ cells => pure cells.size
+      | .reference (.owner _ cells) => pure cells.size
       | .span cells => pure cells.size
       | .byteView region => pure mem.regions[region]!.size
       | .buffer _ cells => pure cells.size
@@ -267,7 +287,7 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let oldTable := Value.indexed (srcCount-1) (src.set! i none)
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
-  | .hash .. | .equal .. | .compareKeys .. => throw "reference: key derivation was not lowered"
+  | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
 private structure Frame where

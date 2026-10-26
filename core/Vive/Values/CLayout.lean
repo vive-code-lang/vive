@@ -14,7 +14,7 @@ private partial def visitType (p : Checked) (seen : List Ty) (t : Ty) : Result (
   match t with
   | .word | .owner | .span | .bytes | .mutbytes => return seen ++ [t]
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .buf e | .slots e => return (← visitType p seen e) ++ [t]
+  | .buf e | .slots e | .ref e => return (← visitType p seen e) ++ [t]
   | .named .. =>
     return (← (← concreteFields p t).foldlM (fun s f => visitType p s f.ty) seen) ++ [t]
 
@@ -32,6 +32,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .mutbytes => "vv_mutbytes"
   | .buf _ => "vv_buffer"
   | .slots _ => "vv_slots"
+  | t@(.ref _) => "vv_ref_" ++ toString (l.types.idxOf t)
   | t => "vv_type_" ++ toString (l.types.idxOf t)
 
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) : String :=
@@ -43,7 +44,7 @@ private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.id
     descriptor. Only a checked explicit drop calls one of these functions. -/
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   match t with
-  | .word | .span | .bytes | .mutbytes => ""
+  | .word | .span | .bytes | .mutbytes | .ref _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => dropName l t ++ "(&(" ++ place ++ "));"
 
@@ -72,11 +73,14 @@ private def emitDrop (p : Checked) (l : Layout) (t : Ty) : Result String := do
   return head ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
 
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
-  let records ← (l.types.filter (fun | .named .. => true | _ => false)).mapM (emitRecord p l)
+  let declarations ← l.types.filterMapM fun t => match t with
+    | .named .. => return some (← emitRecord p l t)
+    | .ref e => return some ("typedef const " ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
+    | _ => return none
   -- All field and element dependencies precede their referring concrete type.
   let drops ← (l.types.filter fun t => match t with
     | .named .. | .buf _ | .slots _ => (t.dropParams p.records).isSome
     | _ => false).mapM (emitDrop p l)
-  return String.intercalate "\n" (records ++ drops)
+  return String.intercalate "\n" (declarations ++ drops)
 
 end Vive.Values.Native

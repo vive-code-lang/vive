@@ -17,6 +17,7 @@ from package_downloads import package_downloads
 from build_mascot_motion import build_motion
 from build_yuzu_studio import render_yuzu_studio
 from build_readme_preview import render_readme
+from specs import check as check_specs, render as render_spec
 try:
     import markdown
 except ImportError:
@@ -25,15 +26,18 @@ except ImportError:
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs/vive'
 SURFACE = ROOT / 'surface'
+SPEC_DOCS = ROOT / 'docs/spec'
 SITE = ROOT / 'site'
 PAGES = [
  ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
+ ('../surface/spec/SPEC','Surface language specification'), ('../core/spec/SPEC','Core language specification'),
+ ('spec/README','Keeping the specifications aligned'),
  ('surface/README','Surface overview'), ('surface/PLAN','Surface development plan'),
  ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
  ('surface/RESEARCH','Surface evidence map'),
  ('surface/TOKENS','Surface token target'), ('surface/SYNTAX','Surface source experiments'),
  ('surface/FEATURES','Recovered features & guarantees'), ('surface/RESOURCES','Resource protocol coverage'),
- ('06-language-specification','Language specification'), ('07-resources-and-ssh','Resource protocols & examples'),
+ ('06-language-specification','Historical 0.1 grammar'), ('07-resources-and-ssh','Resource protocols & examples'),
  ('17-first-principles','First principles: agent-first design'),
  ('18-domain-frontend','Development: numeric-domain frontend'),
  ('19-lean-core','Lean proofs & merge handoff'),
@@ -55,7 +59,8 @@ def sidebar(prefix, active):
     links = []
     for filename, label in PAGES:
         current = ' aria-current="page"' if active == filename else ''
-        links.append(f'<a href="{prefix}docs/{filename}.html"{current}>{html.escape(label)}</a>')
+        target = posixpath.normpath('docs/' + filename + '.html')
+        links.append(f'<a href="{prefix}{target}"{current}>{html.escape(label)}</a>')
     inventory = json.loads((DOCS / 'data/coverage.json').read_text())
     languages = ''.join(f'<a href="{prefix}docs/{row["dossier"].replace(".md", ".html")}"><span>{row["number"]:02}</span> {html.escape(row["name"])}</a>' for row in inventory)
     return '<nav aria-label="Research documentation" class="side-links">' + ''.join(links) + '<details><summary>Language dossiers <span>100</span></summary>' + languages + '</details></nav>'
@@ -63,7 +68,7 @@ def sidebar(prefix, active):
 
 def shell(title, content, prefix='', active='', article=False, toc=''):
     side = f'<aside class="sidebar" id="navigation">{sidebar(prefix, active)}</aside>' if article else ''
-    primary = (f'<a href="{prefix}docs/06-language-specification.html">Specification</a><a href="{prefix}docs/02-language-audit.html">The audit</a><a href="{prefix}docs/13-roadmap.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}docs/06-language-specification.html">Specification</a>')
+    primary = (f'<a href="{prefix}surface/spec/SPEC.html">Specification</a><a href="{prefix}docs/02-language-audit.html">The audit</a><a href="{prefix}docs/13-roadmap.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}surface/spec/SPEC.html">Specification</a>')
     overview_assets=f'<link rel="stylesheet" href="{prefix}assets/overview.css"><script src="{prefix}assets/overview.js" defer></script>' if not article else ''
     article_label = 'Surface / development context' if active.startswith('surface/') else 'Research specification / revision 0.1'
     return f'''<!doctype html>
@@ -95,6 +100,7 @@ def homepage():
 
 
 def build():
+    check_specs()
     build_motion()
     package_downloads()
     if SITE.exists(): shutil.rmtree(SITE)
@@ -108,6 +114,7 @@ def build():
     shutil.copytree(DOCS / 'research', SITE / 'docs/research',
                     ignore=shutil.ignore_patterns('*.md', '__pycache__', '*.pyc'))
     shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
+    shutil.copytree(SPEC_DOCS, SITE / 'docs/spec', ignore=shutil.ignore_patterns('*.md'))
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
     (SITE / 'docs/surface').mkdir(parents=True, exist_ok=True)
@@ -123,10 +130,12 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md'))
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md')) + sorted(SPEC_DOCS.glob('*.md'))
     for source in sources:
         if source.is_relative_to(SURFACE):
             relative = Path('surface') / source.relative_to(SURFACE)
+        elif source.is_relative_to(SPEC_DOCS):
+            relative = Path('spec') / source.relative_to(SPEC_DOCS)
         else:
             relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
         text = source.read_text()
@@ -150,7 +159,20 @@ def build():
                     link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                 else:
                     target = (source.parent / source_path).resolve()
-                    if target.is_relative_to(SURFACE) and target.suffix in ('.md', '.json'):
+                    if target in [ROOT / layer / ('spec/SPEC' + extension) for layer in ('surface', 'core') for extension in ('.md', '.html')]:
+                        destination = target.relative_to(ROOT).with_suffix('.html')
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(SPEC_DOCS) and target.suffix in ('.md', '.json'):
+                        destination = Path('docs/spec') / target.relative_to(SPEC_DOCS)
+                        if destination.suffix == '.md': destination = destination.with_suffix('.html')
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif source.is_relative_to(SPEC_DOCS) and target.suffix == '.ebnf':
+                        destination = target.relative_to(ROOT)
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(SURFACE) and target.suffix in ('.md', '.json'):
                         destination = Path('docs/surface') / target.relative_to(SURFACE)
                         if destination.suffix == '.md': destination = destination.with_suffix('.html')
                         web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
@@ -181,6 +203,14 @@ def build():
         src_output = SITE / 'source' / relative; src_output.parent.mkdir(parents=True, exist_ok=True); shutil.copy(source, src_output)
         plain = html.unescape(re.sub('<[^>]+>', ' ', content))
         index.append(dict(title=title, url='docs/' + str(relative.with_suffix('.html')), text=re.sub(r'\s+', ' ', plain)))
+    for layer in ('surface', 'core'):
+        destination = SITE / layer / 'spec'
+        shutil.copytree(ROOT / layer / 'spec', destination)
+        content = render_spec(layer, atlas=True)
+        (destination / 'SPEC.html').write_text(content)
+        plain = re.sub(r'<(script|style)\b[^>]*>[\s\S]*?</\1>', '', content)
+        plain = html.unescape(re.sub('<[^>]+>', ' ', plain))
+        index.append(dict(title=f'Vive {layer.title()} specification', url=f'{layer}/spec/SPEC.html', text=re.sub(r'\s+', ' ', plain)))
     (SITE / 'index.html').write_text(shell('Language design, with evidence', homepage()))
     (SITE / 'readme.html').write_text(render_readme())
     (SITE/'brand').mkdir()

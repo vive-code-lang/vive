@@ -7,9 +7,8 @@ static unsigned int backings, denied, payloads, released;
 static void *owned[2];
 
 static void *backing(void *old, size_t size) {
-    assert(!old);
     if (++backings == denied) return NULL;
-    return realloc(NULL, size);
+    return realloc(old, size);
 }
 static void *payload(size_t size) {
     assert(size == sizeof(uint64_t) && payloads < 2);

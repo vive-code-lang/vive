@@ -889,7 +889,7 @@
     },
     {
       "id": "SF-039",
-      "feature": "Generic vector of records with owned fields",
+      "feature": "Generic owned records, vectors and indexed/keyed collections",
       "source_kind": "current-core-follow-up",
       "source_section": null,
       "evidence_status": "separate-model-and-source-native-tests",
@@ -904,11 +904,13 @@
       ],
       "evidence": [
         "core/std/owned-vector.md",
+        "core/std/owned-collections.md",
         "core/Vive/OwnedStorage.lean",
+        "core/Vive/OwnedSlots.lean",
         "core/bench/owned-vector/check.py"
       ],
-      "acceptance": "Preserve failed-push custody, inline payload moves, initialized-prefix disposal and exactly-once destruction in the supported slice.",
-      "limits": "One type parameter; no borrowed element views/custom destructors/concurrent-resource mixing; model does not prove checker/C refinement."
+      "acceptance": "Preserve failed-insertion custody, inline payload moves, initialized/sparse storage disposal, ticket-owned access and original stored-key/value transfer.",
+      "limits": "Multiple parameters and finite specialization are supported; raw borrowed element views, custom destructors and concurrent-resource mixing are not. Models do not prove checker/C refinement."
     },
     {
       "id": "SF-040",
@@ -952,10 +954,11 @@
       ],
       "evidence": [
         "surface/RESOURCES.md",
-        "docs/vive/07-resources-and-ssh.md"
+        "docs/vive/07-resources-and-ssh.md",
+        "core/design/protocol-obligations/README.md"
       ],
       "acceptance": "Use one protocol contract across resource profiles; preserve SSH examples and all supported outcome duties.",
-      "limits": "Complete Surface declarations and real adapters are not implemented."
+      "limits": "Complete Surface declarations/adapters are not implemented; ordinary Core same-shape frame states do not yet enforce general phase/instance duties."
     },
     {
       "id": "SF-042",

@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets proof
+.PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets proof specs spec-check spec-conformance spec-assets
 
 setup:
 	python3 -m venv .venv
@@ -11,6 +11,18 @@ docs:
 
 site:
 	./vive docs --build-only
+
+specs:
+	$(PYTHON) scripts/specs.py --write
+
+spec-check:
+	$(PYTHON) scripts/specs.py --check
+
+spec-conformance:
+	$(PYTHON) scripts/specs.py --check --conformance
+
+spec-assets:
+	$(PYTHON) scripts/build_spec_assets.py
 
 research:
 	$(PYTHON) scripts/build_research.py

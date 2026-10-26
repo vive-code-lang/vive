@@ -1,0 +1,151 @@
+import owned_vector.vive
+
+# The key may own storage. Payloads need no ordering and may require explicit
+# settlement. Only keys are borrowed while the permutation is computed.
+record KeyValue<K,V> key:K value:V
+
+private proc sort_compare<K:key,V> in vec:Vector<KeyValue<K,V>> i:word j:word order:word ok = err =
+  locals left:ref<KeyValue<K,V>> right:ref<KeyValue<K,V>> a:ref<K> b:ref<K>
+  buffer.borrow left vec i else invalid
+  buffer.borrow right vec j else close
+  ref.field a left key
+  ref.field b right key
+  ref.cmp order a b
+  drop b
+  drop a
+  drop right
+  drop left
+  return ok
+close:
+  drop left
+invalid:
+  return err
+end
+
+# Merge two neighboring sorted runs of original indices. Equal keys advance
+# the left run first, retaining the input order at every merge level.
+private proc sort_merge<K:key,V> in vec:Vector<KeyValue<K,V>> src:owner dst:owner first:word middle:word end:word ok = err =
+  locals i:word j:word out:word left:word right:word order:word
+  set i first
+  set j middle
+  set out first
+  set order 1
+next:
+  lt i middle -> has_left right_tail
+has_left:
+  lt j end -> compare left_tail
+compare:
+  owner.load left src i else invalid
+  owner.load right src j else invalid
+  call sort_compare<K,V> vec left right order else invalid
+  le order 1 -> write_left write_right
+left_tail:
+  owner.load left src i else invalid
+write_left:
+  owner.store dst out left else invalid
+  add out out 1
+  add i i 1
+  jump next
+right_tail:
+  lt j end else done
+  owner.load right src j else invalid
+write_right:
+  owner.store dst out right else invalid
+  add out out 1
+  add j j 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Given p[dest] = source, swap along each cycle and mark visited edges as
+# fixed points. A cycle of k elements takes k-1 swaps.
+private proc sort_permute<K,V> in vec:Vector<KeyValue<K,V>> p:owner n:word ok = err =
+  locals first:word at:word source:word
+  set first 0
+next:
+  lt first n else done
+  set at first
+cycle:
+  owner.load source p at else invalid
+  eq source first -> closed swap
+swap:
+  buffer.swap vec at source else invalid
+  owner.store p at at else invalid
+  set at source
+  jump cycle
+closed:
+  owner.store p at at else invalid
+  add first first 1
+  jump next
+done:
+  return ok
+invalid:
+  return err
+end
+
+# Stably sort by key using O(n log n) comparisons and O(n) index storage.
+# Already sorted inputs allocate nothing. Both scratch allocations precede
+# all payload moves, so refusal preserves the original vector and its order.
+proc vector_stable_sort_by_key<K:key,V> in vec:Vector<KeyValue<K,V>> ok vec err vec
+  locals n:word i:word prev:word order:word width:word first:word middle:word end:word room:word p:owner q:owner tmp:owner
+  buffer.len n vec
+  set i 1
+  set order 1
+ordered:
+  lt i n else done
+  sub prev i 1
+  call sort_compare<K,V> vec prev i order else refused
+  eq order 2 -> allocate advance
+advance:
+  add i i 1
+  jump ordered
+allocate:
+  owner.new p n else refused
+  owner.new q n else release_p
+  set i 0
+indices:
+  lt i n else passes
+  owner.store p i i else release_both
+  add i i 1
+  jump indices
+passes:
+  set width 1
+pass:
+  set first 0
+pair:
+  lt first n else rotate
+  sub room n first
+  select.lt middle width room width room
+  add middle first middle
+  sub room n middle
+  select.lt end width room width room
+  add end middle end
+  call sort_merge<K,V> vec p q first middle end else release_both
+  set first end
+  jump pair
+rotate:
+  move p tmp
+  move q p
+  move tmp q
+  # This pass is final when two runs of this width cover the array.
+  sub room n width
+  le room width -> apply double
+double:
+  add width width width
+  jump pass
+apply:
+  call sort_permute<K,V> vec p n else release_both
+  drop q
+  drop p
+done:
+  return ok
+release_both:
+  drop q
+release_p:
+  drop p
+refused:
+  return err
+end

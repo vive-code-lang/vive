@@ -85,6 +85,36 @@ proc compare_word in left:word right:word order:word ok = err =
   return ok
 end
 
+proc compare_ref_word in left:ref<word> right:ref<word> order:word ok = err =
+  locals a:word b:word
+  ref.word a left
+  ref.word b right
+  value.cmp order a b
+  return ok
+end
+
+# The first unequal pair decides. Once either end is reached the common
+# prefix is equal, so comparing lengths also handles empty and equal keys.
+proc compare_ref_owner in left:ref<owner> right:ref<owner> order:word ok = err =
+  locals i:word a:word b:word n:word m:word
+  set i 0
+next:
+  ref.load a left i else lengths
+  ref.load b right i else lengths
+  eq a b -> advance different
+advance:
+  add i i 1
+  jump next
+different:
+  value.cmp order a b
+  return ok
+lengths:
+  ref.len n left
+  ref.len m right
+  value.cmp order n m
+  return ok
+end
+
 proc compare_owner in left:owner right:owner order:word ok = err =
   locals n:word m:word i:word a:word b:word end:word
   owner.len n left

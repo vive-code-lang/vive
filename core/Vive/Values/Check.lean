@@ -1,6 +1,7 @@
 import Vive.Values.Syntax
 import Vive.Values.Disposal
 import Vive.Values.TableCheck
+import Vive.Values.Loans
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
     fallible move carries its own ownership state; a caller applies exactly the
@@ -28,6 +29,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
   | .word | .owner => pure ()
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
+  | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← findRecord p n
@@ -38,7 +40,7 @@ private partial def validTy (p : Program) (params : List String) : Ty → Result
 private partial def recordDeps : Ty → List String
   | .word | .owner | .span | .bytes | .mutbytes | .var _ => []
   | .named n args => n :: args.flatMap recordDeps
-  | .buf e | .slots e => recordDeps e
+  | .buf e | .slots e | .ref e => recordDeps e
 
 /-- Reject cycles even through storage: a dynamically sized field has a fixed
     descriptor, but its element specialization and destructor must also be finite.
@@ -67,7 +69,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
     Definitions have already been checked for cycles and applications for arity. -/
 private partial def keyEligible (p : Program) (bounded : List String) : Ty → Bool
   | .word | .owner => true
-  | .span | .bytes | .mutbytes | .buf _ | .slots _ => false
+  | .span | .bytes | .mutbytes | .buf _ | .slots _ | .ref _ => false
   | .var n => bounded.contains n
   | .named n args =>
     match p.records.find? (·.name == n) with
@@ -109,6 +111,7 @@ private partial def scopedTy : Ty → String
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map scopedTy) ++ ">"
   | .buf t => "buffer<" ++ scopedTy t ++ ">"
   | .slots t => "slots<" ++ scopedTy t ++ ">"
+  | .ref t => "ref<" ++ scopedTy t ++ ">"
   | t => t.spelling
 
 private def expectTy (d : Proc) (i : Nat) (ty : Ty) : Result Unit := do
@@ -135,6 +138,16 @@ private def slotsElem (d : Proc) (i : Nat) : Result Ty := do
   let slot := slotAt d i
   let .slots elem := slot.ty | throw s!"'{slot.name}' is not indexed storage"
   return elem
+
+private def refElem (d : Proc) (i : Nat) : Result Ty := do
+  let slot := slotAt d i
+  let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
+  return elem
+
+private def localRef (d : Proc) (n : String) (elem : Ty) : Result Nat := do
+  let dst ← typedSlot d n (.ref elem)
+  if dst < d.args.length then throw "a borrowed parameter cannot be rebound"
+  return dst
 
 private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := slotAt d record
@@ -193,8 +206,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
-    if (slotAt d src).ty == .span then throw "borrowed spans cannot be moved"
-    if (slotAt d src).ty.isByteView then throw "borrowed byte views cannot be moved"
+    if (slotAt d src).ty.isBorrowed then throw "borrowed values cannot be moved"
     expectTy d target (slotAt d src).ty
     return .move src target
   | ["drop", name] =>
@@ -209,11 +221,29 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["owner.store", a, b, c] => return .store (← typedSlot d a .owner) (← w b) (← w c)
   | ["owner.load", a, b, c] => return .load (← dst a) (← typedSlot d b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← typedSlot d b .owner)
+  | ["ref.local", a, b] =>
+    let src ← i b
+    return .borrowLocal (← localRef d a (slotAt d src).ty) src
+  | ["ref.field", a, b, field] =>
+    let src ← i b
+    let .named name args ← refElem d src | throw "ref.field requires a reference to a record"
+    let record ← findRecord p name
+    if (record.isPrivate || record.isResource) && record.origin != d.origin then
+      throw s!"record '{name}' is private to its module"
+    let fields := record.fieldsAt args
+    let some index := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
+    return .borrowField (← localRef d a fields[index]!.ty) src index
+  | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
+  | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
+  | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
+  | ["ref.cmp", out, left, right] =>
+    let l ← i left; let t ← refElem d l; requireKey p d t
+    return .compareRefs (← dst out) l (← typedSlot d right (.ref t))
   | ["span.open", a, b, start, count] =>
     let view ← typedSlot d a .span
     let src ← i b
     if view < d.args.length then throw "a borrowed parameter cannot be rebound"
-    unless [.owner, .span].contains (slotAt d src).ty do throw "span.open requires an owner or span"
+    unless [.owner, .span, .ref .owner].contains (slotAt d src).ty do throw "span.open requires an owner or span"
     return .openSpan view src (← w start) (← w count)
   | ["span.len", a, b] => return .len (← dst a) (← typedSlot d b .span)
   | ["span.load", a, b, c] => return .load (← dst a) (← typedSlot d b .span) (← w c)
@@ -224,6 +254,8 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
+  | ["buffer.borrow", a, b, index] =>
+    let src ← buffer b; return .borrowCell (← localRef d a (← bufferElem d src)) src (← w index)
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
   | ["buffer.exchange", a, index, value] =>
@@ -235,6 +267,8 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
   | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
   | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
+  | ["slots.borrow", a, b, index] =>
+    let src ← indexed b; return .borrowCell (← localRef d a (← slotsElem d src)) src (← w index)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
@@ -294,12 +328,6 @@ private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Resu
       return .step op (← next) (← label no)
     | _ => throw "expected '-> success failure' or 'else failure'"
 
-/-- A local span retains its immediate origin until dropped. Each edge in a
-    chain of reborrows therefore keeps the preceding slot live and immutable. -/
-private inductive SlotState where
-  | vacant | live | maybeWord | borrowed (origin : Nat)
-  deriving BEq, Inhabited
-
 private def SlotState.present : SlotState → Option Bool
   | .vacant => some false | .maybeWord => none | _ => some true
 
@@ -322,19 +350,19 @@ private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live 
 private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live × Live) := do
   let read := fun i => requireState d s i true
   let available := fun i => do
-    if s.contains (.borrowed i) then throw s!"'{(slotAt d i).name}' has a live read span"
+    if SlotState.hasLoan s i then throw s!"'{(slotAt d i).name}' has a live read span or reference"
   let need := fun i => do read i; available i
   let word := readWord d s
-  let fresh := newValue d s
+  let fresh := fun i => do available i; newValue d s i
   -- A failed primitive leaves every slot untouched; calls use the declared error exit.
   let unchanged := fun (success : Result Live) => do return (← success, s)
   match op with
-  | .set dst a => unchanged do word a; pure (mark s dst true)
-  | .bin _ dst a b => unchanged do word a; word b; pure (mark s dst true)
+  | .set dst a => unchanged do fresh dst; word a; pure (mark s dst true)
+  | .bin _ dst a b => unchanged do fresh dst; word a; word b; pure (mark s dst true)
   | .cmp _ a b => unchanged do word a; word b; pure s
   | .lookup index _ => unchanged do read index; pure s
   | .select _ dst a b yes no => unchanged do
-    [a, b, yes, no].forM word; pure (mark s dst true)
+    fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
   | .move src dst => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
@@ -346,27 +374,34 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
-  | .load dst src idx => unchanged do read src; word idx; pure (mark s dst true)
-  | .byteLoad dst view idx => unchanged do read view; word idx; pure (mark s dst true)
+  | .load dst src idx => unchanged do fresh dst; read src; word idx; pure (mark s dst true)
+  | .byteLoad dst view idx => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .byteStore view idx val => unchanged do need view; word idx; word val; pure s
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))
+  | .borrowLocal dst src | .borrowField dst src _ => unchanged do
+    fresh dst; read src; pure (s.set! dst (.borrowed src))
+  | .borrowCell dst src idx => unchanged do
+    fresh dst; read src; word idx; pure (s.set! dst (.borrowed src))
+  | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
+  | .compareRefs dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
-  | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do read buf; pure (mark s dst true)
+  | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
+    fresh dst; read buf; pure (mark s dst true)
   | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
-  | .shas cells idx => unchanged do need cells; word idx; pure s
+  | .shas cells idx => unchanged do read cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
   | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
-  | .hash dst key => unchanged do need key; pure (mark s dst true)
+  | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
-  | .compareKeys dst a b => unchanged do need a; need b; pure (mark s dst true)
+  | .compareKeys dst a b => unchanged do fresh dst; need a; need b; pure (mark s dst true)
   | .call name _ args => do
     let callee ← findProc p name
     let mut yes := s
@@ -437,7 +472,11 @@ def check (p : Program) : Result Checked := do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
     atSource d.location (checkDecl d)
     for s in d.slots do
-      unless s.ty.isBorrowed do atSource (s.location.getD d.location) (validTy p d.params s.ty)
+      let validate := match s.ty with
+        | .span | .bytes | .mutbytes => pure ()
+        | .ref t => validTy p d.params t
+        | t => validTy p d.params t
+      atSource (s.location.getD d.location) validate
   let procs ← p.procs.mapM fun d => do
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do

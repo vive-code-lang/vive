@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "plan-token-resource-recovery-consolidated",
+  "phase": "paired-language-specifications-and-core-fixture-conformance",
   "implementation_status": "not-started",
   "implemented_surface_features": [],
   "entry_document": "surface/README.md",
@@ -10,8 +10,8 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "cce2aba8ec7e3fb402ef801ac689e764df94c5ea",
-  "core_boundary_status": "Interface source/record-inspected only; no new Core build or proof audit; recheck active Core/interop work before integration",
+  "reviewed_core_revision": "53a13955a1a7b807971545ec61e10f88496dbc81",
+  "core_boundary_status": "Source-reviewed public interface; selected public Core checker/interpreter/native fixtures verified separately; no new model/native proof audit",
   "next_milestone": "S1",
   "milestones": [
     {
@@ -21,11 +21,12 @@
     },
     {
       "id": "S1",
-      "status": "not-started",
+      "status": "in-progress",
       "gates": [
         "G0"
       ],
-      "deliverable": "Independent value/resource/concurrency contract corpus; representative resource profiles including SSH"
+      "deliverable": "Independent value/resource/concurrency contract corpus; representative resource profiles including SSH",
+      "initial_evidence": "Paired rules, source grammar recognition, hand-authored numeric lowering/oracle and selected Core positive/rejection fixtures; independent Surface semantic corpus incomplete"
     },
     {
       "id": "S2",
@@ -90,7 +91,8 @@
     "SD-008",
     "SD-009",
     "SD-010",
-    "SD-011"
+    "SD-011",
+    "SD-012"
   ],
   "research_constraints": [
     "SC-001",
@@ -169,5 +171,25 @@
     "new_proof_native_or_agent_measurements": false
   },
   "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
-  "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE"
+  "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE",
+  "specifications": {
+    "edition": "0.1-draft.1",
+    "contract_revision": 1,
+    "surface": "surface/spec/SPEC.md",
+    "core": "core/spec/SPEC.md",
+    "manifest": "docs/spec/compatibility.json",
+    "maintenance": "docs/spec/README.md",
+    "source_lock": "docs/spec/sources.lock.json",
+    "status": "draft; five candidate grammar examples and selected Core conformance; automatic Surface lowering pending",
+    "reviewed_core_revision": "53a13955a1a7b807971545ec61e10f88496dbc81",
+    "known_core_source_gap": "Generic protocol phase/instance duties are not preserved by same-shape named frame states; separate models exist, source/native integration pending."
+  },
+  "syntax_probe": {
+    "status": "grammar-recognizer-only",
+    "script": "scripts/spec_grammar.py",
+    "grammar": "surface/spec/grammar.ebnf",
+    "semantic_checker": false,
+    "automatic_lowering": false
+  },
+  "conformance_report": "docs/spec/results/conformance.json"
 }

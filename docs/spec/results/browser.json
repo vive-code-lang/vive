@@ -1,0 +1,332 @@
+{
+  "tool": "Chromium through Chrome DevTools Protocol and Playwright",
+  "version": "149.0.7827.55",
+  "matrix": [
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "h1": "Surface",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "desktop",
+      "theme": "light",
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "h1": "Core",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scrollWidth": 768,
+        "h1": "Surface",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "tablet",
+      "theme": "light",
+      "geometry": {
+        "width": 768,
+        "scrollWidth": 768,
+        "h1": "Core",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scrollWidth": 375,
+        "h1": "Surface",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 375,
+        "scrollWidth": 375,
+        "h1": "Core",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "small-mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 320,
+        "scrollWidth": 320,
+        "h1": "Surface",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "small-mobile",
+      "theme": "light",
+      "geometry": {
+        "width": 320,
+        "scrollWidth": 320,
+        "h1": "Core",
+        "theme": "light",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(25, 55, 51)",
+        "canvas": "rgb(255, 245, 221)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "h1": "Surface",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "desktop",
+      "theme": "dark",
+      "geometry": {
+        "width": 1440,
+        "scrollWidth": 1440,
+        "h1": "Core",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scrollWidth": 768,
+        "h1": "Surface",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "tablet",
+      "theme": "dark",
+      "geometry": {
+        "width": 768,
+        "scrollWidth": 768,
+        "h1": "Core",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scrollWidth": 375,
+        "h1": "Surface",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 375,
+        "scrollWidth": 375,
+        "h1": "Core",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/surface/spec/SPEC.html",
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 320,
+        "scrollWidth": 320,
+        "h1": "Surface",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    },
+    {
+      "route": "/core/spec/SPEC.html",
+      "viewport": "small-mobile",
+      "theme": "dark",
+      "geometry": {
+        "width": 320,
+        "scrollWidth": 320,
+        "h1": "Core",
+        "theme": "dark",
+        "fonts": true,
+        "diagrams": 2,
+        "images": true,
+        "paused": true,
+        "duplicateIds": [],
+        "controls": true,
+        "bodyColor": "rgb(255, 245, 221)",
+        "canvas": "rgb(20, 43, 38)"
+      }
+    }
+  ],
+  "errors": [],
+  "requestOrigins": [
+    "http://127.0.0.1:8787"
+  ],
+  "harness_sha256": "12f3367bf002c0a3fce641e0a9dcb8bf82d14ffd82604e9620cc911c9403a6dd",
+  "canonical_sha256": {
+    "surface": "671b2fd1eff83874a2fc1b55ed98a2642914b3332227bfeea6153e9b8ae20365",
+    "core": "3cbee202b9b4d4fb9dbe1217a136fc2038157752ad4cf8807a5d60553b756355"
+  },
+  "reader_asset_sha256": {
+    "spec.css": "ae6499bfb6c553f3bf973ea8a48a6055e9ff92e6a5e4aab03d97539d6be7552a",
+    "spec.js": "711880668b14cfd09079bcf85d2454d47b02d7e2335b41d0500f53054c7ca2e1"
+  },
+  "checks": [
+    "Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight",
+    "Both specs in both themes at four viewport widths",
+    "Local fonts/assets, static diagrams and no duplicate IDs",
+    "Chapter/body search, keyboard shortcut, theme control and cross-layer rule navigation",
+    "Clipboard copy and explicit GIF play/pause",
+    "Reduced motion, print, no-JavaScript reading and file URLs"
+  ],
+  "limitation": "Selected browser/geometry checks, not a complete accessibility audit. Other engines recorded separately."
+}

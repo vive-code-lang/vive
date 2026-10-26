@@ -9,7 +9,8 @@
 
 <p align="center">
   <a href="docs/vive/18-domain-frontend.md">Get started</a> &nbsp; / &nbsp;
-  <a href="docs/vive/06-language-specification.md">Language</a> &nbsp; / &nbsp;
+  <a href="surface/spec/SPEC.md">Surface spec</a> &nbsp; / &nbsp;
+  <a href="core/spec/SPEC.md">Core spec</a> &nbsp; / &nbsp;
   <a href="docs/vive/14-size-optimization.md">Research</a> &nbsp; / &nbsp;
   <a href="docs/vive/13-roadmap.md">Roadmap</a>
 </p>

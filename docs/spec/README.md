@@ -1,0 +1,89 @@
+# Maintaining the Vive specifications
+
+Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, reviewed interface hashes and executable fixtures keep the references aligned.
+
+The pair is a living draft. Surface S0 specifies a concrete source candidate; Core C0 describes implemented profiles and explicitly separate models/APIs. There is no automatic Surface compiler yet. Matching editions or passing document checks must never be reported as end-to-end compiler compatibility.
+
+## Files and authority
+
+| File | Responsibility |
+| --- | --- |
+| `surface/spec/SPEC.md` | Candidate source grammar, values, outcomes, resources, concurrency and lowering obligations |
+| `surface/spec/grammar.ebnf` | Canonical grammar included in the Surface reference |
+| `core/spec/SPEC.md` | Actual source profiles, operations, admission, modeled execution and native/host boundaries |
+| `docs/spec/compatibility.json` | One edition/revision, 20 shared VC contracts, target profiles, all 42 recovered-feature mappings and conformance fixtures |
+| `docs/spec/sources.lock.json` | Reviewed Core interface files and hashes; source drift requires review |
+| `docs/spec/CHANGES.md` | Edition changes, compatibility impact and migration notes |
+| `assets/spec/` | Shared reader CSS/JS, diagrams, conceptual GIF and static alternatives |
+| `scripts/specs.py` | Deterministic generation, parity/source/link checks and executable Core conformance |
+| `scripts/spec_grammar.py` | Grammar notation/recognition probe for S0 examples; no semantic checker or lowering |
+| `scripts/spec_browser_check.cjs` | Real-browser reader, theme, responsive, offline, motion and keyboard checks |
+
+Authored Markdown and the canonical EBNF define this draft's rules. Generated appendix blocks mirror the shared manifest, resource catalogue, recovered features and source inventory. Edit those sources, then rebuild; do not edit generated HTML or appendix bodies independently.
+
+If source, text and tests disagree, record a defect and resolve the intended behavior explicitly. Neither an accidental implementation behavior nor an unimplemented prose promise silently wins. Retain a regression test and update the affected contract. This follows the [editorial practices reviewed for the project](RESEARCH.md).
+
+## Normal commands
+
+From the repository root:
+
+```sh
+.venv/bin/python scripts/specs.py --write
+.venv/bin/python scripts/specs.py --check
+.venv/bin/python scripts/specs.py --conformance
+./vive docs --build-only
+.venv/bin/python scripts/check_site.py
+./vive docs --port 8787
+```
+
+The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html`. The committed HTML files also open directly from disk, with local styles, fonts, diagrams and reader controls. Optional research/source links remain ordinary references; the reader needs no CDN, account or network service.
+
+`--check` rejects stale generated Markdown blocks/HTML, mismatched editions or rule sets, missing evidence/feature/resource mappings, unreviewed interface source changes, grammar defects, broken local links and lost SSH worked examples. It does not claim that a Surface program has been semantically checked.
+
+`--conformance` additionally uses the public Core executables for positive/rejection fixtures, bounded numeric oracle cases, storage examples, host export rejection and native Rust host execution. It needs Core's pinned Lean toolchain and the relevant native toolchain. It fails clearly if those tools are unavailable; it never turns a skipped run into a pass. The JSON report states which profiles were exercised and which connectors remain pending.
+
+One fixture is an explicit **known-gap observation**: ordinary named-frame states with identical live fields do not enforce a general protocol phase. Its accepted run records the current limitation, not a successful lifecycle guarantee. The built-in transaction and separate custody/instance models keep their stronger, distinct contracts. A future fix must update both references and replace that known-gap expectation with the appropriate accepted/rejected cases.
+
+The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
+
+## A change to either language
+
+1. Read both affected VC rules, the current manifest and project-board claims. Agree any cross-owner interface work before editing it.
+2. Identify whether the change affects meaning, outcomes, custody, dependencies, validity, mobility, public visibility, host transport, admission or target availability. Record the affected VC/SF IDs.
+3. Update the implementation and its independent accepted/rejected examples where applicable. For a proposed Surface-only feature, keep its connector status pending and define the intended Core admission obligations.
+4. Update both specifications in the same logical change. If the companion text needs no semantic change, record that compatibility conclusion in `CHANGES.md`; do not manufacture a claim that its implementation changed.
+5. Update the shared manifest, profile support and conformance cases. Required information cannot disappear to shorten the source. A newly supported adapter needs its real behavior and trust boundary documented.
+6. Review changed interface files before refreshing their lock. The lock records a review, not a proof or an automatic endorsement of arbitrary new source.
+7. Rebuild both HTML editions, run static and affected executable/browser checks, and publish their exact scope. Commit intended source and HTML only; keep builds, private credentials and screenshots out of Git.
+8. Push on `main`, preserve incoming work and send the mandatory verified broadcast with the contract revision, checks and remaining integration limits.
+
+## Source review and revisions
+
+After reviewing interface changes, refresh the lock deliberately:
+
+```sh
+.venv/bin/python scripts/specs.py --refresh-lock --reason "Reviewed VC-013 export admission and both outcome fixtures"
+.venv/bin/python scripts/specs.py --write
+.venv/bin/python scripts/specs.py --check --conformance
+```
+
+Refresh records the exact current revision, hashes and reason. It does not repair semantics or replace fixture review. Compiler placement/optimization internals outside the locked public boundary may change without a spec rule change; relevant behavior still must conform.
+
+The manifest's edition identifies the paired reference. `contract_revision` increases when shared observable contracts change. A breaking source/API/behavior change also advances the edition and includes migration notes. Editorial corrections with unchanged contracts may retain the revision. Stable IDs are retained; superseded IDs need a redirect/disposition rather than silent reuse.
+
+## Conformance levels
+
+| Level | Evidence required | What it does not establish |
+| --- | --- | --- |
+| Editorial parity | Same manifest/VC set, complete mapping, current generated files and source review | Runtime behavior or a working Surface compiler |
+| Core fixture conformance | Actual public checker/interpreter/export/native outcomes for declared cases | Every program, scheduler, platform or driver |
+| Surface connector conformance | Real Surface source translated into retained Core; independent behavior and rejection checks | Automatic inheritance of every Core theorem |
+| Formal/native correspondence | A named theorem or independent native validation covering the exact translation/adapter | Unrelated profiles or full database parity |
+
+The current pair has editorial parity and selected Core fixture evidence when the harness passes. Automatic Surface connector conformance remains pending. Every report must retain that distinction.
+
+## Editorial and visual rules
+
+Write precise, connected prose. Give each construct its syntax, static conditions, dynamic behavior, outcome/ownership policy, example and implementation boundary. Keep rationale and experiment history outside normative rules. Use terms consistently and link definitions. Avoid promising performance from syntax or model proofs.
+
+Preserve Golden Swing/Yuzu, the self-hosted Bricolage/Source Sans/Source Code typography and both themes. The reader's primary job is finding and reading a rule. Diagrams are explanatory; the GIF is conceptual, not a recorded compiler run. Keep static alternatives, explicit motion controls, keyboard navigation, readable code/tables, print layout and small-screen access. No runtime web framework or remote font is required.

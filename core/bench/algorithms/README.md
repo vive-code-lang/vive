@@ -1,4 +1,4 @@
-# Search and binary heap
+# Search, binary heap and stable sorting
 
 [Release timings and allocation counts](RESULTS.md)
 
@@ -7,6 +7,7 @@ Run from `core/` after `lake build`. The focused suite checks sorted subspans ag
 ```sh
 CC=gcc python3 bench/algorithms/check.py --sanitize
 CC=gcc python3 bench/algorithms/check_indexed.py --sanitize
+CC=gcc python3 bench/algorithms/check_stable.py --sanitize
 CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc python3 bench/algorithms/measure.py --out /tmp/vive-algorithms --cpu 30
 ```
 
@@ -19,3 +20,5 @@ The indexed suite moves a non-disposable resource through exchanges, swaps, reve
 The checked `select.lt dst a b yes no` chooses a word without branching in the source. `select.eq` and `select.le` use the same operand order. All inputs must be live before the instruction, so `dst` may also be an input. The native renderer gives Clang an unpredictability hint. `search_bound` uses select to advance its base by half the remaining size or keep it in place.
 
 **Heap.** Start with the default capacity (mode 0) or reserve space for the initial size (mode 1). Insert `n` tickets, pop half, refill to `n` with new tickets, then drain. Every ticket owns a two-word heap allocation. Priorities repeat, and lexicographic payload comparison orders distinct tickets with equal priorities. Every popped rank and both payload words enter the digest. Rust uses `BinaryHeap`; C++ uses a vector with `push_heap` and `pop_heap` so it can move the winning ticket out. The benchmark includes growth, comparisons, extraction, and destruction.
+
+**Stable sort.** Reserve `n` entries, give each an independent two-word payload and sort by its rank. Mode 0 mixes 64 repeated ranks. Mode 1 supplies sorted runs with eight equal ranks. The digest observes both payload words in reverse traversal order, so reordering ties changes the result. Rust uses `Vec::sort_by_key` and C++ uses `std::stable_sort`. The focused suite also checks descending and all-equal input, tracks physical payload addresses and release order, and denies every allocation in a 17-entry mixed trace.

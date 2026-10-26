@@ -1,0 +1,52 @@
+(* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
+program = "module", path, ";", { import-decl }, { declaration } ;
+import-decl = "import", path, [ "as", IDENT ], ";" ;
+declaration = [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | constant | interface-decl | implementation ) ;
+domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
+alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
+signed-integer = [ "-" ], INT ;
+record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
+resource-decl = "resource", IDENT, [ parameters ], ";" ;
+field = [ "pub" ], IDENT, ":", type, ";" ;
+sum-decl = "sum", IDENT, [ parameters ], "{", variant, { ",", variant }, [ "," ], "}" ;
+variant = IDENT, [ "(", type, { ",", type }, ")" ] ;
+parameters = "[", parameter-type, { ",", parameter-type }, "]" ;
+parameter-type = IDENT, [ ":", type, { "+", type } ] ;
+type = path, [ "[", type, { ",", type }, "]" ] | "(", [ type, { ",", type } ], ")" ;
+result-type = type | variant, "|", variant, { "|", variant } ;
+function = IDENT, [ parameters ], "(", [ arguments ], ")", [ "->", result-type ], [ effects ], ( block | ";" ) ;
+arguments = argument, { ",", argument } ;
+argument = [ mode ], IDENT, ":", type ;
+mode = "view" | "edit" | "take" ;
+effects = "!", "{", [ effect, { ",", effect } ], "}" ;
+effect = path | "spawn" | "unsafe" ;
+constant = "const", IDENT, ":", type, "=", expression, ";" ;
+interface-decl = "interface", IDENT, [ parameters ], "{", { function }, "}" ;
+implementation = "impl", type, "for", type, "{", { function }, "}" ;
+block = "{", { statement }, "}" ;
+statement = binding | assignment | return | conditional | loop | iteration | match | scope
+          | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
+binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
+assignment = place, "=", expression, ";" ;
+place = IDENT, { ".", IDENT | "[", expression, "]" } ;
+return = "return", [ expression ], ";" ;
+conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
+loop = "while", expression, block ;
+iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
+match = "match", expression, "{", arm, { arm }, "}" ;
+arm = pattern, "=>", block ;
+pattern = "_" | INT | "true" | "false" | path, [ "(", IDENT, { ",", IDENT }, ")" ] ;
+scope = "scope", IDENT, block ;
+expression = prefix, { binary-op, prefix } ;
+prefix = { "!" | "-" | "await" }, postfix ;
+postfix = primary, { "(", [ call-arguments ], ")" | ".", IDENT | "[", expression, "]" | "?" } ;
+call-arguments = call-argument, { ",", call-argument } ;
+call-argument = [ IDENT, ":" ], expression ;
+primary = INT | FLOAT | STRING | "true" | "false" | path
+        | "(", [ expression, { ",", expression } ], ")"
+        | "[", [ expression, { ",", expression } ], "]"
+        | "spawn", IDENT, block ;
+binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
+          | "+" | "-" | "*" | "/" | "%" | ".." ;
+path = IDENT, { ".", IDENT } ;
+(* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)

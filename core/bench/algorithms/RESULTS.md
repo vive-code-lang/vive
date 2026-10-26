@@ -1,5 +1,22 @@
 # Search and heap measurements
 
+## Dense heap and stable sorting
+
+Release `932d2f4` uses a dense vector for the heap and adds stable sorting by a key independent of the payload. Both borrow resident keys. The inputs, controls, CPU and timing protocol match the earlier releases. Each row gives the median paired time ratio and its interquartile range. The search control again measured 0.982–1.118 times Rust across the four cases. [864 individual samples](results/932d2f4/timings.tsv) · [36 allocation audits](results/932d2f4/allocations.tsv) · [Exact build environment](results/932d2f4/environment.json)
+
+| Workload | Size | Vive / Rust [IQR] | Vive / C++ [IQR] |
+|---|---:|---:|---:|
+| Heap, grow | 4,096 | 1.189 [1.145, 1.207] | 0.918 [0.909, 0.933] |
+| Heap, reserve | 4,096 | 1.169 [1.154, 1.215] | 0.926 [0.904, 0.942] |
+| Heap, grow | 65,536 | 1.144 [1.127, 1.160] | 1.213 [1.180, 1.250] |
+| Heap, reserve | 65,536 | 1.124 [1.100, 1.142] | 1.201 [1.155, 1.230] |
+| Stable sort, mixed ranks | 4,096 | 1.277 [1.263, 1.307] | 0.948 [0.931, 0.961] |
+| Stable sort, sorted ranks | 4,096 | 0.953 [0.942, 0.970] | 0.574 [0.568, 0.596] |
+| Stable sort, mixed ranks | 65,536 | 1.580 [1.520, 1.642] | 1.123 [1.113, 1.161] |
+| Stable sort, sorted ranks | 65,536 | 0.989 [0.964, 1.018] | 0.513 [0.505, 0.531] |
+
+The stable workloads allocate one two-word payload per input record in each language. The sorted Vive path scans once without scratch storage. The mixed path merges index arrays and then permutes the original entries. Its largest measured gap was 58% against Rust at 65,536 records. The targeted ownership suite separately checked every payload in 296 traces and denied both scratch allocations before the permutation began. [Ownership and refusal runner](check_stable.py)
+
 ## Checked conditional selection in search
 
 At `28faa9d` search halves the remaining interval at each iteration and selects its next base with a checked word comparison. Clang 18 emits a conditional move for that decision. The bounds checks remain in the emitted machine code. The compiler and runtime came from an isolated build of the exact published revision. The same workloads, controls, CPU, interleaving, digest oracle and allocation checks were used for both releases. [Individual samples](results/28faa9d/timings.tsv) · [Allocation counts](results/28faa9d/allocations.tsv) · [Build environment](results/28faa9d/environment.json)
