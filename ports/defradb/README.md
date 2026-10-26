@@ -72,7 +72,7 @@ python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/s
 
 Add `--go-create-status` to return HTTP 400 when a named-collection REST create encounters a deleted document with the same ID. Pinned Rust returns 500 for this error. Both Go pins return 400 and preserve the tombstone. A duplicate live document returns 409 in all three products.
 
-Add `--go-upsert` to record every supplied update field in the matched document’s history. An empty update records a composite commit. If the filter matches nothing, the upsert creates the document and returns it only when the new values match the filter. An update to an existing match still returns that document if its new values fall outside the filter.
+Add `--go-upsert` to record every supplied update field in the matched document’s history. An empty update records a composite commit. If the filter matches nothing, the upsert creates the document and returns it only when the new values match the filter. An update to an existing match still returns that document if its new values fall outside the filter. Variables used for the upsert’s `update` argument must have the collection’s mutation input type. The parser checks the declaration across operations and fragments before executing the selected operation. A nullable declaration needs a default, and a non-null declaration cannot have one.
 
 ```sh
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --go-upsert
