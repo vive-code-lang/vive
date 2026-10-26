@@ -112,8 +112,9 @@ experiment, not an unreported advantage.
 
 ## Language and compiler work
 
-The current direct host backend supports read-only records, text, word
-slices and scalar results. It cannot express this port yet. Add reusable
+The current direct host backend supports scalar words/bools, read-only
+records, and slices of declared records or strings. It cannot express this
+port yet. Add reusable
 language capabilities through the shared resolved procedure representation:
 
 - `f32` and `f64` arithmetic, comparisons, conversions and finite checks with
@@ -141,6 +142,14 @@ iterations, repeated points, empty clusters and the supported non-finite
 input behavior explicitly. The scoped traversal proof and Rust borrow checker
 cover their stated boundaries; neither is a proof of this numerical
 algorithm or of the complete compiler.
+
+In particular, clamp `k` to the point count, not the distinct-point count;
+ignore trailing floats outside a complete point; and preserve the empty
+result for zero dimensions. The lazy own-distance array is computed at the
+first empty cluster, after any earlier centroid updates, and reseeding does
+not recompute sums/counts. Real builds call `Clusterer::fit` on `KMeans` with
+its existing 25-iteration policy. The free `train` function's explicit cap
+is useful for focused tests but must not shorten the production comparison.
 
 The closure also includes the shared
 [`squared_euclidean` kernel](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/defra-core/src/vector/kernel/mod.rs)
