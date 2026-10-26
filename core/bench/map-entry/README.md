@@ -20,3 +20,5 @@ The composed Vive control uses `map_open` and, on a vacancy, `map_insert` on the
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/map-entry/measure.py \
   --out /tmp/vive-map-entry --source-revision "$(git rev-parse HEAD)" --cpu 30
 ```
+
+[Measured entry lifecycles](RESULTS.md)
