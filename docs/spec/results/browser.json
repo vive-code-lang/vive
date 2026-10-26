@@ -313,7 +313,7 @@
   ],
   "harness_sha256": "12f3367bf002c0a3fce641e0a9dcb8bf82d14ffd82604e9620cc911c9403a6dd",
   "canonical_sha256": {
-    "surface": "671b2fd1eff83874a2fc1b55ed98a2642914b3332227bfeea6153e9b8ae20365",
+    "surface": "39028e57f6c3b4687471d9b36a66df7ddbaa4dc0ddc7943cefbf21881d27102b",
     "core": "3cbee202b9b4d4fb9dbe1217a136fc2038157752ad4cf8807a5d60553b756355"
   },
   "reader_asset_sha256": {

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "paired-language-specifications-and-core-fixture-conformance",
+  "phase": "surface-strategy-and-authoring-experiment-design",
   "implementation_status": "not-started",
   "implemented_surface_features": [],
   "entry_document": "surface/README.md",
@@ -42,7 +42,7 @@
       "gates": [
         "G2"
       ],
-      "deliverable": "Held-out source and whole-task half-token target versus Core; familiar/compact/structured comparison and established-language baselines"
+      "deliverable": "Held-out source and whole-task minimum 2x efficiency gate versus Core, continued improvement beyond it, familiar/compact/structured comparison and established-language baselines"
     },
     {
       "id": "S4",
@@ -152,7 +152,11 @@
     "established_language_hurdle_ratio": 0.8,
     "status": "target-unrun",
     "safety_correctness_runtime_guardrails": true,
-    "include_setup_context_schema_tools_repairs_and_failures": true
+    "include_setup_context_schema_tools_repairs_and_failures": true,
+    "minimum_efficiency_factor": 2.0,
+    "ratio_interpretation": "maximum acceptance ratios; continue improving below 0.50",
+    "failure_inclusive_cost_per_accepted_task_ratio_max": 0.5,
+    "optimization_stops_at_minimum": false
   },
   "recovered_source": {
     "path": "docs/vive/20-vive-2-design.md",
@@ -191,5 +195,17 @@
     "semantic_checker": false,
     "automatic_lowering": false
   },
-  "conformance_report": "docs/spec/results/conformance.json"
+  "conformance_report": "docs/spec/results/conformance.json",
+  "strategy_review": {
+    "document": "surface/PLAN.md#realistic-path-from-the-master-findings",
+    "master_advantages": 47,
+    "master_limitations": 44,
+    "delivery_areas": 9,
+    "status": "engineering assessment; no new Surface implementation or measured gains",
+    "next": "Complete S1 semantic corpus, then executable S2 scalar lowering with compact compiler feedback and an early six-task development pilot.",
+    "experiments": "surface/EXPERIMENTS.md",
+    "research_review_date": "2026-10-26",
+    "novelty_status": "Prior art reviewed; unprecedented syntax is not established",
+    "new_token_or_deployment_measurements": false
+  }
 }

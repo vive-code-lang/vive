@@ -6,7 +6,7 @@ Surface work covers source syntax, parsing, names, elaboration/inference, diagno
 
 This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the consolidated development plan and decision record. S0 has a concrete candidate grammar and a syntax-only probe; no production Surface compiler or automatic Core lowering is implemented. The root `./vive` numeric research frontend and the independent Core frontend remain available at their existing entrypoints.
 
-Surface targets **roughly half the tokens of equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured acceptance target. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
+Surface targets **at least 2x token efficiency versus equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured minimum gate; improvement must continue beyond it. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
 ## Start here
 
@@ -22,6 +22,7 @@ Surface targets **roughly half the tokens of equivalent direct Core authoring**,
 | [Recovered features](FEATURES.md) | Feature-by-feature preservation, evidence, limits and acceptance |
 | [Resource protocols](RESOURCES.md) | Shared checking model and 24 resource profiles, including SSH |
 | [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
+| [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
 
 The next milestone is a differential semantic-contract corpus covering values, resources and concurrent custody, followed by small complete Surface-to-Core paths. The recovered ordering host entry and scoped traversal are concrete joint targets. Production syntax and numeric defaults remain subject to the agent authoring experiments.

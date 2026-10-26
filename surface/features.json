@@ -962,7 +962,7 @@
     },
     {
       "id": "SF-042",
-      "feature": "Roughly half the tokens versus matched direct Core",
+      "feature": "At least 2x token efficiency versus matched direct Core",
       "source_kind": "owner-requirement",
       "source_section": null,
       "evidence_status": "owner-target-unrun",
@@ -979,7 +979,7 @@
       "evidence": [
         "surface/TOKENS.md"
       ],
-      "acceptance": "Measure matched-source and whole-task ratios near 0.50 without reduced success, semantics, safety or hidden runtime costs.",
+      "acceptance": "Require matched-source and whole-task ratios at most 0.50, including failure-inclusive task costs, and keep improving beyond the floor without reduced success, semantics, safety or hidden runtime costs.",
       "limits": "No Surface token study has run; this target does not establish gains over every other language."
     }
   ]

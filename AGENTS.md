@@ -60,7 +60,7 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 ## Source map and measured state
 
 - `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
-- `surface/TOKENS.md`, `surface/SYNTAX.md`, `surface/FEATURES.md`, `surface/features.json`, `surface/RESOURCES.md`: owner-directed roughly 2x token-efficiency target against Core, recovered design mechanisms/guarantees and general resource coverage. Preserve SSH alongside the other profiles; keep measured results separate from targets and distinguish typed concurrency from parallel compiler checking.
+- `surface/TOKENS.md`, `surface/SYNTAX.md`, `surface/FEATURES.md`, `surface/features.json`, `surface/RESOURCES.md`: owner-directed minimum 2x token-efficiency gate against Core, with continued improvement beyond it, recovered design mechanisms/guarantees and general resource coverage. Preserve SSH alongside the other profiles; keep measured results separate from targets and distinguish typed concurrency from parallel compiler checking.
 - `prompt/1_Intro.txt`: project brief, with canonical naming.
 - `docs/vive/`: full proposed specification, 100 language dossiers, 47 consolidated advantages, 44 limitations, 24 requirements and 91 finding dispositions.
 - `docs/vive/PROGRESS.json`: resumable implementation/research checkpoint.

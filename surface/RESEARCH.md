@@ -40,3 +40,15 @@ These are retained results, not new runs performed by this documentation consoli
 Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult the relevant decision IDs and retrieve only the source sections needed. Keep the original requirement/finding IDs in tests, design changes and measurement reports. Update implementation and evidence status independently; document unrun or unsupported behavior explicitly.
 
 Jeff's recovered design synthesis at [20-vive-2-design.md](../docs/vive/20-vive-2-design.md) is published and reviewed. [FEATURES.md](FEATURES.md) tracks 38 extracted entries from its seven substantive sections, plus four current/retained owner directions. [SYNTAX.md](SYNTAX.md) records how its interface and compositional-value ideas inform the next candidate. This does not silently freeze its sketches as production grammar or import the earlier Rust/LLVM compiler.
+
+## Agent generation and optimization follow-up
+
+The owner's minimum 2x efficiency clarification motivates the execution priorities in [PLAN.md](PLAN.md#realistic-path-from-the-master-findings). The following primary sources support mechanisms to investigate. Their results are not Vive measurements.
+
+- [Type-Constrained Code Generation with Language Models, PLDI 2025](https://arxiv.org/abs/2504.09246): develops a formal typed generation method and a TypeScript implementation, with fewer compilation errors and improved functional correctness on its synthesis/translation/repair evaluations. This motivates typed holes and compiler-guided edits; it supplies no general guarantee for Surface ownership, resource protocols or user intent.
+- [XGrammar, MLSys 2025](https://arxiv.org/abs/2411.15100): studies efficient context-free grammar constraints during model decoding. Syntax control is a possible agent integration, subject to provider support and end-to-end cost. It does not establish semantic correctness, fewer billed tokens or a Surface speedup.
+- [Swift compiler architecture](https://www.swift.org/documentation/swift-compiler/): separates parsing, semantic analysis, mandatory correctness transformations and optional high-level optimizations including specialization and reference-counting optimization. This supports preserving clear compiler phases while evaluating bounded specialization; it is not evidence that an added Vive backend would be cheap or smaller.
+
+These reinforce existing PRO-017/018/024/033/039/040/043/047 and CON-007/015/018/023/026/027/031/037 obligations. The original findings, Core proof boundaries and unrun agent/deployment gates remain authoritative for their recorded scope.
+
+The [2026-10-26 authoring and deployment review](EXPERIMENTS.md) adds primary precedents from Hazel, MPS's agent toolkit, Unison, Synquid, Granule and LLVM. It proposes three bounded authoring experiments and contract-aware sharing, with explicit negative-result criteria. It does not establish unprecedented syntax or a new performance result. Its binary arithmetic reuses the pinned historical evidence above and is labeled accordingly.

@@ -387,7 +387,7 @@ The eventual CLI must distinguish syntax/type/admission errors, unsupported capa
 
 Inference, generic instantiation, effects, progress analysis and optional proof/optimization search have finite documented budgets. Independent bodies may be checked in parallel, but worker/cache choices must preserve accepted programs, diagnostics and interface hashes. Public invalidation and corrupt-cache rejection are part of conformance.
 
-Surface targets roughly half the matched-source and whole-task tokens of idiomatic direct Core authoring. Both ratios remain unmeasured. [TOKENS.md](../TOKENS.md) requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.
+Surface targets at least 2x token efficiency versus idiomatic direct Core authoring: matched-source and whole-task token ratios at most 0.50 are the minimum gate, with continued improvement beyond it. Both ratios remain unmeasured. [TOKENS.md](../TOKENS.md) requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting, failure-inclusive cost per accepted task and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.
 
 ## Compatibility and editions
 
@@ -504,7 +504,7 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 | SF-039 - Generic owned records, vectors and indexed/keyed collections | [VC-007](#vc-007) | [separate-model-and-source-native-tests](../FEATURES.md) |
 | SF-040 - Parallel deterministic type/effect/resource checking | [VC-019](#vc-019) | [planned-with-synthetic-control](../FEATURES.md) |
 | SF-041 - General extensible resource protocols with SSH retained | [VC-011](#vc-011) | [owner-requirement-and-partial-core-evidence](../FEATURES.md) |
-| SF-042 - Roughly half the tokens versus matched direct Core | [VC-019](#vc-019) | [owner-target-unrun](../FEATURES.md) |
+| SF-042 - At least 2x token efficiency versus matched direct Core | [VC-019](#vc-019) | [owner-target-unrun](../FEATURES.md) |
 <!-- features:end -->
 
 ## Conformance and open boundaries

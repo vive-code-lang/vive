@@ -13,3 +13,5 @@ Initial paired Surface S0 and Core C0 reference, reviewed against published Core
 Compatibility impact: this edition introduces documentation and acceptance fixtures. It does not change Core semantics, its implementation, the root numeric frontend or public CLI routing. Earlier syntax research remains available as controls; S0 does not silently replace it in an executable.
 
 Interface review at `53a13955a1a7b807971545ec61e10f88496dbc81`: Reviewed derived checked key procedures and template invalidation, allocator-refusal preservation, and the generic same-shape protocol phase/instance source gap at 53a1395; both specs retain their distinct implementation/proof limits.
+
+Owner clarification after `d3a8741`: 2x token efficiency against idiomatic direct Core is the minimum acceptance gate, with continued improvement beyond it and failure-inclusive task accounting. Updated Surface VC-019 and SF-042, the active plan and agent context. Core VC-019 was reviewed: its checking/runtime rules remain compatible and unchanged; this is an evaluation-policy clarification, not new language behavior, a measured result or a connector. Edition and contract revision are unchanged.
