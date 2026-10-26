@@ -1,0 +1,580 @@
+import batch.vive
+import ../flac_stream.vive
+
+# Ogg FLAC 1.0 maps its first packet to a 9-byte prefix and the ordinary
+# native fLaC/STREAMINFO. A zero count means the metadata count is unknown.
+private proc ogg_flac_ident in src:bytes strict:word channels?:word rate?:word bits?:word bound?:word following?:word ok = channels rate bits bound following err =
+  locals n:word m:word v:word rem:word ch:word hz:word bps:word block:word header:word
+  bytes.len n src
+  le 51 n ?
+  bytes.read m src 0 u32be ?
+  eq m 0x7f464c41 ?
+  bytes.load v src 4 ?
+  eq v 0x43 ?
+  bytes.load v src 5 ?
+  eq v 1 ?
+  eq strict 0 -> info version
+version:
+  eq n 51 ?
+  bytes.load v src 6 ?
+  eq v 0 ?
+info:
+  bytes.read rem src 7 u16be ?
+  call flac_stream_fields src[9,42] ch hz bps block header ?
+  eq header 0 ?
+  set channels ch
+  set rate hz
+  set bits bps
+  set bound block
+  set following rem
+  return ok
+end
+
+# Count supported logical streams by their BOS identification packet. Other
+# serials can be interleaved without disturbing the selected partial packet.
+proc ogg_flac_select in page:bytes serial:word flags:word ordinal:word wanted:word selected:word take?:word new_ordinal?:word new_serial?:word ok = take new_ordinal new_serial err =
+  locals bos:word n:word start:word next:word len:word done:word gp:word magic:word at:word choice:word count:word pick:word index:word last:word stamp:word
+  set choice 0
+  set count ordinal
+  set pick selected
+  eq selected 0xffffffffffffffff -> possible current
+current:
+  eq selected serial -> select output
+possible:
+  and bos flags 2
+  eq bos 2 -> first output
+first:
+  bytes.load n page 26 ?
+  eq n 0 -> output packet
+packet:
+  add start n 27
+  set index 0
+  set last 0
+  set stamp 0
+  call ogg_piece page index start last stamp next len done gp ?
+  eq done 1 -> size output
+size:
+  le 5 len -> signature output
+signature:
+  bytes.read magic page start u32be ?
+  eq magic 0x7f464c41 -> tail output
+tail:
+  add at start 4
+  bytes.load magic page at ?
+  eq magic 0x43 -> match output
+match:
+  add count ordinal 1
+  eq ordinal wanted -> choose output
+choose:
+  set pick serial
+select:
+  set choice 1
+output:
+  set take choice
+  set new_ordinal count
+  set new_serial pick
+  return ok
+end
+
+# An Ogg group opens all logical streams with BOS pages before any other
+# page. Stock treats a later one-stream/same-codec group as a replacement
+# AVStream; strict selection continues to identify each serial separately.
+proc ogg_flac_chain in page:bytes state:mutbytes strict:word selected:word serial:word flags:word group:word started:word base:word count?:word begun?:word offset?:word action?:word ok = count begun offset action err =
+  locals bos:word ns:word head:word ix:word last:word stamp:word next:word len:word complete:word gp:word ch:word rate:word bits:word block:word headers:word old:word previous:word room:word sum:word
+  and bos flags 2
+  eq bos 0 -> ordinary identified
+ordinary:
+  set count group
+  set begun 1
+  set offset base
+  set action 0
+  return ok
+identified:
+  eq started 0 -> initial later
+initial:
+  add count group 1
+  set begun 0
+  set offset base
+  set action 0
+  return ok
+later:
+  eq strict 0 -> replacement independent
+independent:
+  set count group
+  set begun started
+  set offset base
+  set action 0
+  return ok
+replacement:
+  eq group 1 ?
+  eq selected 0xffffffffffffffff -> unselected possible
+unselected:
+  set count group
+  set begun started
+  set offset base
+  set action 2
+  return ok
+possible:
+  eq selected serial -> independent verify
+verify:
+  bytes.load ns page 26 ?
+  add head ns 27
+  set ix 0
+  set last 0
+  set stamp 0
+  call ogg_piece page ix head last stamp next len complete gp ?
+  eq complete 1 ?
+  call ogg_flac_ident page[head,len] strict ch rate bits block headers ?
+  bytes.read old state 0 u64le ?
+  eq old 2 ?
+  bytes.read old state 8 u64le ?
+  eq old ch ?
+  bytes.read old state 16 u64le ?
+  eq old rate ?
+  bytes.read old state 24 u64le ?
+  eq old bits ?
+  bytes.read previous state 48 u64le ?
+  lt 0 previous ?
+  sub room 0x7fffffffffffffff previous
+  le base room ?
+  add sum base previous
+  bytes.write state 0 u64le 0 ?
+  set count group
+  set begun started
+  set offset sum
+  set action 1
+  return ok
+end
+
+# Validate a native encoded FLAC frame, then derive its PCM sample interval
+# from the frame header. This is also the granule of a page ending here.
+proc ogg_flac_range in packet:bytes channels:word rate:word bits:word bound:word verify:word pts?:word duration?:word end?:word ok = pts duration end err =
+  locals n:word footer:word stop:word samples:word assignment:word strategy:word number:word first:word start:word zero:word
+  bytes.len n packet
+  le 2 n ?
+  sub footer n 2
+  set zero 0
+  call flac_parse_frame_header packet zero channels rate bits bound samples assignment strategy number first ?
+  le first footer ?
+  eq verify 0 -> numbering check_footer
+check_footer:
+  call flac_frame_footer packet zero footer stop ?
+numbering:
+  eq strategy 0 -> fixed variable
+fixed:
+  mul start number bound
+  jump output
+variable:
+  set start number
+output:
+  set pts start
+  set duration samples
+  add end start samples
+  return ok
+end
+
+# Compare independently rounded page endpoint times as the registered muxer
+# does. Two equal times and an unfinished page preserve insertion order.
+proc ogg_flac_earlier in a:word rate_a:word b:word rate_b:word earlier?:word ok = earlier err =
+  locals left:word right:word
+  eq a 0xffffffffffffffff -> no valid_a
+valid_a:
+  eq b 0xffffffffffffffff -> no compare
+compare:
+  call ogg_sample_time a rate_a left ?
+  call ogg_sample_time b rate_b right ?
+  lt left right -> yes no
+yes:
+  set earlier 1
+  return ok
+no:
+  set earlier 0
+  return ok
+end
+
+proc ogg_stream_serial in first:word index:word serial?:word ok = serial err =
+  locals value:word
+  le first 0xffffffff ?
+  le index 0xffffffff ?
+  add value first index
+  le value 0xffffffff ?
+  set serial value
+  return ok
+end
+
+# State holds phase, channel count, rate, sample width, block bound,
+# remaining header count, sample endpoint, and first-metadata-seen.
+# A complete packet changes that state only after validation. Native output
+# spans are offsets into packet. Audio receives kind 1 and metadata kind 0.
+proc ogg_flac_packet in packet:bytes state:mutbytes strict:word gp:word base:word kind?:word start?:word size?:word pts?:word duration?:word ok = kind start size pts duration err =
+  locals n:word cap:word phase:word ch:word hz:word bps:word block:word rem:word previous:word first:word value:word len:word last:word next:word at:word samples:word end:word room:word entry:word entries:word layout:word kept:word metadata_size:word
+  bytes.len cap state
+  le 64 cap ?
+  bytes.len n packet
+  bytes.read phase state 0 u64le ?
+  eq phase 0 -> ident existing
+ident:
+  call ogg_flac_ident packet strict ch hz bps block rem ?
+  eq strict 0 -> init check_id_gp
+check_id_gp:
+  eq gp 0 ?
+init:
+  eq rem 0 -> unknown put_id
+unknown:
+  set rem 0xffffffffffffffff
+put_id:
+  bytes.write state 0 u64le 1 ?
+  bytes.write state 8 u64le ch ?
+  bytes.write state 16 u64le hz ?
+  bytes.write state 24 u64le bps ?
+  bytes.write state 32 u64le block ?
+  bytes.write state 40 u64le rem ?
+  bytes.write state 48 u64le 0 ?
+  bytes.write state 56 u64le 0 ?
+  set kind 0
+  set start 9
+  eq base 0 -> first_ident replacement_metadata
+first_ident:
+  set size 42
+  set pts 0
+  set duration 0
+  return ok
+replacement_metadata:
+  set size 0
+  set pts base
+  set duration 0
+  return ok
+existing:
+  eq phase 1 -> metadata audio
+metadata:
+  call flac_stream_block packet value len last ?
+  add at len 4
+  eq at n ?
+  bytes.read rem state 40 u64le ?
+  eq strict 0 -> header_progress first_check
+first_check:
+  bytes.read first state 56 u64le ?
+  eq first 0 -> first_comment header_gp
+first_comment:
+  eq value 4 ?
+header_gp:
+  eq value 4 -> validate_comment header_stamp
+validate_comment:
+  bytes.read ch state 8 u64le ?
+  call ogg_flac_comment_plan packet ch entry entries layout kept metadata_size ?
+header_stamp:
+  eq gp 0xffffffffffffffff -> header_progress stamp
+stamp:
+  eq gp 0 ?
+header_progress:
+  eq rem 0xffffffffffffffff -> phase_update count
+count:
+  eq strict 0 -> countdown nonzero
+nonzero:
+  lt 0 rem ?
+countdown:
+  sub rem rem 1
+  eq strict 0 -> phase_update check_last
+check_last:
+  eq last 0 -> more_headers last_header
+more_headers:
+  lt 0 rem ?
+  jump phase_update
+last_header:
+  eq rem 0 ?
+phase_update:
+  add next last 1
+  bytes.write state 0 u64le next ?
+  bytes.write state 40 u64le rem ?
+  bytes.write state 56 u64le 1 ?
+  set kind 0
+  set start 0
+  eq base 0 -> first_metadata replacement_metadata
+first_metadata:
+  set size n
+  set pts 0
+  set duration 0
+  return ok
+audio:
+  eq phase 2 ?
+  bytes.read ch state 8 u64le ?
+  bytes.read hz state 16 u64le ?
+  bytes.read bps state 24 u64le ?
+  bytes.read block state 32 u64le ?
+  call ogg_flac_range packet ch hz bps block strict at samples end ?
+  eq strict 0 -> put_audio continuity
+continuity:
+  bytes.read previous state 48 u64le ?
+  eq previous at ?
+  eq gp 0xffffffffffffffff -> put_audio granule
+granule:
+  eq gp end ?
+put_audio:
+  sub room 0x7fffffffffffffff end
+  le base room ?
+  bytes.write state 48 u64le end ?
+  set kind 1
+  set start 0
+  set size n
+  add pts base at
+  set duration samples
+  return ok
+end
+
+# Stock's default FLAC decoder does not consult the frame CRC16. The shared
+# checked decoder always does. Only its private PCM input may be normalized,
+# after callbacks consumed the original frame. Transmuxed bytes never change.
+proc ogg_flac_pcm_footer in packet:mutbytes strict:word changed?:word ok = changed err =
+  locals n:word at:word start:word seed:word crc:word stored:word
+  eq strict 0 -> inspect unchanged
+inspect:
+  bytes.len n packet
+  le 2 n ?
+  sub at n 2
+  set start 0
+  set seed 0
+  call flac_crc16 packet start at seed crc ?
+  bytes.read stored packet at u16be ?
+  eq crc stored -> unchanged correct
+correct:
+  bytes.write packet at u16be crc ?
+  set changed 1
+  return ok
+unchanged:
+  set changed 0
+  return ok
+end
+
+proc ogg_flac_finish in state:bytes strict:word pending:word eos:word samples?:word ok = samples err =
+  locals phase:word end:word
+  bytes.read phase state 0 u64le ?
+  eq phase 2 ?
+  bytes.read end state 48 u64le ?
+  eq strict 0 -> stock complete
+stock:
+  # The registered Ogg demuxer requires the first non-header packet.
+  lt 0 end ?
+  jump done
+complete:
+  eq eos 1 ?
+  eq pending 0 ?
+done:
+  set samples end
+  return ok
+end
+
+proc ogg_flac_shape in state:bytes channels?:word rate?:word bits?:word block?:word capacity?:word ok = channels rate bits block capacity err =
+  locals phase:word ch:word hz:word bps:word max:word width:word stride:word
+  bytes.read phase state 0 u64le ?
+  eq phase 2 ?
+  bytes.read ch state 8 u64le ?
+  bytes.read hz state 16 u64le ?
+  bytes.read bps state 24 u64le ?
+  bytes.read max state 32 u64le ?
+  le bps 16 -> narrow wide
+narrow:
+  set width 2
+  jump output
+wide:
+  set width 4
+output:
+  mul stride width ch
+  mul capacity stride max
+  set channels ch
+  set rate hz
+  set bits bps
+  set block max
+  return ok
+end
+
+# Native STREAMINFO and audio frames keep their original bytes while the
+# Ogg identification prefix declares the required Vorbis-comment packet.
+proc ogg_flac_write_ident in native:bytes dst:mutbytes written?:word ok = written err =
+  locals ch:word hz:word bits:word bound:word h:word cap:word i:word at:word v:word
+  call flac_stream_fields native ch hz bits bound h ?
+  bytes.len cap dst
+  le 51 cap ?
+  bytes.write dst 0 u32be 0x7f464c41 ?
+  bytes.write dst 4 u32be 0x43010000 ?
+  bytes.store dst 8 1 ?
+  set i 0
+copy:
+  eq i 42 -> finish byte
+byte:
+  bytes.load v native i ?
+  add at i 9
+  bytes.store dst at v ?
+  add i i 1
+  jump copy
+finish:
+  bytes.store dst 13 0 ?
+  set written 51
+  return ok
+end
+
+# A Vorbis comment is a little-endian count followed by un-terminated UTF-8.
+private proc ogg_string in src:bytes pos:word at?:word end?:word ok = at end err =
+  locals n:word cap:word first:word room:word
+  bytes.read n src pos u32le ?
+  add first pos 4
+  bytes.len cap src
+  sub room cap first
+  le n room ?
+  set at first
+  add end first n
+  return ok
+end
+
+private proc ogg_layout_key in src:bytes at:word end:word yes?:word ok = yes err =
+  locals n:word i:word p:word char:word want:word
+  sub n end at
+  le 34 n -> start no
+start:
+  set i 0
+next:
+  add p at i
+  bytes.load char src p ?
+  lt char 65 -> match uppercase
+uppercase:
+  le char 90 -> lower match
+lower:
+  add char char 32
+match:
+  set want i
+  call flac_mask_tag want ?
+  eq want char -> again no
+again:
+  add i i 1
+  lt i 34 -> next found
+found:
+  set yes 1
+  return ok
+no:
+  set yes 0
+  return ok
+end
+
+# FFmpeg's bitexact vendor is the six literal bytes 'ffmpeg'. The native
+# FLAC reader consumes its recognized speaker-mask tag into the stream layout.
+# Other user comments retain their order and payload.
+proc ogg_flac_comment_plan in src:bytes channels:word first?:word entries?:word layout?:word kept?:word size?:word ok = first entries layout kept size err =
+  locals n:word tag:word len:word last:word header:word items:word at:word end:word count:word total:word saved:word pos:word mask:word remove:word bytes:word zero:word
+  bytes.len n src
+  set saved 0
+  set total 18
+  set mask 0
+  set count 0
+  set items 0
+  eq n 0 -> done present
+present:
+  call flac_stream_block src tag len last ?
+  eq tag 4 ?
+  add header len 4
+  eq n header ?
+  set zero 0
+  drop mask
+  call flac_stream_layout src[4,len] channels zero mask ?
+  set pos 4
+  call ogg_string src pos at end ?
+  bytes.read count src end u32le ?
+  add items end 4
+  set pos items
+  set saved count
+entry:
+  eq saved 0 -> complete read
+read:
+  drop at
+  drop end
+  call ogg_string src pos at end ?
+  eq mask 0 -> keep tag_key
+tag_key:
+  call ogg_layout_key src at end remove ?
+  eq remove 0 -> keep_key skip_key
+keep_key:
+  drop remove
+  jump keep
+skip_key:
+  drop remove
+  jump advance
+keep:
+  sub bytes end pos
+  add total total bytes
+  add zero zero 1
+advance:
+  set pos end
+  sub saved saved 1
+  jump entry
+complete:
+  eq pos n ?
+  set saved zero
+done:
+  set first items
+  set entries count
+  set layout mask
+  set kept saved
+  set size total
+  return ok
+end
+
+proc ogg_flac_comment in native:bytes dst:mutbytes channels:word written?:word ok = written err =
+  locals pos:word entries:word mask:word kept:word size:word cap:word length:word at:word end:word remove:word out:word from:word v:word
+  call ogg_flac_comment_plan native channels pos entries mask kept size ?
+  le size 0x1000003 ?
+  bytes.len cap dst
+  le size cap ?
+  sub length size 4
+  bytes.store dst 0 0x84 ?
+  bytes.write dst 1 u24be length ?
+  bytes.write dst 4 u32le 6 ?
+  bytes.write dst 8 u32be 0x66666d70 ?
+  bytes.write dst 12 u16be 0x6567 ?
+  bytes.write dst 14 u32le kept ?
+  set out 18
+entry:
+  eq entries 0 -> done read
+read:
+  call ogg_string native pos at end ?
+  eq mask 0 -> keep tag_key
+tag_key:
+  call ogg_layout_key native at end remove ?
+  eq remove 0 -> keep_key skip_key
+keep_key:
+  drop remove
+  jump keep
+skip_key:
+  drop remove
+  jump next
+keep:
+  set from pos
+copy:
+  eq from end -> next byte
+byte:
+  bytes.load v native from ?
+  bytes.store dst out v ?
+  add from from 1
+  add out out 1
+  jump copy
+next:
+  set pos end
+  drop at
+  drop end
+  sub entries entries 1
+  jump entry
+done:
+  set written out
+  return ok
+end
+
+proc ogg_flac_native_metadata in header:bytes saved:word length?:word last?:word keep?:word ok = length last keep err =
+  locals kind:word
+  call flac_stream_block header kind length last ?
+  eq saved 0 -> first discard
+first:
+  eq kind 4 -> comment discard
+comment:
+  set keep 1
+  return ok
+discard:
+  set keep 0
+  return ok
+end

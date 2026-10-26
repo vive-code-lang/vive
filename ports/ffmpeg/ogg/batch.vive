@@ -1,0 +1,217 @@
+import page.vive
+
+# Per in-progress page: lace count, body bytes, start and last sample
+# granules, CONT flags, 255 laces and 65,025 body bytes.
+proc ogg_batch_init in state:mutbytes capacity?:word ok = capacity err =
+  locals n:word
+  bytes.len n state
+  le 65320 n ?
+  bytes.write state 0 u64le 0 ?
+  bytes.write state 8 u64le 0 ?
+  bytes.write state 16 u64le 0 ?
+  bytes.write state 24 u64le 0xffffffffffffffff ?
+  bytes.write state 32 u64le 0 ?
+  set capacity 65025
+  return ok
+end
+
+private proc ogg_copy in src:bytes dst:mutbytes n:word ok = err =
+  locals p:word left:word v:word cap:word
+  bytes.len cap src
+  le n cap ?
+  bytes.len cap dst
+  le n cap ?
+  set p 0
+  set left n
+group:
+  le 8 left -> word tail
+word:
+  bytes.read v src p u64le ?
+  bytes.write dst p u64le v ?
+  add p p 8
+  sub left left 8
+  jump group
+tail:
+  eq left 0 -> done byte
+byte:
+  bytes.load v src p ?
+  bytes.store dst p v ?
+  add p p 1
+  sub left left 1
+  jump tail
+done:
+  return ok
+end
+
+# FFmpeg compares independently rounded microsecond times, including a
+# start granule of -1 after an entirely unfinished page.
+proc ogg_sample_time in samples:word rate:word out?:word ok = out err =
+  locals q:word r:word half:word scaled:word us:word
+  le rate 0xfffff ?
+  divmod q r samples rate ?
+  le q 9223372036853 ?
+  mul us q 1000000
+  mul scaled r 1000000
+  shr half rate 1
+  add scaled scaled half
+  divmod q r scaled rate ?
+  add out us q
+  return ok
+end
+
+private proc ogg_page_due in start:word end:word rate:word span:word due?:word ok = due err =
+  locals a:word b:word one:word elapsed:word
+  eq span 0 -> no timed
+timed:
+  eq end 0xffffffffffffffff -> no possible
+possible:
+  call ogg_sample_time end rate b ?
+  eq start 0xffffffffffffffff -> previous_unknown previous
+previous_unknown:
+  set one 1
+  call ogg_sample_time one rate a ?
+  add elapsed b a
+  jump compare
+previous:
+  call ogg_sample_time start rate a ?
+  le a b -> delta no
+delta:
+  sub elapsed b a
+compare:
+  le span elapsed -> yes no
+yes:
+  set due 1
+  return ok
+no:
+  set due 0
+  return ok
+end
+
+# A full packet larger than the remaining body forces a flush before that
+# packet. Otherwise consume as many laces as fit, possibly across pages.
+# If pos and next are equal, either a zero terminator was consumed or the
+# previous page must be flushed before this packet can be retried.
+proc ogg_batch_add in src:bytes state:mutbytes pos:word end:word rate:word span:word eof:word next?:word done?:word flush?:word ok = next done flush err =
+  locals n:word cap:word count:word used:word room:word left:word q:word tail:word laces:word free:word put:word bytes:word terminal:word final:word start:word gp:word due:word i:word at:word to:word full:word
+  bytes.len cap state
+  le 65320 cap ?
+  bytes.len n src
+  le pos n ?
+  le end 0x7fffffffffffffff ?
+  le 1 rate ?
+  le rate 0xfffff ?
+  le eof 1 ?
+  bytes.read count state 0 u64le ?
+  lt count 255 ?
+  bytes.read used state 8 u64le ?
+  le used 65025 ?
+  sub left n pos
+  sub room 65025 used
+  eq pos 0 -> pressure copying
+pressure:
+  eq used 0 -> copying enough
+enough:
+  le left room -> copying preceding
+preceding:
+  set next pos
+  set done 0
+  set flush 1
+  return ok
+copying:
+  divmod q tail left 255 ?
+  add laces q 1
+  sub free 255 count
+  le laces free -> complete partial
+complete:
+  set put laces
+  set terminal 1
+  set bytes left
+  set final tail
+  jump check
+partial:
+  set put free
+  set terminal 0
+  mul bytes free 255
+  set final 255
+check:
+  le bytes room ?
+  bytes.read start state 16 u64le ?
+  bytes.read gp state 24 u64le ?
+  eq terminal 0 -> duration set_end
+set_end:
+  set gp end
+duration:
+  call ogg_page_due start gp rate span due ?
+  eq count 0 -> continued lacing
+continued:
+  eq pos 0 -> lacing mark
+mark:
+  bytes.write state 32 u64le 1 ?
+lacing:
+  set i 0
+  add at count 40
+lace:
+  add i i 1
+  eq i put -> last more
+more:
+  bytes.store state at 255 ?
+  add at at 1
+  jump lace
+last:
+  bytes.store state at final ?
+  add to used 295
+  call ogg_copy src[pos,bytes] state[to,bytes] bytes ?
+  add count count put
+  add used used bytes
+  bytes.write state 0 u64le count ?
+  bytes.write state 8 u64le used ?
+  bytes.write state 24 u64le gp ?
+  set full 1
+  eq count 255 -> result timed
+timed:
+  eq due 1 -> result last_packet
+last_packet:
+  mul full eof terminal
+result:
+  add next pos bytes
+  set done terminal
+  set flush full
+  return ok
+end
+
+# Frame the buffered laces and data, stamp its last completed packet, and
+# reset the page only after the full destination has been admitted.
+proc ogg_batch_seal in state:mutbytes dst:mutbytes serial:word seq:word eos:word next?:word written?:word granule?:word ok = next written granule err =
+  locals cap:word count:word used:word gp:word flags:word last:word head:word size:word advance:word
+  bytes.len cap state
+  le 65320 cap ?
+  le eos 1 ?
+  le serial 0xffffffff ?
+  le seq 0xffffffff ?
+  bytes.read count state 0 u64le ?
+  lt 0 count ?
+  le count 255 ?
+  bytes.read used state 8 u64le ?
+  le used 65025 ?
+  bytes.read gp state 24 u64le ?
+  bytes.read flags state 32 u64le ?
+  le flags 1 ?
+  shl last eos 2
+  add flags flags last
+  add head count 27
+  add size head used
+  bytes.len cap dst
+  le size cap ?
+  call ogg_copy state[40,count] dst[27,count] count ?
+  call ogg_copy state[295,used] dst[head,used] used ?
+  call ogg_seal_page dst size serial seq flags gp count advance ?
+  bytes.write state 0 u64le 0 ?
+  bytes.write state 8 u64le 0 ?
+  bytes.write state 16 u64le gp ?
+  bytes.write state 24 u64le 0xffffffffffffffff ?
+  bytes.write state 32 u64le 0 ?
+  set next advance
+  set written size
+  set granule gp
+  return ok
+end
