@@ -2,7 +2,14 @@
 
 ## 0.1-draft.6 - contract revision 5
 
-Core removes the `slots.reserve_gap` opcode. Import `std/sparse_gap.vive` and replace `slots.reserve_gap cells count cut` with `call reserve_gap<T> cells count cut`. The ordinary checked procedure validates the cut, reserves before moving any resident, and moves the suffix in descending order. Its existing complete-instruction optimization now emits bulk relocation directly; the dedicated C gap helper is removed. Allocation, storage layout and the C compiler remain trusted native boundaries.
+Correction: the earlier vector and sparse helper removals relocated algorithms
+into compiler-generated C. They did not meet the native-Vive implementation
+goal. Packed-byte maps also bypassed their checked bodies. All three now use
+ordinary instruction lowering. Historical source reviews and timings below
+retain their original scope and are not acceptance of the corrected compiler.
+This backend correction leaves the accepted syntax and Surface contract intact.
+
+Core removes the `slots.reserve_gap` opcode. Import `std/sparse_gap.vive` and replace `slots.reserve_gap cells count cut` with `call reserve_gap<T> cells count cut`. The ordinary checked procedure validates the cut, reserves before moving any resident, and moves the suffix in descending order. The source is now compiled by the ordinary instruction emitter. The earlier complete-procedure C replacement and dense-vector bulk replacement have been removed, as has the separate C packed-map emitter. Allocation, storage layout and the C compiler remain trusted native boundaries.
 
 The pair also corrects documentation of existing borrowed reference/slice results with `@parent`, immutable `ref.hash`/`ref.eq`, and the `PackedBytes` query procedures. These library results borrow their collection and cannot escape through the typed C export. Surface scalar syntax and lowering do not use the removed opcode and remain compatible; richer Surface storage and borrowed-result connectors remain pending. VC/SF/RP identifiers and the SSH example are unchanged. Historical conformance and timing records retain their original source revisions.
 
@@ -132,3 +139,5 @@ Interface review at `3461392f658eb9c13a073c65d6c3a49db9bb3f07`: Reviewed the com
 Interface review at `6b277ab05bb84193172d09226f59c34032da5198`: Reviewed shared `slots.len`, `slots.capacity` and `slots.has` admission and deque/list resident reads from `a46290d`, composed with the vector/reserve-gap changes. Observations retain the existing read-loan and mutation rules. Surface scalar syntax, lowering and the shared contracts are unchanged, so draft.5 / contract 4 is retained. The source record advances to the final merge; existing conformance and timing reports retain their original measured revisions.
 
 Interface review at `9cb3d395b4194e9e315d4c346cbbea9584df09b9`: Reviewed ordinary sparse-gap library and exact complete-procedure recognition after removal of its dedicated C runtime helper; generated bulk movement preserves the checked reserve/refusal and resident-custody behavior. Reviewed collection-rooted reference/slice result admission, immutable key reads and PackedBytes byte-query libraries with unchanged Surface scalar lowering. Native correspondence and performance evidence remain separately scoped.
+
+Interface review at `fc13a806f2e139e56b1dc24483f4a70fee47eedb`: Removed dense-vector and sparse-gap algorithm replacement and whole-map C emission; all now compile checked source bodies through ordinary lowering. Renamed primitive byte IO module, retained general analyses, and documented remaining native runtime algorithms explicitly. Historical C-substitution performance does not establish current performance; Surface scalar syntax and contracts are unchanged.

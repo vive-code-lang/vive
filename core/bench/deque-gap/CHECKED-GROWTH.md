@@ -1,4 +1,9 @@
-# Checked sparse growth
+# Historical sparse growth measurements
+
+These measurements used an algorithm-specific C replacement for the checked
+Vive procedure. That replacement has been removed. The data remain evidence of
+the named historical compilers, not current ordinary-Vive performance or
+completion of the native-Vive migration.
 
 Vive `a681833` implements sparse gap creation with a checked procedure. Its native matcher recognizes the complete descending move loop after reserve. For all three clients, Clang emitted the same machine instructions as it did for the Core opcode in `cd8f9ab`. The isolated comparison used the application object’s `.text` section.
 
@@ -33,9 +38,9 @@ The launch ledger records the actual working directory, argument vector, PID, an
 
 The original driver checked the sum of allocation calls against frees, then wrote the free count in both total columns. A separate replay of the 72 retained audit binaries reproduced every total and digest. The replay records malloc, calloc, and first allocations through realloc separately. [Allocator call replay](results/checked/allocator-calls.tsv)
 
-## Removing the C gap helper
+## Rejected C helper relocation
 
-`9cb3d395` removes `vv_slots_reserve_gap` from the runtime header. The existing checked-procedure matcher emits the same reserve, payload movement and occupancy updates directly. The Vive library, matcher and source operations are unchanged. Allocation and the C backend remain trusted.
+`9cb3d395` removed `vv_slots_reserve_gap` from the runtime header but moved its algorithm into a compiler C template. This was incorrectly presented as native-Vive progress and was rejected. The existing checked-procedure matcher emits the same reserve, payload movement and occupancy updates directly. The Vive library, matcher and source operations are unchanged. Allocation and the C backend remain trusted.
 
 Compared with `00f9b021`, Apple Clang 21 generated identical application `__TEXT,__text` sections for wrapped words, wrapped two-word owners and repeated-growth records at both `-O2` and `-O3`. This is a comparison of six object sections, not a new timing run or equality of complete binaries. [Object results](results/helper-removal/objects.json)
 

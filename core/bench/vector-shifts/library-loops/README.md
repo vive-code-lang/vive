@@ -1,8 +1,10 @@
 # Library vector loops
 
-Core `6ce35bb5` removes the insertion/removal opcodes and C helpers. Ordinary
-Vive implements both operations; guarded recognition of adjacent-element loops
-recovers bulk movement without depending on procedure names.
+This is a historical measurement of Core `6ce35bb5`. That compiler removed the
+insertion/removal opcodes and C helpers, but replaced the Vive loops with a
+separately implemented C bulk-move algorithm. It did not complete the intended
+native-Vive migration. The recognizer has since been removed; the ratios below
+must not be attributed to the corrected ordinary-source compiler.
 
 This run compares it with an independently built Core `9e5bd7eff6890479ecba83b62c3e1c100e28e1a7`,
 Rust and C++ on Apple M5 Max/macOS arm64. C/C++ use Apple Clang 21 at `-O2`;

@@ -12,6 +12,8 @@ Vive ships a vector/stack, deque/FIFO, hash map and hash set as ordinary checked
 
 The [generic vector](std/owned-vector.md), [deque, hash map and set](std/owned-collections.md) store client-defined records with owned fields. Their algorithms, including [structural hashing and equality](std/structural_keys.vive), are Vive source. Failed growth returns the original inputs; keyed removal returns the stored value rather than a copy. [Runnable example](examples/owned-collections.vive) · [Vector timings](bench/owned-vector/README.md) · [Deque, map and set timings](bench/owned-collections/README.md)
 
+Vector shifts, sparse growth and packed-byte maps compile their checked source bodies. Earlier compilers substituted separate C algorithms for those bodies; their recorded timings are historical and do not establish performance after that correction. Allocation/growth, compaction completion and structural disposal still contain C implementation. [Current implementation boundary](runtime/README.md)
+
 A helper can borrow a read-only word span from an owner. Indices are relative to the offered range, and nested calls keep the caller's allocation live without copying it. [Source and checker rules](design/expressiveness.md#a-query-that-can-see-only-its-slice) · [Runnable example](examples/read-span.vive)
 
 Libraries can define opaque resources that must be explicitly consumed or transferred. The checker follows that obligation through aggregates, generic calls and fault cleanup. The transaction example keeps a submission pending when a reply is uncertain or belongs to a different instance. [Resource rules and example](std/resource.md)

@@ -1,22 +1,36 @@
 # Native support boundary
 
-Library algorithms belong in ordinary checked Vive. The compiler derives
-concrete layouts and emits storage operations; this directory supplies the
-remaining C host support. Generating C is still the native backend, and the C
-compiler, allocator and OS adapters remain trusted.
+Library algorithms belong in ordinary checked Vive. The native backend lowers
+those instructions to C, derives concrete layouts and calls the remaining host
+support. The C compiler, allocator and OS adapters remain trusted.
 
 | Responsibility | Source |
 | --- | --- |
 | Vector, map, set, deque and other collection algorithms | [`../std/`](../std/) |
 | Structural key algorithms | [`../std/structural_keys.vive`](../std/structural_keys.vive) |
-| Typed layouts, disposal and native instruction rendering | [`../Vive/Values/`](../Vive/Values/) |
-| Checked loop recognition, independent of library names | [`../Vive/Values/ElementLoop.lean`](../Vive/Values/ElementLoop.lean) |
+| Packed-byte map elaboration to checked source | [`../Vive/Values/ByteMap.lean`](../Vive/Values/ByteMap.lean) |
+| Typed layouts, structural disposal and native instruction rendering | [`../Vive/Values/`](../Vive/Values/) |
 | Allocation, initialized storage and host view admission | [`values.h`](values.h), [`allocation.h`](allocation.h) |
 | System-machine storage, saved words and thread launch | [`runtime.c`](runtime.c), [`runtime.h`](runtime.h) |
 | Linked channel, publication and transaction adapters | [`channel.h`](channel.h), [`publication.h`](publication.h), [`transaction.h`](transaction.h) |
 
-Ordered vector insertion/removal and sparse gap growth have no dedicated C
-helper or language opcode. The Vive libraries compose checked transfers;
-native loop recognition emits bulk movement over the derived element layout.
-The allocator and storage representation remain C host support. This migration
-does not replace the C backend or establish a native-refinement proof.
+Vector insertion/removal and sparse gap growth execute the checked transfers in
+their Vive library bodies. Packed-byte maps elaborate to checked instructions
+and use the same emitter. There is no algorithm-specific C replacement for
+these bodies. General optimizations may simplify their instructions or remove
+proved-redundant checks; they must not bypass the source with a separately
+maintained implementation of a library algorithm.
+
+The earlier vector-loop and sparse-gap recognizers and packed-map C emitter
+did bypass those bodies. Removing a named C helper while emitting the same
+algorithm from the compiler was relocation, not a native-Vive migration. Their
+historical measurements do not describe the corrected compiler.
+
+C implementation remains in allocation/growth, sparse occupancy bookkeeping,
+view admission, compaction finish, and compiler-derived structural disposal.
+In particular, `vv_compact_finish` still moves the unread suffix, and
+`CLayout.emitDrop` still generates container traversal. These are existing
+primitive/runtime implementations, not completed Vive ports. Narrowing those
+boundaries requires real checked-source implementations and separate safety
+and performance validation. Generating C instructions from Vive is the current
+backend; this work does not replace that backend or prove native refinement.

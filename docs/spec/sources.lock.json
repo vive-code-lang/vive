@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9cb3d395b4194e9e315d4c346cbbea9584df09b9",
+  "reviewed_commit": "fc13a806f2e139e56b1dc24483f4a70fee47eedb",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -91,7 +91,7 @@
       "path": "core/Vive/Values/ByteMap.lean"
     },
     {
-      "path": "core/Vive/Values/CByteMap.lean"
+      "path": "core/Vive/Values/CByteIO.lean"
     },
     {
       "path": "core/Vive/Values/LiteralTable.lean"
@@ -235,9 +235,6 @@
       "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
     },
     {
-      "path": "core/Vive/Values/ElementLoop.lean"
-    },
-    {
       "path": "core/std/owned_vector.vive"
     },
     {
@@ -262,5 +259,5 @@
       "path": "core/std/owned_hash_set.vive"
     }
   ],
-  "review_reason": "Reviewed ordinary sparse-gap library and exact complete-procedure recognition after removal of its dedicated C runtime helper; generated bulk movement preserves the checked reserve/refusal and resident-custody behavior. Reviewed collection-rooted reference/slice result admission, immutable key reads and PackedBytes byte-query libraries with unchanged Surface scalar lowering. Native correspondence and performance evidence remain separately scoped."
+  "review_reason": "Removed dense-vector and sparse-gap algorithm replacement and whole-map C emission; all now compile checked source bodies through ordinary lowering. Renamed primitive byte IO module, retained general analyses, and documented remaining native runtime algorithms explicitly. Historical C-substitution performance does not establish current performance; Surface scalar syntax and contracts are unchanged."
 }
