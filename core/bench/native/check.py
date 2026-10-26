@@ -106,6 +106,7 @@ def cases():
         Case(handoff, (), "ok", {}, {0: 1, 1: 1}),
         Case(handoff, ("--deny", "1", "0"), "err", {}, {0: 1}),
         Case(handoff, fail_alloc, "err", {}, {}),
+        Case(HERE / "idle-failure.vive", (), "ok", {0: 15, 1: 25}, {}),
         Case(HERE / "allocation-limit.vive", (), "ok", {1: 23}, {0: 1}),
     ]
 
@@ -214,14 +215,23 @@ def check_thread_creation_failure(backend, compiler, work):
     shim = (HERE / "pthread-create-failure.c", "-Wl,--wrap=pthread_create")
     pure_exe = work / "pure"
     compile_native(backend, compiler, pure, pure_exe, *shim)
-    native = json.loads(run([pure_exe], timeout=10))
+    result = subprocess.run([pure_exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stderr) == (0, "pthread_create: EAGAIN\n"), result
+    native = json.loads(result.stdout)
     reference = json.loads(run([backend, "reference", pure], timeout=10))
     verify(Case(pure, (), "ok", {}, {0: 1, 1: 1}), native, reference)
+
+    for source in (DEFRA / "transaction.vive", HERE / "channel-status.vive", HERE / "idle-failure.vive"):
+        exe = work / f"no-thread-{source.stem}"
+        compile_native(backend, compiler, source, exe, *shim)
+        result = subprocess.run([exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        assert (result.returncode, result.stderr) == (0, ""), (source, result)
+        assert json.loads(result.stdout) == json.loads(run([backend, "reference", source], timeout=10))
 
     blocking_exe = work / "blocking"
     compile_native(backend, compiler, HERE / "channel-stream.vive", blocking_exe, *shim)
     result = subprocess.run([blocking_exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
-    assert result.returncode == 70, (result.returncode, result.stdout, result.stderr)
+    assert (result.returncode, result.stderr) == (70, "pthread_create: EAGAIN\n"), result
 
 
 def check_default_runtime(backend, compiler, work):
@@ -303,7 +313,7 @@ def main():
         check_buffer_export(backend, compiler, work)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
           f"{rejected} invalid sources were rejected.")
-    print("2 host fault tests passed with pthread_create forced to return EAGAIN.")
+    print("Three idle-sibling programs made zero pthread_create calls; two live-sibling programs exercised EAGAIN.")
     print("Default builds sent twice with realloc denied and returned service status 0/1 on success/cancel with malloc denied.")
     print("4 calls through the exported C ABI passed and 3 checked procedures were refused export.")
 
