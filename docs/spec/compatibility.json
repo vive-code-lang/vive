@@ -627,6 +627,28 @@
         "VC-010",
         "VC-011"
       ]
+    },
+    {
+      "id": "byte-reborrow-readers",
+      "path": "core/bench/byte-views/native.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005"
+      ],
+      "note": "reborrow passes one mutbytes actual to two read-only parameters, then stores through the caller"
+    },
+    {
+      "id": "byte-reborrow-mixed",
+      "path": "core/spec/examples/byte-reborrow-mixed.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005"
+      ],
+      "note": "a reader and a writer cannot share an actual in one call"
     }
   ]
 }

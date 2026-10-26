@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "37b7edcd413f262835f9a454ede30243829a26ee",
-  "reviewed_core_revision": "37b7edcd413f262835f9a454ede30243829a26ee",
+  "git_base": "b401691e777d188fecba9a6071633e2fc7c6bdf8",
+  "reviewed_core_revision": "0c0cdc66b5924646aefc5bfbabba20766f7b03c0",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -19,7 +19,9 @@
     "core/spec/examples/host-duplicate-exit.vive",
     "core/design/protocol-obligations/client.vive",
     "core/std/structural_keys.vive",
-    "core/examples/service-retry.vive"
+    "core/examples/service-retry.vive",
+    "core/bench/byte-views/native.vive",
+    "core/spec/examples/byte-reborrow-mixed.vive"
   ],
   "fixtures": [
     {
@@ -103,6 +105,18 @@
     {
       "id": "uncertain-transaction-retry",
       "profile": "system",
+      "outcome": "passed",
+      "expected": "negative"
+    },
+    {
+      "id": "byte-reborrow-readers",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "byte-reborrow-mixed",
+      "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
     }

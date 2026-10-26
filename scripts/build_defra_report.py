@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Report application build evidence separately from the candidate leaf kernel."""
 import json
-import hashlib
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -14,9 +13,8 @@ def main():
         p=DOCS/f'results/defra-baseline-{language}.json'
         if p.exists():baselines[language]=json.loads(p.read_text())
     counter=json.loads((DOCS/'results/defra-counter.json').read_text())
-    source=(ROOT/'examples/defra/int64_counter.vive').read_bytes()
-    assert hashlib.sha256(source).hexdigest()==counter['source_sha256']
-    (DOCS/'data/defra-counter.vive').write_bytes(source)
+    # Render the historical record against its retained tested source snapshot.
+    # Do not replace docs/vive/data/defra-counter.vive with current working source.
     lines=['# From tiny kernels to pinned DefraDB baselines','',
            'This follow-up builds the real pinned applications, inspects retained code, and implements the first Defra-specific arithmetic primitive. Application baselines, scalar-kernel results and full database parity are separate evidence. No candidate full database exists; no feature-equivalent deployment reduction has been established.','',
            '## Fixed sources and toolchains','',
