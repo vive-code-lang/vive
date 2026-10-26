@@ -12,6 +12,8 @@ cat capture.s16le | "$app" -f s16le -ar 48000 -ac 2 -i - -f flac - > capture.fla
 
 A raw PCM pipe emits its 42-byte metadata header immediately. Each complete block of 4,096 samples per channel is encoded and flushed without waiting for another input block. EOF publishes a final short block if any whole samples remain. WAVE input uses the existing checked RIFF demuxer. A WAVE pipe is spooled so its declared container and data extent can be validated; trailing RIFF chunks never become audio.
 
+The standalone command also [decodes native FLAC at other source precisions and channel counts](flac_decode.md).
+
 The fixed-block frame number is zero-based. For frame `i`, the starting sample is `i × 4096` and its timestamp is that sample divided by the rate. Regular outputs, including stdout redirected to a regular file, are finalized with the actual sample count, minimum and maximum encoded frame sizes, and the MD5 of the original interleaved PCM. STREAMINFO stores 4,096 as both declared block sizes, so the final frame can be shorter. Empty files contain no audio packets and use the MD5 of empty PCM. The 36-bit total field is zero for an empty stream. Actual sample seeking was verified against reference libFLAC on the regular files. [STREAMINFO specification](https://www.rfc-editor.org/rfc/rfc9639.html#section-8.2)
 
 A nonseekable or append-only output advertises unknown total samples and frame-size bounds, with an all-zero MD5. Already published whole frames remain decodable if the input later ends partway through a PCM sample. The process reports failure and emits no such incomplete frame. A regular input cannot be used as its own output, including stdout opened in append mode on that input.

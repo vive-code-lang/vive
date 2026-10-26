@@ -1,0 +1,1209 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "depths": {
+    "1": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "2": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "4": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "8": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "16": {
+      "direct": 225,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "24": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "32": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "33": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "34": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "36": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    },
+    "40": {
+      "direct": 113,
+      "stock": {
+        "negative_stride": false,
+        "status": {
+          "key": 0,
+          "delta": 0,
+          "duplicate": 0,
+          "bad": 0,
+          "after-bad": 0,
+          "follow": 0,
+          "key2": 0,
+          "palette-only": 0,
+          "short-palette": 0,
+          "after-palette": 0
+        },
+        "verified_outputs": [
+          "after-palette",
+          "delta",
+          "duplicate",
+          "held-delta",
+          "held-key",
+          "held-key2",
+          "key",
+          "key2",
+          "palette-only",
+          "short-palette"
+        ],
+        "damaged_packet_published": true
+      },
+      "vive": [
+        {
+          "negative_stride": false,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        },
+        {
+          "negative_stride": true,
+          "status": {
+            "initial-duplicate": -1094995529,
+            "initial-delta": -1094995529,
+            "key": 0,
+            "delta": 0,
+            "duplicate": 0,
+            "bad": -1094995529,
+            "after-bad": 0,
+            "follow": 0,
+            "key2": 0,
+            "palette-only": 0,
+            "short-palette": 0,
+            "after-palette": 0
+          },
+          "verified_outputs": [
+            "after-bad",
+            "after-palette",
+            "delta",
+            "duplicate",
+            "follow",
+            "held-delta",
+            "held-key",
+            "held-key2",
+            "key",
+            "key2",
+            "palette-only",
+            "short-palette"
+          ],
+          "damaged_packet_published": false
+        }
+      ]
+    }
+  },
+  "callback_imports": {
+    "stock": [],
+    "vive": [
+      "vive_qtrle_depth_pass",
+      "vive_qtrle_rgb24_pass"
+    ]
+  },
+  "unsupported_depths": [
+    0,
+    3,
+    5,
+    12,
+    15,
+    31,
+    35,
+    48,
+    64
+  ],
+  "movies": {
+    "1": {
+      "movie": "Animation-Monochrome.mov",
+      "codec_name": "qtrle",
+      "width": 320,
+      "height": 240,
+      "pix_fmt": "pal8",
+      "nb_read_frames": "38",
+      "visible_bytes_including_palette": 2957312,
+      "dispatch_depth": 1,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-1bit:0::",
+        "vive": "qtrle-1bit:0::"
+      }
+    },
+    "2": {
+      "movie": "Animation-4Greys.mov",
+      "codec_name": "qtrle",
+      "width": 320,
+      "height": 240,
+      "pix_fmt": "pal8",
+      "nb_read_frames": "38",
+      "visible_bytes_including_palette": 2957312,
+      "dispatch_depth": 2,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-2bit:0::",
+        "vive": "qtrle-2bit:0::"
+      }
+    },
+    "4": {
+      "movie": "Animation-16Greys.mov",
+      "codec_name": "qtrle",
+      "width": 320,
+      "height": 240,
+      "pix_fmt": "pal8",
+      "nb_read_frames": "38",
+      "visible_bytes_including_palette": 2957312,
+      "dispatch_depth": 4,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-4bit:0::",
+        "vive": "qtrle-4bit:0::"
+      }
+    },
+    "8": {
+      "movie": "criticalpath-credits.mov",
+      "codec_name": "qtrle",
+      "width": 640,
+      "height": 480,
+      "pix_fmt": "pal8",
+      "nb_read_frames": "167",
+      "visible_bytes_including_palette": 51473408,
+      "dispatch_depth": 8,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-8bit:0::",
+        "vive": "qtrle-8bit:0::"
+      }
+    },
+    "16": {
+      "movie": "mr-cork-rle.mov",
+      "codec_name": "qtrle",
+      "width": 160,
+      "height": 120,
+      "pix_fmt": "rgb555le",
+      "nb_read_frames": "83",
+      "visible_bytes_including_palette": 3187200,
+      "dispatch_depth": 16,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-16bit:0::",
+        "vive": "qtrle-16bit:0::"
+      }
+    },
+    "24": {
+      "movie": "aletrek-rle.mov",
+      "codec_name": "qtrle",
+      "width": 160,
+      "height": 120,
+      "pix_fmt": "rgb24",
+      "nb_read_frames": "34",
+      "visible_bytes_including_palette": 1958400,
+      "dispatch_depth": 24,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-24bit:0::",
+        "vive": "qtrle-24bit:0::"
+      }
+    },
+    "32": {
+      "movie": "ultra_demo_720_480_32bpp_rle.mov",
+      "codec_name": "qtrle",
+      "width": 720,
+      "height": 480,
+      "pix_fmt": "argb",
+      "nb_read_frames": "26",
+      "visible_bytes_including_palette": 35942400,
+      "dispatch_depth": 32,
+      "forced_refusal_status": 183,
+      "fate": {
+        "stock": "qtrle-32bit:0::",
+        "vive": "qtrle-32bit:0::"
+      }
+    }
+  },
+  "asan_ubsan_packets": {
+    "1": 561,
+    "2": 596,
+    "4": 596,
+    "8": 596,
+    "16": 564,
+    "32": 596,
+    "33": 561,
+    "34": 596,
+    "36": 596,
+    "40": 596
+  }
+}

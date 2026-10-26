@@ -1,0 +1,283 @@
+import storage
+
+# QuickTime sends an RGB555 word most-significant byte first. FFmpeg exposes
+# that word in native order. ARGB is four bytes in wire order on both hosts.
+# Indexed modes expand high-bit-first into one palette index per visible pixel.
+private proc qtrle_group in src:bytes dst:mutbytes source:word at:word visible:word bits:word big:word ok = err =
+  locals value:word byte:word index:word shift:word mask:word left:word pos:word out:word
+  eq bits 16 -> rgb555 other
+rgb555:
+  bytes.read value src source u16be ?
+  eq big 0 -> little big_endian
+little:
+  bytes.write dst at u16le value ?
+  return ok
+big_endian:
+  bytes.write dst at u16be value ?
+  return ok
+other:
+  eq bits 32 -> argb indexed
+argb:
+  bytes.read value src source u32be ?
+  bytes.write dst at u32be value ?
+  return ok
+indexed:
+  set mask 1
+  shl mask mask bits
+  sub mask mask 1
+  set left visible
+  set pos source
+  set out at
+packed_byte:
+  bytes.load byte src pos ?
+  add pos pos 1
+  set shift 8
+pixel:
+  sub shift shift bits
+  shr index byte shift
+  and index index mask
+  bytes.store dst out index ?
+  add out out 1
+  sub left left 1
+  eq left 0 -> done continued
+continued:
+  eq shift 0 -> packed_byte pixel
+done:
+  return ok
+end
+
+# Dry and paint use the same stream parser. Unit counts for indexed pixels are
+# rounded to a whole coded group. The invisible end of the last group is
+# consumed from the packet but never stored in a frame's alignment padding.
+proc qtrle_depth_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word depth:word big:word paint:word out?:word ok = out err =
+  locals bits:word group:word coded:word stride:word groups:word spare:word n:word stop:word flags:word row:word end:word pos:word lines:word
+  locals seen:word col:word skip:word op:word run:word copies:word step:word remain:word source:word bytes:word x:word span:word row_at:word at:word
+  locals changed:word area:word visible:word left:word
+  lt 0 width ?
+  le width 0x7fffffff ?
+  lt 0 height ?
+  le height 0x7fffffff ?
+  le paint 1 ?
+  le big 1 ?
+  set bits depth
+  lt 32 bits -> gray layout
+gray:
+  sub bits bits 32
+  le bits 8 ?
+layout:
+  set stride 1
+  set coded 4
+  eq bits 1 -> mono maybe_two
+mono:
+  set group 16
+  set coded 2
+  jump header
+maybe_two:
+  eq bits 2 -> two maybe_four
+two:
+  set group 16
+  jump header
+maybe_four:
+  eq bits 4 -> four maybe_eight
+four:
+  set group 8
+  jump header
+maybe_eight:
+  eq bits 8 -> eight maybe_sixteen
+eight:
+  set group 4
+  jump header
+maybe_sixteen:
+  set group 1
+  eq bits 16 -> sixteen thirty_two
+sixteen:
+  set coded 2
+  set stride 2
+  jump header
+thirty_two:
+  eq bits 32 ?
+  set stride 4
+header:
+  add groups width group
+  sub groups groups 1
+  divmod groups spare groups group ?
+  bytes.len n src
+  bytes.read flags src 0 u32be ?
+  and stop flags 0x3fffffff
+  le 4 stop ?
+  le stop n ?
+  lt stop 8 -> unchanged flags_at
+flags_at:
+  bytes.read flags src 4 u16be ?
+  and flags flags 8
+  eq flags 0 -> whole partial
+whole:
+  set row 0
+  set end height
+  set pos 6
+  jump range
+partial:
+  le 14 stop ?
+  bytes.read row src 6 u16be ?
+  bytes.read lines src 10 u16be ?
+  add end row lines
+  le end height ?
+  set pos 14
+range:
+  eq row end -> unchanged prepare
+prepare:
+  set changed 0
+  set seen 0
+  set col 0
+  eq paint 0 -> grammar geometry
+geometry:
+  le flipped 1 ?
+  mul bytes width stride
+  le bytes pitch ?
+  le pitch 0x80000000 ?
+  sub at height 1
+  mul at at pitch
+  add at at bytes
+  bytes.len n dst
+  le at n ?
+grammar:
+  eq bits 1 -> mono_pair line
+line:
+  eq row end -> finish first_skip
+first_skip:
+  lt pos stop ?
+  bytes.load skip src pos ?
+  add pos pos 1
+  eq skip 0 -> terminator begin_line
+terminator:
+  eq pos stop ?
+  jump finish
+begin_line:
+  sub col skip 1
+  le col groups ?
+command:
+  lt pos stop ?
+  bytes.load op src pos ?
+  add pos pos 1
+  eq op 255 -> end_line escape
+end_line:
+  add row row 1
+  jump line
+escape:
+  eq op 0 -> extra_skip length
+extra_skip:
+  lt pos stop ?
+  bytes.load skip src pos ?
+  add pos pos 1
+  lt 0 skip ?
+  sub skip skip 1
+  add col col skip
+  le col groups ?
+  jump command
+
+# One-bit QTRLE has no line-level initial skip or EOL opcode. Every pair
+# carries a skip: bit 7 starts a new row, and the remaining bits skip groups
+# of 16 pixels. Opcode -1 moves only, and zero terminates the picture.
+mono_pair:
+  sub remain stop pos
+  le 2 remain ?
+  bytes.load skip src pos ?
+  add pos pos 1
+  bytes.load op src pos ?
+  add pos pos 1
+  eq op 0 -> finish mono_position
+mono_position:
+  lt skip 128 -> mono_relative mono_new
+mono_new:
+  eq seen 0 -> mono_first mono_next
+mono_next:
+  add row row 1
+  eq row end -> mono_end mono_first
+mono_end:
+  eq op 255 ?
+  eq skip 128 ?
+  jump finish
+mono_first:
+  set seen 1
+  and col skip 0x7f
+  jump mono_skip
+mono_relative:
+  eq seen 1 ?
+  add col col skip
+mono_skip:
+  le col groups ?
+  eq op 255 -> mono_pair length
+
+length:
+  lt op 128 -> literal repeat
+literal:
+  set run op
+  set copies run
+  set step coded
+  jump bounds
+repeat:
+  sub run 256 op
+  set copies 1
+  set step 0
+bounds:
+  sub remain groups col
+  le run remain ?
+  mul bytes copies coded
+  sub remain stop pos
+  le bytes remain ?
+  set source pos
+  add pos pos bytes
+  mul x col group
+  sub remain width x
+  mul span run group
+  select.le span span remain span remain
+  add changed changed span
+  eq paint 0 -> advance loc
+loc:
+  set row_at row
+  eq flipped 0 -> output bottom_up
+bottom_up:
+  sub row_at height row
+  sub row_at row_at 1
+output:
+  mul row_at row_at pitch
+  mul at x stride
+  add at at row_at
+  set left span
+emit:
+  select.le visible left group left group
+  call qtrle_group src dst source at visible bits big ?
+  sub left left visible
+  eq left 0 -> advance next_group
+next_group:
+  add source source step
+  mul bytes visible stride
+  add at at bytes
+  jump emit
+advance:
+  add col col run
+  eq bits 1 -> mono_pair command
+finish:
+  eq changed 0 -> unchanged classify
+classify:
+  mul area width height
+  select.eq out changed area 2 1
+  return ok
+unchanged:
+  set out 0
+  return ok
+end
+
+proc qtrle_depth in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word depth:word big:word out?:word ok = out err =
+  locals paint:word kind:word
+  set paint 0
+  call qtrle_depth_pass src dst width height pitch flipped depth big paint kind ?
+  eq kind 0 -> unchanged apply
+apply:
+  set paint 1
+  call qtrle_depth_pass src dst width height pitch flipped depth big paint out ?
+  return ok
+unchanged:
+  set out 0
+  return ok
+end

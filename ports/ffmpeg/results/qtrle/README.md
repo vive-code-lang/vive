@@ -1,4 +1,8 @@
-# RGB24 QuickTime Animation results
+# QuickTime Animation decoder results
+
+The all-depth decoder matched stock FFmpeg 8.1.1 across 424 frames from seven upstream FATE movies, including the full palettes for indexed images and alpha for ARGB. The registered API also exercised all eleven accepted coded-depth values, both stride directions and recovery after a refused packet. [All-depth qualification](depths.json) · [Decoder and reproduction commands](../../upstream/qtrle.md)
+
+## RGB24 experiments
 
 The checked decoder and stock FFmpeg 8.1.1 produced identical RGB pixels on two genuine inter-frame MOVs and the official 24-bit sample, `aletrek-rle.mov`. Both public FATE targets passed on stock and hybrid. With an earlier valid output held, the checked decoder rejected a truncated delta before writing pixels; the next duplicate reused the last valid backing and the next valid delta used its contents. Stock published a partially changed image for the same malformed input. [Registration, buffer ownership and reproduction](../../upstream/qtrle.md) · [Functional evidence](functional.json)
 

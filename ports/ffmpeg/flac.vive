@@ -19,28 +19,12 @@ aligned:
   return ok
 end
 
-# The owner holds signed samples as two's-complement words. Biasing by 32768
-# puts exactly the signed 16-bit interval in the unsigned range 0..65535.
-private proc flac_check_mono in samples:owner count:word ok = err =
-  locals i:word sample:word biased:word
-  set i 0
-next:
-  lt i count -> check done
-check:
-  owner.load sample samples i ?
-  add biased sample 32768
-  le biased 65535 ?
-  drop sample
-  add i i 1
-  jump next
-done:
-  return ok
-end
-
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.
-private proc flac_stereo in a:owner b:owner count:word assignment:word ok = err =
-  locals i:word left:word right:word half:word biased:word
+private proc flac_stereo in a:owner b:owner count:word assignment:word bps:word ok = err =
+  locals i:word left:word right:word half:word biased:word bias:word span:word
+  shl span 1 bps
+  shr bias span 1
   set i 0
 next:
   lt i count -> load done
@@ -60,18 +44,16 @@ from_right:
   jump range
 mid_side:
   eq assignment 10 ?
-  # left = mid + ceil(side / 2), right = left - side. Bias the signed 17-bit
-  # side by 65536 before shifting, retaining the low bit for negative odd sides.
-  add half right 65537
-  shr half half 1
-  sub half half 32768
+  # left = mid + ceil(side / 2), including negative odd side values.
+  add half right 1
+  sar half half 1 64
   add left left half
   sub right left right
 range:
-  add biased left 32768
-  le biased 65535 ?
-  add biased right 32768
-  le biased 65535 ?
+  add biased left bias
+  lt biased span ?
+  add biased right bias
+  lt biased span ?
   owner.store a i left ?
   owner.store b i right ?
   drop left
@@ -82,15 +64,25 @@ done:
   return ok
 end
 
-private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word stride:word ok = err =
-  locals i:word sample:word
+private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word stride:word bps:word target:word ok = err =
+  locals i:word sample:word shift:word mask:word
+  sub shift target bps
+  shl mask 1 target
+  sub mask mask 1
   set i 0
 next:
   lt i count -> emit done
 emit:
   owner.load sample samples i ?
-  and sample sample 65535
+  shl sample sample shift
+  and sample sample mask
+  eq target 16 -> narrow wide
+narrow:
   call write_le16 dst at sample ?
+  jump advance
+wide:
+  call write_le32 dst at sample ?
+advance:
   drop sample
   add at at stride
   add i i 1
@@ -99,25 +91,85 @@ done:
   return ok
 end
 
-# Decode one frame from src, returning interleaved S16LE bytes written to dst
-# and source bytes consumed. Invalid input, a short dst, or allocation failure
+# Independent surround channels arrive as whole subframes. Keep the interleaved
+# output private until every channel and the frame footer have been accepted.
+private proc flac_collect_plane in plane:owner packed:owner count:word channel:word channels:word ok = err =
+  locals i:word at:word sample:word
+  set i 0
+  set at channel
+next:
+  lt i count -> copy done
+copy:
+  owner.load sample plane i ?
+  owner.store packed at sample ?
+  drop sample
+  add at at channels
+  add i i 1
+  jump next
+done:
+  return ok
+end
+
+private proc flac_surround in src:bytes dst:mutbytes pos:word block:word channels:word bps:word target:word consumed?:word ok = consumed err =
+  locals channel:word total:word at:word step:word used:word plane:owner packed:owner
+  mul total block channels
+  owner.new plane block ?
+  owner.new packed total else drop_plane
+  set channel 0
+next:
+  call flac_subframe src pos block bps plane else drop_packed
+  call flac_collect_plane plane packed block channel channels else drop_packed
+  add channel channel 1
+  lt channel channels -> next footer
+footer:
+  call flac_end src pos used else drop_packed
+  set at 0
+  shr step target 3
+  call flac_write_plane dst packed total at step bps target else drop_packed
+  drop packed
+  drop plane
+  set consumed used
+  return ok
+drop_packed:
+  drop packed
+drop_plane:
+  drop plane
+  return err
+end
+
+# Decode left-aligned interleaved S16LE (up to 16 bits) or S32LE. Return
+# the bytes written and the source bytes consumed. Invalid input, a short dst, or allocation failure
 # leaves the destination and both host result words untouched.
 proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word pcmBytes?:word consumedBytes?:word ok = pcmBytes consumedBytes err =
   locals start:word block:word assignment:word strategy:word number:word first:word pos:word
-  locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word a:owner b:owner
-  eq bps 16 ?
+  locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word sampleBytes:word target:word a:owner b:owner
+  le 4 bps ?
+  le bps 32 ?
   le 1 channels ?
-  le channels 2 ?
+  le channels 8 ?
   le maxBlock 65535 ?
   set start 0
   call flac_parse_frame_header src start channels rate bps maxBlock block assignment strategy number first ?
   le 1 block ?
   le block maxBlock ?
-  shl stride channels 1
+  le bps 16 -> narrow wide
+narrow:
+  set sampleBytes 2
+  jump size
+wide:
+  set sampleBytes 4
+size:
+  shl target sampleBytes 3
+  mul stride channels sampleBytes
   mul pcm block stride
   bytes.len capacity dst
   le pcm capacity ?
   shl pos first 3
+  le channels 2 -> mono_or_stereo surround
+surround:
+  call flac_surround src dst pos block channels bps target consumed ?
+  jump publish
+mono_or_stereo:
   set widthA bps
   set widthB bps
   eq assignment 9 -> side_first side_second
@@ -134,22 +186,22 @@ allocate:
   eq channels 1 -> mono stereo
 mono:
   call flac_end src pos consumed else drop_a
-  call flac_check_mono a block else drop_a
   set at 0
-  call flac_write_plane dst a block at stride else drop_a
+  call flac_write_plane dst a block at stride bps target else drop_a
   jump finish
 stereo:
   owner.new b block else drop_a
   call flac_subframe src pos block widthB b else drop_b
   call flac_end src pos consumed else drop_b
-  call flac_stereo a b block assignment else drop_b
+  call flac_stereo a b block assignment bps else drop_b
   set at 0
-  call flac_write_plane dst a block at stride else drop_b
-  set at 2
-  call flac_write_plane dst b block at stride else drop_b
+  call flac_write_plane dst a block at stride bps target else drop_b
+  set at sampleBytes
+  call flac_write_plane dst b block at stride bps target else drop_b
   drop b
 finish:
   drop a
+publish:
   set pcmBytes pcm
   set consumedBytes consumed
   return ok

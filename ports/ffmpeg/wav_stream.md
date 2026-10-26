@@ -1,6 +1,6 @@
 # Streaming WAVE input
 
-The standalone command can read 16-bit mono or stereo PCM WAVE from a pipe and write raw PCM, A-law, μ-law, or FLAC while the producer is still running.
+The standalone command can read unsigned 8-bit or signed little-endian 16-, 24- and 32-bit PCM WAVE with one to eight channels. It can emit raw PCM while the producer is still running. The existing FLAC writer accepts 16-bit mono or stereo input.
 
 ```sh
 python3 ports/ffmpeg/build.py --out .research-cache/ffmpeg/vive
@@ -8,11 +8,11 @@ ffmpeg -v error -f s16le -ar 48000 -ac 2 -i stereo.s16le -c:a pcm_s16le -f wav p
   .research-cache/ffmpeg/vive/vive-ffmpeg -f wav -i - -f flac output.flac
 ```
 
-For raw output, use `-f s16le -`, `-f alaw -`, or `-f mulaw -`. FFmpeg 8.1.1 gives a nonseekable WAVE both a RIFF size and a data size of `0xffffffff`. In that case, the data ends at physical EOF. A finite data chunk contributes only its declared payload. The parser consumes odd-byte padding and ancillary chunks separately. A finite RIFF ends exactly at its declared boundary, even when another reader shares the pipe. Capture a streamed WAVE to disk and the same unknown-size decoding works from that file.
+For integer PCM output, use `-f u8 -`, `-f s16le -`, `-f s24le -`, or `-f s32le -`. The raw A-law and μ-law outputs use `-f alaw -` and `-f mulaw -`. FFmpeg 8.1.1 gives a nonseekable WAVE both a RIFF size and a data size of `0xffffffff`. In that case, the data ends at physical EOF. A finite data chunk contributes only its declared payload. The parser consumes odd-byte padding and ancillary chunks separately. A finite RIFF ends exactly at its declared boundary, even when another reader shares the pipe. Capture a streamed WAVE to disk and the same unknown-size decoding works from that file.
 
-PCM and G.711 output publish each complete interleaved frame, retaining at most three bytes across reads. FLAC writes its header and publishes complete 4,096-sample blocks; the final aligned short block is encoded at EOF or a declared data end. Seekable FLAC output records the final sample count and decoded PCM MD5. If a pipe ends early or trailing metadata is malformed, the command returns an error. A receiver can already have complete raw samples or FLAC frames. One incomplete stereo frame never contributes half a sample pair.
+PCM and G.711 output publish each complete interleaved frame, retaining at most one incomplete frame across reads (up to 31 bytes for eight channels of 32-bit PCM). FLAC writes its header and publishes complete 4,096-sample blocks; the final aligned short block is encoded at EOF or a declared data end. Seekable FLAC output records the final sample count and decoded PCM MD5. If a pipe ends early or trailing metadata is malformed, the command returns an error. A receiver can already have complete raw samples or FLAC frames. One incomplete stereo frame never contributes half a sample pair.
 
-Ordinary finite WAVE files on disk still validate the whole container before any audio is emitted. A finite pipe may put data before format. Only that out-of-order payload is saved and replayed after its format arrives. Finite G.711 and IMA inputs retain their existing decoders. The EOF-sized data profile is PCM16; RF64 and big-endian RIFX remain outside this command's profile.
+Ordinary finite WAVE files on disk still validate the whole container before any audio is emitted. A finite pipe may put data before format. Only that out-of-order payload is saved and replayed after its format arrives. Finite G.711 and IMA inputs retain their existing decoders. EOF-sized data accepts the four integer PCM widths. Finite RIFF data and open-ended PCM pipes have separate padding rules. The integer PCM tests cover these rules, extensible precision and explicit speaker masks. [WAVE integer PCM](wave/README.md)
 
 The checked procedures select RIFF chunks, enforce container and sample boundaries, and distinguish a normal EOF from a truncated header or frame. The stream reuses the complete-file parser for plain PCM and WAVEFORMATEXTENSIBLE. The host owns descriptor reads, EOF, flushing, and the temporary file for out-of-order data. Core currently has byte views and linear foreign resources, but its standard library lacks a common read operation returning a bounded initialized prefix, EOF, or failure together with the retained reader. A reusable take-limited reader could enforce a chunk boundary for several demuxers without duplicating the host-side read limit. [Checked WAVE steps](wav_stream.vive) · [Host adapter](wav_stream.c)
 

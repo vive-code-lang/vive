@@ -1,0 +1,61 @@
+{
+  "profile": "Standalone checked audio conversion and container CLI",
+  "compiler": {
+    "nativeC_git": "fc5d5d5307b5efda65744ae73528238c06740a34",
+    "c_compiler": "Apple clang 21.0.0 (clang-2100.3.34.2)",
+    "target": "Darwin arm64"
+  },
+  "stock": {
+    "version": "FFmpeg 8.1.1",
+    "git": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  },
+  "parameters": {
+    "NATIVE_C": "ordinary nativeC built from compiler.nativeC_git",
+    "STOCK_BUILD": "configured pinned stock build with the PCM, WAVE, G711 and FLAC formats/codecs",
+    "OUT": "private output directory",
+    "SAN_CC": "executable wrapper for cc -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer, forwarding all arguments"
+  },
+  "build_commands": {
+    "release": "python3 ports/ffmpeg/build.py --audio-only --native-c \"$NATIVE_C\" --out \"$OUT/audio\"",
+    "instrumented": "python3 ports/ffmpeg/build.py --audio-only --native-c \"$NATIVE_C\" --cc \"$SAN_CC\" --out \"$OUT/audio-asan\""
+  },
+  "test_commands": [
+    "python3 ports/ffmpeg/audio_cli_check.py --cli \"$APP\" --reference \"$STOCK_BUILD/ffmpeg\" --flac",
+    "python3 ports/ffmpeg/check.py --vive \"$APP\" --reference \"$STOCK_BUILD/ffmpeg\""
+  ],
+  "release": {
+    "public_raw_pairs": 49,
+    "public_wave_cases": 23,
+    "public_flac_cases": 35,
+    "public_refusal_cases": 9,
+    "prior_audio_comparisons": 76,
+    "prior_strict_refusals": 26
+  },
+  "instrumented": {
+    "public_raw_pairs": 49,
+    "public_wave_cases": 23,
+    "public_flac_cases": 35,
+    "public_refusal_cases": 9,
+    "prior_audio_comparisons": 76,
+    "prior_strict_refusals": 26
+  },
+  "coverage": {
+    "raw": "All 49 pairs of u8, s16le, s24le, s24be, s32le, alaw and mulaw matched stock bytes on 6,001 stereo frames. Packed PCM24 crosses the 32,768-byte input block mid-frame.",
+    "wave": "Checked regular RIFF chunks, PCM payload and stock decoding for 1, 2, 6 and 8 channels; checked finite and open WAVE pipes, sentinel input re-mux, odd payload padding and header publication before raw input EOF.",
+    "flac": "Verified interleaved byte counts and stock raw output for mono/stereo and 3/6/8-channel 24-bit FLAC. WAVE retained the source speaker layout. A stream with no declared sample count used decoded PCM bytes for its finite WAVE header.",
+    "refusal": "Five incomplete raw interleaved frames published no sample. An open WAVE stream preserved only preceding complete frames on a truncated tail; finite WAVE output withheld its header. A damaged late FLAC frame preserved the completed raw prefix and withheld deferred WAVE output.",
+    "limits": "The FLAC writer accepts S16 input. G711 WAVE uses at most two channels. Existing mono/stereo S16 and G711 pipe paths retain their sized RIFF header behavior."
+  },
+  "optional_frontend": {
+    "scope": "Separate optimized frontend linked to the configured pinned FFmpeg build; replayed the same audio cases through its dispatcher.",
+    "build_command": "python3 ports/ffmpeg/build.py --native-c \"$NATIVE_C\" --ffmpeg-build \"$STOCK_BUILD\" --out \"$OUT/composed\"",
+    "results": {
+      "public_raw_pairs": 49,
+      "public_wave_cases": 23,
+      "public_flac_cases": 35,
+      "public_refusal_cases": 9,
+      "prior_audio_comparisons": 76,
+      "prior_strict_refusals": 26
+    }
+  }
+}

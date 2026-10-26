@@ -1,0 +1,560 @@
+import ../pnm/text.vive
+
+# FFmpeg's padded image-size bound also keeps the eight-byte pixel extent in range.
+private proc pam_layout in w:word h:word d:word m:word pixels:word payload:word ok = err =
+  locals x:word y:word size:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 2147483647 ?
+  le h 2147483647 ?
+  add x w 128
+  add y h 128
+  mul size x y
+  le size 268435455 ?
+  lt 0 d ?
+  le d 4 ?
+  lt 0 m ?
+  le m 65535 ?
+  mul payload w h
+  mul payload payload d
+  lt 255 m -> wide ordinary
+wide:
+  mul payload payload 2
+ordinary:
+  set pixels payload
+  eq d 1 -> gray done
+gray:
+  eq m 1 -> mono done
+mono:
+  add x w 7
+  shr x x 3
+  mul pixels x h
+done:
+  return ok
+end
+
+# Up to three little-endian ASCII words describe a standard visual tuple.
+private proc pam_tuple in id:word a:word b:word c:word length:word ok = err =
+  set b 0
+  set c 0
+  eq id 1 -> gray check2
+gray:
+  set a 0x4c41435359415247  # GRAYSCALE
+  set b 0x45
+  set length 9
+  return ok
+check2:
+  eq id 2 -> gray_alpha check3
+gray_alpha:
+  set a 0x4c41435359415247  # GRAYSCALE_ALPHA
+  set b 0x4148504c415f45
+  set length 15
+  return ok
+check3:
+  eq id 3 -> rgb check4
+rgb:
+  set a 0x424752  # RGB
+  set length 3
+  return ok
+check4:
+  eq id 4 -> rgba check5
+rgba:
+  set a 0x48504c415f424752  # RGB_ALPHA
+  set b 0x41
+  set length 9
+  return ok
+check5:
+  eq id 5 -> bw bwa
+bw:
+  set a 0x444e414b43414c42  # BLACKANDWHITE
+  set b 0x4554494857
+  set length 13
+  return ok
+bwa:
+  eq id 6 ?
+  set a 0x444e414b43414c42  # BLACKANDWHITE_ALPHA
+  set b 0x4c415f4554494857
+  set c 0x414850
+  set length 19
+  return ok
+end
+
+private proc pam_check_tuple in src:bytes start:word stop:word depth:word maxval:word ok = err =
+  locals id:word a:word b:word c:word length:word size:word i:word at:word byte:word wanted:word
+  set id depth
+  bytes.load byte src start ?
+  eq byte 66 -> black standard
+black:
+  eq maxval 1 ?
+  le depth 2 ?
+  add id depth 4
+standard:
+  set a 0
+  set b 0
+  set c 0
+  set length 0
+  call pam_tuple id a b c length ?
+  sub size stop start
+  eq size length ?
+  set i 0
+  set at start
+compare:
+  eq i 8 -> second third_check
+second:
+  set a b
+  jump read
+third_check:
+  eq i 16 -> third read
+third:
+  set a c
+read:
+  bytes.load byte src at ?
+  and wanted a 255
+  eq byte wanted ?
+  shr a a 8
+  add at at 1
+  add i i 1
+  lt i size -> compare done
+done:
+  return ok
+end
+
+# A P7 header line ends at LF. Only header whitespace or an inline comment may
+# follow its value. For ENDHDR the byte following this LF is already raster.
+private proc pam_line_end in src:bytes at:word next:word ok = err =
+  locals byte:word
+  set next at
+scan:
+  bytes.load byte src next ?
+  add next next 1
+  eq byte 10 -> done hash
+hash:
+  eq byte 35 -> comment horizontal
+horizontal:
+  eq byte 32 -> scan control
+control:
+  le 9 byte ?
+  le byte 13 ?
+  jump scan
+comment:
+  bytes.load byte src next ?
+  add next next 1
+  eq byte 10 -> done comment
+done:
+  return ok
+end
+
+# Separate a field name and value on the same line, then use the shared scanner.
+private proc pam_value in src:bytes at:word start:word stop:word next:word ok = err =
+  locals byte:word pos:word after:word
+  set pos at
+  set start 0
+  set stop 0
+  set after 0
+  call pnm_token src at start stop after ?
+  lt pos start ?
+gap:
+  bytes.load byte src pos ?
+  eq byte 32 -> advance control
+control:
+  le 9 byte ?
+  le byte 13 ?
+  eq byte 10 -> bad advance
+advance:
+  add pos pos 1
+  lt pos start -> gap endline
+endline:
+  call pam_line_end src stop next ?
+  return ok
+bad:
+  return err
+end
+
+private proc pam_key in src:bytes start:word stop:word key:word ok = err =
+  locals n:word pos:word byte:word
+  sub n stop start
+  set pos start
+  set key 0
+  eq n 9 -> legacy limit
+legacy:
+  # Pinned FFmpeg's historic TUPLETYPE spelling denotes TUPLTYPE.
+  bytes.read key src pos u64be ?
+  eq key 0x5455504c45545950 ?
+  add pos pos 8
+  bytes.load byte src pos ?
+  eq byte 69 ?
+  set key 0x5455504c54595045
+  return ok
+limit:
+  le n 8 ?
+read:
+  bytes.load byte src pos ?
+  le 65 byte ?
+  le byte 90 ?
+  shl key key 8
+  add key key byte
+  add pos pos 1
+  lt pos stop -> read done
+done:
+  return ok
+end
+
+proc pam_info in src:bytes width?:word height?:word depth?:word maxval?:word raster_at?:word pixel_bytes?:word consumed?:word ok = width height depth maxval raster_at pixel_bytes consumed err =
+  locals w:word h:word d:word m:word tu:word tend:word cursor:word start:word stop:word after:word key:word byte:word val:word
+  locals nameEnd:word n:word pixels:word payload:word room:word
+  bytes.read key src 0 u16be ?
+  eq key 0x5037 ?  # P7
+  bytes.load byte src 2 ?
+  eq byte 10 -> magic crlf
+crlf:
+  eq byte 13 ?
+  bytes.load byte src 3 ?
+  eq byte 10 ?
+  set cursor 4
+  jump fields
+magic:
+  set cursor 3
+fields:
+  set w 0
+  set h 0
+  set d 0
+  set m 0
+  set tu 0
+  set tend 0
+  set start 0
+  set stop 0
+  set after 0
+  set val 0
+field:
+  call pnm_token src cursor start stop after ?
+  call pam_key src start stop key ?
+  eq key 0x454e44484452 -> endhdr value  # ENDHDR
+value:
+  set nameEnd stop
+  call pam_value src nameEnd start stop cursor ?
+  eq key 0x5455504c54595045 -> tuple number  # TUPLTYPE
+tuple:
+  eq tu 0 ?
+  set tu start
+  set tend stop
+  jump field
+number:
+  call pnm_uint src start stop val ?
+  lt 0 val ?
+  eq key 0x5749445448 -> set_width maybe_height  # WIDTH
+set_width:
+  eq w 0 ?
+  set w val
+  jump field
+maybe_height:
+  eq key 0x484549474854 -> set_height maybe_depth  # HEIGHT
+set_height:
+  eq h 0 ?
+  set h val
+  jump field
+maybe_depth:
+  eq key 0x4445505448 -> set_depth set_max  # DEPTH
+set_depth:
+  eq d 0 ?
+  set d val
+  jump field
+set_max:
+  eq key 0x4d415856414c ?  # MAXVAL
+  eq m 0 ?
+  set m val
+  jump field
+endhdr:
+  set pixels 0
+  set payload 0
+  call pam_line_end src stop cursor ?
+  call pam_layout w h d m pixels payload ?
+  lt 0 tu ?
+  call pam_check_tuple src tu tend d m ?
+  bytes.len n src
+  sub room n cursor
+  le payload room ?
+  set width w
+  set height h
+  set depth d
+  set maxval m
+  set raster_at cursor
+  set pixel_bytes pixels
+  add consumed cursor payload
+  return ok
+end
+
+# Full-range samples already have the public raw transport representation.
+private proc pam_copy in src:bytes from:word dst:mutbytes to:word n:word ok = err =
+  locals value:word
+groups:
+  le 8 n -> group tail
+group:
+  bytes.read value src from u64le ?
+  bytes.write dst to u64le value ?
+  add from from 8
+  add to to 8
+  sub n n 8
+  jump groups
+tail:
+  eq n 0 -> done byte
+byte:
+  bytes.load value src from ?
+  bytes.store dst to value ?
+  add from from 1
+  add to to 1
+  sub n n 1
+  jump tail
+done:
+  return ok
+end
+
+# A PAM monochrome raster uses one byte per pixel. Raw monob packs each
+# row separately, with its leftmost pixel in the high bit.
+private proc pam_pack_mono in src:bytes from:word dst:mutbytes width:word height:word ok = err =
+  locals y:word x:word value:word byte:word shift:word to:word
+  set y 0
+  set to 0
+row:
+  set x 0
+group:
+  set byte 0
+  set shift 7
+pixel:
+  bytes.load value src from ?
+  le value 1 ?
+  shl value value shift
+  add byte byte value
+  add from from 1
+  add x x 1
+  eq x width -> store more
+more:
+  eq shift 0 -> store advance
+advance:
+  sub shift shift 1
+  jump pixel
+store:
+  bytes.store dst to byte ?
+  add to to 1
+  lt x width -> group next_row
+next_row:
+  add y y 1
+  lt y height -> row done
+done:
+  return ok
+end
+
+# FFmpeg's raw grayscale and RGB upgrade low MAXVAL with fixed-point rounding.
+# Its 8-bit alpha layouts preserve every component; all 16-bit layouts scale.
+private proc pam_samples in src:bytes from:word dst:mutbytes n:word depth:word maxval:word ok = err =
+  locals to:word sample:word f:word bias:word shift:word rem:word half:word
+  set to 0
+  shr half maxval 1
+  eq maxval 255 -> copy full16
+full16:
+  eq maxval 65535 -> copy width
+copy:
+  call pam_copy src from dst to n ?
+  return ok
+width:
+  lt 255 maxval -> wide narrow
+narrow:
+  and rem depth 1
+  eq rem 0 -> preserve factor8
+preserve:
+  set f 1
+  set bias 0
+  set shift 0
+  jump byte
+factor8:
+  add f 32640 half
+  divmod f rem f maxval ?
+  set bias 64
+  set shift 7
+byte:
+  bytes.load sample src from ?
+  le sample maxval ?
+  mul sample sample f
+  add sample sample bias
+  shr sample sample shift
+  and sample sample 255
+  bytes.store dst to sample ?
+  add from from 1
+  add to to 1
+  lt to n -> byte done
+wide:
+  add f 2147450880 half
+  divmod f rem f maxval ?
+word:
+  bytes.read sample src from u16be ?
+  le sample maxval ?
+  mul sample sample f
+  add sample sample 16384
+  shr sample sample 15
+  and sample sample 65535
+  bytes.write dst to u16be sample ?
+  add from from 2
+  add to to 2
+  lt to n -> word done
+done:
+  return ok
+end
+
+proc pam_decode in src:bytes dst:mutbytes written?:word ok = written err =
+  locals w:word h:word d:word m:word pos:word pixels:word end:word cap:word count:word
+  call pam_info src w h d m pos pixels end ?
+  bytes.len cap dst
+  le pixels cap ?
+  eq d 1 -> gray samples
+gray:
+  eq m 1 -> mono samples
+mono:
+  call pam_pack_mono src pos dst w h ?
+  jump done
+samples:
+  set count pixels
+  call pam_samples src pos dst count d m ?
+done:
+  set written pixels
+  return ok
+end
+
+private proc pam_put in dst:mutbytes at:word text:word n:word ok = err =
+  locals byte:word
+loop:
+  eq n 0 -> done write
+write:
+  and byte text 255
+  bytes.store dst at byte ?
+  add at at 1
+  shr text text 8
+  sub n n 1
+  jump loop
+done:
+  return ok
+end
+
+private proc pam_write_tuple in dst:mutbytes at:word id:word ok = err =
+  locals a:word b:word c:word length:word n:word
+  set a 0
+  set b 0
+  set c 0
+  set length 0
+  call pam_tuple id a b c length ?
+  le length 8 -> first two
+first:
+  call pam_put dst at a length ?
+  return ok
+two:
+  set n 8
+  call pam_put dst at a n ?
+  sub length length 8
+  le length 8 -> second three
+second:
+  call pam_put dst at b length ?
+  return ok
+three:
+  set n 8
+  call pam_put dst at b n ?
+  sub length length 8
+  call pam_put dst at c length ?
+  return ok
+end
+
+private proc pam_write_header in dst:mutbytes at:word w:word h:word d:word m:word id:word ok = err =
+  locals text:word n:word
+  set text 0x0a3750        # P7 LF
+  set n 3
+  call pam_put dst at text n ?
+  set text 0x204854444957  # WIDTH SP
+  set n 6
+  call pam_put dst at text n ?
+  call pnm_put_uint dst at w ?
+  set text 0x205448474945480a  # LF HEIGHT SP
+  set n 8
+  call pam_put dst at text n ?
+  call pnm_put_uint dst at h ?
+  set text 0x2048545045440a  # LF DEPTH SP
+  set n 7
+  call pam_put dst at text n ?
+  call pnm_put_uint dst at d ?
+  set text 0x204c415658414d0a  # LF MAXVAL SP
+  set n 8
+  call pam_put dst at text n ?
+  call pnm_put_uint dst at m ?
+  bytes.store dst at 10 ?
+  add at at 1
+  set text 0x455059544c505554  # TUPLTYPE
+  set n 8
+  call pam_put dst at text n ?
+  bytes.store dst at 32 ?
+  add at at 1
+  call pam_write_tuple dst at id ?
+  set text 0x0a524448444e450a  # LF ENDHDR LF
+  set n 8
+  call pam_put dst at text n ?
+  return ok
+end
+
+private proc pam_unpack_mono in src:bytes dst:mutbytes to:word width:word height:word ok = err =
+  locals from:word y:word x:word byte:word shift:word value:word
+  set from 0
+  set y 0
+row:
+  set x 0
+group:
+  bytes.load byte src from ?
+  add from from 1
+  set shift 7
+pixel:
+  shr value byte shift
+  and value value 1
+  bytes.store dst to value ?
+  add to to 1
+  add x x 1
+  eq x width -> next_row more
+more:
+  eq shift 0 -> group advance
+advance:
+  sub shift shift 1
+  jump pixel
+next_row:
+  add y y 1
+  lt y height -> row done
+done:
+  return ok
+end
+
+proc pam_encode in src:bytes dst:mutbytes width:word height:word depth:word maxval:word written?:word ok = written err =
+  locals pixels:word payload:word n:word id:word at:word cap:word room:word from:word
+  set pixels 0
+  set payload 0
+  call pam_layout width height depth maxval pixels payload ?
+  bytes.len n src
+  le pixels n ?
+  set id depth
+  eq maxval 1 -> mono conventional
+mono:
+  eq depth 1 ?
+  set id 5
+  jump header
+conventional:
+  eq maxval 255 -> header wide
+wide:
+  eq maxval 65535 ?
+header:
+  set at 0
+  call pam_write_header dst at width height depth maxval id ?
+  bytes.len cap dst
+  sub room cap at
+  le payload room ?
+  eq id 5 -> bitmap raw
+bitmap:
+  call pam_unpack_mono src dst at width height ?
+  jump done
+raw:
+  set from 0
+  call pam_copy src from dst at payload ?
+done:
+  set written at
+  return ok
+end
