@@ -393,3 +393,12 @@ proc mjpeg_decode_scalar in src:bytes dst:mutbytes written?:word consumed?:word 
   call jpeg_decode_method src dst method written consumed ?
   return ok
 end
+
+
+# FFmpeg's x86_64 auto mode uses a separate 12-bit SIMD integer transform.
+proc mjpeg_decode_x86 in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
+  locals method:word
+  set method 3
+  call jpeg_decode_method src dst method written consumed ?
+  return ok
+end
