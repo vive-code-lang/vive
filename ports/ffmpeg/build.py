@@ -8,6 +8,9 @@ import sys
 
 
 PORT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PORT))
+from mjpeg.jpeg_target import jpeg_decoder_for_cc
+
 CORE = PORT.parents[1] / "core"
 DEFAULT_OUT = CORE.parent / ".research-cache/ffmpeg/vive"
 G711 = ("decode_mulaw", "decode_alaw", "encode_mulaw", "encode_alaw")
@@ -83,7 +86,6 @@ def main():
                                      "pnm_packet_recover", "pnm_packet_cadence"], PORT / "pnm")
         host.append(PORT / "pnm/stream.c")
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
-        from mjpeg.jpeg_target import jpeg_decoder_for_cc
         _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
         formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
         formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
