@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "source_language": "Core",
+  "generated_from_surface": false,
+  "fixture": "pair.vive",
+  "file_bytes": [
+    11,
+    23,
+    37,
+    49
+  ],
+  "cases": [
+    {
+      "id": "pair-success",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {},
+      "expected": {
+        "status": "ok",
+        "value": 34,
+        "events": [
+          "open:1",
+          "open:2",
+          "read:1:11",
+          "read:2:23",
+          "close:2:ok",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "first-acquisition-refused",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {
+        "fail_open": 1
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open-refused:1"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "second-acquisition-refused",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {
+        "fail_open": 2
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open-refused:2",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "partial-acquisition-close-error",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {
+        "fail_open": 2,
+        "fail_close": 1
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open-refused:2",
+          "close:1:err"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "first-read-eof",
+      "entry": "pair",
+      "inputs": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "controls": {},
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open:2",
+          "eof:1",
+          "close:2:ok",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "second-read-eof",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        0
+      ],
+      "controls": {},
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open:2",
+          "read:1:11",
+          "eof:2",
+          "close:2:ok",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "first-finalizer-error-consumes",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {
+        "fail_close": 2
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open:2",
+          "read:1:11",
+          "read:2:23",
+          "close:2:err",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "second-finalizer-error-consumes",
+      "entry": "pair",
+      "inputs": [
+        0,
+        1,
+        1,
+        1
+      ],
+      "controls": {
+        "fail_close": 1
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "open:2",
+          "read:1:11",
+          "read:2:23",
+          "close:2:ok",
+          "close:1:err"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "try-close-success",
+      "entry": "retry",
+      "inputs": [
+        0,
+        1
+      ],
+      "controls": {},
+      "expected": {
+        "status": "ok",
+        "value": 0,
+        "events": [
+          "open:1",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "try-close-refusal-retains",
+      "entry": "retry",
+      "inputs": [
+        1,
+        1
+      ],
+      "controls": {
+        "try_refuse": 1
+      },
+      "expected": {
+        "status": "ok",
+        "value": 23,
+        "events": [
+          "open:1",
+          "try-refused:1",
+          "read:1:23",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "retained-refusal-then-eof",
+      "entry": "retry",
+      "inputs": [
+        1,
+        0
+      ],
+      "controls": {
+        "try_refuse": 1
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "try-refused:1",
+          "eof:1",
+          "close:1:ok"
+        ],
+        "live": 0
+      }
+    },
+    {
+      "id": "retained-refusal-then-close-error",
+      "entry": "retry",
+      "inputs": [
+        1,
+        1
+      ],
+      "controls": {
+        "try_refuse": 1,
+        "fail_close": 1
+      },
+      "expected": {
+        "status": "err",
+        "value": null,
+        "events": [
+          "open:1",
+          "try-refused:1",
+          "read:1:23",
+          "close:1:err"
+        ],
+        "live": 0
+      }
+    }
+  ]
+}

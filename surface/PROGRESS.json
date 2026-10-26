@@ -272,27 +272,29 @@
   "active_work": {
     "status": "verified-checkpoint",
     "owner": "Shahzad/Codex",
-    "base_commit": "d2f372a",
+    "base_commit": "6d31228",
     "scope": [
-      "surface/tools/edit.py",
-      "surface/tests/test_edits.py",
-      "surface/tests/edit_integration.py",
-      "Surface experiment documentation"
+      "surface/tests/resources/",
+      "Surface contract plan and state"
     ],
-    "step": "Editor implementation committed; record separate format replay and native evidence",
+    "step": "Checked resource reference model and refusal-owner rejection verified",
     "verified_this_checkpoint": [
-      "22 source/editor unit groups",
-      "64 before/after edit strategy cases, Core reference and native O0/O2",
-      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+      "24 source/editor/model-independence unit groups",
+      "12 checked reference model cases per compiler replay",
+      "36 native observations per compiler at O0/O2/sanitized",
+      "Four custody misuse and two ungranted exports reject",
+      "Cleanup-order mutation and actual-file/model input sensitivity detected"
     ],
     "remaining": [
-      "Publish editor and evidence commits",
-      "Begin first concrete resource/lowering fixture with Core design owner"
+      "Publish checked model evidence",
+      "Define ordinary Result errors versus scalar traps at the callable boundary",
+      "Generate the first bounded resource body only after its contract is reviewed"
     ],
     "resume_commands": [
       "git status --short",
-      "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ]
+      "cat surface/tests/resources/README.md"
+    ],
+    "continue_after_checkpoint": true
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -313,7 +315,7 @@
     }
   ],
   "verification": {
-    "source_oracle_groups": 22,
+    "source_oracle_groups": 24,
     "independent_inputs": 391,
     "execution_profiles": [
       "Core reference",
@@ -377,28 +379,28 @@
   "surface_export_report": "docs/spec/results/surface-exports.json",
   "previous_checkpoint": {
     "status": "verified-checkpoint",
-    "base_commit": "d82423b0e4ca01781cc841cbef3bd00a36876470",
     "owner": "Shahzad/Codex",
+    "base_commit": "d2f372a",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/",
-      "Surface and paired spec documentation"
+      "surface/tools/edit.py",
+      "surface/tests/test_edits.py",
+      "surface/tests/edit_integration.py",
+      "Surface experiment documentation"
     ],
-    "step": "Compare optional shared private Core procedures with current inline export lowering",
+    "step": "Editor implementation committed; record separate format replay and native evidence",
+    "verified_this_checkpoint": [
+      "22 source/editor unit groups",
+      "64 before/after edit strategy cases, Core reference and native O0/O2",
+      "393 shared Clang and 393 inline GCC callable cases after draft.8 integration"
+    ],
+    "remaining": [
+      "Publish editor and evidence commits",
+      "Begin first concrete resource/lowering fixture with Core design owner"
+    ],
     "resume_commands": [
       "git status --short",
       "python3 -m unittest discover -s surface/tests -p 'test_*.py' -v"
-    ],
-    "verified_this_checkpoint": [
-      "391 standalone cases at reference/-O0/-O2",
-      "393 callable cases in both modes with Clang and GCC",
-      "47 sharing-probe inputs plus seven capacity inputs per compiler"
-    ],
-    "remaining": [
-      "Publish verified sharing checkpoint",
-      "Continue revision-checked edit experiment"
-    ],
-    "continue_after_checkpoint": true
+    ]
   },
   "token_measurements": {
     "report": "docs/spec/results/surface-authoring.json",
@@ -442,5 +444,25 @@
       "cl100k_base": 0.9335602363216029
     },
     "whole_agent_cost": "unmeasured"
+  },
+  "resource_control": {
+    "fixture": "surface/tests/resources/pair.vive",
+    "source_language": "Core",
+    "generated_from_surface": false,
+    "oracle_freeze_commit": "8cf1f1a",
+    "literal_cases": 12,
+    "native_observations_per_compiler": 36,
+    "compilers": [
+      "Clang 18",
+      "GCC 14"
+    ],
+    "resource_families": "Synchronous cursor/file custody only; broader 24-profile plan preserved",
+    "reference": "12 checked provider-model outcomes; actual foreign reference execution rejects",
+    "next": "Review a bounded Surface cleanup connector using the existing admitted Core API",
+    "evidence": "docs/spec/results/surface-resources.json",
+    "implementation_commit": "4f48fb7",
+    "reference_trace_scope": "Scalar outcome only; external cleanup order/count checked independently by native adapter traces",
+    "model_limit": "Finite scripts require distinct acquisition offsets",
+    "refusal_owner_rejection": true
   }
 }

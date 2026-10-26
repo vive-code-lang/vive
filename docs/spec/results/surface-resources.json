@@ -1,0 +1,2415 @@
+{
+  "status": "passed",
+  "passed": true,
+  "implementation_commit": "4f48fb7",
+  "oracle_freeze_commit": "8cf1f1a",
+  "generated_from_surface": false,
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "source_language": "Core",
+      "generated_from_surface": false,
+      "cases": [
+        {
+          "id": "pair-success",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "pair-success",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "pair-success",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        }
+      ],
+      "rejections": [
+        {
+          "id": "ungranted",
+          "status": "rejected-before-native-code"
+        },
+        {
+          "id": "wrong-module-grant",
+          "status": "rejected-before-native-code"
+        },
+        {
+          "id": "retry-consumed-close",
+          "status": "rejected",
+          "required_diagnostic": "not definitely live"
+        },
+        {
+          "id": "drop-live-resource",
+          "status": "rejected",
+          "required_diagnostic": "no implicit disposer"
+        },
+        {
+          "id": "lose-refused-close-owner",
+          "status": "rejected",
+          "required_diagnostic": "must be vacant"
+        },
+        {
+          "id": "unpack-foreign-resource",
+          "status": "rejected",
+          "required_diagnostic": "private"
+        }
+      ],
+      "reference_model": [
+        {
+          "id": "pair-success",
+          "expected": {
+            "status": "ok",
+            "result": 34
+          },
+          "observed": {
+            "status": "ok",
+            "result": 34
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "try-close-success",
+          "expected": {
+            "status": "ok",
+            "result": 0
+          },
+          "observed": {
+            "status": "ok",
+            "result": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "expected": {
+            "status": "ok",
+            "result": 23
+          },
+          "observed": {
+            "status": "ok",
+            "result": 23
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        }
+      ],
+      "oracle_freeze_commit": "8cf1f1a",
+      "git_base": "75f14f2e63297c0379a4cb454f7198528e365c4a",
+      "compiler": "clang version 18.1.8",
+      "source_paths": [
+        "surface/tests/resources/",
+        "core/examples/resource/cursor.vive"
+      ],
+      "compile_profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "reference": "foreign execution rejected as required; not a successful reference replay",
+      "input_sensitivity": {
+        "selected_after_initial_corpus": true,
+        "reference": {
+          "status": "ok",
+          "result": 35
+        },
+        "native": {
+          "status": "ok",
+          "value": 35,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:12",
+            "read:2:23",
+            "close:2:ok",
+            "close:1:ok"
+          ],
+          "live": 0
+        }
+      },
+      "mutation": {
+        "id": "reversed-finalizer-order",
+        "admitted_by_core": true,
+        "detected": true,
+        "observed": {
+          "status": "ok",
+          "value": 34,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:11",
+            "read:2:23",
+            "close:1:ok",
+            "close:2:ok"
+          ],
+          "live": 0
+        },
+        "expected": {
+          "status": "ok",
+          "value": 34,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:11",
+            "read:2:23",
+            "close:2:ok",
+            "close:1:ok"
+          ],
+          "live": 0
+        }
+      },
+      "limitations": [
+        "Hand-authored Core control: no generated Surface/resource connector is established.",
+        "Real read-only files with controlled acquisition and post-consumption close failures; no specific OS failure claim.",
+        "The adapter implements and reports external effects; its truthfulness remains trusted.",
+        "Reference execution rejects foreign calls; native traces are compared with frozen literal expectations.",
+        "A checked finite-script model substitutes only the provider import and compares scalar outcomes; native adapter traces separately check finalization order/count.",
+        "The model requires distinct acquisition offsets in each bounded script; it is not a general OS or foreign-provider model.",
+        "No concurrency, cancellation, transaction or SSH implementation claim.",
+        "Git base alone does not attest a compiler executable or uncommitted source."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "source_language": "Core",
+      "generated_from_surface": false,
+      "cases": [
+        {
+          "id": "pair-success",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "O0",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "O0",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "pair-success",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "O2",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "O2",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "pair-success",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 34,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open-refused:1"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open-refused:2",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "eof:1",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "eof:2",
+              "close:2:ok",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:err",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "open:2",
+              "read:1:11",
+              "read:2:23",
+              "close:2:ok",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-success",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 0,
+            "events": [
+              "open:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "profile": "sanitized",
+          "expected": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "ok",
+            "value": 23,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "eof:1",
+              "close:1:ok"
+            ],
+            "live": 0
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "profile": "sanitized",
+          "expected": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          },
+          "observed": {
+            "status": "err",
+            "value": null,
+            "events": [
+              "open:1",
+              "try-refused:1",
+              "read:1:23",
+              "close:1:err"
+            ],
+            "live": 0
+          }
+        }
+      ],
+      "rejections": [
+        {
+          "id": "ungranted",
+          "status": "rejected-before-native-code"
+        },
+        {
+          "id": "wrong-module-grant",
+          "status": "rejected-before-native-code"
+        },
+        {
+          "id": "retry-consumed-close",
+          "status": "rejected",
+          "required_diagnostic": "not definitely live"
+        },
+        {
+          "id": "drop-live-resource",
+          "status": "rejected",
+          "required_diagnostic": "no implicit disposer"
+        },
+        {
+          "id": "lose-refused-close-owner",
+          "status": "rejected",
+          "required_diagnostic": "must be vacant"
+        },
+        {
+          "id": "unpack-foreign-resource",
+          "status": "rejected",
+          "required_diagnostic": "private"
+        }
+      ],
+      "reference_model": [
+        {
+          "id": "pair-success",
+          "expected": {
+            "status": "ok",
+            "result": 34
+          },
+          "observed": {
+            "status": "ok",
+            "result": 34
+          }
+        },
+        {
+          "id": "first-acquisition-refused",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-acquisition-refused",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "partial-acquisition-close-error",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "first-read-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-read-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "first-finalizer-error-consumes",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "second-finalizer-error-consumes",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "try-close-success",
+          "expected": {
+            "status": "ok",
+            "result": 0
+          },
+          "observed": {
+            "status": "ok",
+            "result": 0
+          }
+        },
+        {
+          "id": "try-close-refusal-retains",
+          "expected": {
+            "status": "ok",
+            "result": 23
+          },
+          "observed": {
+            "status": "ok",
+            "result": 23
+          }
+        },
+        {
+          "id": "retained-refusal-then-eof",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        },
+        {
+          "id": "retained-refusal-then-close-error",
+          "expected": {
+            "status": "err",
+            "result": null
+          },
+          "observed": {
+            "status": "err",
+            "result": null
+          }
+        }
+      ],
+      "oracle_freeze_commit": "8cf1f1a",
+      "git_base": "75f14f2e63297c0379a4cb454f7198528e365c4a",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "source_paths": [
+        "surface/tests/resources/",
+        "core/examples/resource/cursor.vive"
+      ],
+      "compile_profiles": {
+        "O0": [
+          "-O0"
+        ],
+        "O2": [
+          "-O2"
+        ],
+        "sanitized": [
+          "-O1",
+          "-g",
+          "-fsanitize=address,undefined",
+          "-fno-omit-frame-pointer"
+        ]
+      },
+      "reference": "foreign execution rejected as required; not a successful reference replay",
+      "input_sensitivity": {
+        "selected_after_initial_corpus": true,
+        "reference": {
+          "status": "ok",
+          "result": 35
+        },
+        "native": {
+          "status": "ok",
+          "value": 35,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:12",
+            "read:2:23",
+            "close:2:ok",
+            "close:1:ok"
+          ],
+          "live": 0
+        }
+      },
+      "mutation": {
+        "id": "reversed-finalizer-order",
+        "admitted_by_core": true,
+        "detected": true,
+        "observed": {
+          "status": "ok",
+          "value": 34,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:11",
+            "read:2:23",
+            "close:1:ok",
+            "close:2:ok"
+          ],
+          "live": 0
+        },
+        "expected": {
+          "status": "ok",
+          "value": 34,
+          "events": [
+            "open:1",
+            "open:2",
+            "read:1:11",
+            "read:2:23",
+            "close:2:ok",
+            "close:1:ok"
+          ],
+          "live": 0
+        }
+      },
+      "limitations": [
+        "Hand-authored Core control: no generated Surface/resource connector is established.",
+        "Real read-only files with controlled acquisition and post-consumption close failures; no specific OS failure claim.",
+        "The adapter implements and reports external effects; its truthfulness remains trusted.",
+        "Reference execution rejects foreign calls; native traces are compared with frozen literal expectations.",
+        "A checked finite-script model substitutes only the provider import and compares scalar outcomes; native adapter traces separately check finalization order/count.",
+        "The model requires distinct acquisition offsets in each bounded script; it is not a general OS or foreign-provider model.",
+        "No concurrency, cancellation, transaction or SSH implementation claim.",
+        "Git base alone does not attest a compiler executable or uncommitted source."
+      ]
+    }
+  }
+}

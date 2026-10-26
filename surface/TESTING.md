@@ -58,3 +58,5 @@ Run fast source/oracle checks on every relevant change. The required scalar inte
 Schema/specification checks continue separately. Before changing an expected result, resolve the language contract explicitly and review the affected VC/SF rule; do not bless an implementation regression by refreshing snapshots. Keep the two language references and implementation status in parity.
 
 The experimental [checked editor](EDITING.md) has independent stale/invalid/concurrent/interrupted-write controls and a separate before/after Surface-to-Core/native replay. Run `python3 surface/tests/edit_integration.py --artifacts /tmp/surface-edits --report /tmp/surface-edits.json` after editor or related lowering changes. Missing tools fail; semantic validation alone is not a native integration result.
+
+The [synchronous resource controls](tests/resources/README.md) now provide the first independent S1 lifecycle corpus: partial acquisition, LIFO cleanup, consumed close errors and retained close refusal. These are hand-authored Core/native controls; automatic Surface resource lowering remains pending.
