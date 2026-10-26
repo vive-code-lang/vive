@@ -486,4 +486,51 @@ theorem rotateSpareRight (x : α) (rest holes : Slots α) :
   rw [input, ← pos]
   exact rotateFull (rest ++ none :: holes) [some x]
 
+/-- When a valid consuming iterator has residents left, scanning its unvisited
+    suffix reaches an occupied slot before the end of the allocation. -/
+theorem nextOccupied (region : Slots α) (nonempty : region.filterMap id ≠ []) :
+    ∃ i x, i < region.length ∧ region[i]? = some (some x) := by
+  induction region with
+  | nil => simp at nonempty
+  | cons v tail ih =>
+    cases v with
+    | none =>
+      obtain ⟨i, x, bound, found⟩ := ih (by simpa using nonempty)
+      exact ⟨i + 1, x, by simp; omega, by simpa using found⟩
+    | some x => exact ⟨0, x, by simp, by simp⟩
+
+/-- Consume at most the next `count` physical slots. Vacancies yield no item;
+    a successful take returns the original resident and leaves a vacancy. -/
+def consumeSlots (s : Slots α) (pos : Nat) : Nat → List α × Slots α
+  | 0 => ([], s)
+  | n + 1 =>
+    let (after, value) := take s pos
+    let (later, final) := consumeSlots after (pos + 1) n
+    (value.toList ++ later, final)
+
+/-- Arbitrary residents are yielded once in physical order. Every visited
+    slot becomes vacant; neither unvisited region changes. -/
+theorem consumeSlots_range (before region after : Slots α) :
+    consumeSlots (before ++ region ++ after) before.length region.length =
+      (region.filterMap id, before ++ List.replicate region.length none ++ after) := by
+  induction region generalizing before with
+  | nil => simp [consumeSlots]
+  | cons x xs ih =>
+    have read := read_cut before (xs ++ after) x
+    have written := write_cut before (xs ++ after) x none
+    have rest := ih (before ++ [none])
+    simp only [List.length_append, List.length_singleton, List.append_assoc,
+      List.singleton_append, List.cons_append, List.nil_append] at rest
+    cases x with
+    | none =>
+      simp only [List.cons_append, List.length_cons, consumeSlots, take, read,
+        Option.toList_none, List.nil_append, List.filterMap_cons, id_eq,
+        List.replicate_succ, List.append_assoc]
+      exact rest
+    | some v =>
+      simp only [List.cons_append, List.length_cons, consumeSlots, take, read,
+        written, Option.toList_some, List.singleton_append, List.filterMap_cons,
+        id_eq, List.replicate_succ, List.append_assoc]
+      simp [rest]
+
 end Vive.OwnedSlots
