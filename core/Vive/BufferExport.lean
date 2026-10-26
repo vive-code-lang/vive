@@ -18,6 +18,7 @@ structure Entry (p : LowLevel.Checked) where
   procId : Nat
   decl : Proc Ctx Op Cut
   lookup : p.core[procId]? = some decl
+  hostEntry : p.checkHostEntry procId 2 = .ok ()
   scratch : Nat
   accepts : decl.entry = input scratch
   returns : decl.exits = (output scratch, output scratch)
@@ -26,14 +27,14 @@ def Entry.slots {p : LowLevel.Checked} (e : Entry p) := e.scratch + 2
 
 def check (p : LowLevel.Checked) (name : String) : Frontend.Result (Entry p) := do
   let i ← Frontend.nameIndex "exported procedure" name p.names
-  p.checkHostEntry i 2
-  match lookup : p.core[i]? with
-  | none => throw s!"missing exported procedure '{name}'"
-  | some decl =>
+  match host : p.checkHostEntry i 2, lookup : p.core[i]? with
+  | .error message, _ => throw message
+  | .ok (), none => throw s!"missing exported procedure '{name}'"
+  | .ok (), some decl =>
     let scratch := decl.entry.1.1.length - 2
     if accepts : decl.entry = input scratch then
       if returns : decl.exits = (output scratch, output scratch) then
-        return ⟨i, decl, lookup, scratch, accepts, returns⟩
+        return ⟨i, decl, lookup, host, scratch, accepts, returns⟩
       else throw s!"buffer export '{name}': both exits must return an owner and a word, with vacant scratch and no capabilities"
     else throw s!"buffer export '{name}': expected an owner, a vacant result, vacant scratch and no capabilities"
 

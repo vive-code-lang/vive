@@ -71,6 +71,7 @@ structure Executable (p : Checked) where
   mainId : Nat
   decl : Proc Ctx Op Cut
   lookup : p.core[mainId]? = some decl
+  hostEntry : p.checkHostEntry mainId 0 = .ok ()
   grants : Grants
   fresh : decl.entry = grants.entry
   terminal : ∀ b, grants.terminal (pick decl.exits b)
@@ -82,14 +83,14 @@ def Executable.shared {p : Checked} (e : Executable p) := e.grants.shared
 
 def checkExecutable (p : Checked) : Frontend.Result (Executable p) := do
   let i ← Frontend.nameIndex "entry procedure" "main" p.names
-  p.checkHostEntry i 0
-  match found : p.core[i]? with
-  | none => throw "missing entry procedure"
-  | some decl =>
+  match host : p.checkHostEntry i 0, found : p.core[i]? with
+  | .error message, _ => throw message
+  | .ok (), none => throw "missing entry procedure"
+  | .ok (), some decl =>
     let grants := Grants.ofEntry decl.entry
     if start : decl.entry = grants.entry then
       if ends : grants.terminal decl.exits.1 ∧ grants.terminal decl.exits.2 then
-        return ⟨i, decl, found, grants, start, fun b => by cases b <;> first | exact ends.2 | exact ends.1⟩
+        return ⟨i, decl, found, host, grants, start, fun b => by cases b <;> first | exact ends.2 | exact ends.1⟩
       else throw "both main exits must release owners, close FIFO ends, observe a granted publication and settle a granted transaction"
     else throw "main must start with vacant slots and only fresh grants (@tx, @rx, @pub:root, @txn:fresh)"
 
