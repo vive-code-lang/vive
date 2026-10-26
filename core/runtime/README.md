@@ -15,7 +15,8 @@ compiler, allocator and OS adapters remain trusted.
 | System-machine storage, saved words and thread launch | [`runtime.c`](runtime.c), [`runtime.h`](runtime.h) |
 | Linked channel, publication and transaction adapters | [`channel.h`](channel.h), [`publication.h`](publication.h), [`transaction.h`](transaction.h) |
 
-Ordered vector insertion/removal no longer has a C helper or language opcode.
-The Vive library composes checked transfers; native loop recognition recovers
-bulk movement. This migration does not yet remove the remaining host support
-or replace the C backend.
+Ordered vector insertion/removal and sparse gap growth have no dedicated C
+helper or language opcode. The Vive libraries compose checked transfers;
+native loop recognition emits bulk movement over the derived element layout.
+The allocator and storage representation remain C host support. This migration
+does not replace the C backend or establish a native-refinement proof.

@@ -443,8 +443,23 @@ private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
     return e.prototype ++ " {\n" ++ body ++ "\n}"
   if let some gap := ElementLoop.reserveGap? e.proc then
     let t ← elemType e gap.storage
-    return e.prototype ++ " { return vv_slots_reserve_gap(&" ++ e.place gap.storage ++
-      ", " ++ e.place gap.count ++ ", " ++ e.place gap.cut ++ ", sizeof(" ++ e.layout.ctype t ++ ")); }"
+    let stride := "sizeof(" ++ e.layout.ctype t ++ ")"
+    return e.prototype ++ " {\n" ++ String.intercalate "\n" [
+      "  vv_slots *const storage = &" ++ e.place gap.storage ++ ";",
+      "  const uint64_t count = " ++ e.place gap.count ++ ", cut = " ++ e.place gap.cut ++ ";",
+      "  const size_t old = storage->cap;",
+      "  if (cut > old) return false;",
+      "  if (count <= old) return true;",
+      "  if (!vv_slots_reserve(storage, count, " ++ stride ++ ")) return false;",
+      "  if (cut != old) {",
+      "    const size_t width = storage->cap - old, suffix = old - (size_t)cut;",
+      "    unsigned char *data = storage->data;",
+      "    memmove(data + (cut + width) * " ++ stride ++ ", data + cut * " ++ stride ++ ", suffix * " ++ stride ++ ");",
+      "    memmove(storage->used + cut + width, storage->used + cut, suffix);",
+      "    memset(storage->used + cut, 0, width);",
+      "  }",
+      "  return true;",
+      "}"]
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc

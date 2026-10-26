@@ -226,22 +226,6 @@ static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem
     return true;
 }
 
-/* Grow once, then shift the old suffix and its occupancy flags together. */
-static inline bool vv_slots_reserve_gap(vv_slots *s, uint64_t count, uint64_t cut, size_t stride) {
-    size_t old = s->cap;
-    if (cut > old) return false;
-    if (count <= old) return true;
-    if (!vv_slots_reserve(s, count, stride)) return false;
-    if (cut != old) {
-        size_t width = s->cap - old, suffix = old - (size_t)cut;
-        unsigned char *data = s->data;
-        memmove(data + (cut + width) * stride, data + cut * stride, suffix * stride);
-        memmove(s->used + cut + width, s->used + cut, suffix);
-        memset(s->used + cut, 0, width);
-    }
-    return true;
-}
-
 static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
     vv_slots slots = {NULL, NULL, 0, 0};
     if (!vv_slots_reserve(&slots, count, elem_size)) return false;
