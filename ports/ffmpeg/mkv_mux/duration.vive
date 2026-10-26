@@ -1,0 +1,208 @@
+import storage
+
+# Scan one unbroken decimal field into a magnitude no larger than 2^63.
+# Keep its end position so a clock separator, fraction or unit can follow.
+private proc mkv_decimal in text:bytes start:word finish?:word value?:word ok = finish value err =
+  locals size:word i:word n:word ch:word digit:word
+  bytes.len size text
+  set i start
+  set n 0
+next:
+  lt i size -> read done
+read:
+  bytes.load ch text i ?
+  le 48 ch -> upper done
+upper:
+  le ch 57 -> append done
+append:
+  sub digit ch 48
+  lt n 922337203685477580 -> count limit
+limit:
+  eq n 922337203685477580 ?
+  le digit 8 ?
+count:
+  mul n n 10
+  add n n digit
+  add i i 1
+  jump next
+done:
+  lt start i ?
+  set finish i
+  set value n
+  return ok
+end
+
+# The first colon determines whether two or three clock fields were supplied.
+private proc mkv_clock_fields in text:bytes start:word first:word colon:word finish?:word seconds?:word ok = finish seconds err =
+  locals size:word i:word middle:word b:word third:word c:word n:word width:word ch:word
+  bytes.len size text
+  add i colon 1
+  call mkv_decimal text i middle b ?
+  sub width middle i
+  le width 2 ?
+  le b 59 ?
+  lt middle size -> peek minutes
+peek:
+  bytes.load ch text middle ?
+  eq ch 58 -> hours minutes
+minutes:
+  sub width colon start
+  le width 2 ?
+  le first 59 ?
+  mul n first 60
+  add seconds n b
+  set finish middle
+  return ok
+hours:
+  sub width colon start
+  le width 4 ?
+  add i middle 1
+  call mkv_decimal text i third c ?
+  sub width third i
+  le width 2 ?
+  le c 59 ?
+  mul n first 60
+  add n n b
+  mul n n 60
+  add seconds n c
+  set finish third
+  return ok
+end
+
+# Fractional digits beyond six are consumed without affecting microseconds.
+private proc mkv_duration_unit in text:bytes start:word scale?:word fraction?:word ok = scale fraction err =
+  locals size:word i:word ch:word n:word place:word digit:word rem:word part:word left:word
+  bytes.len size text
+  set i start
+  set n 0
+  lt i size -> point seconds
+point:
+  bytes.load ch text i ?
+  eq ch 46 -> fraction_start unit
+fraction_start:
+  add i i 1
+  set place 100000
+digit_loop:
+  lt i size -> digit_low seconds
+digit_low:
+  bytes.load ch text i ?
+  le 48 ch -> digit_high unit
+digit_high:
+  le ch 57 -> accumulate unit
+accumulate:
+  sub digit ch 48
+  mul part place digit
+  add n n part
+  divmod place rem place 10 ?
+  add i i 1
+  jump digit_loop
+unit:
+  sub left size i
+  eq left 1 -> one two
+one:
+  eq ch 115 ?
+  jump seconds
+two:
+  eq left 2 ?
+  add i i 1
+  bytes.load digit text i ?
+  eq digit 115 ?
+  eq ch 109 -> millis micros
+millis:
+  divmod part rem n 1000 ?
+  set scale 1000
+  set fraction part
+  return ok
+micros:
+  eq ch 117 ?
+  set scale 1
+  set fraction 0
+  return ok
+seconds:
+  set scale 1000000
+  set fraction n
+  return ok
+end
+
+# The leading '-' negates the complete duration. A second sign in the scalar
+# seconds form belongs to the signed integer, before the fraction is added.
+private proc mkv_duration_positive in text:bytes us?:word ok = us err =
+  locals size:word start:word i:word ch:word outer:word inner:word first:word next:word whole:word finish:word scale:word fraction:word bound:word limit:word rem:word n:word cap:word
+  bytes.len size text
+  bytes.load ch text 0 ?
+  set start 0
+  set outer 0
+  set inner 0
+  eq ch 45 -> minus begin
+minus:
+  set outer 1
+  set start 1
+begin:
+  set i start
+space:
+  bytes.load ch text i ?
+  eq ch 32 -> skip low
+low:
+  lt ch 9 -> sign high
+high:
+  le ch 13 -> skip sign
+skip:
+  add i i 1
+  jump space
+sign:
+  eq ch 45 -> inner_minus plus
+inner_minus:
+  set inner 1
+  jump signed
+plus:
+  eq ch 43 -> signed digits
+signed:
+  add i i 1
+digits:
+  call mkv_decimal text i next first ?
+  lt next size -> delimiter scalar
+delimiter:
+  bytes.load ch text next ?
+  eq ch 58 -> clock scalar
+clock:
+  eq i start ?
+  call mkv_clock_fields text i first next finish whole ?
+  jump unit
+scalar:
+  set whole first
+  set finish next
+unit:
+  call mkv_duration_unit text finish scale fraction ?
+  eq whole 0 -> nonnegative polarity
+polarity:
+  eq inner 1 -> negative nonnegative
+negative:
+  eq outer 1 ?
+  set bound 0x8000000000000000
+  divmod limit rem bound scale ?
+  le whole limit ?
+  mul n whole scale
+  sub n n fraction
+  le n 0x7fffffffffffffff ?
+  set us n
+  return ok
+nonnegative:
+  eq outer 0 ?
+  set bound 0x7fffffffffffffff
+  sub cap bound fraction
+  divmod limit rem cap scale ?
+  le whole limit ?
+  mul n whole scale
+  add us n fraction
+  return ok
+end
+
+# AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
+# Invalid, absent and nonpositive entries all contribute a zero duration hint.
+proc mkv_tag_microseconds in text:bytes us?:word ok = us err =
+  call mkv_duration_positive text us else absent
+  return ok
+absent:
+  set us 0
+  return ok
+end

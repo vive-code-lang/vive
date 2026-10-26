@@ -14,6 +14,8 @@ The same checked procedure computes seek offsets and final Segment and Cluster s
 
 Track encoder names are preserved in both output modes. Seekable output reserves one per-track Duration tag and fills it from that track's last packet end. A pipe publishes the available encoder tags with no speculative track duration. The global encoder tag defaults to `Vive`. The checked formatter uses integer milliseconds throughout, supports hours beyond 99 and writes nine fractional decimal places. [Tag encoding](tags.vive) · [Paired stock comparison](check_metadata.py)
 
+The checked muxer parses global and track duration hints directly from borrowed metadata strings. It implements the clock, signed seconds, fractional, millisecond and microsecond forms used by the pinned FFmpeg parser. Invalid or nonpositive values supply a zero hint. The global hint takes precedence, otherwise the writer chooses the larger selected track hint. The C adapter obtains dictionary strings and passes their byte views. On Linux, 6,477 values and 576 tag combinations matched the pinned FFmpeg parser under both GCC and Clang. Six additional metadata inputs went through stock, the previous writer and both new CLI profiles over files and pipes. Every packet and Segment Info value matched. [Checked parser](duration.vive) · [Oracle replay](check_duration.py) · [Recorded observations](duration-results.json)
+
 ## Run
 
 The Linux cohort compares the complete command with stock FFmpeg and the same Vive application relinked to use FFmpeg's muxer. [Wall time and linked size](bench/)

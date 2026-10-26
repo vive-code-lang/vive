@@ -8,12 +8,12 @@
 #include <stdint.h>
 #include <string.h>
 #include <libavutil/mem.h>
-#include <libavutil/parseutils.h>
 #include <libavutil/random_seed.h>
 
 /* These symbols are compiled from the ordinary Vive modules in this directory. */
 extern bool vive_mkv_clock(uint64_t *);
-extern bool vive_mkv_duration_hint(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+extern bool vive_mkv_duration_hint(const uint8_t *, size_t, const uint8_t *, size_t,
+                                   const uint8_t *, size_t, uint64_t *, uint64_t *);
 extern bool vive_mkv_header(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
                             uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                             uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *,
@@ -121,24 +121,17 @@ static bool write_bytes(struct Sink *s, const uint8_t *data, size_t size)
     return s->io->error >= 0;
 }
 
-static uint64_t tag_time(const AVDictionary *metadata)
+static const char *tag_text(const AVDictionary *metadata, const char *name)
 {
-    const AVDictionaryEntry *e = av_dict_get(metadata, "DURATION", NULL, 0);
-    int64_t us;
-    return e && av_parse_time(&us, e->value, 1) >= 0 && us > 0 ? (uint64_t)us : 0;
-}
-
-static const char *encoder_tag(const AVDictionary *metadata)
-{
-    const AVDictionaryEntry *entry = av_dict_get(metadata, "encoder", NULL, 0);
+    const AVDictionaryEntry *entry = av_dict_get(metadata, name, NULL, 0);
     return entry ? entry->value : "";
 }
 
 static int write_tags(AVFormatContext *out, struct Sink *s)
 {
-    const char *global = encoder_tag(out->metadata);
-    const char *video = encoder_tag(out->streams[0]->metadata);
-    const char *audio = encoder_tag(out->streams[1]->metadata);
+    const char *global = tag_text(out->metadata, "encoder");
+    const char *video = tag_text(out->streams[0]->metadata, "encoder");
+    const char *audio = tag_text(out->streams[1]->metadata, "encoder");
     size_t g = strlen(global), v = strlen(video), a = strlen(audio);
     size_t capacity = 384 + g + v + a;
     uint64_t count, video_pos, audio_pos;
@@ -167,9 +160,13 @@ int vive_mkv_sink_open(AVFormatContext *out)
     uint8_t uid[16];
     int rc = av_random_bytes(uid, sizeof(uid));
     if (rc < 0) return rc;
+    const char *global = tag_text(out->metadata, "DURATION");
+    const char *video = tag_text(v->metadata, "DURATION");
+    const char *audio = tag_text(a->metadata, "DURATION");
     if (!vive_mkv_clock(&clock) ||
-        !vive_mkv_duration_hint(tag_time(out->metadata), tag_time(v->metadata), tag_time(a->metadata),
-                                &known, &ticks))
+        !vive_mkv_duration_hint((const uint8_t *)global, strlen(global),
+                                (const uint8_t *)video, strlen(video),
+                                (const uint8_t *)audio, strlen(audio), &known, &ticks))
         return AVERROR_INVALIDDATA;
 
     struct Sink *s = av_mallocz(sizeof(*s));
