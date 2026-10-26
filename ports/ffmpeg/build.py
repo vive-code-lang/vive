@@ -83,6 +83,12 @@ def main():
     from ogg.modules import MODULES as OGG_MODULES
     for module, entries in OGG_MODULES.items():
         formats += export(module, entries, PORT / "ogg")
+    from mpaudio.fixed_build import EXPORTS as FIXED_MP3_EXPORTS, emit_c
+    flags.append("-DVIVE_WITH_FIXED_MPA")
+    for module, entries in FIXED_MP3_EXPORTS.items():
+        formats += export(module, entries, PORT / "mpaudio")
+    mp3_tables = out / "mp3_fixed_tables.c"
+    emit_c(mp3_tables)
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -93,6 +99,8 @@ def main():
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
             PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c"]
+    host += [PORT / "mpaudio/fixed_command.c", PORT / "mpaudio/command_args.c", PORT / "mpaudio/fixed.c",
+             PORT / "mpaudio/spectrum.c", PORT / "mpaudio/stream.c", mp3_tables]
     libraries = [library]
     if not args.audio_only:
         from avi.build import EXPORTS as AVI_EXPORTS
