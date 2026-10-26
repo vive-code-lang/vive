@@ -1,0 +1,25 @@
+{
+  "version": 3,
+  "fixed_at_utc": "2026-10-26 01:51",
+  "before_final61_data_read": true,
+  "method": "Smallest rank j with sum binom(n,r), r=0..j-1, divided by2^n >=.95; UCB=sorted paired ratio at j.",
+  "n31": {
+    "upper_rank": 21,
+    "coverage_fraction": "2071510459/2147483648",
+    "coverage": 0.9646222270093858
+  },
+  "n61": {
+    "upper_rank": 38,
+    "coverage_fraction": "555657022054635531/576460752303423488",
+    "coverage": 0.9639112807495387,
+    "two_sided_ranks": [
+      23,
+      39
+    ],
+    "two_sided_coverage_fraction": "69202887261377303/72057594037927936"
+  },
+  "assessment": "UCB<=1.05 supports pointwise conditional bound for four named width16-forward root/child retained/fresh cells against both controls; otherwise unresolved.",
+  "cohorts": "Keep7,31,61 separate. Supplemental one-sided31 analysis is after observing31; final61 method is fixed before reviewing61. No first-call61. No extra timing after fixed61.",
+  "retained": "All cells, ordered repeat ratios, original two-sided intervals and assessments.",
+  "limits": "Pointwise/unadjusted; iid stationary repeat-level model conditional; shared-host drift/dependence not corrected."
+}

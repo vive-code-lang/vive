@@ -116,10 +116,54 @@ comparisons unresolved. This differs from asking for a one-sided upper
 bound; neither method is a joint guarantee across workloads. No interval
 establishes a greater-than-5% slowdown for the selected cases.
 
-A final independent, fixed 61-round repeated cohort was declared before
-inspection, on unchanged binaries and the full matrix. It will remain
-separate from the 7- and 31-round captures. Further repetitions will not be
-selected to turn an unresolved result into a claimed win.
+The final fixed 61-round cohort below was declared before inspection and
+retains the unchanged binaries and full matrix. These cohorts are separate;
+no samples were pooled or trimmed.
+
+## Final fixed 61-round cohort
+
+`planner-inline-final61-results.json` contains all 7,320 samples: 40 cells,
+61 paired rounds, three implementations and 5,000 plans per observation.
+The binaries, flags and CPU are unchanged. No further optional timing was
+performed on this leaf. This cohort measures repeated plans; process-first
+results remain the separate 31-round capture.
+
+All eight 16-field forward comparisons meet the predeclared one-sided 1.05
+upper-bound criterion. The exact rank-38 upper bounds have 96.39% pointwise
+coverage under the stated model:
+
+| Repeated 16-field forward | Control | Median ratio | Upper bound |
+| --- | --- | ---: | ---: |
+| Root, retained planner | Original Rust | 0.9989 | 1.0257 |
+| Root, retained planner | Short-circuit Rust | 1.0086 | 1.0427 |
+| Root, new planner | Original Rust | 0.9973 | 1.0223 |
+| Root, new planner | Short-circuit Rust | 1.0125 | 1.0357 |
+| Child, retained planner | Original Rust | 1.0032 | 1.0181 |
+| Child, retained planner | Short-circuit Rust | 1.0117 | 1.0212 |
+| Child, new planner | Original Rust | 1.0095 | 1.0357 |
+| Child, new planner | Short-circuit Rust | 1.0169 | 1.0309 |
+
+Across all cells, 78 of 80 comparisons meet that bound. Root/two-field/forward
+against short-circuit Rust remains unresolved: new planner has median
+1.0201 and upper 1.0569; retained planner has median 1.0242 and upper 1.0502.
+The wider two-sided analysis leaves root/16-field/forward/retained against
+short-circuit Rust unresolved at [0.9953, 1.0636]. It is retained alongside
+the one-sided analysis in `fixed61-analysis/`.
+
+Three secondary two-sided intervals lie entirely above 1, indicating small
+slowdowns under that pointwise model: child/16-field/reject-field/retained
+against short-circuit Rust (median 1.0114), child/16-field/reverse/retained
+against original Rust (1.0208), and root/16-field/reject-field/new planner
+against short-circuit Rust (1.0190). Their full intervals and every other
+cell remain in the raw/derived records. The independent audit reconstructs
+all 80 comparisons directly from the 7,320 observations.
+
+These results establish neither a simultaneous bound across workloads nor
+an exact zero slowdown. They support the stated component-level, 5% margin
+assessment. Shared-host drift, serial dependence and repeated assessment
+limit the inferential claim. The direct representation/allocator overhead
+has been removed for this port; generated algorithm code and complete
+planner costs still differ from the Rust controls.
 
 ## Helper diagnostics
 
