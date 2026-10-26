@@ -75,7 +75,7 @@ private theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
 private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
     (left : readArg s a = .ok l) (right : readArg s b = .ok v) :
     (r.effect (fn.eval l v) (.cmp fn a b)).permits (project r s) (project r s) := by
-  refine ⟨fun _ => rfl,fun _ => rfl,fun _ => rfl,?_,by simp [Rule.effect,Rule.writes]⟩
+  refine ⟨fun _ => rfl,fun _ => rfl,fun _ => rfl,?_,by simp [Rule.effect,writtenSlots,Rule.writes]⟩
   intro test
   change r.comparison fn a b (fn.eval l v) = true at test
   cases h : fn.eval l v <;> rw [h] at test <;> cases fn <;> cases a <;> cases b <;>
@@ -127,48 +127,89 @@ private theorem store_length (stored : liveAt s d = .ok (.owner ownerId cells)) 
     simp [Array.set!_eq_setIfInBounds]
   · exact extent_eq (set_other d _ j (by simpa using same))
 
-private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
-    (r.effect out.ok op).permits (project r s) (project r out.slots) := by
-  cases op <;> try exact cleared
+private theorem set_pair_other {s : Slots} (a b : Nat) (v w : Option Value) :
+    ∀ j, j ∉ [a,b] → ((s.set! a v).set! b w)[j]? = s[j]? := by
+  intro j outside
+  simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
+  rw [set_other b w j (by simpa using outside.2),set_other a v j (by simpa using outside.1)]
+
+/-- The listed writes cover the real reference update, including occupancy.
+    On a modeled refusal, the list may be smaller than on success. -/
+theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
+    (known : writtenSlots out.ok op = some changed) :
+    ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
+  cases op <;> try contradiction
   case set d a =>
     obtain ⟨v,_,done⟩ := bind_ok raw
-    cases done
-    exact writes (set_other d _)
+    cases done; cases known; exact set_other d _
   case bin fn d a b =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨w,_,done⟩ := bind_ok next
-    cases done
-    exact writes (set_other d _)
+    cases done; cases known; exact set_other d _
+  case divmod q rem a b =>
+    obtain ⟨v,_,next⟩ := bind_ok raw
+    obtain ⟨w,_,done⟩ := bind_ok next
+    split at done <;> cases done <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_pair_other q rem _ _
+  case cmp fn a b =>
+    obtain ⟨v,_,next⟩ := bind_ok raw
+    obtain ⟨w,_,done⟩ := bind_ok next
+    cases done; exact fun _ _ => rfl
+  case lookup d table =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    cases found : table.words[v.toNat]? <;> simp [found,pure,Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
   case select fn d a b yes no =>
     obtain ⟨v,_,next⟩ := bind_ok raw
     obtain ⟨w,_,next⟩ := bind_ok next
     obtain ⟨k,_,done⟩ := bind_ok next
-    cases done
-    exact writes (set_other d _)
+    cases done; cases known; exact set_other d _
+  case move src dst =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    cases done; cases known; exact set_pair_other src dst _ _
+  case drop d =>
+    obtain ⟨v,_,done⟩ := bind_ok raw
+    cases done; cases known; exact set_other d _
+  case load d src a =>
+    obtain ⟨cells,_,next⟩ := bind_ok raw
+    obtain ⟨v,_,done⟩ := bind_ok next
+    cases found : cells[v.toNat]? <;> simp [found,pure,Except.pure] at done <;> subst out <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
+  case store d idx arg =>
+    obtain ⟨v,_,next⟩ := bind_ok raw
+    cases v <;> try contradiction
+    obtain ⟨i,_,next⟩ := bind_ok next
+    obtain ⟨w,_,done⟩ := bind_ok next
+    split at done <;> cases done <;> cases known
+    · exact fun _ _ => rfl
+    · exact set_other d _
+  case len d src =>
+    obtain ⟨n,_,done⟩ := bind_ok raw
+    cases done; cases known; exact set_other d _
+
+private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
+    (r.effect out.ok op).permits (project r s) (project r out.slots) := by
+  have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits
+      (project r s) (project r out.slots) := by
+    cases known : writtenSlots out.ok op with
+    | none => exact cleared
+    | some changed => exact writes (reference_writes raw known)
+  cases op <;> try exact ordinary
   case cmp fn a b =>
     obtain ⟨v,left,next⟩ := bind_ok raw
     obtain ⟨w,right,done⟩ := bind_ok next
     cases done
     exact compare_permits r fn a b left right
-  case load d src a =>
-    obtain ⟨cells,_,next⟩ := bind_ok raw
-    obtain ⟨v,_,next⟩ := bind_ok next
-    cases found : cells[v.toNat]? with
-    | none =>
-      simp [found,pure,Except.pure] at next
-      subst out
-      exact writes (fun _ _ => rfl)
-    | some w =>
-      simp [found,pure,Except.pure] at next
-      subst out
-      exact writes (set_other d _)
   case store dst idx value =>
     obtain ⟨v,stored,next⟩ := bind_ok raw
     cases v <;> try contradiction
     obtain ⟨i,_,next⟩ := bind_ok next
     obtain ⟨w,_,done⟩ := bind_ok next
     split at done <;> cases done
-    · simp [Rule.effect,Rule.writes,Effect.permits]
+    · simp [Rule.effect,writtenSlots,Rule.writes,Effect.permits]
     · obtain ⟨_,idx,lim,test,len⟩ := writes (r := r) (set_other (s := s) dst _)
       exact ⟨fun _ => store_length stored _,idx,lim,test,len⟩
   case len d src =>
@@ -177,13 +218,11 @@ private theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     obtain ⟨len,idx,lim,other,_⟩ := writes (r := r) (set_other (s := s) d (some (.word n.toUInt64)))
     refine ⟨len,idx,lim,other,?_⟩
     intro used
-    simp only [Rule.effect,Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at used
+    simp only [Rule.effect,writtenSlots,Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at used
     obtain ⟨⟨hd,hs⟩,ne⟩ := used
     change word _ r.limit ≤ extent _ r.storage
     rw [← hd,← hs,extent_eq (set_other (s := s) d _ src (by simpa using Ne.symm ne))]
     exact Nat.le_trans (set_word_le d _) (measured_le read)
-  case call => contradiction
-
 
 /-- Intraprocedural observations of the actual value machine. A returning call
     can supply any callee slots on either exit. The restoration is exactly the

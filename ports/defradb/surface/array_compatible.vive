@@ -1,0 +1,16 @@
+module defra.array_compat;
+domain Kind = 0..255;
+
+// ScalarKind uses Int=4, Float64=6 and Float32=8.
+pub array_compatible(expected: Kind, nullable: Bool, actual: Kind,
+                     wrapped: Bool, empty: Bool) -> Bool {
+    if empty { return true; }
+    if wrapped { return nullable && actual == expected; }
+    if actual == expected { return true; }
+    if expected == 8 { return actual == 6 || actual == 4; }
+    if expected == 6 {
+        if actual == 4 { return true; }
+        return !nullable && actual == 8;
+    }
+    return false;
+}

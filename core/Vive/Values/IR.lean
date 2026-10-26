@@ -173,16 +173,22 @@ structure Proc where
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- Initially vacant formals keep their original parameter indices. -/
+def vacantParams (args : List (Slot × Nat)) := args.filter fun (s, _) => !s.live
+
+def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
+  (if ok then d.yes else d.no).contains s.name
+
 /-- Host views are input capabilities. Each vacant word parameter is returned
     on success, in parameter declaration order. -/
 def Proc.hostEntryResults (d : Proc) : Result (List (Slot × Nat)) := do
   if d.isPrivate then throw "a private value procedure cannot be a host entry"
   unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || (a.ty.isByteView && a.live)) do
     throw "value entry needs a non-generic procedure with word or borrowed byte arguments"
-  let outputs := d.args.zipIdx.filter (fun (s,_) => !s.live)
+  let outputs := vacantParams d.args.zipIdx
   if outputs.isEmpty then throw "value entry needs at least one vacant word result"
   for (output, _) in outputs do
-    unless d.yes.contains output.name do throw s!"value entry result '{output.name}' must be live on success"
+    unless d.liveOnExit true output do throw s!"value entry result '{output.name}' must be live on success"
   return outputs
 
 def Proc.hostEntryResult (d : Proc) : Result Nat := do

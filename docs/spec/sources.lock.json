@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
+  "reviewed_commit": "2f0c2e781b2e74c36832da5cae25713644d934a9",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -190,5 +190,5 @@
       "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed f9e378b ordinary refusal expansion and ownership/source-location checks; System grammar, runtime IR, native ABI and candidate Surface Result cleanup remain unchanged."
+  "review_reason": "Reviewed6ca1966 shared exit occupancy and proved foreign write indices; original formal positions/order, provider initialization, physical aliasing and Surface connector boundaries remain distinct."
 }

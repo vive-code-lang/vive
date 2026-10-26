@@ -3,8 +3,8 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
-  "reviewed_core_revision": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
+  "git_base": "0eec9080b9885bd71145cc69505f71ebebbb8d06",
+  "reviewed_core_revision": "2f0c2e781b2e74c36832da5cae25713644d934a9",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -30,7 +30,8 @@
     "core/spec/examples/storage-borrowed-division.vive",
     "core/bench/host-results/results.vive",
     "core/examples/resource/read-cursors.vive",
-    "core/bench/value-syntax/propagate.vive"
+    "core/bench/value-syntax/propagate.vive",
+    "core/bench/foreign/writebacks.vive"
   ],
   "fixtures": [
     {
@@ -182,6 +183,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "foreign-output-selection",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -239,9 +246,10 @@
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
+  "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
   "limitations": [
     "Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.",
     "Selected fixture/native outcomes; no new proof audit or general native correctness result.",
-    "Traversal Plan API and foreign provider runtime behavior are not exercised by this harness."
+    "Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established."
   ]
 }

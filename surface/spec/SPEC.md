@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f0c2e781b2e74c36832da5cae25713644d934a9`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -336,6 +336,8 @@ Effects are finite nominal capabilities such as `alloc`, `io`, `net`, `clock`, `
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
 Scalar-0 automatically lowers direct scalar exports to the word-only, single-result part of Core's typed C entry. It preserves Surface domains and traps under the callable convention above. This connector does not accept resources or borrowed host views.
+
+Core's foreign-output proof concerns which original formal indices its wrapper writes on a declared exit, their order and lack of duplicate indices. It does not prove a provider initializes those values or establish pointer aliasing and lifetime guarantees. Those remain host obligations; this proof adds no Surface foreign connector.
 
 The separate read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through `Vive.RustHost.compile` / `nativeRust export`. Core's typed C entry also supports call-scoped read-only/mutable byte views, with interval admission and explicitly partial write behavior. It publishes one or more named word results in declaration order only after success; refusal or fault preserves all result pointers even when earlier byte writes remain visible. Multiple result words must be disjoint from each other and from nonempty views. It does not export typed `ref<T>` values. Ordinary `LowLevel.compileSource` does not admit either host value universe. Surface connectors for these richer host values remain unimplemented. The typed C path also permits private, synchronous word-only foreign leaves when the host explicitly grants their declaring modules. Their ABI, output initialization and no-unwind promises remain host/provider obligations. Retaining views, wider foreign interfaces and mixing profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.
 

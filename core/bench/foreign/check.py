@@ -101,6 +101,15 @@ def main():
         data.write_bytes(bytes([11, 23, 37, 49]))
         run_adapter(temp, provider, client, ("walk_pair", "retry_close"), "files", data)
         run_adapter(temp, pending, EXAMPLE / "read-jobs.vive", ("read_jobs",), "workers", data)
+        source = HERE / "writebacks.vive"
+        unit = temp / "outputs.c"
+        result = emit(source, "ordinary_outputs", [source])
+        result.check_returncode()
+        unit.write_text(result.stdout)
+        exe = temp / "outputs"
+        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-I", CORE / "runtime",
+                        unit, HERE / "writebacks.c", "-o", exe], check=True)
+        subprocess.run([exe], check=True)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,33 @@ import Vive.Values.IR
 
 namespace Vive.Values
 
+namespace Foreign
+
+/-- The C wrapper stages every vacant word and copies only words promised on
+    the exit the provider actually takes. -/
+def exitWrites (d : Proc) (staged : List (Slot × Nat)) (ok : Bool) :=
+  staged.filter fun (s, _) => d.liveOnExit ok s
+
+theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
+    (s, i) ∈ exitWrites d (vacantParams d.args.zipIdx) ok ↔
+    d.args[i]? = some s ∧ s.live = false ∧ s.name ∈ (if ok then d.yes else d.no) := by
+  simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
+    and_assoc, and_left_comm, and_comm]
+
+/-- Writes form a subsequence of the declaration order, so each formal index
+    occurs at most once, even when an unchecked exit repeats a name. -/
+theorem writeIndices_sublist (d : Proc) (ok : Bool) :
+    ((exitWrites d (vacantParams d.args.zipIdx) ok).map Prod.snd).Sublist (List.range d.args.length) := by
+  have sub : (exitWrites d (vacantParams d.args.zipIdx) ok).Sublist d.args.zipIdx :=
+    List.filter_sublist.trans List.filter_sublist
+  simpa [List.range_eq_range'] using sub.map Prod.snd
+
+theorem writeIndices_nodup (d : Proc) (ok : Bool) :
+    ((exitWrites d (vacantParams d.args.zipIdx) ok).map Prod.snd).Nodup :=
+  (writeIndices_sublist d ok).nodup List.nodup_range
+
+end Foreign
+
 private def untrustedBinding (trusted : List String) (leaf : CheckedProc) : Option (String × String) :=
   leaf.decl.foreignSymbol.bind fun symbol =>
     if trusted.contains leaf.decl.origin then none else some (leaf.decl.origin, symbol)

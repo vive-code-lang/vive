@@ -1,0 +1,80 @@
+import storage
+
+# Interleave two adjacent runs. The two branch bodies advance the output
+# and the selected source in different orders.
+private proc weave in src:owner dst:owner first:word middle:word stop:word poison:word ok = err =
+  locals left:word right:word out:word word:word choice:word
+  set right middle
+  set out first
+  set left first
+loop:
+  lt left middle -> both right_tail
+both:
+  lt right stop -> choose take_left
+choose:
+  xor choice left right
+  and choice choice 1
+  eq choice 0 -> take_left take_right
+right_tail:
+  le stop right -> done take_right
+take_left:
+  owner.load word src left else refused
+put_left:
+  owner.store dst out word else refused
+  add left left 1
+  add out out 1
+  jump loop
+take_right:
+  owner.load word src right else refused
+  owner.store dst out word else refused
+  add out 1 out
+  add right 1 right
+  jump loop
+done:
+  return ok
+refused:
+  return err
+end
+
+proc run in n:word capacity:word first:word middle:word stop:word poison:word result?:word ok = result err =
+  locals src:owner dst:owner i:word word:word
+  owner.new src n else refused
+  owner.new dst capacity else first_only
+  set i 0
+fill:
+  lt i n -> init start
+init:
+  add word i 17
+  owner.store src i word else broken
+  add i i 1
+  jump fill
+start:
+  call weave src dst first middle stop poison -> success failed
+success:
+  set result 1
+  jump inspect
+failed:
+  set result 0
+inspect:
+  mul result result 33
+  add result result middle
+  set i 0
+read:
+  lt i capacity -> fold done
+fold:
+  owner.load word dst i else broken
+  mul result result 33
+  add result result word
+  add i i 1
+  jump read
+done:
+  drop dst
+  drop src
+  return ok
+first_only:
+  drop src
+refused:
+  return err
+broken:
+  fault
+end

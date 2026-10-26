@@ -1,0 +1,15 @@
+import storage
+
+private foreign trusted nounwind proc choose c vf_choose in mode:word first?:word kept:word second?:word common?:word unused?:word ok common kept first mode err common second mode
+
+proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode
+  locals kept:word first:word second:word unused:word
+  set kept 91
+  call choose mode first kept second common unused -> selected refused
+selected:
+  set result first
+  return ok
+refused:
+  set result second
+  return ok
+end

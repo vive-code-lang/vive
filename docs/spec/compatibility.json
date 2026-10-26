@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
+  "core_reviewed_commit": "2f0c2e781b2e74c36832da5cae25713644d934a9",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -778,6 +778,18 @@
         "VC-015"
       ],
       "note": "propagate.py additionally checks four reference/native outcomes and source-located rejection controls"
+    },
+    {
+      "id": "foreign-output-selection",
+      "path": "core/bench/foreign/writebacks.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-013"
+      ],
+      "note": "native conformance also links the trusted mixed-output provider and exercises both exits"
     }
   ],
   "surface_development_profile": {
