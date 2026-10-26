@@ -314,6 +314,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
     | .buf elem | .ref (.buf elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not a buffer or a reference to one"
   let indexed := fun n => do let j ← i n; let _ ← slotsElem d j; pure j
+  let readableSlots := fun n => do
+    let src ← i n
+    match (slotAt d src).ty with
+    | .slots elem | .ref (.slots elem) => pure (src, elem)
+    | _ => throw s!"'{n}' is not indexed storage or a reference to it"
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
@@ -420,14 +425,11 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
   | ["slots.reserve_gap", a, b, cut] => return .reserveGap (← indexed a) (← w b) (← w cut)
-  | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
-  | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
-  | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
+  | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
+  | ["slots.capacity", a, b] => return .scap (← dst a) (← readableSlots b).1
+  | ["slots.has", a, b] => return .shas (← readableSlots a).1 (← w b)
   | ["slots.borrow", a, b, index] =>
-    let src ← i b
-    let elem ← match (slotAt d src).ty with
-      | .slots t | .ref (.slots t) => pure t
-      | _ => throw "slots.borrow requires indexed storage or a reference to it"
+    let (src, elem) ← readableSlots b
     return .borrowCell (← localRef d a elem) src (← w index)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← typedSlot d c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← typedSlot d c (← slotsElem d j))

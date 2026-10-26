@@ -95,3 +95,120 @@ bad:
 refused:
   return err
 end
+
+private proc fold_pending in item:ref<RingPending> h:word ok = err =
+  locals data:ref<owner> x:word
+  ref.field data item payload
+  ref.load x data 0 else short
+  mul h h 33
+  add h h x
+  ref.load x data 1 else short
+  mul h h 33
+  add h h x
+  drop data
+  return ok
+short:
+  drop data
+  return err
+end
+
+# Keep both ends live during a possibly aliasing indexed read.
+private proc inspect_ring in view:ref<Deque<RingPending>> index:word h:word ok = err =
+  locals first:ref<RingPending> last:ref<RingPending> chosen:ref<RingPending> n:word
+  call deque_len_ref<RingPending> view n else failed
+  mul h h 33
+  add h h n
+  call deque_front<RingPending> view first else empty
+  call deque_back<RingPending> view last else bad_first
+  call fold_pending first h else bad_ends
+  call fold_pending last h else bad_ends
+  call deque_get<RingPending> view index chosen else miss
+  call fold_pending chosen h else bad_item
+  drop chosen
+  jump done
+miss:
+  mul h h 33
+  add h h 255
+done:
+  drop last
+  drop first
+  return ok
+empty:
+  call deque_back<RingPending> view last -> unexpected_last no_last
+no_last:
+  call deque_get<RingPending> view index chosen -> unexpected_item no_item
+no_item:
+  mul h h 33
+  add h h 251
+  return ok
+unexpected_item:
+  drop chosen
+  return err
+unexpected_last:
+  drop last
+  return err
+bad_item:
+  drop chosen
+bad_ends:
+  drop last
+bad_first:
+  drop first
+failed:
+  return err
+end
+
+proc ring_reads in n:word steps:word index:word front:word result?:word ok n steps index front result err n steps index front
+  locals q:Deque<RingPending> item:RingPending view:ref<Deque<RingPending>> i:word id:word h:word
+  call deque_init<RingPending> q n else refused
+  set h 7
+  set i 0
+fill:
+  lt i n else spin
+  call make_pending i item else bad
+  call deque_push_back<RingPending> q item else bad_item
+  add i i 1
+  jump fill
+spin:
+  eq n 0 -> inspect rotate
+rotate:
+  eq steps 0 -> inspect step
+step:
+  call deque_pop_front<RingPending> q item else bad
+  call deque_push_back<RingPending> q item else bad_item
+  sub steps steps 1
+  jump rotate
+inspect:
+  ref.local view q
+  call inspect_ring view index h else bad_view
+  drop view
+  add id n 70
+  call make_pending id item else bad
+  call push q item front else held
+  mul h h 33
+  add h h 1
+  ref.local view q
+  call inspect_ring view index h else bad_view
+  drop view
+  jump finish
+held:
+  mul h h 33
+  add h h 11
+  ref.local view q
+  call inspect_ring view index h else bad_held_view
+  drop view
+  call settle item h -> finish finish
+finish:
+  call drain q h else refused
+  set result h
+  return ok
+bad_held_view:
+  drop view
+bad_item:
+  call settle item h -> bad bad
+bad_view:
+  drop view
+bad:
+  call drain q h -> refused refused
+refused:
+  return err
+end

@@ -254,7 +254,7 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .sinit i n =>
     return cond ("vv_slots_init(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .shas i idx =>
-    return cond ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ")") yes no
+    return cond ("vv_slots_has(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")") yes no
   | .sput i idx elem =>
     let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
     return guarded ("vv_slots_vacant(&" ++ r i ++ ", " ++ a idx ++ ")")

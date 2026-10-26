@@ -489,3 +489,62 @@ invalid:
   pack list entries links first last top free
   return err
 end
+
+proc list_len_ref<T> in list:ref<LinkedList<T>> len?:word ok list len err list
+  locals entries:ref<slots<T>>
+  ref.field entries list entries
+  slots.len len entries
+  drop entries
+  return ok
+end
+
+private proc list_read_node<T> in list:ref<LinkedList<T>> node:word item?:ref<T>@list ok list node item err list node
+  locals entries:ref<slots<T>> index:word
+  eq node 0 -> empty locate
+locate:
+  ref.field entries list entries
+  sub index node 1
+  slots.borrow item entries index else missing
+  drop entries
+  return ok
+missing:
+  drop entries
+empty:
+  return err
+end
+
+proc list_front<T> in list:ref<LinkedList<T>> item?:ref<T>@list ok list item err list
+  locals field:ref<word> node:word
+  ref.field field list first
+  ref.word node field
+  drop field
+  call list_read_node<T> list node item else empty
+  return ok
+empty:
+  return err
+end
+
+proc list_back<T> in list:ref<LinkedList<T>> item?:ref<T>@list ok list item err list
+  locals field:ref<word> node:word
+  ref.field field list last
+  ref.word node field
+  drop field
+  call list_read_node<T> list node item else empty
+  return ok
+empty:
+  return err
+end
+
+proc list_cursor_current<T> in cur:ref<ListCursor<T>> item?:ref<T>@cur ok cur item err cur
+  locals list:ref<LinkedList<T>> field:ref<word> node:word
+  ref.field list cur list
+  ref.field field cur node
+  ref.word node field
+  drop field
+  call list_read_node<T> list node item else missing
+  drop list
+  return ok
+missing:
+  drop list
+  return err
+end

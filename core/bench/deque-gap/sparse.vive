@@ -1,7 +1,7 @@
 import storage
 
 proc gap_trace in cap:word next:word cut:word mask:word result?:word ok cap next cut mask result err cap next cut mask
-  locals cells:slots<owner> item:owner i:word bits:word live:word id:word n:word
+  locals cells:slots<owner> view:ref<slots<owner>> item:owner i:word bits:word live:word id:word n:word
   slots.init cells cap else refused
   set i 0
   set bits mask
@@ -25,16 +25,25 @@ grown:
 retained:
   set result 31
 inspect:
-  slots.capacity n cells
+  ref.local view cells
+  slots.capacity n view
+  drop view
   set i 0
 read:
   lt i n else done
   mul result result 33
-  slots.take cells i item else missing
+  ref.local view cells
+  slots.has view i -> occupied vacant
+occupied:
+  drop view
+  slots.take cells i item else bad_result
   owner.load id item 0 else bad_read
   add result result id
   drop item
-missing:
+  jump advance_read
+vacant:
+  drop view
+advance_read:
   add i i 1
   jump read
 done:

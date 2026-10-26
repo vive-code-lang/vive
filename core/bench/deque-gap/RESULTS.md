@@ -1,0 +1,28 @@
+# Deque growth performance
+
+At 65,536 elements, the repeated-growth owned-record workload took 0.917× the previous Vive time and 1.120× Rust’s time. The word workloads that grow once took 0.397–0.500× the previous time and 1.093–1.337× Rust’s time. These are complete lifecycles. The initial allocation, rotation, growth, drain and destruction are all timed. [Workloads and controls](README.md)
+
+With separate two-word owners, the four large one-growth workloads measured 0.971–1.018× previous and 1.091–1.167× Rust. The one-quarter head case was 1.018 [0.994–1.030]× previous. At 4,096 owners both the one-quarter and one-half head cases were slower, with interquartile ranges above 1. Rust uses a reserved `VecDeque` and C++ uses its segmented `std::deque`.
+
+The current revision is `cd8f9ab` with the growth implementation from `6474bcb`; the previous is `2d480f2`. Both compiled the same wrapped clients using their own compiler, runtime and deque implementation. The independent oracle agreed with all 1,728 samples. The 72 allocation audits checked balanced frees on all arms and exact two-word payload counts in the owning cases. Each entry is the median within-block elapsed-time ratio from 24 balanced blocks, four complete lifecycles per sample. Brackets give inclusive quartiles. [Raw timings](results/timings.tsv) · [Allocation audits](results/allocations.tsv) · [Environment](results/environment.json)
+
+| Elements | Contents | Head before growth | Vive/previous [IQR] | Vive/Rust [IQR] | Vive/C++ [IQR] |
+|---:|---|---|---|---|---|
+| 4,096 | Record | Repeated growth | 0.887 [0.865–0.892] | 1.063 [1.053–1.075] | 1.006 [0.993–1.014] |
+| 65,536 | Record | Repeated growth | 0.917 [0.900–0.933] | 1.120 [1.089–1.141] | 0.997 [0.976–1.020] |
+| 4,096 | Word | 0 | 0.374 [0.371–0.377] | 1.041 [0.993–1.070] | 0.809 [0.719–0.844] |
+| 4,096 | Word | 1/4 | 0.464 [0.458–0.472] | 1.259 [1.222–1.310] | 0.886 [0.852–1.010] |
+| 4,096 | Word | 1/2 | 0.418 [0.414–0.425] | 1.174 [1.108–1.199] | 0.876 [0.821–0.937] |
+| 4,096 | Word | 3/4 | 0.378 [0.374–0.383] | 1.189 [1.152–1.220] | 0.785 [0.748–0.831] |
+| 65,536 | Word | 0 | 0.397 [0.393–0.404] | 1.093 [1.088–1.118] | 1.060 [1.003–1.083] |
+| 65,536 | Word | 1/4 | 0.500 [0.496–0.510] | 1.337 [1.320–1.344] | 0.939 [0.932–0.975] |
+| 65,536 | Word | 1/2 | 0.443 [0.435–0.453] | 1.160 [1.144–1.180] | 1.042 [1.019–1.055] |
+| 65,536 | Word | 3/4 | 0.397 [0.390–0.407] | 1.197 [1.186–1.216] | 1.024 [0.976–1.045] |
+| 4,096 | Owner | 0 | 0.987 [0.970–0.996] | 1.081 [1.064–1.099] | 1.071 [1.065–1.087] |
+| 4,096 | Owner | 1/4 | 1.042 [1.027–1.057] | 1.140 [1.124–1.149] | 1.210 [1.201–1.223] |
+| 4,096 | Owner | 1/2 | 1.023 [1.014–1.029] | 1.120 [1.104–1.139] | 1.264 [1.251–1.278] |
+| 4,096 | Owner | 3/4 | 1.015 [0.992–1.019] | 1.143 [1.113–1.150] | 1.179 [1.161–1.191] |
+| 65,536 | Owner | 0 | 0.971 [0.948–0.997] | 1.091 [1.061–1.138] | 1.132 [1.112–1.170] |
+| 65,536 | Owner | 1/4 | 1.018 [0.994–1.030] | 1.167 [1.142–1.184] | 0.962 [0.953–0.981] |
+| 65,536 | Owner | 1/2 | 0.992 [0.978–1.009] | 1.133 [1.107–1.149] | 1.063 [1.053–1.081] |
+| 65,536 | Owner | 3/4 | 0.974 [0.963–0.997] | 1.142 [1.108–1.167] | 1.080 [1.043–1.093] |

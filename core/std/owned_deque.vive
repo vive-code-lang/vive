@@ -199,3 +199,52 @@ occupied:
   pack deq cells head
   return err
 end
+
+proc deque_len_ref<T> in deq:ref<Deque<T>> len?:word ok deq len err deq
+  locals cells:ref<slots<T>>
+  ref.field cells deq cells
+  slots.len len cells
+  drop cells
+  return ok
+end
+
+proc deque_get<T> in deq:ref<Deque<T>> index:word item?:ref<T>@deq ok deq index item err deq index
+  locals cells:ref<slots<T>> head_view:ref<word> len:word cap:word mask:word bucket:word
+  ref.field cells deq cells
+  slots.len len cells
+  lt index len else missing
+  slots.capacity cap cells
+  sub mask cap 1
+  ref.field head_view deq head
+  ref.word bucket head_view
+  drop head_view
+  add bucket bucket index
+  and bucket bucket mask
+  slots.borrow item cells bucket else missing
+  drop cells
+  return ok
+missing:
+  drop cells
+  return err
+end
+
+proc deque_front<T> in deq:ref<Deque<T>> item?:ref<T>@deq ok deq item err deq
+  locals index:word
+  set index 0
+  call deque_get<T> deq index item else empty
+  return ok
+empty:
+  return err
+end
+
+proc deque_back<T> in deq:ref<Deque<T>> item?:ref<T>@deq ok deq item err deq
+  locals index:word
+  call deque_len_ref<T> deq index else empty
+  eq index 0 -> empty last
+last:
+  sub index index 1
+  call deque_get<T> deq index item else empty
+  return ok
+empty:
+  return err
+end
