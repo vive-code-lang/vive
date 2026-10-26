@@ -297,7 +297,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["bytes.load", a, b, c] => return .byteLoad (← dst a) (← byteView b) (← w c) .u8
   | ["bytes.read", a, b, c, layout] =>
     return .byteLoad (← dst a) (← byteView b) (← w c) (← ByteLayout.parse layout)
-  | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c)
+  | ["bytes.store", a, b, c] => return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) .u8
+  | ["bytes.write", a, b, layout, c] =>
+    return .byteStore (← typedSlot d a .mutbytes) (← w b) (← w c) (← ByteLayout.parse layout)
   | ["buffer.init", a, b] => return .init (← buffer a) (← w b)
   | ["buffer.reserve", a, b] => return .reserve (← buffer a) (← w b)
   | ["buffer.len", a, b] => return .len (← dst a) (← buffer b)
@@ -426,7 +428,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
   | .load dst src idx => unchanged do fresh dst; read src; word idx; pure (mark s dst true)
   | .byteLoad dst view idx _ => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
-  | .byteStore view idx val => unchanged do need view; word idx; word val; pure s
+  | .byteStore view idx val _ => unchanged do need view; word idx; word val; pure s
   | .openSpan dst src start count => unchanged do
     fresh dst; read src; word start; word count
     pure (s.set! dst (.borrowed src))

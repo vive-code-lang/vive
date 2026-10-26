@@ -2,10 +2,6 @@ import Vive.Values.ByteMap
 
 namespace Vive.Values.Native
 
-private def cell (ptr : String) (layout : ByteLayout) (lane : Nat) : String :=
-  if layout.bytes == 1 then ptr ++ "[i]"
-  else ptr ++ "[i * " ++ toString layout.bytes ++ " + " ++ toString lane ++ "]"
-
 /-- Fixed-size memcpy permits an unaligned native load or store. Three-byte
     integers have no matching C type; assemble exactly their three bytes. -/
 private def nativeOrder (layout : ByteLayout) (native portable : List String) : List String :=
@@ -29,13 +25,17 @@ def readElement (layout : ByteLayout) (address : String) : List String :=
     "    uint64_t value = in_element;"]
     ["    uint64_t value = " ++ String.intercalate " | " lanes ++ ";"]
 
-private def writeElement (layout : ByteLayout) (ptr : String) : List String :=
+def oversizedElement (layout : ByteLayout) : Option String :=
+  if layout.bytes == 8 then none else some s!"value > UINT64_C({layout.maxValue})"
+
+/-- Store a representable word at a previously checked complete byte address. -/
+def writeElement (layout : ByteLayout) (address : String) : List String :=
   let lanes := (List.range layout.bytes).map fun lane =>
     let shift := layout.shiftAt lane
     let byte := if shift == 0 then "value" else "(value >> " ++ toString shift ++ ")"
-    "    " ++ cell ptr layout lane ++ " = (uint8_t)" ++ byte ++ ";"
+    "    (" ++ address ++ ")[" ++ toString lane ++ "] = (uint8_t)" ++ byte ++ ";"
   nativeOrder layout ["    " ++ wordType layout ++ " out_element = (" ++ wordType layout ++ ")value;",
-    "    (memcpy)(" ++ ptr ++ " + i * " ++ toString layout.bytes ++ ", &out_element, sizeof out_element);"] lanes
+    "    (memcpy)(" ++ address ++ ", &out_element, sizeof out_element);"] lanes
 
 /-- An in-place map uses one writable pointer. A map with a separate
     destination receives two disjoint ranges. Every access is inside a
@@ -55,12 +55,11 @@ def byteMapBody (spec : MapSpec) (target : String) (mayFault : Bool) : String :=
   let args := if spec.capturesWord then "(&value, &arg)" else "(&value)"
   let call := if mayFault then ["    int status = " ++ target ++ args ++ ";", "    if (status != 1) return status;"]
     else ["    if (!" ++ target ++ args ++ ") return false;"]
-  let fits := if spec.output.bytes == 8 then [] else
-    [s!"    if (value > UINT64_C({2 ^ (spec.output.bytes * 8) - 1})) return false;"]
+  let fits := (oversizedElement spec.output).toList.map fun test => "    if (" ++ test ++ ") return false;"
   String.intercalate "\n" <|
     ["  const size_t count = a0->len / " ++ a ++ ";"] ++ guard ++ pointers ++ capture ++
     ["  for (size_t i = 0; i < count; ++i) {"] ++ readElement spec.input (src ++ " + i * " ++ a) ++ reload ++
-    call ++ fits ++ writeElement spec.output dst ++
+    call ++ fits ++ writeElement spec.output (dst ++ " + i * " ++ b) ++
     ["  }", "  *a" ++ toString (viewCount + (if spec.capturesWord then 1 else 0)) ++
       " = count * " ++ b ++ ";", "  return true;"]
 

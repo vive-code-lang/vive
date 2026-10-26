@@ -43,6 +43,10 @@ private def go (pc : Nat) := "goto " ++ label pc ++ ";"
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
+private def shortByteRange (view : String) (layout : ByteLayout) :=
+  let width := toString layout.bytes
+  view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width
+
 private def binExpr (op : Bin) (x y : String) := match op with
   | .add => x ++ " + " ++ y | .sub => x ++ " - " ++ y | .mul => x ++ " * " ++ y
   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
@@ -152,13 +156,19 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
-    let width := toString layout.bytes
-    let guard := "if (" ++ src ++ ".len < " ++ width ++ " || offset > " ++ src ++ ".len - " ++ width ++ ") " ++ go no
+    let guard := "if (" ++ shortByteRange src layout ++ ") " ++ go no
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
-  | .byteStore i idx val =>
+  | .byteStore i idx val .u8 =>
     return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
+  | .byteStore i idx val layout =>
+    let dst := r i
+    let tests := shortByteRange dst layout :: (oversizedElement layout).toList
+    let guard := "  if (" ++ String.intercalate " || " tests ++ ") " ++ go no
+    return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
+      "  const uint64_t value = " ++ a val ++ ";", guard] ++
+      writeElement layout (dst ++ ".data + offset") ++ ["  " ++ go yes, "}"]
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++

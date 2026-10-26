@@ -181,13 +181,15 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     for lane in [1:layout.bytes] do
       value := value ||| (data[i+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
     return ⟨true, slots.set! dst (.some (.word value)), mem⟩
-  | .byteStore target index value => do
+  | .byteStore target index value layout => do
     let (region, data) ← readByteView slots mem target
     let i := (← readArg slots index).toNat
     let v ← readArg slots value
-    if i >= data.size || v > 255 then return ⟨false, slots, mem⟩
-    let regions := mem.regions.set! region (data.set! i v.toUInt8)
-    return ⟨true, slots, { mem with regions }⟩
+    if i + layout.bytes > data.size || v > layout.maxValue then return ⟨false, slots, mem⟩
+    let mut data := data
+    for lane in [:layout.bytes] do
+      data := data.set! (i + lane) (v >>> (layout.shiftAt lane).toUInt64).toUInt8
+    return ⟨true, slots, { mem with regions := mem.regions.set! region data }⟩
   | .openSpan dst source start count => do
     let cells ← readWords slots source
     let start := (← readArg slots start).toNat

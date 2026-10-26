@@ -134,6 +134,9 @@ def ByteLayout.bytes : ByteLayout → Nat
   | .u8 => 1 | .u16le | .u16be => 2 | .u24le | .u24be => 3
   | .u32le | .u32be => 4 | .u64le | .u64be => 8
 
+def ByteLayout.maxValue (layout : ByteLayout) : UInt64 :=
+  0xffffffffffffffff >>> ((8 - layout.bytes) * 8).toUInt64
+
 def ByteLayout.bigEndian : ByteLayout → Bool
   | .u16be | .u24be | .u32be | .u64be => true | _ => false
 
@@ -227,7 +230,7 @@ inductive Op where
   | store (owner : Nat) (index val : Arg)
   | load (dst owner : Nat) (index : Arg)
   | byteLoad (dst view : Nat) (index : Arg) (layout : ByteLayout)
-  | byteStore (view : Nat) (index value : Arg)
+  | byteStore (view : Nat) (index value : Arg) (layout : ByteLayout)
   | openSpan (dst source : Nat) (start count : Arg)
   | borrowLocal (dst source : Nat)
   | borrowCell (dst store : Nat) (index : Arg)
