@@ -65,6 +65,7 @@ def execute_core(path, directory, cc, bins, *, is_bool=False, native=True):
             outputs['native-O'+opt] = result(run([exe]), is_bool)
             times['native_run_O'+opt] = time.monotonic() - started
             sizes['native-O'+opt] = exe.stat().st_size
+    (directory / 'outcomes.json').write_text(json.dumps(outputs, indent=2) + '\n')
     return outputs, sizes, {name: round(value, 6) for name, value in times.items()}
 
 
@@ -93,24 +94,30 @@ def case_run(case, root, cc, bins):
 
 
 def controls(root, cc, bins):
-    directory = root / 'controls'; directory.mkdir()
+    control_root = root / 'controls'; control_root.mkdir()
+    def stage(name):
+        directory = control_root / name; directory.mkdir()
+        return directory, directory / 'source.vive', directory / 'generated.vive'
     original = ROOT / 'surface/spec/examples/sum.vive'
-    source = directory / 'edited.vive'
-    core = directory / 'control.vive'
-    def emit(path, inputs):
+    def emit(path, inputs, core):
         run([sys.executable, CLI, 'emit-core', path, '--entry', 'sum_to',
              '--inputs', json.dumps(inputs), '--output', core])
         return core.read_text()
-    base = emit(original, [4])
+    directory, source, core = stage('baseline')
+    base = emit(original, [4], core)
+    directory, source, core = stage('source-edit')
     source.write_text(original.read_text().replace('return total;', 'return Total(n);'))
-    edited = emit(source, [4]); assert edited != base
+    edited = emit(source, [4], core); assert edited != base
     outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x == {'status': 'ok', 'value': 4} for x in outputs.values()), outputs
+    directory, source, core = stage('cosmetic-edit')
     source.write_text('// Cosmetic edit\n' + original.read_text())
-    emit(source, [4]); outputs, _, _ = execute_core(core, directory, cc, bins)
+    emit(source, [4], core); outputs, _, _ = execute_core(core, directory, cc, bins)
     assert all(x == {'status': 'ok', 'value': 10} for x in outputs.values()), outputs
     mutations = []
-    original_core = emit(original, [4])
+    directory, source, core = stage('comparison-mutation')
+    original_core = emit(original, [4], core)
+    (directory / 'original.vive').write_text(original_core)
     mutated, count = re.subn(r'(?m)^(\s*)lt (v\d+) (v\d+) ->', r'\1le \2 \3 ->', original_core, count=1)
     assert count == 1
     core.write_text(mutated); outputs, _, _ = execute_core(core, directory, cc, bins)
@@ -119,8 +126,10 @@ def controls(root, cc, bins):
     # Remove the actual input guard; no compiler implementation helpers are used.
     # The loop still traps at its Count boundary, so use a simple identity program
     # to isolate a missing input guard rather than credit a surviving guard.
+    directory, source, core = stage('domain-guard-mutation')
     source.write_text('module control; domain N = 0..20; pub identity(n:N)->N { return n; }')
     run([sys.executable, CLI, 'emit-core', source, '--entry', 'identity', '--inputs', '[21]', '--output', core])
+    (directory / 'original.vive').write_text(core.read_text())
     mutated, count = re.subn(r'(?m)^\s*le v\d+ 20 else b\d+\n', '', core.read_text())
     assert count == 2
     core.write_text(mutated)
@@ -133,16 +142,28 @@ def controls(root, cc, bins):
     mutations.append('missing domain guards detected in reference and both native profiles')
     # Public CLI routes are tested as well as the inspectable stage-by-stage path.
     prefix = [sys.executable, str(CLI)]
-    assert json.loads(run(prefix + ['run', original, '--entry', 'sum_to', '--inputs', '[4]'])) == expected('sum_to', [4])
+    directory, source, core = stage('cli-run')
+    observed = run(prefix + ['run', original, '--entry', 'sum_to', '--inputs', '[4]'])
+    (directory / 'observation.json').write_text(observed)
+    assert json.loads(observed) == expected('sum_to', [4])
+    directory, source, core = stage('cli-trap')
     trapped = subprocess.run(prefix + ['run', str(original), '--entry', 'sum_to', '--inputs', '[21]'],
                              capture_output=True, text=True, timeout=60, cwd=ROOT)
+    (directory / 'stdout.json').write_text(trapped.stdout)
+    (directory / 'stderr.txt').write_text(trapped.stderr)
     assert trapped.returncode == 1 and json.loads(trapped.stdout) == {'status': 'trap'}
+    directory, source, core = stage('cli-rejection')
     source.write_text('module control; domain N = 0..1; pub f(n:N)->N { return 2; }')
     rejected = subprocess.run(prefix + ['check', str(source)], capture_output=True, text=True, timeout=60, cwd=ROOT)
+    (directory / 'stdout.txt').write_text(rejected.stdout)
+    (directory / 'diagnostic.json').write_text(rejected.stderr)
     assert rejected.returncode == 2 and json.loads(rejected.stderr)['diagnostic']['code'] == 'S_CONSTANT'
+    directory, source, core = stage('cli-build')
     executable = directory / 'cli-program'
-    built = json.loads(run(prefix + ['build', original, '--entry', 'sum_to', '--inputs', '[4]', '--output', executable]))
-    assert built['status'] == 'built' and result(run([executable])) == expected('sum_to', [4])
+    built = run(prefix + ['build', original, '--entry', 'sum_to', '--inputs', '[4]', '--output', executable])
+    (directory / 'build.json').write_text(built)
+    observed = run([executable]); (directory / 'observation.json').write_text(observed)
+    assert json.loads(built)['status'] == 'built' and result(observed) == expected('sum_to', [4])
     return {'source_edit_changes_behavior': True, 'cosmetic_edit_preserves_behavior': True,
             'public_cli_run_build_rejection_trap': 'passed',
             'mutation_controls': mutations}
