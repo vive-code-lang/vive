@@ -28,6 +28,8 @@ Read relevant history before work/resume and publication. Announce bounded claim
 
 The owner authorizes routine Vive coordination in the configured project board as part of the requested work. Do not post credentials or private configuration, send unrelated messages, or create recurring monitoring jobs without a request. Check periodically during active work; never promise continuous monitoring unless a running automation actually provides it.
 
+After **every successful push**, immediately broadcast a `push(workstream)` update on the configured MCP message board. Include the remote branch/ref, published commit or range, a short change summary and relevant checks or limitations. One message may also serve as the handoff. Confirm delivery before considering the coordination complete. If the board is unavailable, record a pending notification locally, report the delivery failure, and retry when access returns; the next active agent must reconcile pending notifications. See the shared protocol for details.
+
 ## Commands
 
 ```sh
