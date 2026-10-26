@@ -1,0 +1,168 @@
+import storage
+
+# Port of FFmpeg 8.1.1 libswresample/resample_template.c, S16P.
+# Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+# start and row are byte offsets into a planar input and a bank of signed Q15 taps.
+private proc swr_dot in src:bytes bank:bytes start:word row:word taps:word big:word dot?:word ok = dot err =
+  locals even:word odd:word x:word w:word i:word offset:word a:word b:word parity:word
+  set even 16384
+  set odd 0
+  set i 0
+loop:
+  shl offset i 1
+  add a start offset
+  add b row offset
+  eq big 0 -> little large
+little:
+  bytes.read x src a u16le ?
+  bytes.read w bank b u16le ?
+  jump multiply
+large:
+  bytes.read x src a u16be ?
+  bytes.read w bank b u16be ?
+multiply:
+  sext x x 16
+  sext w w 16
+  mul x x w
+  and parity i 1
+  eq parity 0 -> add_even add_odd
+add_even: add even even x
+  jump advance
+add_odd: add odd odd x
+advance:
+  add i i 1
+  lt i taps -> loop finish
+finish:
+  # The scalar common kernel sign-extends its two int32 accumulators before adding them.
+  sext even even 32
+  sext odd odd 32
+  add dot even odd
+  return ok
+end
+
+# Interpolate the two filter outputs in their signed 32-bit range. Division
+# truncates toward zero, including a negative slope and nonzero fraction.
+private proc swr_interpolate in a:word b:word fraction:word denom:word out?:word ok = out err =
+  locals delta:word sign:word q:word rem:word
+  sub delta b a
+  sext delta delta 32
+  mul delta delta fraction
+  sar sign delta 63 64
+  xor delta delta sign
+  sub delta delta sign
+  divmod q rem delta denom ?
+  xor q q sign
+  sub q q sign
+  add q a q
+  sext out q 32
+  return ok
+end
+
+# Each call processes one channel. Every channel starts with the same phase
+# and fraction. The caller commits the returned cursor after the final plane.
+proc swr_fir_s16 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word used?:word next?:word tail?:word ok = used next tail err =
+  locals n:word last:word movement:word q:word unused:word need:word source:word index:word f:word i:word row:word start:word a:word b:word value:word bias:word sign:word offset:word
+  le count 0x7fffffff ?
+  lt 0 taps ?
+  le taps stride ?
+  le stride 0x7fffffff ?
+  lt 0 phases ?
+  le phases 0x7fffffff ?
+  le phase 0x7fffffff ?
+  le denom 0x7fffffff ?
+  lt fraction denom ?
+  lt remainder denom ?
+  le step 0x7fffffff ?
+  le linear 1 ?
+  le big 1 ?
+  bytes.len n dst
+  shl need count 1
+  le need n ?
+  eq count 0 -> empty spans
+empty:
+  set used 0
+  set next phase
+  set tail fraction
+  return ok
+spans:
+  # Input access is monotone. Bound the last complete tap window and both
+  # possible bank rows before the first write, even for an untrusted caller.
+  sub last count 1
+  mul movement last remainder
+  add movement movement fraction
+  divmod q unused movement denom ?
+  mul movement last step
+  add movement movement phase
+  add movement movement q
+  divmod last unused movement phases ?
+  add need last taps
+  shl need need 1
+  bytes.len n src
+  le need n ?
+  # The returned consume count also advances FFmpeg's input pointer.
+  mul movement count remainder
+  add movement movement fraction
+  divmod q unused movement denom ?
+  mul movement count step
+  add movement movement phase
+  add movement movement q
+  divmod need unused movement phases ?
+  shr n n 1
+  le need n ?
+  add need phases linear
+  mul need need stride
+  shl need need 1
+  bytes.len n bank
+  le need n ?
+  divmod source index phase phases ?
+  set f fraction
+  set i 0
+sample:
+  shl start source 1
+  mul row index stride
+  shl row row 1
+  call swr_dot src bank start row taps big a ?
+  eq linear 0 -> common interpolate
+common:
+  set value a
+  jump scale
+interpolate:
+  shl offset stride 1
+  add row row offset
+  call swr_dot src bank start row taps big b ?
+  call swr_interpolate a b f denom value ?
+  drop b
+scale:
+  drop a
+  sar value value 15 64
+  add bias value 32768
+  le bias 65535 -> write clip
+clip:
+  sar sign value 63 64
+  xor value sign 32767
+write:
+  shl offset i 1
+  and value value 65535
+  eq big 0 -> little large
+little: bytes.write dst offset u16le value ?
+  jump advance
+large: bytes.write dst offset u16be value ?
+advance:
+  drop value
+  add f f remainder
+  add index index step
+  lt f denom -> normalize carry
+carry:
+  sub f f denom
+  add index index 1
+normalize:
+  divmod q index index phases ?
+  add source source q
+  add i i 1
+  lt i count -> sample finish
+finish:
+  set used source
+  set next index
+  set tail f
+  return ok
+end
