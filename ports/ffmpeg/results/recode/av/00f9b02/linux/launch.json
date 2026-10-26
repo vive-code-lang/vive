@@ -1,0 +1,61 @@
+{
+  "basis": "verbatim argv copies from executed tool calls",
+  "commands": {
+    "public": [
+      "taskset",
+      "-c",
+      "80-95",
+      "python3",
+      "$CAPTURES/corrected-duration/gate.py",
+      "--stock",
+      "$STOCK",
+      "--candidate",
+      "$VIVE",
+      "--revision",
+      "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+      "--output",
+      "$CAPTURES/corrected-duration/public-gate",
+      "--admission",
+      "$CAPTURES/corrected-duration/core-admission.json"
+    ],
+    "diagnostic": [
+      "taskset",
+      "-c",
+      "80-95",
+      "python3",
+      "$CAPTURES/corrected-duration/gate.py",
+      "--stock",
+      "$STOCK",
+      "--candidate",
+      "$HOOKS",
+      "--revision",
+      "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+      "--output",
+      "$CAPTURES/corrected-duration/diagnostic-gate",
+      "--admission",
+      "$CAPTURES/corrected-duration/core-admission.json",
+      "--trace"
+    ],
+    "timing": [
+      "taskset",
+      "-c",
+      "80-95",
+      "python3",
+      "$CAPTURES/corrected-duration/timing.py",
+      "--stock",
+      "$STOCK",
+      "--vive",
+      "$VIVE",
+      "--fixtures",
+      "$FIXTURES",
+      "--output",
+      "$CAPTURES/corrected-duration/timing",
+      "--admission",
+      "$CAPTURES/corrected-duration/timing-admission.json",
+      "--cpus",
+      "76,78",
+      "--revision",
+      "00f9b0215ad8bffc90def27bb54fe9c3012fb82f"
+    ]
+  }
+}
