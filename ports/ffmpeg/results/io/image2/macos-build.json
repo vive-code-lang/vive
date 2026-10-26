@@ -1,0 +1,208 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_revision": "0316e1041591dc4266f245edd2f4c2fdbb62d839",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "profile": "builtin",
+  "registered_names_match_stock": true,
+  "registered": {
+    "decoders": 502,
+    "encoders": 176,
+    "demuxers": 359,
+    "muxers": 181,
+    "filters": 443
+  },
+  "builds": {
+    "stock": {
+      "ffmpeg_bytes": 21954936,
+      "ffprobe_bytes": 21763256,
+      "callback_imports": {
+        "libavcodec/pcm": [],
+        "libavcodec/qoidec": [],
+        "libavcodec/qoienc": [],
+        "libavcodec/adpcm": [],
+        "libavcodec/flacdec": [],
+        "libavcodec/h2645_parse": [],
+        "libavcodec/h264dsp": [],
+        "libavcodec/pngdec": [],
+        "libavcodec/flacenc": [],
+        "libavcodec/qtrle": [],
+        "libavformat/yuv4mpegdec": [],
+        "libavformat/yuv4mpegenc": [],
+        "libavfilter/af_volume": []
+      },
+      "img2dec_object_bytes": 34864,
+      "libavformat_archive_bytes": 4562064,
+      "archive_member_equals_object": true,
+      "img2dec_native_imports_checked": [
+        "avio_read",
+        "avio_size",
+        "ff_format_io_close"
+      ],
+      "image2_symbols_in_object_and_executables": [
+        "ff_img_read_packet",
+        "ff_image2_demuxer"
+      ],
+      "upstream_fixes": []
+    },
+    "vive": {
+      "ffmpeg_bytes": 22055992,
+      "ffprobe_bytes": 21847816,
+      "callback_imports": {
+        "libavcodec/pcm": [
+          "vive_decode_alaw",
+          "vive_decode_mulaw",
+          "vive_decode_s24be",
+          "vive_encode_alaw",
+          "vive_encode_mulaw",
+          "vive_encode_s24be"
+        ],
+        "libavcodec/qoidec": [
+          "vive_qoi_decode_frame",
+          "vive_qoi_header",
+          "vive_qoi_info"
+        ],
+        "libavcodec/qoienc": [
+          "vive_qoi_encode_frame"
+        ],
+        "libavcodec/adpcm": [
+          "vive_decode_ima_wav_plane"
+        ],
+        "libavcodec/flacdec": [
+          "vive_flac_frame"
+        ],
+        "libavcodec/h2645_parse": [
+          "vive_h264_nal_bits",
+          "vive_h264_nal_next",
+          "vive_h264_nal_plan",
+          "vive_h264_nal_unpack"
+        ],
+        "libavcodec/h264dsp": [
+          "vive_h264_idct_add",
+          "vive_h264_idct_dc_add"
+        ],
+        "libavcodec/pngdec": [
+          "vive_png_unfilter",
+          "vive_png_unfilter_inplace"
+        ],
+        "libavcodec/flacenc": [
+          "vive_flac_encode_frame"
+        ],
+        "libavcodec/qtrle": [
+          "vive_qtrle_rgb24_pass"
+        ],
+        "libavformat/yuv4mpegdec": [
+          "vive_y4m_packet",
+          "vive_y4m_seek",
+          "vive_y4m_select",
+          "vive_y4m_size"
+        ],
+        "libavformat/yuv4mpegenc": [
+          "vive_y4m_plane",
+          "vive_y4m_range",
+          "vive_y4m_size",
+          "vive_y4m_write_frame",
+          "vive_y4m_write_header"
+        ],
+        "libavfilter/af_volume": [
+          "vive_volume_s16le"
+        ]
+      },
+      "img2dec_object_bytes": 34824,
+      "libavformat_archive_bytes": 4564880,
+      "archive_member_equals_object": true,
+      "img2dec_native_imports_checked": [
+        "avio_read",
+        "avio_size",
+        "ff_format_io_close"
+      ],
+      "image2_symbols_in_object_and_executables": [
+        "ff_img_read_packet",
+        "ff_image2_demuxer"
+      ],
+      "upstream_fixes": [
+        "img2dec-local-close"
+      ]
+    }
+  },
+  "packet_pipelines": [
+    "flac_volume_g711_wave",
+    "pcm24_mov",
+    "h264_y4m_qoi",
+    "ima_volume_flac",
+    "h264_4x4_idct_y4m",
+    "builtin_mpeg4_aac_mp4",
+    "png_apng_qoi",
+    "volume_default_flac",
+    "qtrle_mov_png_sequence"
+  ],
+  "registered_qtrle_refusal_emitted_no_frame": true,
+  "registered_flac_refusal": {
+    "exit": 183,
+    "callback": "Vive FLAC encode 0 ch=2 n=512 mode=refuse"
+  },
+  "prior_hybrid": {
+    "img2dec_object_equals_fresh_stock": true,
+    "img2dec_object_bytes": 34864,
+    "libavformat_archive_bytes": 4564920,
+    "ffmpeg_bytes": 22055992,
+    "ffprobe_bytes": 21847816
+  },
+  "public_executables": {
+    "stock": {
+      "empty%03d.pix": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": "packet|size=14\n"
+      },
+      "huge%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid_rgb": {
+        "ffmpeg_exit": 0,
+        "pixel_hex": "010203"
+      }
+    },
+    "prior_hybrid": {
+      "empty%03d.pix": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": "packet|size=14\n"
+      },
+      "huge%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid_rgb": {
+        "ffmpeg_exit": 0,
+        "pixel_hex": "010203"
+      }
+    },
+    "fixed": {
+      "empty%03d.pix": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": "packet|size=14\n"
+      },
+      "huge%03d.ppm": {
+        "ffprobe_exit": 0,
+        "stdout": ""
+      },
+      "valid_rgb": {
+        "ffmpeg_exit": 0,
+        "pixel_hex": "010203"
+      }
+    }
+  }
+}
