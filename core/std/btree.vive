@@ -267,27 +267,9 @@ invalid:
   return err
 end
 
-# On duplicate or refused growth, the caller retains both incoming values.
-proc btree_try_insert<K:key,V> in tree:BTreeMap<K,V> key:K value:V ok tree err tree key value
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word cap:word count:word src:word dst:word length:word pair:KeyValue<K,V>
-  unpack tree nodes entries links root top_node free_node top free
-  set node 0
-  set pos 0
-  set slot 0
-  ref.local needle key
-  # Only probe separately when a new element would require allocation.
-  # At capacity, detect a duplicate before requesting any storage.
-  eq free 0 -> capacity locate
-capacity:
-  slots.capacity cap entries
-  lt top cap -> locate check_duplicate
-check_duplicate:
-  call tree_find<K,V> nodes entries needle root node pos slot -> refused_loan grow
-grow:
-  call tree_grow<K,V> nodes links entries cap else refused_loan
-locate:
-  call tree_leaf<K,V> nodes entries needle root top_node free_node node pos else refused_loan
-  drop needle
+# Insert into an already located nonfull leaf, taking the next free slot.
+private proc tree_leaf_put<K,V> in nodes:owner links:owner entries:slots<KeyValue<K,V>> node:word pos:word top:word free:word key:K value:V ok nodes links entries node pos top free err =
+  locals slot:word count:word src:word dst:word length:word pair:KeyValue<K,V>
   eq free 0 -> fresh reuse
 fresh:
   set slot top
@@ -308,11 +290,38 @@ shift:
   owner.store nodes node count else refused
   pack pair key value
   slots.put entries slot pair else refuse_pair
-  pack tree nodes entries links root top_node free_node top free
   return ok
 refuse_pair:
   unpack pair key value
   jump refused
+refused:
+  return err
+end
+
+# On duplicate or refused growth, the caller retains both incoming values.
+proc btree_try_insert<K:key,V> in tree:BTreeMap<K,V> key:K value:V ok tree err tree key value
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word cap:word
+  unpack tree nodes entries links root top_node free_node top free
+  set node 0
+  set pos 0
+  set slot 0
+  ref.local needle key
+  # Only probe separately when a new element would require allocation.
+  # At capacity, detect a duplicate before requesting any storage.
+  eq free 0 -> capacity locate
+capacity:
+  slots.capacity cap entries
+  lt top cap -> locate check_duplicate
+check_duplicate:
+  call tree_find<K,V> nodes entries needle root node pos slot -> refused_loan grow
+grow:
+  call tree_grow<K,V> nodes links entries cap else refused_loan
+locate:
+  call tree_leaf<K,V> nodes entries needle root top_node free_node node pos else refused_loan
+  drop needle
+  call tree_leaf_put<K,V> nodes links entries node pos top free key value else refused
+  pack tree nodes entries links root top_node free_node top free
+  return ok
 refused_loan:
   drop needle
 refused:
@@ -933,19 +942,27 @@ proc btree_visit_cmp<K:key,V> in visit:BTreeVisit<K,V> query:K order?:word ok vi
   return ok
 end
 
-proc btree_visit_close<K,V> in visit:BTreeVisit<K,V> value:V cur?:BTreeCursor<K,V> ok cur err visit value
-  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K
-  unpack visit cur slot key
-  unpack cur tree path depth reverse
+private proc tree_restore<K,V> in tree:BTreeMap<K,V> slot:word key:K value:V ok tree slot err =
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word item:KeyValue<K,V>
   unpack tree nodes entries links root top_node free_node top free
   pack item key value
   slots.put entries slot item else retained
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth reverse
   return ok
 retained:
   unpack item key value
   pack tree nodes entries links root top_node free_node top free
+  return err
+end
+
+proc btree_visit_close<K,V> in visit:BTreeVisit<K,V> value:V cur?:BTreeCursor<K,V> ok cur err visit value
+  locals tree:BTreeMap<K,V> slot:word key:K path:owner depth:word reverse:word
+  unpack visit cur slot key
+  unpack cur tree path depth reverse
+  call tree_restore<K,V> tree slot key value else retained
+  pack cur tree path depth reverse
+  return ok
+retained:
   pack cur tree path depth reverse
   pack visit cur slot key
   return err
@@ -956,4 +973,75 @@ proc btree_cursor_close<K,V> in cur:BTreeCursor<K,V> tree?:BTreeMap<K,V> ok tree
   unpack cur tree path depth reverse
   drop path
   return ok
+end
+
+# Entry tickets own their map. A vacant ticket can reuse the saved insertion
+# point because no mutation can intervene between lookup and insertion.
+private record BTreeOccupied<K,V> tree:BTreeMap<K,V> slot:word read key:K
+private record BTreeVacant<K,V> tree:BTreeMap<K,V> node:word pos:word read key:K
+
+proc btree_entry<K:key,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word needle:ref<K> node:word pos:word slot:word pair:KeyValue<K,V> stored:K
+  unpack tree nodes entries links root top_node free_node top free
+  set node 0
+  set pos 0
+  set slot 0
+  ref.local needle candidate
+  call tree_find<K,V> nodes entries needle root node pos slot else missing
+  slots.take entries slot pair else missing
+  drop needle
+  drop candidate
+  unpack pair stored value
+  pack tree nodes entries links root top_node free_node top free
+  pack occupied tree slot stored
+  return ok
+missing:
+  drop needle
+  pack tree nodes entries links root top_node free_node top free
+  pack vacant tree node pos candidate
+  return err
+end
+
+proc btree_occupied_close<K,V> in entry:BTreeOccupied<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
+  locals slot:word key:K
+  unpack entry tree slot key
+  call tree_restore<K,V> tree slot key value else retained
+  return ok
+retained:
+  pack entry tree slot key
+  return err
+end
+
+proc btree_vacant_close<K,V> in entry:BTreeVacant<K,V> tree?:BTreeMap<K,V> key?:K ok tree key err entry
+  locals node:word pos:word
+  unpack entry tree node pos key
+  return ok
+end
+
+proc btree_vacant_insert<K:key,V> in entry:BTreeVacant<K,V> value:V tree?:BTreeMap<K,V> ok tree err entry value
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word node:word pos:word key:K count:word cap:word
+  unpack entry tree node pos key
+  unpack tree nodes entries links root top_node free_node top free
+  eq node 0 -> locate room
+room:
+  eq free 0 -> capacity leaf
+capacity:
+  slots.capacity cap entries
+  lt top cap else locate
+leaf:
+  owner.load count nodes node else locate
+  lt count 9 else locate
+  call tree_leaf_put<K,V> nodes links entries node pos top free key value else repack
+  pack tree nodes entries links root top_node free_node top free
+  return ok
+locate:
+  pack tree nodes entries links root top_node free_node top free
+  call btree_try_insert<K,V> tree key value else retry
+  return ok
+repack:
+  pack tree nodes entries links root top_node free_node top free
+retry:
+  set node 0
+  pack entry tree node pos key
+  return err
 end

@@ -6,11 +6,20 @@ Import `btree.vive` for `BTreeMap<K,V>` and `btree_set.vive` for `BTreeSet<K>`. 
 | --- | --- |
 | `btree_init`, `btree_len` | Construct a map with an entry reservation, or read its size. An unsuccessful initialization produces no map. |
 | `btree_try_insert` | Move a new key and value into the map. On a duplicate or allocation refusal, the caller retains the map and both incoming objects. The existing binding survives. |
+| `btree_entry` | Consume a candidate key and open an occupied or vacant entry without allocating. |
 | `btree_contains`, `btree_get_word` | Read membership or a word-valued binding. The caller keeps the search key on either exit. |
 | `btree_take`, `btree_pop_first`, `btree_pop_last` | Transfer the resident `KeyValue<K,V>` matching the query, the least key, or the greatest key. Failure returns the map. |
 | `btree_drop`, `btree_release_empty` | Drop a map of disposable contents, or release the now-empty storage after draining values that require explicit settlement. |
 
 The set wraps the same tree. Its operations are `btree_set_init`, `btree_set_len`, `btree_set_try_insert`, `btree_set_contains`, `btree_set_take`, `btree_set_pop_first`, `btree_set_pop_last` and `btree_set_drop`. Taking or popping transfers the original key. A set cursor opens at an end with `btree_set_cursor`, or at a bound with `btree_set_cursor_bound`. A nonzero reverse flag traverses toward smaller keys. Read the original key from the visit through its read-only `entry.key` projection, then close the visit to advance. `btree_set_cursor_close` returns the set.
+
+## Occupied and vacant entries
+
+`btree_entry` moves the map into a ticket. On a hit, the caller receives a `BTreeOccupied<K,V>` and the resident value. The ticket keeps the original resident key and the equal incoming key is dropped. Return the edited or replacement value through `btree_occupied_close` to recover the map. A value that requires explicit settlement can leave the map this way.
+
+On a miss, the caller receives a `BTreeVacant<K,V>` containing the incoming key. `btree_vacant_close` returns the map and that key. `btree_vacant_insert` accepts a value and returns the map on success. If allocation is refused, the caller recovers the ticket and the value and may retry or cancel. Both ticket types expose the key through a read-only `key` field. Its borrow must end before closing the ticket or inserting.
+
+A vacant ticket saves the leaf and insertion position. When there is room in that leaf and an entry slot is available, insertion uses the saved position directly. A full leaf or full backing allocation takes the normal splitting and growth path. After a refused insertion, retry searches again because a backing arena may have grown. [Entry custody examples](../bench/ordered/custody.vive)
 
 ## Ordered cursors
 

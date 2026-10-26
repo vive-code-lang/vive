@@ -1,5 +1,6 @@
 """Trace original owner allocations across duplicates, growth, cursor refusal and removal."""
 import argparse
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ SOURCE = HERE / 'custody.vive'
 MASK = 2**64 - 1
 
 
-def expected(mode, denied):
+def expected(mode, denied, entry=False):
     calls = 0
     events = []
     residents = {}
@@ -55,6 +56,32 @@ def expected(mode, denied):
         if pair is None:
             return finish(False)
         residents[rank] = pair
+    if entry:
+        rank = 2 if mode == 0 else 4
+        pair = make(rank, 90)
+        if pair is None:
+            return finish(False)
+        h = rank + 1
+        if mode == 0:
+            incoming_key, _, new_data, new_id = pair
+            stored, _, old_data, old_id = residents[rank]
+            events.extend(((incoming_key, 8, rank), (old_data, 16, old_id)))
+            for v in (old_id, old_id ^ 90):
+                h = (h * 33 + v) & MASK
+            residents[rank] = (stored, rank, new_data, new_id)
+        elif mode == 1:
+            settle(pair)
+        else:
+            if mode != 3:
+                for _ in range(3):
+                    if alloc() is None:
+                        h = (h*33+7) & MASK
+                        if mode == 4:
+                            settle(pair)
+                            return finish(True)
+                        assert alloc() is not None
+            residents[rank] = pair
+        return finish(True)
     pair = make(2 if mode else 4, 14)
     if pair is None:
         return finish(False)
@@ -81,26 +108,32 @@ def expected(mode, denied):
 
 
 def main(sanitize):
-    cases = [(mode, denied) for mode in (0, 1) for denied in range(-1, 20)]
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
-        (tmp/'unit.c').write_bytes(subprocess.check_output([NATIVE,'export',SOURCE,'custody','vive_custody']))
         flags = ['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
-        exe = tmp/'custody'
-        subprocess.run([os.environ.get('CC','cc'),'-O2','-std=c11',*flags,'-I',CORE/'runtime','-I',tmp,
-                        HERE/'custody_audit.c','-o',exe],check=True)
-        inputs = ''.join(f'{mode} {denied}\n' for mode, denied in cases)
-        rows = subprocess.check_output([exe],input=inputs,text=True).splitlines()
-        assert len(rows) == len(cases)
-        for (mode, denied), row in zip(cases, rows):
-            ok, result, calls, events = expected(mode, denied)
-            fields = row.split()
-            observed = [tuple(map(int,field.split(','))) for field in fields[3:]]
-            assert (list(map(int,fields[:3])), observed) == ([int(ok),result,calls], events), (mode,denied,fields,events)
-            flags = ['--deny-allocation',str(denied)] if denied >= 0 else []
-            ref = json.loads(subprocess.check_output([NATIVE,'reference',SOURCE,'custody',str(mode),*flags]))
-            assert ref == {'status':'ok' if ok else 'err', 'result':result if ok else None}, (mode,denied,ref)
+        for entry, modes in [('custody',2), ('entry_custody',5)]:
+            cases = list(product(range(modes),range(-1,20)))
+            (tmp/'unit.c').write_bytes(subprocess.check_output([NATIVE,'export',SOURCE,entry,'vive_custody']))
+            exe = tmp/entry
+            subprocess.run([os.environ.get('CC','cc'),'-O2','-std=c11',*flags,'-I',CORE/'runtime','-I',tmp,
+                            HERE/'custody_audit.c','-o',exe],check=True)
+            inputs = ''.join(f'{mode} {denied}\n' for mode, denied in cases)
+            rows = subprocess.check_output([exe],input=inputs,text=True).splitlines()
+            for (mode, denied), row in zip(cases,rows,strict=True):
+                ok, result, calls, events = expected(mode, denied, entry == 'entry_custody')
+                fields = row.split()
+                observed = [tuple(map(int,field.split(','))) for field in fields[3:]]
+                assert (list(map(int,fields[:3])),observed)==([int(ok),result,calls],events),(entry,mode,denied,row,events)
+                denial = ['--deny-allocation',str(denied)] if denied >= 0 else []
+                ref = json.loads(subprocess.check_output([NATIVE,'reference',SOURCE,entry,str(mode),*denial]))
+                assert ref == {'status':'ok' if ok else 'err','result':result if ok else None},(entry,mode,denied,ref)
         lines = {
+            'vacant_discard': ('proc bad in ticket:BTreeVacant<owner,OrderedPending> ok - err -\n'
+                               '  drop ticket\n  return ok\nend\n', 'no implicit disposer'),
+            'entry_loan': ('proc bad in e:BTreeOccupied<owner,word> value:word tree?:BTreeMap<owner,word> ok = err =\n'
+                           '  locals r:ref<BTreeOccupied<owner,word>>\n  ref.local r e\n'
+                           '  call btree_occupied_close<owner,word> e value tree else bad\n  fault\nbad:\n  fault\nend\n',
+                           'live read span or reference'),
             'discard': ('proc bad in tree:BTreeMap<owner,OrderedPending> ok - err -\n  drop tree\n  return ok\nend\n',
                         'no implicit disposer'),
             'reuse': ('proc bad in tree:BTreeMap<owner,OrderedPending> ok tree err tree\n'
@@ -114,7 +147,7 @@ def main(sanitize):
             bad.write_text(f'import storage\nimport {os.path.relpath(SOURCE,tmp)}\n'+body)
             result = subprocess.run([CORE/'.lake/build/bin/vive','check',bad],text=True,capture_output=True)
             assert result.returncode == 1 and diagnostic in result.stderr, (name,result.stderr)
-    print('42 original-allocation traces agree with Python and reference, including all three growth refusals, cursor refusal and independent duplicate settlement')
+    print('42 cursor and 105 entry histories match Python and reference, with original key/value addresses, all three growth refusals, retry and cancellation')
 
 
 if __name__ == '__main__':

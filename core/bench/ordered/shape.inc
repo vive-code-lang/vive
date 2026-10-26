@@ -18,7 +18,28 @@ invalid:
   return err
 end
 
-private proc shape_step in tree:BTreeMap<word,word> op:word key:word value:word status:word observed:word resident:word ok = err =
+# Drive the same shape oracle with either public insertion API.
+private proc shape_entry_insert in tree:BTreeMap<word,word> candidate:word incoming:word ok tree err =
+  locals occupied:BTreeOccupied<word,word> resident:word vacant:BTreeVacant<word,word> key:word
+  set key candidate
+  call btree_entry<word,word> tree key occupied resident vacant -> already empty
+already:
+  call btree_occupied_close<word,word> occupied resident tree else broken_occupied
+  return err
+empty:
+  call btree_vacant_insert<word,word> vacant incoming tree else unused
+  drop candidate
+  return ok
+unused:
+  call btree_vacant_close<word,word> vacant tree key else broken_vacant
+  return err
+broken_occupied:
+  fault
+broken_vacant:
+  fault
+end
+
+private proc shape_step in tree:BTreeMap<word,word> api:word op:word key:word value:word status:word observed:word resident:word ok = err =
   locals k:word v:word pair:KeyValue<word,word>
   set status 0
   set observed 4294967295
@@ -29,7 +50,11 @@ choose:
 insert:
   set k key
   set v value
+  eq api 0 -> regular entry
+regular:
   call btree_try_insert<word,word> tree k v -> inserted duplicate
+entry:
+  call shape_entry_insert tree k v -> inserted duplicate
 inserted:
   set status 1
   return ok
@@ -50,7 +75,7 @@ done:
   return ok
 end
 
-proc shape_trace in ops:bytes out:mutbytes result?:word ok ops out result err ops out
+proc shape_trace in ops:bytes out:mutbytes api:word result?:word ok ops out api result err ops out api
   locals tree:BTreeMap<word,word> nodes:owner entries:slots<KeyValue<word,word>> links:owner root:word top_node:word free_node:word top:word free:word i:word size:word pos:word op:word k:word hi:word v:word status:word obs:word stored:word n:word pair:ref<KeyValue<word,word>> field:ref<word> cap:word
   set cap 0
   call btree_init<word,word> tree cap else refused
@@ -72,7 +97,7 @@ next:
   add k k hi
   bytes.load v ops i else broken
   add i i 1
-  call shape_step tree op k v status obs stored else broken
+  call shape_step tree api op k v status obs stored else broken
   call btree_len<word,word> tree n else broken
   call shape_emit out pos status else broken
   call shape_emit out pos obs else broken

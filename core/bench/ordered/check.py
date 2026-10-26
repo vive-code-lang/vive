@@ -100,7 +100,7 @@ def verify(exe, ops):
     return next(iter(depths))
 
 
-def main(sanitize):
+def main(sanitize, entry):
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
         for name in ('key_value.vive','word_ranges.vive'):
@@ -112,7 +112,7 @@ def main(sanitize):
         cc=os.environ.get('CC','gcc')
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         exe=tmp/'shape'
-        subprocess.run([cc,'-std=c11','-O2',*flags,'-I',CORE/'runtime',HERE/'shape_driver.c',c,'-o',exe],check=True)
+        subprocess.run([cc,'-std=c11','-O2',*flags,'-I',CORE/'runtime',f'-DSHAPE_ENTRY={int(entry)}',HERE/'shape_driver.c',c,'-o',exe],check=True)
         cases=operations=max_depth=0
         for ops in histories():
             max_depth=max(max_depth,verify(exe,ops));cases+=1;operations+=len(ops)
@@ -122,4 +122,6 @@ def main(sanitize):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sanitize',action='store_true')
-    main(parser.parse_args().sanitize)
+    parser.add_argument('--entry',action='store_true',help='use occupied/vacant tickets for insertion')
+    args=parser.parse_args()
+    main(args.sanitize,args.entry)
