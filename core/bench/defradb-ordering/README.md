@@ -30,8 +30,8 @@ The Rust caller retains ownership. The first Core export copies the input into
 Core-owned storage and releases that copy before returning. Export generation
 belongs to the Core workstream. The callable command is
 `lake exe nativeC export ordering.vive can_be_ordered_by_index vive_ordering`;
-it requires the callable-export compiler change, beyond the initial pilot
-commit. See the retained result for the exact source state used.
+it requires callable-export compiler commit
+`686030fe99247086547a1313311142c062f7f9bc`, beyond the initial pilot commit.
 
 From `core/`, the source/check/compiler entry points for this pilot are:
 
@@ -82,10 +82,11 @@ and results belong outside Git until a reviewed measurement is intentionally
 retained. Record the Core source revision, export build command/compiler and
 flags alongside the result; the runner only records its own Rust build.
 
-Real integration needs the isolated Rust adapter and root/child planner tests.
-Verify typed scan parameters and fetched ordering, not merely an explain string
-or helper call counter. A microbenchmark or independent oracle does not
-establish that the database executed the replacement.
+The [isolated Rust adapter and planner tests](integration/README.md) now pass
+with the replacement enabled. They verify typed scan parameters and fetched
+ordering, beyond an explain string or helper call counter. The test fetcher
+simulates physical index ordering; this does not establish storage-engine or
+database-server performance.
 
 ## First native measurement
 

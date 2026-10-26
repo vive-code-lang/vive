@@ -4015,8 +4015,8 @@
   "measurement_date": "2026-10-25",
   "pilot_source_revision": "2283d68ba2b7ec0e55b48ce092a4e9e0392172bc",
   "oracle_source_revision": "f272b599cbce09f3375c7a34ed67fffca87c6287",
-  "core_export_revision": null,
-  "core_export_source_state": "Core workstream in-progress nativeC export; exact commit pending",
+  "core_export_revision": "686030fe99247086547a1313311142c062f7f9bc",
+  "core_export_source_state": "Generated C and runtime supplied from this callable-export implementation",
   "c_compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2), Target arm64-apple-darwin25.6.0",
   "c_build": "clang -O3 -std=c11 -dynamiclib -pthread -I<generated-dir> <generated-dir>/ordering.c <generated-dir>/runtime.c -o libvive_ordering.dylib",
   "rust_build_flags": [

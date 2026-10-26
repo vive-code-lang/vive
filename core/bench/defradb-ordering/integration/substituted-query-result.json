@@ -1,0 +1,13 @@
+{
+  "rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "function": "query::planner::index_selection::can_be_ordered_by_index",
+  "implementation": "vive",
+  "cases": 251199,
+  "outcomes": {
+    "rejected": 250727,
+    "forward": 240,
+    "reverse": 232
+  },
+  "scope": "actual linked query crate and original string inputs; independent expected results; Vive C export replaces the public helper with no Rust fallback; no performance measurement",
+  "core_export_revision": "686030fe99247086547a1313311142c062f7f9bc"
+}

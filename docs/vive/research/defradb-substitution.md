@@ -88,10 +88,13 @@ suffixes and distinct Unicode spellings.
 The generated native Core export now passes the same corpus on macOS arm64.
 The local harness also passes four truncated-buffer/error-sentinel cases and
 128 concurrent calls. See the [pilot measurement](../../../core/bench/defradb-ordering/README.md#first-native-measurement)
-for raw timing data and its limitations. Actual root and child planner calls
-with the replacement enabled are the next integration gate. Observe
-typed `IndexScanParams`, reverse flags and fetched row order. An explain-only
-call counter is insufficient: `TypeJoinMany` explain code calls the helper too.
+for raw timing data and its limitations. The DefraDB workstream also validated
+actual root and child planner calls with the replacement enabled: 251,199
+original-string cases and 97 planner tests passed. The
+[portable patch and reproduction notes](../../../core/bench/defradb-ordering/integration/README.md)
+retain that experiment. It checks typed `IndexScanParams`, reverse flags and
+fetched row order. An explain-only call counter is insufficient:
+`TypeJoinMany` explain code calls the helper too.
 
 Measure three paths on the same host, input corpus and optimization policy:
 
@@ -110,11 +113,13 @@ small helper. Reuse field identities and packed schema data, then test a larger
 decision across the boundary. No speedup, complete database substitution or
 new deployment-size result has been established by this document.
 
-The initial Core port is written, checked and executed natively. The DefraDB
-workstream separately reports that the unchanged pinned Rust crate passes its
-corpus and 96 planner tests, including five focused integration cases. It is
-now testing the replacement inside that crate; this native helper measurement
-does not establish the result of that independent integration run.
+The initial Core port is written, checked and executed inside the Rust query
+crate. The test fetcher simulates physical index ordering; the experiment does
+not establish full storage-engine behavior or database throughput. Linux
+measurements corroborate the packing cost: at 16 matching fields, direct Rust
+took 34.7 ns per call, prepacked Vive including its copy took 78.4 ns, and
+packing plus Vive took 1,202 ns. These are synthetic helper measurements, kept
+separate from planner correctness and from the noisier Mac samples.
 
 ## Work split
 
