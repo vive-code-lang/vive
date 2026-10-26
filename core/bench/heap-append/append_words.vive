@@ -1,0 +1,61 @@
+import workload.vive
+
+private proc fill in vec:Vector<word> mask:word first:word end:word ok = err =
+  locals rank:word other:word item:word
+again:
+  lt first end else done
+  mul rank first 2654435761
+  add rank rank 109
+  and rank rank mask
+  set item rank
+  buffer.put vec item else bad_item
+  add first first 1
+  jump again
+done:
+  return ok
+bad_item:
+  fault
+end
+
+proc append_words_run in n:word mode:word result?:word ok = result err =
+  locals mask:word split:word cap:word rest:word first:word h:word rank:word other:word x:Vector<word> y:Vector<word> a:BinaryHeap<word> b:BinaryHeap<word> item:word
+  set split 0
+  set cap 0
+  call append_split n mode split cap else refused
+  sub mask n 1
+  sub rest n split
+  buffer.init x cap else refused
+  buffer.init y rest else drop_x
+  set first 0
+  call fill x mask first split else drop_y
+  set first split
+  call fill y mask first n else drop_y
+  call heap_from_vector<word> x a else drop_y
+  call heap_from_vector<word> y b else bad_a
+  call merge_heaps<word> a b else bad_heaps
+  call heap_len<word> b h else bad_heaps
+  set first 0
+observe:
+  lt first 16 else done
+  call heap_pop<word> a item else done
+  mul h h 33
+  add h h item
+  drop item
+  add first first 1
+  jump observe
+done:
+  move h result
+  drop b
+  drop a
+  return ok
+drop_y:
+  drop y
+drop_x:
+  drop x
+refused:
+  return err
+bad_a:
+  fault
+bad_heaps:
+  fault
+end

@@ -107,8 +107,12 @@ def compare_lifecycles(args, core, workloads, digest, payload_count, comparison=
     if args.cpu is not None:
         model = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                      if line.startswith("model name"))
-        env.update(cpu=args.cpu, cpu_model=model, blocks=24, repeats=4)
-        measure(out, args.cpu, cases, digest, repeats=4, apps=arms)
+        env.update(cpu=args.cpu, cpu_model=model, blocks=24)
+        if args.target_ms is None:
+            env["repeats"] = 4
+        else:
+            env["target_ms"] = args.target_ms
+        measure(out, args.cpu, cases, digest, repeats=4, apps=arms, target_ms=args.target_ms)
     env[f"{comparison}_revision"] = args.previous_revision
     env.update(source_revision=args.source_revision,
                run_start_utc=started, run_end_utc=datetime.now(timezone.utc).isoformat())
@@ -122,4 +126,5 @@ def comparison_args(description):
     parser.add_argument("--previous-revision", required=True)
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--cpu", type=int)
+    parser.add_argument("--target-ms", type=int, help="calibrate a common count for each case and retain all timings")
     return parser.parse_args()
