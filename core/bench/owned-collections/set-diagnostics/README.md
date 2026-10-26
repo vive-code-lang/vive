@@ -35,3 +35,14 @@ Each case used the 12 even permutations of four executables, shuffled with seed 
 | 65,536 | Reserve | 0.490 | 1.234 [1.212–1.255] | 1.030 |
 
 The improvement on the large ordered trace did not carry over in full. With permuted lookups and takes, the growing set took 11% longer than Rust, and the reserved set took 23% longer. The reserved set also took 3% longer than its map-backed predecessor on this trace. The new set beat C++ in all four cases.
+
+## Borrowed probes
+
+The current set compares each resident through `ref.eq`. A successful take moves the resident once the predecessor link is known. This comparison compiles the prior take/compare/put source and the current set with the same released compiler, runtime and flags. The Rust and C++ controls use the same ordered and permuted operations. Each case uses all 24 method orders and eight complete lifecycles per sample.
+
+```sh
+git show f54b0c8:core/std/owned_hash_set.vive > /tmp/vive-set-previous.vive
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/owned-collections/set-diagnostics/measure.py \
+  --out /tmp/vive-set-probes --previous-set /tmp/vive-set-previous.vive \
+  --previous-revision f54b0c8 --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
