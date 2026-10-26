@@ -44,30 +44,38 @@ def install_native_query(checkout: Path, core: Path) -> None:
         module.write("\nmod vive_query_native;\n")
 
 
-def install_surface(checkout: Path, core: Path, surface: Path) -> None:
+def install_native_db(checkout: Path, core: Path, surface: Path | None) -> None:
     db = checkout / "crates/db"
     native = db / "vive-native"
     native.mkdir()
+    exports = [("byte_compare", HERE / "unique_index/compare.vive", "byte_compare")]
+    shutil.copyfile(HERE / "unique_index/binding.rs", db / "src/index/manager/vive_doc_id_order.rs")
+    subprocess.run(["git", "apply", HERE / "unique_index/upstream.patch"], cwd=checkout, check=True)
+
+    if surface:
+        for entry in ("array_compatible", "doc_stream_action"):
+            generated = native / f"{entry}.vive"
+            subprocess.run([sys.executable, surface / "vive", "emit-core-export",
+                            HERE / "surface" / f"{entry}.vive", "--entry", entry,
+                            "--output", generated], check=True)
+            exports.append((entry, generated, "surface_export"))
+        shutil.copyfile(HERE / "surface/binding.rs",
+                        db / "src/collection/vive_field_validation_array.rs")
+        shutil.copyfile(HERE / "surface/doc_stream.rs", db / "src/read/autocommit/vive_doc_stream.rs")
+        subprocess.run(["git", "apply", HERE / "surface/doc_stream.patch"], cwd=checkout, check=True)
+
     objects = []
-    for entry in ("array_compatible", "doc_stream_action"):
-        generated = native / f"{entry}.vive"
-        subprocess.run([sys.executable, surface / "vive", "emit-core-export",
-                        HERE / "surface" / f"{entry}.vive", "--entry", entry,
-                        "--output", generated], check=True)
+    for entry, program, procedure in exports:
         source = native / f"{entry}.c"
         with source.open("w") as output:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", generated,
-                            "surface_export", f"vive_{entry}"], stdout=output, check=True)
+            subprocess.run([core / ".lake/build/bin/nativeC", "export", program,
+                            procedure, f"vive_{entry}"], stdout=output, check=True)
         obj = native / f"{entry}.o"
         subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-I", core / "runtime",
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
-    subprocess.run(["ar", "rcs", native / "libvive_surface.a", *objects], check=True)
-    shutil.copyfile(HERE / "surface/build.rs", db / "build.rs")
-    shutil.copyfile(HERE / "surface/binding.rs",
-                    db / "src/collection/vive_field_validation_array.rs")
-    shutil.copyfile(HERE / "surface/doc_stream.rs", db / "src/read/autocommit/vive_doc_stream.rs")
-    subprocess.run(["git", "apply", HERE / "surface/doc_stream.patch"], cwd=checkout, check=True)
+    subprocess.run(["ar", "rcs", native / "libvive_db.a", *objects], check=True)
+    shutil.copyfile(HERE / "native_db/build.rs", db / "build.rs")
 
 
 def install(checkout: Path, compiler: Path) -> None:
@@ -161,7 +169,8 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view
             cargo("-p", "db", "--test", "vive_view_truncate")
         cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::")
         cargo("-p", "db", "--test", "read", "limit_pushdown")
-        cargo("-p", "db", "--test", "merge", "composite_lww_reseeds")
+        cargo("-p", "db", "--test", "index", "--test", "merge", "--",
+              "composite_lww_reseeds", "unique_index_twin_conflict", "unique_boundaries::")
 
 
 def main() -> None:
@@ -171,7 +180,7 @@ def main() -> None:
     parser.add_argument("--native-rust", type=Path,
                         default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
     parser.add_argument("--native-core", type=Path,
-                        help="Core directory with built nativeC; statically link the host limit and backward cursor decisions")
+                        help="Core directory with built nativeC; link native limit, backward cursor and unique-index decisions")
     parser.add_argument("--surface", type=Path,
                         help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
     parser.add_argument("--go-view-truncate", action="store_true",
@@ -203,9 +212,9 @@ def main() -> None:
         test(checkout, args.check, ported=False, surface=bool(args.surface))
     install(checkout, args.native_rust.resolve())
     if args.native_core:
-        install_native_query(checkout, args.native_core.resolve())
-    if args.surface:
-        install_surface(checkout, args.native_core.resolve(), args.surface.resolve())
+        core = args.native_core.resolve()
+        install_native_query(checkout, core)
+        install_native_db(checkout, core, args.surface.resolve() if args.surface else None)
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
