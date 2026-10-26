@@ -2,6 +2,8 @@
 
 import argparse
 import base64
+from collections import Counter
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,13 +14,18 @@ import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from fixtures import bench_input, chunks, compare_bytes, verify_reference
 from flac_check import RFC_D1, signal
+from flac_encode_check import streaminfo
 from h264_idct_check import trace_binary
 from h264_nal_check import pcm_fixture
 from ima_check import handcrafted
 from media_build import PATCHES, registered, symbols
+from png_check import KINDS, apng, png
+from png_upstream_check import traced_exe as png_trace_binary
+from qoi_upstream_check import link_line
 from reference import CACHE, RELEASE, REVISION, ROOT
 from volume_check import model as fixed_volume
 from y4m_check import planes
@@ -60,10 +67,15 @@ def build_info(build, mode):
             "callback_imports": symbols(build, mode)}
 
 
-def paired_files(builds, work, name, args, data=None):
+def encode_files(builds, work, name, args, data=None):
     files = {mode: work / f"{mode}-{name}" for mode in builds}
     for mode, build in builds.items():
         ff(build, *args, *BITEXACT, files[mode], data=data)
+    return files
+
+
+def paired_files(builds, work, name, args, data=None):
+    files = encode_files(builds, work, name, args, data)
     compare_bytes(name, files["vive"].read_bytes(), files["stock"].read_bytes())
     return files
 
@@ -75,13 +87,16 @@ def cross_decode(builds, files, want, output, *, input_args=()):
             compare_bytes(f"{writer} {path.suffix} decoded by {reader}", got, want)
 
 
-def probe_pair(builds, files):
+def probe_file(build, path):
     fields = ("stream=index,codec_name,codec_tag_string,sample_rate,channels,bits_per_raw_sample,"
               "width,height,pix_fmt,field_order,chroma_location,r_frame_rate,time_base,duration_ts,nb_frames:"
               "stream_disposition=:stream_tags=:packet=stream_index,pts,dts,duration,size")
-    reports = {mode: json.loads(subprocess.check_output(
-        [build / "ffprobe", "-v", "error", "-show_streams", "-show_packets",
-         "-show_entries", fields, "-of", "json", files[mode]])) for mode, build in builds.items()}
+    return json.loads(subprocess.check_output([build / "ffprobe", "-v", "error", "-show_streams", "-show_packets",
+                                               "-show_entries", fields, "-of", "json", path]))
+
+
+def probe_pair(builds, files):
+    reports = {mode: probe_file(build, files[mode]) for mode, build in builds.items()}
     if reports["stock"] != reports["vive"]:
         raise AssertionError(f"{files['stock'].name}: stream metadata or packet timing differs: {reports}")
     return reports["stock"]
@@ -198,7 +213,111 @@ def ima_flac(builds, work):
     probe = probe_pair(builds, files)
     check_timeline(probe, length // 4)
     return {"source_pcm_bytes": length, "flac_bytes": files["stock"].stat().st_size, "probe": probe,
-            "checked": "4-bit IMA WAV decode, fixed S16 volume, S16 FLAC decode", "upstream": "WAVE demux and FLAC encode"}
+            "checked": "4-bit IMA WAV decode, fixed S16 volume, S16 FLAC decode",
+            "upstream": "WAVE demux and explicit level-5 FLAC encode (byte-identical control)"}
+
+
+def volume_flac_encode(builds, work):
+    frames, block, rate = 2069, 512, 16000
+    pcm = signal("correlated", 2, frames, rate)
+    expected = fixed_volume(pcm, 384)
+    args = [*STEREO, "-i", "pipe:0", "-af", FIXED, "-c:a", "flac", "-sample_fmt", "s16",
+            "-frame_size", str(block), "-f", "flac"]
+    files = encode_files(builds, work, "default.flac", args, pcm)
+    cross_decode(builds, files, expected, PCM, input_args=["-err_detect", "crccheck+explode"])
+    info_by_mode, timings = {}, {}
+    for mode, build in builds.items():
+        info = streaminfo(files[mode].read_bytes())
+        assert (info["rate"], info["channels"], info["bits"], info["samples"], info["md5"]) == (
+            rate, 2, 16, frames, hashlib.md5(expected).hexdigest()), info
+        assert (info["min_block"], info["max_block"]) == (block, block), info
+        probe = probe_file(build, files[mode])
+        stream, = probe["streams"]
+        assert (stream["codec_name"], stream["time_base"], stream["duration_ts"]) == ("flac", f"1/{rate}", frames)
+        check_timeline(probe, frames)
+        sizes = [int(p["size"]) for p in probe["packets"]]
+        assert (min(sizes), max(sizes)) == (info["min_bytes"], info["max_bytes"])
+        assert [p["duration"] for p in probe["packets"]] == [block] * (frames // block) + [frames % block]
+        info_by_mode[mode] = {"streaminfo": info, "packet_bytes": sizes, "file_bytes": files[mode].stat().st_size}
+        timings[mode] = {"streams": probe["streams"], "packets": [{k: v for k, v in p.items() if k != "size"}
+                                                               for p in probe["packets"]]}
+    assert timings["stock"] == timings["vive"], timings
+
+    # Substitute only the checked encoder in a private link of this hybrid. Refusal must
+    # stop this same default graph. Explicit level 5 must still encode successfully.
+    link = link_line(builds["vive"])
+    obj, exe = work / "flac-refusal.o", work / "ffmpeg-flac-refusal"
+    subprocess.run([link[0], "-std=c11", "-O2", "-c", HERE / "flac_encode_refusal.c", "-o", obj], check=True)
+    link[link.index("-lvive_flac_encode")] = str(obj)
+    link[link.index("ffmpeg_g")] = str(exe)
+    subprocess.run(link, cwd=builds["vive"], check=True)
+    marker = f"Vive FLAC encode 0 ch=2 n={block} mode=refuse".encode()
+    env = {**os.environ, "VIVE_FLAC_ENCODE_PROBE": "refuse"}
+    failed = subprocess.run([exe, *FFMPEG, *args, *BITEXACT, "pipe:1"], input=pcm, capture_output=True, env=env)
+    assert failed.returncode and marker in failed.stderr
+    preset = subprocess.run([exe, *FFMPEG, *args, "-compression_level", "5", *BITEXACT, "pipe:1"],
+                            input=pcm, capture_output=True, env=env, check=True)
+    control = ff(builds["stock"], *args, "-compression_level", "5", *BITEXACT, "pipe:1", data=pcm)
+    compare_bytes("explicit level-5 FLAC after fixed volume", preset.stdout, control)
+    assert marker not in preset.stderr
+    return {"gain_q8": 384, "frames_per_channel": frames, "pcm_bytes": len(expected), "encoders": info_by_mode,
+            "timeline": timings["stock"], "files_byte_identical": files["stock"].read_bytes() == files["vive"].read_bytes(),
+            "default_dispatch_probe": {"exit": failed.returncode, "callback": marker.decode()}, "explicit_level_5_bytes": len(control),
+            "checked": "fixed S16 volume, default S16 stereo FLAC frame encoder, S16 FLAC frame decoder",
+            "upstream": "audio filter scheduling, FLAC file mux/demux, explicit compression presets"}
+
+
+def png_qoi(builds, work):
+    w, h = 17, 11
+    trace_dir = work / "png-trace"
+    trace_dir.mkdir()
+    traced = png_trace_binary(builds["vive"], trace_dir, False)
+    results = {}
+    for name, interlace, animated in (("png", False, False), ("adam7-png", True, False), ("adam7-apng", True, True)):
+        if animated:
+            encoded, pixels, rows = apng(w, h, offset=True, interlace=interlace)
+        else:
+            encoded, _, pixels, kinds = png(w, h, 6, 8, interlace, 3, seed=12)
+            rows = len(kinds)
+        source = work / (name + (".apng" if animated else ".png"))
+        source.write_bytes(encoded)
+        args = ["-f", "apng" if animated else "image2", "-c:v", "apng" if animated else "png", "-nofind_stream_info",
+                "-i", source, "-map", "0:v:0", "-fps_mode", "passthrough", "-pix_fmt", "rgba", "-c:v", "qoi", "-f", "image2"]
+        count = 2 if animated else 1
+        for mode, build in builds.items():
+            ff(build, *args, *BITEXACT, work / f"{name}-{mode}-%02d.qoi")
+        trace_run = subprocess.run([traced, *FFMPEG, *args, *BITEXACT, work / f"{name}-trace-%02d.qoi"],
+                                   capture_output=True, check=True, env={**os.environ, "VIVE_PNG_TRACE": "1"})
+        for mode in (*builds, "trace"):
+            assert len(list(work.glob(f"{name}-{mode}-*.qoi"))) == count
+        route = "adam7" if interlace else "row"
+        trace = [line.split() for line in trace_run.stderr.decode().splitlines() if line.startswith("VIVE-PNG-ROW ")]
+        assert len(trace) == rows and all(fields[1] == route and int(fields[3]) == 4 for fields in trace), trace
+        filters = Counter(int(fields[2]) for fields in trace)
+        assert set(filters) == set(range(5)), filters
+        if not animated:
+            assert [int(fields[2]) for fields in trace] == kinds
+        frame_bytes = w * h * 4
+        assert len(pixels) == count * frame_bytes
+        qoi_sizes = []
+        for i in range(count):
+            files = {mode: work / f"{name}-{mode}-{i+1:02d}.qoi" for mode in builds}
+            stock = files["stock"].read_bytes()
+            compare_bytes(f"{name} frame {i} QOI", files["vive"].read_bytes(), stock)
+            compare_bytes(f"{name} frame {i} traced QOI", (work / f"{name}-trace-{i+1:02d}.qoi").read_bytes(), stock)
+            cross_decode(builds, files, pixels[i*frame_bytes:(i+1)*frame_bytes], ["-pix_fmt", "rgba", "-f", "rawvideo"],
+                         input_args=["-f", "image2pipe", "-c:v", "qoi"])
+            qoi_sizes.append(len(stock))
+        result = {"source_bytes": len(encoded), "size": [w, h], "frames": count, "rgba_bytes": len(pixels),
+                  "qoi_bytes": qoi_sizes, "callback": route, "rows": rows, "rows_by_filter": {KINDS[k]: filters[k] for k in range(5)}}
+        if animated:
+            probe = probe_pair(builds, dict.fromkeys(builds, source))
+            assert probe["streams"][0]["time_base"] == "1/100000"
+            assert [(p["pts"], p["dts"], p["duration"]) for p in probe["packets"]] == [(0, 0, 10000), (10000, 10000, 10000)]
+            result["input_probe"] = probe
+        results[name] = result
+    return {"fixtures": results, "checked": "ordinary and Adam7 PNG/APNG row unfilters, QOI encoding and decoding",
+            "upstream": "PNG parsing, zlib inflate, Adam7 scatter, APNG composition and image2 mux/demux"}
 
 
 def residual_y4m(builds, work):
@@ -310,15 +429,18 @@ def main():
         work = Path(tmp)
         cases = {"flac_volume_g711_wave": flac_volume_g711(builds, work), "pcm24_mov": pcm24_mov(builds, work),
                  "h264_y4m_qoi": video(builds, work), "ima_volume_flac": ima_flac(builds, work),
-                 "h264_4x4_idct_y4m": residual_y4m(builds, work), "builtin_mpeg4_aac_mp4": builtin_mp4(builds, work, profile)}
+                 "h264_4x4_idct_y4m": residual_y4m(builds, work), "builtin_mpeg4_aac_mp4": builtin_mp4(builds, work, profile),
+                 "png_apng_qoi": png_qoi(builds, work), "volume_default_flac": volume_flac_encode(builds, work)}
     report = {"ffmpeg_release": RELEASE, "pinned_ffmpeg_revision": REVISION, **revisions,
               "profile": profile, "builds": info, "cases": cases,
-              "checks": ["whole WAVE, MOV, Y4M, QOI and FLAC outputs compared byte-for-byte",
+              "checks": ["whole WAVE, MOV, Y4M, QOI and explicit-level FLAC outputs compared byte-for-byte",
                          "both binaries decoded both outputs to the expected PCM or pixels",
+                         "ordinary and Adam7 PNG/APNG inputs reached the checked unfilters during QOI encoding",
+                         "default FLAC compared by decoded PCM, packet timing and STREAMINFO, with frame sizes validated per file",
                          "ffprobe stream details and per-packet timing matched on WAVE, MOV, Y4M and FLAC"]}
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"Paired {profile} FFmpeg pipelines passed, including H.264 NAL/IDCT/Y4M. "
+    print(f"Paired {profile} FFmpeg pipelines passed, including H.264 NAL/IDCT/Y4M, PNG/APNG/QOI and default FLAC. "
           f"Upstream MPEG-4/AAC MP4: {cases['builtin_mpeg4_aac_mp4']['status']}.")
 
 
