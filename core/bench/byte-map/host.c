@@ -5,6 +5,7 @@
 #include <string.h>
 
 bool vive_exercise(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
+bool vive_partial_table(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
 
 struct map_case {
     uint64_t mode;
@@ -31,4 +32,11 @@ int main(void) {
         assert(memcmp(output + 1, c->expected, c->cap) == 0);
         assert(output[0] == 231 && output[c->cap + 1] == 231);
     }
+
+    /* The annotation's u8 result width applies only within its four table entries. */
+    const uint8_t source[] = {3, 0, 4, 0};
+    uint8_t destination[] = {231, 231, 231};
+    uint64_t result = 17;
+    assert(!vive_partial_table(source, sizeof source, destination, sizeof destination, &result));
+    assert(result == 17 && destination[0] == 3 && destination[1] == 231 && destination[2] == 231);
 }

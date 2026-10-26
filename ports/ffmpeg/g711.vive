@@ -1,26 +1,26 @@
-import ../../core/std/byte_io.vive
+import storage
 
 # G.711 carries a sign, a three-bit segment and a four-bit position within it.
 # The two laws differ in their bit masks, their bias and their first segment.
 private proc g711_expand in sample:word alaw:word ok = err =
   locals sign:word segment:word fraction:word
-  and sign sample 128
+  and sign sample 0x80
   eq alaw 0 -> mu a
 mu:
-  xor sample sample 255
+  xor sample sample 0xff
   shr segment sample 4
   and segment segment 7
-  and fraction sample 15
+  and fraction sample 0x0f
   mul sample fraction 8
   add sample sample 132
   shl sample sample segment
   sub sample sample 132
   jump signed
 a:
-  xor sample sample 85
+  xor sample sample 0x55
   shr segment sample 4
   and segment segment 7
-  and fraction sample 15
+  and fraction sample 0x0f
   mul sample fraction 16
   add sample sample 8
   eq segment 0 -> signed a_segment
@@ -32,7 +32,7 @@ signed:
   eq sign 0 -> negative done
 negative:
   sub sample 0 sample
-  and sample sample 65535
+  and sample sample 0xffff
 done:
   return ok
 end
@@ -41,24 +41,24 @@ end
 # reconstructed levels have different spacing; use their actual midpoint.
 private proc g711_compand in sample:word alaw:word ok = err =
   locals sign:word mask:word segment:word level:word digit:word base:word
-  and sign sample 32768
+  and sign sample 0x8000
   eq sign 0 -> grid negative
 negative:
   sub sample 65536 sample
   add sample sample 3
 grid:
-  and sample sample 65532
+  and sample sample 0xfffc
   eq alaw 0 -> mu a
 mu:
   add sample sample 132
-  set mask 127
+  set mask 0x7f
   jump polarity
 a:
-  set mask 85
+  set mask 0x55
 polarity:
   eq sign 0 -> positive segment_start
 positive:
-  add mask mask 128
+  add mask mask 0x80
 segment_start:
   lt sample 32768 -> segment_4 saturate
 saturate:
@@ -150,102 +150,24 @@ refused:
   return err
 end
 
-private proc g711_decode in src:bytes dst:mutbytes alaw:word out?:word ok src dst alaw out err src dst alaw
-  locals count:word space:word i:word at:word sample:word
-  bytes.len count src
-  bytes.len space dst
-  shr space space 1
-  le count space else refused
-  set i 0
-  set at 0
-loop:
-  lt i count -> one done
-one:
-  bytes.load sample src i else refused
-  eq alaw 0 -> mu a
-mu:
-  call expand_mulaw sample else refused
-  jump write
-a:
-  call expand_alaw sample else refused
-write:
-  call write_le16 dst at sample else refused
-  add i i 1
-  add at at 2
-  jump loop
-done:
-  set out at
-  return ok
-refused:
-  return err
-end
-
-private proc g711_encode in src:bytes dst:mutbytes alaw:word out?:word ok src dst alaw out err src dst alaw
-  locals count:word space:word odd:word i:word at:word sample:word
-  bytes.len count src
-  and odd count 1
-  eq odd 0 else refused
-  shr count count 1
-  bytes.len space dst
-  le count space else refused
-  set i 0
-  set at 0
-loop:
-  lt i count -> one done
-one:
-  call read_le16 src at sample else refused
+# G.711 quantizes the high fourteen bits of each S16LE sample.
+private proc encode_mulaw_sample in sample:word ok = err =
   shr sample sample 2
-  eq alaw 0 -> mu a
-mu:
   call compand_mulaw sample else refused
-  jump write
-a:
+  return ok
+refused:
+  return err
+end
+
+private proc encode_alaw_sample in sample:word ok = err =
+  shr sample sample 2
   call compand_alaw sample else refused
-write:
-  bytes.store dst i sample else refused
-  drop sample
-  add at at 2
-  add i i 1
-  jump loop
-done:
-  set out i
   return ok
 refused:
   return err
 end
 
-proc decode_mulaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
-  locals alaw:word
-  set alaw 0
-  call g711_decode src dst alaw out else refused
-  return ok
-refused:
-  return err
-end
-
-proc decode_alaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
-  locals alaw:word
-  set alaw 1
-  call g711_decode src dst alaw out else refused
-  return ok
-refused:
-  return err
-end
-
-proc encode_mulaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
-  locals alaw:word
-  set alaw 0
-  call g711_encode src dst alaw out else refused
-  return ok
-refused:
-  return err
-end
-
-proc encode_alaw in src:bytes dst:mutbytes out?:word ok src dst out err src dst
-  locals alaw:word
-  set alaw 1
-  call g711_encode src dst alaw out else refused
-  return ok
-refused:
-  return err
-end
+map decode_mulaw u8 u16le expand_mulaw
+map decode_alaw u8 u16le expand_alaw
+map encode_mulaw u16le u8 encode_mulaw_sample
+map encode_alaw u16le u8 encode_alaw_sample

@@ -1,0 +1,9 @@
+direction	law	packet_samples	stock_Msamples_s	vive_Msamples_s	paired_vive_over_stock_ns	paired_p25	paired_p75
+encode	mulaw	160	935.665	956.306	0.98	0.95	0.993
+encode	mulaw	4096	4527.696	4561.031	0.989	0.962	1.015
+encode	alaw	160	944.241	963.635	0.971	0.954	1.017
+encode	alaw	4096	4565.23	4597.002	0.992	0.983	1.002
+decode	mulaw	160	821.837	844.877	0.978	0.945	1.008
+decode	mulaw	4096	4565.05	4591.47	1.0	0.993	1.02
+decode	alaw	160	833.858	859.772	0.968	0.917	1.079
+decode	alaw	4096	4671.393	4618.104	1.017	0.991	1.047
