@@ -37,7 +37,7 @@ bool vive_png_file_decode(const uint8_t *src, size_t len, uint8_t *rgba, size_t 
                             &compressed, &filtered_size, &last_idat))
         return false;
 
-    /* The checked plan bounds the pixel count and admits only RGB8 and RGBA8. */
+    /* The checked plan bounds the pixel count and row size. */
     uint64_t pixel_bytes = width * height * 4, row_bytes = width * channels;
     if (pixel_bytes > cap || row_bytes > SIZE_MAX - pixel_bytes ||
         compressed > SIZE_MAX || compressed > ULONG_MAX ||

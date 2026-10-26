@@ -58,6 +58,27 @@ def vectors():
                 expected = samples if fmt == "rgba" else b"".join(samples[j:j+3] + b"\xff" for j in range(0, len(samples), 3))
                 result.append(Vector(f"color{ch}-adam{adam}-{w}x{h}", data, expected, w, h))
 
+    for color in (0, 4):
+        for adam in (0, 1):
+            for w, h in ((1, 1), (1, 9), (9, 1), (17, 13)):
+                data, _, _, _ = png(w, h, color, 8, adam, 3, seed=47)
+                grid = planes(w, h, color, 8, 47)
+                expected = bytes(c for row in grid for p in row for c in (*([p[0]] * 3), p[-1] if color == 4 else 255))
+                result.append(Vector(f"color{color}-depth8-adam{adam}-{w}x{h}", data, expected, w, h))
+                if color == 0 and w == 17:
+                    key = grid[0][1][0]
+                    records = list(chunks(data))
+                    records.insert(1, (b"tRNS", struct.pack(">H", key)))
+                    transparent = bytes(c for row in grid for (g,) in row for c in (g, g, g, 0 if g == key else 255))
+                    result.append(Vector(f"gray8-key-adam{adam}", assemble(records), transparent, w, h))
+
+    # A nonzero unused high byte in a gray8 tRNS key is ignored by FFmpeg.
+    header = struct.pack(">IIBBBBB", 3, 1, 8, 0, 0, 0, 0)
+    records = [(b"IHDR", header), (b"tRNS", b"\x01\x00"),
+               (b"IDAT", zlib.compress(bytes([0, 0, 1, 255]))), (b"IEND", b"")]
+    expected = bytes([0, 0, 0, 0, 1, 1, 1, 255, 255, 255, 255, 255])
+    result.append(Vector("gray8-key-0100", assemble(records), expected, 3, 1))
+
     for adam in (0, 1):
         w, h = 19, 13
         grid = planes(w, h, 2, 8, 37)
@@ -131,6 +152,12 @@ def bad_vectors():
     wire("plte-after-trns", [header,(b"tRNS",bytes(6)),(b"PLTE",bytes(3)),idat,end])
     rgba = list(chunks(png(3,2,6,8,0,0)[0]))
     wire("trns-on-alpha", [rgba[0], (b"tRNS",bytes(6)), *rgba[1:]])
+    gray = list(chunks(png(3, 2, 0, 8, 1, 0)[0]))
+    ga = list(chunks(png(3, 2, 4, 8, 1, 0)[0]))
+    wire("plte-on-gray", [gray[0], (b"PLTE", bytes(3)), *gray[1:]])
+    wire("plte-on-gray-alpha", [ga[0], (b"PLTE", bytes(3)), *ga[1:]])
+    wire("trns-on-gray-alpha", [ga[0], (b"tRNS", bytes(2)), *ga[1:]])
+    wire("trns-gray-short", [gray[0], (b"tRNS", bytes(1)), *gray[1:]])
     for label, dims in (("zero-width", (0,3)), ("zero-height",(3,0)), ("image-limit",(8193,8193)),
                         ("top-bit-width",(0x80000000,1))):
         wire(label, [(b"IHDR",struct.pack(">IIBBBBB",*dims,8,2,0,0,0)),idat,end])
@@ -150,7 +177,7 @@ def bad_vectors():
     stream("preset-dictionary",dictionary.compress(scan)+dictionary.flush())
     stream("excess-deflate-output",zlib.compress(scan + bytes(65536)))
     unsupported = {}
-    for color, depth in ((0,8),(3,4),(4,8),(2,16),(6,16)):
+    for color, depth in ((3,4),(2,16),(6,16)):
         unsupported[f"color{color}-depth{depth}"] = png(9,7,color,depth,1,3)[0]
     unsupported["animated-rgba"] = apng(17,9,offset=True,interlace=True)[0]
     return error, unsupported
@@ -297,7 +324,7 @@ def suite(args, tmp, driver):
         w,h,depth,color,_,_,adam = struct.unpack_from(">IIBBBBB",data,16)
         stock = decode(args.reference,True,data)
         assert stock.returncode == 0 and len(stock.stdout) == w*h*4, (source,stock.stderr,len(stock.stdout))
-        supported = depth == 8 and color in (2,6)
+        supported = depth == 8 and color in (0,2,4,6)
         entry = dict(collection=group,file=source.name,width=w,height=h,depth=depth,color=color,adam7=bool(adam),
                      supported=supported,stock_rgba_bytes=len(stock.stdout))
         if supported:
@@ -415,7 +442,7 @@ def main():
                     sanitizers=["address","undefined"] if args.sanitize else [],
                     tested_exports=["vive_png_file_header","vive_png_file_decode"] if driver else [],
                     allocation_scope="all adapter scratch allocations denied separately; zlib uses its own allocator" if driver else None,
-                    format_scope="one static 8-bit RGB or RGBA PNG; ordinary or Adam7, one RGBA output plane",
+                    format_scope="one static 8-bit gray, gray-alpha, RGB or RGBA PNG; ordinary or Adam7, RGBA8 output",
                     source_files=["ports/ffmpeg/png_file.vive","ports/ffmpeg/png_file_raster.vive",
                                   "ports/ffmpeg/png.vive","ports/ffmpeg/png_file.c","ports/ffmpeg/image.c"],
                     os=platform.platform(),compiler=subprocess.check_output([args.cc,"--version"],text=True).splitlines()[0])

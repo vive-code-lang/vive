@@ -1,9 +1,10 @@
 # Static PNG decoding in the standalone Vive media CLI
 
-The standalone decoder accepts truecolor RGB8 and RGBA8 PNG files, with
+The standalone decoder accepts gray8, gray-alpha8, RGB8 and RGBA8 PNG files, with
 ordinary rows or Adam7 interlacing. It returns dense RGBA8 in top-to-bottom,
-left-to-right order. RGB pixels are opaque unless they match a valid `tRNS`
-color key. RGBA pixels retain their encoded alpha. Stored sample values are
+left-to-right order. Grayscale samples fill all three color channels. Gray and
+RGB pixels are opaque unless they match a `tRNS` key. Images with alpha
+retain their encoded alpha. Stored sample values are
 returned without color management or metadata orientation.
 
 ```sh
@@ -26,7 +27,7 @@ libavcodec. [CLI usage and cross-codec checks](results/png/standalone/image-cli.
   and CRC32 over its type and data, and computes the exact compressed and
   inflated workspace sizes. It enforces a single first IHDR, consecutive IDAT
   chunks and a final, empty IEND. It validates an optional truecolor PLTE and
-  RGB tRNS before IDAT. Unknown critical chunks and APNG control/data chunks
+  gray or RGB tRNS before IDAT. Unknown critical chunks and APNG control/data chunks
   are refused. Other ancillary information is skipped after checking its
   range, four ASCII type letters and CRC. The decoder accepts one complete
   datastream per file and at most 536,870,912 total IDAT payload bytes.
@@ -74,7 +75,7 @@ filtered bytes, a temporary contiguous IDAT buffer and a row/image arena
 containing one previous row and the unpublished image.
 The compressed buffer is freed before the arena is allocated. [ABI declarations](png_file.h).
 
-The supported profile excludes indexed, grayscale, sub-byte, 16-bit and
+The supported profile excludes indexed, sub-byte, 16-bit and
 animated PNG. The earlier [registered decoder port](upstream/png.md) runs in
 real FFmpeg and covers its broader PNG/APNG format set.
 

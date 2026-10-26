@@ -62,6 +62,16 @@ private proc png_file_ihdr in src:bytes width?:word height?:word channels?:word 
   bytes.load x src 24 ?
   eq x 8 ?
   bytes.load x src 25 ?
+  eq x 0 -> gray check_ga
+gray:
+  set ch 1
+  jump methods
+check_ga:
+  eq x 4 -> gray_alpha check_rgb
+gray_alpha:
+  set ch 2
+  jump methods
+check_rgb:
   eq x 2 -> rgb rgba
 rgb:
   set ch 3
@@ -183,6 +193,7 @@ nonpalette:
   eq kind 0x74524e53 -> trns ancillary
 plte:
   eq phase 0 ?
+  le 3 ch ?
   eq palette 0 ?
   eq color_key 0xffffffff ?
   lt 0 n ?
@@ -193,9 +204,16 @@ plte:
   jump advance
 trns:
   eq phase 0 ?
+  eq color_key 0xffffffff ?
+  eq ch 1 -> gray_key rgb_key
+gray_key:
+  eq n 2 ?
+  add p data 1
+  bytes.load color_key src p ?
+  jump advance
+rgb_key:
   eq ch 3 ?
   eq n 6 ?
-  eq color_key 0xffffffff ?
   call png_file_key src data color ?
   set color_key color
   drop color

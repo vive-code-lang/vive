@@ -53,7 +53,7 @@ proc png_file_extent in w:word h:word ch:word interlace:word filtered?:word ok =
   lt 0 h else refused
   le w 0x4000000 else refused
   le h 0x4000000 else refused
-  le 3 ch else refused
+  le 1 ch else refused
   le ch 4 else refused
   le interlace 1 else refused
   mul size w h
@@ -76,6 +76,21 @@ private proc png_file_scatter in row:bytes out:mutbytes n:word ch:word key:word 
   locals i:word pixel:word alpha:word
   set i 0
 next:
+  le ch 2 -> gray color
+gray:
+  bytes.load pixel row i else refused
+  eq ch 1 -> gray_key gray_alpha
+gray_key:
+  select.eq alpha pixel key 0 255
+  jump gray_pixel
+gray_alpha:
+  add alpha i 1
+  bytes.load alpha row alpha else refused
+gray_pixel:
+  mul pixel pixel 0x01010100
+  add pixel pixel alpha
+  jump emit
+color:
   eq ch 4 -> rgba rgb
 rgb:
   bytes.read pixel row i u24be else refused
