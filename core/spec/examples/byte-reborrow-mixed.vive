@@ -1,0 +1,9 @@
+import storage
+proc inspect_and_edit in reader:bytes writer:mutbytes ok = err =
+  return ok
+end
+proc alias in buffer:mutbytes ok = err =
+  call inspect_and_edit buffer buffer else refused
+  return ok
+refused: return err
+end
