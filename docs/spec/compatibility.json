@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.5",
+  "edition": "0.1-draft.8",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 4,
-  "core_reviewed_commit": "3461392f658eb9c13a073c65d6c3a49db9bb3f07",
+  "contract_revision": 7,
+  "core_reviewed_commit": "0ff5c79f729af36cb0b3a3c0942aafb8c26d537e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -69,7 +69,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows; named private-field read grants",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows; named private-field read grants; wider loans remain separate APIs",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -95,7 +95,7 @@
       "id": "VC-007",
       "title": "Values compose their duties",
       "surface_status": "specified-candidate",
-      "core_status": "generic typed storage, owner/sparse growth, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs",
+      "core_status": "generic typed storage with checked sparse-gap growth and cursor compaction, explicit resources, derived ordering, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs",
       "connector_status": "pending",
       "profiles": [
         "storage"
@@ -189,7 +189,7 @@
       "id": "VC-014",
       "title": "Structured traversal preserves access and indices",
       "surface_status": "specified-candidate",
-      "core_status": "admitted traversal Plan and Rust adapter; serial forward/reverse byte maps; Surface connector pending",
+      "core_status": "admitted traversal Plan and Rust adapter; serial forward/reverse byte maps and finite layout families; Surface connector pending",
       "connector_status": "pending",
       "profiles": [
         "traversal",
@@ -746,6 +746,32 @@
       ]
     },
     {
+      "id": "storage-layout-family",
+      "path": "core/spec/examples/storage-layout-family.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-001",
+        "VC-012",
+        "VC-014",
+        "VC-016"
+      ],
+      "note": "four concrete endian combinations of one checked mapper; reference and native storage replay verify their outputs"
+    },
+    {
+      "id": "duplicate-layout-tag",
+      "path": "core/spec/examples/duplicate-layout-tag.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-012",
+        "VC-014"
+      ],
+      "diagnostic": "duplicate layout tag 'little'"
+    },
+    {
       "id": "storage-borrowed-division",
       "path": "core/spec/examples/storage-borrowed-division.vive",
       "profile": "storage",
@@ -909,6 +935,49 @@
         "VC-014",
         "VC-016"
       ]
+    },
+    {
+      "id": "compaction-custody",
+      "path": "core/bench/vector-compact/trace.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "The native and reference replay observes close success and refusal, owner order and cleanup."
+    },
+    {
+      "id": "retired-compact-finish",
+      "path": "core/spec/examples/retired-compact-finish.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "diagnostic": "unknown or malformed instruction 'compact.finish vec cur'",
+      "contracts": [
+        "VC-003",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "compaction-finish",
+      "path": "core/spec/examples/compaction-finish.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 11,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-007",
+        "VC-016"
+      ],
+      "note": "A refused close preserves the cursor. Checked finish returns the original capacity after carrying its unread word."
     }
   ],
   "surface_development_profile": {

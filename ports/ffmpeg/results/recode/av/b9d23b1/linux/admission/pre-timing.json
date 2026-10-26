@@ -1,0 +1,174 @@
+{
+  "release": {
+    "application": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+    "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+    "source_tree": "git archive of ports/ffmpeg core/std core/runtime from exact application revision",
+    "profiles": {
+      "public": {
+        "build": {
+          "count": 92,
+          "exit": {
+            "0": 92
+          }
+        },
+        "media": {
+          "count": 56,
+          "exit": {
+            "0": 54,
+            "1": 2
+          }
+        }
+      },
+      "diagnostic": {
+        "build": {
+          "count": 92,
+          "exit": {
+            "0": 92
+          }
+        },
+        "media": {
+          "count": 56,
+          "exit": {
+            "0": 54,
+            "1": 2
+          }
+        },
+        "traces": {
+          "count": 12,
+          "exit": {
+            "0": 6,
+            "1": 6
+          }
+        }
+      },
+      "public-sanitized": {
+        "build": {
+          "count": 92,
+          "exit": {
+            "0": 92
+          }
+        },
+        "media": {
+          "count": 56,
+          "exit": {
+            "0": 54,
+            "1": 2
+          }
+        }
+      },
+      "diagnostic-sanitized": {
+        "build": {
+          "count": 92,
+          "exit": {
+            "0": 92
+          }
+        },
+        "media": {
+          "count": 56,
+          "exit": {
+            "0": 54,
+            "1": 2
+          }
+        },
+        "traces": {
+          "count": 12,
+          "exit": {
+            "0": 6,
+            "1": 6
+          }
+        }
+      }
+    },
+    "stock": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "toolchain": "Ubuntu clang 18.1.3; client instrumentation only",
+    "regressions": {
+      "video": 12,
+      "hflip": 12,
+      "profiles": 4
+    }
+  },
+  "public_fixture_gate": {
+    "candidate_revision": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+    "candidate": "$VIVE",
+    "stock": "$STOCK",
+    "helper": "$FIXTURE_HELPER",
+    "started_utc": "2026-10-26T18:14:36.481244+00:00",
+    "retained_stock_gate": "$STOCK_REPORT",
+    "workloads": {
+      "short": {
+        "passed": true,
+        "pictures": 9,
+        "pcm_samples": 18000,
+        "input_audio_index": 1,
+        "candidate_output_bytes": 50355
+      },
+      "medium": {
+        "passed": true,
+        "pictures": 96,
+        "pcm_samples": 144017,
+        "input_audio_index": 0,
+        "candidate_output_bytes": 4859478
+      },
+      "large": {
+        "passed": true,
+        "pictures": 72,
+        "pcm_samples": 159991,
+        "input_audio_index": 1,
+        "candidate_output_bytes": 13257227
+      }
+    },
+    "finished_utc": "2026-10-26T18:14:43.594635+00:00",
+    "passed": true
+  },
+  "diagnostic_fixture_gate": {
+    "candidate_revision": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+    "candidate": "$HOOKS",
+    "stock": "$STOCK",
+    "helper": "$FIXTURE_HELPER",
+    "started_utc": "2026-10-26T18:15:07.103907+00:00",
+    "retained_stock_gate": "$STOCK_REPORT",
+    "workloads": {
+      "short": {
+        "passed": true,
+        "pictures": 9,
+        "pcm_samples": 18000,
+        "input_audio_index": 1,
+        "candidate_output_bytes": 50355,
+        "premux_checked": true
+      },
+      "medium": {
+        "passed": true,
+        "pictures": 96,
+        "pcm_samples": 144017,
+        "input_audio_index": 0,
+        "candidate_output_bytes": 4859478,
+        "premux_checked": true
+      },
+      "large": {
+        "passed": true,
+        "pictures": 72,
+        "pcm_samples": 159991,
+        "input_audio_index": 1,
+        "candidate_output_bytes": 13257227,
+        "premux_checked": true
+      }
+    },
+    "finished_utc": "2026-10-26T18:15:14.160800+00:00",
+    "passed": true
+  },
+  "reservation": {
+    "cpus": [
+      76,
+      78
+    ],
+    "physical_cores": [
+      38,
+      39
+    ],
+    "idle_siblings": [
+      77,
+      79
+    ]
+  },
+  "build_receipt": "$CAPTURES/core-public-build.json"
+}

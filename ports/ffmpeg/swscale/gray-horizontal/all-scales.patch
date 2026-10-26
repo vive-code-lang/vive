@@ -1,0 +1,10 @@
+--- gray_resize.vive
++++ gray_resize.vive
+@@ -323,7 +323,6 @@
+ next:
+   lt channel channels else done
+   eq fmt 2 else horizontal
+-  lt dw sw else horizontal
+   call gray8_fits xplan sw dw px nx groups else horizontal
+   call gray8_pack xplan dw px groups else drop_mid
+   call gray8_horizontal src mid xplan sh dw ss px groups else drop_mid

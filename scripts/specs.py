@@ -309,12 +309,15 @@ def conformance(lake=None):
         compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
         rustc = shutil.which('rustc')
         assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
-        for example in ('owned-records.vive', 'owned-collections.vive'):
+        native_storage = [f for f in manifest['fixtures']
+                          if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+        for fixture in native_storage:
+            example = Path(fixture['path']).stem
             c = temporary / (example + '.c')
-            c.write_text(run([binaries['nativeC'], 'examples/' + example]))
+            c.write_text(run([binaries['nativeC'], ROOT / fixture['path']]))
             exe = temporary / (example + '.exe')
             run([compiler, '-std=c11', '-O2', '-pthread', '-Iruntime', c, 'runtime/runtime.c', '-o', exe])
-            assert run([exe]).strip() == '42', example
+            assert run([exe]).strip() == str(fixture['expected_result']), example
         host = run([binaries['nativeRust'], 'export', 'spec/examples/host.vive', 'read_point'])
         rust = temporary / 'host.rs'
         rust.write_text(host + '\nstruct Point { value: u64 }\nstruct Binding;\nimpl Host for Binding { type Point = Point; fn point_value<\'call>(p: &\'call Point) -> u64 { p.value } }\nfn main() { for n in [0, 1, 42, u64::MAX] { let p=Point{value:n}; assert_eq!(evaluate::<Binding>(&p),(true,n)); } }\n')
@@ -329,6 +332,9 @@ def conformance(lake=None):
         run([sys.executable, core / 'bench/signed-words/check.py'])
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
+        compaction = run([sys.executable, core / 'bench/vector-compact/check.py', '--sanitize']).strip()
+        cursor_vacancies = run([sys.executable, core / 'bench/cursor-vacancy/check.py',
+                                '--sanitize', '--out', temporary / 'cursor-vacancy']).strip()
         byte_windows_reference = run([lake or shutil.which('lake') or 'lake', 'env', 'lean', '--run',
                                       'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive']).strip()
         byte_windows_native = run([sys.executable, core / 'bench/byte-windows/native.py', '--sanitize']).strip()
@@ -361,7 +367,8 @@ def conformance(lake=None):
               'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'reviewed_core_revision': manifest['core_reviewed_commit'],
               'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
-              'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases, 'native_storage_examples': ['owned-records', 'owned-collections'],
+              'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases,
+              'native_storage_examples': [Path(f['path']).stem for f in native_storage],
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
@@ -370,6 +377,8 @@ def conformance(lake=None):
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'storage_growth': storage_growth,
+              'compaction': compaction,
+              'cursor_vacancies': cursor_vacancies,
               'byte_windows_reference': byte_windows_reference,
               'byte_windows_native': byte_windows_native,
               'resident_key_reads': resident_key_reads,
@@ -382,7 +391,7 @@ def conformance(lake=None):
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
+    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(native_storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
 
 

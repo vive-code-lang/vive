@@ -1,0 +1,410 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "host": "macOS-26.7.1-arm64-arm-64bit",
+  "builds": {
+    "stock": {
+      "configuration": [
+        "--disable-everything",
+        "--disable-autodetect",
+        "--disable-doc",
+        "--disable-debug",
+        "--disable-ffplay",
+        "--enable-ffmpeg",
+        "--enable-ffprobe",
+        "--enable-version3",
+        "--enable-protocol=file,pipe,md5",
+        "--enable-demuxer=rawvideo,image2,nut",
+        "--enable-muxer=rawvideo,framecrc,nut",
+        "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
+        "--enable-decoder=rawvideo,pgmyuv",
+        "--enable-filter=transpose,scale,format,buffer,buffersink,vflip",
+        "--cc=cc"
+      ],
+      "vf_transpose_object_imports": [],
+      "registered_graph_cases": 76,
+      "ffmpeg_cli_cases": 76,
+      "negotiation_refusals": {
+        "yuv422p": "no common format with implicit conversion disabled",
+        "yuv440p": "no common format with implicit conversion disabled",
+        "pal8": "no common format with implicit conversion disabled",
+        "monow": "no common format with implicit conversion disabled"
+      },
+      "fate": {
+        "fate-filter-transpose": "filter-transpose:0::",
+        "fate-filter-pixfmts-transpose": "filter-pixfmts-transpose:0::"
+      }
+    },
+    "candidate": {
+      "configuration": [
+        "--disable-everything",
+        "--disable-autodetect",
+        "--disable-doc",
+        "--disable-debug",
+        "--disable-ffplay",
+        "--enable-ffmpeg",
+        "--enable-ffprobe",
+        "--enable-version3",
+        "--enable-protocol=file,pipe,md5",
+        "--enable-demuxer=rawvideo,image2,nut",
+        "--enable-muxer=rawvideo,framecrc,nut",
+        "--enable-encoder=rawvideo,wrapped_avframe,pcm_s16le",
+        "--enable-decoder=rawvideo,pgmyuv",
+        "--enable-filter=transpose,scale,format,buffer,buffersink,vflip",
+        "--cc=cc",
+        "--enable-libvive-transpose",
+        "--extra-cflags=-I$VIVE_ROOT/ports/ffmpeg/transpose",
+        "--extra-ldflags=-L$VIVE_ROOT/.research-cache/ffmpeg/transpose/link"
+      ],
+      "vf_transpose_object_imports": [
+        "vive_transpose_slice"
+      ],
+      "registered_graph_cases": 76,
+      "ffmpeg_cli_cases": 76,
+      "negotiation_refusals": {
+        "yuv422p": "no common format with implicit conversion disabled",
+        "yuv440p": "no common format with implicit conversion disabled",
+        "pal8": "no common format with implicit conversion disabled",
+        "monow": "no common format with implicit conversion disabled"
+      },
+      "fate": {
+        "fate-filter-transpose": "filter-transpose:0::",
+        "fate-filter-pixfmts-transpose": "filter-pixfmts-transpose:0::"
+      }
+    }
+  },
+  "planes": {
+    "gray": [
+      [
+        1,
+        1,
+        1
+      ]
+    ],
+    "gray16be": [
+      [
+        1,
+        1,
+        2
+      ]
+    ],
+    "rgb24": [
+      [
+        1,
+        1,
+        3
+      ]
+    ],
+    "rgba": [
+      [
+        1,
+        1,
+        4
+      ]
+    ],
+    "rgb48le": [
+      [
+        1,
+        1,
+        6
+      ]
+    ],
+    "rgba64be": [
+      [
+        1,
+        1,
+        8
+      ]
+    ],
+    "yuv420p": [
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        1
+      ],
+      [
+        2,
+        2,
+        1
+      ]
+    ],
+    "yuva420p10le": [
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        1,
+        2
+      ]
+    ],
+    "gbrap16le": [
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        1,
+        1,
+        2
+      ]
+    ],
+    "nv12": [
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        2
+      ]
+    ],
+    "p010le": [
+      [
+        1,
+        1,
+        2
+      ],
+      [
+        2,
+        2,
+        4
+      ]
+    ]
+  },
+  "candidate_only_planes": {
+    "rgbf32le": [
+      [
+        1,
+        1,
+        12
+      ]
+    ],
+    "rgbf32be": [
+      [
+        1,
+        1,
+        12
+      ]
+    ],
+    "rgb96le": [
+      [
+        1,
+        1,
+        12
+      ]
+    ],
+    "rgb96be": [
+      [
+        1,
+        1,
+        12
+      ]
+    ],
+    "rgbaf32le": [
+      [
+        1,
+        1,
+        16
+      ]
+    ],
+    "rgbaf32be": [
+      [
+        1,
+        1,
+        16
+      ]
+    ],
+    "rgba128le": [
+      [
+        1,
+        1,
+        16
+      ]
+    ],
+    "rgba128be": [
+      [
+        1,
+        1,
+        16
+      ]
+    ]
+  },
+  "graph_checks": [
+    "exact visible plane bytes",
+    "unchanged retained input and output padding",
+    "output AVFrame and link dimensions and SAR",
+    "PTS, duration, range and frame tag",
+    "passthrough input backing identity",
+    "observed jobs forwarded to FFmpeg executor"
+  ],
+  "case_columns": [
+    "format",
+    "input",
+    "output",
+    "dir",
+    "passthrough",
+    "threads",
+    "negative_input_planes",
+    "negative_sink_planes",
+    "input_sar",
+    "output_sar",
+    "shared_input",
+    "slice_jobs",
+    "visible_bytes"
+  ],
+  "negative_plane_masks": "Bit p indicates a negative linesize for plane p.",
+  "matched_cases": {
+    "count": 76,
+    "formats": 11,
+    "visible_bytes_per_executable_path": 78866
+  },
+  "candidate_only": {
+    "scope": "Supplemental 12- and 16-byte packed pixels. Only the candidate's registered graph and FFmpeg CLI ran for these rows. Each matched the independent pixel oracle. Stock behavior is recorded separately.",
+    "count": 32,
+    "formats": 8,
+    "visible_bytes_per_executable_path": 144704
+  },
+  "cases": [
+    ["gray", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 323],
+    ["gray", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 323],
+    ["gray", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 323],
+    ["gray", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 323],
+    ["gray16be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 646],
+    ["gray16be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 646],
+    ["gray16be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 646],
+    ["gray16be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 646],
+    ["rgb24", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 969],
+    ["rgb24", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 969],
+    ["rgb24", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 969],
+    ["rgb24", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 969],
+    ["rgba", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 1292],
+    ["rgba", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 1292],
+    ["rgba", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 1292],
+    ["rgba", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 1292],
+    ["rgb48le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 1938],
+    ["rgb48le", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 1938],
+    ["rgb48le", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 1938],
+    ["rgb48le", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 1938],
+    ["rgba64be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 2584],
+    ["rgba64be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 2584],
+    ["rgba64be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 2584],
+    ["rgba64be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 2584],
+    ["yuv420p", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 503],
+    ["yuv420p", [19, 17], [17, 19], 1, "none", 4, 7, 0, [3, 2], [2, 3], false, 4, 503],
+    ["yuv420p", [19, 17], [17, 19], 2, "none", 1, 0, 7, [3, 2], [2, 3], false, 1, 503],
+    ["yuv420p", [19, 17], [17, 19], 3, "none", 4, 7, 7, [3, 2], [2, 3], false, 4, 503],
+    ["yuva420p10le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 1652],
+    ["yuva420p10le", [19, 17], [17, 19], 1, "none", 4, 15, 0, [3, 2], [2, 3], false, 4, 1652],
+    ["yuva420p10le", [19, 17], [17, 19], 2, "none", 1, 0, 15, [3, 2], [2, 3], false, 1, 1652],
+    ["yuva420p10le", [19, 17], [17, 19], 3, "none", 4, 15, 15, [3, 2], [2, 3], false, 4, 1652],
+    ["gbrap16le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 2584],
+    ["gbrap16le", [19, 17], [17, 19], 1, "none", 4, 15, 0, [3, 2], [2, 3], false, 4, 2584],
+    ["gbrap16le", [19, 17], [17, 19], 2, "none", 1, 0, 15, [3, 2], [2, 3], false, 1, 2584],
+    ["gbrap16le", [19, 17], [17, 19], 3, "none", 4, 15, 15, [3, 2], [2, 3], false, 4, 2584],
+    ["nv12", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 503],
+    ["nv12", [19, 17], [17, 19], 1, "none", 4, 3, 0, [3, 2], [2, 3], false, 4, 503],
+    ["nv12", [19, 17], [17, 19], 2, "none", 1, 0, 3, [3, 2], [2, 3], false, 1, 503],
+    ["nv12", [19, 17], [17, 19], 3, "none", 4, 3, 3, [3, 2], [2, 3], false, 4, 503],
+    ["p010le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 1006],
+    ["p010le", [19, 17], [17, 19], 1, "none", 4, 3, 0, [3, 2], [2, 3], false, 4, 1006],
+    ["p010le", [19, 17], [17, 19], 2, "none", 1, 0, 3, [3, 2], [2, 3], false, 1, 1006],
+    ["p010le", [19, 17], [17, 19], 3, "none", 4, 3, 3, [3, 2], [2, 3], false, 4, 1006],
+    ["yuva420p10le", [1, 1], [1, 1], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 8],
+    ["yuva420p10le", [1, 1], [1, 1], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 1, 8],
+    ["yuva420p10le", [3, 9], [9, 3], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 148],
+    ["yuva420p10le", [3, 9], [9, 3], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 3, 148],
+    ["yuva420p10le", [7, 8], [8, 7], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 288],
+    ["yuva420p10le", [7, 8], [8, 7], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 4, 288],
+    ["yuva420p10le", [8, 8], [8, 8], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 320],
+    ["yuva420p10le", [8, 8], [8, 8], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 4, 320],
+    ["yuva420p10le", [9, 17], [17, 9], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 792],
+    ["yuva420p10le", [9, 17], [17, 9], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 4, 792],
+    ["yuva420p10le", [32, 16], [16, 32], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 2560],
+    ["yuva420p10le", [32, 16], [16, 32], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 4, 2560],
+    ["yuva420p10le", [33, 25], [25, 33], 3, "none", 1, 15, 15, [0, 1], [0, 1], false, 1, 4184],
+    ["yuva420p10le", [33, 25], [25, 33], 3, "none", 4, 15, 15, [0, 1], [0, 1], false, 4, 4184],
+    ["nv12", [13, 7], [13, 7], 1, "landscape", 4, 3, 3, [5, 3], [5, 3], true, 0, 147],
+    ["nv12", [13, 7], [7, 13], 1, "portrait", 4, 3, 3, [5, 3], [3, 5], false, 4, 147],
+    ["nv12", [7, 13], [13, 7], 1, "landscape", 4, 3, 3, [5, 3], [3, 5], false, 4, 147],
+    ["nv12", [7, 13], [7, 13], 1, "portrait", 4, 3, 3, [5, 3], [5, 3], true, 0, 147],
+    ["nv12", [11, 11], [11, 11], 1, "landscape", 4, 3, 3, [5, 3], [5, 3], true, 0, 193],
+    ["nv12", [11, 11], [11, 11], 1, "portrait", 4, 3, 3, [5, 3], [5, 3], true, 0, 193],
+    ["yuv420p", [13, 21], [21, 13], 2, "none", 4, 5, 2, [7, 4], [4, 7], false, 4, 427],
+    ["yuva420p10le", [13, 21], [21, 13], 2, "none", 4, 5, 10, [7, 4], [4, 7], false, 4, 1400],
+    ["nv12", [13, 21], [21, 13], 2, "none", 4, 1, 2, [7, 4], [4, 7], false, 4, 427],
+    ["p010le", [13, 21], [21, 13], 2, "none", 4, 1, 2, [7, 4], [4, 7], false, 4, 854],
+    ["rgb24", [13, 7], [13, 7], 4, "none", 4, 1, 0, [7, 4], [7, 4], true, 0, 273],
+    ["rgb24", [7, 13], [13, 7], 4, "none", 4, 1, 0, [7, 4], [4, 7], false, 4, 273],
+    ["rgb24", [13, 7], [13, 7], 5, "none", 4, 1, 0, [7, 4], [7, 4], true, 0, 273],
+    ["rgb24", [7, 13], [13, 7], 5, "none", 4, 1, 0, [7, 4], [4, 7], false, 4, 273],
+    ["rgb24", [13, 7], [13, 7], 6, "none", 4, 1, 0, [7, 4], [7, 4], true, 0, 273],
+    ["rgb24", [7, 13], [13, 7], 6, "none", 4, 1, 0, [7, 4], [4, 7], false, 4, 273],
+    ["rgb24", [13, 7], [13, 7], 7, "none", 4, 1, 0, [7, 4], [7, 4], true, 0, 273],
+    ["rgb24", [7, 13], [13, 7], 7, "none", 4, 1, 0, [7, 4], [4, 7], false, 4, 273]
+  ],
+  "candidate_only_cases": [
+    ["rgbf32le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 3876],
+    ["rgbf32le", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 3876],
+    ["rgbf32le", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 3876],
+    ["rgbf32le", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 3876],
+    ["rgbf32be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 3876],
+    ["rgbf32be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 3876],
+    ["rgbf32be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 3876],
+    ["rgbf32be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 3876],
+    ["rgb96le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 3876],
+    ["rgb96le", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 3876],
+    ["rgb96le", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 3876],
+    ["rgb96le", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 3876],
+    ["rgb96be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 3876],
+    ["rgb96be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 3876],
+    ["rgb96be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 3876],
+    ["rgb96be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 3876],
+    ["rgbaf32le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 5168],
+    ["rgbaf32le", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 5168],
+    ["rgbaf32le", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 5168],
+    ["rgbaf32le", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 5168],
+    ["rgbaf32be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 5168],
+    ["rgbaf32be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 5168],
+    ["rgbaf32be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 5168],
+    ["rgbaf32be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 5168],
+    ["rgba128le", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 5168],
+    ["rgba128le", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 5168],
+    ["rgba128le", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 5168],
+    ["rgba128le", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 5168],
+    ["rgba128be", [19, 17], [17, 19], 0, "none", 1, 0, 0, [3, 2], [2, 3], false, 1, 5168],
+    ["rgba128be", [19, 17], [17, 19], 1, "none", 4, 1, 0, [3, 2], [2, 3], false, 4, 5168],
+    ["rgba128be", [19, 17], [17, 19], 2, "none", 1, 0, 1, [3, 2], [2, 3], false, 1, 5168],
+    ["rgba128be", [19, 17], [17, 19], 3, "none", 4, 1, 1, [3, 2], [2, 3], false, 4, 5168]
+  ]
+}

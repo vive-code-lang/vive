@@ -1,0 +1,152 @@
+{
+  "base_revision": "43e933f8",
+  "core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS 26.7.1 arm64",
+  "c_compiler": "Apple clang 21.0.0",
+  "apps": [
+    "standalone build.py",
+    "standalone ASan/UBSan build.py"
+  ],
+  "method": "Ordinary and instrumented reports matched. Stored packet CLI output and direct stock libavcodec decoder (no container in the decoder harness) were checked separately. The 15 established lacing fixtures and nine public stream-copy fixtures also passed in both builds.",
+  "totals": {
+    "fixtures": 4,
+    "selected_packets": 168,
+    "packet_bytes": 618446,
+    "direct_decoder_access_units": 159,
+    "direct_decoder_output_bytes": 17923004,
+    "codec_private_refusals": 10
+  },
+  "cases": {
+    "avc-baseline-flac": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 53,
+      "payload_bytes": 261007,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1920.0,
+      "all_supported_track_packets": 53,
+      "all_supported_track_payload_bytes": 261007,
+      "stock_parser_key_flag_changes": 0,
+      "libavcodec_direct": {
+        "h264": {
+          "raw_private": 39,
+          "decoder_init": 39,
+          "units": 48,
+          "encoded_bytes": 223332,
+          "decoded_bytes": 4423680
+        },
+        "flac": {
+          "raw_private": 42,
+          "decoder_init": 34,
+          "units": 5,
+          "encoded_bytes": 37675,
+          "decoded_bytes": 40226
+        }
+      }
+    },
+    "avc-high10-flac24-stereo": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 53,
+      "payload_bytes": 206027,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1920.0,
+      "all_supported_track_packets": 53,
+      "all_supported_track_payload_bytes": 206027,
+      "stock_parser_key_flag_changes": 0,
+      "libavcodec_direct": {
+        "h264": {
+          "raw_private": 45,
+          "decoder_init": 45,
+          "units": 48,
+          "encoded_bytes": 153976,
+          "decoded_bytes": 8847360
+        },
+        "flac": {
+          "raw_private": 42,
+          "decoder_init": 34,
+          "units": 5,
+          "encoded_bytes": 52051,
+          "decoded_bytes": 147832
+        }
+      }
+    },
+    "avc-high-pcm": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 53,
+      "payload_bytes": 113240,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1920.0,
+      "all_supported_track_packets": 53,
+      "all_supported_track_payload_bytes": 113240,
+      "stock_parser_key_flag_changes": 0,
+      "libavcodec_direct": {
+        "h264": {
+          "raw_private": 45,
+          "decoder_init": 45,
+          "units": 48,
+          "encoded_bytes": 73014,
+          "decoded_bytes": 4423680
+        }
+      }
+    },
+    "mpeg4-flac": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 38172,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 419.0,
+      "all_supported_track_packets": 9,
+      "all_supported_track_payload_bytes": 38172,
+      "stock_parser_key_flag_changes": 0,
+      "libavcodec_direct": {
+        "flac": {
+          "raw_private": 42,
+          "decoder_init": 34,
+          "units": 5,
+          "encoded_bytes": 37675,
+          "decoded_bytes": 40226
+        }
+      }
+    }
+  },
+  "refusals": [
+    "avcc_version",
+    "reserved_nal_size",
+    "missing_sps",
+    "oversize_sps",
+    "wrong_sps_type",
+    "flac_signature",
+    "first_flac_block_not_streaminfo",
+    "short_streaminfo",
+    "flac_track_rate_disagrees",
+    "flac_track_depth_disagrees"
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "compiler_archive": "png-samples-fc5d5d53",
+  "machine": "arm64",
+  "system": "macOS-26.7.1-arm64-arm-64bit",
+  "processor": "Apple M5 Max",
+  "sanitized_client": true,
+  "clock": "CLOCK_MONOTONIC",
+  "work": "warm single-thread full-frame call on preallocated aligned AVFrames; allocation, I/O, oracle, compilation excluded",
+  "host_context": "shared workstation; other lanes may run correctness builds",
+  "start_utc": "2026-10-26T20:08:56.993737+00:00",
+  "finish_utc": "2026-10-26T20:08:59.364250+00:00",
+  "logical_cpus": 18,
+  "load_average_1_5_15_before": [
+    11.0927734375,
+    11.68359375,
+    11.783203125
+  ],
+  "load_average_1_5_15_after": [
+    10.4443359375,
+    11.5390625,
+    11.7314453125
+  ],
+  "order": "even blocks stock then Vive, odd blocks Vive then stock for each direction/size",
+  "source_arms": {
+    "stock": "libswscale",
+    "vive": "blocks"
+  },
+  "blocks": 0,
+  "target_pixels_per_sample": 1000000,
+  "raw_rows": 0,
+  "cases": [
+    {
+      "source": "monow",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "monob",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "gray",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "gray16be",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgb24",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgb48be",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "ya8",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "ya16be",
+      "destination": "rgba",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "monow",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "monob",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "gray",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "gray16be",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb24",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb48be",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "ya8",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "rgba",
+      "destination": "ya16be",
+      "width": 13,
+      "height": 11
+    },
+    {
+      "source": "monow",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "monob",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "gray",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "gray16be",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgb24",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgb48be",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "ya8",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "ya16be",
+      "destination": "rgba",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "monow",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "monob",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "gray",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "gray16be",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb24",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "rgb48be",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "ya8",
+      "width": 33,
+      "height": 8
+    },
+    {
+      "source": "rgba",
+      "destination": "ya16be",
+      "width": 33,
+      "height": 8
+    }
+  ]
+}

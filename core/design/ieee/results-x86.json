@@ -1,0 +1,59 @@
+{
+  "seed": 20261026,
+  "rows": 29944,
+  "host": "x86_64",
+  "compiler": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
+  "softfloat": "497c81c1f5016dc6ef5b3219ece2f3c261d4d8f1",
+  "operations": {
+    "32/bits": 1230,
+    "32/neg": 1230,
+    "32/add": 2101,
+    "32/sub": 2100,
+    "32/mul": 2101,
+    "32/div": 2100,
+    "32/fma": 2101,
+    "32/u64": 1009,
+    "32/from64": 1000,
+    "64/bits": 1230,
+    "64/neg": 1230,
+    "64/add": 2101,
+    "64/sub": 2100,
+    "64/mul": 2101,
+    "64/div": 2100,
+    "64/fma": 2101,
+    "64/u64": 1009,
+    "64/from32": 1000
+  },
+  "quiet_nan_bit_differences_from_softfloat": {
+    "lean": 3002,
+    "native": 63
+  },
+  "fused_witnesses": {
+    "32": {
+      "inputs": [
+        "0x3f800400",
+        "0x3f7ff800",
+        "0xbf800000"
+      ],
+      "fused": "0xb2800000",
+      "rounded_product": "0x3f800000",
+      "unfused": "0x0"
+    },
+    "64": {
+      "inputs": [
+        "0x3ff0000002000000",
+        "0x3feffffffc000000",
+        "0xbff0000000000000"
+      ],
+      "fused": "0xbc90000000000000",
+      "rounded_product": "0x3ff0000000000000",
+      "unfused": "0x0"
+    }
+  },
+  "native_environment": "x86_64 MXCSR=0x1f80 x87CW=0x37f, FE_TONEAREST",
+  "refused_environments": {
+    "upward": "native floating-point environment refused",
+    "flush": "x86_64 MXCSR=0x9f80 x87CW=0x37f, FE_TONEAREST\nnative floating-point environment refused"
+  }
+}

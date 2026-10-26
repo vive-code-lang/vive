@@ -1,0 +1,23 @@
+import workload.vive
+
+proc iter_words_run in n:word mode:word result?:word ok = result err =
+  locals map:HashMap<word,word> i:word key:word value:word h:word
+  call iter_init<word> map n mode else refused
+  set i 0
+fill:
+  lt i n else visit
+  call iter_key i key else bad
+  set value i
+  call map_put<word,word> map key value else bad
+  add i i 1
+  jump fill
+visit:
+  set h 0
+  call iter_run<word> map n mode h else refused
+  set result h
+  return ok
+bad:
+  drop map
+refused:
+  return err
+end

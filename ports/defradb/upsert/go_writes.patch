@@ -1,0 +1,449 @@
+diff --git a/crates/db/src/merge/broadcast_mutator/batch.rs b/crates/db/src/merge/broadcast_mutator/batch.rs
+--- a/crates/db/src/merge/broadcast_mutator/batch.rs
++++ b/crates/db/src/merge/broadcast_mutator/batch.rs
+@@ -8,6 +8,7 @@
+ use p2p::sync::SyncCoordinator;
+ use p2p::transport::P2PTransport;
+ use query::mutator::{
++    UpdateWrite,
+     BroadcastStatus, CreateResult, DeleteResult, DocMutator, MutationBatchController, UpdateResult,
+ };
+ use rapidhash::RapidHashSet;
+@@ -480,10 +481,21 @@
+         doc: Document,
+         modified_fields: RapidHashSet<String>,
+     ) -> query::error::Result<UpdateResult> {
+-        let se_fields: Vec<String> = modified_fields.iter().cloned().collect();
++        self.update_write_as(context, collection_name, doc, UpdateWrite::Fields(modified_fields))
++            .await
++    }
++
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
++        doc: Document,
++        write: UpdateWrite,
++    ) -> query::error::Result<UpdateResult> {
++        let se_fields: Vec<String> = write.fields().iter().cloned().collect();
+         let result = self
+             .inner
+-            .update_as(context, collection_name, doc, modified_fields)
++            .update_write_as(context, collection_name, doc, write)
+             .await?;
+ 
+         if let Some(doc_id) = result.document.id() {
+diff --git a/crates/db/src/merge/broadcast_mutator/mod.rs b/crates/db/src/merge/broadcast_mutator/mod.rs
+--- a/crates/db/src/merge/broadcast_mutator/mod.rs
++++ b/crates/db/src/merge/broadcast_mutator/mod.rs
+@@ -21,6 +21,7 @@
+ use p2p::sync::SyncCoordinator;
+ use p2p::transport::P2PTransport;
+ use query::mutator::{
++    UpdateWrite,
+     BroadcastStatus, CreateResult, DeleteResult, DocMutator, MutationBatch,
+     MutationBatchController, UpdateResult,
+ };
+@@ -996,10 +997,21 @@
+         doc: Document,
+         modified_fields: rapidhash::RapidHashSet<String>,
+     ) -> query::error::Result<UpdateResult> {
+-        let se_fields: Vec<String> = modified_fields.iter().cloned().collect();
++        self.update_write_as(context, collection_name, doc, UpdateWrite::Fields(modified_fields))
++            .await
++    }
++
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
++        doc: Document,
++        write: UpdateWrite,
++    ) -> query::error::Result<UpdateResult> {
++        let se_fields: Vec<String> = write.fields().iter().cloned().collect();
+         let result = self
+             .inner
+-            .update_as(context, collection_name, doc, modified_fields)
++            .update_write_as(context, collection_name, doc, write)
+             .await?;
+         self.broadcast_update_result(context, collection_name, se_fields, result)
+             .await
+diff --git a/crates/db/src/write/autocommit/batch.rs b/crates/db/src/write/autocommit/batch.rs
+--- a/crates/db/src/write/autocommit/batch.rs
++++ b/crates/db/src/write/autocommit/batch.rs
+@@ -3,6 +3,7 @@
+ use cid::Cid;
+ use document::{DocID, Document};
+ use query::mutator::{
++    UpdateWrite,
+     CreateResult, DeleteResult, DocMutator, MutationBatchController, UpdateResult,
+ };
+ use rapidhash::RapidHashSet;
+@@ -509,9 +510,22 @@
+         &self,
+         context: &RequestContext,
+         collection_name: &str,
++        doc: Document,
++        modified_fields: RapidHashSet<String>,
++    ) -> query::error::Result<UpdateResult> {
++        self.update_write_as(context, collection_name, doc, UpdateWrite::Fields(modified_fields))
++            .await
++    }
++
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
+         mut doc: Document,
+-        mut modified_fields: RapidHashSet<String>,
++        write: UpdateWrite,
+     ) -> query::error::Result<UpdateResult> {
++        let skip_unchanged = matches!(write, UpdateWrite::Fields(_));
++        let mut modified_fields = write.into_fields();
+         self.check_attempt_node_access(context, acp::nac::NodePermission::DocumentUpdate)
+             .await?;
+ 
+@@ -545,7 +559,8 @@
+             })?;
+         doc.set_id(canonical_doc_id.clone());
+ 
+-        if context.encryption().is_none()
++        if skip_unchanged
++            && context.encryption().is_none()
+             && !self
+                 .db
+                 .is_downsample_source(collection_name)
+diff --git a/crates/db/src/write/autocommit/mod.rs b/crates/db/src/write/autocommit/mod.rs
+--- a/crates/db/src/write/autocommit/mod.rs
++++ b/crates/db/src/write/autocommit/mod.rs
+@@ -17,7 +17,7 @@
+ use bytes::Bytes;
+ use cid::Cid;
+ use document::{DocID, Document};
+-use query::mutator::{CreateResult, DeleteResult, DocMutator, MutationBatch, UpdateResult};
++use query::mutator::{UpdateWrite, CreateResult, DeleteResult, DocMutator, MutationBatch, UpdateResult};
+ use std::sync::Arc;
+ use storage::corekv::{OnCommit, Store};
+ use tracing::warn;
+@@ -432,7 +432,18 @@
+         doc: Document,
+         modified_fields: rapidhash::RapidHashSet<String>,
+     ) -> query::error::Result<UpdateResult> {
+-        self.update_with_resolved_inputs(context, collection_name, None, doc, modified_fields)
++        self.update_write_as(context, collection_name, doc, UpdateWrite::Fields(modified_fields))
++            .await
++    }
++
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
++        doc: Document,
++        write: UpdateWrite,
++    ) -> query::error::Result<UpdateResult> {
++        self.update_with_resolved_inputs(context, collection_name, None, doc, write)
+             .await
+     }
+ 
+@@ -466,7 +477,7 @@
+             collection_name,
+             Some(expected),
+             doc,
+-            modified_fields,
++            UpdateWrite::Fields(modified_fields),
+         )
+         .await
+     }
+@@ -505,7 +516,7 @@
+             Some(expected),
+             Some(expected_fields),
+             doc,
+-            modified_fields,
++            UpdateWrite::Fields(modified_fields),
+         )
+         .await
+     }
+diff --git a/crates/db/src/write/autocommit/update.rs b/crates/db/src/write/autocommit/update.rs
+--- a/crates/db/src/write/autocommit/update.rs
++++ b/crates/db/src/write/autocommit/update.rs
+@@ -1,3 +1,4 @@
++use query::mutator::UpdateWrite;
+ use super::helpers::{
+     register_block_doc_id_mappings, write_branchable_collection_block, write_local_update,
+ };
+@@ -15,7 +16,7 @@
+     expected: Option<Document>,
+     expected_fields: Option<rapidhash::RapidHashSet<String>>,
+     input: Document,
+-    modified_fields: rapidhash::RapidHashSet<String>,
++    write: UpdateWrite,
+     input_doc_id: DocID,
+     canonical_doc_id: String,
+     context: RequestContext,
+@@ -49,7 +50,7 @@
+         collection_name: &str,
+         expected: Option<Document>,
+         doc: Document,
+-        fields: rapidhash::RapidHashSet<String>,
++        fields: UpdateWrite,
+     ) -> query::error::Result<UpdateResult> {
+         self.update_with_projected_resolved_inputs(
+             context,
+@@ -69,7 +70,7 @@
+         expected: Option<Document>,
+         expected_fields: Option<rapidhash::RapidHashSet<String>>,
+         doc: Document,
+-        fields: rapidhash::RapidHashSet<String>,
++        fields: UpdateWrite,
+     ) -> query::error::Result<UpdateResult> {
+         if self.prepared_inputs.is_some() {
+             return self
+@@ -119,7 +120,7 @@
+         expected: Option<Document>,
+         expected_fields: Option<rapidhash::RapidHashSet<String>>,
+         mut doc: Document,
+-        modified_fields: rapidhash::RapidHashSet<String>,
++        write: UpdateWrite,
+     ) -> query::error::Result<UpdateResult> {
+         self.db
+             .check_node_access_as(context, acp::nac::NodePermission::DocumentUpdate)
+@@ -148,7 +149,7 @@
+             expected,
+             expected_fields,
+             input: doc,
+-            modified_fields,
++            write,
+             input_doc_id,
+             canonical_doc_id,
+             context: context.clone(),
+@@ -231,7 +232,7 @@
+         let mut dependencies = run.written(
+             collection.schema(),
+             collection.write_indexes(),
+-            &attempt.modified_fields,
++            attempt.write.fields(),
+             |field| attempt.input.get_counter_delta(field).is_some(),
+         );
+         dependencies.extend(attempt.expected_fields.iter().flatten().cloned());
+@@ -284,12 +285,14 @@
+         // downsample source records every write as a sample. Only a field this
+         // attempt read is compared: that read is validated, so a concurrent
+         // change of the field conflicts and the comparison runs again.
+-        let mut modified_fields = attempt.modified_fields.clone();
++        let mut modified_fields = attempt.write.fields().clone();
+         let downsample_source = self
+             .db
+             .is_downsample_source(&attempt.collection_name)
+             .map_err(|error| query::error::QueryError::execution(error.to_string()))?;
+-        let unchanged_skips = attempt.context.encryption().is_none() && !downsample_source;
++        let unchanged_skips = matches!(attempt.write, UpdateWrite::Fields(_))
++            && attempt.context.encryption().is_none()
++            && !downsample_source;
+         if unchanged_skips {
+             modified_fields.retain(|field| {
+                 attempt.input.get_counter_delta(field).is_some()
+diff --git a/crates/db/src/write/doc.rs b/crates/db/src/write/doc.rs
+--- a/crates/db/src/write/doc.rs
++++ b/crates/db/src/write/doc.rs
+@@ -4,7 +4,7 @@
+ use bytes::Bytes;
+ use cid::Cid;
+ use document::{DocID, Document};
+-use query::mutator::{CreateResult, DeleteResult, DocMutator, UpdateResult};
++use query::mutator::{UpdateWrite, CreateResult, DeleteResult, DocMutator, UpdateResult};
+ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::Arc;
+ use storage::corekv::{OnCommit, Store};
+@@ -456,9 +456,22 @@
+         &self,
+         context: &RequestContext,
+         collection_name: &str,
++        doc: Document,
++        modified_fields: rapidhash::RapidHashSet<String>,
++    ) -> query::error::Result<UpdateResult> {
++        self.update_write_as(context, collection_name, doc, UpdateWrite::Fields(modified_fields))
++            .await
++    }
++
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
+         mut doc: Document,
+-        mut modified_fields: rapidhash::RapidHashSet<String>,
++        write: UpdateWrite,
+     ) -> query::error::Result<UpdateResult> {
++        let skip_unchanged = matches!(write, UpdateWrite::Fields(_));
++        let mut modified_fields = write.into_fields();
+         self.db
+             .check_node_access_as(context, acp::nac::NodePermission::DocumentUpdate)
+             .await
+@@ -492,7 +505,8 @@
+             })?;
+         doc.set_id(canonical_doc_id.clone());
+ 
+-        if context.encryption().is_none()
++        if skip_unchanged
++            && context.encryption().is_none()
+             && !self
+                 .db
+                 .is_downsample_source(collection_name)
+diff --git a/crates/query/src/mutator.rs b/crates/query/src/mutator.rs
+--- a/crates/query/src/mutator.rs
++++ b/crates/query/src/mutator.rs
+@@ -17,6 +17,28 @@
+ 
+ use crate::error::Result;
+ use crate::Filter;
++
++/// The parts of a document update that must be committed.
++#[derive(Clone)]
++pub enum UpdateWrite {
++    Fields(RapidHashSet<String>),
++    /// An upsert records all explicitly supplied fields, even if none changed.
++    Upsert(RapidHashSet<String>),
++}
++
++impl UpdateWrite {
++    pub fn fields(&self) -> &RapidHashSet<String> {
++        match self {
++            Self::Fields(fields) | Self::Upsert(fields) => fields,
++        }
++    }
++
++    pub fn into_fields(self) -> RapidHashSet<String> {
++        match self {
++            Self::Fields(fields) | Self::Upsert(fields) => fields,
++        }
++    }
++}
+ 
+ /// Collection-level truncate operation used by GraphQL mutations.
+ #[cfg_attr(not(target_arch = "wasm32"), async_trait)]
+@@ -759,6 +781,17 @@
+             .await
+     }
+ 
++    /// Apply an ordinary update or record the fields supplied by an upsert.
++    async fn update_write_as(
++        &self,
++        context: &RequestContext,
++        collection_name: &str,
++        doc: Document,
++        write: UpdateWrite,
++    ) -> Result<UpdateResult> {
++        self.update_as(context, collection_name, doc, write.into_fields()).await
++    }
++
+     /// Update a document only if its persisted state still matches the
+     /// snapshot used to select and materialize the mutation.
+     ///
+diff --git a/crates/query/src/plan/mutation/upsert.rs b/crates/query/src/plan/mutation/upsert.rs
+--- a/crates/query/src/plan/mutation/upsert.rs
++++ b/crates/query/src/plan/mutation/upsert.rs
+@@ -5,7 +5,7 @@
+ //! - If filter matches 1 document: UPDATE with `update` fields
+ //! - If filter matches >1 document: Return error
+ 
+-use rapidhash::{HashMapExt, RapidHashMap, RapidHashSet};
++use rapidhash::{HashMapExt, RapidHashMap};
+ use std::sync::Arc;
+ 
+ use async_trait::async_trait;
+@@ -18,7 +18,7 @@
+ 
+ use crate::document::DocumentMapping;
+ use crate::error::{QueryError, Result};
+-use crate::mutator::DocMutator;
++use crate::mutator::{DocMutator, UpdateWrite};
+ use crate::planner::{Doc, PlanNode};
+ 
+ #[path = "vive_upsert.rs"]
+@@ -307,7 +307,12 @@
+             input.apply_to(&mut doc, collection_ref, utc_now)?;
+ 
+             // Collect the modified field names for block creation
+-            let modified_fields: RapidHashSet<String> = input.fields.keys().cloned().collect();
++            let fields = input.fields.keys().cloned().collect();
++            let write = if self.update_input.is_some() {
++                UpdateWrite::Upsert(fields)
++            } else {
++                UpdateWrite::Fields(fields)
++            };
+ 
+             if let Some(prepared) = &self.prepared_writes {
+                 let id = doc.id().map(ToString::to_string).unwrap_or_default();
+@@ -322,7 +327,7 @@
+             }
+             let result = self
+                 .mutator
+-                .update_as(&self.context, &self.collection_name, doc, modified_fields)
++                .update_write_as(&self.context, &self.collection_name, doc, write)
+                 .await?;
+ 
+             let plan_doc = self.result_to_doc(&result.document)?;
+diff --git a/crates/query/src/query_parse/mutations.rs b/crates/query/src/query_parse/mutations.rs
+--- a/crates/query/src/query_parse/mutations.rs
++++ b/crates/query/src/query_parse/mutations.rs
+@@ -48,7 +48,7 @@
+         mutation = mutation.with_alias(alias.clone());
+     }
+ 
+-    // Track if input argument was present (even if null)
++    // Track the presence of input (create/update) or update (upsert).
+     let mut has_input_arg = false;
+ 
+     // Parse arguments based on mutation type
+@@ -93,6 +93,7 @@
+                         "Argument \"update\" has invalid value <nil>.".to_string(),
+                     ));
+                 }
++                has_input_arg = true;
+                 let input = parse_update_input(arg_value, variables)?;
+                 mutation.update_input = input;
+             }
+@@ -211,7 +212,7 @@
+                     collection_name
+                 )));
+             }
+-            if mutation.update_input.is_empty() {
++            if !has_input_arg {
+                 return Err(QueryError::parse(format!(
+                     "upsert_{} mutation requires 'update' argument with fields to update if match found",
+                     collection_name
+diff --git a/crates/query/src/runner/explain/mutation.rs b/crates/query/src/runner/explain/mutation.rs
+--- a/crates/query/src/runner/explain/mutation.rs
++++ b/crates/query/src/runner/explain/mutation.rs
+@@ -221,11 +221,9 @@
+                             .build_upsert_input_from_map(&collection, &mutation.create_input[0])?;
+                         node = node.with_create_input(create_input);
+                     }
+-                    if !mutation.update_input.is_empty() {
+-                        let update_input =
+-                            self.build_upsert_input_from_map(&collection, &mutation.update_input)?;
+-                        node = node.with_update_input(update_input);
+-                    }
++                    let update_input =
++                        self.build_upsert_input_from_map(&collection, &mutation.update_input)?;
++                    node = node.with_update_input(update_input);
+                     if let Some(ref doc_ids) = resolved_doc_ids {
+                         node = node.with_doc_ids(doc_ids.clone());
+                     } else if let Some(ref doc_ids) = mutation.doc_ids {
+diff --git a/crates/query/src/runner/mutation.rs b/crates/query/src/runner/mutation.rs
+--- a/crates/query/src/runner/mutation.rs
++++ b/crates/query/src/runner/mutation.rs
+@@ -909,11 +909,9 @@
+                 }
+ 
+                 // Set update_input (from Go's 'update' argument)
+-                if !mutation.update_input.is_empty() {
+-                    let update_input =
+-                        self.build_upsert_input_from_map(&collection, &mutation.update_input)?;
+-                    node = node.with_update_input(update_input);
+-                }
++                let update_input =
++                    self.build_upsert_input_from_map(&collection, &mutation.update_input)?;
++                node = node.with_update_input(update_input);
+ 
+                 // Use ACP-filtered doc_ids (invisible docs removed), or resolved/original
+                 if let Some(ref doc_ids) = acp_filtered_doc_ids {

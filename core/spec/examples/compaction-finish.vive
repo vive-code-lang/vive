@@ -1,0 +1,29 @@
+import ../../std/compaction.vive
+
+# Remove the first word. The unread word must move before the buffer can close.
+proc main in result?:word ok result err -
+  locals vec:buffer<word> cur:compact<word> item:word
+  buffer.init vec 11 else empty
+  set item 41
+  buffer.put vec item else full
+  set item 42
+  buffer.put vec item else full
+  compact.open cur vec
+  compact.next cur item else cursor_error
+  drop item
+  compact.close vec cur -> unexpected finish
+finish:
+  call compact_finish<word> cur vec -> done unexpected
+done:
+  buffer.capacity result vec
+  drop vec
+  return ok
+unexpected:
+  fault
+cursor_error:
+  fault
+full:
+  fault
+empty:
+  return err
+end

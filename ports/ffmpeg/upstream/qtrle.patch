@@ -3,7 +3,7 @@
 @@ -242,4 +242,5 @@
    --enable-libgsm          enable GSM de/encoding via libgsm [no]
    --enable-libiec61883     enable iec61883 via libiec61883 [no]
-+  --enable-libvive-qtrle   decode RGB24 QuickTime Animation packets with checked Vive [no]
++  --enable-libvive-qtrle   decode QuickTime Animation packets with checked Vive [no]
    --enable-libilbc         enable iLBC de/encoding via libilbc [no]
    --enable-libjack         enable JACK audio sound server [no]
 @@ -2011,4 +2012,5 @@
@@ -15,7 +15,7 @@
 @@ -7281,4 +7283,6 @@
                                 done || die "ERROR: libgsm not found"; }
  enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
-+enabled libvive_qtrle     && { require libvive_qtrle qtrle_vive.h vive_qtrle_rgb24_pass -lvive_qtrle;
++enabled libvive_qtrle     && { require libvive_qtrle qtrle_vive.h vive_qtrle_depth_pass -lvive_qtrle;
 +                               avcodec_extralibs="$avcodec_extralibs libvive_qtrle_extralibs"; }
  enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
                               require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
@@ -35,16 +35,45 @@
 +#endif
  
  typedef struct QtrleContext {
-@@ -456,4 +460,12 @@
-     int ret, size;
+@@ -49,4 +53,5 @@
+ } QtrleContext;
  
-+#if CONFIG_LIBVIVE_QTRLE
-+    if (avctx->bits_per_coded_sample == 24) {
-+        ret = vive_qtrle_frame(avctx, s->frame, avpkt, &duplicate);
-+        if (ret < 0)
-+            return ret;
-+        goto done;
-+    }
++#if !CONFIG_LIBVIVE_QTRLE
+ #define CHECK_PIXEL_PTR(n)                                                            \
+     if ((pixel_ptr + n > pixel_limit) || (pixel_ptr + n < 0)) {                       \
+@@ -404,4 +409,6 @@
+ }
+ 
 +#endif
++
+ static av_cold int qtrle_decode_init(AVCodecContext *avctx)
+ {
+@@ -450,10 +457,17 @@
+ {
+     QtrleContext *s = avctx->priv_data;
+-    int header, start_line;
+-    int height, row_ptr;
+     int has_palette = 0;
+     int duplicate = 0;
+-    int ret, size;
+-
++    int ret;
++
++#if CONFIG_LIBVIVE_QTRLE
++    ret = vive_qtrle_frame(avctx, s->frame, avpkt, &duplicate);
++    if (ret < 0)
++        return ret;
++    if (duplicate)
++        goto done;
++    has_palette = avctx->pix_fmt == AV_PIX_FMT_PAL8;
++#else
++    int header, start_line, height, row_ptr, size;
      bytestream2_init(&s->g, avpkt->data, avpkt->size);
  
+@@ -538,4 +552,6 @@
+         break;
+     }
++
++#endif
+ 
+     if(has_palette) {

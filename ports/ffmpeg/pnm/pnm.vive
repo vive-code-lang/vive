@@ -1,0 +1,317 @@
+import text.vive
+
+# P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
+# The packed external pixel view uses most-significant-bit first and big-endian words.
+proc pnm_layout in kind:word width:word height:word limit:word size:word ok = err =
+  locals row:word room:word rem:word
+  lt 0 width ?
+  lt 0 height ?
+  le width 2147483647 ?
+  le height 2147483647 ?
+  eq kind 1 -> bitmap raw_bitmap
+raw_bitmap:
+  eq kind 4 -> bitmap color
+bitmap:
+  eq limit 1 ?
+  add row width 7
+  shr row row 3
+  jump extent
+color:
+  lt 0 limit ?
+  le limit 65535 ?
+  set row width
+  eq kind 3 -> rgb raw_rgb
+raw_rgb:
+  eq kind 6 -> rgb gray
+gray:
+  eq kind 2 -> depth gray_binary
+gray_binary:
+  eq kind 5 ?
+  jump depth
+rgb:
+  mul row row 3
+depth:
+  lt 255 limit -> wide extent
+wide:
+  mul row row 2
+extent:
+  divmod room rem 2147483647 height ?
+  le row room ?
+  mul size row height
+  return ok
+end
+
+private proc pnm_number in src:bytes pos:word value:word ok = err =
+  locals start:word stop:word next:word
+  set start 0
+  set stop 0
+  set next 0
+  call pnm_token src pos start stop next ?
+  call pnm_uint src start stop value ?
+  set pos next
+  return ok
+end
+
+proc pnm_info in src:bytes kind?:word width?:word height?:word maxval?:word raster?:word pixel_bytes?:word ok = kind width height maxval raster pixel_bytes err =
+  locals pos:word start:word stop:word next:word k:word w:word h:word limit:word size:word n:word span:word minimum:word byte:word
+  set pos 0
+  set start 0
+  set stop 0
+  set next 0
+  bytes.load byte src pos ?
+  eq byte 80 ?
+  call pnm_token src pos start stop next ?
+  eq stop 2 ?
+  set pos 1
+  bytes.load k src pos ?
+  le 49 k ?
+  le k 54 ?
+  sub k k 48
+  set pos next
+  set w 0
+  set h 0
+  call pnm_number src pos w ?
+  call pnm_number src pos h ?
+  set limit 1
+  eq k 1 -> dimensions raw_bitmap
+raw_bitmap:
+  eq k 4 -> dimensions read_limit
+read_limit:
+  call pnm_number src pos limit ?
+dimensions:
+  set size 0
+  call pnm_layout k w h limit size ?
+  bytes.len n src
+  lt pos n ?
+  sub span n pos
+  set minimum size
+  lt k 4 -> plain check
+plain:
+  mul minimum w h
+  eq k 3 -> plain_rgb check
+plain_rgb:
+  mul minimum minimum 3
+check:
+  le minimum span ?
+  set kind k
+  set width w
+  set height h
+  set maxval limit
+  set raster pos
+  set pixel_bytes size
+  return ok
+end
+
+proc pnm_copy in src:bytes pos:word dst:mutbytes out:word n:word ok = err =
+  locals i:word byte:word
+  set i 0
+loop:
+  lt i n -> body done
+body:
+  bytes.load byte src pos ?
+  bytes.store dst out byte ?
+  add pos pos 1
+  add out out 1
+  add i i 1
+  jump loop
+done:
+  return ok
+end
+
+# Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
+private proc pnm_plain_bitmap in src:bytes pos:word dst:mutbytes width:word height:word ok = err =
+  locals x:word y:word digit:word acc:word mask:word start:word stop:word following:word following_next:word out:word
+  set start pos
+  set stop pos
+  set following pos
+  set following_next pos
+  set y 0
+  set out 0
+row:
+  lt y height -> begin done
+begin:
+  set x 0
+  set acc 0
+  set mask 128
+pixel:
+  lt start stop -> read token
+token:
+  call pnm_token src following start stop following_next ?
+  set following following_next
+read:
+  bytes.load digit src start ?
+  sub digit digit 48
+  le digit 1 ?
+  eq digit 1 -> black advance
+black:
+  add acc acc mask
+advance:
+  add start start 1
+  add x x 1
+  shr mask mask 1
+  eq x width -> finish flush_test
+flush_test:
+  eq mask 0 -> flush pixel
+flush:
+  bytes.store dst out acc ?
+  add out out 1
+  set acc 0
+  set mask 128
+  jump pixel
+finish:
+  bytes.store dst out acc ?
+  add out out 1
+  add y y 1
+  jump row
+done:
+  return ok
+end
+
+# Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
+# rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
+proc pnm_samples in src:bytes pos:word dst:mutbytes kind:word limit:word size:word check_binary:word ok = err =
+  locals out:word peak:word half:word shift:word factor:word rem:word sample:word value:word precision:word
+  set out 0
+  set peak 255
+  set shift 7
+  le limit 255 -> scale wide
+wide:
+  set peak 65535
+  set shift 15
+scale:
+  shr half limit 1
+  shl factor peak shift
+  add factor factor half
+  divmod factor rem factor limit ?
+  set precision 1
+  le limit 255 -> next wide_precision
+wide_precision:
+  set precision 2
+next:
+  lt out size -> choose done
+choose:
+  lt kind 4 -> plain binary
+plain:
+  set sample 0
+  call pnm_number src pos sample ?
+  le sample limit ?
+  mul value sample peak
+  add value value half
+  divmod value rem value limit ?
+  jump write
+binary:
+  eq precision 1 -> byte word
+byte:
+  bytes.load sample src pos ?
+  jump read_done
+word:
+  bytes.read sample src pos u16be ?
+read_done:
+  eq check_binary 1 -> validate_raw scaled_raw
+validate_raw:
+  le sample limit ?
+scaled_raw:
+  add pos pos precision
+  mul value sample factor
+  eq precision 1 -> round_byte round_word
+round_byte:
+  add value value 64
+  jump truncate
+round_word:
+  add value value 16384
+truncate:
+  shr value value shift
+  # FFmpeg's integer store narrows the fixed-point result, including max+1.
+  and value value peak
+write:
+  eq precision 1 -> store_byte store_word
+store_byte:
+  bytes.store dst out value ?
+  jump advance
+store_word:
+  bytes.write dst out u16be value ?
+advance:
+  add out out precision
+  jump next
+done:
+  return ok
+end
+
+proc pnm_decode in src:bytes dst:mutbytes written?:word ok = written err =
+  locals kind:word width:word height:word limit:word raster:word size:word capacity:word out:word
+  call pnm_info src kind width height limit raster size ?
+  bytes.len capacity dst
+  le size capacity ?
+  eq kind 1 -> plain raw
+plain:
+  call pnm_plain_bitmap src raster dst width height ?
+  jump done
+raw:
+  eq kind 4 -> copy samples
+samples:
+  set out 1
+  call pnm_samples src raster dst kind limit size out ?
+  jump done
+copy:
+  set out 0
+  call pnm_copy src raster dst out size ?
+done:
+  set written size
+  return ok
+end
+
+# The stock encoders emit P4, P5 or P6, at the full native sample precision.
+proc pnm_encode in src:bytes dst:mutbytes kind:word width:word height:word bits:word written?:word ok = written err =
+  locals limit:word n:word cap:word size:word pos:word digit:word start:word remaining:word
+  eq kind 4 -> mono color
+mono:
+  eq bits 1 ?
+  set limit 1
+  jump extent
+color:
+  eq kind 5 -> depth ppm
+ppm:
+  eq kind 6 ?
+depth:
+  eq bits 8 -> eight sixteen
+eight:
+  set limit 255
+  jump extent
+sixteen:
+  eq bits 16 ?
+  set limit 65535
+extent:
+  set size 0
+  call pnm_layout kind width height limit size ?
+  bytes.len n src
+  eq n size ?
+  set pos 0
+  bytes.store dst pos 80 ?
+  set pos 1
+  add digit kind 48
+  bytes.store dst pos digit ?
+  set pos 2
+  bytes.store dst pos 10 ?
+  set pos 3
+  call pnm_put_uint dst pos width ?
+  bytes.store dst pos 32 ?
+  add pos pos 1
+  call pnm_put_uint dst pos height ?
+  bytes.store dst pos 10 ?
+  add pos pos 1
+  eq kind 4 -> pixels maximum
+maximum:
+  call pnm_put_uint dst pos limit ?
+  bytes.store dst pos 10 ?
+  add pos pos 1
+pixels:
+  bytes.len cap dst
+  le pos cap ?
+  sub remaining cap pos
+  le size remaining ?
+  set start 0
+  call pnm_copy src start dst pos size ?
+  set written pos
+  return ok
+end
+

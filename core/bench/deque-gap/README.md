@@ -1,6 +1,8 @@
 # Sparse growth and deque resource custody
 
-`slots.reserve_gap cells capacity cut` inserts vacant slots at a cut in indexed storage when capacity grows. A cut may equal the current capacity. An out-of-bounds cut takes the failure exit. A valid request at or below the current capacity succeeds without allocation. Allocation refusal leaves the original slots and their owners intact. The Lean reference uses the same gap function whose size, resident order and wrapped sequence are proved in the storage model. [Storage model](../../Vive/OwnedSlots.lean)
+The checked `reserve_gap<T>` procedure inserts vacancies at a cut when sparse storage grows. A cut past capacity or an allocation refusal leaves the original slots and their owners intact. A valid request within capacity succeeds without allocation. The source reserves storage and moves the suffix backward. The Lean model proves that these individual moves insert a gap without changing resident order. The native compiler lowers its checked instructions normally. The earlier whole-procedure C bulk-shift replacement has been removed; its historical timings do not describe this implementation. [Library source](../../std/sparse_gap.vive) · [Storage model](../../Vive/OwnedSlots.lean)
+
+A full deque doubles its storage before moving any resident. If the prefix is shorter, it moves the prefix to the start of the new half and keeps the old head. Otherwise it moves the suffix to the end of the new half and advances the head. Ties move the prefix. An unwrapped ring moves no cells. The two ring theorems establish logical order for the individual `slots.move` operations on disjoint segments. [Deque growth](../../std/owned_deque.vive) · [`growRingPrefix` and `growRingSuffix`](../../Vive/OwnedSlots.lean)
 
 The sparse client exercises every occupancy mask for zero through six cells. Cases include cuts at both ends and in the middle, invalid cuts, capacity overflow and refusal of each physical allocation. The ring client rotates a full deque before pushing at either end. Its elements require explicit settlement. A refused push can retry with the original item or settle it. The native allocator forces successful resizes to move, and records every original payload by address, size and contents when released. [Sparse client](sparse.vive) · [Deque client](pending.vive)
 
@@ -10,11 +12,13 @@ From `core/`, run the public checker, interpreter and generated C with the nativ
 CC=gcc python3 bench/deque-gap/check.py --sanitize
 ```
 
-The suite checks 40,356 sparse histories, 4,080 wrapped-deque histories and 102 reference runs. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
+The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 lookalike histories that stop on an empty source after moving part of the suffix. It runs 150 of these histories in the reference interpreter. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
 
 ## Native workloads
 
-[Release timings and allocation counts](RESULTS.md)
+[Ordinary source-loop baseline](source-loops/README.md) · [Shorter-segment release](shorter-ring/README.md)
+
+[Original growth timings and allocation counts](RESULTS.md) · [Checked library and previous opcode](CHECKED-GROWTH.md)
 
 The wrapped clients reserve `n` entries, fill them, rotate by zero, one quarter, one half or three quarters of the length, then push one more element and drain from alternating ends. One client stores words directly. The other allocates a separate two-word owner per element. Rust uses `VecDeque` with the same initial capacity. C++ uses `std::deque`, which has no reserve operation. All three run the same element operations.
 
@@ -24,4 +28,11 @@ A second workload starts with four slots, repeatedly grows, wraps, and drains th
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/deque-gap/measure.py \
   --out /tmp/vive-deque-gap --cpu 30 --source-revision "$(git rev-parse HEAD)" \
   --previous-core /tmp/previous-vive/core --previous-revision "$previous_revision"
+```
+
+The public left and right rotations also admit elements that require explicit settlement. Native and reference checks cover full and partially occupied rings, every start position at small capacities, both directions, zero or full-length rotations, excessive counts, and refused construction. The allocator observes each original payload at settlement. A negative source holds a resident reference across a rotation and is rejected. The Lean model checks that each spare-ring step succeeds and preserves the exact owner order, while a full ring needs only a new origin. [Rotation histories](check_rotate.py) · [Ring model](../../Vive/OwnedSlots.lean)
+
+```sh
+CC=clang python3 bench/deque-gap/check_rotate.py
+CC=gcc python3 bench/deque-gap/check_rotate.py --sanitize
 ```

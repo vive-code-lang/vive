@@ -1,0 +1,35 @@
+import fixture.vive
+
+proc lookup_map in map:ref<HashMap<PackedBytes,owner>> query:bytes key?:ref<PackedBytes>@map value?:ref<owner>@map ok = key value err =
+  locals tmp:PackedBytes needle:ref<PackedBytes> zero:word n:word
+  set zero 0
+  bytes.len n query
+  call packed_from query zero n tmp else absent
+  ref.local needle tmp
+  call map_get_key_value<PackedBytes,owner> map needle key value else miss
+  drop needle
+  drop tmp
+  return ok
+miss:
+  drop needle
+  drop tmp
+absent:
+  return err
+end
+
+proc lookup_set in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
+  locals tmp:PackedBytes needle:ref<PackedBytes> zero:word n:word
+  set zero 0
+  bytes.len n query
+  call packed_from query zero n tmp else absent
+  ref.local needle tmp
+  call set_get<PackedBytes> set needle key else miss
+  drop needle
+  drop tmp
+  return ok
+miss:
+  drop needle
+  drop tmp
+absent:
+  return err
+end

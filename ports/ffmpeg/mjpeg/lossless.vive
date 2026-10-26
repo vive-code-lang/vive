@@ -1,0 +1,236 @@
+import entropy.vive
+
+# T.81 Annex H. One signed Huffman residual reconstructs one transformed
+# sample. Coded padding remains in a small row ring until its MCU is done.
+private proc jpeg_lossless_address in state:owner index:word x:word y:word address:word ok = err =
+  locals at:word cols:word rows:word offset:word row:word quotient:word
+  add at index 360
+  owner.load offset state at ?
+  add at index 364
+  owner.load cols state at ?
+  add at index 368
+  owner.load rows state at ?
+  divmod quotient row y rows ?
+  mul address row cols
+  add address address x
+  add address address offset
+  return ok
+end
+
+private proc jpeg_lossless_predict in state:owner ring:owner index:word base:word x:word y:word pred:word ok = err =
+  locals at:word rx:word ry:word start_y:word vf:word n:word code:word a:word b:word c:word tmp:word precision:word pt:word
+  set at 0
+  owner.load start_y state 85 ?
+  owner.load n state 67 ?
+  eq n 1 -> boundary vertical
+vertical:
+  add at base 2
+  owner.load vf state at ?
+  mul start_y start_y vf
+boundary:
+  eq y start_y -> first_row upper
+first_row:
+  eq x 0 -> center left
+center:
+  owner.load precision state 11 ?
+  owner.load pt state 80 ?
+  sub tmp precision pt
+  sub tmp tmp 1
+  shl pred 1 tmp
+  return ok
+left:
+  sub rx x 1
+  call jpeg_lossless_address state index rx y at ?
+  owner.load pred ring at ?
+  return ok
+upper:
+  sub ry y 1
+  call jpeg_lossless_address state index x ry at ?
+  owner.load b ring at ?
+  eq x 0 -> above selected
+above:
+  set pred b
+  return ok
+selected:
+  owner.load code state 77 ?
+  eq code 2 -> above neighbors
+neighbors:
+  sub rx x 1
+  call jpeg_lossless_address state index rx y at ?
+  owner.load a ring at ?
+  eq code 1 -> first other
+first:
+  set pred a
+  return ok
+other:
+  eq code 7 -> average corner
+average:
+  add pred a b
+  shr pred pred 1
+  return ok
+corner:
+  call jpeg_lossless_address state index rx ry at ?
+  owner.load c ring at ?
+  eq code 3 -> diagonal mixed
+diagonal:
+  set pred c
+  return ok
+mixed:
+  eq code 4 -> plane weighted
+plane:
+  add pred a b
+  sub pred pred c
+  return ok
+weighted:
+  eq code 5 -> from_left from_above
+from_left:
+  sub tmp b c
+  sar tmp tmp 1 64
+  add pred a tmp
+  return ok
+from_above:
+  sub tmp a c
+  sar tmp tmp 1 64
+  add pred b tmp
+  return ok
+end
+
+proc jpeg_lossless_unit in src:bytes state:owner ring:owner dst:mutbytes index:word base:word x:word y:word pos:word byte:word left:word ok = err =
+  locals at:word dc:word category:word delta:word sample:word precision:word pt:word width:word height:word value:word address:word shift:word mask:word
+  add at base 4
+  owner.load dc state at ?
+  set category 0
+  call jpeg_huff src dc pos byte left category ?
+  le category 16 ?
+  eq category 16 -> half_range difference
+half_range:
+  set delta 32768     # category 16 has no following magnitude bits.
+  jump reconstruct
+difference:
+  set delta 0
+  call jpeg_extend src category pos byte left delta ?
+reconstruct:
+  set sample 0
+  call jpeg_lossless_predict state ring index base x y sample ?
+  owner.load precision state 11 ?
+  owner.load pt state 80 ?
+  sub shift precision pt
+  shl mask 1 shift
+  sub mask mask 1
+  add sample sample delta
+  and sample sample mask
+  set address 0
+  call jpeg_lossless_address state index x y address ?
+  owner.store ring address sample ?
+  owner.load at state 3 ?
+  le 8 at -> done plane
+plane:
+  add at base 8
+  owner.load width state at ?
+  lt x width -> vertical done
+vertical:
+  add at base 9
+  owner.load height state at ?
+  lt y height -> visible done
+visible:
+  add at base 7
+  owner.load address state at ?
+  mul at y width
+  add address address at
+  add address address x
+  shl value sample pt
+  le precision 8 -> octet wide
+octet:
+  sub shift 8 precision
+  shl value value shift
+  bytes.store dst address value ?
+  return ok
+wide:
+  sub shift 16 precision
+  shl value value shift
+  shl address address 1
+  bytes.write dst address u16le value ?
+done:
+  return ok
+end
+
+# FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
+# Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
+proc jpeg_lossless_color in state:owner ring:owner dst:mutbytes x:word y:word ok = err =
+  locals n:word precision:word pt:word width:word at:word address:word i:word value:word c0:word c1:word c2:word green:word channel:word
+  set at 0
+  owner.load n state 2 ?
+  owner.load width state 0 ?
+  owner.load pt state 80 ?
+  mul address y width
+  add address address x
+  mul address address n
+  owner.load precision state 11 ?
+  eq precision 9 -> rct plain
+plain:
+  set i 0
+component:
+  call jpeg_lossless_address state i x y at ?
+  owner.load value ring at ?
+  shl value value pt
+  eq n 4 -> rgba_order reverse
+rgba_order:
+  le precision 8 -> reverse rgba
+rgba:
+  set channel i
+  jump store
+reverse:
+  sub channel n i
+  sub channel channel 1
+store:
+  add at address channel
+  le precision 8 -> small wide
+small:
+  bytes.store dst at value ?
+  jump advance
+wide:
+  shl at at 1
+  bytes.write dst at u16le value ?
+advance:
+  add i i 1
+  lt i n -> component done
+rct:
+  set i 0
+  call jpeg_lossless_address state i x y at ?
+  owner.load c0 ring at ?
+  set i 1
+  call jpeg_lossless_address state i x y at ?
+  owner.load c1 ring at ?
+  set i 2
+  call jpeg_lossless_address state i x y at ?
+  owner.load c2 ring at ?
+  shl c0 c0 pt
+  shl c1 c1 pt
+  shl c2 c2 pt
+  eq n 4 -> alpha convert
+alpha:
+  set i 3
+  call jpeg_lossless_address state i x y at ?
+  owner.load value ring at ?
+  shl value value pt
+  and value value 255
+  bytes.store dst address value ?
+  add address address 1
+convert:
+  add value c1 c2
+  sub value value 512
+  sar value value 2 64
+  sub green c0 value
+  add value c1 green
+  and value value 255
+  bytes.store dst address value ?
+  add address address 1
+  and value green 255
+  bytes.store dst address value ?
+  add address address 1
+  add value c2 green
+  and value value 255
+  bytes.store dst address value ?
+done:
+  return ok
+end

@@ -1,13 +1,16 @@
 import Vive.Values.CLayout
 import Vive.Values.Foreign
-import Vive.Values.CByteMap
+import Vive.Values.CByteIO
+import Vive.Values.BytePrefix
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
 import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
-import Vive.Values.ElementLoop
+import Vive.Values.CursorReference
+import Vive.Values.CursorVacancy
+import Vive.Values.CursorClose
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -28,6 +31,8 @@ private structure Emitter where
   direct : List Nat := []
   ranges : Range.Plan proc
   stores : Option (Conserved.Plan proc) := none
+  cursors : CursorBounds.Plan proc := []
+  vacancies : CursorVacancy.Plan proc := []
 
 private def procName (names : List String) (name : String) := "vv_p_" ++ toString (names.idxOf name)
 
@@ -52,9 +57,11 @@ private def go (pc : Nat) := "goto " ++ label pc ++ ";"
 private def cond (test : String) (yes no : Nat) :=
   "if (" ++ test ++ ") " ++ go yes ++ " " ++ go no
 
-private def shortByteRange (view : String) (layout : ByteLayout) :=
-  let width := toString layout.bytes
-  view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width
+private def shortByteRange (view : String) (layout : ByteLayout) : Arg → Option String
+  | .lit i => (layout.literalEnd? i).map fun stop => view ++ ".len < UINT64_C(" ++ toString stop ++ ")"
+  | .reg _ =>
+    let width := toString layout.bytes
+    some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
 private def signedName (width : WordWidth) := "vv_ashr" ++ toString width.bits
 
@@ -163,19 +170,23 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
       | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
-      | _ => false
+      | _ => ranges.admits hot pc i idx
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
     let src := r i
-    let guard := "if (" ++ shortByteRange src layout ++ ") " ++ go no
+    let some short := shortByteRange src layout idx | return go no
+    let guard := "if (" ++ short ++ ") " ++ go no
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";", "  " ++ guard] ++
       readElement layout (src ++ ".data + offset") ++ ["  " ++ success (r dst ++ " = value;"), "}"]
   | .byteStore i idx val .u8 =>
-    return guarded (a idx ++ " < " ++ r i ++ ".len && " ++ a val ++ " <= UINT8_MAX")
+    let valueFits := a val ++ " <= UINT8_MAX"
+    let test := if ranges.admits hot pc i idx then valueFits else a idx ++ " < " ++ r i ++ ".len && " ++ valueFits
+    return guarded test
       (r i ++ ".data[" ++ a idx ++ "] = (uint8_t)" ++ a val ++ ";")
   | .byteStore i idx val layout =>
     let dst := r i
-    let tests := shortByteRange dst layout :: (oversizedElement layout).toList
+    let some short := shortByteRange dst layout idx | return go no
+    let tests := short :: (oversizedElement layout).toList
     let guard := "  if (" ++ String.intercalate " || " tests ++ ") " ++ go no
     return String.intercalate "\n" <| ["{", "  const uint64_t offset = " ++ a idx ++ ";",
       "  const uint64_t value = " ++ a val ++ ";", guard] ++
@@ -202,17 +213,25 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src =>
     return success (r dst ++ " = (vv_compact){.storage = " ++ r src ++ "};")
-  | .compactFinish dst src =>
-    let t := e.layout.ctype (← elemType e src)
-    return success (r dst ++ " = vv_compact_finish(&" ++ r src ++ ", sizeof(" ++ t ++ "));")
+  | .compactClose dst src =>
+    let c := r src
+    if CursorClose.admits e.proc pc src then
+      return success (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len = " ++ c ++ ".kept;")
+    let contiguous := c ++ ".kept == " ++ c ++ ".read || " ++ c ++ ".read == " ++ c ++ ".storage.len"
+    return guarded contiguous (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len -= " ++
+      c ++ ".read - " ++ c ++ ".kept;")
   | .compactNext i dst =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
-    return guarded (c ++ ".read < " ++ c ++ ".storage.len") (r dst ++ " = " ++ cell ++ ";")
+    let transfer := r dst ++ " = " ++ cell ++ ";"
+    if e.cursors.admits pc i then return success transfer
+    return guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
   | .compactKeep i src =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
-    return guarded (c ++ ".kept < " ++ c ++ ".read") (cell ++ " = " ++ r src ++ ";")
+    let transfer := cell ++ " = " ++ r src ++ ";"
+    if e.vacancies.admits pc i then return success transfer
+    return guarded (c ++ ".kept < " ++ c ++ ".read") transfer
   | .compactLast dst i =>
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
@@ -235,22 +254,19 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
     return guarded (a idx ++ " < " ++ r i ++ ".len")
-      ("{ " ++ e.layout.ctype t ++ " old = " ++ cell ++ "; " ++ cell ++ " = " ++ r elem ++ "; " ++ r elem ++ " = old; }")
+      (← e.layout.exchange p t cell (r elem))
   | .swap i left right =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
     let x := cell (a left); let y := cell (a right)
     return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
-      ("{ " ++ e.layout.ctype t ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }")
+      (← e.layout.exchange p t x y)
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf _ => pure "vv_buffer_free"
       | .slots _ => pure "vv_slots_free"
       | _ => throw "expected native element storage"
     return guarded (r i ++ ".len == 0") (free ++ "(&" ++ r i ++ ");")
-  | .reserveGap i n cut =>
-    let stride := "sizeof(" ++ e.layout.ctype (← elemType e i) ++ ")"
-    return cond ("vv_slots_reserve_gap(&" ++ r i ++ ", " ++ a n ++ ", " ++ a cut ++ ", " ++ stride ++ ")") yes no
   | .sinit i n =>
     return cond ("vv_slots_init(&" ++ r i ++ ", " ++ a n ++ ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .shas i idx =>
@@ -391,6 +407,13 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
     (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) (entry : List String := []) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
+  let entry := match BytePrefix.entry? e.proc with
+    | none => entry
+    | some fields =>
+      let test := match byteExtent? fields.fields.need with
+        | some extent => "if (" ++ e.place fields.source ++ ".len < UINT64_C(" ++ toString extent ++ ")) "
+        | none => ""
+      entry ++ ["  " ++ test ++ go fields.failure]
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -399,32 +422,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
-    let stmt ← match ElementLoop.select e.proc i with
-      | none => pure stmt
-      | some loop => do
-        let t ← elemType e loop.storage
-        let cell := e.layout.typedCell t (e.place loop.storage)
-        let cursor := e.place loop.cursor
-        let limit := e.place loop.limit
-        let len := e.place loop.storage ++ ".len"
-        let ctype := e.layout.ctype t
-        let (bound, statements) := match loop.kind with
-          | .exchange item =>
-            (limit ++ " <= " ++ len, [
-              ctype ++ " saved = " ++ cell (limit ++ " - 1") ++ ";",
-              "memmove(&" ++ cell (cursor ++ " + 1") ++ ", &" ++ cell cursor ++
-                ", (" ++ limit ++ " - " ++ cursor ++ " - 1) * sizeof(" ++ ctype ++ "));",
-              cell cursor ++ " = " ++ e.place item ++ ";",
-              e.place item ++ " = saved;", cursor ++ " = " ++ limit ++ ";"])
-          | .swap next =>
-            (limit ++ " < " ++ len, [
-              ctype ++ " saved = " ++ cell cursor ++ ";",
-              "memmove(&" ++ cell cursor ++ ", &" ++ cell (cursor ++ " + 1") ++
-                ", (" ++ limit ++ " - " ++ cursor ++ ") * sizeof(" ++ ctype ++ "));",
-              cell limit ++ " = saved;", cursor ++ " = " ++ limit ++ ";",
-              e.place next ++ " = " ++ limit ++ ";"])
-        pure ("if (" ++ cursor ++ " < " ++ limit ++ " && " ++ bound ++ ") { " ++
-          String.intercalate " " (statements ++ [go loop.finish]) ++ " } " ++ stmt)
     let (text, after) ← match ins with
       | .step (.load _ source (.lit _)) _ failure =>
         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
@@ -441,9 +438,6 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
 
 private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
   if let some symbol := e.proc.decl.foreignSymbol then return e.foreignBody symbol
-  if let some spec := e.proc.decl.byteMap then
-    let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
-    return e.prototype ++ " {\n" ++ body ++ "\n}"
   let code ← e.proc.reachable
   let plans ← e.cleanups code
   let window := Window.select e.proc
@@ -568,7 +562,9 @@ def emitExport (p : Checked) (proc symbol : String) (trustedModules : List Strin
   let direct := CallBounds.directCalls workers
   let emitters := workers.map fun w =>
     ({ layout, names, faulty, proc := w.proc, ranges := w.ranges, stores := w.stores,
-       direct := direct.getD w.proc.decl.name [] } : Native.Emitter)
+       direct := direct.getD w.proc.decl.name [],
+       cursors := if Reference.incomingArity p w.proc then CursorBounds.select w.proc else [],
+       vacancies := CursorVacancy.select w.proc } : Native.Emitter)
   let types ← layout.emit p
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])

@@ -1,0 +1,30 @@
+import workload.vive
+
+proc rotate_words_run in n:word mode:word result?:word ok = result err =
+  locals q:Deque<word> i:word item:word h:word
+  call rotate_init<word> q n mode else refused
+  set i 0
+fill:
+  lt i n else rotate
+  set item i
+  call rotate_push<word> q item i n else bad
+  add i i 1
+  jump fill
+rotate:
+  call rotate_run<word> q n mode else bad
+  set h 0
+drain:
+  call deque_pop_front<word> q item else done
+  mul h h 33
+  add h h item
+  drop item
+  jump drain
+done:
+  set result h
+  drop q
+  return ok
+bad:
+  drop q
+refused:
+  return err
+end

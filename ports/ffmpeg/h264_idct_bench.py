@@ -85,7 +85,9 @@ def qualify(args):
     chosen = {m: selected(work / ("bench-" + m)) for m in targets}
     assert chosen["stock"]["8"] == ["ff_h264_idct_add_neon", "ff_h264_idct_dc_add_neon"], chosen
     assert chosen["vive"]["8"] == ["vive_idct_add8", "vive_idct_dc_add8"], chosen
-    assert chosen["stock"]["10"] == chosen["vive"]["10"]
+    # Historical timing builds leave High 10 on stock; the expanded build
+    # installs two checked High 10 leaves. Always report the actual dispatch.
+    assert chosen["vive"]["10"] in (chosen["stock"]["10"], ["vive_full4_10", "vive_dc4_10"])
     references = {m: dispatch_symbols(path) for m, path in targets.items()}
     raw = source_pixels() if args.encoder else None
     corpus = work / "residuals.bin"

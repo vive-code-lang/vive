@@ -1,0 +1,304 @@
+{
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "baseline_parser_revision": "e2cd3813f97395ef03b800a76a1eb06dbf9f21a8",
+  "platform": "macOS 26.7.1 arm64",
+  "compiler": "Apple clang 21.0.0",
+  "builds": [
+    "ordinary",
+    "ASan and UBSan, abort on violation"
+  ],
+  "scope": "Checked packet-span outputs from the same retained/generated files; file/stdin. Physical flags and durations from ffprobe +noparse+nofillin.",
+  "totals": {
+    "files": 15,
+    "selected_packets": 377,
+    "selected_payload_bytes": 265980,
+    "malformed_or_unsupported": 35,
+    "additional_short_table_refusals": 1
+  },
+  "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "cases": {
+    "audio_first_eof": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 31,
+      "payload_bytes": 14278,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1209.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 267264,
+      "pcm_bytes": 10978
+    },
+    "video_first_eof": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 419.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "offset_audio": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        2,
+        1
+      ],
+      "packets": 16,
+      "payload_bytes": 26353,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 500.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 110592,
+      "pcm_bytes": 25094
+    },
+    "global-input": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 418.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unknown-input": {
+      "tracks": [
+        1,
+        2
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unselected-input": {
+      "tracks": [
+        1,
+        2,
+        3
+      ],
+      "selected": [
+        1,
+        2
+      ],
+      "packets": 9,
+      "payload_bytes": 40723,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": 1254.0,
+      "stock_parser_key_flag_changes": 0,
+      "display_yuv_bytes": 36864,
+      "pcm_bytes": 40226
+    },
+    "unknown_cluster_blockgroup": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 2,
+      "payload_bytes": 8398,
+      "scale_ns": 2000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "negative_absolute_referenced": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 2,
+      "payload_bytes": 8398,
+      "scale_ns": 2000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 1
+    },
+    "xiph_255_continuations": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 6,
+      "payload_bytes": 1418,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "fixed_256_frames": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 257,
+      "payload_bytes": 718,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "ebml_signed_wide": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 7,
+      "payload_bytes": 41474,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "ebml_no_packet_clock": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 5,
+      "payload_bytes": 330,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "fixed_fractional_default": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 5,
+      "payload_bytes": 974,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "xiph_short_duration": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 5,
+      "payload_bytes": 234,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 0
+    },
+    "laced_mpeg4": {
+      "tracks": [
+        129,
+        257
+      ],
+      "selected": [
+        129,
+        257
+      ],
+      "packets": 5,
+      "payload_bytes": 513,
+      "scale_ns": 1000000,
+      "physical_duration_ticks": null,
+      "stock_parser_key_flag_changes": 3
+    }
+  },
+  "refusals": {
+    "zero_vint": "header",
+    "short_id": "header",
+    "wrong_document_type": "header",
+    "unsupported_read_version": "header",
+    "noncanonical_id": "header",
+    "length_escapes_segment": "header",
+    "zero_timescale": "header",
+    "nan_duration": "header",
+    "negative_duration": "header",
+    "missing_tracks": "header",
+    "duplicate_track_number": "selection",
+    "wrong_video_codec": "selection",
+    "fractional_sample_rate": "selection",
+    "content_encoding": "selection",
+    "undeclared_track": "packet",
+    "missing_timestamp": "packet",
+    "empty_cluster_without_timestamp": "packet",
+    "second_track_table_after_cluster": "packet",
+    "duplicate_timestamp": "packet",
+    "odd_pcm_payload": "lace",
+    "double_block": "packet",
+    "missing_block": "packet",
+    "unknown_block_extent": "packet",
+    "overrun_cluster": "packet",
+    "late_bad_cluster": "packet",
+    "lace_single": "lace",
+    "xiph_unterminated": "lace",
+    "xiph_explicit_exceeds_data": "lace",
+    "xiph_odd_pcm_lace": "lace",
+    "fixed_remainder": "lace",
+    "ebml_first_zero_marker": "lace",
+    "ebml_negative_size": "lace",
+    "ebml_large_size": "lace",
+    "ebml_truncated_delta": "lace",
+    "track_forbids_lacing": "lace"
+  },
+  "refusal_stages": {
+    "header": 10,
+    "selection": 4,
+    "packet": 10,
+    "lace": 11,
+    "short_output_table": 1
+  }
+}

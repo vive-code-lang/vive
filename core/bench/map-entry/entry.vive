@@ -1,0 +1,127 @@
+import cached.vive
+import ../ordered/order.vive
+
+private proc pair in rank:word data?:owner ok rank data err rank
+  locals check:word
+  xor check rank 90
+  owner.from data rank check else refused
+  return ok
+refused:
+  return err
+end
+
+private proc fold_owner in data:ref<owner> h:word ok = err =
+  locals a:word b:word
+  ref.load a data 0 else invalid
+  ref.load b data 1 else invalid
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  return ok
+invalid:
+  return err
+end
+
+proc entry_work in n:word mode:word hits:word h?:word ok n mode hits h err n mode hits
+  locals map:HashMap<owner,owner> occupied:MapEntry<owner,owner> vacant:Vacant key:owner value:owner old:owner query:owner ticket:ref<MapEntry<owner,owner>> data:ref<owner> cap:word order:word i:word rank:word id:word lane:word
+  and order mode 1
+  and cap mode 2
+  select.eq cap cap 0 0 n
+  call map_init<owner,owner> map cap else refused
+  set i 0
+  set h 0
+fill:
+  lt i n else edits
+  set rank 0
+  call ordered_index n order i rank else bad_map
+  call pair rank key else bad_map
+  call open_entry map key occupied old vacant -> bad_occupied first
+first:
+  call pair i value else bad_vacant
+  call insert_entry vacant value map else bad_insert
+  add i i 1
+  jump fill
+edits:
+  set i 0
+probe:
+  lt i n else drain
+  set rank 0
+  call ordered_index n order i rank else bad_map
+  and lane i 3
+  lt lane hits -> open miss
+miss:
+  add rank rank n
+open:
+  call pair rank key else bad_map
+  call open_entry map key occupied old vacant -> hit vacant_key
+hit:
+  ref.local ticket occupied
+  call map_occupied_key<owner,owner> ticket data else bad_ticket
+  call fold_owner data h else bad_ticket_key
+  drop data
+  drop ticket
+  ref.local data old
+  call fold_owner data h else bad_old
+  drop data
+  add id n i
+  call pair id value else bad_occupied
+  call map_close<owner,owner> occupied value map else bad_replace
+  drop old
+  jump advance
+vacant_key:
+  call cancel_entry vacant map key else bad_vacant
+  ref.local data key
+  call fold_owner data h else bad_query
+  drop data
+  drop key
+advance:
+  add i i 1
+  jump probe
+drain:
+  set i 0
+remove:
+  lt i n else empty
+  call pair i query else bad_map
+  call map_take_entry<owner,owner> map query key value else bad_remove
+  drop query
+  ref.local data key
+  call fold_owner data h else bad_key
+  drop data
+  ref.local data value
+  call fold_owner data h else bad_value
+  drop data
+  drop value
+  drop key
+  add i i 1
+  jump remove
+empty:
+  drop map
+  return ok
+bad_map:
+  fault
+bad_occupied:
+  fault
+bad_vacant:
+  fault
+bad_insert:
+  fault
+bad_replace:
+  fault
+bad_remove:
+  fault
+bad_ticket:
+  fault
+bad_ticket_key:
+  fault
+bad_old:
+  fault
+bad_query:
+  fault
+bad_key:
+  fault
+bad_value:
+  fault
+refused:
+  return err
+end

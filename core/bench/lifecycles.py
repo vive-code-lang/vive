@@ -14,7 +14,7 @@ from bench.algorithms.measure import SIZES, build, invoke, measure, run
 def verify(out, bins, here, cases, oracle, payload_count, apps=('vive','rust','cpp')):
     with (out/'allocations.tsv').open('w') as f:
         w = csv.writer(f, delimiter='\t', lineterminator='\n')
-        w.writerow(('case','n','mode','app','allocations','frees','resizes','size16','digest'))
+        w.writerow(('case','n','mode','app','allocations','frees','resizes','size16','digest','malloc','calloc','initial_realloc'))
         for kind, mode in cases:
             for n in (0,1,2,4,16,32,*SIZES):
                 if n <= 32:
@@ -31,7 +31,8 @@ def verify(out, bins, here, cases, oracle, payload_count, apps=('vive','rust','c
                     expected = payload_count(kind,n)
                     if expected is not None:
                         assert size16 == expected, (kind,n,mode,app,counts)
-                    w.writerow((kind,n,mode,app,frees,frees,resizes,size16,oracle(kind,n,mode)))
+                    w.writerow((kind,n,mode,app,malloc+calloc+initial,frees,resizes,size16,
+                                oracle(kind,n,mode),malloc,calloc,initial))
 
 
 def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):
@@ -66,30 +67,30 @@ def run_lifecycles(doc, here, kinds, oracle, payload_count, modes=(0,1)):
     (out/'environment.json').write_text(json.dumps(env,indent=2)+'\n')
 
 
-def build_previous(out, previous_core, source, kind, flags):
+def build_previous(out, previous_core, source, kind, flags, arm="previous"):
     symbol = f"vive_{kind}"
-    unit = out / "previous.c"
+    unit = out / f"{arm}.c"
     unit.write_text(run(previous_core / ".lake/build/bin/nativeC", "export", source, f"{kind}_run", symbol).stdout)
     cc = os.environ.get("CC", "clang")
-    obj = out / "previous.o"
+    obj = out / f"{arm}.o"
     run(cc, *flags, "-std=c11", "-DVIVE_OBSERVE=0", "-I", previous_core / "runtime", "-c", unit, "-o", obj)
     for suffix in ("", "-audit"):
         audit = [out / "audit.o"] if suffix else []
         run(cc, out / f"{kind}-vive{suffix}-clock.o", *audit, obj, "-pthread", "-lm", "-ldl",
-            "-o", out / f"{kind}-previous{suffix}")
+            "-o", out / f"{kind}-{arm}{suffix}")
 
 
-def compare_lifecycles(args, core, workloads, digest, payload_count):
+def compare_lifecycles(args, core, workloads, digest, payload_count, comparison="previous"):
     out = args.out.resolve()
     bins = core / ".lake/build/bin"
     started = datetime.now(timezone.utc).isoformat()
     cases, rows = [], []
-    arms = ("vive", "rust", "cpp", "previous")
+    arms = ("vive", "rust", "cpp", comparison)
     for kind, source, controls, modes, previous_source in workloads:
         sub = out / kind
         sub.mkdir(parents=True, exist_ok=True)
         env = build(sub, bins, source, (kind,), controls=controls)
-        build_previous(sub, args.previous_core.resolve(), previous_source, kind, env["c_flags"])
+        build_previous(sub, args.previous_core.resolve(), previous_source, kind, env["c_flags"], comparison)
         cohort = [(kind, mode) for mode in modes]
         verify(sub, bins, source, cohort, digest, payload_count, apps=arms)
         with (sub / "allocations.tsv").open() as f:
@@ -106,9 +107,14 @@ def compare_lifecycles(args, core, workloads, digest, payload_count):
     if args.cpu is not None:
         model = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
                      if line.startswith("model name"))
-        env.update(cpu=args.cpu, cpu_model=model, blocks=24, repeats=4)
-        measure(out, args.cpu, cases, digest, repeats=4, apps=arms)
-    env.update(source_revision=args.source_revision, previous_revision=args.previous_revision,
+        env.update(cpu=args.cpu, cpu_model=model, blocks=24)
+        if args.target_ms is None:
+            env["repeats"] = 4
+        else:
+            env["target_ms"] = args.target_ms
+        measure(out, args.cpu, cases, digest, repeats=4, apps=arms, target_ms=args.target_ms)
+    env[f"{comparison}_revision"] = args.previous_revision
+    env.update(source_revision=args.source_revision,
                run_start_utc=started, run_end_utc=datetime.now(timezone.utc).isoformat())
     (out / "environment.json").write_text(json.dumps(env, indent=2) + "\n")
 
@@ -120,4 +126,5 @@ def comparison_args(description):
     parser.add_argument("--previous-revision", required=True)
     parser.add_argument("--source-revision", required=True)
     parser.add_argument("--cpu", type=int)
+    parser.add_argument("--target-ms", type=int, help="calibrate a common count for each case and retain all timings")
     return parser.parse_args()

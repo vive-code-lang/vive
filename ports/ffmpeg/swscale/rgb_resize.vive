@@ -1,0 +1,476 @@
+import storage
+import weights.vive
+
+# Normalize one packed pixel to four unsigned 16-bit lanes in a word.
+private proc rgb_source in src:bytes fmt:word pos:word pixel?:word ok = pixel err =
+  locals r:word g:word b:word a:word v:word w:word i:word
+  eq fmt 5 -> wide small
+wide:
+  bytes.read v src pos u32be ?
+  add i pos 4
+  bytes.read b src i u16be ?
+  shl pixel v 32
+  shl b b 16
+  add pixel pixel b
+  return ok
+small:
+  eq fmt 6 -> rgba rgb
+rgba:
+  bytes.read v src pos u32be ?
+  and a v 255
+  shr v v 8
+  jump split
+rgb:
+  bytes.read v src pos u24be ?
+  set a 255
+split:
+  shr r v 16
+  shr g v 8
+  and g g 255
+  and b v 255
+  shl r r 48
+  shl g g 32
+  shl b b 16
+  add w r g
+  add w w b
+  add pixel w a
+  return ok
+end
+
+private proc rgb_chroma in r:word g:word b:word bias:word shift:word u?:word v?:word ok = u v err =
+  locals tmp:word
+  mul u b 14392
+  mul tmp r 4865
+  sub u u tmp
+  mul tmp g 9528
+  sub u u tmp
+  add u u bias
+  sar u u shift 64
+  mul v r 14392
+  mul tmp g 12061
+  sub v v tmp
+  mul tmp b 2332
+  sub v v tmp
+  add v v bias
+  sar v v shift 64
+  return ok
+end
+
+private proc rgb_luma in p:word fmt:word yy?:word a?:word ok = yy a err =
+  locals r:word g:word b:word tmp:word bias:word shift:word
+  shr r p 48
+  shr g p 32
+  and g g 65535
+  shr b p 16
+  and b b 65535
+  and a p 65535
+  shr tmp a 2
+  shl a a 6
+  add a a tmp
+  mul yy r 8414
+  mul tmp g 16519
+  add yy yy tmp
+  mul tmp b 3208
+  add yy yy tmp
+  select.eq bias fmt 5 134234112 524544
+  select.eq shift fmt 5 15 9
+  add yy yy bias
+  shr yy yy shift
+  return ok
+end
+
+# Chroma uses adjacent source pixels when the input grid is subsampled.
+private proc rgb_uv in p:word next:word fmt:word half:word u?:word v?:word ok = u v err =
+  locals r:word g:word b:word tmp:word bias:word shift:word
+  shr r p 48
+  shr g p 32
+  and g g 65535
+  shr b p 16
+  and b b 65535
+  eq half 0 -> full pair
+pair:
+  shr tmp next 48
+  add r r tmp
+  shr tmp next 32
+  and tmp tmp 65535
+  add g g tmp
+  shr tmp next 16
+  and tmp tmp 65535
+  add b b tmp
+  eq fmt 5 -> average pair8
+average:
+  add r r 1
+  add g g 1
+  add b b 1
+  shr r r 1
+  shr g g 1
+  shr b b 1
+  jump full
+pair8:
+  set bias 8389120
+  set shift 10
+  jump uv
+full:
+  select.eq bias fmt 5 1073758208 4194560
+  select.eq shift fmt 5 15 9
+uv: call rgb_chroma r g b bias shift u v ?
+  return ok
+end
+
+private proc rgb_input in src:bytes image:owner fmt:word sw:word sh:word stride:word half:word bpp:word ok = err =
+  locals x:word y:word pos:word p:word next:word a:word yy:word u:word v:word tmp:word index:word
+  set y 0
+row: lt y sh else done
+  set x 0
+pixel: lt x sw else next_row
+  mul pos y stride
+  mul tmp x bpp
+  add pos pos tmp
+  call rgb_source src fmt pos p ?
+  call rgb_luma p fmt yy a ?
+  eq half 0 -> full pair
+pair:
+  and tmp x 1
+  eq tmp 0 else luma
+  add pos pos bpp
+  call rgb_source src fmt pos next ?
+  jump uv
+full: set next 0
+uv: call rgb_uv p next fmt half u v ?
+  drop next
+  jump save
+luma:
+  set u 0
+  set v 0
+save:
+  shl p yy 48
+  shl u u 32
+  shl v v 16
+  add p p u
+  add p p v
+  add p p a
+  mul index y sw
+  add index index x
+  owner.store image index p ?
+  drop yy
+  drop a
+  drop u
+  drop v
+  drop p
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+private proc rgb_horizontal in image:owner mid:owner plan:owner dw:word sw:word sh:word pitch:word taps:word step:word lane:word fmt:word ok = err =
+  locals y:word x:word j:word pos:word cell:word base:word first:word weight:word value:word sum:word shift:word bit:word limit:word
+  select.eq shift fmt 5 11 13
+  select.eq limit fmt 5 524287 32767
+  sub bit 3 lane
+  shl bit bit 4
+  set y 0
+row: lt y sh else done
+  set x 0
+pixel: lt x dw else next_row
+  mul base x pitch
+  owner.load first plan base ?
+  set j 0
+  set sum 0
+tap: lt j taps else save
+  add cell base j
+  add cell cell 1
+  owner.load weight plan cell ?
+  eq weight 0 -> advance fetch
+fetch:
+  add pos first j
+  mul pos pos step
+  mul cell y sw
+  add pos cell pos
+  owner.load value image pos ?
+  shr value value bit
+  and value value 65535
+  mul value value weight
+  add sum sum value
+advance:
+  add j j 1
+  jump tap
+save:
+  sar value sum shift 64
+  lt value 0x8000000000000000 else store
+  select.le value value limit value limit
+store:
+  mul pos y dw
+  add pos pos x
+  shl pos pos 2
+  add pos pos lane
+  owner.store mid pos value ?
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+private proc rgb_clip in v:word shift:word limit:word ok = err =
+  sar v v shift 64
+  select.lt v v 0x8000000000000000 v 0
+  select.le v v limit v limit
+  return ok
+end
+
+private proc rgb_store in dst:mutbytes fmt:word pos:word yy:word u:word v:word a:word bias:word ok = err =
+  locals r:word g:word b:word tmp:word shift:word limit:word
+  eq fmt 5 -> wide small
+wide:
+  sar yy yy 14 64
+  sub u u 1073741824
+  sub v v 1073741824
+  sar u u 14 64
+  sar v v 14 64
+  sub yy yy 8192
+  mul yy yy 9539
+  add yy yy 8192
+  set shift 14
+  set limit 65535
+  jump inverse
+small:
+  add yy yy bias
+  sar yy yy 10 64
+  sub yy yy 8192
+  mul yy yy 9539
+  add yy yy 2097152
+  add u u bias
+  add v v bias
+  sub u u 67108864
+  sub v v 67108864
+  sar u u 10 64
+  sar v v 10 64
+  set shift 22
+  set limit 255
+inverse:
+  mul r v 13075
+  add r r yy
+  mul g u 3209
+  sub g yy g
+  mul tmp v 6660
+  sub g g tmp
+  mul b u 16525
+  add b b yy
+  call rgb_clip r shift limit ?
+  call rgb_clip g shift limit ?
+  call rgb_clip b shift limit ?
+  eq fmt 5 -> write16 write8
+write16:
+  shl r r 16
+  add r r g
+  bytes.write dst pos u32be r ?
+  add pos pos 4
+  bytes.write dst pos u16be b ?
+  return ok
+write8:
+  shl r r 8
+  add r r g
+  shl r r 8
+  add r r b
+  eq fmt 4 -> rgb rgba
+rgb: bytes.write dst pos u24be r ?
+  return ok
+rgba:
+  add a a 262144
+  set shift 19
+  call rgb_clip a shift limit ?
+  shl r r 8
+  add r r a
+  bytes.write dst pos u32be r ?
+  return ok
+end
+
+# Nearest selects luma and chroma on independent 16.16 grids. Convert only
+# the output's selected pixels. A half-width chroma cell reads its two neighbors.
+private proc rgb_point in src:bytes dst:mutbytes fmt:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word cw:word cx:word half:word bpp:word ok = err =
+  locals x:word y:word xpos:word ypos:word cpos:word row:word index:word pos:word tmp:word lastx:word lastc:word lasty:word shift:word zero:word p:word c:word d:word yy:word u:word v:word a:word
+  sub lastx sw 1
+  sub lastc cw 1
+  sub lasty sh 1
+  select.eq shift fmt 5 15 13
+  set zero 0
+  set y 0
+  shr ypos ys 1
+row: lt y dh else done
+  shr row ypos 16
+  select.le row row lasty row lasty
+  mul row row ss
+  shr xpos xs 1
+  shr cpos cx 1
+  set x 0
+pixel: lt x dw else next_row
+  shr index xpos 16
+  select.le index index lastx index lastx
+  mul pos index bpp
+  add pos pos row
+  call rgb_source src fmt pos p ?
+  call rgb_luma p fmt yy a ?
+  eq half 0 -> full pair
+full:
+  set c p
+  set d 0
+  jump chroma
+pair:
+  shr index cpos 16
+  select.le index index lastc index lastc
+  shl index index 1
+  mul pos index bpp
+  add pos pos row
+  call rgb_source src fmt pos c ?
+  add pos pos bpp
+  call rgb_source src fmt pos d ?
+chroma:
+  call rgb_uv c d fmt half u v ?
+  shl yy yy shift
+  shl u u shift
+  shl v v shift
+  shl a a shift
+  mul pos y ds
+  mul tmp x bpp
+  add pos pos tmp
+  call rgb_store dst fmt pos yy u v a zero ?
+  drop p
+  drop c
+  drop d
+  drop yy
+  drop u
+  drop v
+  drop a
+  add xpos xpos xs
+  add cpos cpos cx
+  add x x 1
+  jump pixel
+next_row:
+  add ypos ypos ys
+  add y y 1
+  jump row
+done: return ok
+end
+
+private proc rgb_vertical in dst:mutbytes mid:owner plan:owner fmt:word dw:word dh:word stride:word pitch:word taps:word bpp:word ok = err =
+  locals y:word x:word j:word base:word first:word yy:word u:word v:word a:word val:word w:word pos:word cell:word bias:word tmp:word
+  set y 0
+row: lt y dh else done
+  mul base y pitch
+  owner.load first plan base ?
+  set bias 512
+  eq taps 1 -> trunc pair
+pair:
+  eq taps 2 else start
+  add cell base 2
+  owner.load w plan cell ?
+  le w 4096 else start
+  add cell base 1
+  owner.load val plan cell ?
+  add val val w
+  eq val 4096 else start
+trunc: set bias 0
+start: set x 0
+pixel: lt x dw else next_row
+  set yy 0
+  set u 0
+  set v 0
+  set a 0
+  set j 0
+tap: lt j taps else write
+  add cell base j
+  add cell cell 1
+  owner.load w plan cell ?
+  eq w 0 -> advance fetch
+fetch:
+  add pos first j
+  mul pos pos dw
+  add pos pos x
+  shl pos pos 2
+  owner.load val mid pos ?
+  mul val val w
+  add yy yy val
+  add pos pos 1
+  owner.load val mid pos ?
+  mul val val w
+  add u u val
+  add pos pos 1
+  owner.load val mid pos ?
+  mul val val w
+  add v v val
+  eq fmt 6 else advance
+  add pos pos 1
+  owner.load val mid pos ?
+  mul val val w
+  add a a val
+advance: add j j 1
+  jump tap
+write: mul pos y stride
+  mul tmp x bpp
+  add pos pos tmp
+  call rgb_store dst fmt pos yy u v a bias ?
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+proc sws_rgb_resize in src:bytes dst:mutbytes fmt:word mode:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word ok = err =
+  locals xplan:owner chroma:owner yplan:owner image:owner mid:owner px:word nx:word pc:word nc:word py:word ny:word cw:word cx:word half:word step:word unit:word n:word lane:word bpp:word
+  set half 0
+  set step 1
+  set cw sw
+  and n sw 1
+  eq n 0 else plan
+  shr n sw 1
+  le dw n else plan
+  set half 1
+  set step 2
+  set cw n
+plan:
+  call sws_resize_step cw dw cx ?
+  select.eq bpp fmt 4 3 4
+  select.eq bpp fmt 5 6 bpp
+  eq mode 0 else filters
+  call rgb_point src dst fmt sw sh dw dh ss ds xs ys cw cx half bpp ?
+  return ok
+filters:
+  set unit 16384
+  call sws_axis sw dw xs mode unit xplan px nx ?
+  call sws_axis cw dw cx mode unit chroma pc nc else drop_x
+  set unit 4096
+  call sws_axis sh dh ys mode unit yplan py ny else drop_c
+  mul n sw sh
+  owner.new image n else drop_y
+  call rgb_input src image fmt sw sh ss half bpp else drop_image
+  mul n dw sh
+  shl n n 2
+  owner.new mid n else drop_image
+  set lane 0
+  set unit 1
+  call rgb_horizontal image mid xplan dw sw sh px nx unit lane fmt else drop_mid
+  set lane 1
+  call rgb_horizontal image mid chroma dw sw sh pc nc step lane fmt else drop_mid
+  set lane 2
+  call rgb_horizontal image mid chroma dw sw sh pc nc step lane fmt else drop_mid
+  eq fmt 6 else output
+  set lane 3
+  call rgb_horizontal image mid xplan dw sw sh px nx unit lane fmt else drop_mid
+output:
+  call rgb_vertical dst mid yplan fmt dw dh ds py ny bpp else drop_mid
+  drop mid
+  drop image
+  drop yplan
+  drop chroma
+  drop xplan
+  return ok
+drop_mid: drop mid
+drop_image: drop image
+drop_y: drop yplan
+drop_c: drop chroma
+drop_x: drop xplan
+  return err
+end

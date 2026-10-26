@@ -51,6 +51,13 @@ The Core conformance run also exercises ordinary refusal propagation, owner tran
 
 Resident-key checks exercise named private-field read grants, nested loan lifetimes and rejected visibility/mutation cases. The call-bounds weave compares selected and fallback calls against an independent model, including clamping bypasses, shortened storage, owner replacement and partial writes. These are selected functional checks, not timing measurements or general native-refinement proofs.
 
+Cursor-vacancy holdouts compare forty actual histories with an independent owner
+model and the Reference interpreter. Native and sanitizer runs additionally check
+exact allocation tokens and drop order when holes are spent, branches join,
+another cursor changes, or a call fills the last hole. They retain refusal and
+custody checks independently of optimizer decisions; allocation denial has its
+separate storage-growth fixture.
+
 The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
 
 ## A change to either language

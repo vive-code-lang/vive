@@ -1,0 +1,155 @@
+import storage
+
+# RIFF chunk data excludes its optional zero pad. Bound every size against the
+# remaining original bytes before computing the following chunk's position.
+proc webp_chunk in src:bytes pos:word kind?:word size?:word data?:word next?:word ok = kind size data next err =
+  locals len:word left:word type:word n:word at:word stop:word odd:word pad:word
+  bytes.len len src
+  le pos len ?
+  sub left len pos
+  le 8 left ?
+  sub left left 8
+  bytes.read type src pos u32be ?
+  add at pos 4
+  bytes.read n src at u32le ?
+  and odd n 1
+  add stop n odd
+  le stop left ?
+  add at at 4
+  add stop at n
+  eq odd 0 -> done padding
+padding:
+  bytes.load pad src stop ?
+  eq pad 0 ?
+  add stop stop 1
+done:
+  set kind type
+  set size n
+  set data at
+  set next stop
+  return ok
+end
+
+# Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
+# treat unknown chunk data as opaque. Animation and lossy image chunks have
+# their own layouts and are outside this static lossless profile.
+proc webp_info in src:bytes width?:word height?:word alpha?:word payload?:word count?:word ok = width height alpha payload count err =
+  locals len:word n:word form:word pos:word kind:word size:word data:word next:word at:word extended:word flags:word seen:word canvas_w:word canvas_h:word image:word image_n:word w:word h:word a:word v:word wanted:word
+  bytes.len len src
+  le 12 len ?
+  bytes.read form src 0 u32be ?
+  eq form 0x52494646 ?
+  bytes.read n src 4 u32le ?
+  add n n 8
+  eq n len ?
+  bytes.read form src 8 u32be ?
+  eq form 0x57454250 ?
+  set pos 12
+  set extended 0
+  set flags 0
+  set seen 0
+  set image 0
+  set image_n 0
+  set w 0
+  set h 0
+  set a 0
+  set canvas_w 0
+  set canvas_h 0
+chunk:
+  lt pos len -> read finish
+read:
+  call webp_chunk src pos kind size data next ?
+  eq kind 0x56503858 -> extension lossless
+extension:
+  eq pos 12 ?
+  eq size 10 ?
+  bytes.load flags src data ?
+  and v flags 0xc3
+  eq v 0 ?
+  add at data 1
+  bytes.read v src at u24le ?
+  eq v 0 ?
+  add at at 3
+  bytes.read canvas_w src at u24le ?
+  add canvas_w canvas_w 1
+  add at at 3
+  bytes.read canvas_h src at u24le ?
+  add canvas_h canvas_h 1
+  set extended 1
+  jump advance
+lossless:
+  eq kind 0x5650384c -> vp8l other
+vp8l:
+  eq image 0 ?
+  lt 5 size ?
+  bytes.load v src data ?
+  eq v 0x2f ?
+  add at data 1
+  bytes.read v src at u32le ?
+  shr n v 29
+  eq n 0 ?
+  and w v 0x3fff
+  add w w 1
+  shr h v 14
+  and h h 0x3fff
+  add h h 1
+  shr a v 28
+  and a a 1
+  set image data
+  set image_n size
+  eq extended 0 -> advance canvas
+canvas:
+  eq w canvas_w ?
+  eq h canvas_h ?
+  jump advance
+other:
+  eq kind 0x49434350 -> profile metadata
+profile:
+  eq extended 1 ?
+  eq image 0 ?
+  set wanted 32
+  jump flag
+metadata:
+  eq kind 0x45584946 -> exif xmp
+exif:
+  set wanted 8
+  jump flag
+xmp:
+  eq kind 0x584d5020 -> xml unsupported
+xml:
+  set wanted 4
+flag:
+  and v flags wanted
+  eq v wanted ?
+  and v seen wanted
+  eq v 0 ?
+  add seen seen wanted
+  jump advance
+unsupported:
+  eq kind 0x56503820 -> invalid alpha_chunk
+alpha_chunk:
+  eq kind 0x414c5048 -> invalid anim
+anim:
+  eq kind 0x414e494d -> invalid frame
+frame:
+  eq kind 0x414e4d46 -> invalid advance
+advance:
+  set pos next
+  drop kind
+  drop size
+  drop data
+  drop next
+  jump chunk
+finish:
+  lt 0 image ?
+  and wanted flags 44
+  eq wanted seen ?
+  set width w
+  set height h
+  set alpha a
+  set payload image
+  set count image_n
+  return ok
+invalid:
+  return err
+end

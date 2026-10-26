@@ -1,5 +1,42 @@
 # Specification changes
 
+## 0.1-draft.8 - contract revision 7
+
+Core libraries may declare finite byte-layout sets. A packed-byte map can bind one or two parameters, expand the selected tags in a procedure name and emit concrete checked maps. Existing individual maps keep their original behavior. The added source admission affects VC-001, VC-012, VC-014 and VC-016. The example imports the standard library’s 16-bit little/big-endian set and runs all four input/output combinations. Duplicate tags are rejected. Surface scalar-0 and its callable ABI remain compatible.
+
+## 0.1-draft.7 - contract revision 6
+
+Core removes the typed-storage instruction `compact.finish`. Import the [compaction library](../../core/std/compaction.vive) and use `call compact_finish<T> cur vec -> done failed` to finish any live cursor. Code that already knows its live regions are contiguous can use `compact.close vec cur -> done retry`. A refusal leaves the cursor live and the output vacant. The checked library moves unread owners into holes and preserves their order, the backing allocation and its capacity.
+
+This changes Core source admission under VC-003, VC-004, VC-007 and VC-016. The existing VC-005 loan rule applies to close. Surface scalar-0 emits none of these instructions. Its source, lowering and callable ABI retain their previous meaning. Broader Surface storage and resource connectors remain pending.
+
+Generic compaction analyses now justify selected read, keep and exhausted-close
+checks on actual Reference histories. Their closed control-flow tables include
+both outcomes and loop backedges; unknown writes and calls discard observations.
+The library separates its initial close from the exhausted close and continues
+to move one element at a time. The native emitter retains ordinary typed value
+assignments. Core syntax, refusal, fault, custody and ABI contracts are unchanged,
+including VC-003, VC-004, VC-007 and VC-016. Surface scalar-0 uses none of these
+operations and its lowering remains compatible. This is an internal optimization,
+with no new Surface capability, paired contract revision or performance claim.
+
+## 0.1-draft.6 - contract revision 5
+
+The allocator observation boundary now preserves the returned pointer's identity while retaining real allocation requests and refusals. This is an internal native change, with unchanged Core/Surface semantics and ABI. Focused optimized/LTO, sanitizer and real allocation-limit checks are separate from the retained full conformance run; no new vector speedup is claimed.
+
+The ordinary vector library now removes an element by taking the tail and carrying it backward through checked exchanges. Generic exchange/swap lowering transfers scalar record and descriptor fields individually, avoiding a large temporary aggregate. It preserves all original bounds guards and does not recognize or replace an algorithm. Wrapped deque growth moves the shorter ring segment into newly reserved slots using ordinary checked transfers; separate array-model lemmas establish the two resulting ring orders. The general fixed-byte-field optimization uses a proved refusal prefix while preserving original body checks and caller-visible effects. These internal changes preserve Core source meaning, ABI and Surface contracts; the paired edition and contract revision are unchanged. Native performance evidence remains separate from the model proofs.
+
+Correction: the earlier vector and sparse helper removals relocated algorithms
+into compiler-generated C. They did not meet the native-Vive implementation
+goal. Packed-byte maps also bypassed their checked bodies. All three now use
+ordinary instruction lowering. Historical source reviews and timings below
+retain their original scope and are not acceptance of the corrected compiler.
+This backend correction leaves the accepted syntax and Surface contract intact.
+
+Core removes the `slots.reserve_gap` opcode. Import `std/sparse_gap.vive` and replace `slots.reserve_gap cells count cut` with `call reserve_gap<T> cells count cut`. The ordinary checked procedure validates the cut, reserves before moving any resident, and moves the suffix in descending order. The source is now compiled by the ordinary instruction emitter. The earlier complete-procedure C replacement and dense-vector bulk replacement have been removed, as has the separate C packed-map emitter. Allocation, storage layout and the C compiler remain trusted native boundaries.
+
+The pair also corrects documentation of existing borrowed reference/slice results with `@parent`, immutable `ref.hash`/`ref.eq`, and the `PackedBytes` query procedures. These library results borrow their collection and cannot escape through the typed C export. Surface scalar syntax and lowering do not use the removed opcode and remain compatible; richer Surface storage and borrowed-result connectors remain pending. VC/SF/RP identifiers and the SSH example are unchanged. Historical conformance and timing records retain their original source revisions.
+
 ## 0.1-draft.5 - contract revision 4
 
 Core removes the `buffer.insert` and `buffer.remove` primitives and their C runtime helpers. Ordered insertion and removal now compose the ordinary checked transfers in `std/owned_vector.vive`. Import that module and replace `buffer.insert vec i item` with `call vector_insert_reserved<T> vec i item`, or use `vector_insert<T>` when growth is desired. Replace `buffer.remove vec i item` with `call vector_remove<T> vec i item`. Call actuals must be distinct slots; copy an index word when it also supplies the inserted value. The public vector procedures preserve order, resource custody and refusal behavior.
@@ -124,3 +161,19 @@ Interface review at `11856142f2e19ec2d7a5d629bc727082545fe40a` joins the accepte
 Interface review at `6ce35bb5c2fc510c49438710ac50897a11f8e7c4`: Reviewed 6ce35bb5 removal of buffer insert/remove primitives in favor of ordinary Vive vector procedures, exact adjacent-element loop recognition and guarded native bulk movement. Existing outcome, ownership, loan and host ABI obligations remain; Surface scalar syntax and lowering are unchanged. Full focused and paired conformance run recorded separately.
 
 Interface review at `3461392f658eb9c13a073c65d6c3a49db9bb3f07`: Reviewed the combined vector-library migration, retained slots.reserve_gap admission and resident-order semantics, and Surface private inference. The source merge preserves both histories; vector opcode removal advances the pair to draft.5 / contract 4. Focused and full conformance results are recorded separately.
+
+Interface review at `6b277ab05bb84193172d09226f59c34032da5198`: Reviewed shared `slots.len`, `slots.capacity` and `slots.has` admission and deque/list resident reads from `a46290d`, composed with the vector/reserve-gap changes. Observations retain the existing read-loan and mutation rules. Surface scalar syntax, lowering and the shared contracts are unchanged, so draft.5 / contract 4 is retained. The source record advances to the final merge; existing conformance and timing reports retain their original measured revisions.
+
+Interface review at `9cb3d395b4194e9e315d4c346cbbea9584df09b9`: Reviewed ordinary sparse-gap library and exact complete-procedure recognition after removal of its dedicated C runtime helper; generated bulk movement preserves the checked reserve/refusal and resident-custody behavior. Reviewed collection-rooted reference/slice result admission, immutable key reads and PackedBytes byte-query libraries with unchanged Surface scalar lowering. Native correspondence and performance evidence remain separately scoped.
+
+Interface review at `fc13a806f2e139e56b1dc24483f4a70fee47eedb`: Removed dense-vector and sparse-gap algorithm replacement and whole-map C emission; all now compile checked source bodies through ordinary lowering. Renamed primitive byte IO module, retained general analyses, and documented remaining native runtime algorithms explicitly. Historical C-substitution performance does not establish current performance; Surface scalar syntax and contracts are unchanged.
+
+Interface review at `fc5d5d5307b5efda65744ae73528238c06740a34`: Reviewed generic field-wise exchange lowering and ordinary vector/deque source, including complete descriptor custody and unchanged bounds guards; reviewed general BytePrefix refusal proofs. Core and Surface syntax, ABI and contract revision remain unchanged.
+
+Interface review at `fcd03b2592fad1efa7be52eaed414321a0296f8d`: Reviewed allocation-result input-only assembly against the prior boundary, preserving pointer identity and observable requests/refusals. Independent Clang/GCC O2/O3/LTO, sanitizer and real-libc memory-limit checks pass; Core/Surface semantics and ABI are unchanged. Prior full conformance remains attributed to its recorded source.
+
+Interface review at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`: Reviewed the typed-storage close and custodied failure edges introduced in 5b452f9, the ordinary library and sequence proof updated in ee5b2b1, and the multi-export driver introduced in d802ce3. Surface scalar-0 and its ABI remain compatible.
+
+Interface review at `941042fba85e33f7236c38ab817157e5b30e6892`: Reviewed 941042fb generic cursor bounds/vacancy/exhausted-close certificates on actual Reference histories, ordinary Native transfers and checked compaction control flow. Source admission, custody/refusal contracts, ABI and Surface scalar lowering remain unchanged; C rendering and performance retain separate validation.
+
+Interface review at `0ff5c79f729af36cb0b3a3c0942aafb8c26d537e`: Reviewed the finite layout-set parser and mapper expansion at e7c2ebc4, the standard endian sets and their ordinary map elaboration. Paired source pin 0ff5c79f includes the previously reviewed cursor certificates and changes no reviewed implementation file relative to 941042fb. This additive Core grammar preserves existing map outcomes, the callable ABI and Surface scalar lowering.

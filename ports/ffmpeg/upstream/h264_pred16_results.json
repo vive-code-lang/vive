@@ -1,0 +1,171 @@
+{
+  "ffmpeg_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "sanitized": "5040 independent predictor comparisons and 9 untouched refusals",
+  "streams": {
+    "baseline": {
+      "pixel_format": "yuv420p",
+      "frames": 48,
+      "raw_bytes": 4423680,
+      "callbacks": {
+        "16x16/dc": 17,
+        "16x16/horizontal": 19,
+        "16x16/left_dc": 24,
+        "16x16/midpoint": 4,
+        "16x16/plane": 3,
+        "16x16/top_dc": 9,
+        "16x16/vertical": 154
+      }
+    },
+    "high": {
+      "pixel_format": "yuv420p",
+      "frames": 48,
+      "raw_bytes": 4423680,
+      "callbacks": {
+        "16x16/dc": 14,
+        "16x16/horizontal": 4,
+        "16x16/top_dc": 1,
+        "16x16/vertical": 65
+      }
+    },
+    "high10": {
+      "pixel_format": "yuv420p10le",
+      "frames": 48,
+      "raw_bytes": 8847360,
+      "callbacks": {
+        "16x16/vertical": 7
+      }
+    },
+    "yuv422p": {
+      "pixel_format": "yuv422p",
+      "frames": 20,
+      "raw_bytes": 307200,
+      "callbacks": {
+        "16x16/dc": 8,
+        "16x16/horizontal": 2,
+        "16x16/left_dc": 6,
+        "16x16/midpoint": 3,
+        "16x16/plane": 1,
+        "16x16/top_dc": 3,
+        "16x16/vertical": 11
+      }
+    },
+    "yuv422p10le-field": {
+      "pixel_format": "yuv422p10le",
+      "frames": 20,
+      "raw_bytes": 614400,
+      "callbacks": {
+        "16x16/dc": 9,
+        "16x16/horizontal": 2,
+        "16x16/left_dc": 6,
+        "16x16/midpoint": 3,
+        "16x16/top_dc": 3,
+        "16x16/vertical": 19
+      }
+    },
+    "yuv444p": {
+      "pixel_format": "yuv444p",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "16x16/dc": 30,
+        "16x16/horizontal": 15,
+        "16x16/left_dc": 24,
+        "16x16/midpoint": 9,
+        "16x16/top_dc": 12,
+        "16x16/vertical": 24
+      }
+    },
+    "yuv444p10le": {
+      "pixel_format": "yuv444p10le",
+      "frames": 20,
+      "raw_bytes": 921600,
+      "callbacks": {
+        "16x16/dc": 36,
+        "16x16/horizontal": 12,
+        "16x16/left_dc": 24,
+        "16x16/midpoint": 9,
+        "16x16/top_dc": 15,
+        "16x16/vertical": 21
+      }
+    },
+    "yuv420p-lossless": {
+      "pixel_format": "yuv420p",
+      "frames": 20,
+      "raw_bytes": 230400,
+      "callbacks": {
+        "16x16/horizontal": 1
+      }
+    },
+    "yuv444p10le-lossless": {
+      "pixel_format": "yuv444p10le",
+      "frames": 20,
+      "raw_bytes": 921600,
+      "callbacks": {}
+    },
+    "cavlc-sps-9": {
+      "pixel_format": "yuv420p9le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "16x16/dc": 10,
+        "16x16/horizontal": 2,
+        "16x16/left_dc": 6,
+        "16x16/midpoint": 3,
+        "16x16/top_dc": 4,
+        "16x16/vertical": 8
+      }
+    },
+    "cavlc-sps-12": {
+      "pixel_format": "yuv420p12le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "16x16/dc": 10,
+        "16x16/horizontal": 2,
+        "16x16/left_dc": 6,
+        "16x16/midpoint": 3,
+        "16x16/top_dc": 4,
+        "16x16/vertical": 8
+      }
+    },
+    "cavlc-sps-14": {
+      "pixel_format": "yuv420p14le",
+      "frames": 20,
+      "raw_bytes": 460800,
+      "callbacks": {
+        "16x16/dc": 10,
+        "16x16/horizontal": 2,
+        "16x16/left_dc": 6,
+        "16x16/midpoint": 3,
+        "16x16/top_dc": 4,
+        "16x16/vertical": 8
+      }
+    },
+    "intra16-8": {
+      "pixel_format": "yuv420p",
+      "frames": 16,
+      "raw_bytes": 344064,
+      "callbacks": {
+        "16x16/dc": 29,
+        "16x16/horizontal": 284,
+        "16x16/left_dc": 56,
+        "16x16/midpoint": 8,
+        "16x16/plane": 88,
+        "16x16/vertical": 363
+      }
+    },
+    "intra16-10": {
+      "pixel_format": "yuv420p10le",
+      "frames": 16,
+      "raw_bytes": 688128,
+      "callbacks": {
+        "16x16/dc": 35,
+        "16x16/horizontal": 279,
+        "16x16/left_dc": 49,
+        "16x16/midpoint": 10,
+        "16x16/plane": 92,
+        "16x16/vertical": 347
+      }
+    }
+  }
+}

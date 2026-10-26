@@ -1,0 +1,7 @@
+import storage
+
+# Tags used in public map names. Both directions bind to concrete byte layouts.
+layouts U16Order l:u16le b:u16be
+layouts U24Order l:u24le b:u24be
+layouts U32Order l:u32le b:u32be
+layouts U64Order l:u64le b:u64be

@@ -1,0 +1,268 @@
+import bits.vive
+
+private proc webp_packing in colors:word shift?:word ok = shift err =
+  le colors 2 -> eight four
+four:
+  le colors 4 -> quad two
+two:
+  le colors 16 -> pair unpacked
+eight:
+  set shift 3
+  return ok
+quad:
+  set shift 2
+  return ok
+pair:
+  set shift 1
+  return ok
+unpacked:
+  set shift 0
+  return ok
+end
+
+# The optional RGBA table selects indexed input (one byte per pixel). Before
+# granting storage, check the whole index plane and the VP8L dimension fields.
+proc webp_plan in src:bytes palette:bytes w:word h:word bound?:word colors?:word alpha?:word ok = bound colors alpha err =
+  locals pixels:word size:word pal:word entries:word at:word v:word transparent:word max:word bits:word per:word stride:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 16384 ?
+  le h 16384 ?
+  mul pixels w h
+  bytes.len size src
+  bytes.len pal palette
+  set entries 0
+  set transparent 0
+  eq pal 0 -> rgba indexed
+rgba:
+  shl max pixels 2
+  eq max size ?
+  set at 3
+raw_alpha:
+  bytes.load v src at ?
+  lt v 255 -> has_alpha next_raw
+next_raw:
+  add at at 4
+  lt at size -> raw_alpha done
+indexed:
+  le 4 pal ?
+  le pal 1024 ?
+  and v pal 3
+  eq v 0 ?
+  shr entries pal 2
+  eq size pixels ?
+  set at 0
+indices:
+  bytes.load v src at ?
+  lt v entries ?
+  add at at 1
+  lt at size -> indices index_size
+index_size:
+  call webp_packing entries bits ?
+  shl per 1 bits
+  add stride w per
+  sub stride stride 1
+  shr stride stride bits
+  mul max stride h
+  add max max pal
+  set at 3
+pal_alpha:
+  bytes.load v palette at ?
+  lt v 255 -> has_alpha next_entry
+next_entry:
+  add at at 4
+  lt at pal -> pal_alpha done
+has_alpha:
+  set transparent 1
+done:
+  # Two sets of five prefix trees, 25-byte header, byte alignment and RIFF pad.
+  add bound max 128
+  set colors entries
+  set alpha transparent
+  return ok
+end
+
+# Return one RRGGBBAA word for any of the three entropy image roles. The
+# palette table encodes per-channel differences. The indexed image bundles
+# adjacent indexes into the green byte and restarts at each row boundary.
+private proc webp_sample in src:bytes i:word mode:word w:word packing:word pixel?:word ok = pixel err =
+  locals at:word cur:word prev:word lo:word hi:word old:word per:word stride:word y:word block:word x:word width:word shift:word index:word packed:word n:word
+  eq mode 2 -> bundle rgba
+rgba:
+  shl at i 2
+  bytes.read cur src at u32be ?
+  eq mode 0 -> direct delta
+delta:
+  eq i 0 -> direct previous
+previous:
+  sub at at 4
+  bytes.read prev src at u32be ?
+  # Each 16-bit lane has room to subtract a byte without borrowing from
+  # its neighbor. Discard the carry and assemble the four modulo-256 deltas.
+  and lo cur 0x00ff00ff
+  and old prev 0x00ff00ff
+  add lo lo 0x01000100
+  sub lo lo old
+  and lo lo 0x00ff00ff
+  shr hi cur 8
+  and hi hi 0x00ff00ff
+  shr old prev 8
+  and old old 0x00ff00ff
+  add hi hi 0x01000100
+  sub hi hi old
+  and hi hi 0x00ff00ff
+  shl hi hi 8
+  add cur lo hi
+direct:
+  set pixel cur
+  return ok
+bundle:
+  shl per 1 packing
+  add stride w per
+  sub stride stride 1
+  shr stride stride packing
+  divmod y block i stride ?
+  mul at y w
+  shl x block packing
+  add at at x
+  shr width 8 packing
+  set shift 0
+  set packed 0
+  set n 0
+index:
+  bytes.load index src at ?
+  shl index index shift
+  add packed packed index
+  add n n 1
+  add x x 1
+  eq x w -> finish more
+more:
+  eq n per -> finish advance
+advance:
+  add at at 1
+  add shift shift width
+  jump index
+finish:
+  shl packed packed 16
+  add pixel packed 255
+  return ok
+end
+
+# Emit one entropy image. Variability is tracked separately for each color
+# component. A single-symbol tree consumes no bits for each following sample.
+private proc webp_image in src:bytes dst:mutbytes pos:word count:word mode:word w:word packing:word ok = err =
+  locals i:word first:word pixel:word variable:word changed:word both:word shift:word zero:word fields:word
+  set i 0
+  call webp_sample src i mode w packing first ?
+  set i 1
+  set variable 0
+scan:
+  lt i count -> sample trees
+sample:
+  call webp_sample src i mode w packing pixel ?
+  xor changed pixel first
+  and both variable changed
+  xor variable variable changed
+  xor variable variable both
+  drop pixel
+  add i i 1
+  jump scan
+trees:
+  set zero 0
+  # Only the top-level image has a meta-prefix flag after color-cache control.
+  select.eq fields mode 1 1 2
+  call webp_put dst pos zero fields ?
+  set shift 16
+  call webp_tree dst pos first variable shift ?
+  set shift 24
+  call webp_tree dst pos first variable shift ?
+  set shift 8
+  call webp_tree dst pos first variable shift ?
+  set shift 0
+  call webp_tree dst pos first variable shift ?
+  set fields 0
+  call webp_tree dst pos zero fields shift ?
+  eq variable 0 -> done literals
+literals:
+  set i 0
+write:
+  call webp_sample src i mode w packing pixel ?
+  set shift 16
+  call webp_literal dst pos pixel variable shift ?
+  set shift 24
+  call webp_literal dst pos pixel variable shift ?
+  set shift 8
+  call webp_literal dst pos pixel variable shift ?
+  set shift 0
+  call webp_literal dst pos pixel variable shift ?
+  drop pixel
+  add i i 1
+  lt i count -> write done
+done:
+  return ok
+end
+
+proc webp_encode in src:bytes palette:bytes dst:mutbytes w:word h:word written?:word ok = written err =
+  locals bound:word colors:word alpha:word capacity:word header:word v:word bits:word pos:word mode:word packing:word pixels:word per:word stride:word n:word size:word total:word
+  call webp_plan src palette w h bound colors alpha ?
+  bytes.len capacity dst
+  le bound capacity ?
+  bytes.write dst 0 u32be 0x52494646 ?
+  bytes.write dst 8 u32be 0x57454250 ?
+  bytes.write dst 12 u32be 0x5650384c ?
+  bytes.store dst 20 0x2f ?
+  sub header w 1
+  sub v h 1
+  shl v v 14
+  add header header v
+  shl v alpha 28
+  add header header v
+  bytes.write dst 21 u32le header ?
+  set pos 200
+  set packing 0
+  eq colors 0 -> raw indexed
+raw:
+  set v 0
+  set bits 1
+  call webp_put dst pos v bits ?
+  set mode 0
+  mul pixels w h
+  jump image
+indexed:
+  # Transform-present flag and type 3 (color indexing), then table length.
+  set v 7
+  set bits 3
+  call webp_put dst pos v bits ?
+  sub v colors 1
+  set bits 8
+  call webp_put dst pos v bits ?
+  set mode 1
+  call webp_image palette dst pos colors mode w packing ?
+  set v 0
+  set bits 1
+  call webp_put dst pos v bits ?
+  drop packing
+  call webp_packing colors packing ?
+  shl per 1 packing
+  add stride w per
+  sub stride stride 1
+  shr stride stride packing
+  mul pixels stride h
+  set mode 2
+image:
+  call webp_image src dst pos pixels mode w packing ?
+  add n pos 7
+  shr n n 3
+  sub size n 20
+  bytes.write dst 16 u32le size ?
+  and v n 1
+  eq v 0 -> finish pad
+pad:
+  bytes.store dst n 0 ?
+finish:
+  add total n v
+  sub size total 8
+  bytes.write dst 4 u32le size ?
+  set written total
+  return ok
+end

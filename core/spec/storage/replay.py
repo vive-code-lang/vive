@@ -13,6 +13,7 @@ bin_dir = core / '.lake/build/bin'
 fixtures = packet.parent / 'examples'
 scalar = fixtures / 'storage-table-arithmetic.vive'
 byte_map = fixtures / 'storage-byte-map.vive'
+family = fixtures / 'storage-layout-family.vive'
 invalid = fixtures / 'storage-borrowed-division.vive'
 
 
@@ -28,7 +29,7 @@ print(f'reference scalar: {result}', flush=True)
 rejected = subprocess.run([bin_dir / 'vive', 'check', invalid], cwd=core, text=True, capture_output=True)
 assert rejected.returncode == 1 and ":6: 'n' has a live read span or reference" in rejected.stderr, rejected
 print(rejected.stderr.strip(), flush=True)
-run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map])
+run(['lake', 'env', 'lean', '--run', packet / 'Reference.lean', byte_map, family])
 
 with tempfile.TemporaryDirectory(prefix='vive-spec-packet-') as temp:
     build = Path(temp)
@@ -36,6 +37,7 @@ with tempfile.TemporaryDirectory(prefix='vive-spec-packet-') as temp:
              (byte_map, 'captured_inplace', 'captured_inplace'),
              (byte_map, 'captured_separate', 'captured_separate'),
              (byte_map, 'share', 'share'), (byte_map, 'read_pair', 'read_pair')]
+    names.extend((family, name, name) for name in ('reorder_l_l', 'reorder_l_b', 'reorder_b_l', 'reorder_b_b'))
     sources = []
     for fixture, proc, name in names:
         source = build / (name + '.c')

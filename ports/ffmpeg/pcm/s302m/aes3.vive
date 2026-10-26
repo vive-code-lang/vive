@@ -1,0 +1,376 @@
+import storage
+
+# A pair consists of two samples, each followed by four V/U/C/framing bits.
+private proc aes_shape in channels:word bits:word pairs?:word stride?:word lane?:word align?:word ok = pairs stride lane align err =
+  locals pairCount:word pairWidth:word rem:word
+  divmod pairCount rem channels 2 else bad
+  eq rem 0 else bad
+  lt 0 pairCount else bad
+  le pairCount 4 else bad
+  le 16 bits else bad
+  le bits 24 else bad
+  divmod pairWidth rem bits 4 else bad
+  eq rem 0 else bad
+  add pairWidth pairWidth 1
+  eq bits 16 -> narrow wide
+narrow:
+  set lane 2
+  set align 0
+  jump finish
+wide:
+  set lane 4
+  sub align 32 bits
+finish:
+  set pairs pairCount
+  set stride pairWidth
+  return ok
+bad:
+  return err
+end
+
+proc aes3_header in packet:bytes channels?:word bits?:word samples?:word used?:word rate?:word ok = channels bits samples used rate err =
+  locals layout:word depth:word frames:word visible:word bitrate:word
+  locals length:word h:word payload:word pairs:word stride:word lane:word align:word group:word rest:word overhead:word
+  bytes.len length packet
+  lt 4 length else bad
+  bytes.read h packet 0 u32be else bad
+  shr payload h 16
+  add rest payload 4
+  eq rest length else bad
+  shr layout h 14
+  and layout layout 3
+  add layout layout 1
+  shl layout layout 1
+  shr depth h 4
+  and depth depth 3
+  shl depth depth 2
+  add depth depth 16
+  call aes_shape layout depth pairs stride lane align else bad
+  mul group pairs stride
+  divmod frames rest payload group else bad
+  mul visible frames group
+  add bitrate depth 4
+  mul bitrate bitrate layout
+  mul bitrate bitrate 48000
+  eq frames 0 -> done bitrate
+bitrate:
+  divmod overhead rest 1536000 frames else bad
+  add bitrate bitrate overhead
+done:
+  set channels layout
+  set bits depth
+  set samples frames
+  set used visible
+  set rate bitrate
+  return ok
+bad:
+  return err
+end
+
+proc aes3_packet_size in samples:word channels:word bits:word size?:word ok = size err =
+  locals pairs:word stride:word lane:word align:word group:word limit:word rem:word
+  call aes_shape channels bits pairs stride lane align else bad
+  mul group pairs stride
+  divmod limit rem 65535 group else bad
+  le samples limit else bad
+  mul size group samples
+  add size size 4
+  return ok
+bad:
+  return err
+end
+
+proc aes3_format in channels:word wide:word requested:word bits?:word rate?:word ok = bits rate err =
+  locals depth:word
+  locals pairs:word stride:word lane:word align:word
+  eq wide 0 -> s16 s32
+s16:
+  set depth 16
+  jump configure
+s32:
+  eq requested 0 -> s24 supplied
+supplied:
+  lt requested 0x8000000000000000 -> positive s20
+positive:
+  le requested 20 -> s20 s24
+s20:
+  set depth 20
+  jump configure
+s24:
+  set depth 24
+configure:
+  call aes_shape channels depth pairs stride lane align else bad
+  add rate depth 4
+  mul rate rate channels
+  mul rate rate 48000
+  set bits depth
+  return ok
+bad:
+  return err
+end
+
+private proc reverse_byte in value:word ok = err =
+  tabulate u8 256
+  locals left:word right:word
+  and left value 0x55
+  shl left left 1
+  shr right value 1
+  and right right 0x55
+  xor value left right
+  and left value 0x33
+  shl left left 2
+  shr right value 2
+  and right right 0x33
+  xor value left right
+  and left value 0x0f
+  shl left left 4
+  shr right value 4
+  xor value left right
+  return ok
+end
+
+private proc get_native in src:bytes pos:word lane:word align:word big:word sample?:word ok = sample err =
+  eq lane 2 -> short long
+short:
+  eq big 0 -> sl sb
+sl:
+  bytes.read sample src pos u16le else bad
+  jump got
+sb:
+  bytes.read sample src pos u16be else bad
+  jump got
+long:
+  eq big 0 -> ll lb
+ll:
+  bytes.read sample src pos u32le else bad
+  jump got
+lb:
+  bytes.read sample src pos u32be else bad
+got:
+  shr sample sample align
+  add pos pos lane
+  return ok
+bad:
+  return err
+end
+
+private proc put_native in dst:mutbytes pos:word lane:word align:word big:word sample:word ok = err =
+  shl sample sample align
+  eq lane 2 -> short long
+short:
+  eq big 0 -> sl sb
+sl:
+  bytes.write dst pos u16le sample else bad
+  jump done
+sb:
+  bytes.write dst pos u16be sample else bad
+  jump done
+long:
+  eq big 0 -> ll lb
+ll:
+  bytes.write dst pos u32le sample else bad
+  jump done
+lb:
+  bytes.write dst pos u32be sample else bad
+done:
+  add pos pos lane
+  return ok
+bad:
+  return err
+end
+
+private proc put_pair in dst:mutbytes pos:word stride:word value:word ok = err =
+  locals count:word byte:word
+  set count stride
+next:
+  and byte value 255
+  call reverse_byte byte else bad
+  bytes.store dst pos byte else bad
+  add pos pos 1
+  shr value value 8
+  sub count count 1
+  eq count 0 -> done next
+done:
+  return ok
+bad:
+  return err
+end
+
+private proc get_pair in src:bytes pos:word stride:word value?:word ok = value err =
+  locals packed:word
+  locals count:word byte:word shift:word
+  set count stride
+  set packed 0
+  set shift 0
+next:
+  bytes.load byte src pos else bad
+  call reverse_byte byte else bad
+  shl byte byte shift
+  xor packed packed byte
+  add pos pos 1
+  add shift shift 8
+  sub count count 1
+  eq count 0 -> done next
+done:
+  set value packed
+  return ok
+bad:
+  return err
+end
+
+proc aes3_pack in src:bytes dst:mutbytes channels:word bits:word big:word phase:word out?:word next?:word ok = out next err =
+  locals pairs:word stride:word lane:word align:word length:word samples:word group:word rem:word size:word cap:word h:word tmp:word at:word written:word left:word first:word second:word packed:word mark:word shift:word
+  call aes_shape channels bits pairs stride lane align else bad
+  lt phase 192 else bad
+  bytes.len length src
+  mul group lane channels
+  divmod samples rem length group else bad
+  eq rem 0 else bad
+  call aes3_packet_size samples channels bits size else bad
+  bytes.len cap dst
+  le size cap else bad
+  sub h size 4
+  shl h h 16
+  sub tmp pairs 1
+  shl tmp tmp 14
+  xor h h tmp
+  sub tmp bits 16
+  shl tmp tmp 2
+  xor h h tmp
+  bytes.write dst 0 u32be h else bad
+  set at 0
+  set written 4
+  set left pairs
+  add shift bits 4
+frame:
+  eq at length -> done marker
+marker:
+  set mark 0
+  eq phase 0 -> mark_pair pair
+mark_pair:
+  add tmp bits 3
+  shl mark 1 tmp
+pair:
+  call get_native src at lane align big first else bad
+  call get_native src at lane align big second else bad
+  shl packed second shift
+  xor packed packed first
+  drop first
+  drop second
+  xor packed packed mark
+  call put_pair dst written stride packed else bad
+  sub left left 1
+  eq left 0 -> advance pair
+advance:
+  set left pairs
+  add phase phase 1
+  eq phase 192 -> wrap frame
+wrap:
+  set phase 0
+  jump frame
+done:
+  set next phase
+  set out written
+  return ok
+bad:
+  return err
+end
+
+# A burst is recognized only after two leading silent stereo pairs. Its type
+# comes from the first sample of the following complete pair.
+private proc scan_burst in bits:word first:word second:word quiet:word state:word kind:word ok = err =
+  locals a:word b:word shift:word
+  eq state 1 -> take_kind searching
+searching:
+  eq state 0 -> search done
+search:
+  eq first 0 -> maybe_zero nonzero
+maybe_zero:
+  eq second 0 -> count nonzero
+count:
+  add quiet quiet 1
+  return ok
+nonzero:
+  set state 2
+  le 2 quiet else done
+  eq bits 16 -> m16 wider
+m16:
+  set a 0xf872
+  set b 0x4e1f
+  jump match
+wider:
+  eq bits 20 -> m20 m24
+m20:
+  set a 0x6f872
+  set b 0x54e1f
+  jump match
+m24:
+  set a 0x96f872
+  set b 0xa54e1f
+match:
+  eq first a else done
+  eq second b else done
+  set state 1
+  return ok
+take_kind:
+  sub shift bits 16
+  shr kind first shift
+  and kind kind 31
+  set state 2
+done:
+  return ok
+end
+
+proc aes3_unpack in src:bytes dst:mutbytes channels:word bits:word big:word mode:word out?:word action?:word kind?:word ok = out action kind err =
+  locals burst:word
+  locals pairs:word stride:word lane:word align:word length:word group:word units:word rem:word native:word cap:word at:word written:word packed:word first:word second:word mask:word shift:word quiet:word state:word
+  call aes_shape channels bits pairs stride lane align else bad
+  le mode 3 else bad
+  bytes.len length src
+  mul group pairs stride
+  divmod units rem length group else bad
+  eq rem 0 else bad
+  bytes.len native dst
+  mul group channels lane
+  divmod cap rem native group else bad
+  le units cap else bad
+  shl mask 1 bits
+  sub mask mask 1
+  add shift bits 4
+  set at 0
+  set written 0
+  set quiet 0
+  set state 0
+  set burst 32
+loop:
+  lt at length -> pair done
+pair:
+  call get_pair src at stride packed else bad
+  and first packed mask
+  shr second packed shift
+  drop packed
+  and second second mask
+  eq channels 2 -> inspect store
+inspect:
+  call scan_burst bits first second quiet state burst else bad
+store:
+  call put_native dst written lane align big first else bad
+  call put_native dst written lane align big second else bad
+  jump loop
+done:
+  set out written
+  set action 0
+  eq burst 32 -> finish policy
+policy:
+  eq mode 3 -> unsupported option
+unsupported:
+  set action 2
+  jump finish
+option:
+  and action mode 1
+finish:
+  set kind burst
+  return ok
+bad:
+  return err
+end

@@ -202,11 +202,14 @@ def main (args : List String) : IO Unit := do
     let expected ← IO.FS.readBinFile (dir / (f[0]! ++ ".dst"))
     let initial : ByteArray := ⟨Array.replicate expected.size 172⟩
     let word := fun i => (f[i]!.toNat!).toUInt64
-    let (r, views) ← IO.ofExcept <| runHostObserved program "flac_encode_frame"
-      [.bytes source, .mutbytes initial, .word (word 1), .word (word 2),
-       .word (word 3), .word (word 4)] 50000000 { denyAttempt := some 0 }
+    let depth := if f.length == 7 then 16 else word 7
+    let (name, extra) : String × List HostInput := if f.length == 7 then ("flac_encode_frame", [])
+      else ("flac_encode_frame_mode", [.word (word 8)])
+    let args : List HostInput := [.bytes source, .mutbytes initial, .word (word 1), .word (word 2)]
+      ++ (if f.length == 7 then [] else [.word depth]) ++ [.word (word 3), .word (word 4)] ++ extra
+    let (r, views) ← IO.ofExcept <| runHostObserved program name args 50000000 { denyAttempt := some 0 }
     let yes := f[5]! == "1"
-    let outputs := if yes then [("pcmBytes", word 1 * word 3 * 2), ("frameBytes", word 6)] else []
+    let outputs := if yes then [("pcmBytes", word 1 * word 3 * (depth / 8)), ("frameBytes", word 6)] else []
     unless r.fault.isNone && r.ok == yes && r.outputs == outputs &&
         r.allocationsAttempted == 0 && r.elementsHeld == 0 && views[0]!.data == source.data &&
         views[1]!.data == expected.data do
@@ -216,9 +219,16 @@ def main (args : List String) : IO Unit := do
 """
 
 
-def reference_cases(tmp, exe, lake, ffmpeg):
+def replay_reference(tmp, lake, rows):
     driver = tmp / "reference.lean"
     driver.write_text(LEAN_REFERENCE)
+    (tmp/"cases.tsv").write_text("\n".join("\t".join(map(str,row)) for row in rows))
+    subprocess.run([lake, "env", "lean", "--run", driver, tmp, HERE/"flac_encode.vive"],
+                   cwd=ROOT/"core", check=True)
+    return len(rows)
+
+
+def reference_cases(tmp, exe, lake, ffmpeg):
     rows = []
     randoms = random.Random(7421)
     for index, (channels, count, number, mode) in enumerate([
@@ -241,10 +251,7 @@ def reference_cases(tmp, exe, lake, ffmpeg):
         (tmp/f"{index}.pcm").write_bytes(source)
         (tmp/f"{index}.dst").write_bytes((packet or b"") + b"\xac"*(cap-size))
         rows.append([index,channels,rate,count,number,int(packet is not None),size])
-    (tmp/"cases.tsv").write_text("\n".join("\t".join(map(str,row)) for row in rows))
-    subprocess.run([lake, "env", "lean", "--run", driver, tmp, HERE/"flac_encode.vive"],
-                   cwd=ROOT/"core", check=True)
-    return len(rows)
+    return replay_reference(tmp, lake, rows)
 
 
 def main():

@@ -38,6 +38,34 @@ refused:
   return err
 end
 
+private proc par_route in tx:ParallelTx index:word packet:Packet empty?:EmptyPacket ok tx index empty err tx index empty
+  locals access:ParallelAccess job:word
+  unpack tx job
+  pack access
+  call par_gate_route access job index packet empty else failed
+  unpack access
+  pack tx job
+  return ok
+failed:
+  unpack access
+  pack tx job
+  return err
+end
+
+private proc par_take_audio in rx:ParallelRx writer:EncodeWriter empty:PacketShell audio?:PendingAudio ok rx audio err rx writer empty
+  locals access:ParallelAccess job:word
+  unpack rx job
+  pack access
+  call par_gate_take_audio access job writer empty audio else failed
+  unpack access
+  pack rx job
+  return ok
+failed:
+  unpack access
+  pack rx job
+  return err
+end
+
 private proc par_offer in tx:ParallelTx picture:RecodePicture shell?:FrameShell ok tx shell err tx picture
   locals access:ParallelAccess job:word
   unpack tx job
@@ -126,8 +154,8 @@ read_alive:
   call rec_read_packet input empty p index why else read_event
   eq index stream -> selected skip
 skip:
+  call par_route tx index p empty else bad_active
   drop index
-  call discard_packet p empty else bad_active
   jump read
 selected:
   drop index
@@ -261,12 +289,19 @@ end
 # The encoder receives an original decoded shell, including its timing and
 # plane references. rec_submit_frame retains it throughout a send retry.
 private proc par_consume in rx:ParallelRx e:Mpeg4Encoder w:EncodeWriter slot:PacketShell shell:FrameShell n:word m:word fatal?:word ok e w slot shell n m err e w slot shell n m fatal
-  locals pic:RecodePicture why:word issue:word terminal_status:word
+  locals pic:RecodePicture audio:PendingAudio why:word issue:word terminal_status:word
 next:
   call par_take rx shell pic why else terminal
   call rec_submit_frame e w slot pic shell n m issue else refused
   jump next
 terminal:
+  eq why 4 -> audio_ready stopped
+audio_ready:
+  drop why
+  call par_take_audio rx w slot audio else cancelled
+  call enc_write_audio audio w slot else cancelled
+  jump next
+stopped:
   eq why 0 -> source_end bad_terminal
 bad_terminal:
   eq why 2 -> upstream_error cancelled

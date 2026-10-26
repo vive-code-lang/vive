@@ -1,4 +1,5 @@
 import png.vive
+import png_file_samples.vive
 
 # The hex digits give x0, y0, log2(dx), log2(dy). Entry 0 is the ordinary image;
 # entries 1 through 7 are the Adam7 passes in PNG stream order.
@@ -33,124 +34,138 @@ refused:
   return err
 end
 
-# All passes together cover w*h pixels once. Add one filter byte per
-# participating row, including rows whose only pixel is at the boundary.
-private proc png_file_filter_bytes in w:word h:word pass:word size:word ok = err =
-  locals x:word y:word dx:word dy:word cols:word rows:word
-  call png_file_pass w h pass x y dx dy cols rows else refused
-  eq cols 0 -> done nonempty
-nonempty:
-  add size size rows
-done:
+# Each pass row is packed and padded separately, including a partial byte
+# at its right edge. Empty passes contribute no bytes.
+proc png_file_row_bytes in cols:word bits:word n?:word ok = n err =
+  locals span:word
+  mul span cols bits
+  add span span 7
+  shr n span 3
   return ok
-refused:
-  return err
 end
 
-proc png_file_extent in w:word h:word ch:word interlace:word filtered?:word ok = filtered err =
+private proc png_file_pass_size in w:word h:word bits:word pass:word size:word ok = err =
+  locals x:word y:word dx:word dy:word cols:word rows:word n:word
+  call png_file_pass w h pass x y dx dy cols rows ?
+  eq cols 0 -> done nonempty
+nonempty:
+  call png_file_row_bytes cols bits n ?
+  add n n 1
+  mul n n rows
+  add size size n
+done:
+  return ok
+end
+
+proc png_file_extent in w:word h:word bits:word interlace:word filtered?:word ok = filtered err =
   locals size:word pass:word last:word
-  lt 0 w else refused
-  lt 0 h else refused
-  le w 0x4000000 else refused
-  le h 0x4000000 else refused
-  le 3 ch else refused
-  le ch 4 else refused
-  le interlace 1 else refused
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x4000000 ?
+  le h 0x4000000 ?
   mul size w h
-  le size 0x4000000 else refused
-  mul size size ch
+  le size 0x4000000 ?
+  le interlace 1 ?
+  set size 0
   set pass interlace
   mul last interlace 7
 next_pass:
-  call png_file_filter_bytes w h pass size else refused
+  call png_file_pass_size w h bits pass size ?
   add pass pass 1
   le pass last -> next_pass done
 done:
   set filtered size
   return ok
-refused:
-  return err
 end
 
-private proc png_file_scatter in row:bytes out:mutbytes n:word ch:word key:word at:word stride:word ok = err =
-  locals i:word pixel:word alpha:word
-  set i 0
+private proc png_file_scatter in row:bytes out:mutbytes pal:bytes trans:bytes cols:word layout:word bits:word key:word at:word stride:word ok = err =
+  locals bit:word pixel:word remaining:word
+  set remaining cols
+  set bit 0
 next:
-  eq ch 4 -> rgba rgb
-rgb:
-  bytes.read pixel row i u24be else refused
-  select.eq alpha pixel key 0 255
-  shl pixel pixel 8
-  add pixel pixel alpha
-  jump emit
-rgba:
-  bytes.read pixel row i u32be else refused
-emit:
-  bytes.write out at u32be pixel else refused
-  add i i ch
+  call png_file_pixel row pal trans bit layout key pixel ?
+  bytes.write out at u32be pixel ?
+  drop pixel
+  add bit bit bits
   add at at stride
-  lt i n -> next done
+  sub remaining remaining 1
+  lt 0 remaining -> next done
 done:
   return ok
-refused:
-  return err
 end
 
-private proc png_file_render_pass in filtered:bytes row:mutbytes out:mutbytes w:word h:word ch:word key:word pass:word pos:word ok = err =
-  locals x:word y:word dx:word dy:word cols:word rows:word n:word i:word kind:word count:word at:word stride:word
-  call png_file_pass w h pass x y dx dy cols rows else refused
+private proc png_file_render_pass in filtered:bytes row:mutbytes out:mutbytes pal:bytes trans:bytes w:word h:word layout:word bits:word key:word pass:word pos:word ok = err =
+  locals x:word y:word dx:word dy:word cols:word rows:word n:word bpp:word i:word kind:word count:word at:word stride:word
+  call png_file_pass w h pass x y dx dy cols rows ?
   eq cols 0 -> done height
 height:
   eq rows 0 -> done start
 start:
-  mul n cols ch
+  call png_file_row_bytes cols bits n ?
+  add bpp bits 7
+  shr bpp bpp 3
   shl stride dx 2
   set i 0
 clear_prior:
-  bytes.store row i 0 else refused
+  bytes.store row i 0 ?
   add i i 1
   lt i n -> clear_prior scanline
 scanline:
-  bytes.load kind filtered pos else refused
+  bytes.load kind filtered pos ?
   add pos pos 1
-  call png_unfilter_inplace filtered[pos,n] row[0,n] kind ch count else refused
+  call png_unfilter_inplace filtered[pos,n] row[0,n] kind bpp count ?
   add pos pos n
   drop count
   mul at y w
   add at at x
   shl at at 2
-  call png_file_scatter row out n ch key at stride else refused
+  call png_file_scatter row out pal trans cols layout bits key at stride ?
   add y y dy
   sub rows rows 1
   lt 0 rows -> scanline done
 done:
   return ok
-refused:
-  return err
 end
 
-proc png_file_render in filtered:bytes row:mutbytes out:mutbytes w:word h:word ch:word interlace:word key:word written?:word ok = written err =
-  locals size:word bytes:word scratch:word total:word pass:word last:word pos:word
-  call png_file_extent w h ch interlace size else refused
+# A zero offset denotes an absent optional chunk. Otherwise the checked
+# plan supplies its payload offset in the same immutable file.
+private proc png_file_chunk_size in src:bytes data:word size?:word ok = size err =
+  locals length:word
+  eq data 0 -> absent present
+present:
+  sub length data 8
+  bytes.read size src length u32be ?
+  return ok
+absent:
+  set size 0
+  return ok
+end
+
+proc png_file_render in src:bytes filtered:bytes row:mutbytes out:mutbytes w:word h:word layout:word interlace:word pal:word trns:word ffmpeg:word written?:word ok = written err =
+  locals size:word bits:word bytes:word scratch:word total:word pass:word last:word pos:word pal_size:word trns_size:word key:word
+  call png_file_bits layout bits ?
+  call png_file_extent w h bits interlace size ?
   bytes.len bytes filtered
-  eq bytes size else refused
-  mul scratch w ch
+  eq bytes size ?
+  call png_file_row_bytes w bits scratch ?
   bytes.len bytes row
-  eq bytes scratch else refused
+  eq bytes scratch ?
   mul total w h
   shl total total 2
   bytes.len bytes out
-  le total bytes else refused
+  le total bytes ?
+  call png_file_chunk_size src pal pal_size ?
+  call png_file_chunk_size src trns trns_size ?
+  call png_file_key src[trns,trns_size] layout ffmpeg key ?
   set pos 0
   set pass interlace
   mul last interlace 7
 next_pass:
-  call png_file_render_pass filtered row out w h ch key pass pos else refused
+  call png_file_render_pass filtered row out src[pal,pal_size] src[trns,trns_size] w h layout bits key pass pos ?
   add pass pass 1
   le pass last -> next_pass done
 done:
+  eq pos size ?
   set written total
   return ok
-refused:
-  return err
 end

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import wave
 
@@ -40,6 +41,32 @@ def command(exe, source, output):
             "-q:v", "3", "-threads:v", "1", "-c:a", "copy", "-f", "matroska", output]
 
 
+def check_profile(stock, ffprobe, app, work):
+    first = work / "audio_first_eof-input.mkv"
+    other = work / "offset_audio-input.mkv"
+    multi = work / "two-audio.mkv"
+    good([stock, "-v", "error", "-y", "-i", first, "-i", other, "-map", "0:v", "-map", "0:a",
+          "-map", "1:a", "-c", "copy", multi])
+    ref, out = work / "two-audio-stock.mkv", work / "two-audio-vive.mkv"
+    good(command(stock, multi, ref))
+    good(command(app, multi, out))
+    compare_output("first of two audio streams", probe(ffprobe, out), probe(ffprobe, ref))
+    same("only selected audio is copied", decoded(stock, out, "a", ""), decoded(stock, first, "a", ""))
+
+    invalid = work / "wrong-first.mkv"
+    good([stock, "-v", "error", "-y", "-i", multi, "-map", "0:v", "-map", "0:a:0", "-map", "0:a:1",
+          "-c", "copy", "-c:a:0", "pcm_s16le", "-ar:a:0", "32000", invalid])
+    streams = probe(ffprobe, invalid)["streams"]
+    same("wrong first audio and supported second", [s["sample_rate"] for s in streams[1:]], ["32000", "48000"])
+    for source in (invalid, work / "audio_first_eof-video.mkv"):
+        dest = work / (source.stem + "-refused.mkv")
+        dest.write_bytes(b"previous destination")
+        refused = subprocess.run(command(app, source, dest), capture_output=True, timeout=10)
+        (work / (source.stem + "-refused.log")).write_bytes(refused.stderr)
+        same("missing or unsupported first audio refuses", refused.returncode, 1)
+        same("refused before destination acquisition", dest.read_bytes(), b"previous destination")
+
+
 def run(stock, ffprobe, app, work):
     work.mkdir(parents=True, exist_ok=True)
     result = {}
@@ -72,6 +99,8 @@ def run(stock, ffprobe, app, work):
         result[name] = {"pictures": count, "samples": samples, "audio_offset_ms": offset,
                         "audio_input_index": audio_in, "packets": timeline(ref),
                         "unfilled_packets": timeline(raw), "checked_app": bool(app)}
+    if app:
+        check_profile(stock, ffprobe, app, work)
     return result
 
 

@@ -1,0 +1,13 @@
+import ../../std/binary_heap.vive
+
+# A client built from the earlier public operations on successful allocations.
+proc merge_heaps<T:key> in a:BinaryHeap<T> b:BinaryHeap<T> ok = err =
+  locals item:T
+again:
+  call heap_pop<T> b item else done
+  call heap_push<T> a item -> again failed
+done:
+  return ok
+failed:
+  fault
+end

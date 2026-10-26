@@ -1,0 +1,214 @@
+import storage
+import image.vive
+import gray_resize.vive
+import rgb_resize.vive
+
+# The last byte of the last row must fit before any output is changed.
+private proc resize_extent in length:word stride:word active:word h:word stop?:word ok = stop err =
+  locals rows:word space:word rest:word
+  le active stride ?
+  le active length ?
+  sub space length active
+  divmod space rest space stride ?
+  sub rows h 1
+  le rows space ?
+  mul stop rows stride
+  add stop stop active
+  return ok
+end
+
+private proc resize_index in i:word step:word n:word pos?:word ok = pos err =
+  locals half:word
+  shr half step 1
+  mul pos i step
+  add pos pos half
+  shr pos pos 16
+  lt pos n else clamp
+  return ok
+clamp: sub pos n 1
+  return ok
+end
+
+private proc resize_copy in src:bytes dst:mutbytes width:word ok = err =
+  locals byte:word i:word
+  set i 0
+next: lt i width else done
+  bytes.load byte src i ?
+  bytes.store dst i byte ?
+  add i i 1
+  jump next
+done: return ok
+end
+
+# RGBA's output alpha follows the full-range packed-RGB path during scaling.
+private proc resize_pixel in src:bytes dst:mutbytes fmt:word read:word write:word ok = err =
+  locals raw:word a:word
+  eq fmt 2 else big
+  bytes.load raw src read ?
+  bytes.store dst write raw ?
+  return ok
+big: eq fmt 3 -> two ya
+ya: eq fmt 7 -> two rgb
+two:
+  bytes.read raw src read u16be ?
+  bytes.write dst write u16be raw ?
+  return ok
+rgb: eq fmt 4 else four
+  bytes.read raw src read u24be ?
+  bytes.write dst write u24be raw ?
+  return ok
+four: bytes.read raw src read u32be ?
+  eq fmt 6 else put
+  and a raw 255
+  le 128 a else put
+  eq a 255 -> put boost
+boost: add raw raw 1
+put: bytes.write dst write u32be raw ?
+  return ok
+end
+
+# FFmpeg fills the spare bits of a mono row by dithering neutral luma at the
+# destination coordinates. The active bits still come from the selected sample.
+private proc resize_mono_row in src:bytes dst:mutbytes fmt:word sw:word dw:word xs:word y:word ok = err =
+  locals x:word i:word p:word col:word raw:word bit:word packed:word pad:word shift:word remain:word mask:word
+  and p y 1
+  select.eq pad p 0 0xaa 0x55
+  and p y 7
+  select.eq pad p 4 0xab pad
+  eq fmt 1 -> start invert
+invert: xor pad pad 255
+start:
+  drop p
+  set x 0
+  set i 0
+  set col 0
+  set packed 0
+next:
+  lt x dw else tail
+  call resize_index x xs sw p ?
+  shr raw p 3
+  bytes.load raw src raw ?
+  and shift p 7
+  sub shift 7 shift
+  shr bit raw shift
+  and bit bit 1
+  shl packed packed 1
+  add packed packed bit
+  drop p
+  add x x 1
+  add col col 1
+  eq col 8 else next
+  bytes.store dst i packed ?
+  add i i 1
+  set col 0
+  set packed 0
+  jump next
+tail: eq col 0 else store
+  return ok
+store:
+  sub remain 8 col
+  shl packed packed remain
+  shl mask 1 remain
+  sub mask mask 1
+  and pad pad mask
+  add packed packed pad
+  bytes.store dst i packed ?
+  return ok
+end
+
+private proc resize_point_row in src:bytes dst:mutbytes fmt:word sw:word dw:word xs:word bpp:word ok = err =
+  locals x:word p:word read:word write:word
+  set x 0
+next: lt x dw else done
+  call resize_index x xs sw p ?
+  mul read p bpp
+  mul write x bpp
+  call resize_pixel src dst fmt read write ?
+  drop p
+  add x x 1
+  jump next
+done: return ok
+end
+
+proc sws_resize in src:bytes dst:mutbytes fmt:word filter:word sw:word sh:word dw:word dh:word ss:word ds:word written?:word ok = written err =
+  locals srow:word drow:word read:word end:word n:word bpp:word xs:word ys:word y:word pos:word si:word di:word tmp:word
+  le filter 2 ?
+  le sw 8192 ?
+  le sh 8192 ?
+  le dw 8192 ?
+  le dh 8192 ?
+  lt 0 sh ?
+  lt 0 dh ?
+  call sws_row_bytes fmt sw srow ?
+  call sws_row_bytes fmt dw drow ?
+  bytes.len n src
+  call resize_extent n ss srow sh read ?
+  bytes.len n dst
+  call resize_extent n ds drow dh end ?
+  set y 0
+  eq sw dw else scaling
+  eq sh dh else scaling
+  jump copy
+copy: lt y dh else done
+  mul si y ss
+  mul di y ds
+  call resize_copy src[si,srow] dst[di,drow] drow ?
+  add y y 1
+  jump copy
+scaling:
+  call sws_resize_step sw dw xs ?
+  call sws_resize_step sh dh ys ?
+  eq filter 0 else interpolated
+  le fmt 1 -> mono_rows packed
+packed: eq fmt 5 -> matrix qualify
+qualify:
+  eq fmt 4 -> chroma other
+other: eq fmt 6 else steps
+chroma:
+  and tmp sw 1
+  eq tmp 0 else steps
+  shr tmp sw 1
+  lt tmp dw else matrix
+steps:
+  set tmp 1
+  call sws_row_bytes fmt tmp bpp ?
+rows: lt y dh else done
+  call resize_index y ys sh pos ?
+  mul si pos ss
+  mul di y ds
+  call resize_point_row src[si,srow] dst[di,drow] fmt sw dw xs bpp ?
+  drop pos
+  add y y 1
+  jump rows
+mono_rows:
+  lt y dh else done
+  call resize_index y ys sh pos ?
+  mul si pos ss
+  mul di y ds
+  call resize_mono_row src[si,srow] dst[di,drow] fmt sw dw xs y ?
+  drop pos
+  add y y 1
+  jump mono_rows
+interpolated:
+  le fmt 1 -> mono_filter scalar
+mono_filter:
+  # The pinned general packed filter can emit architecture-dependent bits
+  # beyond an odd logical row. Admit complete destination bytes.
+  and tmp dw 7
+  eq tmp 0 ?
+  jump gray
+scalar:
+  eq fmt 2 -> gray gray16
+gray16: eq fmt 3 -> gray gray_alpha
+gray_alpha: le 7 fmt else color
+  jump gray
+color: le 4 fmt ?
+  le fmt 6 ?
+  jump matrix
+gray:
+  call sws_gray_resize src dst fmt filter sw sh dw dh ss ds xs ys ?
+  jump done
+matrix: call sws_rgb_resize src dst fmt filter sw sh dw dh ss ds xs ys ?
+done: set written end
+  return ok
+end

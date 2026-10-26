@@ -25,6 +25,44 @@ def contents (c : Compaction α) : List α := c.kept.toList ++ c.unread
 
 def finish (c : Compaction α) : Array α := c.contents.toArray
 
+/-- Transfer the backing vector when no vacancy separates two live regions. -/
+def close (c : Compaction α) : Option (Array α) :=
+  if c.holes = 0 ∨ c.unread.isEmpty then some c.finish else none
+
+/-- After a refused close, carry owners until the unread suffix is empty. -/
+private def carryUnread (c : Compaction α) : Nat → Option (Array α)
+  | 0 => c.close
+  | n + 1 => match c.next with
+    | none => c.close
+    | some (x, advanced) => do
+      let kept ← advanced.keep x
+      carryUnread kept n
+
+private theorem carryUnread_contents (c : Compaction α) :
+    carryUnread c c.unread.length = some c.finish := by
+  cases c with
+  | mk kept holes unread =>
+    induction unread generalizing kept holes with
+    | nil => simp [carryUnread, close]
+    | cons x xs ih =>
+      simp [carryUnread, next, keep, ih, finish, contents, List.append_assoc]
+
+/-- A contiguous cursor closes immediately. A separated cursor carries every
+    remaining owner once and then closes. -/
+def finishLoop (c : Compaction α) (fuel : Nat) : Option (Array α) :=
+  match c.close with
+  | some cells => some cells
+  | none => carryUnread c fuel
+
+theorem finishLoop_contents (c : Compaction α) :
+    finishLoop c c.unread.length = some c.finish := by
+  unfold finishLoop
+  cases h : c.close with
+  | none => exact carryUnread_contents c
+  | some xs =>
+    unfold close at h
+    split at h <;> simp_all
+
 theorem finish_start (xs : Array α) : finish (start xs) = xs := by
   simp [finish, contents, start]
 

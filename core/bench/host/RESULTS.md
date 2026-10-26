@@ -1,5 +1,7 @@
 # Generated batch host
 
+These historical measurements use `hostC`, a specialized Lean model/DSL-to-C emitter, rather than the ordinary `nativeC FILE` compiler for `.vive` procedures. They do not establish that these algorithms were implemented in ordinary Vive. C rendering, host adapters and the native toolchain remain separate trust boundaries.
+
 Vive emitted the batch application's `main`, worker loop, joins, I/O retry
 loops, cleanup branches and frame-indexing kernel. With four workers it
 read a 13,263,491-byte batch and wrote the 2,861,540-byte index in a median

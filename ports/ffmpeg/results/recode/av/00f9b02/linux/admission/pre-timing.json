@@ -1,0 +1,5 @@
+{
+  "verified_utc": "2026-10-26T18:41:48.553843+00:00",
+  "source": "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+  "timing_protocol": "Fresh 24 balanced pairs per case, six warmups, unchanged Linux runner; stdout discarded to /dev/null; pre-timing captures use same argv and nonseekable output protocol."
+}

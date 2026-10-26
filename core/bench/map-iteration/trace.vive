@@ -1,0 +1,179 @@
+import ../../std/owned_hash_map.vive
+
+resource IterPending data:owner
+
+private proc make_owner in id:word data?:owner ok id data err id
+  locals tail:word
+  xor tail id 90
+  owner.from data id tail else denied
+  return ok
+denied:
+  return err
+end
+
+private proc settle in value:IterPending ok - err -
+  locals data:owner
+  unpack value data
+  drop data
+  return ok
+end
+
+private proc insert in map:HashMap<owner,IterPending> key:owner value:IterPending ok map err map key value
+  locals occ:MapEntry<owner,IterPending> vac:MapVacant<owner,IterPending> prior:IterPending
+  call map_entry<owner,IterPending> map key occ prior vac -> replace vacant
+replace:
+  call settle prior -> close close
+close:
+  call map_close<owner,IterPending> occ value map -> done close
+vacant:
+  call map_vacant_insert<owner,IterPending> vac value map -> done recover
+recover:
+  call map_vacant_close<owner,IterPending> vac map key -> denied recover
+done:
+  return ok
+denied:
+  return err
+end
+
+private proc observe in key:ref<owner> value:ref<IterPending> h:word ok = err =
+  locals data:ref<owner> id:word
+  ref.load id key 0 else failed
+  mul h h 33
+  add h h id
+  ref.field data value data
+  ref.load id data 0 else release
+  mul h h 33
+  add h h id
+  drop data
+  return ok
+release:
+  drop data
+failed:
+  return err
+end
+
+# Keep the first pair across the next call, then read both through the same map.
+private proc scan in map:ref<HashMap<owner,IterPending>> pos:word h:word ok = err =
+  locals key:ref<owner> val:ref<IterPending> next_key:ref<owner> next_val:ref<IterPending>
+again:
+  call map_scan_next<owner,IterPending> map pos key val else end_scan
+  call map_scan_next<owner,IterPending> map pos next_key next_val else last
+  call observe key val h -> pair pair
+pair:
+  drop key
+  drop val
+  call observe next_key next_val h -> release release
+release:
+  drop next_key
+  drop next_val
+  jump again
+last:
+  call observe key val h -> finish finish
+finish:
+  drop key
+  drop val
+end_scan:
+  return ok
+end
+
+proc iter_trace in n:word start:word steps:word reserve:word result?:word ok = result err =
+  locals map:HashMap<owner,IterPending> view:ref<HashMap<owner,IterPending>> iter:HashMapIntoIter<owner,IterPending> key:owner data:owner val:IterPending kr:ref<owner> vr:ref<IterPending> i:word id:word count:word h:word
+  call map_init<owner,IterPending> map reserve else refused
+  set h 7
+  set i 0
+fill:
+  lt i n else inspect
+  call make_owner i key else inspect
+  add id i 32
+  call make_owner id data else held_key
+  pack val data
+  call insert map key val else held_pair
+  add i i 1
+  jump fill
+held_pair:
+  call settle val -> held_key held_key
+held_key:
+  drop key
+inspect:
+  ref.local view map
+  call scan view start h -> begin begin
+begin:
+  drop view
+begin_iter:
+  call map_into_iter<owner,IterPending> map iter -> drain begin_iter
+drain:
+  set i 0
+step:
+  eq i steps -> try_close next
+try_close:
+  call map_into_release_empty<owner,IterPending> iter -> released not_empty
+not_empty:
+  mul h h 33
+  add h h 13
+next:
+  call map_into_len<owner,IterPending> iter count else next
+  mul h h 33
+  add h h count
+  drop count
+  call map_into_next<owner,IterPending> iter key val else exhausted
+read:
+  ref.local kr key
+  ref.local vr val
+  call observe kr vr h -> settle_pair settle_pair
+settle_pair:
+  drop kr
+  drop vr
+  drop key
+  call settle val -> advance advance
+advance:
+  add i i 1
+  jump step
+exhausted:
+  call map_into_next<owner,IterPending> iter key val -> read release_empty
+release_empty:
+  call map_into_release_empty<owner,IterPending> iter -> done release_empty
+released:
+  mul h h 33
+  add h h 11
+done:
+  set result h
+  return ok
+refused:
+  return err
+end
+
+# Abandon a partially consumed iterator whose remaining owners are disposable.
+proc iter_drop in n:word steps:word result?:word ok = result err =
+  locals map:HashMap<owner,owner> iter:HashMapIntoIter<owner,owner> key:owner val:owner id:word i:word h:word
+  call map_init<owner,owner> map n else refused
+  set i 0
+fill:
+  lt i n else begin
+  call make_owner i key else begin
+  add id i 32
+  call make_owner id val else held_key
+  call map_put<owner,owner> map key val else held_pair
+  add i i 1
+  jump fill
+held_pair:
+  drop val
+held_key:
+  drop key
+begin:
+  call map_into_iter<owner,owner> map iter -> drain begin
+drain:
+  set h 0
+next:
+  lt h steps else done
+  call map_into_next<owner,owner> iter key val else done
+  drop key
+  drop val
+  add h h 1
+  jump next
+done:
+  set result h
+  drop iter
+  return ok
+refused:
+  return err
+end

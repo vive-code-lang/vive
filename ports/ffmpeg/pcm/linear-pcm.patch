@@ -1,0 +1,63 @@
+--- a/configure
++++ b/configure
+@@ -233,4 +233,5 @@
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-linear-pcm use checked Vive for standard linear PCM codecs [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+@@ -2012,4 +2013,5 @@
+     libaribb24
+     liblensfun
++    libvive_linear_pcm
+     libopencore_amrnb
+     libopencore_amrwb
+@@ -7259,4 +7261,6 @@
+                                  warn "using libfdk without pkg-config"; } }
+ flite_extralibs="-lflite_cmu_time_awb -lflite_cmu_us_awb -lflite_cmu_us_kal -lflite_cmu_us_kal16 -lflite_cmu_us_rms -lflite_cmu_us_slt -lflite_usenglish -lflite_cmulex -lflite"
++enabled libvive_linear_pcm && { require libvive_linear_pcm linear_vive.h "vive_pcm_u8" -lvive_linear_pcm;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_linear_pcm_extralibs"; }
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
+--- a/libavcodec/pcm.c
++++ b/libavcodec/pcm.c
+@@ -29,4 +29,7 @@
+ #include "libavutil/attributes.h"
+ #include "libavutil/float_dsp.h"
++#if CONFIG_LIBVIVE_LINEAR_PCM
++#include "linear_pcm.h"
++#endif
+ #include "libavutil/mem.h"
+ #include "libavutil/reverse.h"
+@@ -125,4 +128,15 @@
+         return ret;
+     dst = avpkt->data;
++
++#if CONFIG_LIBVIVE_LINEAR_PCM
++    int linear = vive_pcm_layout(avctx->codec->id);
++    if (linear) {
++        ret = vive_pcm_transfer(linear, frame, avpkt, sample_size, avpkt->size, true);
++        if (ret < 0)
++            av_packet_unref(avpkt);
++        *got_packet_ptr = ret >= 0;
++        return ret;
++    }
++#endif
+ 
+     switch (avctx->codec->id) {
+@@ -449,4 +463,15 @@
+         return ret;
+     samples = frame->data[0];
++
++#if CONFIG_LIBVIVE_LINEAR_PCM
++    int linear = vive_pcm_layout(avctx->codec_id);
++    if (linear) {
++        ret = vive_pcm_transfer(linear, frame, avpkt, sample_size, buf_size, false);
++        if (ret < 0)
++            av_frame_unref(frame);
++        *got_frame_ptr = ret >= 0;
++        return ret < 0 ? ret : buf_size;
++    }
++#endif
+ 
+     switch (avctx->codec_id) {

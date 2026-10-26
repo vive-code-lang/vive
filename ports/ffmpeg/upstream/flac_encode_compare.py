@@ -16,11 +16,12 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from flac_encode_build import OUT, REPO
+from flac_encode_build import CACHE, REPO
 from flac_encode_check import CASES, independent, packet_api, profile_input, stock_decode, succeeded
 from flac_upstream_check import RELEASE, REVISION
 
 BASE = "c9dd996663799e97a09eec5ce938ba0c182aa668"
+OUT = CACHE / "vive-flac-encode"
 PATCH = HERE.parent / "results/flac-encode/left-bound.patch"
 MODES = ("stock", "original", "left_only", "stereo_intervals")
 SEED = 20261026

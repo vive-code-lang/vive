@@ -105,7 +105,7 @@ end
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
 proc wav_stream_extent in tag:word channels:word align:word length:word frame?:word ok = frame err =
-  locals unit:word mask:word tail:word
+  locals unit:word frames:word tail:word
   eq length 0xffffffffffffffff -> open sized
 open:
   eq tag 1 else bad
@@ -119,8 +119,7 @@ ima:
 linear:
   set unit align
 check:
-  sub mask unit 1
-  and tail length mask
+  divmod frames tail length unit else bad
   eq tail 0 else bad
   set frame unit
   return ok
@@ -132,12 +131,9 @@ end
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
 proc wav_stream_frames in align:word left:word held:word count:word ready?:word carry?:word next?:word ok = ready carry next err =
-  locals mask:word room:word total:word tail:word bytes:word rest:word
+  locals frames:word room:word total:word tail:word bytes:word rest:word
   le 1 align else bad
-  le align 4 else bad
-  sub mask align 1
-  and tail align mask
-  eq tail 0 else bad
+  le align 32 else bad
   lt held align else bad
   eq count 0 -> eof fragment
 eof:
@@ -162,7 +158,7 @@ bounded:
   sub rest left count
 split:
   add total held count
-  and tail total mask
+  divmod frames tail total align else bad
   sub bytes total tail
   set ready bytes
   set carry tail

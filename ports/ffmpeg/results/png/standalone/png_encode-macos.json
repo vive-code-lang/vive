@@ -1,0 +1,213 @@
+{
+  "profile": "Static PNG encoder; raw frame to a nonseekable output stream",
+  "date": "2026-10-26",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "c_compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "compiler_source": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "compiler_build": "Isolated clean Core source archive, Lean 4.19.0, lake build nativeC",
+  "app_inputs": "png_encode*.vive and png_output.c in this revision; shared png_file_bits from png_file_samples.vive at 247c8b19b7cf6ba35be41e1e3d5b2acc340dcf81",
+  "direct_runtime_headers": "5b452f9f45662fe8610752243648b71609d561a6",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "reference_build": "New unpack/build from a codeload archive whose only top-level source directory and PAX comment identify 239f2c733de417201d7ad3b3b8b0d9b63285b2b1. Stock was built without the Vive registration.",
+  "validated_encoder_modes": [
+    {
+      "format": "gray",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "gray16be",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "monob",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "pal8",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "rgb24",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "rgb48be",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "rgba",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "rgba64be",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "ya16be",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    },
+    {
+      "format": "ya8",
+      "ordinary_plus_adam7": [
+        "none",
+        "sub",
+        "up",
+        "avg",
+        "paeth",
+        "mixed"
+      ]
+    }
+  ],
+  "images": 130,
+  "extra_dimensions": [
+    "1x1",
+    "1x9",
+    "9x1",
+    "2x3",
+    "257x91"
+  ],
+  "refusals": [
+    "zero-width",
+    "unknown-format",
+    "short-frame",
+    "extra-frame",
+    "short-palette",
+    "oversize",
+    "bad-filter",
+    "write-error",
+    "allocation-refusal"
+  ],
+  "exact_comparisons": [
+    "IHDR, pHYs and optional PLTE/tRNS metadata against stock",
+    "inflated bytes from a single zlib stream, independently calculated scanline residuals and stock encoder residuals",
+    "every chunk CRC, contiguous IDATs, final IEND and exact end-of-input",
+    "pinned stock PNG decode of every output against the original raw frame converted to RGBA by pinned stock rawvideo"
+  ],
+  "streaming": [
+    {
+      "name": "multi-IDAT-adam0",
+      "fmt": "rgba",
+      "width": 257,
+      "height": 91,
+      "adam7": false,
+      "pred": "paeth",
+      "idats": 23,
+      "compressed_bytes": 93675,
+      "filtered_bytes": 93639,
+      "rgba_bytes": 93548,
+      "adapter_workspace_bytes": 3085
+    },
+    {
+      "name": "multi-IDAT-adam1",
+      "fmt": "rgba",
+      "width": 257,
+      "height": 91,
+      "adam7": true,
+      "pred": "paeth",
+      "idats": 23,
+      "compressed_bytes": 93756,
+      "filtered_bytes": 93720,
+      "rgba_bytes": 93548,
+      "adapter_workspace_bytes": 3085
+    }
+  ],
+  "allocation_scope": "Instrumented only the host adapter allocation. zlib keeps its own compression state; its internal allocations are not measured.",
+  "builds": [
+    "release direct driver",
+    "ASan/UBSan direct driver and generated sources",
+    "live standalone release CLI, stdin and stdout",
+    "entire ASan/UBSan standalone CLI, stdin and stdout; confirmed ASan and UBSan imports with nm"
+  ],
+  "commands": [
+    "python3 ports/ffmpeg/upstream/png_build.py --mode stock --out FRESH_ROOT --archive ARCHIVE",
+    "make -C FRESH_ROOT/stock fate-lavf-png fate-lavf-gray16be.png fate-lavf-rgb48be.png KEEP_FILES=1",
+    "python3 ports/ffmpeg/build.py --native-c NATIVE_C --out CLI_DIR",
+    "python3 ports/ffmpeg/png_encode_check.py --native-c NATIVE_C --reference FRESH_ROOT/stock/ffmpeg --fate-images FRESH_ROOT/stock/tests/data/images --cli CLI_DIR/vive-ffmpeg --sanitize --report RELEASE_CLI_CHECKS",
+    "python3 ports/ffmpeg/build.py --native-c NATIVE_C --sanitize --out SAN_CLI_DIR",
+    "python3 ports/ffmpeg/png_encode_check.py --native-c NATIVE_C --reference FRESH_ROOT/stock/ffmpeg --fate-images FRESH_ROOT/stock/tests/data/images --cli SAN_CLI_DIR/vive-ffmpeg --sanitize --report SAN_CLI_CHECKS"
+  ],
+  "limitations": [
+    "macOS arm64; input raw frame is resident",
+    "APNG, per-frame ancillary metadata, explicit density and compression options not exercised",
+    "System zlib was linked without sanitizer instrumentation. No binary-size or speed comparison."
+  ],
+  "standalone_build": "bbbe3e31717bf8e7e0c6c1416272a22656a6a415 worktree plus the PNG encoder, build/CLI wiring and concurrent media integration; the five generated PNG C units in the tested release executable were byte-matched to separate exports from the recorded compiler.",
+  "tested_cli_edges": [
+    "numeric and named predictors",
+    "default RGBA and Paeth",
+    "named output",
+    "short/excess input preserves output"
+  ],
+  "stock_png_files_identical": 130,
+  "fate_input_images": 39,
+  "fate_source": "Fresh stock build: make fate-lavf-png fate-lavf-gray16be.png fate-lavf-rgb48be.png KEEP_FILES=1; 13 retained images per target.",
+  "fate_encodes": 78,
+  "fate_stock_encodes_byte_identical": 78,
+  "fate_ordinary_images_reproduced_exactly": 39,
+  "pixel_guarantee": "All 208 tested PNGs were byte-identical to an encode from the same raw frame by the pinned macOS stock build. Both CLI binaries matched the direct encoder byte-for-byte. Every PNG decoded to its expected RGBA pixels with stock. Identical compressed bytes are a result for these builds, images and zlib.",
+  "linkage": "Both standalone CLI binaries link system libz (/usr/lib/libz.1.dylib reported 1.2.12); neither links libavcodec."
+}

@@ -36,6 +36,11 @@ static int guarded_buffer(AVCodecContext *ctx, AVFrame *frame, int flags)
             return AVERROR(ENOMEM);
         frame->data[plane] = frame->buf[plane]->data;
         memset(frame->data[plane], 0xa5, stride);
+        if (ctx->opaque) {
+            AVBufferRef **guards = ctx->opaque;
+            guards[plane] = av_buffer_ref(frame->buf[plane]);
+            assert(guards[plane]);
+        }
     }
     frame->extended_data = frame->data;
     return 0;
@@ -113,6 +118,9 @@ int main(int argc, char **argv)
     assert(fmt != AV_SAMPLE_FMT_NONE);
     ctx->request_sample_fmt = fmt;
     ctx->thread_count = 1;
+    AVBufferRef *guards[AV_NUM_DATA_POINTERS] = { 0 };
+    if (getenv("VIVE_FLAC_CHECK_UNTOUCHED"))
+        ctx->opaque = guards;
     if (pcm)
         ctx->get_buffer2 = guarded_buffer;
     if (getenv("VIVE_FLAC_STRICT"))
@@ -127,13 +135,20 @@ int main(int argc, char **argv)
         fclose(info);
     }
     int ret = avcodec_open2(ctx, codec, NULL);
-    uint64_t frames = 0, samples = 0, digest = 0, start = nanoseconds();
+    uint64_t frames = 0, samples = 0, digest = 0, start = pcm ? 0 : nanoseconds();
     for (int pass = 0; ret >= 0 && pass < atoi(argv[4]); ++pass) {
         for (size_t j = 0; ret >= 0 && j < count; ++j) {
             ret = avcodec_send_packet(ctx, packets[j]);
             while (ret >= 0 && (ret = avcodec_receive_frame(ctx, frame)) >= 0) {
                 int n = frame->nb_samples, ch = frame->ch_layout.nb_channels;
-                assert(frame->format == fmt && n > 0 && ch > 0 && frame->sample_rate > 0);
+                enum AVSampleFormat actual = ctx->bits_per_raw_sample > 16
+                    ? (av_sample_fmt_is_planar(fmt) ? AV_SAMPLE_FMT_S32P : AV_SAMPLE_FMT_S32) : fmt;
+                assert(frame->format == actual && n > 0 && ch > 0 && frame->sample_rate > 0);
+                if (getenv("VIVE_FLAC_TRACE_FRAMES")) {
+                    assert(frame->ch_layout.order == AV_CHANNEL_ORDER_NATIVE);
+                    fprintf(stderr, "frame %d %d %d %s %" PRIu64 "\n", n, ch, frame->sample_rate,
+                            av_get_sample_fmt_name(frame->format), frame->ch_layout.u.mask);
+                }
                 for (int c = 0; c < ch; ++c)
                     digest += (uint64_t)sample(frame, 0, c) + sample(frame, n - 1, c);
                 if (pcm)
@@ -146,7 +161,7 @@ int main(int argc, char **argv)
                 ret = 0;
         }
     }
-    uint64_t elapsed = nanoseconds() - start;
+    uint64_t elapsed = pcm ? 0 : nanoseconds() - start;
     if (ret < 0)
         fprintf(stderr, "AVCodec error %d %s; published %" PRIu64 " frames\n",
                 ret, av_err2str(ret), frames);
@@ -155,6 +170,12 @@ int main(int argc, char **argv)
     printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n", elapsed, frames, samples, digest);
     av_frame_free(&frame);
     avcodec_free_context(&ctx);
+    for (int p = 0; p < AV_NUM_DATA_POINTERS && guards[p]; ++p) {
+        for (size_t i = 0; i < guards[p]->size; ++i)
+            assert(guards[p]->data[i] == 0xa5);
+        av_buffer_unref(&guards[p]);
+        fputs("untouched plane\n", stderr);
+    }
     for (size_t i = 0; i < count; ++i)
         av_packet_free(&packets[i]);
     free(packets);

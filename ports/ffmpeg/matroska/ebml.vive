@@ -1,0 +1,206 @@
+import storage
+
+# The first byte supplies the VINT width before its remaining bytes arrive.
+private proc ebml_width in byte:word maximum:word marker:word width:word ok = err =
+  lt 0 maximum ?
+  le maximum 8 ?
+  lt 0 byte ?
+  set marker 128
+  set width 1
+next:
+  lt byte marker -> wide done
+wide:
+  shr marker marker 1
+  add width width 1
+  le width maximum ?
+  jump next
+done:
+  return ok
+end
+
+# RFC 8794 section 4. Return markerless data, width, and whether all data bits
+# are one. That last pattern means unknown size only in element-size context.
+proc ebml_vint in src:bytes pos:word end:word maximum:word value:word width:word ones:word ok = err =
+  locals p:word byte:word marker:word room:word n:word all:word bits:word acc:word
+  lt pos end ?
+  bytes.load byte src pos ?
+  set marker 0
+  set n 0
+  call ebml_width byte maximum marker n ?
+  sub room end pos
+  le n room ?
+  sub all marker 1
+  and acc byte all
+  set p pos
+  add p p 1
+  sub bits n 1
+more:
+  eq bits 0 -> done octet
+octet:
+  bytes.load byte src p ?
+  shl acc acc 8
+  xor acc acc byte
+  shl all all 8
+  xor all all 255
+  add p p 1
+  sub bits bits 1
+  jump more
+done:
+  set value acc
+  set width n
+  eq acc all -> unknown finite
+unknown:
+  set ones 1
+  return ok
+finite:
+  set ones 0
+  return ok
+end
+
+# Decode only the element header. A finite body need not have arrived yet.
+# Element IDs retain their width marker, including the assigned ID 0x80.
+proc ebml_head in src:bytes pos:word limit:word id:word body:word size:word unknown:word ok = err =
+  locals at:word max:word n:word mark:word v:word w:word flag:word last:word
+  set v 0
+  set w 0
+  set flag 0
+  set max 4
+  call ebml_vint src pos limit max v w flag ?
+  eq flag 0 ?
+  mul n w 7
+  shl mark 1 n
+  shr last mark 7
+  sub last last 1
+  le last v ?
+  xor id mark v
+  add at pos w
+  set max 8
+  call ebml_vint src at limit max v w flag ?
+  add body at w
+  set unknown flag
+  set size v
+  return ok
+end
+
+proc ebml_element in src:bytes pos:word limit:word id:word body:word end:word unknown:word ok = err =
+  locals n:word amount:word room:word
+  bytes.len n src
+  le limit n ?
+  set amount 0
+  call ebml_head src pos limit id body amount unknown ?
+  eq unknown 0 -> finite unbounded
+finite:
+  sub room limit body
+  le amount room ?
+  add end body amount
+  return ok
+unbounded:
+  set end limit
+  return ok
+end
+
+# need is the length to read next (at most twelve bytes). A nonzero ID means
+# that this precise header is complete. Invalid markers refuse immediately.
+proc mkv_head_need in src:bytes need?:word tag?:word size?:word unknown?:word ok = need tag size unknown err =
+  locals n:word byte:word marker:word idBytes:word sizeBytes:word max:word required:word id:word body:word length:word open:word zero:word
+  bytes.len n src
+  set required 1
+  eq n 0 -> more first
+first:
+  bytes.load byte src 0 ?
+  set max 4
+  set marker 0
+  set idBytes 0
+  call ebml_width byte max marker idBytes ?
+  add required idBytes 1
+  lt n required -> more size_byte
+size_byte:
+  bytes.load byte src idBytes ?
+  set max 8
+  set sizeBytes 0
+  call ebml_width byte max marker sizeBytes ?
+  add required idBytes sizeBytes
+  lt n required -> more complete
+complete:
+  eq n required ?
+  set zero 0
+  set id 0
+  set body 0
+  set length 0
+  set open 0
+  call ebml_head src zero n id body length open ?
+  set tag id
+  set size length
+  set unknown open
+  set need required
+  return ok
+more:
+  set need required
+  set tag 0
+  set size 0
+  set unknown 0
+  return ok
+end
+
+# Scan the complete finite parent. A requested element appears at most once;
+# if absent, both returned offsets are zero. A real element body starts after its ID.
+proc ebml_find in src:bytes start:word limit:word wanted:word body:word end:word ok = err =
+  locals p:word tag:word a:word b:word open:word found:word
+  set p start
+  set body 0
+  set end 0
+  set tag 0
+  set a 0
+  set b 0
+  set open 0
+  set found 0
+next:
+  eq p limit -> done element
+element:
+  call ebml_element src p limit tag a b open ?
+  eq open 0 ?
+  eq tag wanted -> match advance
+match:
+  eq found 0 ?
+  set found 1
+  set body a
+  set end b
+advance:
+  set p b
+  jump next
+done:
+  return ok
+end
+
+proc ebml_uint in src:bytes start:word end:word value:word ok = err =
+  locals p:word n:word byte:word
+  le start end ?
+  sub n end start
+  le n 8 ?
+  set value 0
+  set p start
+next:
+  eq p end -> done octet
+octet:
+  bytes.load byte src p ?
+  shl value value 8
+  xor value value byte
+  add p p 1
+  jump next
+done:
+  return ok
+end
+
+proc ebml_field in src:bytes start:word end:word id:word fallback:word value:word ok = err =
+  locals a:word b:word
+  set a 0
+  set b 0
+  call ebml_find src start end id a b ?
+  eq a 0 -> missing present
+missing:
+  set value fallback
+  return ok
+present:
+  call ebml_uint src a b value ?
+  return ok
+end

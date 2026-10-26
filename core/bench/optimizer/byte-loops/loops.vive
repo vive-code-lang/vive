@@ -1,0 +1,59 @@
+import storage
+
+private proc fill in dst:mutbytes i:word stop:word value:word ok = err =
+next:
+  lt i stop -> put done
+put:
+  bytes.store dst i value else refused
+  add i i 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+proc fill_range in dst:mutbytes start:word stop:word value:word out?:word ok = out err =
+  call fill dst start stop value else refused
+  set out start
+  return ok
+refused:
+  return err
+end
+
+proc sum_range in src:bytes start:word stop:word out?:word ok = out err =
+  locals byte:word sum:word
+  set sum 0
+next:
+  lt start stop -> read done
+read:
+  bytes.load byte src start else refused
+  add sum sum byte
+  add start start 1
+  jump next
+done:
+  set out sum
+  return ok
+refused:
+  return err
+end
+
+# Loading into the index invalidates the comparison until it is tested again.
+proc chase_range in src:bytes start:word stop:word out?:word ok = out err =
+  locals remaining:word last:word
+  set remaining 3
+  set last 0
+next:
+  lt start stop -> read done
+read:
+  bytes.load start src start else refused
+  bytes.load last src start else refused
+  add start start 1
+  sub remaining remaining 1
+  eq remaining 0 -> done next
+done:
+  set out last
+  return ok
+refused:
+  return err
+end

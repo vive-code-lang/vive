@@ -1,0 +1,54 @@
+import storage
+
+proc wav_fmt_size in format:word rate:word bits:word mask:word size?:word ok = size err =
+  lt 48000 rate -> extended precision
+precision:
+  lt 16 bits -> extended layout
+layout:
+  eq mask 0 -> basic mono
+mono:
+  eq mask 4 -> basic stereo
+stereo:
+  eq mask 3 -> basic extended
+basic:
+  eq format 1 -> pcm law
+pcm:
+  set size 16
+  return ok
+law:
+  set size 18
+  return ok
+extended:
+  set size 40
+  return ok
+end
+
+# ff_end_tag writes the pad only while the stored data size fits below
+# the reserved 32-bit sentinel. Larger seekable stock files have no pad.
+proc wav_ffmpeg_pad in size:word pad?:word ok = pad err =
+  lt size 0xffffffff -> small large
+small:
+  and pad size 1
+  return ok
+large:
+  set pad 0
+  return ok
+end
+
+# Normal RIFF chunks include a physical pad for odd sizes. Only the stock
+# RF64/BW64 data path can end on an odd unpadded size at or above UINT32_MAX.
+proc wav_chunk_pad in kind:word strict:word id:word size:word pad?:word ok = pad err =
+  eq strict 0 -> compatibility regular
+compatibility:
+  eq id 0x61746164 -> wide regular
+wide:
+  eq kind 1 -> stock bw
+bw:
+  eq kind 2 -> stock regular
+stock:
+  call wav_ffmpeg_pad size pad ?
+  return ok
+regular:
+  and pad size 1
+  return ok
+end

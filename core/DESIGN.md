@@ -92,6 +92,38 @@ In a completion-based I/O reactor, a cancellation acknowledgement can arrive bef
 
 Shared mutable memory also needs an ordering rule. A publisher writes a payload, then makes a generation visible with a release store. A reader gets a read-only loan after an acquire load observes that generation. Reusing one ready bit for successive publications admits a schedule where the reader sees the older release while trying to read the newer payload. The safe interface refuses generation reuse on exhaustion. The proof covers a single producer, one flag and stable write-once payloads. [Publication model](Vive/Publish.lean) · [C++ atomic ordering](https://eel.is/c++draft/atomics.order#2)
 
+## Source algorithms and native support
+
+Put algorithms, data structures, codecs and application policy in checked Vive
+libraries. Core provides the smallest set of operations needed to express and
+check those libraries. A library type should be able to say who owns a value,
+which part of storage a borrower may access and what each exit returns. The
+compiler may specialize a generic body, erase a proven check or choose a
+layout using those facts wherever they hold. An independently authored body
+with the same instructions and proved properties qualifies for the same
+optimization.
+
+When ordinary source is awkward or slow, first identify what the compiler
+cannot express or prove. If the missing fact already follows from the types
+and control flow, improve the analysis. If it must cross a call boundary,
+extend what a library signature can express. Add a primitive only for a
+machine operation or safety invariant that those mechanisms cannot provide.
+Give it the narrowest ownership and failure behavior the caller needs. Qualify
+the resulting library against an independent implementation, including
+refusal, partial effects and resource cleanup, before making a performance claim.
+
+Vector shifts, sparse-gap growth, packed-byte maps and compaction finish now
+run their Vive bodies. For example, `compact_finish<T>` carries unread
+owners into holes using ordinary calls and cursor steps. `compact.close`
+checks whether the live elements are contiguous and transfers the existing
+buffer. The native boundary still includes allocation and growth, sparse
+occupancy and compiler-derived structural disposal. A future library cursor
+over one allocation would need to represent disjoint initialized regions,
+exclusive moves and a single release obligation. That capability is a design
+candidate. The specialized Kernel, Scan, Pipeline and HostC experiments
+measure their own emitters. [Checked compaction](std/compaction.vive) ·
+[Audited native boundary](runtime/README.md)
+
 ## Implications for generated code
 
 The ordinary table walk keeps bounds and allocation failure observable on all three implementations. At 8,191 dependent loads, Vive took 1.100× the paired time of C++ and Rust. At 4,194,303 loads it took 0.987× C++ and 1.001× Rust. The application object contained 593 instruction bytes versus 417 for C++ and 416 for Rust. Giving Clang a disjoint frame-pointer annotation reproduced the original machine instructions byte for byte. These experiments keep the source typing rules fixed while testing a proposed code-generation change. [Matched table walk](bench/ordinary/RESULTS.md) · [Frame experiment](bench/ordinary/frames/RESULTS.md)

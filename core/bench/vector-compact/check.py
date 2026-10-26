@@ -57,6 +57,9 @@ def expected(pending, n, keep, steps, mode, denied):
             settle(item,pending)
         if pending and kept:
             h = (h*33 + kept[-1][1]) & MASK
+    if pending and mode == 3:
+        contiguous = len(kept) == processed or processed == n
+        h = (h * 33 + (21 if contiguous else 31)) & MASK
     for item in reversed(kept + original[processed:]):
         settle(item,pending)
     fault = not pending and mode != 0
@@ -68,6 +71,9 @@ def cases(pending):
     for n in range(7):
         for mask,steps,mode in product(range(1<<n),range(n+2),modes):
             yield n,mask,steps,mode,-1
+    if pending:
+        for n,mask,steps in product((0,3,7),(0,1,5,127),(0,1,2,5,8)):
+            yield n,mask,steps,3,-1
     for n,mask,steps,mode,denied in product((0,5,9),(0,42,511),(0,3,10),modes,range(12)):
         yield n,mask,steps,mode,denied
 
@@ -85,7 +91,10 @@ def main(sanitize):
             histories=list(cases(pending))
             total += len(histories)
             text=''.join(' '.join(map(str,args))+'\n' for args in histories)
-            rows=subprocess.check_output([exe],input=text,text=True).splitlines()
+            input_file = tmp / 'histories.txt'
+            input_file.write_text(text)
+            with input_file.open() as stdin:
+                rows = subprocess.check_output([exe], stdin=stdin, text=True).splitlines()
             for i,(args,row) in enumerate(zip(histories,rows,strict=True)):
                 ok,h,calls,events,fault=expected(pending,*args)
                 fields=row.split()
@@ -111,10 +120,10 @@ def illegal(tmp):
         f.write_text('import storage\nresource Pending data:owner\nproc bad in '+args+' ok = err =\n  locals '+locals_+'\n  '+'\n  '.join(lines)+'\nend\n')
         proc=subprocess.run([BINS/'vive','check',f],text=True,capture_output=True)
         assert proc.returncode==1 and reason in proc.stderr,(label,proc.stderr)
-    for name,op in [('advance','compact.next cur x'),('retain','compact.keep cur y'),('finish','compact.finish v cur')]:
+    for name,op in [('advance','compact.next cur x'),('retain','compact.keep cur y'),('close','compact.close v cur')]:
         args='cur:compact<owner> x?:owner y:owner v?:buffer<owner>'
         rejected('borrow_'+name,args,'r:ref<owner>',
-                 ['compact.last r cur else fail',op+('' if name=='finish' else ' else fail'),'fault','fail:','fault'],
+                 ['compact.last r cur else fail',op+' else fail','fault','fail:','fault'],
                  'live read span or reference')
     rejected('old','v:buffer<owner> x?:owner','cur:compact<owner>',
              ['compact.open cur v','buffer.take v x else fail','fault','fail:','fault'],'not definitely live')

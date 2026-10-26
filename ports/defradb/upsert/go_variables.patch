@@ -1,0 +1,138 @@
+--- a/crates/query/src/query_parse/parser.rs
++++ b/crates/query/src/query_parse/parser.rs
+@@ -27,7 +27,10 @@
+     parse_cid_value, parse_doc_ids_value, parse_optional_int_value, resolve_bool_value,
+     resolve_string_value,
+ };
+-use super::variables::{extract_variable_defaults, merge_variables, validate_required_variables};
++use super::variables::{
++    extract_variable_defaults, merge_variables, validate_required_variables,
++    validate_upsert_update_positions,
++};
+ 
+ /// Type of explain output requested.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+@@ -431,6 +434,16 @@
+         }
+     })?;
+ 
++    // First pass: collect all fragment definitions
++    let mut fragments: RapidHashMap<String, &FragmentDefinition<'_, String>> = RapidHashMap::new();
++    for def in &doc.definitions {
++        if let Definition::Fragment(frag) = def {
++            fragments.insert(frag.name.clone(), frag);
++        }
++    }
++
++    validate_upsert_update_positions(&doc, &fragments)?;
++
+     // Check for introspection queries (__schema, __type, __typename) before
+     // normal parsing. These are handled separately by executing against the
+     // GraphQL schema.
+@@ -438,14 +451,6 @@
+         return Ok(ParsedOperation::Introspection {
+             query: query.to_string(),
+         });
+-    }
+-
+-    // First pass: collect all fragment definitions
+-    let mut fragments: RapidHashMap<String, &FragmentDefinition<'_, String>> = RapidHashMap::new();
+-    for def in &doc.definitions {
+-        if let Definition::Fragment(frag) = def {
+-            fragments.insert(frag.name.clone(), frag);
+-        }
+     }
+ 
+     // Count operations (not fragments) to validate operation_name
+--- a/crates/query/src/query_parse/variables.rs
++++ b/crates/query/src/query_parse/variables.rs
+@@ -1,12 +1,15 @@
+ //! Variable handling for GraphQL queries
+ 
+-use rapidhash::{HashMapExt, RapidHashMap};
++use rapidhash::{HashMapExt, HashSetExt, RapidHashMap, RapidHashSet};
+ 
+-use graphql_parser::query::{Type, VariableDefinition};
++use graphql_parser::query::{
++    Definition, Document, OperationDefinition, Selection, Type, Value, VariableDefinition,
++};
+ use serde_json::Value as JsonValue;
+ 
+ use crate::error::{QueryError, Result};
+ 
++use super::parser::FragmentMap;
+ use super::values::graphql_value_to_json_no_vars;
+ 
+ /// Merge provided variables with default values.
+@@ -73,3 +76,71 @@
+     }
+     Ok(())
+ }
++
++/// Check update-variable positions in every operation before selecting or executing one.
++/// Fragments use the declarations of each operation that reaches them.
++pub(super) fn validate_upsert_update_positions<'a>(
++    document: &'a Document<'a, String>,
++    fragments: &FragmentMap<'a>,
++) -> Result<()> {
++    for definition in &document.definitions {
++        let Definition::Operation(OperationDefinition::Mutation(op)) = definition else {
++            continue;
++        };
++        let mut pending: Vec<_> = op.selection_set.items.iter().rev().collect();
++        let mut visited = RapidHashSet::new();
++        while let Some(selection) = pending.pop() {
++            match selection {
++                Selection::InlineFragment(fragment) => {
++                    pending.extend(fragment.selection_set.items.iter().rev());
++                }
++                Selection::FragmentSpread(spread) => {
++                    if visited.insert(&spread.fragment_name) {
++                        if let Some(fragment) = fragments.get(&spread.fragment_name) {
++                            pending.extend(fragment.selection_set.items.iter().rev());
++                        }
++                    }
++                }
++                Selection::Field(field) => {
++                    let Some(collection) = field.name.strip_prefix("upsert_") else { continue };
++                    let Some((_, Value::Variable(name))) =
++                        field.arguments.iter().find(|(name, _)| name == "update") else { continue };
++                    let definition = op.variable_definitions.iter().find(|def| &def.name == name)
++                        .ok_or_else(|| {
++                            let detail = op.name.as_ref().map(|op| format!(" by operation \"{op}\""))
++                                .unwrap_or_default();
++                            QueryError::parse(format!("Variable \"${name}\" is not defined{detail}."))
++                        })?;
++                    let expected = format!("{collection}MutationInputArg");
++                    let allowed = match &definition.var_type {
++                        Type::NonNullType(inner) if definition.default_value.is_some() => {
++                            return Err(QueryError::parse(format!(
++                                "Variable \"${name}\" of type \"{}\" is required and will not use the default value. Perhaps you meant to use type \"{inner}\".",
++                                definition.var_type,
++                            )));
++                        }
++                        Type::NonNullType(inner) => {
++                            matches!(inner.as_ref(), Type::NamedType(n) if n == &expected)
++                        }
++                        Type::NamedType(n) => n == &expected && definition.default_value.is_some(),
++                        Type::ListType(_) => false,
++                    };
++                    if !allowed {
++                        return Err(QueryError::parse(format!(
++                            "Variable \"${name}\" of type \"{}\" used in position expecting type \"{expected}!\".",
++                            definition.var_type,
++                        )));
++                    }
++                    if let Some(value) = &definition.default_value {
++                        if !matches!(value, Value::Null | Value::Object(_)) {
++                            return Err(QueryError::parse(format!(
++                                "Variable \"${name}\" has invalid default value: {value}.\nExpected \"{expected}\", found not an object."
++                            )));
++                        }
++                    }
++                }
++            }
++        }
++    }
++    Ok(())
++}

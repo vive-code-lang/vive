@@ -1,0 +1,72 @@
+"""Build pinned stock and optional checked Layer III FFmpeg executables."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0,str(ROOT))
+from ports.ffmpeg.upstream.build import CACHE, prepare
+
+OUT = CACHE/"mpaudio-registered"
+EXPORTS = {"mpa_header":"frame", "mp3_side_info":"side_info",
+           "mp3_reorder":"spectral", "mp3_antialias_fixed":"spectral"}
+
+
+def library(out, native, cc):
+    inc = out/"include"
+    inc.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE/"adapter_vive.h", inc/"vive_mpaudio.h")
+    shutil.copyfile(HERE/"adapter.h", inc/"vive_mpaudio_adapter.h")
+    objects = []
+    for name, module in EXPORTS.items():
+        source, obj = out/(name+".c"), out/(name+".o")
+        with source.open("w") as dest:
+            subprocess.run([native, "export", HERE/(module+".vive"), name, "vive_"+name],
+                           cwd=ROOT/"core", stdout=dest, check=True)
+        subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",ROOT/"core/runtime","-include",inc/"vive_mpaudio.h",
+                        "-c",source,"-o",obj],check=True)
+        objects.append(obj)
+    subprocess.run(["ar","rcs",out/"libvive_mpaudio.a",*objects],check=True)
+
+
+def build(out, mode, native, cc, archive, jobs):
+    out.mkdir(parents=True,exist_ok=True)
+    src, target = out/("src-"+mode), out/mode
+    if src.is_symlink() or target.is_symlink():
+        raise ValueError(f"Choose an isolated output directory for {mode}")
+    prepare(src,archive)
+    target.mkdir(exist_ok=True)
+    flags = ["--disable-everything","--disable-autodetect","--disable-doc","--disable-debug","--disable-ffplay",
+             "--enable-ffmpeg","--enable-ffprobe","--enable-protocol=file,pipe","--enable-demuxer=mp3,wav,pcm_s16le,pcm_f32le",
+             "--enable-muxer=pcm_s16le,pcm_f32le","--enable-decoder=mp3,mp3float,pcm_s16le,pcm_f32le",
+             "--enable-encoder=pcm_s16le,pcm_f32le","--enable-parser=mpegaudio","--enable-filter=atrim,aresample,aformat,anull",
+             "--cc="+cc]
+    env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
+    if mode == "vive":
+        link = out/"link"
+        library(link,native,cc)
+        patch = HERE/"registered.patch"
+        if subprocess.run(["git","apply","--reverse","--check",patch],cwd=src,env=env,capture_output=True).returncode:
+            subprocess.run(["git","apply",patch],cwd=src,env=env,check=True)
+        (src/"libavcodec/mpegaudiodec_template.c").touch()
+        flags += ["--enable-version3","--enable-libvive-mpaudio",f"--extra-cflags=-I{link/'include'}",
+                  f"--extra-ldflags=-L{link}"]
+    subprocess.run([src/"configure",*flags],cwd=target,env=env,check=True)
+    subprocess.run(["make",f"-j{jobs}","ffmpeg","ffprobe"],cwd=target,env=env,check=True)
+
+
+if __name__ == "__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--out",type=Path,default=OUT)
+    p.add_argument("--archive",type=Path,default=CACHE/"n8.1.1.tar.gz")
+    p.add_argument("--native-c",type=Path,default=ROOT/"core/.lake/build/bin/nativeC")
+    p.add_argument("--mode",choices=("stock","vive","both"),default="both")
+    p.add_argument("--cc",default=os.environ.get("CC","cc"))
+    p.add_argument("-j",type=int,default=8)
+    args=p.parse_args()
+    for mode in (("stock","vive") if args.mode=="both" else (args.mode,)):
+        build(args.out.resolve(),mode,args.native_c.resolve(),args.cc,args.archive.resolve(),args.j)

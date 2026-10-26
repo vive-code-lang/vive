@@ -1,0 +1,223 @@
+import ebml.vive
+import ../avutil/time/time.vive
+
+# Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
+# the first is a biased signed difference from the previous frame's length.
+private proc mkv_piece in src:bytes mode:word index:word limit:word pos:word size:word ok = err =
+  locals byte:word v:word w:word ones:word max:word bits:word bias:word delta:word
+  eq mode 1 -> xiph ebml
+xiph:
+  set size 0
+xiph_byte:
+  lt pos limit ?
+  bytes.load byte src pos ?
+  add pos pos 1
+  add size size byte
+  le size 0x7fffffff ?
+  eq byte 255 -> xiph_byte done
+ebml:
+  eq mode 3 ?
+  set v 0
+  set w 0
+  set ones 0
+  set max 8
+  call ebml_vint src pos limit max v w ones ?
+  add pos pos w
+  eq index 0 -> first signed
+first:
+  set size v
+  jump check
+signed:
+  mul bits w 7
+  sub bits bits 1
+  shl bias 1 bits
+  sub bias bias 1
+  lt v bias -> negative positive
+negative:
+  sub delta bias v
+  le delta size ?
+  sub size size delta
+  jump check
+positive:
+  sub delta v bias
+  add size size delta
+check:
+  le size 0x7fffffff ?
+done:
+  return ok
+end
+
+# Confirm every size (including the inferred final size) before any frame
+# offsets are published. Xiph/EBML are scanned once more to write the result.
+private proc mkv_layout in src:bytes start:word end:word mode:word align:word count:word data:word ok = err =
+  locals n:word span:word size:word index:word last:word total:word room:word position:word residue:word mask:word
+  bytes.len n src
+  le start end ?
+  le end n ?
+  sub span end start
+  le span 0x7fffffff ?
+  sub mask align 1
+  set data start
+  eq mode 0 -> none lacing
+none:
+  set count 1
+  and residue span mask
+  eq residue 0 ?
+  return ok
+lacing:
+  le mode 3 ?
+  lt data end ?
+  bytes.load count src data ?
+  # Matroska lacing is for two or more frames, up to 256.
+  lt 0 count ?
+  add count count 1
+  add data data 1
+  sub span end data
+  eq mode 2 -> exact variable
+exact:
+  divmod size residue span count ?
+  eq residue 0 ?
+  and residue size mask
+  eq residue 0 ?
+  return ok
+variable:
+  set position data
+  set total 0
+  set size 0
+  set index 0
+  sub last count 1
+next:
+  eq index last -> final piece
+piece:
+  call mkv_piece src mode index end position size ?
+  and residue size mask
+  eq residue 0 ?
+  sub room end position
+  le total room ?
+  sub room room total
+  le size room ?
+  add total total size
+  add index index 1
+  jump next
+final:
+  sub room end position
+  sub size room total
+  and residue size mask
+  eq residue 0 ?
+  set data position
+  return ok
+end
+
+# Emit 32-byte little-endian records [payload offset, size, PTS, duration].
+# UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
+# maximum scratch for any Matroska Block is 256 records. On refusal even its
+# bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
+proc mkv_laced_frames in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word delay:word table:mutbytes out?:word ok = out err =
+  locals align:word count:word data:word total:word cap:word needed:word left:word rnd:word step:word max:word
+  locals index:word last:word read:word at:word size:word pos:word residue:word before:word after:word stamp:word dt:word
+  lt 0 scale ?
+  le delay 0x7fffffffffffffff ?
+  le channels 2 ?
+  eq channels 0 -> video audio
+video:
+  set align 1
+  jump flags
+audio:
+  mul align channels 2
+flags:
+  eq mode 0 -> layout enabled
+enabled:
+  eq allow 1 ?
+layout:
+  set count 0
+  set data 0
+  call mkv_layout src start end mode align count data ?
+  mul needed count 32
+  bytes.len cap table
+  le needed cap ?
+  eq duration 0xffffffffffffffff -> fallback explicit
+explicit:
+  eq duration 0 -> fallback use_duration
+use_duration:
+  set total duration
+  jump time_range
+fallback:
+  # Divide the product only after proving it is representable.
+  divmod max residue 0xffffffffffffffff count ?
+  le defaultNs max ?
+  mul total defaultNs count
+  divmod total residue total scale ?
+time_range:
+  le total 0x7fffffffffffffff ?
+  eq time 0x8000000000000000 -> prepare bound_time
+bound_time:
+  sub left 0x7fffffffffffffff total
+  le time left ?
+prepare:
+  set rnd 0
+  set at data
+  set read start
+  add read read 1
+  set size 0
+  set index 0
+  set pos 0
+  set before 0
+  sub last count 1
+next:
+  eq index count -> done frame
+frame:
+  eq index last -> final earlier
+final:
+  sub size end at
+  jump emit
+earlier:
+  eq mode 2 -> fixed variable
+fixed:
+  sub size end data
+  divmod size residue size count ?
+  jump emit
+variable:
+  call mkv_piece src mode index data read size ?
+emit:
+  # Floor the cumulative duration in source ticks, even when its product is wide.
+  add step index 1
+  call av_rescale_rnd total step count rnd after ?
+  sub dt after before
+  eq time 0x8000000000000000 -> no_time known
+known:
+  eq index 0 -> dated later
+later:
+  # When the first duration is zero the demuxer loses the timestamp for
+  # subsequent laces; it cannot infer a new clock from their payload sizes.
+  lt total count -> no_time dated
+dated:
+  add stamp time before
+  sub stamp stamp delay
+  jump publish
+no_time:
+  set stamp 0x8000000000000000
+publish:
+  bytes.write table pos u64le at ?
+  add pos pos 8
+  bytes.write table pos u64le size ?
+  add pos pos 8
+  bytes.write table pos u64le stamp ?
+  add pos pos 8
+  bytes.write table pos u64le dt ?
+  add pos pos 8
+  add at at size
+  set before after
+  drop after
+  add index index 1
+  jump next
+done:
+  set out count
+  return ok
+end
+
+proc mkv_laces in src:bytes start:word end:word mode:word channels:word allow:word time:word duration:word defaultNs:word scale:word table:mutbytes out?:word ok = out err =
+  locals noDelay:word
+  set noDelay 0
+  call mkv_laced_frames src start end mode channels allow time duration defaultNs scale noDelay table out ?
+  return ok
+end

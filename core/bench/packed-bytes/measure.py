@@ -92,7 +92,7 @@ def main():
     env=build(out)
     with (out/'allocations.tsv').open('w') as f:
         write=csv.writer(f,delimiter='\t',lineterminator='\n').writerow
-        write(('case','n','mode','app','allocations','frees','resizes','size16','digest'))
+        write(('case','n','mode','app','allocations','frees','resizes','size16','digest','malloc','calloc','initial_realloc'))
         for kind,mode in CASES:
             for n in (0,1,2,4,16,32,*SIZES):
                 for app in ('vive','rust','cpp'):
@@ -101,7 +101,7 @@ def main():
                         _,line=invoke(out,kind,n,mode,app,audit=True,oracle=digest)
                         m,c,initial,frees,resizes,size16=map(int,line.split())
                         assert m+c+initial==frees, (kind,n,mode,app,line)
-                        write((kind,n,mode,app,frees,frees,resizes,size16,digest(kind,n,mode)))
+                        write((kind,n,mode,app,m+c+initial,frees,resizes,size16,digest(kind,n,mode),m,c,initial))
     print('Vive, Rust and C++ matched the independent byte oracle and all allocation audits balanced.',flush=True)
     if args.cpu is not None:
         env.update(cpu=args.cpu,cpu_model=next(line.split(':',1)[1].strip() for line in

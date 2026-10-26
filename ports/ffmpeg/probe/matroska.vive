@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 header fields and Matroska metadata follow FFmpeg libavcodec/mpeg4videodec.c
+# and libavformat/matroskadec.c. See ../upstream/licenses/COPYING.LGPLv2.1.
+import ../matroska/ebml.vive
+import ../../../core/std/bit_reader.vive
+
+# Return a requested child and next cursor. An absent child returns a zero
+# body/end. All borrowed regions have already been bounded by their parent.
+proc probe_mkv_child in src:bytes cursor:word limit:word wanted:word next?:word body?:word stop?:word ok = next body stop err =
+  locals id:word a:word b:word open:word
+  set id 0
+  set a 0
+  set b 0
+  set open 0
+scan:
+  eq cursor limit -> absent element
+element:
+  call ebml_element src cursor limit id a b open ?
+  eq open 0 ?
+  set cursor b
+  eq id wanted -> found scan
+found:
+  set next b
+  set body a
+  set stop b
+  return ok
+absent:
+  set next limit
+  set body 0
+  set stop 0
+  return ok
+end
+
+proc probe_mkv_metadata in src:bytes media:word infoStart?:word infoEnd?:word tagsStart?:word tagsEnd?:word ok = infoStart infoEnd tagsStart tagsEnd err =
+  locals n:word cursor:word id:word a:word b:word open:word section:word start:word end:word x:word y:word
+  bytes.len n src
+  set cursor 0
+  set id 0
+  set a 0
+  set b 0
+  set open 0
+  call ebml_element src cursor n id a b open ?
+  eq id 0x1a45dfa3 ?
+  set cursor b
+  call ebml_element src cursor n id a b open ?
+  eq id 0x18538067 ?
+  le a media ?
+  le media b ?
+  set section 0x1549a966
+  set start 0
+  set end 0
+  call ebml_find src a media section start end ?
+  set section 0x1254c367
+  set x 0
+  set y 0
+  call ebml_find src a media section x y ?
+  set infoStart start
+  set infoEnd end
+  set tagsStart x
+  set tagsEnd y
+  return ok
+end
+
+# Matroska textual fields are C strings when exposed by ffprobe. An absent
+# field is distinguished from a present empty value by its nonzero offset.
+proc probe_mkv_text in src:bytes start:word stop:word id:word at?:word length?:word ok = at length err =
+  locals a:word b:word cur:word byte:word
+  set a 0
+  set b 0
+  call ebml_find src start stop id a b ?
+  set cur a
+next:
+  eq cur b -> finish inspect
+inspect:
+  bytes.load byte src cur ?
+  eq byte 0 -> finish advance
+advance:
+  add cur cur 1
+  jump next
+finish:
+  set at a
+  sub length cur a
+  return ok
+end
+
+# Return the track UID associated with a Tag. Do not turn chapter, attachment
+# or edition metadata into format tags merely because they have no track UID.
+proc probe_mkv_target in src:bytes start:word stop:word uid?:word ok = uid err =
+  locals id:word a:word b:word off:word end:word zero:word value:word
+  set id 0x63c0
+  set a 0
+  set b 0
+  call ebml_find src start stop id a b ?
+  set zero 0
+  set value 0
+  set id 0x63c5
+  call ebml_field src a b id zero value ?
+  set id 0x63c4
+  set off 0
+  set end 0
+  call ebml_find src a b id off end ?
+  eq off 0 -> edition skip
+edition:
+  set id 0x63c9
+  call ebml_find src a b id off end ?
+  eq off 0 -> attachment skip
+attachment:
+  set id 0x63c6
+  call ebml_find src a b id off end ?
+  eq off 0 -> done skip
+skip:
+  set value 0xffffffffffffffff
+done:
+  set uid value
+  return ok
+end
+
+private proc probe_flag in src:bytes start:word stop:word id:word fallback:word bit:word flags:word ok = err =
+  locals value:word
+  set value 0
+  call ebml_field src start stop id fallback value ?
+  eq value 0 -> done present
+present:
+  add flags flags bit
+done:
+  return ok
+end
+
+proc probe_mkv_track_info in src:bytes start:word stop:word uid?:word flags?:word ok = uid flags err =
+  locals id:word a:word b:word zero:word value:word out:word bit:word fallback:word
+  set zero 0
+  set value 0
+  set id 0x73c5
+  call ebml_field src start stop id zero value ?
+  set out 0
+  set id 0x88
+  set bit 1
+  set fallback 1
+  call probe_flag src start stop id fallback bit out ?
+  set id 0x55aa
+  set bit 64
+  call probe_flag src start stop id zero bit out ?
+  set id 0x55af
+  set bit 8
+  call probe_flag src start stop id zero bit out ?
+  set id 0x55ab
+  set bit 128
+  call probe_flag src start stop id zero bit out ?
+  set id 0x55ac
+  set bit 256
+  call probe_flag src start stop id zero bit out ?
+  set id 0x55ae
+  set a 0
+  set b 0
+  call ebml_find src start stop id a b ?
+  eq a 0 -> done original
+original:
+  set bit 0
+  call ebml_uint src a b bit ?
+  eq bit 0 -> dub mark_original
+mark_original:
+  add out out 4
+  jump done
+dub:
+  add out out 2
+done:
+  set flags out
+  set uid value
+  return ok
+end
+
+# Read the MPEG-4 Visual sequence profile/level indication from CodecPrivate.
+proc probe_m4v_profile in src:bytes start:word length:word profile?:word level?:word ok = profile level err =
+  locals n:word left:word stop:word tag:word code:word p:word l:word
+  bytes.len n src
+  le start n ?
+  sub left n start
+  le length left ?
+  add stop start length
+seek:
+  sub left stop start
+  lt left 5 -> absent prefix
+prefix:
+  bytes.read tag src start u32be ?
+  eq tag 0x000001b0 -> decode advance
+advance:
+  add start start 1
+  jump seek
+decode:
+  add start start 4
+  bytes.load code src start ?
+  shr p code 4
+  and l code 15
+  eq code 8 -> simple done
+simple:
+  set l 0
+  jump done
+absent:
+  set p 16
+  set l 0
+done:
+  set profile p
+  set level l
+  return ok
+end
+
+private table probe_aspect_num u8
+  0 1 12 10 16 40 0 0 0 0 0 0 0 0 0
+end
+private table probe_aspect_den u8
+  1 1 11 11 11 33 1 1 1 1 1 1 1 1 1
+end
+
+private proc probe_bits in src:bytes pos:word width:word dst:word ok = err =
+  locals value:word
+  call bits_read src pos width value ?
+  set dst value
+  return ok
+end
+
+private proc probe_vol_header in src:bytes reorder?:word aspectNum?:word aspectDen?:word ok = reorder aspectNum aspectDen err =
+  locals pos:word width:word vo:word flag:word aspect:word x:word y:word delay:word
+  set pos 1
+  set vo 0
+  set flag 0
+  set width 8
+  call probe_bits src pos width vo ?
+  set width 1
+  call probe_bits src pos width flag ?
+  eq flag 0 -> aspect_ratio version
+version:
+  add pos pos 7
+aspect_ratio:
+  set width 4
+  set aspect 0
+  call probe_bits src pos width aspect ?
+  eq aspect 15 -> extended preset
+extended:
+  set width 8
+  set x 0
+  set y 0
+  call probe_bits src pos width x ?
+  call probe_bits src pos width y ?
+  jump control
+preset:
+  set x aspect
+  set y aspect
+  call probe_aspect_num x ?
+  call probe_aspect_den y ?
+control:
+  set width 1
+  call probe_bits src pos width flag ?
+  eq flag 0 -> implicit explicit
+implicit:
+  eq vo 1 -> simple advanced
+advanced:
+  eq vo 17 -> simple delayed
+simple:
+  set delay 1
+  jump done
+delayed:
+  set delay 0
+  jump done
+explicit:
+  add pos pos 2
+  set delay 0
+  call probe_bits src pos width delay ?
+done:
+  xor reorder delay 1
+  set aspectNum x
+  set aspectDen y
+  return ok
+end
+
+# Vol control parameters declare picture reordering even if this file has
+# only one coded reference picture. Reading them never crosses CodecPrivate.
+proc probe_m4v_vol in src:bytes start:word length:word reorder?:word aspectNum?:word aspectDen?:word ok = reorder aspectNum aspectDen err =
+  locals n:word left:word end:word tag:word delay:word x:word y:word
+  bytes.len n src
+  le start n ?
+  sub left n start
+  le length left ?
+  add end start length
+seek:
+  sub left end start
+  lt left 5 -> absent prefix
+prefix:
+  bytes.read tag src start u32be ?
+  shr tag tag 4
+  eq tag 0x12 -> vol advance
+advance:
+  add start start 1
+  jump seek
+vol:
+  add start start 4
+  sub left end start
+  call probe_vol_header src[start,left] delay x y ?
+  jump done
+absent:
+  set delay 0
+  set x 0
+  set y 1
+done:
+  set reorder delay
+  set aspectNum x
+  set aspectDen y
+  return ok
+end

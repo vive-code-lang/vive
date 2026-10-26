@@ -1,0 +1,10 @@
+import entry.vive
+
+proc entry_misses_run in n:word mode:word result?:word ok n mode result err n mode
+  locals hits:word
+  set hits 1
+  call entry_work n mode hits result else refused
+  return ok
+refused:
+  return err
+end

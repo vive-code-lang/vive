@@ -1,5 +1,7 @@
 # Batch frame indexer
 
+These historical measurements use `pipelineC`, a specialized Lean model/DSL-to-C emitter, rather than the ordinary `nativeC FILE` compiler for `.vive` procedures. They do not establish that these algorithms were implemented in ordinary Vive. C rendering, host adapters and the native toolchain remain separate trust boundaries.
+
 The four-worker Vive/C executable read a 13,263,491-byte batch, indexed it
 and wrote the 2,861,540-byte index in a median **9.03 ms**. The same executable
 design with a C++ kernel took 9.22 ms and with a Rust kernel took 8.88 ms.

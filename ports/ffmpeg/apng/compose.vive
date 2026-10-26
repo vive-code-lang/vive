@@ -1,0 +1,185 @@
+import extract.vive
+
+# FFmpeg rounds the opaque-background case to nearest /255. With two partial
+# alpha values its straight-alpha color division truncates, using rounded
+# output alpha. Fully transparent source pixels preserve all background bytes.
+private proc apng_over in front:word back:word pixel?:word ok = pixel err =
+  locals fa:word ba:word inv:word fw:word bw:word alpha:word den:word shift:word f:word b:word v:word rem:word color:word
+  and fa front 255
+  eq fa 255 -> source translucent
+translucent:
+  eq fa 0 -> background weights
+source:
+  set pixel front
+  return ok
+background:
+  set pixel back
+  return ok
+weights:
+  and ba back 255
+  sub inv 255 fa
+  mul bw inv ba
+  add alpha bw 127
+  divmod alpha rem alpha 255 ?
+  add alpha fa alpha
+  eq ba 255 -> opaque partial
+opaque:
+  set fw fa
+  set bw inv
+  set den 255
+  jump colors
+partial:
+  mul fw fa 255
+  mul den alpha 255
+colors:
+  set color alpha
+  set shift 24
+channel:
+  shr f front shift
+  and f f 255
+  shr b back shift
+  and b b 255
+  mul f f fw
+  mul b b bw
+  add v f b
+  eq ba 255 -> round divide
+round:
+  add v v 127
+divide:
+  divmod v rem v den ?
+  and v v 255
+  shl v v shift
+  add color color v
+  sub shift shift 8
+  lt 0 shift -> channel done
+done:
+  set pixel color
+  return ok
+end
+
+# The canvas holds the state after disposal. The separate output frame captures
+# the displayed pixels. PREVIOUS can leave its rectangle in the canvas alone.
+proc apng_compose in canvas:mutbytes patch:bytes out:mutbytes w:word h:word fw:word fh:word x:word y:word ops:word clear:word written?:word ok = written err =
+  locals size:word n:word total:word src_at:word dst_at:word i:word row:word col:word front:word back:word pixel:word dispose:word over:word skip:word
+  lt 0 fw ?
+  lt 0 fh ?
+  le fw w ?
+  le fh h ?
+  sub size w fw
+  le x size ?
+  sub size h fh
+  le y size ?
+  mul total w h
+  shl total total 2
+  bytes.len size canvas
+  eq size total ?
+  bytes.len size out
+  eq size total ?
+  mul n fw fh
+  shl n n 2
+  bytes.len size patch
+  eq size n ?
+  shr dispose ops 8
+  le dispose 2 ?
+  and over ops 255
+  le over 1 ?
+  le clear 255 ?
+  set i 0
+  set dst_at 0
+  call apng_copy canvas i out dst_at total ?
+  mul dst_at y w
+  add dst_at dst_at x
+  shl dst_at dst_at 2
+  sub skip w fw
+  shl skip skip 2
+  set src_at 0
+  set row 0
+start_row:
+  set col 0
+next_pixel:
+  bytes.read front patch src_at u32be ?
+  eq over 0 -> source blend
+blend:
+  bytes.read back canvas dst_at u32be ?
+  call apng_over front back pixel ?
+  jump show
+source:
+  set pixel front
+show:
+  bytes.write out dst_at u32be pixel ?
+  eq dispose 2 -> advance choose
+choose:
+  select.eq pixel dispose 1 clear pixel
+  bytes.write canvas dst_at u32be pixel ?
+advance:
+  drop pixel
+  add src_at src_at 4
+  add dst_at dst_at 4
+  add col col 1
+  lt col fw -> next_pixel end_row
+end_row:
+  add dst_at dst_at skip
+  add row row 1
+  lt row fh -> start_row done
+done:
+  set written total
+  return ok
+end
+
+# The first frame and opaque planes do not need alpha arithmetic. The pinned
+# decoder accepts 16-bit alpha for SOURCE and refuses a later blended frame.
+proc apng_mode in src:bytes first:word w:word h:word fw:word fh:word ops:word clear:word effective?:word ok = effective err =
+  locals over:word depth:word mode:word dispose:word
+  bytes.read mode src 24 u16be ?
+  # FFmpeg has no APNG raster format for a one-bit grayscale sample plane.
+  eq mode 0x0100 -> unsupported first_frame
+first_frame:
+  eq first 1 -> first_extent operation
+first_extent:
+  # Both the pinned decoder and demuxer require sequence zero to fill IHDR,
+  # including after a separate poster.
+  eq fw w ?
+  eq fh h ?
+  jump source
+operation:
+  and over ops 255
+  eq over 0 -> original full_width
+full_width:
+  eq fw w -> full_height opaque
+full_height:
+  eq fh h -> full_disposal opaque
+full_disposal:
+  # The stock demuxer marks a full BACKGROUND frame as a key packet. Its
+  # decoder consequently displays the patch as-is, even with blend OVER.
+  shr dispose ops 8
+  eq dispose 1 -> source opaque
+opaque:
+  eq clear 255 -> source depth_check
+depth_check:
+  bytes.load depth src 24 ?
+  le depth 8 ?
+original:
+  set effective ops
+  return ok
+source:
+  and mode ops 0xff00
+  set effective mode
+  return ok
+unsupported:
+  return err
+end
+
+proc apng_reset in canvas:mutbytes clear:word written?:word ok = written err =
+  locals size:word pos:word
+  bytes.len size canvas
+  set pos 0
+next:
+  lt pos size -> pixel done
+pixel:
+  bytes.write canvas pos u32be clear ?
+  add pos pos 4
+  jump next
+done:
+  set written size
+  return ok
+end

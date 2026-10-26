@@ -249,7 +249,7 @@ def volume_flac_encode(builds, work):
     link = link_line(builds["vive"])
     obj, exe = work / "flac-refusal.o", work / "ffmpeg-flac-refusal"
     subprocess.run([link[0], "-std=c11", "-O2", "-c", HERE / "flac_encode_refusal.c", "-o", obj], check=True)
-    link[link.index("-lvive_flac_encode")] = str(obj)
+    link.insert(link.index("-lvive_flac_encode"), str(obj))
     link[link.index("ffmpeg_g")] = str(exe)
     subprocess.run(link, cwd=builds["vive"], check=True)
     marker = f"Vive FLAC encode 0 ch=2 n={block} mode=refuse".encode()

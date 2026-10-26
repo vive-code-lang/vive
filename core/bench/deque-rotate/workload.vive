@@ -1,0 +1,40 @@
+import rotate_method.vive
+
+proc rotate_init<T> in q?:Deque<T> n:word mode:word ok = q err =
+  locals cap:word
+  lt mode 2 -> full spare
+full:
+  set cap n
+  jump init
+spare:
+  add cap n n
+init:
+  call deque_init<T> q cap else refused
+  return ok
+refused:
+  return err
+end
+
+proc rotate_push<T> in q:Deque<T> item:T i:word n:word ok q i n err =
+  locals half:word
+  shr half n 1
+  lt i half -> front back
+front:
+  call deque_push_front<T> q item -> done refused
+back:
+  call deque_push_back<T> q item -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc rotate_run<T> in q:Deque<T> n:word mode:word ok = err =
+  locals count:word reverse:word
+  shr count n 2
+  and reverse mode 1
+  call rotate_method<T> q count reverse else refused
+  return ok
+refused:
+  return err
+end

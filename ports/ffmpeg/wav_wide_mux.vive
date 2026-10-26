@@ -1,0 +1,249 @@
+import wav_mux.vive
+import wav_layout.vive
+
+# The strict writer uses RF64/BW64 data sizes excluding the even-byte pad.
+# kind is 1 (RF64) or 2 (BW64). BW64's third ds64 word is reserved.
+proc wav_rf64_header in dst:mutbytes kind:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals tag:word
+  le 1 kind ?
+  le kind 2 ?
+  set tag 1
+  call wav_wide_header dst kind tag channels rate bits mask size written ?
+  return ok
+end
+
+# FFmpeg '-rf64': 0 never, 1 always, 2 auto. Auto reserves ds64 space in
+# JUNK if a seekable file still fits the regular 32-bit RIFF size.
+proc wav_ffmpeg_header in dst:mutbytes mode:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals format:word
+  set format 1
+  call wav_ffmpeg_tag_header dst mode format channels rate bits mask size written ?
+  return ok
+end
+
+proc wav_ffmpeg_tag_header in dst:mutbytes mode:word format:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals style:word fmt:word base:word pad:word limit:word width:word frame:word count:word tail:word data32:word empty:word h:word at:word
+  eq mode 0 -> riff flag
+riff:
+  eq size 0xffffffffffffffff -> ordinary known
+known:
+  call wav_fmt_size format rate bits mask fmt ?
+  add base fmt 20
+  eq format 1 -> pad_size fact_size
+fact_size:
+  add base base 12
+pad_size:
+  call wav_ffmpeg_pad size pad ?
+  sub limit 0xffffffff base
+  sub limit limit pad
+  le size limit -> ordinary overflow
+ordinary:
+  call wav_header_layout dst format channels rate bits mask size written ?
+  return ok
+overflow:
+  # With RF64 disabled the muxer logs an oversized RIFF and leaves its
+  # outer size at the sentinel. It still finalizes a representable data tag.
+  le size 0x7fffffffffffffff ?
+  shr width bits 3
+  mul frame width channels
+  divmod count tail size frame ?
+  eq tail 0 ?
+  set empty 0
+  call wav_header_layout dst format channels rate bits mask empty h ?
+  bytes.write dst 4 u32le 0xffffffff ?
+  set data32 0xffffffff
+  lt size data32 -> short_data full
+short_data:
+  set data32 size
+full:
+  sub at h 4
+  bytes.write dst at u32le data32 ?
+  eq format 1 -> done update_fact
+update_fact:
+  sub at h 12
+  bytes.write dst at u32le count ?
+done:
+  set written h
+  return ok
+flag:
+  le mode 2 ?
+  add style mode 2
+  call wav_wide_header dst style format channels rate bits mask size written ?
+  return ok
+end
+
+private proc wav_wide_header in dst:mutbytes style:word tag:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals fmt:word total:word base:word body:word limit:word bytes:word frames:word width:word align:word tail:word pad:word rf:word data:word count:word head32:word data32:word chunk:word cap:word subcap:word empty:word template_size:word at:word fact:word
+  set frames 0
+  call wav_fmt_size tag rate bits mask fmt ?
+  add total fmt 64
+  eq tag 1 -> capacity law
+law:
+  eq size 0xffffffffffffffff -> capacity finite_law
+finite_law:
+  add total total 12
+capacity:
+  bytes.len cap dst
+  le total cap ?
+  sub base total 8
+  eq size 0xffffffffffffffff -> open finite
+finite:
+  le 8 bits ?
+  le bits 32 ?
+  and tail bits 7
+  eq tail 0 ?
+  shr width bits 3
+  mul align channels width
+  divmod frames tail size align ?
+  eq tail 0 ?
+  le style 2 -> strict_pad stock_pad
+strict_pad:
+  and pad size 1
+  jump file_size
+stock_pad:
+  call wav_ffmpeg_pad size pad ?
+file_size:
+  sub limit 0x7fffffffffffffff base
+  sub limit limit pad
+  le size limit ?
+  add bytes size pad
+  add body base bytes
+  set head32 0xffffffff
+  set data32 0xffffffff
+  eq style 4 -> auto wide
+auto:
+  le body 0xffffffff -> small wide
+small:
+  set head32 body
+  set data32 size
+  jump junk
+wide:
+  set data size
+  set count frames
+  eq style 2 -> bw rf_kind
+bw:
+  set rf 0x34365742
+  set count 0
+  jump ds
+rf_kind:
+  set rf 0x34364652
+  eq style 1 -> ds ff_sizes
+ff_sizes:
+  set data bytes
+  eq frames 0 -> empty_ff ds
+empty_ff:
+  set count 0x8000000000000001
+  jump ds
+open:
+  set head32 0xffffffff
+  set data32 0xffffffff
+  set body 0
+  set data 0
+  set count 0
+  eq style 4 -> junk open_kind
+open_kind:
+  eq style 2 -> open_bw open_rf
+open_bw:
+  set rf 0x34365742
+  jump ds
+open_rf:
+  set rf 0x34364652
+ds:
+  set chunk 0x34367364
+  jump draft
+junk:
+  set rf 0x46464952
+  set chunk 0x4b4e554a
+  set body 0
+  set data 0
+  set count 0
+draft:
+  set empty 0
+  eq size 0xffffffffffffffff -> open_template template
+open_template:
+  set empty size
+template:
+  sub subcap total 36
+  call wav_header_layout dst[36,subcap] tag channels rate bits mask empty template_size ?
+  bytes.write dst 0 u32le rf ?
+  bytes.write dst 4 u32le head32 ?
+  bytes.write dst 8 u32le 0x45564157 ?
+  bytes.write dst 12 u32le chunk ?
+  bytes.write dst 16 u32le 28 ?
+  bytes.write dst 20 u64le body ?
+  bytes.write dst 28 u64le data ?
+  bytes.write dst 36 u64le count ?
+  bytes.write dst 44 u32le 0 ?
+  sub at total 4
+  bytes.write dst at u32le data32 ?
+  eq tag 1 -> done law_fact
+law_fact:
+  eq size 0xffffffffffffffff -> done choose_fact
+choose_fact:
+  eq rf 0x46464952 -> regular_fact wide_fact
+regular_fact:
+  set fact frames
+  eq fact 0 -> empty_fact put_fact
+empty_fact:
+  set fact 1
+  jump put_fact
+wide_fact:
+  set fact 0xffffffff
+put_fact:
+  sub at total 12
+  bytes.write dst at u32le fact ?
+done:
+  set written total
+  return ok
+end
+
+# RIFX stores header words and PCM samples in big-endian order. FFmpeg has
+# no RIFX muxer; callers of this strict interface can use wav_swap_pcm on
+# each input block to write the corresponding big-endian PCM data.
+proc wav_rifx_header in dst:mutbytes channels:word rate:word bits:word size:word written?:word ok = written err =
+  locals cap:word width:word align:word average:word frames:word tail:word pad:word limit:word riff:word data:word
+  bytes.len cap dst
+  le 44 cap ?
+  le 1 channels ?
+  le channels 8 ?
+  le 1 rate ?
+  le rate 0x7fffffff ?
+  le 8 bits ?
+  le bits 32 ?
+  and tail bits 7
+  eq tail 0 ?
+  shr width bits 3
+  mul align width channels
+  mul average align rate
+  le average 0xffffffff ?
+  eq size 0xffffffffffffffff -> open finite
+open:
+  set riff 0xffffffff
+  set data 0xffffffff
+  jump write
+finite:
+  divmod frames tail size align ?
+  eq tail 0 ?
+  and pad size 1
+  sub limit 0xffffffdb pad
+  le size limit ?
+  add riff size 36
+  add riff riff pad
+  set data size
+write:
+  bytes.write dst 0 u32le 0x58464952 ?
+  bytes.write dst 4 u32be riff ?
+  bytes.write dst 8 u32le 0x45564157 ?
+  bytes.write dst 12 u32le 0x20746d66 ?
+  bytes.write dst 16 u32be 16 ?
+  bytes.write dst 20 u16be 1 ?
+  bytes.write dst 22 u16be channels ?
+  bytes.write dst 24 u32be rate ?
+  bytes.write dst 28 u32be average ?
+  bytes.write dst 32 u16be align ?
+  bytes.write dst 34 u16be bits ?
+  bytes.write dst 36 u32le 0x61746164 ?
+  bytes.write dst 40 u32be data ?
+  set written 44
+  return ok
+end

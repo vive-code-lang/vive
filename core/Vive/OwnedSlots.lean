@@ -172,6 +172,162 @@ theorem relocate_result (w : α → Nat) (s : Slots α) (i j : Nat) :
     simp only [relocate, hs]
     exact ⟨diff, by omega⟩
 
+private theorem read_cut (p t : Slots α) (v : Option α) :
+    (p ++ v :: t)[p.length]? = some v := by
+  induction p with
+  | nil => simp
+  | cons head p ih => simp [List.cons_append, ih]
+
+private theorem write_cut (p t : Slots α) (v w : Option α) :
+    (p ++ v :: t).set p.length w = p ++ w :: t := by
+  induction p with
+  | nil => simp
+  | cons head p ih => simp [List.cons_append, ih]
+
+private theorem write_second (pre mid t : Slots α) (v : α) :
+    (pre ++ none :: (mid ++ none :: t)).set (pre.length + 1 + mid.length) (some v) =
+      pre ++ none :: (mid ++ some v :: t) := by
+  induction pre with
+  | cons a pre ih =>
+    simpa only [List.length_cons, List.cons_append, Nat.succ_add, List.set_cons_succ] using
+      congrArg (a :: ·) ih
+  | nil =>
+    simp only [List.length_nil, Nat.zero_add, List.nil_append, Nat.one_add,
+      List.set_cons_succ, List.cons.injEq, true_and]
+    induction mid with
+    | nil => rfl
+    | cons a mid ih =>
+      simpa only [List.length_cons, List.cons_append, List.set_cons_succ, List.cons.injEq, true_and] using ih
+
+private theorem cross_holes (pre mid tail : Slots α) (x : Option α) :
+    (relocate (pre ++ x :: (mid ++ none :: tail)) pre.length (pre.length + 1 + mid.length)).2 =
+      pre ++ none :: (mid ++ x :: tail) := by
+  have hs := read_cut pre (mid ++ none :: tail) x
+  have ht : (pre ++ x :: (mid ++ none :: tail))[pre.length + 1 + mid.length]? = some none := by
+    have idx : (pre ++ [x] ++ mid).length = pre.length + 1 + mid.length := by simp; omega
+    rw [← idx]
+    simpa only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] using
+      read_cut (pre ++ [x] ++ mid) tail none
+  cases x with
+  | none =>
+    unfold relocate
+    rw [hs, ht]
+    rfl
+  | some v =>
+    unfold relocate
+    rw [hs, ht]
+    change ((pre ++ some v :: (mid ++ none :: tail)).set pre.length none).set
+      (pre.length + 1 + mid.length) (some v) = _
+    rw [write_cut]
+    exact write_second pre mid tail v
+
+/-- Execute the descending loop, including moves from vacant sources. -/
+def shiftRight (s : Slots α) (cut width : Nat) : Nat → Slots α
+  | 0 => s
+  | count + 1 =>
+    let i := cut + count
+    shiftRight (relocate s i (i + width)).2 cut width count
+
+/-- The checked loop shifts its entire sparse block across a positive run
+    of vacant slots. Cells outside the block and its vacancies are untouched. -/
+theorem shiftRight_block (pre block tail : Slots α) (width : Nat) :
+    shiftRight (pre ++ block ++ List.replicate (width + 1) none ++ tail)
+        pre.length (width + 1) block.length =
+      pre ++ List.replicate (width + 1) none ++ block ++ tail := by
+  suffices h : ∀ (rev rest : Slots α),
+      shiftRight (pre ++ rev.reverse ++ List.replicate (width + 1) none ++ rest)
+          pre.length (width + 1) rev.length =
+        pre ++ List.replicate (width + 1) none ++ rev.reverse ++ rest by
+    simpa using h block.reverse tail
+  intro rev
+  induction rev with
+  | nil => intro tail; simp [shiftRight]
+  | cons x xs ih =>
+    intro tail
+    simp only [List.reverse_cons, List.length_cons, shiftRight]
+    have step := cross_holes (pre ++ xs.reverse) (List.replicate width none) tail x
+    rw [List.length_append, List.length_reverse, List.length_replicate] at step
+    have gap : List.replicate (width + 1) (none : Option α) ++ tail =
+        List.replicate width none ++ none :: tail := by rw [List.replicate_succ']; simp
+    have idx : pre.length + xs.length + (width + 1) = pre.length + xs.length + 1 + width := by omega
+    simp only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] at step ⊢
+    rw [gap, idx, step]
+    simpa only [List.replicate_succ, List.append_assoc, List.cons_append, List.nil_append] using ih (x :: tail)
+
+/-- The descending source loop on newly reserved slots implements an insertion
+    of vacancies without duplicating or dropping any resident element. -/
+theorem shiftRight_openGap (s : Slots α) (cut width : Nat) (valid : cut ≤ s.length) :
+    shiftRight (s ++ List.replicate (width + 1) none) cut (width + 1) (s.length - cut) =
+      openGap s cut (width + 1) := by
+  have h := shiftRight_block (s.take cut) (s.drop cut) [] width
+  simpa [List.length_take, Nat.min_eq_left valid, List.take_append_drop, openGap] using h
+
+/-- A successful growth bounds every destination below the new capacity,
+    so adding the gap width to a source index cannot wrap a machine word. -/
+theorem shiftRight_target_lt (i old count : Nat) (inside : i < old) (growing : old < count) :
+    i + (count - old) < count := by omega
+
+/-- Move a disjoint segment in forward order. Each relocation transfers an
+    occupied cell or leaves a vacant source unchanged. -/
+def moveForward (s : Slots α) (start width : Nat) : Nat → Slots α
+  | 0 => s
+  | count + 1 =>
+    moveForward (relocate s start (start + width)).2 (start + 1) width count
+
+theorem moveForward_disjoint (pre block between tail : Slots α) :
+    moveForward (pre ++ block ++ between ++ List.replicate block.length none ++ tail)
+        pre.length (block.length + between.length) block.length =
+      pre ++ List.replicate block.length none ++ between ++ block ++ tail := by
+  induction block generalizing pre between with
+  | nil => simp [moveForward]
+  | cons x xs ih =>
+    simp only [List.length_cons, moveForward]
+    have step := cross_holes pre (xs ++ between) (List.replicate xs.length none ++ tail) x
+    have input : pre ++ (x :: xs) ++ between ++ List.replicate (xs.length + 1) none ++ tail =
+        pre ++ x :: ((xs ++ between) ++ none :: (List.replicate xs.length none ++ tail)) := by
+      simp [List.replicate_succ, List.append_assoc]
+    have dest : pre.length + (xs.length + 1 + between.length) =
+        pre.length + 1 + (xs ++ between).length := by simp; omega
+    rw [input, dest, step]
+    have widths : xs.length + 1 + between.length = xs.length + (between ++ [x]).length := by simp; omega
+    rw [widths]
+    have rest := ih (List.append pre ([none] : Slots α)) (List.append between [x])
+    simpa [Slots, List.append_assoc, List.replicate_succ] using rest
+
+/-- Moving a full ring's prefix to the fresh half leaves suffix and prefix
+    adjacent in logical order from the original head. -/
+theorem growRingPrefix (front back : Slots α) :
+    let cap := front.length + back.length
+    let grown := moveForward ((front ++ back) ++ List.replicate cap none) 0 cap front.length
+    (grown.drop front.length).take cap = back ++ front := by
+  dsimp only
+  have moved : moveForward ((front ++ back) ++ List.replicate (front.length + back.length) none)
+      0 (front.length + back.length) front.length =
+      List.replicate front.length none ++ back ++ front ++ List.replicate back.length none := by
+    simpa only [List.length_nil, List.nil_append, List.append_assoc, List.replicate_append_replicate] using
+      moveForward_disjoint ([] : Slots α) front back (List.replicate back.length none)
+  rw [moved]
+  have span : (back ++ front).length = front.length + back.length := by simp [Nat.add_comm]
+  rw [← span]
+  simp [List.append_assoc]
+  rw [← List.append_assoc, ← List.length_append, List.take_left]
+
+/-- Moving the suffix to the end of the fresh half restores the old order
+    across the new wrap point. -/
+theorem growRingSuffix (front back : Slots α) :
+    let cap := front.length + back.length
+    let grown := moveForward ((front ++ back) ++ List.replicate cap none) front.length cap back.length
+    grown.drop (cap + front.length) ++ grown.take front.length = back ++ front := by
+  dsimp only
+  have moved : moveForward ((front ++ back) ++ List.replicate (front.length + back.length) none)
+      front.length (front.length + back.length) back.length =
+      front ++ List.replicate (front.length + back.length) none ++ back := by
+    simpa only [List.append_nil, List.append_assoc, List.length_replicate, List.replicate_append_replicate,
+      Nat.add_comm back.length front.length] using
+      moveForward_disjoint front back (List.replicate front.length none) ([] : Slots α)
+  rw [moved]
+  simp [List.append_assoc, Nat.add_comm (front.length + back.length) front.length]
+
 theorem relocate_same (s : Slots α) (i : Nat) : relocate s i i = (false, s) := by
   cases hs : movable s[i]? s[i]? with
   | none => simp [relocate, hs]
@@ -271,5 +427,110 @@ private def placementExample : Option (List Nat × List Nat) := do
   return (owners x, (dispose owners rest).2)
 
 example : placementExample = some ([21, 22], [11, 12]) := by decide
+
+/-- The relocated resident changes the bank at its original position,
+    so the move crossed the success edge. -/
+private theorem cross_live (pre mid tail : Slots α) (x : α) :
+    (relocate (pre ++ some x :: (mid ++ none :: tail)) pre.length
+      (pre.length + 1 + mid.length)).1 = true := by
+  have source := read_cut pre (mid ++ none :: tail) (some x)
+  have target : (pre ++ some x :: (mid ++ none :: tail))[pre.length + 1 + mid.length]? = some none := by
+    have pos : (pre ++ [some x] ++ mid).length = pre.length + 1 + mid.length := by simp; omega
+    rw [← pos]
+    simpa only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] using
+      read_cut (pre ++ [some x] ++ mid) tail none
+  simp [relocate, movable, source, target]
+
+/-- Read a physical bank from its new logical origin. -/
+private def fromHead (s : Slots α) (head : Nat) : Slots α :=
+  s.drop head ++ s.take head
+
+theorem rotateFull (before after : Slots α) :
+    fromHead (before ++ after) before.length = after ++ before := by
+  simp [fromHead]
+
+/-- Moving the origin before looking up another offset composes modulo capacity. -/
+theorem rotateOrigin (head step offset cap : Nat) :
+    ((head + step) % cap + offset) % cap = (head + (step + offset)) % cap := by
+  rw [Nat.mod_add_mod, Nat.add_assoc]
+
+/-- Express the physical bank from its old head. A left step relocates its
+    first item to the first vacancy, then advances the origin by one. -/
+theorem rotateSpareLeft (x : α) (rest holes : Slots α) :
+    let bank := some x :: (rest ++ none :: holes)
+    let moved := relocate bank 0 (1 + rest.length)
+    moved.1 = true ∧ fromHead moved.2 1 = rest ++ some x :: (holes ++ [none]) := by
+  dsimp only
+  refine ⟨by simpa using cross_live ([] : Slots α) rest holes x, ?_⟩
+  have step := cross_holes ([] : Slots α) rest holes (some x)
+  simp only [List.nil_append, List.length_nil, Nat.zero_add] at step
+  rw [step]
+  simp [fromHead, List.append_assoc]
+
+/-- A right step puts the last live item into the vacancy immediately before
+    the old head. Reading from that cell yields the old last item first. -/
+theorem rotateSpareRight (x : α) (rest holes : Slots α) :
+    let bank := rest ++ some x :: (holes ++ [none])
+    let dst := rest.length + 1 + holes.length
+    let moved := relocate bank rest.length dst
+    moved.1 = true ∧ fromHead moved.2 dst = some x :: (rest ++ none :: holes) := by
+  dsimp only
+  refine ⟨by simpa using cross_live rest holes [] x, ?_⟩
+  have step := cross_holes rest holes [] (some x)
+  simp only [List.nil_append] at step
+  rw [step]
+  have pos : (rest ++ none :: holes).length = rest.length + 1 + holes.length := by
+    simp; omega
+  have input : rest ++ none :: (holes ++ [some x]) = (rest ++ none :: holes) ++ [some x] := by
+    simp [List.append_assoc]
+  rw [input, ← pos]
+  exact rotateFull (rest ++ none :: holes) [some x]
+
+/-- When a valid consuming iterator has residents left, scanning its unvisited
+    suffix reaches an occupied slot before the end of the allocation. -/
+theorem nextOccupied (region : Slots α) (nonempty : region.filterMap id ≠ []) :
+    ∃ i x, i < region.length ∧ region[i]? = some (some x) := by
+  induction region with
+  | nil => simp at nonempty
+  | cons v tail ih =>
+    cases v with
+    | none =>
+      obtain ⟨i, x, bound, found⟩ := ih (by simpa using nonempty)
+      exact ⟨i + 1, x, by simp; omega, by simpa using found⟩
+    | some x => exact ⟨0, x, by simp, by simp⟩
+
+/-- Consume at most the next `count` physical slots. Vacancies yield no item;
+    a successful take returns the original resident and leaves a vacancy. -/
+def consumeSlots (s : Slots α) (pos : Nat) : Nat → List α × Slots α
+  | 0 => ([], s)
+  | n + 1 =>
+    let (after, value) := take s pos
+    let (later, final) := consumeSlots after (pos + 1) n
+    (value.toList ++ later, final)
+
+/-- Arbitrary residents are yielded once in physical order. Every visited
+    slot becomes vacant; neither unvisited region changes. -/
+theorem consumeSlots_range (before region after : Slots α) :
+    consumeSlots (before ++ region ++ after) before.length region.length =
+      (region.filterMap id, before ++ List.replicate region.length none ++ after) := by
+  induction region generalizing before with
+  | nil => simp [consumeSlots]
+  | cons x xs ih =>
+    have read := read_cut before (xs ++ after) x
+    have written := write_cut before (xs ++ after) x none
+    have rest := ih (before ++ [none])
+    simp only [List.length_append, List.length_singleton, List.append_assoc,
+      List.singleton_append, List.cons_append, List.nil_append] at rest
+    cases x with
+    | none =>
+      simp only [List.cons_append, List.length_cons, consumeSlots, take, read,
+        Option.toList_none, List.nil_append, List.filterMap_cons, id_eq,
+        List.replicate_succ, List.append_assoc]
+      exact rest
+    | some v =>
+      simp only [List.cons_append, List.length_cons, consumeSlots, take, read,
+        written, Option.toList_some, List.singleton_append, List.filterMap_cons,
+        id_eq, List.replicate_succ, List.append_assoc]
+      simp [rest]
 
 end Vive.OwnedSlots

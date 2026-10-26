@@ -1,0 +1,253 @@
+import storage
+
+# A layout is the adjacent IHDR bit-depth and color-type bytes, in network order.
+private table png_file_channels u8
+  1 0 3 1 2 0 4
+end
+
+proc png_file_bits in layout:word bits?:word ok = bits err =
+  locals depth:word color:word channels:word
+  shr depth layout 8
+  and color layout 255
+  set channels color
+  call png_file_channels channels ?
+  lt 0 channels ?
+  eq depth 8 -> valid not_eight
+not_eight:
+  eq depth 16 -> wide packed
+wide:
+  eq color 3 -> invalid valid
+packed:
+  eq color 0 -> small palette
+palette:
+  eq color 3 ?
+small:
+  eq depth 1 -> valid not_one
+not_one:
+  eq depth 2 -> valid four
+four:
+  eq depth 4 ?
+valid:
+  mul bits channels depth
+  return ok
+invalid:
+  return err
+end
+
+# Extract one grayscale or palette sample. Packed rows restart at bit zero
+# for every pass scanline; unused bits after the final sample are ignored.
+private proc png_file_sample in row:bytes bit:word depth:word sample?:word ok = sample err =
+  locals at:word raw:word shift:word mask:word
+  shr at bit 3
+  eq depth 16 -> wide byte
+wide:
+  bytes.read sample row at u16be ?
+  return ok
+byte:
+  bytes.load raw row at ?
+  and shift bit 7
+  add shift shift depth
+  sub shift 8 shift
+  shr raw raw shift
+  shl mask 1 depth
+  sub mask mask 1
+  and sample raw mask
+  return ok
+end
+
+# Both the RGB transparency key and the pixel are compared at source depth.
+# No legal gray or RGB key can collide with the sentinel.
+proc png_file_key in trans:bytes layout:word ffmpeg:word key?:word ok = key err =
+  locals size:word color:word depth:word r:word g:word b:word mask:word
+  bytes.len size trans
+  eq size 0 -> opaque tagged
+tagged:
+  and color layout 255
+  eq color 3 -> opaque unpack
+unpack:
+  shr depth layout 8
+  shl mask 1 depth
+  sub mask mask 1
+  bytes.read r trans 0 u16be ?
+  and r r mask
+  eq color 0 -> gray rgb
+gray:
+  # FFmpeg 8.1.1 skips mono tRNS and compares expanded gray samples at
+  # depths 2 and 4. Only zero can equal its unexpanded key in those depths.
+  eq ffmpeg 0 -> gray_key stock_gray
+stock_gray:
+  eq depth 1 -> opaque not_mono
+not_mono:
+  lt depth 8 -> packed gray_key
+packed:
+  eq r 0 -> gray_key opaque
+gray_key:
+  set key r
+  return ok
+rgb:
+  bytes.read g trans 2 u16be ?
+  and g g mask
+  bytes.read b trans 4 u16be ?
+  and b b mask
+  shl r r depth
+  add r r g
+  shl r r depth
+  add key r b
+  return ok
+opaque:
+  set key 0xffffffffffffffff
+  return ok
+end
+
+# The gray/alpha conversion rounds the high byte and saturates pure white.
+private proc png_file_narrow in sample:word ok = err =
+  add sample sample 128
+  shr sample sample 8
+  select.lt sample sample 255 sample 255
+  return ok
+end
+
+# Full-resolution RGB48/RGBA64 to RGBA8 in FFmpeg 8.1.1 passes through
+# 15-bit luma/chroma. Keep both fixed-point roundings at their source
+# positions. Y is studio-range BT.601; U and V below have zero center.
+private proc png_file_clip_rgb in channel:word ok = err =
+  locals negative:word
+  shr negative channel 63
+  shr channel channel 20
+  select.lt channel channel 255 channel 255
+  select.eq channel negative 0 channel 0
+  return ok
+end
+
+private proc png_file_rgb16 in row:bytes at:word color:word key:word pixel?:word ok = pixel err =
+  locals r:word g:word b:word a:word y:word u:word v:word t:word rs:word gs:word bs:word
+  bytes.read r row at u16be ?
+  add at at 2
+  bytes.read g row at u16be ?
+  add at at 2
+  bytes.read b row at u16be ?
+  eq color 6 -> alpha keyed
+alpha:
+  add at at 2
+  bytes.read a row at u16be ?
+  call png_file_narrow a ?
+  jump convert
+keyed:
+  shl t r 16
+  add t t g
+  shl t t 16
+  add t t b
+  select.eq a t key 0 255
+convert:
+  mul y r 8414
+  mul t g 16519
+  add y y t
+  mul t b 3208
+  add y y t
+  add y y 16384
+  shr y y 16
+  mul u b 14392
+  mul t r 4865
+  sub u u t
+  mul t g 9528
+  sub u u t
+  add u u 16384
+  sar u u 16 64
+  mul v r 14392
+  mul t g 12061
+  sub v v t
+  mul t b 2332
+  sub v v t
+  add v v 16384
+  sar v v 16 64
+
+  mul y y 9539
+  add y y 524288
+  mul rs v 13075
+  add rs rs y
+  mul t u 3209
+  sub gs y t
+  mul t v 6660
+  sub gs gs t
+  mul bs u 16525
+  add bs bs y
+  call png_file_clip_rgb rs ?
+  call png_file_clip_rgb gs ?
+  call png_file_clip_rgb bs ?
+  shl rs rs 8
+  add rs rs gs
+  shl rs rs 8
+  add rs rs bs
+  shl rs rs 8
+  add pixel rs a
+  return ok
+end
+
+proc png_file_pixel in row:bytes pal:bytes trans:bytes bit:word layout:word key:word pixel?:word ok = pixel err =
+  locals at:word depth:word color:word raw:word rgb:word alpha:word size:word scale:word remainder:word
+  shr at bit 3
+  eq layout 0x0806 -> rgba8 check_rgb8
+rgba8:
+  bytes.read pixel row at u32be ?
+  return ok
+check_rgb8:
+  eq layout 0x0802 -> rgb8 other
+rgb8:
+  bytes.read rgb row at u24be ?
+  select.eq alpha rgb key 0 255
+  jump emit
+other:
+  shr depth layout 8
+  and color layout 255
+  eq color 2 -> rgb16 maybe_rgba
+maybe_rgba:
+  eq color 6 -> rgb16 sample
+rgb16:
+  call png_file_rgb16 row at color key pixel ?
+  return ok
+sample:
+  call png_file_sample row bit depth raw ?
+  eq color 3 -> palette maybe_gray_alpha
+palette:
+  mul at raw 3
+  bytes.read rgb pal at u24be else missing_entry
+  bytes.len size trans
+  lt raw size -> palette_alpha opaque
+missing_entry:
+  # PNG 3 requires opaque black for an out-of-range palette index.
+  set pixel 255
+  return ok
+palette_alpha:
+  bytes.load alpha trans raw ?
+  jump emit
+opaque:
+  set alpha 255
+  jump emit
+maybe_gray_alpha:
+  eq color 4 -> gray_alpha gray_key
+gray_alpha:
+  add at bit depth
+  call png_file_sample row at depth alpha ?
+  eq depth 16 -> narrow_alpha gray
+narrow_alpha:
+  call png_file_narrow alpha ?
+  jump gray
+gray_key:
+  select.eq alpha raw key 0 255
+gray:
+  eq depth 16 -> narrow_gray scale_gray
+narrow_gray:
+  call png_file_narrow raw ?
+  jump repeat_gray
+scale_gray:
+  shl size 1 depth
+  sub size size 1
+  divmod scale remainder 255 size ?
+  mul raw raw scale
+repeat_gray:
+  mul rgb raw 0x010101
+emit:
+  shl rgb rgb 8
+  add pixel rgb alpha
+  return ok
+end

@@ -1,5 +1,5 @@
 import Vive.Values.Aliases
-import Vive.Values.ByteMap
+import Vive.Values.LayoutFamilies
 import Vive.Values.LiteralTable
 
 /-! Source declarations for checked values. Imports and nominal names are resolved
@@ -161,21 +161,25 @@ private structure RawProc where
   isPrivate : Bool
   body : Array Line := #[]
   byteMap : Option MapSpec := none
+  mapArgs : Option (List String) := none
   tableWidth : Option WordWidth := none
   foreignSymbol : Option String := none
   deriving Inhabited
 
-private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
+private def rawMaps (sets : List LayoutSet) (ln : Line) (isPrivate : Bool) (args : List String) : Result (List RawProc) := do
   let message := "expected 'map name [reverse] input-layout output-layout procedure' or 'map name inplace layout procedure'"
   let name :: layouts := args | throw message
   let reverseInput := layouts.head? == some "reverse"
   let src :: dst :: mapper :: opts := (if reverseInput then layouts.drop 1 else layouts) | throw message
   let capturesWord ← match opts with
     | [] => pure false | ["with", "word"] => pure true | _ => throw "expected map option 'with word'"
-  let input ← ByteLayout.parse (if src == "inplace" then dst else src)
-  let separateOutput ← if src == "inplace" then pure none else some <$> ByteLayout.parse dst
-  let spec := { input, separateOutput, mapper := ← identifier mapper, capturesWord, reverseInput : MapSpec }
-  return { header := ln, name := ← identifier name, sig := [], isPrivate, body := #[], byteMap := some spec }
+  let mapper ← identifier mapper
+  return (← layoutInstances sets name src dst).map fun (name, input, separateOutput) =>
+    let spec := { input, separateOutput, mapper, capturesWord, reverseInput : MapSpec }
+    { header := ln, name, sig := [], isPrivate, byteMap := some spec }
+
+private def pendingMap (ln : Line) (isPrivate : Bool) (args : List String) : RawProc :=
+  { header := ln, name := "", sig := [], isPrivate, mapArgs := some args }
 
 private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
@@ -184,6 +188,7 @@ private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Resul
 private structure Source where
   path : String
   aliases : List Line := []
+  layouts : List Line := []
   records : List Line := []
   procs : List RawProc := []
   deriving Inhabited
@@ -212,8 +217,9 @@ private def parseFile (path : String) (source : String) : Result Source := do
       | "record" :: _ | "resource" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "private" :: "record" :: _ => doc := { doc with records := doc.records ++ [ln] }
       | "type" :: _ => doc := { doc with aliases := doc.aliases ++ [ln] }
-      | "map" :: args => doc := { doc with procs := doc.procs ++ [← problemAt loc (rawMap ln false args)] }
-      | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [← problemAt loc (rawMap ln true args)] }
+      | "layouts" :: _ => doc := { doc with layouts := doc.layouts ++ [ln] }
+      | "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln false args] }
+      | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [pendingMap ln true args] }
       | "table" :: args => current := some (← problemAt loc (rawTable ln false args))
       | "private" :: "table" :: args => current := some (← problemAt loc (rawTable ln true args))
       | "private" :: "foreign" :: "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
@@ -323,7 +329,15 @@ def parseProgram (sources : List (String × String)) : Result Program := do
       if declared.contains r.name then throw s!"{r.location}: duplicate record '{r.name}'"
       declared := r.name :: declared
       records := records ++ [← problemAt r.location (recordDecl resolve r)]
-    let procs ← files.flatMapM fun f => f.procs.mapM (procedure resolve f.path)
+    let sets ← (files.flatMap (·.layouts)).mapM fun ln =>
+      problemAt ln.location (LayoutSet.parse ln.words)
+    distinct "layout set" (sets.map (·.name))
+    let procs ← files.flatMapM fun f => do
+      let raw ← f.procs.flatMapM fun d => do
+        if let some args := d.mapArgs then
+          problemAt d.header.location (rawMaps sets d.header d.isPrivate args)
+        else pure [d]
+      raw.mapM (procedure resolve f.path)
     discard <| ProcedureScope.index procs
     return { records, procs }
 

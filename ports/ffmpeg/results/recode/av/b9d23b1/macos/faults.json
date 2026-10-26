@@ -1,0 +1,629 @@
+{
+  "source": "b9d23b1eea1487a30895d9713829ff247cdb302d",
+  "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "stock_ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_controls": "f8902c094fb1878f010ca38cefe4c586c2fddf7d",
+  "attempt_columns": [
+    "stream",
+    "pts",
+    "dts",
+    "duration",
+    "size_bytes",
+    "return"
+  ],
+  "results": {
+    "diagnostic": {
+      "audio_first_eof": {
+        "complete_packets": 31,
+        "complete_first_cross_stream_submission_difference": null,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              0,
+              0,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              85,
+              85,
+              29,
+              2786,
+              0
+            ],
+            [
+              0,
+              0,
+              -42,
+              42,
+              206,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 11747,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  0,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  85,
+                  29,
+                  2786,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 10978,
+              "payload_crc32": [
+                "452aa228",
+                "fe6352b7"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  null,
+                  null,
+                  2786,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 10978,
+              "payload_crc32": [
+                "452aa228",
+                "fe6352b7"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 0,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      },
+      "video_first_eof": {
+        "complete_packets": 9,
+        "complete_first_cross_stream_submission_difference": null,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              0,
+              0,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              85,
+              85,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              171,
+              171,
+              85,
+              8192,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 17154,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  0,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  85,
+                  85,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 0,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      },
+      "offset_audio": {
+        "complete_packets": 16,
+        "complete_first_cross_stream_submission_difference": 4,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              73,
+              73,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              158,
+              158,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              244,
+              244,
+              85,
+              8192,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 17154,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  73,
+                  73,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  158,
+                  158,
+                  85,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  73,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  158,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 73,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      }
+    },
+    "diagnostic-sanitized": {
+      "audio_first_eof": {
+        "complete_packets": 31,
+        "complete_first_cross_stream_submission_difference": null,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              0,
+              0,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              85,
+              85,
+              29,
+              2786,
+              0
+            ],
+            [
+              0,
+              0,
+              -42,
+              42,
+              206,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 11747,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  0,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  85,
+                  29,
+                  2786,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 10978,
+              "payload_crc32": [
+                "452aa228",
+                "fe6352b7"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  null,
+                  null,
+                  2786,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 10978,
+              "payload_crc32": [
+                "452aa228",
+                "fe6352b7"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 0,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      },
+      "video_first_eof": {
+        "complete_packets": 9,
+        "complete_first_cross_stream_submission_difference": null,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              0,
+              0,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              85,
+              85,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              171,
+              171,
+              85,
+              8192,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 17154,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  0,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  85,
+                  85,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  0,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  85,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 0,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      },
+      "offset_audio": {
+        "complete_packets": 16,
+        "complete_first_cross_stream_submission_difference": 4,
+        "write3": {
+          "attempts": [
+            [
+              1,
+              73,
+              73,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              158,
+              158,
+              85,
+              8192,
+              0
+            ],
+            [
+              1,
+              244,
+              244,
+              85,
+              8192,
+              -22
+            ]
+          ],
+          "physical_file_bytes": 17154,
+          "committed": {
+            "normal": {
+              "timeline": [
+                [
+                  1,
+                  73,
+                  73,
+                  85,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  158,
+                  158,
+                  85,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            },
+            "nofillin": {
+              "timeline": [
+                [
+                  1,
+                  73,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ],
+                [
+                  1,
+                  158,
+                  null,
+                  null,
+                  8192,
+                  "K__"
+                ]
+              ],
+              "payload_bytes": 16384,
+              "payload_crc32": [
+                "452aa228",
+                "179aef00"
+              ]
+            }
+          }
+        },
+        "cancel_full": {
+          "physical_file_bytes": 740,
+          "contains_cluster": false,
+          "ffprobe_exit": 1,
+          "audio_pts": 73,
+          "audio_bytes": 8192,
+          "refused_video_pts": 0
+        },
+        "each_fault": {
+          "exit": 1,
+          "native_owners_paired": 10,
+          "decoder_joined": true,
+          "encoder_flushes": 0
+        }
+      }
+    }
+  },
+  "mutation_controls": {
+    "different rejected AVPacket shell": "write chronology, shell or result",
+    "incorrect native errno": "write chronology, shell or result",
+    "third reject before first success": "write chronology, shell or result",
+    "encoder flush after refusal": "encoder flush or counts on refusal",
+    "mux write after refusal": "write chronology, shell or result",
+    "changed copied audio pointer": "audio payload changed before mux",
+    "changed receive and both write clocks": "third-write stock prefix",
+    "drop a different audio payload": "removed different queued item",
+    "return a different blocked video frame": "cancelled different sound or picture",
+    "omit queued audio unref": "retained item not unreferenced exactly once",
+    "drop one release": "native ownership balance",
+    "claim a different joined worker": "worker exit or join",
+    "change one published audio nibble": "published packet clocks, flags or payload"
+  }
+}

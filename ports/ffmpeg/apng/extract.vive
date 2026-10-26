@@ -1,0 +1,100 @@
+import parse.vive
+import ../png_encode.vive
+
+# Copy into an independent buffer. Advance the output offset for the caller.
+proc apng_copy in src:bytes at:word dst:mutbytes pos:word size:word ok = err =
+  locals i:word end:word remaining:word value:word
+  set i at
+  add end at size
+word:
+  sub remaining end i
+  le 8 remaining -> eight tail
+eight:
+  bytes.read value src i u64be ?
+  bytes.write dst pos u64be value ?
+  add i i 8
+  add pos pos 8
+  jump word
+tail:
+  lt i end -> byte done
+byte:
+  bytes.load value src i ?
+  bytes.store dst pos value ?
+  add i i 1
+  add pos pos 1
+  jump tail
+done:
+  return ok
+end
+
+private proc apng_copy_global in src:bytes chunk:word dst:mutbytes pos:word ok = err =
+  locals kind:word n:word data:word next:word total:word
+  eq chunk 0 -> done present
+present:
+  call png_file_chunk src chunk kind n data next ?
+  sub total next chunk
+  call apng_copy src chunk dst pos total ?
+done:
+  return ok
+end
+
+# The static decoder receives an ordinary PNG with this frame's dimensions,
+# the shared sample layout/palette, and the same compressed stream. A frame
+# can have any number of fdAT chunks, each contributing bytes after its seqno.
+proc apng_static in src:bytes dst:mutbytes start:word end:word w:word h:word pal:word trns:word written?:word ok = written err =
+  locals pos:word at:word offset:word count:word n:word kind:word data:word next:word total:word framed:word
+  bytes.write dst 0 u64be 0x89504e470d0a1a0a ?
+  bytes.write dst 16 u32be w ?
+  bytes.write dst 20 u32be h ?
+  set at 24
+  set pos 24
+  set count 5
+  call apng_copy src at dst pos count ?
+  set kind 0x49484452
+  set n 13
+  call png_encode_chunk dst[8,25] kind n framed ?
+  drop framed
+  set pos 33
+  call apng_copy_global src pal dst pos ?
+  call apng_copy_global src trns dst pos ?
+  set at start
+  drop kind
+  drop n
+scan:
+  lt at end -> chunk finish
+chunk:
+  call png_file_chunk src at kind n data next ?
+  le next end ?
+  eq kind 0x49444154 -> idat check_frame
+idat:
+  sub total next at
+  call apng_copy src at dst pos total ?
+  jump advance
+check_frame:
+  eq kind 0x66644154 -> fdat advance
+fdat:
+  le 4 n ?
+  sub n n 4
+  add data data 4
+  add offset pos 8
+  call apng_copy src data dst offset n ?
+  set kind 0x49444154
+  add total n 12
+  call png_encode_chunk dst[pos,total] kind n framed ?
+  add pos pos framed
+  drop framed
+advance:
+  set at next
+  drop kind
+  drop n
+  drop data
+  drop next
+  jump scan
+finish:
+  eq at end ?
+  set kind 0x49454e44
+  set n 0
+  call png_encode_chunk dst[pos,12] kind n framed ?
+  add written pos framed
+  return ok
+end

@@ -12,6 +12,21 @@ bool vive_spec_captured_separate(const uint8_t *, size_t, uint8_t *, size_t, uin
 bool vive_spec_read_pair(const uint8_t *, size_t, const uint8_t *, size_t, uint64_t *);
 bool vive_spec_share(uint8_t *, size_t, uint64_t *);
 
+typedef bool layout_map(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+layout_map vive_spec_reorder_l_l, vive_spec_reorder_l_b, vive_spec_reorder_b_l, vive_spec_reorder_b_b;
+
+static void layout_family(void) {
+    const uint8_t input[] = {1,2,17,255};
+    const uint8_t expected[][5] = {{2,2,18,255,9}, {2,2,255,18,9}, {3,1,0,18,9}, {1,3,18,0,9}};
+    layout_map *maps[] = {vive_spec_reorder_l_l, vive_spec_reorder_l_b, vive_spec_reorder_b_l, vive_spec_reorder_b_b};
+    for (size_t i = 0; i < sizeof maps / sizeof maps[0]; ++i) {
+        uint8_t output[] = {9,9,9,9,9};
+        uint64_t count = 0;
+        assert(maps[i](input, sizeof input, output, sizeof output, &count));
+        assert(count == sizeof input && memcmp(output, expected[i], sizeof output) == 0);
+    }
+}
+
 static void convert(const uint8_t *src, size_t n, size_t cap, const uint8_t *expected,
                     bool ok, uint64_t count) {
     uint8_t dst[3] = {9,9,9};
@@ -31,6 +46,7 @@ static void inplace(const uint8_t *before, size_t n, const uint8_t *expected, bo
 }
 
 int main(void) {
+    layout_family();
     uint64_t out = 999;
     assert(vive_spec_scalar(&out) && out == 44);
     uint8_t good[] = {0,1,0,4}, refused[] = {0,1,0,13}, fault[] = {0,1,0,14}, wide[] = {0,1,1,0};
@@ -76,5 +92,5 @@ int main(void) {
     uint64_t storage = 0;
     assert(!vive_spec_convert(good, 4, (uint8_t *)&storage, 2, &storage));
     assert(storage == 0 && memcmp(good, original, 4) == 0);
-    puts("native: scalar, 15 map, 2 reborrow and 4 host admission cases passed");
+    puts("native: scalar, 15 map, 4 layout-family, 2 reborrow and 4 host admission cases passed");
 }

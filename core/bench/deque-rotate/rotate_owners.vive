@@ -1,0 +1,37 @@
+import workload.vive
+
+proc rotate_owners_run in n:word mode:word result?:word ok = result err =
+  locals q:Deque<owner> i:word item:owner value:word tail:word h:word
+  call rotate_init<owner> q n mode else refused
+  set i 0
+fill:
+  lt i n else rotate
+  xor tail i 90
+  owner.from item i tail else bad
+  call rotate_push<owner> q item i n else held
+  add i i 1
+  jump fill
+rotate:
+  call rotate_run<owner> q n mode else bad
+  set h 0
+drain:
+  call deque_pop_front<owner> q item else done
+  owner.load value item 0 else held
+  owner.load tail item 1 else held
+  mul h h 33
+  add h h value
+  mul h h 33
+  add h h tail
+  drop item
+  jump drain
+done:
+  set result h
+  drop q
+  return ok
+held:
+  drop item
+bad:
+  drop q
+refused:
+  return err
+end

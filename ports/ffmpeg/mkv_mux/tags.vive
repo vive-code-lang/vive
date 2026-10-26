@@ -1,0 +1,177 @@
+import ebml.vive
+
+# A tag's duration is expressed in decimal hours, minutes and seconds. The
+# input ticks are milliseconds. Integer formatting keeps the final nine
+# decimal places exact, including for long-running recordings.
+private proc mkv_digits in dst:mutbytes cursor:word value:word width:word ok = err =
+  locals pos:word cap:word room:word digit:word rest:word
+  bytes.len cap dst
+  le cursor cap ?
+  sub room cap cursor
+  le width room ?
+  add pos cursor width
+  set rest value
+loop:
+  eq pos cursor -> done octet
+octet:
+  divmod rest digit rest 10 ?
+  add digit digit 48
+  sub pos pos 1
+  bytes.store dst pos digit ?
+  jump loop
+done:
+  eq rest 0 ?
+  add cursor cursor width
+  return ok
+end
+
+proc mkv_duration_tag in dst:mutbytes ticks:word written?:word ok = written err =
+  locals cursor:word mark:word width:word id:word n:word hours:word minutes:word seconds:word millis:word frac:word test:word rem:word ch:word zero:word spare:word
+  le ticks 0x7fffffffffffffff ?
+  set cursor 0
+  set id 0x67c8          # SimpleTag
+  set width 1
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x45a3          # TagName = DURATION
+  set n 8
+  set ch 0x4455524154494f4e
+  set zero 0
+  set spare 0
+  call ebml_put_text dst cursor id n ch zero spare ?
+  set id 0x4487          # TagString, zero-padded UTF-8
+  set n 32
+  call ebml_put_header dst cursor id n ?
+  divmod seconds millis ticks 1000 ?
+  divmod minutes seconds seconds 60 ?
+  divmod hours minutes minutes 60 ?
+  set n 2
+  set test hours
+hour_width:
+  lt test 100 -> formatted wide
+wide:
+  divmod test rem test 10 ?
+  add n n 1
+  jump hour_width
+formatted:
+  call mkv_digits dst cursor hours n ?
+  set ch 58
+  bytes.store dst cursor ch ?
+  add cursor cursor 1
+  set n 2
+  call mkv_digits dst cursor minutes n ?
+  bytes.store dst cursor ch ?
+  add cursor cursor 1
+  call mkv_digits dst cursor seconds n ?
+  set ch 46
+  bytes.store dst cursor ch ?
+  add cursor cursor 1
+  mul frac millis 1000000
+  set n 9
+  call mkv_digits dst cursor frac n ?
+pad:
+  eq cursor 49 -> close fill
+fill:
+  lt cursor 49 ?
+  bytes.store dst cursor zero ?
+  add cursor cursor 1
+  jump pad
+close:
+  call ebml_end dst cursor width mark ?
+  set written cursor
+  return ok
+end
+
+private proc mkv_encoder_tag in dst:mutbytes cursor:word text:bytes ok = err =
+  locals id:word n:word value:word zero:word spare:word width:word mark:word
+  set id 0x67c8
+  set width 8
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x45a3
+  set n 7
+  set value 0x454e434f444552 # ENCODER
+  set zero 0
+  set spare 0
+  call ebml_put_text dst cursor id n value zero spare ?
+  set id 0x4487
+  bytes.len n text
+  eq n 0 -> default supplied
+default:
+  set n 4
+  set value 0x56697665       # Vive
+  call ebml_put_text dst cursor id n value zero spare ?
+  jump close
+supplied:
+  call ebml_put_blob dst cursor id text ?
+close:
+  call ebml_end dst cursor width mark ?
+  return ok
+end
+
+private proc mkv_track_tags in dst:mutbytes cursor:word uid:word encoder:bytes reserve:word patch:word ok = err =
+  locals id:word width:word mark:word target:word size:word n:word
+  set patch 0
+  bytes.len n encoder
+  eq uid 0 -> tag optional
+optional:
+  eq reserve 1 -> tag inspect
+inspect:
+  eq n 0 -> done tag
+tag:
+  set id 0x7373              # Tag
+  set width 8
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set id 0x63c0              # Targets
+  set width 1
+  set target 0
+  call ebml_begin dst cursor id width target ?
+  eq uid 0 -> end_target track
+track:
+  set id 0x63c5              # TagTrackUID
+  call ebml_put_uint dst cursor id uid ?
+end_target:
+  call ebml_end dst cursor width target ?
+  eq uid 0 -> encoder_tag has_encoder
+has_encoder:
+  eq n 0 -> duration encoder_tag
+encoder_tag:
+  call mkv_encoder_tag dst cursor encoder ?
+duration:
+  eq reserve 0 -> close slot
+slot:
+  set patch cursor
+  set size 49                # One complete fixed-size DURATION SimpleTag
+  call ebml_put_void dst cursor size ?
+close:
+  set width 8
+  call ebml_end dst cursor width mark ?
+done:
+  return ok
+end
+
+proc mkv_tags in dst:mutbytes global:bytes video:bytes audio:bytes seek:word written?:word video_pos?:word audio_pos?:word ok = written video_pos audio_pos err =
+  locals cursor:word id:word width:word mark:word uid:word skip:word zero:word vpos:word apos:word
+  le seek 1 ?
+  set cursor 0
+  set id 0x1254c367          # Tags
+  set width 8
+  set mark 0
+  call ebml_begin dst cursor id width mark ?
+  set uid 0
+  set zero 0
+  set skip 0
+  call mkv_track_tags dst cursor uid global zero skip ?
+  set uid 1
+  set vpos 0
+  call mkv_track_tags dst cursor uid video seek vpos ?
+  set uid 2
+  set apos 0
+  call mkv_track_tags dst cursor uid audio seek apos ?
+  call ebml_end dst cursor width mark ?
+  set written cursor
+  set video_pos vpos
+  set audio_pos apos
+  return ok
+end

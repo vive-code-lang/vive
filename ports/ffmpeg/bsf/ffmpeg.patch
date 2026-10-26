@@ -1,0 +1,117 @@
+--- a/configure
++++ b/configure
+@@ -277,6 +277,7 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-bsf     use checked Vive packet bitstream filters [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2014,6 +2015,7 @@
+     libopencore_amrnb
+     libopencore_amrwb
+     libvo_amrwbenc
++    libvive_bsf
+     mbedtls
+     rkmpp
+ "
+@@ -7370,6 +7372,8 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_bsf        && { require libvive_bsf bsf_vive.h "vive_bsf_chomp vive_bsf_prefix vive_bsf_prepend" -lvive_bsf;
++                               avcodec_extralibs="$avcodec_extralibs libvive_bsf_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libavcodec/bsf/chomp.c
++++ b/libavcodec/bsf/chomp.c
+@@ -19,6 +19,11 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "bsf_vive.h"
++#endif
++
+ #include "bsf.h"
+ #include "bsf_internal.h"
+ 
+@@ -30,8 +35,17 @@
+     if (ret < 0)
+         return ret;
+ 
++#if CONFIG_LIBVIVE_BSF
++    uint64_t used;
++    if (!vive_bsf_chomp(pkt->data, pkt->size, &used)) {
++        av_packet_unref(pkt);
++        return AVERROR_INVALIDDATA;
++    }
++    pkt->size = used;
++#else
+     while (pkt->size > 0 && !pkt->data[pkt->size - 1])
+         pkt->size--;
++#endif
+ 
+     return 0;
+ }
+--- a/libavcodec/bsf/dump_extradata.c
++++ b/libavcodec/bsf/dump_extradata.c
+@@ -19,6 +19,11 @@
+  */
+ 
+ #include <string.h>
++
++#include "config.h"
++#if CONFIG_LIBVIVE_BSF
++#include "bsf_vive.h"
++#endif
+ 
+ #include "bsf.h"
+ #include "bsf_internal.h"
+@@ -47,6 +52,16 @@
+     if (ret < 0)
+         return ret;
+ 
++#if CONFIG_LIBVIVE_BSF
++    uint64_t prefix;
++    if (!vive_bsf_prefix(in->data, in->size, 0, in->size, ctx->par_in->extradata,
++                         ctx->par_in->extradata_size, 0, ctx->par_in->extradata_size,
++                         s->freq == DUMP_FREQ_ALL, in->flags & AV_PKT_FLAG_KEY, &prefix)) {
++        ret = AVERROR(ERANGE);
++        goto fail;
++    }
++    if (prefix) {
++#else
+     if (ctx->par_in->extradata &&
+         (s->freq == DUMP_FREQ_ALL ||
+          (s->freq == DUMP_FREQ_KEYFRAME && in->flags & AV_PKT_FLAG_KEY)) &&
+@@ -57,6 +72,7 @@
+             goto fail;
+         }
+ 
++#endif
+         ret = av_new_packet(out, in->size + ctx->par_in->extradata_size);
+         if (ret < 0)
+             goto fail;
+@@ -67,8 +83,18 @@
+             goto fail;
+         }
+ 
++#if CONFIG_LIBVIVE_BSF
++        uint64_t written;
++        if (!vive_bsf_prepend(ctx->par_in->extradata, prefix, in->data, in->size,
++                              out->data, out->size, &written) || written != out->size) {
++            av_packet_unref(out);
++            ret = AVERROR_INVALIDDATA;
++            goto fail;
++        }
++#else
+         memcpy(out->data, ctx->par_in->extradata, ctx->par_in->extradata_size);
+         memcpy(out->data + ctx->par_in->extradata_size, in->data, in->size);
++#endif
+     } else {
+         av_packet_move_ref(out, in);
+     }

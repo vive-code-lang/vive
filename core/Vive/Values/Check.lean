@@ -405,9 +405,9 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["compact.open", dst, src] =>
     let b ← buffer src
     return .compactOpen (← typedSlot d dst (.compact (← bufferElem d b))) b
-  | ["compact.finish", dst, src] =>
+  | ["compact.close", dst, src] =>
     let c ← i src
-    return .compactFinish (← typedSlot d dst (.buf (← compactElem d c))) c
+    return .compactClose (← typedSlot d dst (.buf (← compactElem d c))) c
   | [op@"compact.next", src, item] | [op@"compact.keep", src, item] =>
     let c ← i src
     let j ← typedSlot d item (← compactElem d c)
@@ -424,7 +424,6 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
-  | ["slots.reserve_gap", a, b, cut] => return .reserveGap (← indexed a) (← w b) (← w cut)
   | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1
   | ["slots.capacity", a, b] => return .scap (← dst a) (← readableSlots b).1
   | ["slots.has", a, b] => return .shas (← readableSlots a).1 (← w b)
@@ -552,7 +551,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .lookup index _ => unchanged do need index; pure s
   | .select _ dst a b yes no => unchanged do
     fresh dst; [a, b, yes, no].forM word; pure (mark s dst true)
-  | .move src dst | .compactOpen dst src | .compactFinish dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
+  | .move src dst | .compactOpen dst src | .compactClose dst src => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
     fresh dst; fields.forM need
@@ -579,7 +578,6 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
-  | .reserveGap cells n cut => unchanged do need cells; word n; word cut; pure s
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)

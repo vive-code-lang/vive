@@ -16,6 +16,7 @@ resource SentFrame h:word
 resource RetryFrame encoder:word frame:word
 resource PacketShell h:word
 resource EncodedPacket h:word
+resource PendingAudio writer:EncodeWriter packet:word
 
 private foreign trusted nounwind proc raw_input c ve_input_open in h?:word ok h err -
 private foreign trusted nounwind proc raw_info c ve_input_info in input:word width?:word height?:word yuv?:word progressive?:word fps_num?:word fps_den?:word ok = width height yuv progressive fps_num fps_den err =
@@ -366,6 +367,36 @@ end
 # Only a worker inside the closed role can mint ParallelAccess.
 private foreign trusted nounwind proc par_raw_offer c vp_offer in job:word picture:word empty?:word ok = empty err =
 private foreign trusted nounwind proc par_raw_take c vp_take in job:word empty:word picture?:word why?:word ok = picture err = why
+private foreign trusted nounwind proc par_raw_take_audio c vp_take_audio in job:word writer:word empty:word ok = err =
+private foreign trusted nounwind proc par_raw_write_audio c ve_write_audio in output:word packet:word ok = err =
+
+proc par_gate_take_audio in access:ParallelAccess job:word writer:EncodeWriter empty:PacketShell audio?:PendingAudio ok access job audio err access job writer empty
+  locals h:word o:word
+  unpack writer o
+  unpack empty h
+  call par_raw_take_audio job o h else retained
+  pack writer o
+  pack audio writer h
+  return ok
+retained:
+  pack writer o
+  pack empty h
+  return err
+end
+
+proc enc_write_audio in audio:PendingAudio writer?:EncodeWriter empty?:PacketShell ok writer empty err writer empty
+  locals o:word p:word
+  unpack audio writer p
+  unpack writer o
+  call par_raw_write_audio o p else failed
+  pack writer o
+  pack empty p
+  return ok
+failed:
+  pack writer o
+  pack empty p
+  return err
+end
 
 proc par_gate_offer in access:ParallelAccess job:word picture:RecodePicture shell?:FrameShell ok access job shell err access job picture
   locals full:word spare:word

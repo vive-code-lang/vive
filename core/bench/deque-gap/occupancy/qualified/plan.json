@@ -1,0 +1,18 @@
+{
+  "control": "the same 5 exact binaries plus Rust, two 4-arm cohorts",
+  "n": 65536,
+  "repeats": {
+    "0": 1261,
+    "1": 1110,
+    "2": 946,
+    "3": 895
+  },
+  "calibration": "130ms divided by fastest observed per-lifecycle interval across every arm and block of the first steady-state cohort at that head",
+  "orders": "all 24 permutations per cell",
+  "expected_seconds": 194.124957723619,
+  "min_accepted_ns": 100000000,
+  "retention": "preserve every timed sample; report all below 100ms",
+  "cpu": 30,
+  "seed": 20261026,
+  "k": 24
+}

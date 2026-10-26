@@ -21,15 +21,16 @@ void vt_start_test_probes(void);
 #endif
 
 int vr_run_command(const char *input, const char *output, bool overwrite, bool xerror,
-                   int threads, uint64_t limit, bool hflip)
+                   int threads, uint64_t limit, bool hflip, bool audio)
 {
 #ifdef VIVE_TRANSCODE_TESTS
     vt_start_test_probes();
 #endif
 #ifdef VIVE_PARALLEL_RECODE
-    VeJob *job = hflip ? vp_hflip_job : vp_job;
+    VeJob *job = audio ? vp_audio_job : hflip ? vp_hflip_job : vp_job;
 #else
     (void)hflip;
+    (void)audio;
     VeJob *job = vive_recode_mpeg4;
 #endif
     return ve_run_job(input, output, overwrite, xerror, threads, limit, job,

@@ -1,0 +1,137 @@
+import packet.vive
+
+# One complete element header determines the next bounded I/O operation.
+# phase 0 expects EBML, 1 expects Segment, 2 retains its metadata, 3 visits
+# media. Zero clusterEnd is outside a Cluster; all ones is an unknown size.
+# Actions: retain element (1), retain Segment header (2), enter Cluster (3),
+# drain body (4), read time (5), borrow SimpleBlock (6), borrow BlockGroup (7).
+proc mkv_stream_plan in phase:word pos:word segmentEnd:word clusterEnd:word stamp:word tag:word width:word size:word unknown:word op?:word nextPhase?:word nextSegment?:word nextCluster?:word nextStamp?:word ok = op nextPhase nextSegment nextCluster nextStamp err =
+  locals data:word stop:word room:word level:word action:word
+  le pos 0x7fffffffffffffff ?
+  sub room 0x7fffffffffffffff pos
+  le width room ?
+  add data pos width
+  eq unknown 1 -> open finite
+open:
+  set stop 0xffffffffffffffff
+  jump state
+finite:
+  eq unknown 0 ?
+  sub room 0x7fffffffffffffff data
+  le size room ?
+  add stop data size
+state:
+  eq phase 0 -> ebml not_document
+ebml:
+  eq tag 0x1a45dfa3 ?
+  eq unknown 0 ?
+  set phase 1
+  set action 1
+  jump publish
+not_document:
+  eq phase 1 -> segment segment_child
+segment:
+  eq tag 0x18538067 ?
+  set segmentEnd stop
+  set phase 2
+  set action 2
+  jump publish
+segment_child:
+  le phase 3 ?
+  le data segmentEnd ?
+  eq unknown 1 -> nesting end_bound
+end_bound:
+  le stop segmentEnd ?
+nesting:
+  eq clusterEnd 0 -> outside child
+child:
+  le pos clusterEnd ?
+  eq pos clusterEnd -> close nesting_tag
+nesting_tag:
+  set level 0
+  call mkv_level_one tag level ?
+  eq level 0 -> inside sibling
+sibling:
+  eq clusterEnd 0xffffffffffffffff ?
+close:
+  lt stamp 0xffffffffffffffff ?
+  set clusterEnd 0
+outside:
+  eq tag 0x1f43b675 -> enter other
+enter:
+  set phase 3
+  set clusterEnd stop
+  set stamp 0xffffffffffffffff
+  set action 3
+  jump publish
+other:
+  eq unknown 0 ?
+  eq phase 2 -> retain later
+retain:
+  set action 1
+  jump publish
+later:
+  eq tag 0x1549a966 -> invalid tracks
+tracks:
+  eq tag 0x1654ae6b -> invalid skip
+inside:
+  eq unknown 0 ?
+  le stop clusterEnd ?
+  eq tag 0xe7 -> time not_time
+time:
+  eq stamp 0xffffffffffffffff ?
+  le size 8 ?
+  set action 5
+  jump publish
+not_time:
+  eq tag 0xa3 -> simple not_simple
+simple:
+  set action 6
+  jump publish
+not_simple:
+  eq tag 0xa0 -> group skip
+group:
+  set action 7
+  jump publish
+skip:
+  set action 4
+publish:
+  set op action
+  set nextPhase phase
+  set nextSegment segmentEnd
+  set nextCluster clusterEnd
+  set nextStamp stamp
+  return ok
+invalid:
+  return err
+end
+
+proc mkv_stream_time in src:bytes value?:word ok = value err =
+  locals n:word zero:word stamp:word
+  bytes.len n src
+  set zero 0
+  set stamp 0
+  call ebml_uint src zero n stamp ?
+  le stamp 0x1fffffffffffff ?
+  set value stamp
+  return ok
+end
+
+# An exact EOF, after complete initialized metadata and fully closed parents.
+proc mkv_stream_end in phase:word pos:word segmentEnd:word clusterEnd:word stamp:word complete?:word ok = complete err =
+  le 2 phase ?
+  le phase 3 ?
+  eq segmentEnd 0xffffffffffffffff -> cluster known_segment
+known_segment:
+  eq pos segmentEnd ?
+cluster:
+  eq clusterEnd 0 -> done has_time
+has_time:
+  lt stamp 0xffffffffffffffff ?
+  eq clusterEnd 0xffffffffffffffff -> done known_cluster
+known_cluster:
+  eq pos clusterEnd ?
+done:
+  set complete 1
+  return ok
+end

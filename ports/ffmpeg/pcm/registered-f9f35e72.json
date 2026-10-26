@@ -1,0 +1,417 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_compiler_revision": "f9f35e72331160b436a049ac17d3a3bb1e57fd92",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "codecs": [
+    {
+      "codec": "pcm_s8",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u8",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16le",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16be",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u16le",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u16be",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s24le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s24be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u24le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u24be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s64le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s64be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f64le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f64be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s8_planar",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16le_planar",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16be_planar",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s24le_planar",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32le_planar",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    }
+  ],
+  "spans": {
+    "pcm_u8": {
+      "refusal_cases": 2
+    },
+    "pcm_16_ll": {
+      "refusal_cases": 3
+    },
+    "pcm_16_lb": {
+      "refusal_cases": 3
+    },
+    "pcm_16_bl": {
+      "refusal_cases": 3
+    },
+    "pcm_16_bb": {
+      "refusal_cases": 3
+    },
+    "pcm_32_ll": {
+      "refusal_cases": 3
+    },
+    "pcm_32_lb": {
+      "refusal_cases": 3
+    },
+    "pcm_32_bl": {
+      "refusal_cases": 3
+    },
+    "pcm_32_bb": {
+      "refusal_cases": 3
+    },
+    "pcm_64_ll": {
+      "refusal_cases": 3
+    },
+    "pcm_64_lb": {
+      "refusal_cases": 3
+    },
+    "pcm_64_bl": {
+      "refusal_cases": 3
+    },
+    "pcm_64_bb": {
+      "refusal_cases": 3
+    },
+    "pcm_unpack24_ll": {
+      "refusal_cases": 3
+    },
+    "pcm_unpack24_lb": {
+      "refusal_cases": 3
+    },
+    "pcm_unpack24_bl": {
+      "refusal_cases": 3
+    },
+    "pcm_unpack24_bb": {
+      "refusal_cases": 3
+    },
+    "pcm_pack24_ll": {
+      "refusal_cases": 3
+    },
+    "pcm_pack24_lb": {
+      "refusal_cases": 3
+    },
+    "pcm_pack24_bl": {
+      "refusal_cases": 3
+    },
+    "pcm_pack24_bb": {
+      "refusal_cases": 3
+    }
+  },
+  "object_imports": [
+    "vive_pcm_16_bb",
+    "vive_pcm_16_bl",
+    "vive_pcm_16_lb",
+    "vive_pcm_16_ll",
+    "vive_pcm_32_bb",
+    "vive_pcm_32_bl",
+    "vive_pcm_32_lb",
+    "vive_pcm_32_ll",
+    "vive_pcm_64_bb",
+    "vive_pcm_64_bl",
+    "vive_pcm_64_lb",
+    "vive_pcm_64_ll",
+    "vive_pcm_pack24_bb",
+    "vive_pcm_pack24_bl",
+    "vive_pcm_pack24_lb",
+    "vive_pcm_pack24_ll",
+    "vive_pcm_u8",
+    "vive_pcm_unpack24_bb",
+    "vive_pcm_unpack24_bl",
+    "vive_pcm_unpack24_lb",
+    "vive_pcm_unpack24_ll"
+  ],
+  "raw_pipe": {
+    "input_u16be": "00008000ffff7fff",
+    "output_s16le": "00800000ff7fffff"
+  },
+  "coexistence": [
+    {
+      "codec": "pcm_s24be",
+      "direction": "encode",
+      "family_calls": 0
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "decode",
+      "family_calls": 0
+    },
+    {
+      "codec": "pcm_s24le",
+      "direction": "encode",
+      "family_calls": 1
+    },
+    {
+      "codec": "pcm_s24le",
+      "direction": "decode",
+      "family_calls": 1
+    },
+    {
+      "codec": "pcm_u16be",
+      "direction": "encode",
+      "family_calls": 1
+    },
+    {
+      "codec": "pcm_u16be",
+      "direction": "decode",
+      "family_calls": 1
+    },
+    {
+      "codec": "pcm_s16be_planar",
+      "direction": "encode",
+      "family_calls": 2
+    },
+    {
+      "codec": "pcm_s16be_planar",
+      "direction": "decode",
+      "family_calls": 2
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "encode",
+      "family_calls": 0
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "decode",
+      "family_calls": 0
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "encode",
+      "family_calls": 0
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "decode",
+      "family_calls": 0
+    }
+  ],
+  "combined_imports": [
+    "vive_decode_alaw",
+    "vive_decode_mulaw",
+    "vive_decode_s24be",
+    "vive_encode_alaw",
+    "vive_encode_mulaw",
+    "vive_encode_s24be",
+    "vive_pcm_16_bb",
+    "vive_pcm_16_bl",
+    "vive_pcm_16_lb",
+    "vive_pcm_16_ll",
+    "vive_pcm_32_bb",
+    "vive_pcm_32_bl",
+    "vive_pcm_32_lb",
+    "vive_pcm_32_ll",
+    "vive_pcm_64_bb",
+    "vive_pcm_64_bl",
+    "vive_pcm_64_lb",
+    "vive_pcm_64_ll",
+    "vive_pcm_pack24_bb",
+    "vive_pcm_pack24_bl",
+    "vive_pcm_pack24_lb",
+    "vive_pcm_pack24_ll",
+    "vive_pcm_u8",
+    "vive_pcm_unpack24_bb",
+    "vive_pcm_unpack24_bl",
+    "vive_pcm_unpack24_lb",
+    "vive_pcm_unpack24_ll"
+  ]
+}

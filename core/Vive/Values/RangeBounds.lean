@@ -3,20 +3,22 @@ import Vive.Values.RangeFacts
 namespace Vive.Values.Range
 
 private def access : Instr → Option (Nat × Nat)
-  | .step (.load _ owner (.reg i)) .. | .step (.store owner (.reg i) _) .. => some (owner,i)
+  | .step (.load _ owner (.reg i)) .. | .step (.store owner (.reg i) _) ..
+  | .step (.byteLoad _ owner (.reg i) .u8) .. | .step (.byteStore owner (.reg i) _ .u8) .. => some (owner,i)
   | _ => none
 
 private def test : Instr → Option (Nat × Nat)
   | .step (.cmp .lt (.reg i) (.reg n)) .. | .step (.cmp .le (.reg n) (.reg i)) .. => some (i,n)
   | _ => none
 
-private def certify (proc : CheckedProc) (rule : Rule) (gate : Bool) : Option (Certificate proc gate) := do
+private def certify (proc : CheckedProc) (rule : Rule) (gate : Bool) (uses : List Nat) :
+    Option (Certificate proc gate) := do
+  guard !uses.isEmpty
   match closed : rule.solve proc gate with
   | none => none
   | some table =>
     let c : Certificate proc gate := ⟨rule,table,closed⟩
-    guard <| proc.code.toList.zipIdx.any fun (ins,pc) =>
-      (access ins).any fun (s,i) => c.admits pc s (.reg i)
+    guard <| uses.any fun pc => c.admits pc rule.storage (.reg rule.index)
     return c
 
 structure Plan (proc : CheckedProc) where
@@ -51,36 +53,50 @@ def Plan.admits (p : Plan proc) (hot : Bool) (pc owner : Nat) (idx : Arg) :=
   p.known.any (·.admits pc owner idx) || (hot && p.guarded.any (·.admits pc owner idx))
 
 private def usableGate (d : Proc) (r : Rule) :=
-  (d.args[r.storage]?).any (fun s => s.live && (s.ty == .owner || s.ty == .span)) &&
+  (d.args[r.storage]?).any (fun s => s.live && (s.ty == .owner || s.ty == .span || s.ty.isByteView)) &&
   (d.args[r.limit]?).any (fun s => s.live && s.ty == .word)
 
-private def onBackedge (code : List Instr) (pc : Nat) :=
-  code.zipIdx.any fun (ins,fromPc) => pc ≤ fromPc && match ins with
-    | .jump toPc => toPc ≤ pc
+private def onBackedge (code : Array Instr) (pc : Nat) :=
+  code.any (start := pc) fun
+    | .jump dst => dst ≤ pc
     | .step _ yes no => yes ≤ pc || no ≤ pc
     | _ => false
+
+private def accessSites (code : Array Instr) : List ((Nat × Nat) × Nat) := Id.run do
+  let mut sites := []
+  for h : pc in [:code.size] do
+    if let some pair := access code[pc] then sites := (pair,pc) :: sites
+  return sites.reverse
 
 /-- Match actual memory uses with comparisons of the same cursor. The forward
     solver independently checks both edges at every PC, including backedges.
     An entry guard is useful only when it removes a check the ungated proof kept. -/
 def select (proc : CheckedProc) : Plan proc := Id.run do
   if proc.code.size > 96 || proc.decl.slots.length > 32 then return {}
+  let sites := accessSites proc.code
+  if sites.isEmpty then return {}
   let code := proc.code.toList
-  let accesses := (code.filterMap access).eraseDups
-  if accesses.isEmpty then return {}
+  let accesses := (sites.map Prod.fst).eraseDups
   let tests := (code.filterMap test).eraseDups
   let rules := (accesses.flatMap fun (s,i) =>
     tests.filterMap fun (j,n) => if i == j && s != i && s != n then some (Rule.mk s i n) else none).take 8
+  if rules.isEmpty then return {}
+  let lengths := code.filterMap fun
+    | .step (.len limit storage) .. => some (storage,limit)
+    | _ => none
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
+  let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
   let mut p : Plan proc := {}
   for r in rules do
-    if let some known := certify proc r false then p := { p with known := known :: p.known }
-    if multi && usableGate proc.decl r then
-      if let some gated := certify proc r true then
-        let extra := code.zipIdx.any fun (ins,pc) => (access ins).any fun (s,i) =>
-          gated.admits pc s (.reg i) && !p.admits false pc s (.reg i) && onBackedge code pc
-        if extra then p := { p with guarded := gated :: p.guarded }
-  return if p.guards.length > 1 then p else { p with guarded := [] }
+    let uses := sites.filterMap fun (pair,pc) => if pair == (r.storage,r.index) then some pc else none
+    -- With neither an entry guard nor a length read for this pair, cap stays false.
+    if lengths.contains (r.storage,r.limit) then
+      if let some known := certify proc r false uses then p := { p with known := known :: p.known }
+    if (multi || byteView r.storage) && usableGate proc.decl r then
+      let pending := uses.filter fun pc =>
+        !p.admits false pc r.storage (.reg r.index) && onBackedge proc.code pc
+      if let some gated := certify proc r true pending then p := { p with guarded := gated :: p.guarded }
+  return if p.guards.length > 1 || p.guards.any (fun g => byteView g.1) then p else { p with guarded := [] }
 
 end Vive.Values.Range

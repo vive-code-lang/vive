@@ -5,8 +5,14 @@ mod generated {
     include!("vive_head_set_operand_generated.rs");
 }
 
+#[allow(unused_mut)]
+mod composition {
+    include!("vive_head_set_compose_generated.rs");
+}
+
 struct Host;
 impl generated::Host for Host {}
+impl composition::Host for Host {}
 
 pub(super) enum Operand {
     Add(u64),
@@ -32,5 +38,17 @@ impl Operand {
             _ => unreachable!("unknown head-set image"),
         };
         Func { absent: image(absent), ahead: image(ahead), live: image(live) }
+    }
+}
+
+impl Image {
+    pub(super) fn then_at(self, slot: u8, next: Func) -> Self {
+        let (true, source) = composition::evaluate::<Host>(
+            slot.into(), self.tag().into(), next.absent.tag().into(),
+            next.ahead.tag().into(), next.live.tag().into(),
+        ) else {
+            unreachable!("all head-set images have a composition source")
+        };
+        [self, next.absent, next.ahead, next.live][source as usize]
     }
 }

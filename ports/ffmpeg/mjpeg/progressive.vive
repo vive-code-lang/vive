@@ -1,0 +1,252 @@
+import entropy.vive
+
+# Progressive coefficients remain quantized in scan (zigzag) order until EOI.
+# Padded interleaved data units and noninterleaved scans share these block slots.
+proc jpeg_block_address in state:owner index:word bx:word by:word start:word ok = err =
+  locals at:word stride:word base:word
+  add at index 348
+  owner.load stride state at ?
+  add at index 344
+  owner.load base state at ?
+  mul start by stride
+  add start start bx
+  shl start start 6
+  add start start base
+  return ok
+end
+
+private proc jpeg_eob in src:bytes shift:word pos:word byte:word left:word extra:word ok = err =
+  locals bits:word n:word bit:word
+  set bits 0
+  set n 0
+  set bit 0
+next:
+  eq n shift -> count read
+read:
+  call jpeg_bit src pos byte left bit ?
+  shl bits bits 1
+  add bits bits bit
+  add n n 1
+  jump next
+count:
+  shl extra 1 shift
+  add extra extra bits
+  sub extra extra 1  # current block belongs to the run
+  return ok
+end
+
+private proc jpeg_progress_dc in src:bytes state:owner coeff:owner base:word start:word pos:word byte:word left:word ok = err =
+  locals ah:word al:word at:word table:word size:word sample:word pred:word bound:word precision:word limit:word
+  owner.load precision state 11 ?
+  add precision precision 3
+  owner.load ah state 79 ?
+  owner.load al state 80 ?
+  set sample 0
+  eq ah 0 -> first refine
+first:
+  add at base 4
+  owner.load table state at ?
+  set size 0
+  call jpeg_huff src table pos byte left size ?
+  le size precision ?
+  call jpeg_extend src size pos byte left sample ?
+  add at base 6
+  owner.load pred state at ?
+  add pred pred sample
+  owner.store state at pred ?
+  shl sample pred al
+  jump store
+refine:
+  call jpeg_bit src pos byte left sample ?
+  shl sample sample al
+  owner.load pred coeff start ?
+  add sample sample pred
+store:
+  shl limit 1 precision
+  add bound sample limit
+  shl limit limit 1
+  lt bound limit ?
+  owner.store coeff start sample ?
+  return ok
+end
+
+private proc jpeg_progress_ac in src:bytes state:owner coeff:owner start:word table:word pos:word byte:word left:word ok = err =
+  locals k:word se:word al:word end:word at:word eob:word sym:word run:word size:word value:word bound:word precision:word limit:word
+  owner.load precision state 11 ?
+  add precision precision 2
+  owner.load eob state 81 ?
+  eq eob 0 -> band skip
+skip:
+  sub eob eob 1
+  owner.store state 81 eob ?
+  return ok
+band:
+  owner.load k state 77 ?
+  owner.load se state 78 ?
+  owner.load al state 80 ?
+  add end se 1
+  set sym 0
+  set value 0
+symbol:
+  call jpeg_huff src table pos byte left sym ?
+  shr run sym 4
+  and size sym 15
+  eq size 0 -> special introduce
+special:
+  eq run 15 -> zrl eob_run
+eob_run:
+  call jpeg_eob src run pos byte left eob ?
+  owner.store state 81 eob ?
+  return ok
+zrl:
+  add k k 16
+  le k end ?
+  jump more
+introduce:
+  le size precision ?
+  add k k run
+  le k se ?
+  call jpeg_extend src size pos byte left value ?
+  shl value value al
+  shl limit 1 precision
+  sub limit limit 1
+  add bound value limit
+  shl limit limit 1
+  le bound limit ?
+  add at start k
+  owner.store coeff at value ?
+  add k k 1
+more:
+  lt k end -> symbol done
+done:
+  return ok
+end
+
+private proc jpeg_correct in src:bytes coeff:owner at:word value:word power:word pos:word byte:word left:word ok = err =
+  locals bit:word magnitude:word mask:word
+  set bit 0
+  call jpeg_bit src pos byte left bit ?
+  eq bit 0 -> done sign
+sign:
+  lt value 0x8000000000000000 -> positive negative
+positive:
+  and mask value power
+  eq mask 0 -> add done
+add:
+  add value value power
+  jump write
+negative:
+  sub magnitude 0 value
+  and mask magnitude power
+  eq mask 0 -> subtract done
+subtract:
+  sub value value power
+write:
+  owner.store coeff at value ?
+done:
+  return ok
+end
+
+# Modes 1 and 2 count zero coefficients for a new sample or ZRL. Mode 3
+# consumes correction bits for every old nonzero through an end-of-band.
+private proc jpeg_refine_ac in src:bytes state:owner coeff:owner start:word table:word pos:word byte:word left:word ok = err =
+  locals k:word end:word al:word power:word eob:word sym:word zeros:word size:word new:word mode:word at:word old:word bit:word
+  owner.load k state 77 ?
+  owner.load end state 78 ?
+  add end end 1
+  owner.load al state 80 ?
+  shl power 1 al
+  owner.load eob state 81 ?
+  set sym 0
+  set bit 0
+  set zeros 0
+  set new 0
+  eq eob 0 -> symbol existing_eob
+existing_eob:
+  sub eob eob 1
+  owner.store state 81 eob ?
+  jump tail
+symbol:
+  call jpeg_huff src table pos byte left sym ?
+  shr zeros sym 4
+  and size sym 15
+  eq size 0 -> special introduce
+introduce:
+  eq size 1 ?
+  call jpeg_bit src pos byte left bit ?
+  set mode 1
+  eq bit 1 -> positive negative
+positive:
+  set new power
+  jump walk
+negative:
+  sub new 0 power
+  jump walk
+special:
+  eq zeros 15 -> zrl new_eob
+zrl:
+  set mode 2
+  set zeros 16
+  jump walk
+new_eob:
+  call jpeg_eob src zeros pos byte left eob ?
+  owner.store state 81 eob ?
+tail:
+  set mode 3
+walk:
+  lt k end -> coefficient exhausted
+exhausted:
+  eq mode 3 ?
+  return ok
+coefficient:
+  add at start k
+  owner.load old coeff at ?
+  eq old 0 -> zero correction
+correction:
+  call jpeg_correct src coeff at old power pos byte left ?
+  add k k 1
+  jump walk
+zero:
+  eq mode 3 -> advance count
+advance:
+  add k k 1
+  jump walk
+count:
+  eq zeros 0 -> insert skip
+skip:
+  sub zeros zeros 1
+  add k k 1
+  eq mode 2 -> zrl_count walk
+zrl_count:
+  eq zeros 0 -> complete walk
+insert:
+  eq mode 1 ?
+  owner.store coeff at new ?
+  add k k 1
+complete:
+  lt k end -> symbol done
+done:
+  return ok
+end
+
+proc jpeg_progress_unit in src:bytes state:owner coeff:owner index:word base:word bx:word by:word pos:word byte:word left:word ok = err =
+  locals start:word ss:word ah:word at:word table:word
+  set start 0
+  call jpeg_block_address state index bx by start ?
+  owner.load ss state 77 ?
+  eq ss 0 -> dc ac
+dc:
+  call jpeg_progress_dc src state coeff base start pos byte left ?
+  return ok
+ac:
+  add at base 5
+  owner.load table state at ?
+  owner.load ah state 79 ?
+  eq ah 0 -> first refine
+first:
+  call jpeg_progress_ac src state coeff start table pos byte left ?
+  return ok
+refine:
+  call jpeg_refine_ac src state coeff start table pos byte left ?
+  return ok
+end

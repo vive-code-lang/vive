@@ -1,0 +1,110 @@
+{
+  "short": {
+    "stock": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "0.375000",
+        "tags": {}
+      }
+    },
+    "candidate": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "0.375000",
+        "tags": {}
+      }
+    }
+  },
+  "medium": {
+    "stock": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "4.003000",
+        "tags": {}
+      }
+    },
+    "candidate": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "4.003000",
+        "tags": {}
+      }
+    }
+  },
+  "large": {
+    "stock": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "3.333000",
+        "tags": {}
+      }
+    },
+    "candidate": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "tags": {}
+        },
+        {
+          "index": 1
+        }
+      ],
+      "format": {
+        "duration": "3.333000",
+        "tags": {}
+      }
+    }
+  }
+}

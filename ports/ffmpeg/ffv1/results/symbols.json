@@ -1,0 +1,143 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "symbol_widths": {
+    "1": {
+      "symbols": 520,
+      "escape_codes": 0,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "2": {
+      "symbols": 520,
+      "escape_codes": 0,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "3": {
+      "symbols": 520,
+      "escape_codes": 0,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "4": {
+      "symbols": 520,
+      "escape_codes": 6,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "5": {
+      "symbols": 520,
+      "escape_codes": 10,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "6": {
+      "symbols": 520,
+      "escape_codes": 12,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "7": {
+      "symbols": 520,
+      "escape_codes": 10,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "8": {
+      "symbols": 520,
+      "escape_codes": 12,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "9": {
+      "symbols": 520,
+      "escape_codes": 15,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "10": {
+      "symbols": 520,
+      "escape_codes": 16,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "11": {
+      "symbols": 520,
+      "escape_codes": 12,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "12": {
+      "symbols": 520,
+      "escape_codes": 16,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "13": {
+      "symbols": 520,
+      "escape_codes": 18,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "14": {
+      "symbols": 520,
+      "escape_codes": 16,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "15": {
+      "symbols": 520,
+      "escape_codes": 15,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "16": {
+      "symbols": 520,
+      "escape_codes": 17,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "17": {
+      "symbols": 520,
+      "escape_codes": 17,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "18": {
+      "symbols": 520,
+      "escape_codes": 13,
+      "count_128_rescales": 7,
+      "refusals": 124
+    },
+    "19": {
+      "symbols": 520,
+      "escape_codes": 13,
+      "count_128_rescales": 7,
+      "refusals": 124
+    }
+  },
+  "decoder_k_clamp_cases": 40,
+  "initial_context_one_bit": [
+    {
+      "input": -1,
+      "codeword": 5,
+      "encoded_bits": 3,
+      "decoded": 0,
+      "consumed_bits": 2
+    },
+    {
+      "input": 0,
+      "codeword": 4,
+      "encoded_bits": 3,
+      "decoded": 0,
+      "consumed_bits": 2
+    }
+  ],
+  "asan_ubsan_exact_allocations": {
+    "accepted": 1064,
+    "truncated_bits": 13232,
+    "truncated_physical_bytes": 1064,
+    "short_sinks": 1064,
+    "contiguous_stream_symbols": 2451
+  }
+}

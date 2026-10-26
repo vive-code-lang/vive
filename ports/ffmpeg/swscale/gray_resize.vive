@@ -1,0 +1,345 @@
+import storage
+import weights.vive
+
+# A gray sample enters the vertical filter with seven (8-bit) or three
+# (16-bit) fractional bits. Horizontal clipping happens before vertical work.
+private proc gray_horizontal in src:bytes mid:owner plan:owner sh:word dw:word ss:word pitch:word taps:word bytes:word channels:word channel:word fmt:word ok = err =
+  locals y:word x:word j:word base:word first:word idx:word cell:word pos:word w:word sample:word sum:word value:word shift:word max:word
+  select.eq shift bytes 1 7 11
+  select.eq max bytes 1 32767 524287
+  select.eq shift bytes 0 13 shift
+  select.eq max bytes 0 32767 max
+  set y 0
+row: lt y sh else done
+  set x 0
+pixel: lt x dw else next_row
+  mul base x pitch
+  owner.load first plan base ?
+  set sum 0
+  set j 0
+tap: lt j taps else publish
+  add cell base j
+  add cell cell 1
+  owner.load w plan cell ?
+  eq w 0 -> advance source
+source:
+  add idx first j
+  eq bytes 0 -> mono packed
+mono:
+  shr cell idx 3
+  mul pos y ss
+  add pos pos cell
+  bytes.load sample src pos ?
+  and cell idx 7
+  sub cell 7 cell
+  shr sample sample cell
+  and sample sample 1
+  eq fmt 1 -> intensity invert
+invert: xor sample sample 1
+intensity: mul sample sample 16383
+  jump product
+packed:
+  mul idx idx channels
+  add idx idx channel
+  mul idx idx bytes
+  mul pos y ss
+  add pos pos idx
+  eq bytes 1 -> byte word
+byte: bytes.load sample src pos ?
+  jump product
+word: bytes.read sample src pos u16be ?
+product:
+  mul sample sample w
+  add sum sum sample
+advance:
+  add j j 1
+  jump tap
+publish:
+  sar value sum shift 64
+  lt value 0x8000000000000000 else write
+  select.le value value max value max
+write:
+  mul pos y dw
+  add pos pos x
+  owner.store mid pos value ?
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+# Stock's 8x8 ordered monochrome dither, expressed as row and column ranks.
+private table geometry_dither_y u8
+  34 10 42 0 32 8 40 2
+end
+private table geometry_dither_x u8
+  0 48 12 60 3 51 15 63
+end
+
+private proc gray_vertical in dst:mutbytes mid:owner plan:owner dw:word dh:word ds:word pitch:word taps:word bytes:word channels:word channel:word fmt:word ok = err =
+  locals y:word x:word j:word base:word first:word cell:word pos:word coeff:word value:word sum:word shift:word max:word bias:word rounded:word bytes_out:word acc:word ry:word rx:word col:word
+  select.eq shift bytes 2 15 19
+  select.eq max bytes 2 65535 255
+  sub bias shift 1
+  shl bias 1 bias
+  set y 0
+row: lt y dh else done
+  mul base y pitch
+  owner.load first plan base ?
+  set rounded bias
+  eq bytes 0 -> packed component
+component: eq channels 1 -> start packed
+packed:
+  eq taps 1 -> single pair
+single:
+  select.eq rounded bytes 2 0 bias
+  jump start
+pair:
+  eq taps 2 else general
+  add cell base 2
+  owner.load coeff plan cell ?
+  le coeff 4096 else general
+  add cell base 1
+  owner.load value plan cell ?
+  add value value coeff
+  eq value 4096 else general
+  set rounded 0
+  jump start
+general:
+  eq bytes 2 else start
+  eq channel 0 else start
+  shl rounded 8 shift
+start:
+  set acc 0
+  and ry y 7
+  call geometry_dither_y ry ?
+  set x 0
+pixel: lt x dw else next_row
+  set j 0
+  set sum rounded
+tap: lt j taps else write
+  add cell base j
+  add cell cell 1
+  owner.load coeff plan cell ?
+  eq coeff 0 -> advance sample
+sample:
+  add pos first j
+  mul pos pos dw
+  add pos pos x
+  owner.load value mid pos ?
+  mul value value coeff
+  add sum sum value
+advance: add j j 1
+  jump tap
+write:
+  sar value sum shift 64
+  eq bytes 0 -> mono component_clip
+component_clip: eq channels 1 -> clip single_alpha
+single_alpha:
+  eq bytes 2 else clip
+  eq channel 1 else clip
+  eq taps 1 else clip
+  and bytes_out value 256
+  eq bytes_out 0 else clip
+  and value value 65535
+  jump position
+clip:
+  select.lt value value 0x8000000000000000 value 0
+  select.le value value max value max
+  jump position
+mono:
+  and rx x 7
+  call geometry_dither_x rx ?
+  xor rx rx ry
+  mul rx rx 220
+  add rx rx 32
+  shr rx rx 6
+  select.lt value value 0x8000000000000000 value 0
+  select.le value value 255 value 255
+  add value value rx
+  shl acc acc 1
+  select.le value 234 value 1 0
+  add acc acc value
+  and col x 7
+  eq col 7 else next
+  and acc acc 255
+  eq fmt 1 -> bit_byte invert_byte
+invert_byte: xor acc acc 255
+bit_byte:
+  mul pos y ds
+  shr cell x 3
+  add pos pos cell
+  bytes.store dst pos acc ?
+  set acc 0
+  jump next
+position:
+  mul pos y ds
+  mul cell x channels
+  add cell cell channel
+  mul cell cell bytes
+  add pos pos cell
+  eq bytes 1 -> byte word
+byte: bytes.store dst pos value ?
+  jump next
+word: bytes.write dst pos u16be value ?
+next: add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+# Check all weights before replacing a row of coefficients by four signed
+# 16-bit lanes per word; other formats and exceptional filters keep full words.
+private proc gray8_fits in plan:owner sw:word dw:word pitch:word taps:word groups?:word ok = groups err =
+  locals x:word i:word cell:word c:word s:word
+  le 4 taps ?
+  le taps sw ?
+  and i taps 3
+  eq i 0 ?
+  set x 0
+pixel: lt x dw else done
+  mul cell x pitch
+  add cell cell 1
+  set i 0
+weight: lt i taps else next
+  owner.load c plan cell ?
+  sext s c 16
+  eq s c ?
+  add cell cell 1
+  add i i 1
+  jump weight
+next: add x x 1
+  jump pixel
+done: shr groups taps 2
+  return ok
+end
+
+private proc gray8_pack in plan:owner dw:word pitch:word groups:word ok = err =
+  locals x:word base:word target:word i:word g:word k:word c:word shift:word combined:word
+  set x 0
+next: lt x dw else done
+  mul base x pitch
+  add i base 1
+  set target i
+  set g 0
+group: lt g groups else advance_x
+  set k 0
+  set combined 0
+pack: lt k 4 else store
+  owner.load c plan i ?
+  and c c 65535
+  shl shift k 4
+  shl c c shift
+  add combined combined c
+  add i i 1
+  add k k 1
+  jump pack
+store: owner.store plan target combined ?
+  add target target 1
+  add g g 1
+  jump group
+advance_x: add x x 1
+  jump next
+done: return ok
+end
+
+private proc gray8_dot4 in samples:word weights:word sum:word ok = err =
+  locals value:word coeff:word
+  and value samples 255
+  sext coeff weights 16
+  mul value value coeff
+  add sum sum value
+  shr samples samples 8
+  shr weights weights 16
+  and value samples 255
+  sext coeff weights 16
+  mul value value coeff
+  add sum sum value
+  shr samples samples 8
+  shr weights weights 16
+  and value samples 255
+  sext coeff weights 16
+  mul value value coeff
+  add sum sum value
+  shr samples samples 8
+  shr weights weights 16
+  and value samples 255
+  sext coeff weights 16
+  mul value value coeff
+  add sum sum value
+  return ok
+end
+
+private proc gray8_horizontal in src:bytes mid:owner packed:owner sh:word dw:word ss:word pitch:word groups:word ok = err =
+  locals y:word x:word row:word base:word first:word pos:word cell:word j:word w:word samples:word sum:word target:word
+  set target 0
+  set y 0
+row: lt y sh else done
+  mul row y ss
+  set x 0
+pixel: lt x dw else next_row
+  mul base x pitch
+  owner.load first packed base ?
+  add pos row first
+  add cell base 1
+  set sum 0
+  set j 0
+dot: lt j groups else write
+  owner.load w packed cell ?
+  bytes.read samples src pos u32le ?
+  call gray8_dot4 samples w sum ?
+  add cell cell 1
+  add pos pos 4
+  add j j 1
+  jump dot
+write: sar sum sum 7 64
+  lt sum 0x8000000000000000 else store
+  select.le sum sum 32767 sum 32767
+store:
+  owner.store mid target sum ?
+  add target target 1
+  add x x 1
+  jump pixel
+next_row: add y y 1
+  jump row
+done: return ok
+end
+
+proc sws_gray_resize in src:bytes dst:mutbytes fmt:word mode:word sw:word sh:word dw:word dh:word ss:word ds:word xs:word ys:word ok = err =
+  locals groups:word px:word py:word nx:word ny:word n:word scale:word bytes:word channels:word channel:word xplan:owner yplan:owner mid:owner
+  select.eq bytes fmt 3 2 1
+  select.le bytes fmt 1 0 bytes
+  select.eq bytes fmt 8 2 bytes
+  select.lt channels fmt 7 1 2
+  set scale 16384
+  call sws_axis sw dw xs mode scale xplan px nx ?
+  set scale 4096
+  call sws_axis sh dh ys mode scale yplan py ny else drop_x
+  mul n dw sh
+  owner.new mid n else drop_y
+  set channel 0
+next:
+  lt channel channels else done
+  eq fmt 2 else horizontal
+  lt dw sw else horizontal
+  call gray8_fits xplan sw dw px nx groups else horizontal
+  call gray8_pack xplan dw px groups else drop_mid
+  call gray8_horizontal src mid xplan sh dw ss px groups else drop_mid
+  drop groups
+  jump vertical
+horizontal: call gray_horizontal src mid xplan sh dw ss px nx bytes channels channel fmt else drop_mid
+vertical: call gray_vertical dst mid yplan dw dh ds py ny bytes channels channel fmt else drop_mid
+  add channel channel 1
+  jump next
+done:
+  drop mid
+  drop yplan
+  drop xplan
+  return ok
+drop_mid: drop mid
+drop_y: drop yplan
+drop_x: drop xplan
+  return err
+end

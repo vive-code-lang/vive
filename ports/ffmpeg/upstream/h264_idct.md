@@ -1,6 +1,27 @@
-# H.264 8-bit 4×4 inverse transform
+# H.264 inverse block reconstruction
 
-The opt-in `--enable-libvive-h264-idct` build installs checked Vive implementations of `H264DSPContext.idct_add` and `idct_dc_add` after FFmpeg selects its architecture-specific functions. It installs them for 8-bit little-endian decoding. All other slots retain FFmpeg's normal selection, including the grouped macroblock transforms, 8×8 transforms, bypass paths and higher bit depths.
+The opt-in `--enable-libvive-h264-idct` build installs twelve reconstruction callbacks after FFmpeg selects its architecture-specific functions. Checked Vive computes 4×4 and 8×8 full and DC-only residual adds, selects skip/full/DC within the luma and chroma groups, transforms and dequantizes luma and chroma DC coefficients, and adds and clears 4×4 and 8×8 lossless residual blocks. FFmpeg supplies the plane and coefficient allocations, signed strides, block offsets and nonzero-count cache. The adapter selects the appropriate checked entry for 8-, 9-, 10-, 12- or 14-bit little-endian decoding. [Checked source](../h264_idct_blocks.vive) · [Pinned FFmpeg inverse transforms](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264idct_template.c) · [Pinned bypass operations](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264addpx_template.c)
+
+The group checks every candidate block offset before its first store. The full inverse transform narrows intermediate coefficients to the native 16- or 32-bit representation, then reconstructs and clips pixels. DC-only clears just the leading coefficient. Bypass adds the residual modulo the pixel's storage width and clears every coefficient. Dequantization writes only DC slots, leaving intervening AC coefficients intact. FFmpeg's entropy decoder, intra prediction, motion compensation, deblocking, frame management and other decoder routines still execute upstream code. FFmpeg's pointer provenance, the C renderer and the C compiler remain trusted.
+
+The stock, release and instrumented decoders produced identical output for 324 frames and 22,533,120 raw bytes across 12 streams. On the retained 48-frame High stream, FFmpeg called the direct full 8×8 function 1,222 times, the DC-only function 1,037 times and the grouped 8×8 function 1,394 times. The group inputs selected 2,458 full and 1,425 DC blocks. High 10 made 2,068 direct full calls, 68 direct DC calls and 2,251 group calls selecting 5,520 full and 2,072 DC blocks. The trace counts successful public calls. It classifies the incoming grouped blocks and checks the number of reconstructed samples returned by Vive. Each luma group counts once. The chroma boundary supplies two planes, so its rows count two public calls per grouped DSP invocation. Nested leaves do not add another callback record. [Per-stream callbacks, profiles and output sizes](h264_idct_blocks_results.json)
+
+The independent x264 streams cover Baseline, High, High 10, High 4:2:2 at 8 and 10 bits including field coding, and High 4:4:4 Predictive at 8 and 10 bits. Two explicit QP-zero streams also matched the original uncompressed input. The 8-bit lossless stream executed 9,107 checked 4×4 bypass calls and 1,340 checked 8×8 calls. At 10 bits the counts were 14,505 and 4,896. Three additional High 4:4:4 Predictive SPS probes declare 9-, 12- and 14-bit depth while retaining the same CAVLC slices. Each exercised both full and DC-only grouped 8×8 blocks at the declared depth. These three streams share one residual sequence.
+
+The sanitized guard matched 5,760 leaf calls, 4,800 grouped calls and 2,880 DC dequantizations against FFmpeg's C implementations. Eighteen short-view, alias, extreme-stride and invalid-offset refusals preserved both input buffers and the scalar result. ASan and UBSan instrumented the checked units, guard and directly instantiated upstream bypass helpers. The prebuilt stock IDCT object and complete decoder binaries ran in their ordinary configuration. No throughput measurement has been made for this twelve-slot build.
+
+The final six generated C translation units matched a fresh export from Core commit `9791ff06a823d48a2da45a1c500b3bc279f325f6`, built with pinned Lean 4.19.0. The retained macOS run used Apple Clang 21.0.0 and FFmpeg 8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. To reproduce from the repository root, set `H264_ENCODER` to an FFmpeg with 8- and 10-bit libx264. The optional evidence directory retains the encoded inputs, raw stock frames and five-byte callback records.
+
+```sh
+python3 ports/ffmpeg/upstream/h264_idct_build.py --mode both
+python3 ports/ffmpeg/h264_idct_blocks_check.py --encoder "$H264_ENCODER" --sanitize \
+  --json .research-cache/ffmpeg/h264-idct-reconstruction/checked.json \
+  --evidence .research-cache/ffmpeg/h264-idct-reconstruction/evidence
+```
+
+## Earlier 8-bit 4×4 substitution
+
+The earlier opt-in `--enable-libvive-h264-idct` build installed checked Vive implementations of `H264DSPContext.idct_add` and `idct_dc_add` after FFmpeg selects its architecture-specific functions. It installed them for 8-bit little-endian decoding. All other slots retained FFmpeg's normal selection, including the grouped macroblock transforms, 8×8 transforms, bypass paths and higher bit depths.
 
 FFmpeg supplies the predicted pixels, a signed byte stride and a separate live block of 16 native `int16_t` coefficients. The C adapter derives the lowest-address row and the span containing all four rows. Vive checks the two byte-view lengths and the exported wrapper checks their separation. Vive handles sign extension, both inverse-transform passes, first-pass 16-bit narrowing, rounding, pixel saturation and coefficient clearing. The full transform clears all 16 coefficients. The DC-only transform clears just the first coefficient, as upstream does. FFmpeg still owns allocation, valid pointer origins, the DSP table and transform selection. The generated C compiler and host ABI remain trusted.
 
@@ -17,11 +38,11 @@ python3 ports/ffmpeg/h264_idct_check.py --sanitize --encoder "$H264_ENCODER" \
 
 The native checker compared 4,708 synthetic cases against the unmodified FFmpeg C object, including full-range coefficients, both stride signs, overlapping rows, odd byte alignment and padded rows. All 12 short-view, extreme-stride and alias refusals preserved the supplied buffers and scalar output. ASan and UBSan passed 134 exact-allocation cases in the generated checked C.
 
-The 12-frame Baseline, High and High 10 streams each decoded byte-for-byte like stock. A private relink recorded both sides of each checked call during real decoding and replayed the predicted pixels and coefficients against the stock C function. Baseline made 728 full calls and 10 DC-only calls. High made 400 full calls and 17 DC-only calls. High 10 made zero checked calls. Both 8-bit streams included positive and negative coefficients. Their observed decoder stride was +64 bytes; negative strides were tested directly. This run records correctness, with no speed or whole-decoder replacement claim.
+In the earlier two-slot build, the 12-frame Baseline, High and High 10 streams each decoded byte-for-byte like stock. A private relink recorded both sides of each checked call during real decoding and replayed the predicted pixels and coefficients against the stock C function. Baseline made 728 full calls and 10 DC-only calls. High made 400 full calls and 17 DC-only calls. High 10 made zero checked calls. Both 8-bit streams included positive and negative coefficients. Their observed decoder stride was +64 bytes; negative strides were tested directly. This run records correctness, with no speed or whole-decoder replacement claim.
 
 ## Original M5 Max timing at `fba61b1`
 
-On the retained 320×192 inputs, checked Vive took 5.24× the registered FFmpeg NEON time for the full transform and 3.58× for DC. The same complete Baseline and High decoders took 6.1% and 3.2% longer with the checked callbacks. Full decoder throughput includes the grouped and other native DSP paths that neither registration changes.
+On the retained 320×192 inputs, checked Vive took 5.24× the registered FFmpeg NEON time for the full transform and 3.58× for DC. The same complete Baseline and High decoders took 6.1% and 3.2% longer with the checked callbacks. Full decoder throughput includes the grouped and other DSP paths that the historical 4×4 registrations left upstream.
 
 | 8-bit callback | Stock NEON, ns/block | Stock C, ns/block | Vive, ns/block | Paired Vive/NEON, median [IQR] | Paired Vive/C, median [IQR] |
 |---|---:|---:|---:|---:|---:|

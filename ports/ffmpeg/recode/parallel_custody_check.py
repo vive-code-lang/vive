@@ -15,6 +15,20 @@ SOURCE = HERE / "parallel.vive"
 ORIGINS = (HERE.parent / "transcode/media.vive", HERE.parent / "encode/codec.vive", SOURCE)
 
 CASES = {
+    "reuse_writer_during_audio_write": ("""proc bad in audio:PendingAudio second:EncodeWriter slot?:PacketShell ok second slot err second slot
+  call enc_write_audio audio second slot ?
+  return ok
+end""", "'second' must be vacant"),
+    "write_audio_twice": ("""proc bad in audio:PendingAudio writer?:EncodeWriter slot?:PacketShell ok writer slot err writer slot
+  call enc_write_audio audio writer slot else done
+  call enc_write_audio audio writer slot else done
+done:
+  return ok
+end""", "'audio' is not definitely live"),
+    "extract_pending_audio": ("""proc bad in audio:PendingAudio writer?:EncodeWriter p?:word ok writer p err audio
+  unpack audio writer p
+  return ok
+end""", "is private to its module"),
     "forge_transfer_gate": ("""proc bad in gate?:ParallelAccess ok gate err -
   pack gate
   return ok

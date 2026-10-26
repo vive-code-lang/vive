@@ -1,0 +1,45 @@
+# A unique violation observes eligibility (0), holder (1), body (2), then marker (3).
+# At eligibility left is the collection ID length. At holder left/right are the full short IDs.
+proc stale_unique_action in stage:word present:bool left:word right:word flag action ok action:word err action:word
+  bool-word flag present
+  eq stage 0 -> eligible next_stage
+next_stage:
+  eq stage 1 -> holder check_body
+check_body:
+  eq stage 2 -> body check_marker
+check_marker:
+  eq stage 3 -> marker invalid
+eligible:
+  eq flag 0 -> refuse collection
+collection:
+  eq left 0 -> refuse read_holder
+holder:
+  eq flag 0 -> refuse compare_ids
+compare_ids:
+  eq left right -> save_same read_body
+body:
+  eq flag 0 -> reclaim read_marker
+marker:
+  eq flag 0 -> refuse reclaim
+read_holder:
+  set action 0
+  return ok
+read_body:
+  set action 1
+  return ok
+read_marker:
+  set action 2
+  return ok
+save_same:
+  set action 3
+  return ok
+reclaim:
+  set action 4
+  return ok
+refuse:
+  set action 5
+  return ok
+invalid:
+  set action 0
+  return err
+end

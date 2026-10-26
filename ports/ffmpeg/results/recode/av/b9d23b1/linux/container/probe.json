@@ -1,0 +1,116 @@
+[
+  {
+    "case": "short",
+    "arm": "stock",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$FIXTURES/short-stock.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.131478+00:00",
+    "finished_utc": "2026-10-26T18:24:33.134472+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n        \"duration\": \"0.375000\"\n    }\n}\n",
+    "stderr": ""
+  },
+  {
+    "case": "short",
+    "arm": "vive",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$CAPTURES/public-gate-b9d/short-candidate.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.134507+00:00",
+    "finished_utc": "2026-10-26T18:24:33.137261+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n\n    }\n}\n",
+    "stderr": ""
+  },
+  {
+    "case": "medium",
+    "arm": "stock",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$FIXTURES/medium-stock.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.137301+00:00",
+    "finished_utc": "2026-10-26T18:24:33.140323+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n        \"duration\": \"4.003000\"\n    }\n}\n",
+    "stderr": ""
+  },
+  {
+    "case": "medium",
+    "arm": "vive",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$CAPTURES/public-gate-b9d/medium-candidate.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.140341+00:00",
+    "finished_utc": "2026-10-26T18:24:33.143159+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n\n    }\n}\n",
+    "stderr": ""
+  },
+  {
+    "case": "large",
+    "arm": "stock",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$FIXTURES/large-stock.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.143187+00:00",
+    "finished_utc": "2026-10-26T18:24:33.146539+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n        \"duration\": \"3.333000\"\n    }\n}\n",
+    "stderr": ""
+  },
+  {
+    "case": "large",
+    "arm": "vive",
+    "argv": [
+      "$FFPROBE",
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      "$CAPTURES/public-gate-b9d/large-candidate.mkv"
+    ],
+    "started_utc": "2026-10-26T18:24:33.146564+00:00",
+    "finished_utc": "2026-10-26T18:24:33.149644+00:00",
+    "returncode": 0,
+    "stdout": "{\n    \"format\": {\n\n    }\n}\n",
+    "stderr": ""
+  }
+]

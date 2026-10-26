@@ -1,0 +1,11 @@
+import integer.vive
+
+# Strict S16P entry keeps the published plane ABI, including rejecting a
+# logical source advance beyond the supplied block before its first write.
+proc swr_fir_s16 in src:bytes bank:bytes dst:mutbytes count:word taps:word stride:word phases:word phase:word fraction:word denom:word step:word remainder:word linear:word big:word used?:word next?:word tail?:word ok = used next tail err =
+  locals width:word logical:word
+  set width 2
+  set logical 0
+  call swr_fir_integer src bank dst count taps stride phases phase fraction denom step remainder linear big width logical used next tail ?
+  return ok
+end

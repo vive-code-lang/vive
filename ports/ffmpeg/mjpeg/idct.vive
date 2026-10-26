@@ -1,0 +1,121 @@
+import storage
+
+# T.81 Annex A inverse DCT basis. Entry (x,k) is round(32768*C(k)*
+# cos((2*x+1)*k*pi/16)), stored as a signed 16-bit word.
+private table jpeg_basis u16
+  23170 32138 30274 27246 23170 18205 12540 6393
+  23170 27246 12540 59143 42366 33398 35262 47331
+  23170 18205 52996 33398 42366 6393 30274 27246
+  23170 6393 35262 47331 23170 27246 52996 33398
+  23170 59143 35262 18205 23170 38290 52996 32138
+  23170 47331 52996 32138 42366 59143 30274 38290
+  23170 38290 12540 6393 42366 32138 35262 18205
+  23170 33398 30274 38290 23170 47331 12540 59143
+end
+
+private proc jpeg_pixel in value:word precision:word ok = err =
+  locals scale:word center:word
+  shl scale 1 precision
+  shr center scale 1
+  add value value center
+  lt value scale -> done outside
+outside:
+  lt value 0x8000000000000000 -> white black
+white:
+  sub value scale 1
+  return ok
+black:
+  set value 0
+done:
+  return ok
+end
+
+# Words 0..63 hold dequantized coefficients in natural order. The separable
+# transform retains the full signed horizontal sums in 64..127 until the
+# vertical pass. Both Q15 factors and the normalization divide by 2^32.
+proc jpeg_idct_equation in block:owner ac:word precision:word ok = err =
+  locals row:word x:word k:word i:word at:word basis:word sum:word term:word round:word shift:word
+  set round 2147483648
+  set shift 32
+  eq ac 0 -> dc horizontal
+dc:
+  owner.load sum block 0 ?
+  add sum sum 4
+  sar sum sum 3 64
+  call jpeg_pixel sum precision ?
+  set i 0
+fill:
+  owner.store block i sum ?
+  add i i 1
+  lt i 64 -> fill done
+horizontal:
+  set row 0
+hrow:
+  set x 0
+hcol:
+  set k 0
+  set sum 0
+hdot:
+  shl at row 3
+  add at at k
+  owner.load term block at ?
+  shl basis x 3
+  add basis basis k
+  call jpeg_basis basis ?
+  sext basis basis 16
+  mul term term basis
+  add sum sum term
+  add k k 1
+  lt k 8 -> hdot hstore
+hstore:
+  eq precision 8 -> store highdepth
+highdepth:
+  # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
+  add sum sum 16
+  sar sum sum 5 64
+  set round 67108864
+  set shift 27
+store:
+  shl at row 3
+  add at at x
+  add at at 64
+  owner.store block at sum ?
+  add x x 1
+  lt x 8 -> hcol hnext
+hnext:
+  add row row 1
+  lt row 8 -> hrow vertical
+vertical:
+  set row 0
+vrow:
+  set x 0
+vcol:
+  set k 0
+  set sum round
+vdot:
+  shl at k 3
+  add at at x
+  add at at 64
+  owner.load term block at ?
+  shl basis row 3
+  add basis basis k
+  call jpeg_basis basis ?
+  sext basis basis 16
+  mul term term basis
+  add sum sum term
+  add k k 1
+  lt k 8 -> vdot vstore
+vstore:
+  sar sum sum shift 64
+  call jpeg_pixel sum precision ?
+  shl at row 3
+  add at at x
+  owner.store block at sum ?
+  add x x 1
+  lt x 8 -> vcol vnext
+vnext:
+  add row row 1
+  lt row 8 -> vrow done
+done:
+  return ok
+end

@@ -1,0 +1,908 @@
+{
+  "started_utc": "2026-10-26T20:28:43.759621+00:00",
+  "finished_utc": "2026-10-26T20:29:02.226659+00:00",
+  "system": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cpu": 42,
+  "repeats": 12,
+  "pairs": 12,
+  "summary": {
+    "baseline": {
+      "vive_over_stock": 1.093723072794872,
+      "iqr": [
+        0.9969237666598956,
+        1.1885244999358622
+      ],
+      "fps": {
+        "stock": 3573.763936068065,
+        "vive": 3322.790316377541
+      }
+    },
+    "high": {
+      "vive_over_stock": 1.0506442558795892,
+      "iqr": [
+        0.9909125778137335,
+        1.0621833413962622
+      ],
+      "fps": {
+        "stock": 3144.0027811520076,
+        "vive": 2992.400208604795
+      }
+    },
+    "high10": {
+      "vive_over_stock": 1.057812480633296,
+      "iqr": [
+        1.0370995211624354,
+        1.094125611665185
+      ],
+      "fps": {
+        "stock": 2009.8803593690468,
+        "vive": 1936.9587259993848
+      }
+    },
+    "intra16-8": {
+      "vive_over_stock": 1.1827684433920642,
+      "iqr": [
+        1.1420537300222957,
+        1.20050816686408
+      ],
+      "fps": {
+        "stock": 8019.654135121002,
+        "vive": 6856.857544412298
+      }
+    },
+    "intra16-10": {
+      "vive_over_stock": 1.183752408944656,
+      "iqr": [
+        1.134731200346704,
+        1.2012554690859718
+      ],
+      "fps": {
+        "stock": 6963.647736744424,
+        "vive": 5901.946097418711
+      }
+    }
+  },
+  "rows": [
+    {
+      "pair": 0,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 29252037,
+        "stock": 24821578
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 188137920,
+        "vive": 170753704
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 254580029,
+        "vive": 300452020
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 27928873,
+        "vive": 33177282
+      }
+    },
+    {
+      "pair": 0,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 120502062,
+        "stock": 166052168
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 29959091,
+        "stock": 25011801
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 34401747,
+        "stock": 28511200
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 164552504,
+        "vive": 149111260
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 152773995,
+        "vive": 155628412
+      }
+    },
+    {
+      "pair": 1,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 271862924,
+        "vive": 282289078
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 294357229,
+        "stock": 235902818
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 27444313,
+        "stock": 24399019
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 180903239,
+        "vive": 161858256
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 24272231,
+        "stock": 27110347
+      }
+    },
+    {
+      "pair": 2,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 158125178,
+        "vive": 158521956
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 260076291,
+        "vive": 268748732
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 18370498,
+        "vive": 27045654
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 26456034,
+        "vive": 31738844
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 173736116,
+        "stock": 161810978
+      }
+    },
+    {
+      "pair": 3,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 193195341,
+        "stock": 184760105
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 24011856,
+        "vive": 28182981
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 130466236,
+        "vive": 178627859
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 324199623,
+        "stock": 307056423
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 181677713,
+        "vive": 191785069
+      }
+    },
+    {
+      "pair": 4,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 27306532,
+        "vive": 32587501
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 24263761,
+        "vive": 28857802
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 311333344,
+        "vive": 329949266
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 197287713,
+        "stock": 186284139
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 27637171,
+        "vive": 32475975
+      }
+    },
+    {
+      "pair": 5,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 172962180,
+        "stock": 126705630
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 21543073,
+        "stock": 21142992
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 145548380,
+        "vive": 179169411
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 31128687,
+        "stock": 25656394
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 176870824,
+        "stock": 160543223
+      }
+    },
+    {
+      "pair": 6,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 292679673,
+        "stock": 275201492
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 259908049,
+        "stock": 298949192
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 179678432,
+        "stock": 164813668
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 27506651,
+        "vive": 27882811
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 20971745,
+        "stock": 18271239
+      }
+    },
+    {
+      "pair": 7,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 138501420,
+        "stock": 163464513
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 164841319,
+        "vive": 180872931
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "high",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "stock": 189383140,
+        "vive": 200894431
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 329353241,
+        "stock": 308938209
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "intra16-10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "stock": 27647635,
+        "vive": 33342330
+      }
+    },
+    {
+      "pair": 8,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 23870923,
+        "vive": 28851304
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 193427253,
+        "stock": 187210645
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 22630194,
+        "stock": 22482399
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 17562342,
+        "vive": 27821680
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 151061055,
+        "vive": 171587019
+      }
+    },
+    {
+      "pair": 9,
+      "stream": "high10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "vive": 279509240,
+        "stock": 305447752
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "baseline",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "stock": 166796714,
+        "vive": 163488680
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 33580251,
+        "stock": 28505652
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 202691125,
+        "stock": 190073278
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 316804983,
+        "vive": 331929517
+      }
+    },
+    {
+      "pair": 10,
+      "stream": "intra16-8",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "stock": 24858439,
+        "vive": 29508077
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "baseline",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 81288,
+      "ns": {
+        "vive": 184851125,
+        "stock": 137286530
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "high10",
+      "order": [
+        "stock",
+        "vive"
+      ],
+      "frames": 576,
+      "sample": 138432,
+      "ns": {
+        "stock": 261553740,
+        "vive": 308177946
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "intra16-10",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 29100,
+      "ns": {
+        "vive": 32885571,
+        "stock": 27878950
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "high",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 576,
+      "sample": 80760,
+      "ns": {
+        "vive": 198823509,
+        "stock": 161377293
+      }
+    },
+    {
+      "pair": 11,
+      "stream": "intra16-8",
+      "order": [
+        "vive",
+        "stock"
+      ],
+      "frames": 192,
+      "sample": 25584,
+      "ns": {
+        "vive": 18829010,
+        "stock": 18340862
+      }
+    }
+  ]
+}

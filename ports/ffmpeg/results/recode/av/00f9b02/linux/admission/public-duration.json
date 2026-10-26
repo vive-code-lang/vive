@@ -1,0 +1,80 @@
+{
+  "candidate_revision": "00f9b0215ad8bffc90def27bb54fe9c3012fb82f",
+  "candidate": "$VIVE",
+  "stock": "$STOCK",
+  "started_utc": "2026-10-26T18:40:59.575139+00:00",
+  "transport": "nonseekable stdout redirected to a regular capture file",
+  "workloads": {
+    "short": {
+      "passed": true,
+      "stock": {
+        "path": "$FIXTURES/short-stock.mkv",
+        "segment_info_hex": "1549a966cbbf845f86bc222ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a490cd587bb115295bb246c9c36c61acf2824489884077700000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 375.0,
+        "duration_element_hex": "4489884077700000000000",
+        "output_bytes": 50366,
+        "format_duration": "0.375000"
+      },
+      "candidate": {
+        "path": "$CAPTURES/corrected-duration/public-gate/media/short-candidate.mkv",
+        "segment_info_hex": "1549a966cbbf847f3656cd2ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a4901176ba2fc6237ec4dfb528cbe0480f064489884077700000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 375.0,
+        "duration_element_hex": "4489884077700000000000",
+        "output_bytes": 50366,
+        "format_duration": "0.375000"
+      }
+    },
+    "medium": {
+      "passed": true,
+      "stock": {
+        "path": "$FIXTURES/medium-stock.mkv",
+        "segment_info_hex": "1549a966cbbf84aad02a8c2ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a49079c63be04cbafc85edbd203b2792fd6644898840af460000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 4003.0,
+        "duration_element_hex": "44898840af460000000000",
+        "output_bytes": 4859489,
+        "format_duration": "4.003000"
+      },
+      "candidate": {
+        "path": "$CAPTURES/corrected-duration/public-gate/media/medium-candidate.mkv",
+        "segment_info_hex": "1549a966cbbf84c91373572ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a4908eda41c227eeae0cfd39dcb5d109393444898840af460000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 4003.0,
+        "duration_element_hex": "44898840af460000000000",
+        "output_bytes": 4859489,
+        "format_duration": "4.003000"
+      }
+    },
+    "large": {
+      "passed": true,
+      "stock": {
+        "path": "$FIXTURES/large-stock.mkv",
+        "segment_info_hex": "1549a966cbbf8408dc04152ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a4900516b814aab8ea0597a6999aa63789e344898840aa0a0000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 3333.0,
+        "duration_element_hex": "44898840aa0a0000000000",
+        "output_bytes": 13257238,
+        "format_duration": "3.333000"
+      },
+      "candidate": {
+        "path": "$CAPTURES/corrected-duration/public-gate/media/large-candidate.mkv",
+        "segment_info_hex": "1549a966cbbf847098b6ff2ad7b1830f42404d808d4c61766636322e31322e31303157418d4c61766636322e31322e31303173a4908082b1b3cbbc6b18521ed525b544fcaf44898840aa0a0000000000",
+        "segment_info_offset": 213,
+        "tick_ns": 1000000,
+        "duration_ticks": 3333.0,
+        "duration_element_hex": "44898840aa0a0000000000",
+        "output_bytes": 13257238,
+        "format_duration": "3.333000"
+      }
+    }
+  },
+  "passed": true,
+  "finished_utc": "2026-10-26T18:41:07.678226+00:00"
+}

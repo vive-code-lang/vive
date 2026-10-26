@@ -13,9 +13,12 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Document field validation](field_validation/) | Skip the reserved ID, distinguish missing, null, incompatible and wrong-sized values, and validate scalar-array element kinds and storage representations. | Rust iterates schema fields in order, checks scalar and relation compatibility, and constructs the original errors. |
 | [Ascending unsigned storage keys](uvarint/) | Select the canonical prefix and payload for each `u64`, and read the width and value from a borrowed byte slice. | Rust appends to the caller's `Vec<u8>`, returns the original suffix, and supplies the public error messages and signed wrappers. |
 | [Block-head priorities](head_priority/decode.vive) | Decode the height stored in a legacy block-head value. | Rust promotes the result into document and collection head sets on open and owns the iterator and migration transaction. |
-| [Head-set operands](head_set/operand.vive) | Select how adding or superseding a head affects a missing, already superseded or live head. | Rust retains the original 64-bit priority, composes operations, encodes the operand and commits it to Regolith. |
+| [Head-set operands](head_set/operand.vive) and [composition](head_set/compose.vive) | Select how adding or superseding a head affects a missing, superseded or live head. Select the image when composing two operations on the same name or applying an operand to the current head state. | Rust retains the selected image’s full 64-bit priority, canonicalizes the function, encodes the operand and commits it to Regolith. |
 | [Unique-index conflicts](unique_index/compare.vive) (native Core build) | Compare the two public document IDs byte by byte to decide which one keeps a conflicting unique index entry. | Rust resolves the stored holder to its public ID, maintains the index, keeps both live documents and publishes the conflict event. |
+| [Stale unique-index holders](stale_unique/action.vive) | After a unique violation, choose whether to read the holder, its document body or its deletion marker. Reuse the entry for the same holder or a missing or deleted document, and refuse a competing live holder. | Rust performs each selected read or write in the current transaction and reports storage errors. The native two-replica path still resolves a live conflict by comparing public document IDs. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
+| [Document-create admission](create_admission/admission.vive) | Order the public-ID and deleted-marker reads after the short-ID lookup, then admit creation or reject a live or tombstoned collision. | Rust reads the transaction’s mappings, formats the errors, and registers the admitted document and its owner. |
+| [Upsert action](upsert/action.vive) | Select create, update, or multiple-match rejection from the number of permitted matches and the input arguments present. | Rust resolves the filter, reads the chosen document, applies prepared writes, and keeps the legacy input iteration. |
 
 The RustHost procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
@@ -67,6 +70,16 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-views --g
 python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
 ```
 
+Add `--go-create-status` to return HTTP 400 when a named-collection REST create encounters a deleted document with the same ID. Pinned Rust returns 500 for this error. Both Go pins return 400 and preserve the tombstone. A duplicate live document returns 409 in all three products.
+
+Add `--go-upsert` to record every supplied update field in the matched document’s history. An empty update records a composite commit. If the filter matches nothing, the upsert creates the document and returns it only when the new values match the filter. An update to an existing match still returns that document if its new values fall outside the filter. Variables used for the upsert’s `update` argument must have the collection’s mutation input type. The parser checks the declaration across operations and fragments before executing the selected operation. A nullable declaration needs a default, and a non-null declaration cannot have one.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-upsert --go-upsert
+(cd /path/to/new/defradb-upsert && cargo build --locked --profile super-dev -p cli --bin defra)
+python3 ports/defradb/tests/upsert_go.py /path/to/new/defradb-upsert/target/super-dev/defra
+```
+
 Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
 
 ```sh
@@ -96,6 +109,9 @@ python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to
 python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/create_admission.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/upsert.py /path/to/ported/defra --reader /path/to/original/defra
+python3 ports/defradb/tests/stale_unique.py /path/to/ported/defra --reader /path/to/original/defra
 python3 ports/defradb/tests/indexed_like.py /path/to/original/defra /path/to/ported/defra
 ```
 

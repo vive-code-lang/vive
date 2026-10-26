@@ -1,0 +1,546 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler_revision": "e7c2ebc45bfce0c697e5b0c8776ea2830d7d6cf7",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "disc_framing": true,
+  "registry": {
+    "encoders": [
+      "pcm_alaw",
+      "pcm_bluray",
+      "pcm_dvd",
+      "pcm_f32be",
+      "pcm_f32le",
+      "pcm_f64be",
+      "pcm_f64le",
+      "pcm_mulaw",
+      "pcm_s16be",
+      "pcm_s16be_planar",
+      "pcm_s16le",
+      "pcm_s16le_planar",
+      "pcm_s24be",
+      "pcm_s24daud",
+      "pcm_s24le",
+      "pcm_s24le_planar",
+      "pcm_s32be",
+      "pcm_s32le",
+      "pcm_s32le_planar",
+      "pcm_s64be",
+      "pcm_s64le",
+      "pcm_s8",
+      "pcm_s8_planar",
+      "pcm_u16be",
+      "pcm_u16le",
+      "pcm_u24be",
+      "pcm_u24le",
+      "pcm_u32be",
+      "pcm_u32le",
+      "pcm_u8",
+      "pcm_vidc"
+    ],
+    "decoders": [
+      "pcm_alaw",
+      "pcm_bluray",
+      "pcm_dvd",
+      "pcm_f16le",
+      "pcm_f24le",
+      "pcm_f32be",
+      "pcm_f32le",
+      "pcm_f64be",
+      "pcm_f64le",
+      "pcm_lxf",
+      "pcm_mulaw",
+      "pcm_s16be",
+      "pcm_s16be_planar",
+      "pcm_s16le",
+      "pcm_s16le_planar",
+      "pcm_s24be",
+      "pcm_s24daud",
+      "pcm_s24le",
+      "pcm_s24le_planar",
+      "pcm_s32be",
+      "pcm_s32le",
+      "pcm_s32le_planar",
+      "pcm_s64be",
+      "pcm_s64le",
+      "pcm_s8",
+      "pcm_s8_planar",
+      "pcm_sga",
+      "pcm_u16be",
+      "pcm_u16le",
+      "pcm_u24be",
+      "pcm_u24le",
+      "pcm_u32be",
+      "pcm_u32le",
+      "pcm_u8",
+      "pcm_vidc"
+    ]
+  },
+  "checked_imports": {
+    "pcm": [
+      "vive_daud_decode_l",
+      "vive_daud_encode_l",
+      "vive_decode_alaw",
+      "vive_decode_mulaw",
+      "vive_decode_s24be",
+      "vive_encode_alaw",
+      "vive_encode_mulaw",
+      "vive_encode_s24be",
+      "vive_lxf_decode_l",
+      "vive_pcm_16_bb",
+      "vive_pcm_16_bl",
+      "vive_pcm_16_lb",
+      "vive_pcm_16_ll",
+      "vive_pcm_32_bb",
+      "vive_pcm_32_bl",
+      "vive_pcm_32_lb",
+      "vive_pcm_32_ll",
+      "vive_pcm_64_bb",
+      "vive_pcm_64_bl",
+      "vive_pcm_64_lb",
+      "vive_pcm_64_ll",
+      "vive_pcm_pack24_bb",
+      "vive_pcm_pack24_bl",
+      "vive_pcm_pack24_lb",
+      "vive_pcm_pack24_ll",
+      "vive_pcm_u8",
+      "vive_pcm_unpack24_bb",
+      "vive_pcm_unpack24_bl",
+      "vive_pcm_unpack24_lb",
+      "vive_pcm_unpack24_ll",
+      "vive_scale_float_l",
+      "vive_sga_decode_u8",
+      "vive_vidc_decode_l",
+      "vive_vidc_encode_l"
+    ],
+    "pcm-dvd": [
+      "vive_dvd_decode",
+      "vive_dvd_header",
+      "vive_dvd_preserve",
+      "vive_dvd_receive"
+    ],
+    "pcm-dvdenc": [
+      "vive_dvd_config",
+      "vive_dvd_encode",
+      "vive_dvd_send"
+    ],
+    "pcm-bluray": [
+      "vive_bd_header",
+      "vive_bluray_decode"
+    ],
+    "pcm-blurayenc": [
+      "vive_bd_config",
+      "vive_bd_send",
+      "vive_bluray_encode"
+    ]
+  },
+  "linear": [
+    {
+      "codec": "pcm_s8",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u8",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16le",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16be",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u16le",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u16be",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s24le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u24le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u24be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_u32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s64le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s64be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f32le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f32be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f64le",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_f64be",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 6,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s8_planar",
+      "encode_samples": 663,
+      "decode_samples": 663,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16le_planar",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s16be_planar",
+      "encode_samples": 65943,
+      "decode_samples": 65943,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s24le_planar",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    },
+    {
+      "codec": "pcm_s32le_planar",
+      "encode_samples": 444,
+      "decode_samples": 444,
+      "trace_calls": 24,
+      "refusals": 2,
+      "partial_packets": 2,
+      "undersized_frames": 1
+    }
+  ],
+  "earlier_g711_s24be": [
+    {
+      "codec": "pcm_alaw",
+      "direction": "decode",
+      "channels": 1,
+      "lanes": 256
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "decode",
+      "channels": 2,
+      "lanes": 466
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "decode",
+      "channels": 9,
+      "lanes": 2097
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "encode",
+      "channels": 1,
+      "lanes": 65536
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "encode",
+      "channels": 2,
+      "lanes": 466
+    },
+    {
+      "codec": "pcm_alaw",
+      "direction": "encode",
+      "channels": 9,
+      "lanes": 2097
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "decode",
+      "channels": 1,
+      "lanes": 256
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "decode",
+      "channels": 2,
+      "lanes": 466
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "decode",
+      "channels": 9,
+      "lanes": 2097
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "encode",
+      "channels": 1,
+      "lanes": 65536
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "encode",
+      "channels": 2,
+      "lanes": 466
+    },
+    {
+      "codec": "pcm_mulaw",
+      "direction": "encode",
+      "channels": 9,
+      "lanes": 2097
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "decode",
+      "channels": 1,
+      "lanes": 238
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "decode",
+      "channels": 2,
+      "lanes": 476
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "decode",
+      "channels": 9,
+      "lanes": 2142
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "encode",
+      "channels": 1,
+      "lanes": 238
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "encode",
+      "channels": 2,
+      "lanes": 476
+    },
+    {
+      "codec": "pcm_s24be",
+      "direction": "encode",
+      "channels": 9,
+      "lanes": 2142
+    }
+  ],
+  "special": [
+    {
+      "name": "pcm_s24daud",
+      "encode_samples": 65943,
+      "decode_samples": 66199,
+      "destination_refusals": 2,
+      "short_frames": 1,
+      "partial_packets": 2,
+      "checked_plane_calls": 6,
+      "invalid_depths": 0
+    },
+    {
+      "name": "pcm_vidc",
+      "encode_samples": 65943,
+      "decode_samples": 663,
+      "destination_refusals": 2,
+      "short_frames": 1,
+      "partial_packets": 2,
+      "checked_plane_calls": 6,
+      "invalid_depths": 0
+    },
+    {
+      "name": "pcm_sga",
+      "encode_samples": 0,
+      "decode_samples": 663,
+      "destination_refusals": 1,
+      "short_frames": 0,
+      "partial_packets": 2,
+      "checked_plane_calls": 3,
+      "invalid_depths": 0
+    },
+    {
+      "name": "pcm_lxf",
+      "encode_samples": 0,
+      "decode_samples": 2097966,
+      "destination_refusals": 1,
+      "short_frames": 0,
+      "partial_packets": 2,
+      "checked_plane_calls": 12,
+      "invalid_depths": 0
+    },
+    {
+      "name": "pcm_f16le",
+      "encode_samples": 0,
+      "decode_samples": 175776,
+      "destination_refusals": 1,
+      "short_frames": 0,
+      "partial_packets": 2,
+      "checked_plane_calls": 72,
+      "invalid_depths": 2
+    },
+    {
+      "name": "pcm_f24le",
+      "encode_samples": 0,
+      "decode_samples": 175776,
+      "destination_refusals": 1,
+      "short_frames": 0,
+      "partial_packets": 2,
+      "checked_plane_calls": 72,
+      "invalid_depths": 2
+    }
+  ],
+  "disc": {
+    "dvd": {
+      "decode_scenarios": 154,
+      "encode_scenarios": 31,
+      "decode_records": 209,
+      "encode_records": 26,
+      "bitrate_rejections": 3,
+      "format_rejections": 2
+    },
+    "bluray": {
+      "decode_scenarios": 70,
+      "encode_scenarios": 61,
+      "decode_records": 71,
+      "encode_records": 60,
+      "bitrate_rejections": 0,
+      "format_rejections": 1
+    }
+  },
+  "short_dvd_packet": "0c8080"
+}

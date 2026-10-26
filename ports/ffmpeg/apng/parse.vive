@@ -1,0 +1,277 @@
+import ../png_file.vive
+
+private proc apng_sequence in src:bytes data:word sequence:word ok = err =
+  locals n:word
+  bytes.read n src data u32be ?
+  eq n sequence ?
+  add sequence sequence 1
+  return ok
+end
+
+# Check the frame rectangle and operation bytes before reserving any image
+# storage. Only an fcTL attached to the default IDAT image must fill IHDR.
+proc apng_control in src:bytes data:word w:word h:word default_image:word ok = err =
+  locals at:word fw:word fh:word x:word y:word limit:word op:word
+  add at data 4
+  bytes.read fw src at u32be ?
+  add at at 4
+  bytes.read fh src at u32be ?
+  add at at 4
+  bytes.read x src at u32be ?
+  add at at 4
+  bytes.read y src at u32be ?
+  lt 0 fw ?
+  lt 0 fh ?
+  le fw w ?
+  le fh h ?
+  sub limit w fw
+  le x limit ?
+  sub limit h fh
+  le y limit ?
+  eq default_image 0 -> operations full
+full:
+  eq fw w ?
+  eq fh h ?
+operations:
+  add at data 24
+  bytes.load op src at ?
+  le op 2 ?
+  add at at 1
+  bytes.load op src at ?
+  le op 1 ?
+  return ok
+end
+
+# Validate the entire immutable datastream. All fcTL/fdAT records share one
+# gapless sequence. The IDAT image occurs exactly once, possibly as a poster
+# preceding the first animation frame. Only the frame controls count in acTL.
+proc apng_plan in src:bytes width?:word height?:word count?:word plays?:word first?:word idat?:word idat_end?:word palette?:word trans?:word clear?:word ok = width height count plays first idat idat_end palette trans clear err =
+  locals w:word h:word layout:word color:word depth:word expected:word loops:word frames:word sequence:word control:word mode:word frame_bytes:word
+  locals default_at:word default_end:word default_bytes:word phase:word pal:word trns:word entries:word pos:word kind:word n:word data:word next:word at:word end:word tmp:word rem:word size:word alpha:word
+  call png_file_header src w h ?
+  bytes.read layout src 24 u16be ?
+  and color layout 255
+  shr depth layout 8
+  bytes.len size src
+  set expected 0
+  set loops 0
+  set frames 0
+  set sequence 0
+  set control 0
+  set mode 0
+  set frame_bytes 0
+  set default_at 0
+  set default_end 0
+  set default_bytes 0
+  set phase 0
+  set pal 0
+  set trns 0
+  set entries 0
+  set pos 33
+chunk:
+  call png_file_chunk src pos kind n data next ?
+  call png_file_name kind ?
+  add at pos 4
+  sub end next 4
+  call png_file_crc src at end ?
+  eq kind 0x49444154 -> image_data other
+image_data:
+  lt 0 expected ?
+  le phase 1 ?
+  le mode 1 ?
+  select.eq default_at default_at 0 pos default_at
+  set default_end next
+  add default_bytes default_bytes n
+  add frame_bytes frame_bytes n
+  set phase 1
+  jump advance
+other:
+  select.eq phase phase 1 2 phase
+  eq kind 0x6163544c -> animation check_frame
+animation:
+  eq expected 0 ?
+  eq phase 0 ?
+  eq n 8 ?
+  bytes.read expected src data u32be ?
+  lt 0 expected ?
+  add at data 4
+  bytes.read loops src at u32be ?
+  jump advance
+check_frame:
+  eq kind 0x6663544c -> frame check_data
+frame:
+  lt frames expected ?
+  eq n 26 ?
+  call apng_sequence src data sequence ?
+  eq frames 0 -> first_frame close_frame
+first_frame:
+  set control pos
+  jump open_frame
+close_frame:
+  lt 0 frame_bytes ?
+open_frame:
+  select.eq tmp phase 0 1 0
+  call apng_control src data w h tmp ?
+  select.eq mode phase 0 1 2
+  set frame_bytes 0
+  add frames frames 1
+  jump advance
+check_data:
+  eq kind 0x66644154 -> frame_data check_palette
+frame_data:
+  eq mode 2 ?
+  le 4 n ?
+  call apng_sequence src data sequence ?
+  sub tmp n 4
+  add frame_bytes frame_bytes tmp
+  jump advance
+check_palette:
+  eq kind 0x504c5445 -> plte check_trans
+plte:
+  eq phase 0 ?
+  eq pal 0 ?
+  eq trns 0 ?
+  eq color 0 -> invalid check_gray_alpha
+check_gray_alpha:
+  eq color 4 -> invalid plte_size
+plte_size:
+  lt 0 n ?
+  le n 768 ?
+  divmod entries rem n 3 ?
+  eq rem 0 ?
+  eq color 3 -> limit_palette keep_palette
+limit_palette:
+  shl tmp 1 depth
+  le entries tmp ?
+keep_palette:
+  set pal pos
+  jump advance
+check_trans:
+  eq kind 0x74524e53 -> transparency check_end
+transparency:
+  eq phase 0 ?
+  eq trns 0 ?
+  eq color 3 -> palette_alpha gray_or_rgb
+palette_alpha:
+  lt 0 pal ?
+  le n entries ?
+  jump keep_trans
+gray_or_rgb:
+  eq color 0 -> gray_key rgb_key
+gray_key:
+  eq n 2 ?
+  jump keep_trans
+rgb_key:
+  eq color 2 ?
+  eq n 6 ?
+keep_trans:
+  set trns pos
+  jump advance
+check_end:
+  eq kind 0x49454e44 -> finish ancillary
+ancillary:
+  and tmp kind 0x20000000
+  lt 0 tmp ?
+advance:
+  set pos next
+  drop kind
+  drop n
+  drop data
+  drop next
+  jump chunk
+finish:
+  eq n 0 ?
+  eq next size ?
+  lt 0 expected ?
+  eq frames expected ?
+  lt 0 frame_bytes ?
+  lt 0 default_bytes ?
+  eq color 3 -> require_palette output
+require_palette:
+  lt 0 pal ?
+output:
+  # FFmpeg's native grayscale/RGB planes clear to opaque black when the
+  # encoded layout has no alpha. Paletted APNG renders in an RGBA plane.
+  set alpha 0
+  lt 0 trns -> publish not_keyed
+not_keyed:
+  eq color 0 -> opaque check_rgb
+check_rgb:
+  eq color 2 -> opaque publish
+opaque:
+  set alpha 255
+publish:
+  set width w
+  set height h
+  set count frames
+  set plays loops
+  set first control
+  set idat default_at
+  set idat_end default_end
+  set palette pal
+  set trans trns
+  set clear alpha
+  return ok
+invalid:
+  return err
+end
+
+proc apng_info in src:bytes width?:word height?:word count?:word plays?:word ok = width height count plays err =
+  locals first:word idat:word end:word pal:word trns:word clear:word
+  call apng_plan src width height count plays first idat end pal trns clear ?
+  return ok
+end
+
+# After plan accepts the stream, one fcTL and its data end at the next fcTL
+# or IEND. The encoded delay is preserved as two 16-bit fields; the default
+# FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
+proc apng_frame in src:bytes pos:word next?:word width?:word height?:word x?:word y?:word delay?:word ops?:word ticks?:word ok = next width height x y delay ops ticks err =
+  locals at:word w:word h:word left:word top:word time:word flags:word num:word den:word round:word duration:word rem:word kind:word n:word data:word stop:word
+  add at pos 12
+  bytes.read w src at u32be ?
+  add at at 4
+  bytes.read h src at u32be ?
+  add at at 4
+  bytes.read left src at u32be ?
+  add at at 4
+  bytes.read top src at u32be ?
+  add at at 4
+  bytes.read time src at u32be ?
+  add at at 4
+  bytes.read flags src at u16be ?
+  shr num time 16
+  and den time 65535
+  select.eq den den 0 100 den
+  eq num 0 -> default_delay compute
+default_delay:
+  set num 1
+  set den 15
+compute:
+  mul num num 100000
+  shr round den 1
+  add num num round
+  divmod duration rem num den ?
+  add at pos 38
+scan:
+  call png_file_chunk src at kind n data stop ?
+  eq kind 0x6663544c -> done check_end
+check_end:
+  eq kind 0x49454e44 -> done advance
+advance:
+  set at stop
+  drop kind
+  drop n
+  drop data
+  drop stop
+  jump scan
+done:
+  set next at
+  set width w
+  set height h
+  set x left
+  set y top
+  set delay time
+  set ops flags
+  set ticks duration
+  return ok
+end

@@ -1,0 +1,55 @@
+--- a/configure
++++ b/configure
+@@ -274,6 +274,7 @@
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
++  --enable-libvive-h264-pred use checked H.264 intra prediction [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+@@ -2015,6 +2015,7 @@
+     libopencore_amrwb
+     libvo_amrwbenc
+     mbedtls
++    libvive_h264_pred
+     rkmpp
+ "
+ 
+@@ -7366,6 +7368,13 @@
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
++enabled libvive_h264_pred && { require libvive_h264_pred h264_pred.h vive_h264_pred_square -lvive_h264_pred &&
++                               require libvive_h264_pred h264_pred.h vive_h264_pred_direction4 -lvive_h264_pred &&
++                               require libvive_h264_pred h264_pred.h vive_h264_pred_chroma -lvive_h264_pred &&
++                               require libvive_h264_pred h264_pred.h vive_h264_pred_luma8 -lvive_h264_pred &&
++                               require libvive_h264_pred h264_pred.h vive_h264_pred_add -lvive_h264_pred &&
++                               require libvive_h264_pred h264_pred.h vive_h264_pred_add_group -lvive_h264_pred || die "ERROR: libvive_h264_pred not found";
++                               avcodec_extralibs="$avcodec_extralibs libvive_h264_pred_extralibs"; }
+ enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+--- a/libavcodec/h264pred.c
++++ b/libavcodec/h264pred.c
+@@ -32,6 +32,10 @@
+ #include "codec_id.h"
+ #include "h264pred.h"
+ #include "mathops.h"
++
++#if CONFIG_LIBVIVE_H264_PRED && !HAVE_BIGENDIAN
++#include "h264_pred_adapter.h"
++#endif
+ 
+ #define BIT_DEPTH 8
+ #include "h264pred_template.c"
+@@ -599,4 +603,8 @@
+ #elif ARCH_LOONGARCH
+     ff_h264_pred_init_loongarch(h, codec_id, bit_depth, chroma_format_idc);
+ #endif
+-}
++#if CONFIG_LIBVIVE_H264_PRED && !HAVE_BIGENDIAN
++    if (codec_id == AV_CODEC_ID_H264)
++        vive_h264_pred_init(h, bit_depth, chroma_format_idc);
++#endif
++}

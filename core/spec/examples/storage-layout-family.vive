@@ -1,0 +1,9 @@
+import storage
+import ../../std/byte_layouts.vive
+
+private proc increment in x:word ok = err =
+  add x x 1
+  return ok
+end
+
+map reorder_{I}_{O} I:U16Order O:U16Order increment

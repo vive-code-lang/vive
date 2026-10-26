@@ -1,0 +1,11 @@
+import fixture.vive
+
+proc lookup_map in map:ref<HashMap<PackedBytes,owner>> query:bytes key?:ref<PackedBytes>@map value?:ref<owner>@map ok = key value err =
+  call map_get_key_value_bytes<owner> map query key value ?
+  return ok
+end
+
+proc lookup_set in set:ref<HashSet<PackedBytes>> query:bytes key?:ref<PackedBytes>@set ok = key err =
+  call set_get_bytes set query key ?
+  return ok
+end

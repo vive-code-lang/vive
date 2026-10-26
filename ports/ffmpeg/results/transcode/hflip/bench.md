@@ -1,6 +1,6 @@
 # Horizontal flip performance
 
-This first comparison uses the original scalar/packed Vive row at `abffd1d`. The current implementation uses a reverse traversal over packed elements. [Five implementation controls, two hosts and whole-command replay](optimization/)
+This comparison times the hand-written RGB and planar loops at `abffd1d`. The later five-arm comparison also times a reverse-map declaration whose historical compiler generated the element loop in C. [Five implementation controls, two hosts and whole-command replay](optimization/)
 
 On the M5 Max, the checked filter took the same whole-process time as the independent C filter on the single-frame input, about 6% more on the two longer RGB24 inputs, and within 4% on the reordered YUV420P inputs. The isolated row functions differed more. Checked RGB24 reversal took 1.25–1.37× C’s time and one-byte planar reversal took 2.56–3.45× C’s time. The tables show paired elapsed-time ratios, where a ratio above one means Vive took longer.
 
@@ -44,7 +44,7 @@ The independent C author reported receiving the public ABI and behavior without 
 | Checked Vive | 47 | 1,202 | 348 | 350 |
 | Independent C11 | 42 | 1,433 | 408 | 408 |
 
-The token difference measures these two source files. Both arms use the same host and decoded-frame custody code. The direct Mach-O objects are 1,184 and 1,032 bytes, and the complete checked and C executables are 17,322,008 and 17,321,976 bytes. [Checked row](../../../hflip.vive) · [Frozen C row](../../../authoring/hflip/first.c)
+The token difference measures these two source files. Both arms use the same host and decoded-frame custody code. The direct Mach-O objects are 1,184 and 1,032 bytes, and the complete checked and C executables are 17,322,008 and 17,321,976 bytes. [Measured Vive row](https://github.com/vive-code-lang/vive/blob/abffd1d6fa7d217657169c0d8a30acccc1e43e0b/ports/ffmpeg/hflip.vive) · [Frozen C row](../../../authoring/hflip/first.c)
 
 ## Reproduction
 

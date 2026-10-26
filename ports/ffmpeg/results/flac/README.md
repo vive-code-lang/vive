@@ -1,6 +1,6 @@
 # FLAC frame outputs
 
-`flac_frame` decodes the first native FLAC frame in `src` to interleaved signed 16-bit little-endian PCM in `dst`. It takes the channel count, sample rate, bit depth, and maximum block size from the stream metadata. A successful call writes two independent 64-bit results in declaration order. `pcmBytes` tells the host how much PCM to publish. `consumedBytes` tells it where the next compressed frame begins. [Core implementation](../../flac.vive) · [Native result ABI](../../../../core/bench/host-results/README.md)
+`flac_frame` decodes the first native FLAC frame in `src` to interleaved little-endian signed PCM in `dst`. Source depths through 16 use left-aligned S16 and greater depths use left-aligned S32. It takes the channel count, sample rate, bit depth, and maximum block size from the stream metadata. A successful call writes two independent 64-bit results in declaration order. `pcmBytes` tells the host how much PCM to publish. `consumedBytes` tells it where the next compressed frame begins. [Standalone precision checks](standalone-precision.json) · [Registered precision checks](registered-precision.json) · [Core implementation](../../flac.vive) · [Native result ABI](../../../../core/bench/host-results/README.md)
 
 ```c
 bool vive_flac_frame(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_len,

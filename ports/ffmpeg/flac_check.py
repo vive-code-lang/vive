@@ -53,7 +53,7 @@ def library(compiler, cc, tmp):
     objects = []
     hook = tmp / 'alloc.h'
     hook.write_text(ALLOC)
-    for name in ('flac_frame', 'flac_frame_header', 'flac_stream_info'):
+    for name in ('flac_frame', 'flac_frame_header', 'flac_stream_info', 'flac_channel_mask'):
         module = 'flac' if name == 'flac_frame' else 'flac_framing'
         c, obj = tmp / (name + '.c'), tmp / (name + '.o')
         c.write_bytes(command([compiler, 'export', HERE / (module + '.vive'), name, 'vive_' + name]))
@@ -65,7 +65,7 @@ def library(compiler, cc, tmp):
     lib = C.CDLL(str(so))
     for name, args in [('frame', [*BYTES, *BYTES, WORD, WORD, WORD, WORD]),
                        ('frame_header', [*BYTES, WORD, WORD, WORD, WORD, WORD, *BYTES]),
-                       ('stream_info', [*BYTES, *BYTES])]:
+                       ('stream_info', [*BYTES, *BYTES]), ('channel_mask', [*BYTES, WORD])]:
         fn = getattr(lib, 'vive_flac_' + name)
         outputs = [C.POINTER(WORD)] * (2 if name == 'frame' else 1)
         fn.argtypes, fn.restype = [*args, *outputs], C.c_bool
@@ -118,15 +118,15 @@ def footer(body):
     return body + crc(body, 16, 0x8005).to_bytes(2, 'big')
 
 
-def raw_frame(mode, count, planes):
+def raw_frame(mode, count, planes, bps=16, depth_code=4):
     # Independent test packets contain only constant or verbatim fields. Pack
-    # the subframes contiguously so 17-bit side data exercises footer padding.
+    # the subframes contiguously so side data also exercises footer padding.
     octets = 1 if count <= 256 else 2
-    h = bytes([255, 248, 0x60 if octets == 1 else 0x70, (mode << 4) | 8, 0]) + (count - 1).to_bytes(octets, 'big')
+    h = bytes([255, 248, 0x60 if octets == 1 else 0x70, (mode << 4) | (depth_code << 1), 0]) + (count - 1).to_bytes(octets, 'big')
     h += bytes([crc(h, 8, 7)])
     fields = []
     for index, samples in enumerate(planes):
-        width = 17 if (mode == 9 and index == 0) or (mode in (8, 10) and index == 1) else 16
+        width = bps + ((mode == 9 and index == 0) or (mode in (8, 10) and index == 1))
         fields.append((0 if len(samples) == 1 else 2, 8))
         fields.extend((sample, width) for sample in samples)
     bits, length = 0, 0
@@ -137,8 +137,8 @@ def raw_frame(mode, count, planes):
     return footer(h + (bits << pad).to_bytes((length + pad) // 8, 'big')), pad
 
 
-def stream_for(packet, count, channels, rate=44100):
-    props = (rate << 44) | ((channels - 1) << 41) | (15 << 36) | count
+def stream_for(packet, count, channels, rate=44100, bps=16):
+    props = (rate << 44) | ((channels - 1) << 41) | ((bps - 1) << 36) | count
     info = struct.pack('>HH', max(16, count), max(16, count)) + bytes(6) + props.to_bytes(8, 'big') + bytes(16)
     return b'fLaC\x80\x00\x00\x22' + info + packet
 
@@ -430,29 +430,6 @@ def corrupt_files(reference, cli, tmp, cases):
     return result
 
 
-def unsupported_files(lib, reference, probe, cli, tmp):
-    kinds = [('24-bit-mono', 1, 24, ['-sample_fmt', 's32', '-bits_per_raw_sample', '24']),
-             ('three-channels', 3, 16, ['-channel_layout', '3.0'])]
-    result = []
-    for name, channels, depth, flags in kinds:
-        path = tmp / (name + '.flac')
-        command([reference, '-v', 'error', '-f', 's16le', '-ar', 44100, '-ac', channels,
-                 '-i', 'pipe:0', '-c:a', 'flac', *flags, '-f', 'flac', path], input=bytes(64 * channels * 2))
-        actual = json.loads(command([probe, '-v', 'error', '-show_entries', 'stream=channels,bits_per_raw_sample',
-                                     '-of', 'json', path]))['streams'][0]
-        assert (actual['channels'], int(actual['bits_per_raw_sample'])) == (channels, depth)
-        stream = path.read_bytes()
-        info, offset = C.create_string_buffer(b'\xA5' * 16, 16), WORD(SENTINEL)
-        assert not lib.vive_flac_stream_info(stream, len(stream), info, 16, C.byref(offset))
-        assert info.raw == b'\xA5' * 16 and offset.value == SENTINEL
-        if cli:
-            run = subprocess.run([cli, '-f', 'flac', '-i', '-', '-f', 's16le', '-'], input=stream, capture_output=True)
-            assert run.returncode and not run.stdout, name
-        result.append(name)
-    return result
-
-
-
 def build_test_cli(compiler, cc, out, sanitize=False, hook=None):
     out.mkdir()
     wrapper = out / 'test-cc'
@@ -594,7 +571,7 @@ def main():
             raw_cases.append({'name': name, 'channels': params[0], 'frame_samples': fields[0],
                               'channel_assignment': fields[1], 'packet_bytes': len(container) - at, 'pcm_bytes': len(pcm)})
         report = {'ffmpeg_release': RELEASE, 'ffmpeg_revision': REVISION,
-                  'profile': 'Native FLAC, 16-bit mono or stereo, interleaved S16LE output',
+                  'profile': 'Baseline 16-bit mono and stereo, interleaved S16LE output',
                   'frame_result_words': [{'name': 'pcmBytes', 'value': 'output PCM bytes'},
                                          {'name': 'consumedBytes', 'value': 'source bytes consumed'}],
                   'refused_frame_preserves': ['destination bytes', 'pcmBytes sentinel', 'consumedBytes sentinel'],
@@ -608,7 +585,6 @@ def main():
             encodes, allocations = differential(lib, decode, ref, probe, cli, tmp, notes)
             report['allocator_sweep_channels_and_attempts'] = allocations
             report['malformed_native_files'] = corrupt_files(ref, cli, tmp, rejected)
-            report['unsupported_ffmpeg_streams'] = unsupported_files(lib, ref, probe, cli, tmp)
             boundary = lpc32_files(lib, decode, ref, probe, cli, tmp)
             for case in boundary['encoded_cases']:
                 encodes.append({'name': case['name'], 'compression_level': 8, 'channels': 1, 'rate': 44100,

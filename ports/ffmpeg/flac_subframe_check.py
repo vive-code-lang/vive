@@ -197,7 +197,7 @@ def vectors(exe):
         assert not probe(exe, data, start, count, width, **kwargs)[0], (refused, data, kwargs)
         refused += 1
 
-    for width in (16, 17):
+    for width in (8, 16, 17, 24, 25, 32, 33):
         b = Bits(5); b.head(0, 3); b.put(-7, width - 3)
         good(b, 5, [-56] * 19, width)
         low, high = -(1 << (width - 1)), (1 << (width - 1)) - 1
@@ -205,6 +205,15 @@ def vectors(exe):
         for x in (low, high, -1, 0, 1):
             b.put(x, width)
         good(b, 1, [low, high, -1, 0, 1], width)
+    # Exercise signed prediction at the 33-bit stereo side-channel extrema
+    # for each implementation of the LPC dot product.
+    for order in (1, 8, 9, 32):
+        coeffs = [-16383] * order
+        for sign in (-1, 1):
+            xs = [sign * ((1 << 32) - 77) * (-1 if i % 2 else 1) for i in range(order)]
+            xs += [prediction(xs, order, coeffs, 15)]
+            b = Bits(); predictive(b, xs, 33, coeffs, fixed=False, precision=15, shift=15, params=((0,),))
+            good(b, 0, xs, 33)
     b = Bits(); b.head(1, 15); b.put(-1, 1); b.put(0, 1)
     good(b, 0, [-32768, 0], 16)
 
@@ -277,7 +286,7 @@ def vectors(exe):
     reject(b"\0\0\0", start=0xffffffffffffffff)
     reject(b"\0\0\0", count=0)
     reject(b"\0\0\0", count=65536, cap=0)
-    reject(b"\0\0\0", width=18)
+    reject(b"\0\0\0", width=34)
     reject(b"\0\0\0", cap=7)
     for method, partition, count, order in ((2, 0, 8, 0), (3, 0, 8, 0), (0, 1, 9, 0), (1, 1, 4, 3)):
         b = Bits(); b.head(8 + order, 0)

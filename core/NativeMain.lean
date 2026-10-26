@@ -13,6 +13,40 @@ private def process (path : String) (action : LowLevel.Checked → Frontend.Resu
   | .ok out => IO.println out; return 0
   | .error err => IO.eprintln s!"{path}: {err}"; return 1
 
+private def withExports (path : String) (flags : List String)
+    (write : (String → String → Frontend.Result String) → IO Unit) : IO UInt32 := do
+  try
+    if ← Values.CLI.usesFile path then
+      write (← Values.CLI.exporter path flags)
+    else
+      unless flags.isEmpty do
+        IO.eprintln "only typed-storage exports accept --trust-foreign-module"
+        return 2
+      let atPath := fun (msg : String) => s!"{path}: {msg}"
+      let p ← IO.ofExcept <| (LowLevel.compileDocument (← Vive.readSource path)).mapError atPath
+      write fun proc symbol => (do Native.emitExport p (← BufferExport.check p proc) symbol).mapError atPath
+    return 0
+  catch e => IO.eprintln (toString e); return 1
+
+private def exportPairs : List String → Frontend.Result (List (String × String))
+  | [] => pure []
+  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
+  | _ => throw "expected a procedure and a C symbol for each export"
+
+private def exportMany (path : String) (out : System.FilePath) (args : List String) : IO UInt32 := do
+  let (entries, flags) := args.span (!·.startsWith "--")
+  let .ok pairs := exportPairs entries | IO.eprintln "expected PROCEDURE C_SYMBOL pairs"; return 2
+  if pairs.isEmpty then IO.eprintln "expected at least one export"; return 2
+  let filenames := pairs.map fun (_, symbol) => symbol.toLower
+  unless filenames.eraseDups.length == filenames.length do
+    IO.eprintln "export filenames must be distinct ignoring case"; return 2
+  withExports path flags fun emit => do
+    let units ← pairs.mapM fun (proc, symbol) => do
+      let code ← IO.ofExcept <| emit proc symbol
+      return (out / (symbol ++ ".c"), code)
+    IO.FS.createDirAll out
+    for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
+
 def main : List String → IO UInt32
   | [path] => do
     if ← Values.CLI.usesFile path then return ← Values.CLI.native path
@@ -21,9 +55,6 @@ def main : List String → IO UInt32
     if ← Values.CLI.usesFile path then return ← Values.CLI.front "run" path flags
     process path fun p => do LowLevel.runProgram p (← LowLevel.RunOptions.parse {} flags)
   | "export" :: path :: proc :: symbol :: flags => do
-    if ← Values.CLI.usesFile path then return ← Values.CLI.exportEntry path proc symbol flags
-    unless flags.isEmpty do
-      IO.eprintln "only typed-storage exports accept --trust-foreign-module"
-      return 2
-    process path fun p => do Native.emitExport p (← BufferExport.check p proc) symbol
-  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [--trust-foreign-module FILE ...]"; return 2
+    withExports path flags fun emit => do IO.println (← IO.ofExcept <| emit proc symbol)
+  | "export-many" :: path :: out :: args => exportMany path out args
+  | _ => do IO.eprintln "usage: nativeC FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC export-many FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]"; return 2

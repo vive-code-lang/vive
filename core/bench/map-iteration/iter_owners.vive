@@ -1,0 +1,26 @@
+import workload.vive
+
+proc iter_owners_run in n:word mode:word result?:word ok = result err =
+  locals map:HashMap<word,owner> i:word key:word data:owner tail:word h:word
+  call iter_init<owner> map n mode else refused
+  set i 0
+fill:
+  lt i n else visit
+  call iter_key i key else bad
+  xor tail i 90
+  owner.from data i tail else bad
+  call map_put<word,owner> map key data else held
+  add i i 1
+  jump fill
+visit:
+  set h 0
+  call iter_run<owner> map n mode h else refused
+  set result h
+  return ok
+held:
+  drop data
+bad:
+  drop map
+refused:
+  return err
+end

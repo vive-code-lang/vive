@@ -1,0 +1,89 @@
+import ../../std/compaction.vive
+
+private proc make in id:word item?:owner ok id item err id
+  locals tail:word
+  xor tail id 90
+  owner.from item id tail else denied
+  return ok
+denied:
+  return err
+end
+
+proc guard_holdout in n:word skip:word route:word external:word result?:word ok = result err =
+  locals vec:buffer<owner> cur:compact<owner> item:owner i:word h:word id:word tail:word
+  buffer.init vec n else refused
+  set i 0
+  set h 7
+fill:
+  lt i n else open
+  call make i item else drain
+  buffer.put vec item else held_vec
+  add i i 1
+  jump fill
+open:
+  compact.open cur vec
+discard:
+  eq skip 0 -> choose discard_one
+discard_one:
+  compact.next cur item else choose
+  drop item
+  sub skip skip 1
+  jump discard
+choose:
+  eq route 0 -> immediate joins
+immediate:
+  compact.next cur item -> first_keep no_item
+first_keep:
+  compact.keep cur item -> kept first_keep
+joins:
+  eq route 1 -> external_join other
+external_join:
+  call make external item -> shared_keep unavailable
+other:
+  eq route 2 -> read_join spent
+read_join:
+  compact.next cur item -> shared_keep no_item
+shared_keep:
+  compact.keep cur item -> kept retained
+spent:
+  compact.next cur item -> restore no_item
+restore:
+  compact.keep cur item -> external_again restore
+external_again:
+  call make external item -> second_keep unavailable
+second_keep:
+  compact.keep cur item -> kept retained
+kept:
+  add h h 21
+  jump finish
+retained:
+  drop item
+  add h h 31
+  jump finish
+no_item:
+  add h h 15
+  jump finish
+unavailable:
+  add h h 81
+finish:
+  call compact_finish<owner> cur vec -> drain drain
+drain:
+  buffer.take vec item else done
+  owner.load id item 0 else held_vec
+  owner.load tail item 1 else held_vec
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+  drop item
+  jump drain
+held_vec:
+  drop item
+  jump drain
+done:
+  set result h
+  drop vec
+  return ok
+refused:
+  return err
+end

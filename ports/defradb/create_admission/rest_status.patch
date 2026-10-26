@@ -1,0 +1,40 @@
+--- a/crates/http/src/error.rs
++++ b/crates/http/src/error.rs
+@@ -337,6 +337,12 @@
+             RestError::PermissionDenied(msg) => HttpError::Unauthorized(msg),
+             RestError::Internal(msg) => match classify_backend_message(&msg) {
+                 Some(status) => http_error_from_status(status, msg),
++                None if msg
++                    .strip_prefix("a document with the given ID has been deleted. DocID: ")
++                    .is_some_and(|id| defra_core::doc_id::ParsedDocId::from_string(id).is_ok()) =>
++                {
++                    HttpError::BadRequest(msg)
++                }
+                 None => HttpError::Internal(msg),
+             },
+         }
+@@ -427,6 +433,24 @@
+             ))),
+             StatusCode::NOT_FOUND
+         );
++    }
++
++    #[test]
++    fn rest_tombstone_requires_the_complete_document_error() {
++        let tombstone = "a document with the given ID has been deleted. DocID: ";
++        for (message, expected) in [
++            (
++                format!("{tombstone}bae-03f1335f-0558-5c3d-8f5f-c688330cccc9"),
++                StatusCode::BAD_REQUEST,
++            ),
++            (
++                format!("{tombstone}invalid"),
++                StatusCode::INTERNAL_SERVER_ERROR,
++            ),
++            ("unexpected backend failure".into(), StatusCode::INTERNAL_SERVER_ERROR),
++        ] {
++            assert_eq!(status(HttpError::from(RestError::Internal(message))), expected);
++        }
+     }
+ 
+     #[test]

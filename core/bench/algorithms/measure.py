@@ -111,14 +111,22 @@ def verify(out, bins):
                     w.writerow((kind, n, mode, app, m + c + i, frees, size16, digest(kind, n, mode)))
 
 
-def measure(out, cpu, modes=CASES, oracle=digest, repeats=8, apps=("vive", "rust", "cpp")):
+def measure(out, cpu, modes=CASES, oracle=digest, repeats=8, apps=("vive", "rust", "cpp"), target_ms=None):
     os.sched_setaffinity(0, {cpu})
     rng = random.Random(SEED)
     cases = [(kind, n, mode) for kind, mode in modes for n in SIZES]
-    orders, samples = {}, {}
+    orders, samples, counts = {}, {}, {}
     for case in cases:
-        for app in apps:
-            invoke(out, *case, app, repeats, oracle=oracle)
+        fastest = min(invoke(out, *case, app, repeats, oracle=oracle)[0] for app in apps)
+        counts[case] = repeats
+        if target_ms is not None:
+            # Calibrate all arms with common counts. A longer second pilot
+            # captures throughput after startup on short word-valued workloads.
+            probe = max(repeats, (30_000_000 * repeats + fastest - 1) // fastest)
+            steady = min(invoke(out, *case, app, probe, oracle=oracle)[0] for app in apps)
+            target = target_ms * 1_000_000
+            counts[case] = max(1, (target * repeats + fastest - 1) // fastest,
+                               (target * probe + steady - 1) // steady)
         orders[case] = []
         samples[case] = {app: [] for app in apps}
         cycle = list(itertools.permutations(apps))
@@ -132,9 +140,9 @@ def measure(out, cpu, modes=CASES, oracle=digest, repeats=8, apps=("vive", "rust
             rng.shuffle(cases)
             for case in cases:
                 for pos, app in enumerate(orders[case][b]):
-                    ns, _ = invoke(out, *case, app, repeats, oracle=oracle)
+                    ns, _ = invoke(out, *case, app, counts[case], oracle=oracle)
                     samples[case][app].append(ns)
-                    w.writerow((b, *case, pos, app, cpu, repeats, ns, oracle(*case)))
+                    w.writerow((b, *case, pos, app, cpu, counts[case], ns, oracle(*case)))
     for case, sample in sorted(samples.items()):
         for app in apps:
             if app == "vive":

@@ -178,23 +178,13 @@ static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_si
     return true;
 }
 
-/* [0, kept) and [read, len) own the live elements. Open, step and finish
+/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
    transfer custody of the same backing allocation without growing it. */
 typedef struct {
     vv_buffer storage;
     size_t kept;
     size_t read;
 } vv_compact;
-
-static inline vv_buffer vv_compact_finish(vv_compact *c, size_t stride) {
-    vv_buffer b = c->storage;
-    if (c->kept < c->read && c->read < b.len) {
-        unsigned char *data = b.data;
-        memmove(data + c->kept * stride, data + c->read * stride, (b.len - c->read) * stride);
-    }
-    b.len -= c->read - c->kept;
-    return b;
-}
 
 /* The caller has already dropped the initialized prefix. */
 static inline void vv_buffer_free(vv_buffer *buf) {
@@ -223,22 +213,6 @@ static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem
     slots->data = data;
     slots->used = used;
     slots->cap = n;
-    return true;
-}
-
-/* Grow once, then shift the old suffix and its occupancy flags together. */
-static inline bool vv_slots_reserve_gap(vv_slots *s, uint64_t count, uint64_t cut, size_t stride) {
-    size_t old = s->cap;
-    if (cut > old) return false;
-    if (count <= old) return true;
-    if (!vv_slots_reserve(s, count, stride)) return false;
-    if (cut != old) {
-        size_t width = s->cap - old, suffix = old - (size_t)cut;
-        unsigned char *data = s->data;
-        memmove(data + (cut + width) * stride, data + cut * stride, suffix * stride);
-        memmove(s->used + cut + width, s->used + cut, suffix);
-        memset(s->used + cut, 0, width);
-    }
     return true;
 }
 

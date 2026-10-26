@@ -2,7 +2,6 @@ import Vive.Values.KeyLower
 import Vive.Values.Span
 import Vive.Values.Compaction
 import Vive.Values.IndexedBuffer
-import Vive.OwnedSlots
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -120,7 +119,7 @@ def readLength (slots : Slots) (_mem : Memory) (i : Nat) : Result Nat := do
   | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
   | _ => throw "reference: expected owned storage"
 
-private def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
+def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
   let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
   return view
 
@@ -153,6 +152,15 @@ private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst si
   if !allowed then return ⟨false, slots, mem⟩
   let v := Value.owner mem.owners (← initial ())
   return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
+
+def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLayout) :
+    UInt64 := Id.run do
+  let data := mem.regions[view.region]!
+  let start := view.start + i
+  let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
+  for lane in [1:layout.bytes] do
+    value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
+  return value
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .set dst a => do return ⟨true, slots.set! dst (.some (.word (← readArg slots a))), mem⟩
@@ -206,12 +214,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let view ← readByteView slots source
     let i := (← readArg slots index).toNat
     if i + layout.bytes > view.length then return ⟨false, slots, mem⟩
-    let data := mem.regions[view.region]!
-    let start := view.start + i
-    let mut value := data[start]!.toUInt64 <<< (layout.shiftAt 0).toUInt64
-    for lane in [1:layout.bytes] do
-      value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
-    return ⟨true, slots.set! dst (.some (.word value)), mem⟩
+    return ⟨true, slots.set! dst (.some (.word (view.wordAt mem i layout))), mem⟩
   | .byteStore target index value layout => do
     let view ← readByteView slots target
     let i := (← readArg slots index).toNat
@@ -242,9 +245,10 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .compactOpen dst src => do
     let (cap, cells) ← readBuffer slots src
     return ⟨true, (slots.set! src none).set! dst (some (.compact cap (.start cells))), mem⟩
-  | .compactFinish dst src => do
+  | .compactClose dst src => do
     let (cap, c) ← readCompact slots src
-    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap c.finish)), mem⟩
+    let some cells := c.close | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! src none).set! dst (some (.buffer cap cells)), mem⟩
   | .compactNext cursor dst => do
     let (cap, c) ← readCompact slots cursor
     let some (v, updated) := c.next | return ⟨false, slots, mem⟩
@@ -318,17 +322,6 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
       | _ => throw "reference: expected element storage"
     if count != 0 then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
-  | .reserveGap table capacity cut => do
-    let (count, cells) ← readIndexed slots table
-    let at_ := (← readArg slots cut).toNat
-    if at_ > cells.size then return ⟨false, slots, mem⟩
-    let n := (← readArg slots capacity).toNat
-    if n ≤ cells.size then return ⟨true, slots, mem⟩
-    let width := n - cells.size
-    let (allowed, mem) := request policy mem width
-    if !allowed then return ⟨false, slots, mem⟩
-    let grown := (OwnedSlots.openGap cells.toList at_ width).toArray
-    return ⟨true, slots.set! table (.some (.indexed count grown)), mem⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
     let (allowed, mem) := request policy mem cap
@@ -372,6 +365,39 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
+
+theorem literalByteLoad (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset : UInt64) :
+    ∃ value : UInt64, runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) =
+      if offset.toNat + layout.bytes ≤ view.length then
+        .ok ⟨true, slots.set! dst (.some (.word value)), mem⟩ else .ok ⟨false, slots, mem⟩ := by
+  refine ⟨view.wordAt mem offset.toNat layout, ?_⟩
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  by_cases fits : offset.toNat + layout.bytes ≤ view.length
+  · simp [runOp, source, readArg, fits, Nat.not_lt_of_ge fits, bind, Except.bind, pure, Except.pure]
+  · simp [runOp, source, readArg, fits, Nat.lt_of_not_ge fits, bind, Except.bind, pure, Except.pure]
+
+/-- A failed constant extent takes the ordinary refusal with the incoming
+    slots and memory. In particular, an earlier write remains observable. -/
+theorem literalByteRefusal (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (pos dst : Nat) (view : ByteView) (live : liveAt slots pos = .ok (.byteView view))
+    (layout : ByteLayout) (offset len : UInt64) (length : view.length = len.toNat)
+    (short : ¬ ∃ stop, layout.literalEnd? offset = some stop ∧ stop ≤ len) :
+    runOp policy slots mem (.byteLoad dst pos (.lit offset) layout) = .ok ⟨false, slots, mem⟩ ∧
+    ∀ arg value, readArg slots arg = .ok value →
+      runOp policy slots mem (.byteStore pos (.lit offset) arg layout) = .ok ⟨false, slots, mem⟩ := by
+  have past : view.length < offset.toNat + layout.bytes := by
+    rw [length]
+    exact Nat.lt_of_not_ge (fun fits => short ((layout.literalEnd?_fits offset len).2 fits))
+  have source : readByteView slots pos = .ok view := by
+    simp [readByteView, live, bind, Except.bind, pure, Except.pure]
+  have index : readArg slots (.lit offset) = .ok offset := rfl
+  constructor
+  · simp [runOp, source, index, bind, Except.bind, pure, Except.pure, past]
+  · intro arg value read
+    simp [runOp, source, index, read, bind, Except.bind, pure, Except.pure, past]
 
 /-- A call moves its arguments out of the caller, then restores exactly those
     slots on either ordinary return. The callee can change every passed slot. -/

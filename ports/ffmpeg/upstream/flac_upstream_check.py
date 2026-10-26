@@ -20,6 +20,7 @@ from flac_build import OUT, REPO
 from qoi_upstream_check import link_line
 sys.path.insert(0, str(HERE.parent))
 from flac_check import crc, footer, raw_frame, stream_for
+from flac_precision_check import DEPTH_CODE, MASKS, RATE, authored, sample_bytes
 from reference import RELEASE, REVISION
 
 FATE = tuple("fate-" + name for name in (
@@ -320,7 +321,7 @@ def strict_and_refusal(root, clients, temp):
     return errors
 
 
-def fallback(root, clients, temp):
+def fallback(clients, temp):
     results = []
     target = temp / "fallback.raw"
     def check(label, frames, info, fmt, expected, **env):
@@ -331,19 +332,6 @@ def fallback(root, clients, temp):
             observed(result)
             assert target.read_bytes() == expected and b"Vive FLAC" not in result.stderr, (label, result.stderr)
         results.append(label)
-    for channels, bits in ((2, 24), (3, 16)):
-        item = fixture(root / "stock", temp, channels, 512, bits)
-        for mode in ("stock", "vive"):
-            assert success(decode(root / mode / "ffmpeg", item.file, bits)) == item.pcm
-        cli = decode(clients["ffmpeg-probe"], item.file, bits, {"VIVE_FLAC_PROBE":"refuse"})
-        assert success(cli) == item.pcm and b"Vive FLAC" not in cli.stderr
-        expected = item.pcm if bits == 16 else b"".join(b"\0" + item.pcm[i:i+3] for i in range(0, len(item.pcm), 3))
-        check(f"{bits}-bit/{channels}-channel", item.batch, item.info, "s16" if bits == 16 else "s32", expected)
-    six, _ = raw_frame(5, 1, [[value] for value in (1, -2, 3, -4, 5, -6)])
-    sixinfo = temp / "six.streaminfo"
-    sixinfo.write_bytes(stream_for(six, 256, 6)[8:42])
-    check("16-bit/6-channel short packed S32", batch(temp / "six.frames", [six]), sixinfo, "s32",
-          b"".join(struct.pack("<i", value << 16) for value in (1, -2, 3, -4, 5, -6)))
     raw, _ = raw_frame(0, 128, [[-37]])
     # Explicit rate (44.1 kHz) is required without stream metadata.
     head = bytearray(raw[:6])
@@ -358,6 +346,107 @@ def fallback(root, clients, temp):
     info.write_bytes(b"\0\0" + info.read_bytes()[2:])
     check("unverified STREAMINFO lower bound", packets, info, "s16", expected)
     return results
+
+
+def precision_matrix(clients, temp, depths=range(4, 33), channel_counts=range(1, 9), probe=None):
+    info, packets, target = (temp / name for name in ("precision.info", "precision.batch", "precision.pcm"))
+    formats = ("s16", "s16p", "s32", "s32p")
+    assignments = set()
+    frames = 0
+    forced = 0
+    for depth in depths:
+        for channels in channel_counts:
+            modes = (1, 8, 9, 10) if channels == 2 else (channels - 1,)
+            assignments.update(modes)
+            samples = [authored(depth, channels, mode, DEPTH_CODE.get(depth, 0)) for mode in modes]
+            info.write_bytes(samples[0][0][8:42])
+            # All stereo assignments share STREAMINFO. Coalesce their compressed frames
+            # to exercise libavcodec resubmission using the checked consumed-byte count.
+            batch(packets, [b"".join(stream[42:] for stream, _ in samples)])
+            for fmt in formats:
+                width = 4 if depth > 16 or fmt.startswith("s32") else 2
+                actual = f"s{8 * width}" + ("p" if fmt.endswith("p") else "")
+                expected = b"".join(sample_bytes(planes, depth, width) for _, planes in samples)
+                trace = f"frame 18 {channels} {RATE} {actual} {MASKS[channels - 1]}".encode()
+                for kind, exe in clients.items():
+                    result = api(exe, packets, info, fmt, target, VIVE_FLAC_TRACE_FRAMES="1")
+                    assert observed(result)[1:3] == (len(modes), 18 * len(modes))
+                    assert [line for line in result.stderr.splitlines() if line.startswith(b"frame ")] == [trace] * len(modes)
+                    assert target.read_bytes() == expected, (depth, channels, modes, fmt, kind)
+            if probe:
+                marker = f"Vive FLAC refuse ch={channels} max=18 bps={depth}"
+                err = rejected(api(probe, packets, info, "s32", target, VIVE_FLAC_PROBE="refuse"), target, marker)
+                assert err.count(marker) == 1
+                forced += 1
+            frames += len(modes)
+    return dict(depths=list(depths), channels=list(channel_counts), assignments=sorted(assignments), frames=frames,
+                layouts=list(formats), decoded_frames_per_build=frames * len(formats), refused_single_calls=forced)
+
+
+def precision_routes(root, clients, temp):
+    target = temp / "wide.pcm"
+    encodes = []
+    for channels, depth in ((2, 24), (3, 16)):
+        item = fixture(root / "stock", temp, channels, 512, depth)
+        marker = f"Vive FLAC refuse ch={channels} max=512 bps={depth}"
+        packet_frames = []
+        for kind in ("stock", "vive"):
+            assert success(decode(root / kind / "ffmpeg", item.file, depth)) == item.pcm
+            entries = "packet=pts,duration,size,pos:frame=pts,pkt_pos,pkt_size,nb_samples,sample_fmt,channels,channel_layout"
+            records = json.loads(subprocess.check_output([root / kind / "ffprobe", "-v", "error", "-show_packets",
+                                 "-show_frames", "-show_entries", entries, "-of", "json", item.file]))["packets_and_frames"]
+            assert [int(r["size"]) for r in records if r["type"] == "packet"] == list(map(len, item.frames))
+            assert [r["nb_samples"] for r in records if r["type"] == "frame"] == [item.block] * len(item.frames)
+            packet_frames.append(records)
+        assert packet_frames[0] == packet_frames[1]
+        cli = decode(clients["ffmpeg-probe"], item.file, depth, {"VIVE_FLAC_PROBE": "refuse"})
+        assert cli.returncode and not cli.stdout and marker.encode() in cli.stderr
+        first = batch(temp / "encoded-first", [item.frames[0]])
+        err = rejected(api(clients["probe"], first, item.info, "s32p", target, VIVE_FLAC_PROBE="refuse"),
+                       target, marker)
+        assert err.count(marker) == 1
+        encodes.append(dict(channels=channels, bits=depth, frames=len(item.frames), packet_sizes=list(map(len, item.frames)),
+                            packet_and_frame_metadata_matched=True, forced_calls=1))
+
+    # A one-sample frame exposes a logical tail within FFmpeg's padded surround allocation.
+    six, _ = raw_frame(5, 1, [[value] for value in (1, -2, 3, -4, 5, -6)])
+    info = temp / "surround.info"
+    info.write_bytes(stream_for(six, 256, 6)[8:42])
+    for kind in ("stock", "vive"):
+        assert observed(api(clients[kind], batch(temp / "six.frames", [six]), info, "s32", target))[1:3] == (1, 1)
+        assert target.read_bytes() == b"".join(struct.pack("<i", v << 16) for v in (1, -2, 3, -4, 5, -6))
+
+    stream, planes = authored(32, 8, 7, DEPTH_CODE[32])
+    info.write_bytes(stream[8:42])
+    packet = stream[42:]
+    packets = batch(temp / "wide.frames", [packet])
+    corrupt = batch(temp / "wide.bad", [packet[:-1] + bytes([packet[-1] ^ 1])])
+    modes = ("refuse", "short", "zero", "over", "wide-pcm", "wide-consumed")
+    for fmt, nplanes in (("s32", 1), ("s32p", 8)):
+        untouched = {"VIVE_FLAC_CHECK_UNTOUCHED": "1"}
+        for mode in modes:
+            marker = f"Vive FLAC {mode} ch=8 max=18 bps=32"
+            err = rejected(api(clients["probe"], packets, info, fmt, target, VIVE_FLAC_PROBE=mode, **untouched),
+                           target, marker)
+            assert err.count(marker) == 1 and err.count("untouched plane") == nplanes
+            assert ("invalid data" if mode == "refuse" else "external") in err.lower()
+        err = rejected(api(clients["vive"], corrupt, info, fmt, target, **untouched), target, "Invalid data")
+        assert err.count("untouched plane") == nplanes
+        for kind in ("stock", "probe", "vive"):
+            err = rejected(api(clients[kind], packets, info, fmt, target, VIVE_FLAC_DENY_HOST="1",
+                               VIVE_FLAC_PROBE="refuse"), target, "Cannot allocate memory")
+            assert "Vive FLAC" not in err
+        success_result = api(clients["allocation"], packets, info, fmt, target)
+        assert observed(success_result)[1:3] == (1, 18) and target.read_bytes() == sample_bytes(planes, 32, 4)
+        assert success_result.stderr.count(b"owner acquired") == success_result.stderr.count(b"owner released") == 2
+        for ordinal in (1, 2):
+            err = rejected(api(clients["allocation"], packets, info, fmt, target, VIVE_FLAC_DENY_OWNER=str(ordinal),
+                               **untouched), target, "owner denied")
+            assert err.count("untouched plane") == nplanes
+            assert err.count("owner acquired") == err.count("owner released") == ordinal - 1
+    return dict(stock_encodes=encodes, short_surround_samples=1, refusal_bits=32, refusal_channels=8,
+                forced_results=list(modes), calls_per_result=1, checked_owner_denials=[1, 2],
+                host_denial_before_callback=True, bad_crc=True, unchanged_host_planes={"s32": 1, "s32p": 8})
 
 
 def sanitize(root, cc, temp, fixtures, vive_root, partition_fixtures):
@@ -401,9 +490,18 @@ def sanitize(root, cc, temp, fixtures, vive_root, partition_fixtures):
     for item in partition_fixtures:
         assert observed(api(exe, item.batch, item.info, "s16", pcm))[1:3] == (8, 32768)
         assert pcm.read_bytes() == item.pcm
+    precision = precision_matrix({"instrumented": exe}, temp, depths=(4, 16, 24, 32), channel_counts=(1, 2, 8))
+    stream, _ = authored(32, 8, 7, DEPTH_CODE[32])
+    wide_info = temp / "sanitize-wide.info"
+    wide_info.write_bytes(stream[8:42])
+    wide_bad = batch(temp / "sanitize-wide.bad", [stream[42:-1] + bytes([stream[-1] ^ 1])])
+    for fmt, planes in (("s32", 1), ("s32p", 8)):
+        err = rejected(api(exe, wide_bad, wide_info, fmt, pcm, VIVE_FLAC_CHECK_UNTOUCHED="1"), pcm)
+        assert err.count("untouched plane") == planes
     return {"instrumented": ["registered FFmpeg flacdec.o", "checked flac_frame.o", "AVCodec client"],
             "sanitizers": ["address", "undefined"], "layout_cases": checks - 2 * len(fixtures),
-            "corrupt_packet_cases": 2 * len(fixtures), "partition_boundary_cases": len(partition_fixtures)}
+            "corrupt_packet_cases": 2 * len(fixtures), "partition_boundary_cases": len(partition_fixtures),
+            "precision": precision, "wide_crc_untouched": ["s32", "s32p"]}
 
 
 def fate(root, samples):
@@ -494,10 +592,12 @@ def main():
                            if platform.system() == "Darwin" else platform.processor()),
                       fate=records, flacdec_object_uses_checked_export=syms,
                       differential=valid_matrix(root, clients, temp, fixtures),
+                      precision=precision_matrix({k: clients[k] for k in ("stock", "vive")}, temp, probe=clients["probe"]),
+                      widened_routes=precision_routes(root, clients, temp),
                       errors=strict_and_refusal(root, clients, temp),
                       named_outputs=named_results(root, args.cc, temp, fixtures[1]),
                       partition_boundary=partition_results,
-                      retained_stock_paths=fallback(root, clients, temp))
+                      retained_stock_paths=fallback(clients, temp))
         if args.sanitize:
             report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve(), partition_fixtures)
         if args.profile:

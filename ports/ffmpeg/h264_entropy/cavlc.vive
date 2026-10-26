@@ -1,0 +1,219 @@
+import bits.vive
+import tables.vive
+
+# H.264 section 9.2. The trie returns a symbol after consuming exactly its
+# codeword. The reserved edge rejects a bit pattern with no VLC assignment.
+private proc cavlc_symbol in src:bytes pos:word limit:word group:word symbol?:word ok = symbol err =
+  locals node:word bit:word width:word
+  set node group
+  call cavlc_root node ?
+  set width 1
+walk:
+  call h264_field src pos limit width bit ?
+  shl node node 1
+  add node node bit
+  drop bit
+  call cavlc_edge node ?
+  lt node 32768 -> walk leaf
+leaf:
+  lt node 65535 ?
+  sub symbol node 32768
+  return ok
+end
+
+# nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
+private proc cavlc_group in nc:word maximum:word group?:word ok = group err =
+  eq maximum 4 -> dc420 check422
+check422:
+  eq maximum 8 -> dc422 ordinary
+dc420:
+  eq nc 0xffffffffffffffff ?
+  set group 4
+  return ok
+dc422:
+  eq nc 0xfffffffffffffffe ?
+  set group 5
+  return ok
+ordinary:
+  le 15 maximum ?
+  le maximum 16 ?
+  le nc 16 ?
+  select.lt group nc 2 0 1
+  select.lt group nc 4 group 2
+  select.lt group nc 8 group 3
+  return ok
+end
+
+# Decode one signed level. In escape mode the suffix width depends on the
+# unary prefix; the first nontrailing level skips the +/-1 codes when needed.
+private proc cavlc_level in src:bytes pos:word limit:word suffix:word first:word level?:word ok = level err =
+  locals cap:word prefix:word width:word bits:word code:word x:word odd:word mag:word neg:word threshold:word
+  set cap 28
+  call h264_prefix src pos limit cap prefix ?
+  set width suffix
+  lt prefix 15 -> small escape
+small:
+  eq prefix 14 -> fourteen ordinary
+fourteen:
+  select.eq width suffix 0 4 suffix
+ordinary:
+  shl code prefix suffix
+  jump read
+escape:
+  sub width prefix 3
+  shl code 15 suffix
+  eq suffix 0 -> extra15 large
+extra15:
+  add code code 15
+large:
+  lt 15 prefix -> extra read
+extra:
+  shl x 1 width
+  sub x x 4096
+  add code code x
+read:
+  call h264_field src pos limit width bits ?
+  add code code bits
+  add code code first
+  and odd code 1
+  shr mag code 1
+  add mag mag 1
+  sub neg 0 mag
+  select.eq level odd 1 neg mag
+  select.eq suffix suffix 0 1 suffix
+  sub x suffix 1
+  shl threshold 3 x
+  lt suffix 6 -> adapt done
+adapt:
+  lt threshold mag -> increase done
+increase:
+  add suffix suffix 1
+done:
+  return ok
+end
+
+# A 4-bit scan position per nonzero coefficient fits in a single word.
+private proc cavlc_positions in src:bytes pos:word limit:word maximum:word total:word positions?:word ok = positions err =
+  locals zeros:word group:word run:word index:word i:word shift:word nibble:word packed:word
+  set zeros 0
+  eq total maximum -> start read_zeros
+read_zeros:
+  add group total 5
+  eq maximum 4 -> dc420 maybe422
+dc420:
+  add group total 20
+  jump zeros_code
+maybe422:
+  eq maximum 8 -> dc422 zeros_code
+dc422:
+  add group total 23
+zeros_code:
+  drop zeros
+  call cavlc_symbol src pos limit group zeros ?
+  sub index maximum total
+  le zeros index ?
+start:
+  add index total zeros
+  sub index index 1
+  set i 0
+  set packed 0
+place:
+  shl shift i 2
+  shl nibble index shift
+  add packed packed nibble
+  add i i 1
+  eq i total -> done advance
+advance:
+  set run 0
+  eq zeros 0 -> step read_run
+read_run:
+  select.lt group zeros 7 zeros 7
+  add group group 30
+  drop run
+  call cavlc_symbol src pos limit group run ?
+  le run zeros ?
+  sub zeros zeros run
+step:
+  sub index index 1
+  sub index index run
+  jump place
+done:
+  set positions packed
+  return ok
+end
+
+# At most sixteen calls hold one level apiece. No output becomes visible
+# before every level, total_zeros and run_before code has been checked.
+private proc cavlc_levels in src:bytes pos:word limit:word maximum:word total:word ones:word i:word suffix:word block:mutbytes positions?:word ok = positions err =
+  locals level:word width:word sign:word first:word nexti:word packed:word shift:word offset:word raw:word clear:word
+  eq i total -> runs decode
+decode:
+  lt i ones -> trailing coded
+trailing:
+  set width 1
+  call h264_field src pos limit width sign ?
+  select.eq level sign 0 1 0xffffffffffffffff
+  jump descend
+coded:
+  set first 0
+  eq i ones -> first_level regular
+first_level:
+  select.lt first ones 3 2 0
+regular:
+  call cavlc_level src pos limit suffix first level ?
+descend:
+  add nexti i 1
+  call cavlc_levels src pos limit maximum total ones nexti suffix block packed ?
+  shl shift i 2
+  shr offset packed shift
+  and offset offset 15
+  shl offset offset 2
+  add offset offset 4
+  and raw level 0xffffffff
+  bytes.write block offset u32le raw ?
+  set positions packed
+  return ok
+runs:
+  call cavlc_positions src pos limit maximum total packed ?
+  bytes.write block 0 u32le total ?
+  set clear 4
+clear_block:
+  bytes.write block clear u32le 0 ?
+  add clear clear 4
+  lt clear 68 -> clear_block done
+done:
+  set positions packed
+  return ok
+end
+
+proc h264_cavlc in src:bytes start:word limit:word nc:word maximum:word block:mutbytes next?:word ok = next err =
+  locals pos:word group:word token:word total:word ones:word i:word suffix:word positions:word n:word clear:word
+  call h264_bit_window src start limit ?
+  bytes.len n block
+  le 68 n ?
+  call cavlc_group nc maximum group ?
+  set pos start
+  call cavlc_symbol src pos limit group token ?
+  shr total token 2
+  and ones token 3
+  le total maximum ?
+  eq total 0 -> empty decoded
+decoded:
+  set i 0
+  set suffix 0
+  lt 10 total -> long levels
+long:
+  select.lt suffix ones 3 1 0
+levels:
+  call cavlc_levels src pos limit maximum total ones i suffix block positions ?
+  jump done
+empty:
+  set clear 0
+clear_block:
+  bytes.write block clear u32le 0 ?
+  add clear clear 4
+  lt clear 68 -> clear_block done
+done:
+  set next pos
+  return ok
+end

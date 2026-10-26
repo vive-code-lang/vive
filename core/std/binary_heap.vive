@@ -177,6 +177,76 @@ invalid:
   return err
 end
 
+# Reserve before taking the first element so refusal preserves both heaps.
+private proc heap_extend<T:key> in base:buffer<T> tail:buffer<T> n:word m:word total:word ok = err =
+  locals cutoff:word pos:word zero:word item:T
+  buffer.reserve base total else refused
+transfer:
+  buffer.take tail item else repair
+  buffer.put base item else held
+  jump transfer
+repair:
+  shr cutoff n 3
+  le m cutoff -> suffix rebuild
+suffix:
+  lt n total else done
+  set pos n
+  call heap_sift_up<T> base pos else broken
+  add n n 1
+  jump suffix
+rebuild:
+  set zero 0
+  call heap_build_range<T> base zero total else broken
+done:
+  return ok
+refused:
+  return err
+held:
+  fault
+broken:
+  fault
+end
+
+# Move every donor element into the receiver. The donor stays usable and empty.
+proc heap_append<T:key> in heap:BinaryHeap<T> donor:BinaryHeap<T> ok = err =
+  locals a:buffer<T> b:buffer<T> n:word m:word total:word ca:word cb:word
+  unpack heap a
+  unpack donor b
+  buffer.len n a
+  buffer.len m b
+  eq m 0 -> keep choose
+choose:
+  eq n 0 -> adopt capacity
+capacity:
+  add total n m
+  le n total else refused
+  buffer.capacity ca a
+  buffer.capacity cb b
+  le total ca -> room short
+room:
+  lt cb total -> extend compare
+short:
+  le total cb -> larger compare
+compare:
+  lt n m -> larger extend
+larger:
+  call heap_extend<T> b a m n total else refused
+adopt:
+  pack heap b
+  pack donor a
+  return ok
+extend:
+  call heap_extend<T> a b n m total else refused
+keep:
+  pack heap a
+  pack donor b
+  return ok
+refused:
+  pack heap a
+  pack donor b
+  return err
+end
+
 # Bottom-up construction takes linear work and adopts the allocation.
 proc heap_from_vector<T:key> in vec:Vector<T> heap?:BinaryHeap<T> ok heap err vec
   locals n:word first:word

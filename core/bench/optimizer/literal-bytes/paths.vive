@@ -1,0 +1,64 @@
+import storage
+
+private proc header in src:bytes out?:word ok = out err =
+  locals tag:word value:word
+  bytes.read tag src 0 u16be ?
+  eq 0x1122 tag ?
+  bytes.read value src 5 u24le ?
+  le value 0xfffffe ?
+  bytes.read tag src 9 u32be ?
+  xor out value tag
+  return ok
+end
+
+proc projected_header in data:bytes start:word count:word out?:word ok = out err =
+  call header data[start,count] out else missing
+  return ok
+missing:
+  set out 77
+  return ok
+end
+
+private proc update_word in data:bytes saved:word ok = err =
+  locals spare:word
+  bytes.read saved data 0 u16be ?
+  bytes.read spare data 9 u32be ?
+  return ok
+end
+
+proc observe_word in data:bytes out?:word ok = out err =
+  locals saved:word
+  set saved 41
+  call update_word data saved -> done done
+done:
+  set out saved
+  return ok
+end
+
+proc write_first in data:mutbytes out?:word ok = out err =
+  locals spare:word
+  bytes.write data 0 u16be 0x8899 ?
+  bytes.read spare data 0 u16le ?
+  bytes.read out data 9 u32le ?
+  return ok
+end
+
+proc recover_length in data:bytes out?:word ok = out err =
+  locals first:word second:word
+  bytes.read first data 0 u16le ?
+  bytes.read second data 9 u32le else earlier
+  set out second
+  return ok
+earlier:
+  set out first
+  return ok
+end
+
+proc never_fits in data:bytes out?:word ok = out err =
+  locals head:word tail:word
+  bytes.read head data 0 u16be ?
+  eq head 0x1122 ?
+  bytes.read tail data 0xffffffffffffffff u32le ?
+  set out tail
+  return ok
+end

@@ -1,0 +1,445 @@
+{
+  "native_c": ".research-cache/ffmpeg/png-samples-fc5d5d53/core/.lake/build/bin/nativeC",
+  "compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "stock_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "frames": [
+    {
+      "name": "gray-dc",
+      "stock_stream": {
+        "width": 1,
+        "height": 1,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 329,
+      "stock_pixels": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "ideal_pixels": {
+        "samples": 1,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 1
+      }
+    },
+    {
+      "name": "gray-ac",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 420,
+      "stock_pixels": {
+        "samples": 323,
+        "different": 6,
+        "max_abs": 1,
+        "sum_abs": 6
+      },
+      "ideal_pixels": {
+        "samples": 323,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 9
+      }
+    },
+    {
+      "name": "gray-restart-wrap",
+      "stock_stream": {
+        "width": 81,
+        "height": 17,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 757,
+      "stock_pixels": {
+        "samples": 1377,
+        "different": 21,
+        "max_abs": 1,
+        "sum_abs": 21
+      },
+      "ideal_pixels": {
+        "samples": 1377,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 32,
+        "stuffed": 1,
+        "blocks": 33
+      }
+    },
+    {
+      "name": "444-interleaved-restart",
+      "stock_stream": {
+        "width": 17,
+        "height": 19,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 711,
+      "stock_pixels": {
+        "samples": 969,
+        "different": 17,
+        "max_abs": 1,
+        "sum_abs": 17
+      },
+      "ideal_pixels": {
+        "samples": 969,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 8,
+        "stuffed": 1,
+        "blocks": 27
+      }
+    },
+    {
+      "name": "422-horizontal",
+      "stock_stream": {
+        "width": 31,
+        "height": 17,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 666,
+      "stock_pixels": {
+        "samples": 1071,
+        "different": 25,
+        "max_abs": 1,
+        "sum_abs": 25
+      },
+      "ideal_pixels": {
+        "samples": 1071,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 2,
+        "stuffed": 1,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-interleaved",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 653,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "ideal_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 0,
+        "stuffed": 0,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-components-in-reverse-order",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 661,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "ideal_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 1,
+        "stuffed": 0,
+        "blocks": 24
+      }
+    },
+    {
+      "name": "420-separate-scans",
+      "stock_stream": {
+        "width": 19,
+        "height": 17,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 638,
+      "stock_pixels": {
+        "samples": 503,
+        "different": 8,
+        "max_abs": 1,
+        "sum_abs": 8
+      },
+      "ideal_pixels": {
+        "samples": 503,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 14,
+        "stuffed": 2,
+        "blocks": 17
+      }
+    },
+    {
+      "name": "444-split-mixed-scans",
+      "stock_stream": {
+        "width": 21,
+        "height": 19,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 737,
+      "stock_pixels": {
+        "samples": 1197,
+        "different": 20,
+        "max_abs": 1,
+        "sum_abs": 20
+      },
+      "ideal_pixels": {
+        "samples": 1197,
+        "different": 1,
+        "max_abs": 1,
+        "sum_abs": 1
+      },
+      "entropy": {
+        "restart": 16,
+        "stuffed": 0,
+        "blocks": 27
+      }
+    },
+    {
+      "name": "sof1-16bit-quantization",
+      "stock_stream": {
+        "width": 17,
+        "height": 11,
+        "pix_fmt": "gray"
+      },
+      "bytes_consumed": 471,
+      "stock_pixels": {
+        "samples": 187,
+        "different": 2,
+        "max_abs": 1,
+        "sum_abs": 2
+      },
+      "ideal_pixels": {
+        "samples": 187,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "entropy": {
+        "restart": 5,
+        "stuffed": 0,
+        "blocks": 6
+      }
+    },
+    {
+      "name": "stock-yuvj444p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3148,
+      "stock_pixels": {
+        "samples": 3069,
+        "different": 43,
+        "max_abs": 1,
+        "sum_abs": 43
+      }
+    },
+    {
+      "name": "stock-yuvj444p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj444p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 4926,
+      "stock_pixels": {
+        "samples": 6669,
+        "different": 108,
+        "max_abs": 1,
+        "sum_abs": 108
+      }
+    },
+    {
+      "name": "stock-yuvj422p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 2260,
+      "stock_pixels": {
+        "samples": 2079,
+        "different": 31,
+        "max_abs": 1,
+        "sum_abs": 31
+      }
+    },
+    {
+      "name": "stock-yuvj422p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 3524,
+      "stock_pixels": {
+        "samples": 4485,
+        "different": 68,
+        "max_abs": 1,
+        "sum_abs": 68
+      }
+    },
+    {
+      "name": "stock-yuvj420p-default",
+      "stock_stream": {
+        "width": 31,
+        "height": 33,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 1810,
+      "stock_pixels": {
+        "samples": 1567,
+        "different": 26,
+        "max_abs": 1,
+        "sum_abs": 26
+      }
+    },
+    {
+      "name": "stock-yuvj420p-optimal",
+      "stock_stream": {
+        "width": 57,
+        "height": 39,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 2758,
+      "stock_pixels": {
+        "samples": 3383,
+        "different": 52,
+        "max_abs": 1,
+        "sum_abs": 52
+      }
+    },
+    {
+      "name": "testorig.jpg",
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 5770,
+      "stock_pixels": {
+        "samples": 50923,
+        "different": 677,
+        "max_abs": 1,
+        "sum_abs": 677
+      },
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.jpg"
+    },
+    {
+      "name": "testimgint.jpg",
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 5756,
+      "stock_pixels": {
+        "samples": 50923,
+        "different": 684,
+        "max_abs": 1,
+        "sum_abs": 684
+      },
+      "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testimgint.jpg"
+    },
+    {
+      "name": "Landscape_5.jpg",
+      "stock_stream": {
+        "width": 1200,
+        "height": 1800,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc"
+      },
+      "bytes_consumed": 351275,
+      "stock_pixels": {
+        "samples": 3240000,
+        "different": 84584,
+        "max_abs": 1,
+        "sum_abs": 84584
+      },
+      "source": "https://raw.githubusercontent.com/recurser/exif-orientation-examples/219294e144531b0c01247913cb58b6f5531b5081/Landscape_5.jpg"
+    }
+  ],
+  "refused": [
+    "ac-run-past-63",
+    "empty",
+    "explicit-adobe-rgb",
+    "invalid-padding",
+    "marker-inside-data-unit",
+    "missing-dht",
+    "missing-dqt",
+    "missing-eoi",
+    "missing-required-rst",
+    "missing-soi",
+    "oversubscribed-huffman",
+    "premature-eoi",
+    "segment-length-one",
+    "segment-length-past-end",
+    "truncated-magnitude",
+    "twelve-bit-sof0",
+    "undefined-sos-component",
+    "unsupported-spectral-range",
+    "wrong-rst-number",
+    "zero-height",
+    "zero-quantizer"
+  ]
+}

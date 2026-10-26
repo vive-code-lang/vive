@@ -1,0 +1,432 @@
+{
+  "compiler_and_std_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "qualified_summary": {
+    "streams": 12,
+    "frames": 324,
+    "decoded_bytes": 22533120,
+    "residual_events": 235201,
+    "nonempty_blocks": 168252,
+    "cabac_control_streams": [
+      "high.h264",
+      "high10.h264"
+    ],
+    "chroma422_dc_events": 2968
+  },
+  "standalone": {
+    "exp_golomb_cases": 72,
+    "exp_golomb_truncated": 144,
+    "authored_coefficient_blocks": 420,
+    "truncated_residual_views": 4950,
+    "invalid_extent_context_or_capacity": 6,
+    "invalid_cavlc_code_or_run": 5,
+    "invalid_exp_golomb_or_output": 4,
+    "asan_ubsan_exact_spans": {
+      "valid": 419,
+      "truncated": 48984
+    }
+  },
+  "original_decoder_coefficients": {
+    "blocks": 419,
+    "nonempty": 411,
+    "maximum_absolute_level": 16777400,
+    "context_counts": [
+      120,
+      69,
+      62,
+      124,
+      14,
+      30
+    ],
+    "maximum_coefficient_counts": {
+      "4": 14,
+      "8": 30,
+      "15": 116,
+      "16": 259
+    }
+  },
+  "observer_only_replay": [
+    {
+      "input": "baseline.h264",
+      "identical_decoded_bytes": 4423680,
+      "blocks": 95228,
+      "nonempty": 78070,
+      "maximum_absolute_level": 181,
+      "context_counts": [
+        33584,
+        14793,
+        17042,
+        16563,
+        13246,
+        0
+      ],
+      "maximum_coefficient_counts": {
+        "4": 13246,
+        "15": 3680,
+        "16": 78302
+      }
+    },
+    {
+      "input": "yuv422p10le-field.h264",
+      "identical_decoded_bytes": 614400,
+      "blocks": 12284,
+      "nonempty": 6970,
+      "maximum_absolute_level": 261,
+      "context_counts": [
+        6130,
+        1865,
+        1686,
+        1137,
+        0,
+        1466
+      ],
+      "maximum_coefficient_counts": {
+        "8": 1466,
+        "15": 6240,
+        "16": 4578
+      }
+    }
+  ],
+  "registered_decoder": {
+    "object_imports": [
+      "vive_h264_cavlc",
+      "vive_h264_cavlc_apply"
+    ],
+    "event_fields": [
+      "starting_bit",
+      "ending_bit",
+      "predicted_nC_or_chroma_context",
+      "maximum_coefficients",
+      "total_coefficients",
+      "16_signed_scan_order_levels"
+    ],
+    "scatter_checks": 20,
+    "streams": [
+      {
+        "input": "baseline.h264",
+        "metadata": {
+          "profile": "Constrained Baseline",
+          "width": 320,
+          "height": 192,
+          "pix_fmt": "yuv420p",
+          "field_order": "progressive",
+          "nb_read_frames": "48"
+        },
+        "identical_decoded_bytes": 4423680,
+        "identical_context_cursor_and_coefficient_events": 95228,
+        "blocks": 95228,
+        "nonempty": 78070,
+        "maximum_absolute_level": 181,
+        "context_counts": [
+          33584,
+          14793,
+          17042,
+          16563,
+          13246,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "4": 13246,
+          "15": 3680,
+          "16": 78302
+        }
+      },
+      {
+        "input": "yuv422p10le-field.h264",
+        "metadata": {
+          "profile": "High 4:2:2",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv422p10le",
+          "field_order": "tt",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 614400,
+        "identical_context_cursor_and_coefficient_events": 12284,
+        "blocks": 12284,
+        "nonempty": 6970,
+        "maximum_absolute_level": 261,
+        "context_counts": [
+          6130,
+          1865,
+          1686,
+          1137,
+          0,
+          1466
+        ],
+        "maximum_coefficient_counts": {
+          "8": 1466,
+          "15": 6240,
+          "16": 4578
+        }
+      },
+      {
+        "input": "cavlc-sps-12.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv420p12le",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 460800,
+        "identical_context_cursor_and_coefficient_events": 7483,
+        "blocks": 7483,
+        "nonempty": 4469,
+        "maximum_absolute_level": 161,
+        "context_counts": [
+          3317,
+          1231,
+          916,
+          733,
+          1286,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "4": 1286,
+          "15": 2872,
+          "16": 3325
+        }
+      },
+      {
+        "input": "cavlc-sps-14.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv420p14le",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 460800,
+        "identical_context_cursor_and_coefficient_events": 7483,
+        "blocks": 7483,
+        "nonempty": 4469,
+        "maximum_absolute_level": 161,
+        "context_counts": [
+          3317,
+          1231,
+          916,
+          733,
+          1286,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "4": 1286,
+          "15": 2872,
+          "16": 3325
+        }
+      },
+      {
+        "input": "cavlc-sps-9.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv420p9le",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 460800,
+        "identical_context_cursor_and_coefficient_events": 7483,
+        "blocks": 7483,
+        "nonempty": 4469,
+        "maximum_absolute_level": 161,
+        "context_counts": [
+          3317,
+          1231,
+          916,
+          733,
+          1286,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "4": 1286,
+          "15": 2872,
+          "16": 3325
+        }
+      },
+      {
+        "input": "high.h264",
+        "metadata": {
+          "profile": "High",
+          "width": 320,
+          "height": 192,
+          "pix_fmt": "yuv420p",
+          "field_order": "progressive",
+          "nb_read_frames": "48"
+        },
+        "identical_decoded_bytes": 4423680,
+        "identical_context_cursor_and_coefficient_events": 0,
+        "blocks": 0
+      },
+      {
+        "input": "high10.h264",
+        "metadata": {
+          "profile": "High 10",
+          "width": 320,
+          "height": 192,
+          "pix_fmt": "yuv420p10le",
+          "field_order": "progressive",
+          "nb_read_frames": "48"
+        },
+        "identical_decoded_bytes": 8847360,
+        "identical_context_cursor_and_coefficient_events": 0,
+        "blocks": 0
+      },
+      {
+        "input": "yuv420p-lossless.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv420p",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 230400,
+        "identical_context_cursor_and_coefficient_events": 19465,
+        "blocks": 19465,
+        "nonempty": 17277,
+        "maximum_absolute_level": 255,
+        "context_counts": [
+          677,
+          2650,
+          369,
+          14161,
+          1608,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "4": 1608,
+          "15": 6448,
+          "16": 11409
+        }
+      },
+      {
+        "input": "yuv422p.h264",
+        "metadata": {
+          "profile": "High 4:2:2",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv422p",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 307200,
+        "identical_context_cursor_and_coefficient_events": 12116,
+        "blocks": 12116,
+        "nonempty": 6904,
+        "maximum_absolute_level": 243,
+        "context_counts": [
+          6038,
+          1820,
+          1634,
+          1122,
+          0,
+          1502
+        ],
+        "maximum_coefficient_counts": {
+          "8": 1502,
+          "15": 6128,
+          "16": 4486
+        }
+      },
+      {
+        "input": "yuv444p.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv444p",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 460800,
+        "identical_context_cursor_and_coefficient_events": 19470,
+        "blocks": 19470,
+        "nonempty": 5671,
+        "maximum_absolute_level": 132,
+        "context_counts": [
+          15789,
+          1284,
+          1076,
+          1321,
+          0,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "15": 192,
+          "16": 19278
+        }
+      },
+      {
+        "input": "yuv444p10le-lossless.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv444p10le",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 921600,
+        "identical_context_cursor_and_coefficient_events": 37008,
+        "blocks": 37008,
+        "nonempty": 35028,
+        "maximum_absolute_level": 1023,
+        "context_counts": [
+          1326,
+          1056,
+          150,
+          34476,
+          0,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "16": 37008
+        }
+      },
+      {
+        "input": "yuv444p10le.h264",
+        "metadata": {
+          "profile": "High 4:4:4 Predictive",
+          "width": 96,
+          "height": 80,
+          "pix_fmt": "yuv444p10le",
+          "field_order": "progressive",
+          "nb_read_frames": "20"
+        },
+        "identical_decoded_bytes": 921600,
+        "identical_context_cursor_and_coefficient_events": 17181,
+        "blocks": 17181,
+        "nonempty": 4925,
+        "maximum_absolute_level": 132,
+        "context_counts": [
+          13570,
+          1219,
+          1064,
+          1328,
+          0,
+          0
+        ],
+        "maximum_coefficient_counts": {
+          "15": 288,
+          "16": 16893
+        }
+      }
+    ],
+    "forced_refusal": {
+      "input": "baseline.h264",
+      "one_based_call": 60000,
+      "injected_refusals": 1,
+      "ffmpeg_exit": 183,
+      "emitted_bytes": 2211840,
+      "stock_bytes": 4423680
+    }
+  },
+  "timing": "not measured"
+}

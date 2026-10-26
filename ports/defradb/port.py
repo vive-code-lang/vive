@@ -83,8 +83,10 @@ def install(checkout: Path, compiler: Path) -> None:
     plan = checkout / "crates/query/src/plan"
     crdt = checkout / "crates/crdt/src"
     collection = checkout / "crates/db/src/collection"
+    index = checkout / "crates/db/src/index/manager"
     heads = checkout / "crates/db/src/block/builder"
     head_sets = checkout / "crates/storage/src/backends/regolith/merge"
+    autocommit = checkout / "crates/db/src/write/autocommit"
     keys = checkout / "crates/storage/src/keys/utils"
     docid = checkout / "crates/defra-core/src"
 
@@ -117,6 +119,10 @@ def install(checkout: Path, compiler: Path) -> None:
         ("cursor/backward.vive", "backward_finish", plan / "vive_cursor_backward_finish.rs"),
         ("head_priority/decode.vive", "head_priority", heads / "vive_head_priority_generated.rs"),
         ("head_set/operand.vive", "head_set_operand", head_sets / "vive_head_set_operand_generated.rs"),
+        ("head_set/compose.vive", "head_set_compose", head_sets / "vive_head_set_compose_generated.rs"),
+        ("upsert/action.vive", "upsert_action", plan / "mutation/vive_upsert_generated.rs"),
+        ("stale_unique/action.vive", "stale_unique_action", index / "vive_stale_unique_generated.rs"),
+        ("create_admission/admission.vive", "create_admission", autocommit / "vive_create_admission_generated.rs"),
         ("docid/parse.vive", "split_doc_id", docid / "vive_doc_id_split.rs"),
         ("docid/parse.vive", "doc_id_version", docid / "vive_doc_id_version.rs"),
     ]:
@@ -132,6 +138,9 @@ def install(checkout: Path, compiler: Path) -> None:
         ("field_validation/binding.rs", collection / "vive_field_validation_binding.rs"),
         ("head_priority/binding.rs", heads / "vive_head_priority.rs"),
         ("head_set/binding.rs", head_sets / "vive_head_set_operand.rs"),
+        ("upsert/binding.rs", plan / "mutation/vive_upsert.rs"),
+        ("stale_unique/binding.rs", index / "vive_stale_unique.rs"),
+        ("create_admission/binding.rs", autocommit / "vive_create_admission.rs"),
         ("uvarint/binding.rs", keys / "vive_uvarint_binding.rs"),
         ("cursor/forward.rs", plan / "vive_cursor_forward_binding.rs"),
         ("cursor/backward.rs", plan / "vive_cursor_backward_binding.rs"),
@@ -139,7 +148,7 @@ def install(checkout: Path, compiler: Path) -> None:
         ("docid/binding.rs", docid / "vive_doc_id_binding.rs"),
     ]:
         shutil.copyfile(HERE / source, target)
-    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set"):
+    for name in ("like", "limit", "lww", "counter_delta", "field_validation", "uvarint", "cursor", "docid", "head_priority", "head_set", "create_admission", "upsert", "stale_unique"):
         subprocess.run(["git", "apply", HERE / name / "upstream.patch"], cwd=checkout, check=True)
 
 
@@ -171,7 +180,7 @@ def test(checkout: Path, suites: list[str], ported: bool, surface: bool, go_view
             cargo("-p", "db", "--test", "read", "autocommit_suite::")
         if go_view_truncate:
             cargo("-p", "db", "--test", "vive_view_truncate")
-        cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::")
+        cargo("-p", "db", "--test", "write", "--", "size_constraint::", "empty_arrays::", "identical_create::", "prepared_upsert_")
         cargo("-p", "db", "--test", "read", "limit_pushdown")
         cargo("-p", "db", "--test", "index", "--test", "merge", "--",
               "composite_lww_reseeds", "unique_index_twin_conflict", "unique_boundaries::")
@@ -189,6 +198,10 @@ def main() -> None:
                         help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
     parser.add_argument("--go-view-truncate", action="store_true",
                         help="clear the target collection's materialized view cache on whole-collection truncate")
+    parser.add_argument("--go-create-status", action="store_true",
+                        help="return HTTP 400 when a REST create matches a deleted document")
+    parser.add_argument("--go-upsert", action="store_true",
+                        help="record supplied upsert fields and filter the result of a zero-match create")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     parser.add_argument("--guard-ffi-delete", action="store_true",
@@ -222,6 +235,11 @@ def main() -> None:
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
+    if args.go_create_status:
+        subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
+    if args.go_upsert:
+        subprocess.run(["git", "apply", HERE / "upsert/go_writes.patch", HERE / "upsert/go_results.patch",
+                        HERE / "upsert/go_variables.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:

@@ -12,11 +12,21 @@ Transform vive_decode_s24be, vive_encode_s24be;
 bool vive_decode_ima_wav_block(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_ima_wav_pcm_bytes(uint64_t, uint64_t, uint64_t, uint64_t *);
 Transform vive_flac_stream_info;
+bool vive_flac_channel_mask(const uint8_t *, size_t, uint64_t, uint64_t *);
 bool vive_flac_total_samples(const uint8_t *, size_t, uint64_t *);
 bool vive_flac_frame(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
                      uint64_t *pcm_bytes, uint64_t *consumed_bytes);
 bool vive_wav_demux(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *);
+bool vive_wav_ffmpeg_audio_info(const uint8_t *, size_t, uint64_t *tag, uint64_t *channels,
+                                uint64_t *rate, uint64_t *align, uint64_t *mask,
+                                uint64_t *offset, uint64_t *audio_bytes, uint64_t *big_endian);
+bool vive_wav_cli_header(uint8_t *, size_t, uint64_t mode, uint64_t tag, uint64_t channels,
+                         uint64_t rate, uint64_t bits, uint64_t mask, uint64_t bytes, uint64_t *written);
+bool vive_wav_ffmpeg_pad(uint64_t bytes, uint64_t *pad);
+bool vive_wav_pcm_convert(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
 bool vive_wav_header(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_wav_header_bits(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_wav_header_layout(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 
 struct Input {
     FILE *file;
@@ -30,12 +40,12 @@ bool write_bytes(FILE *file, const void *data, size_t size);
 FILE *open_output(FILE *input, const char *path, bool overwrite);
 uint32_t info_u32(const uint8_t *p);
 
-enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE };
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, S24BE, S32LE, U8, S24LE };
+unsigned wav_source_format(unsigned wire_tag, unsigned channels, unsigned align);
 bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, size_t n);
 bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
                        uint32_t align, unsigned channels);
-bool wav_stream_needed(FILE *input);
-bool wav_stream_audio(FILE *input, FILE *output, unsigned to);
+#include "wav_stream.h"
 
 #ifdef VIVE_WITH_VIDEO
 int image_command(int argc, char **argv);

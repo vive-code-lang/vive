@@ -1,0 +1,414 @@
+import codecs.vive
+
+private proc mkv_document in src:bytes start:word end:word ok = err =
+  locals id:word a:word b:word word:word fallback:word
+  set id 0x4282
+  set a 0
+  set b 0
+  set word 0
+  call ebml_find src start end id a b ?
+  sub word b a
+  eq word 8 ?
+  bytes.read word src a u64be ?
+  eq word 0x6d6174726f736b61 ?
+  set id 0x42f7
+  set fallback 1
+  call ebml_field src start end id fallback word ?
+  eq word 1 ?
+  set id 0x4285
+  call ebml_field src start end id fallback word ?
+  lt 0 word ?
+  le word 4 ?
+  set id 0x42f2
+  set fallback 4
+  call ebml_field src start end id fallback word ?
+  eq word 4 ?
+  set id 0x42f3
+  set fallback 8
+  call ebml_field src start end id fallback word ?
+  eq word 8 ?
+  return ok
+end
+
+# DURATION is the optional physical Segment Info float, returned as width and
+# raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
+private proc mkv_header in src:bytes prefix:word segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+  locals n:word cursor:word tag:word a:word b:word open:word limit:word ta:word tb:word tick:word width:word bits:word
+  locals id:word fallback:word x:word y:word amount:word publishedEnd:word
+  bytes.len n src
+  set cursor 0
+  set tag 0
+  set a 0
+  set b 0
+  set open 0
+  call ebml_element src cursor n tag a b open ?
+  eq tag 0x1a45dfa3 ?
+  eq open 0 ?
+  call mkv_document src a b ?
+  set cursor b
+  set amount 0
+  call ebml_head src cursor n tag a amount open ?
+  eq tag 0x18538067 ?
+  set limit n
+  eq open 0 -> finite_segment open_segment
+finite_segment:
+  add publishedEnd a amount
+  eq prefix 0 -> full partial
+full:
+  eq publishedEnd n ?
+  jump metadata
+partial:
+  le n publishedEnd ?
+  jump metadata
+open_segment:
+  eq prefix 0 -> measured unbounded
+measured:
+  set publishedEnd n
+  jump metadata
+unbounded:
+  set publishedEnd 0xffffffffffffffff
+metadata:
+  set cursor a
+  set ta 0
+  set tb 0
+  set tick 0
+  set width 0
+  set bits 0
+  set x 0
+  set y 0
+next:
+  eq cursor limit -> publish read
+read:
+  call ebml_element src cursor limit tag a b open ?
+  eq tag 0x1f43b675 -> publish known
+known:
+  eq open 0 ?
+  eq tag 0x1549a966 -> info not_info
+not_info:
+  eq tag 0x1654ae6b -> tracks advance
+tracks:
+  eq ta 0 ?
+  lt a b ?
+  set ta a
+  set tb b
+  jump advance
+info:
+  eq tick 0 ?
+  set id 0x2ad7b1
+  set fallback 1000000
+  call ebml_field src a b id fallback tick ?
+  lt 0 tick ?
+  le tick 0x7fffffffffffffff ?
+  set id 0x4489
+  call ebml_find src a b id x y ?
+  eq x 0 -> advance duration
+duration:
+  sub width y x
+  eq width 4 -> duration_valid wide
+wide:
+  eq width 8 ?
+duration_valid:
+  call ebml_uint src x y bits ?
+  lt 0 bits ?
+  eq width 4 -> finite32 finite64
+finite32:
+  lt bits 0x7f800000 ?
+  jump advance
+finite64:
+  lt bits 0x7ff0000000000000 ?
+advance:
+  set cursor b
+  jump next
+publish:
+  lt 0 ta ?
+  lt 0 tick ?
+  set segmentEnd publishedEnd
+  set tracksStart ta
+  set tracksEnd tb
+  set scale tick
+  set mediaStart cursor
+  set durationWidth width
+  set durationBits bits
+  return ok
+end
+
+proc mkv_open in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+  locals prefix:word
+  set prefix 0
+  call mkv_header src prefix segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits ?
+  return ok
+end
+
+# The reader retains complete metadata up to (but excluding) the first Cluster.
+proc mkv_open_prefix in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+  locals prefix:word
+  set prefix 1
+  call mkv_header src prefix segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits ?
+  return ok
+end
+
+# PCM requires an integral sampling frequency. Extract it exactly from its
+# 32- or 64-bit EBML Float rather than rounding an unsupported rate.
+private proc mkv_rate in src:bytes start:word end:word rate:word ok = err =
+  locals width:word bits:word raw:word bias:word mant:word exp:word shift:word base:word mask:word residue:word
+  call ebml_uint src start end rate ?
+  set raw rate
+  sub width end start
+  eq width 4 -> single double
+single:
+  set bits 23
+  set bias 127
+  jump fields
+double:
+  eq width 8 ?
+  set bits 52
+  set bias 1023
+fields:
+  shr exp raw bits
+  le bias exp ?
+  sub exp exp bias
+  le exp 30 ?
+  shl base 1 bits
+  sub mask base 1
+  and mant raw mask
+  add mant mant base
+  lt exp bits -> right left
+left:
+  sub shift exp bits
+  shl rate mant shift
+  return ok
+right:
+  sub shift bits exp
+  shl mask 1 shift
+  sub mask mask 1
+  and residue mant mask
+  eq residue 0 ?
+  shr rate mant shift
+  return ok
+end
+
+# Physical TrackType is 1 for video and 2 for audio. Report both original
+# CodecPrivate and the initialization span passed to the decoder.
+proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word codecId?:word bitDepth?:word initAt?:word initLen?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen err =
+  locals n:word tag:word a:word b:word open:word id:word zero:word num:word type:word x:word y:word value:word
+  locals width:word height:word private:word length:word ns:word subA:word subB:word allowed:word codec:word bits:word init:word initSize:word delay:word
+  bytes.len n src
+  le cursor limit ?
+  le limit n ?
+  set tag 0
+  set a 0
+  set b 0
+  set open 0
+  set zero 0
+  set num 0
+  set type 0
+  set x 0
+  set y 0
+  set ns 0
+  set width 0
+  set height 0
+  set subA 0
+  set subB 0
+  set private 0
+  set length 0
+  set allowed 0
+  set codec 0
+  set bits 0
+  set init 0
+  set initSize 0
+scan:
+  eq cursor limit -> finish read
+read:
+  call ebml_element src cursor limit tag a b open ?
+  eq open 0 ?
+  set cursor b
+  eq tag 0xae -> entry scan
+entry:
+  set id 0xd7
+  call ebml_field src a b id zero num ?
+  lt 0 num ?
+  set id 0x83
+  call ebml_field src a b id zero type ?
+  set id 0x9c
+  set value 1
+  call ebml_field src a b id value allowed ?
+  le allowed 1 ?
+  set id 0x23e383
+  call ebml_field src a b id zero ns ?
+  set id 0x6d80
+  call ebml_find src a b id x y ?
+  eq x 0 ?
+  set id 0x23314f
+  call ebml_find src a b id x y ?
+  eq x 0 ?
+  set id 0x56aa
+  set delay 0
+  call ebml_field src a b id zero delay ?
+  le delay 0x7fffffffffffffff ?
+  set id 0x537f
+  call ebml_field src a b id zero height ?
+  eq height 0 ?
+  set id 0x63a2
+  call ebml_find src a b id x y ?
+  sub length y x
+  set private x
+  set id 0x86
+  call ebml_find src a b id x y ?
+  call mkv_codec src x y type codec ?
+  eq codec 6 -> codec_fields unshifted
+unshifted:
+  eq delay 0 ?
+codec_fields:
+  set init private
+  set initSize length
+  eq type 1 -> video audio
+video:
+  eq codec 3 -> avc other_video
+avc:
+  call mkv_avc_private src private length ?
+  jump video_fields
+other_video:
+  eq codec 5 -> ffv1 video_fields
+ffv1:
+  call mkv_ffv1_private src private length ?
+video_fields:
+  set id 0xe0
+  call ebml_find src a b id subA subB ?
+  set id 0xb0
+  call ebml_field src subA subB id zero width ?
+  set id 0xba
+  call ebml_field src subA subB id zero height ?
+  lt 0 width ?
+  lt 0 height ?
+  jump finish
+audio:
+  set id 0xe1
+  call ebml_find src a b id subA subB ?
+  set id 0x6264
+  call ebml_field src subA subB id zero bits ?
+  eq codec 2 -> pcm_depth audio_fields
+pcm_depth:
+  eq bits 16 ?
+audio_fields:
+  set id 0x9f
+  set value 1
+  call ebml_field src subA subB id value height ?
+  lt 0 height ?
+  le height 8 ?
+  set id 0xb5
+  call ebml_find src subA subB id x y ?
+  eq x 0 -> default_rate present_rate
+default_rate:
+  set width 8000
+  jump audio_private
+present_rate:
+  call mkv_rate src x y width ?
+audio_private:
+  eq codec 2 -> pcm_channels other_audio
+other_audio:
+  eq codec 6 -> aac flac
+aac:
+  call mkv_aac_private src private length width height ?
+  jump finish
+pcm_channels:
+  le height 2 ?
+  jump finish
+flac:
+  call mkv_flac_private src private length width height bits ?
+  add init private 8
+  set initSize 34
+finish:
+  set next cursor
+  set number num
+  set kind type
+  set first width
+  set second height
+  set privateAt private
+  set privateLen length
+  set defaultNs ns
+  set allowLacing allowed
+  set codecId codec
+  set bitDepth bits
+  set initAt init
+  set initLen initSize
+  return ok
+end
+
+# Match a physical TrackNumber, including non-selected tracks. Header admission
+# uses the same scan over each preceding prefix to reject duplicate numbers.
+proc mkv_known in src:bytes start:word limit:word number:word found:word ok = err =
+  locals p:word tag:word a:word b:word open:word id:word zero:word num:word
+  set p start
+  set tag 0
+  set a 0
+  set b 0
+  set open 0
+  set id 0xd7
+  set zero 0
+  set num 0
+  set found 0
+next:
+  eq p limit -> done read
+read:
+  call ebml_element src p limit tag a b open ?
+  eq open 0 ?
+  set p b
+  eq tag 0xae -> entry next
+entry:
+  call ebml_field src a b id zero num ?
+  eq num number -> match next
+match:
+  set found 1
+done:
+  return ok
+end
+
+proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = video audio err =
+  locals cur:word nx:word num:word kind:word first:word second:word private:word size:word ns:word allowed:word codec:word bits:word init:word initSize:word
+  locals v:word a:word known:word count:word old:word
+  set cur start
+  set v 0
+  set a 0
+  set count 0
+  set known 0
+next:
+  set old cur
+  call mkv_track src cur end nx num kind first second private size ns allowed codec bits init initSize ?
+  eq num 0 -> finish entry
+entry:
+  lt count 64 ?
+  add count count 1
+  call mkv_known src start old num known ?
+  eq known 0 ?
+  eq kind 1 -> video_track audio_track
+video_track:
+  eq v 0 -> first_video advance
+first_video:
+  set v num
+  jump advance
+audio_track:
+  eq a 0 -> first_audio advance
+first_audio:
+  set a num
+advance:
+  set cur nx
+  drop nx
+  drop num
+  drop kind
+  drop first
+  drop second
+  drop private
+  drop size
+  drop ns
+  drop allowed
+  drop codec
+  drop bits
+  drop init
+  drop initSize
+  jump next
+finish:
+  lt 0 count ?
+  set video v
+  set audio a
+  return ok
+end

@@ -1,0 +1,92 @@
+import storage
+
+# FFmpeg 8.1.1 libswresample/resample.c and resample_template.c.
+# Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
+# The Q32 selector uses FFmpeg's +1 bias. The clock is separately rational:
+# advancing it with the rounded selector would drift when the rate changes.
+proc swr_point in src:bytes dst:mutbytes frames:word limit:word width:word index:word fraction:word denom:word increment:word produced?:word used?:word phase?:word tail?:word ok = produced used phase tail err =
+  locals n:word size:word available:word rem:word q:word first:word step:word bound:word room:word last:word i:word read:word write:word sample:word advance:word consumed:word frac:word
+  le frames 0x7fffffff ?
+  le limit 0x7fffffff ?
+  le index 0x7fffffff ?
+  le denom 0x7fffffff ?
+  lt fraction denom ?
+  lt 0 increment ?
+  le increment 0x7fffffff ?
+  eq width 2 -> extent w4
+w4: eq width 4 -> extent w8
+w8: eq width 8 ?
+extent:
+  mul size frames width
+  bytes.len available src
+  le size available ?
+  mul size limit width
+  bytes.len available dst
+  le size available ?
+  eq frames 0 -> empty capacity
+capacity:
+  mul size frames denom
+  sub size size fraction
+  add size size increment
+  sub size size 1
+  divmod n rem size increment ?
+  select.lt n limit n limit n
+  eq n 0 -> empty positions
+positions:
+  shl first fraction 32
+  divmod first rem first denom ?
+  shl q index 32
+  add first first q
+  add first first 1
+  shl step increment 32
+  divmod step rem step denom ?
+  add step step 1
+  # Dividing the available address range first avoids overflow when a foreign
+  # caller supplies individually valid but incompatible cursor/step/count.
+  shl bound frames 32
+  lt first bound ?
+  sub room bound first
+  sub room room 1
+  divmod room rem room step ?
+  sub last n 1
+  le last room ?
+  mul advance n increment
+  add advance advance fraction
+  divmod consumed frac advance denom ?
+  add consumed consumed index
+  le consumed 0x7fffffff ?
+  set i 0
+sample_loop:
+  shr read first 32
+  mul read read width
+  mul write i width
+  eq width 2 -> copy2 check4
+copy2:
+  bytes.read sample src read u16le ?
+  bytes.write dst write u16le sample ?
+  jump next
+check4: eq width 4 -> copy4 copy8
+copy4:
+  bytes.read sample src read u32le ?
+  bytes.write dst write u32le sample ?
+  jump next
+copy8:
+  bytes.read sample src read u64le ?
+  bytes.write dst write u64le sample ?
+next:
+  add first first step
+  add i i 1
+  lt i n -> sample_loop filled
+filled:
+  set produced n
+  set used consumed
+  set phase 0
+  set tail frac
+  return ok
+empty:
+  set produced 0
+  set used 0
+  set phase index
+  set tail fraction
+  return ok
+end

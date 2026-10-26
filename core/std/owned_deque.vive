@@ -26,10 +26,11 @@ refused:
   return err
 end
 
-# A full ring is a suffix followed by a prefix. When head is nonzero,
-# insert the new vacancies before that suffix and advance head past them.
+# A full ring is a suffix followed by a prefix. Double first, then move the
+# shorter segment into the new slots. A moved prefix immediately follows the
+# old suffix; a moved suffix ends at the new capacity and wraps to the prefix.
 private proc deque_grow<T> in cells:slots<T> head:word cap:word ok cells head cap err cells head cap
-  locals next:word
+  locals next:word pos:word limit:word dest:word suffix:word
   eq cap 0 -> first double
 first:
   set next 4
@@ -37,13 +38,27 @@ first:
 double:
   le cap 9223372036854775807 else refused
   add next cap cap
-  eq head 0 -> extend wrapped
 extend:
   slots.reserve cells next else refused
-  jump done
-wrapped:
-  slots.reserve_gap cells next head else refused
+  eq head 0 -> done choose
+choose:
+  sub suffix cap head
+  le head suffix -> prefix tail
+prefix:
+  set pos 0
+  set limit head
+  jump shift
+tail:
+  set pos head
+  set limit cap
   add head head cap
+shift:
+  lt pos limit else done
+  add dest pos cap
+  slots.move cells pos cells dest -> advance advance
+advance:
+  add pos pos 1
+  jump shift
 done:
   set cap next
   return ok
@@ -246,5 +261,79 @@ last:
   call deque_get<T> deq index item else empty
   return ok
 empty:
+  return err
+end
+
+# Convert either direction to left/right counts. A full ring only needs a new
+# head. Otherwise move the shorter side across the vacant interval.
+private proc deque_rotate<T> in deq:Deque<T> count:word reverse:word ok = err =
+  locals cells:slots<T> head:word len:word cap:word mask:word left:word right:word src:word dst:word
+  unpack deq cells head
+  slots.len len cells
+  le count len else refused
+  eq count 0 -> done direction
+direction:
+  eq reverse 0 -> forward backward
+forward:
+  set left count
+  sub right len count
+  jump choose
+backward:
+  set right count
+  sub left len count
+choose:
+  slots.capacity cap cells
+  sub mask cap 1
+  eq cap len -> full shorter
+full:
+  add head head left
+  and head head mask
+  jump done
+shorter:
+  le left right -> shift_left shift_right
+shift_left:
+  eq left 0 -> done move_first
+move_first:
+  add dst head len
+  and dst dst mask
+  slots.move cells head cells dst else refused
+  add head head 1
+  and head head mask
+  sub left left 1
+  jump shift_left
+shift_right:
+  eq right 0 -> done move_last
+move_last:
+  sub dst head 1
+  and dst dst mask
+  add src dst len
+  and src src mask
+  slots.move cells src cells dst else refused
+  set head dst
+  sub right right 1
+  jump shift_right
+done:
+  pack deq cells head
+  return ok
+refused:
+  pack deq cells head
+  return err
+end
+
+proc deque_rotate_left<T> in deq:Deque<T> count:word ok = err =
+  locals reverse:word
+  set reverse 0
+  call deque_rotate<T> deq count reverse else refused
+  return ok
+refused:
+  return err
+end
+
+proc deque_rotate_right<T> in deq:Deque<T> count:word ok = err =
+  locals reverse:word
+  set reverse 1
+  call deque_rotate<T> deq count reverse else refused
+  return ok
+refused:
   return err
 end

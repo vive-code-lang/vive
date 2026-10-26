@@ -1,0 +1,119 @@
+{
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "input_output_format": "same packed format, default color/range",
+  "compiler_archive": "png-samples-fc5d5d53",
+  "geometry": [
+    [
+      1,
+      1,
+      3,
+      5
+    ],
+    [
+      2,
+      3,
+      1,
+      5
+    ],
+    [
+      3,
+      2,
+      8,
+      5
+    ],
+    [
+      4,
+      1,
+      9,
+      1
+    ],
+    [
+      9,
+      1,
+      4,
+      1
+    ],
+    [
+      9,
+      7,
+      13,
+      11
+    ],
+    [
+      13,
+      11,
+      6,
+      5
+    ],
+    [
+      32,
+      18,
+      15,
+      7
+    ],
+    [
+      15,
+      7,
+      32,
+      18
+    ],
+    [
+      31,
+      29,
+      31,
+      13
+    ],
+    [
+      127,
+      63,
+      190,
+      85
+    ],
+    [
+      128,
+      65,
+      65,
+      47
+    ],
+    [
+      129,
+      67,
+      55,
+      39
+    ],
+    [
+      129,
+      67,
+      131,
+      69
+    ],
+    [
+      512,
+      17,
+      1024,
+      9
+    ],
+    [
+      13,
+      11,
+      13,
+      11
+    ]
+  ],
+  "oracle_frames_by_filter": {
+    "neighbor": 95,
+    "bilinear": 9,
+    "bicubic": 9
+  },
+  "checked_runs": 226,
+  "oracle_active_bytes": 663760,
+  "mismatches": 0,
+  "guarded_refusals": [
+    "unknown_filter",
+    "unknown_format",
+    "invalid_stride",
+    "overflowing_stride",
+    "zero_dimension",
+    "unqualified_rgb_chroma"
+  ]
+}

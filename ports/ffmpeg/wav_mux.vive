@@ -1,4 +1,5 @@
 import ../../core/std/byte_io.vive
+import wav_layout.vive
 
 # Advance the byte cursor only after the complete field is written.
 private proc wav_append16 in dst:mutbytes cursor:word value:word ok = err =
@@ -17,21 +18,19 @@ failed:
   return err
 end
 
-# Write the 22-byte WAVEFORMATEXTENSIBLE extension used above 48 kHz.
+# Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
-private proc wav_extensible in dst:mutbytes cursor:word format:word channels:word bits:word ok = err =
+private proc wav_extensible in dst:mutbytes cursor:word format:word mask:word bits:word ok = err =
   locals field:word
   set field 22
   call wav_append16 dst cursor field else failed
   call wav_append16 dst cursor bits else failed
-  eq channels 1 -> mono stereo
-mono:
-  set field 4  # front center
-  jump mask
-stereo:
-  set field 3  # front left and front right
-mask:
-  call wav_append32 dst cursor field else failed
+  # In normal compliance FFmpeg leaves reserved speaker positions unspecified.
+  le mask 0x3ffff -> speakers unspecified
+unspecified:
+  set mask 0
+speakers:
+  call wav_append32 dst cursor mask else failed
   call wav_append32 dst cursor format else failed
   set field 0x00100000     # 00 00 10 00
   call wav_append32 dst cursor field else failed
@@ -44,58 +43,108 @@ failed:
   return err
 end
 
-# Emit a RIFF/WAVE header, with a known payload size in bytes.
-# A data chunk's size excludes its pad byte; RIFF's size includes it.
+# FFmpeg's default layouts for one through eight raw channels. A source
+# with known speaker positions can supply its own mask to wav_header_layout.
+table wav_default_mask u32
+  0x4 0x3 0xb 0x107 0x37 0x3f 0x70f 0x63f
+end
+
 proc wav_header in dst:mutbytes format:word channels:word rate:word size:word out?:word ok = out err =
-  locals block:word shift:word bits:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word scratch:word space:word cursor:word field:word
-  le 1 channels else refused
-  le channels 2 else refused
-  le 1 rate else refused
-  # FFmpeg exposes its sample rate as a positive signed 32-bit integer.
-  le rate 2147483647 else refused
-  sub shift channels 1
+  locals bits:word
+  le size 0xffffffff ?
+  eq format 1 -> pcm law
+pcm:
+  set bits 16
+  jump write
+law:
+  set bits 8
+write:
+  call wav_header_bits dst format channels rate bits size out ?
+  return ok
+end
+
+proc wav_header_bits in dst:mutbytes format:word channels:word rate:word bits:word size:word out?:word ok = out err =
+  locals mask:word
+  sub mask channels 1
+  call wav_default_mask mask ?
+  call wav_header_layout dst format channels rate bits mask size out ?
+  return ok
+end
+
+# The data size excludes padding. The enclosing RIFF size includes it.
+# UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
+proc wav_header_layout in dst:mutbytes format:word channels:word rate:word bits:word mask:word size:word out?:word ok = out err =
+  locals block:word width:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word tail:word space:word cursor:word field:word payload:word work:word count:word
+  le 1 channels ?
+  le channels 8 ?
+  le 1 rate ?
+  le rate 2147483647 ?
+  le mask 0xffffffff ?
+  eq mask 0 -> codec speakers
+speakers:
+  set count 0
+  set work mask
+speaker:
+  sub field work 1
+  and work work field
+  add count count 1
+  eq work 0 -> check_count speaker
+check_count:
+  eq count channels ?
+codec:
   eq format 1 -> pcm maybe_alaw
 maybe_alaw:
   eq format 6 -> g711 maybe_mulaw
 maybe_mulaw:
-  eq format 7 -> g711 refused
-pcm:
-  set bits 16
-  mul block channels 2
-  add shift shift 1
-  set fmt_size 16
-  set header 28  # RIFF, fmt chunk header and data chunk header
-  jump layout
+  eq format 7 else refused
 g711:
-  set bits 8
-  set block channels
-  set fmt_size 18
-  set header 40  # also a 12-byte fact chunk
+  le channels 2 ?
+  eq bits 8 ?
+  eq size 0xffffffffffffffff -> streaming_law finite_law
+streaming_law:
+  set header 28
+  jump layout
+finite_law:
+  set header 40
+  jump layout
+pcm:
+  le 8 bits ?
+  le bits 32 ?
+  and tail bits 7
+  eq tail 0 ?
+  set header 28
 layout:
   set tag format
-  le rate 48000 -> validate extend
+  shr width bits 3
+  mul block channels width
+  mul rate_bytes block rate
+  le rate_bytes 0xffffffff ?
+  call wav_fmt_size format rate bits mask fmt_size ?
+  eq fmt_size 40 -> extend size_header
 extend:
   set tag 65534
-  set fmt_size 40
-validate:
+size_header:
   add header header fmt_size
-  # A frame spans 1, 2 or 4 bytes for the supported mono/stereo formats.
-  sub scratch block 1
-  and scratch scratch size
-  eq scratch 0 else refused
-  shr frames size shift
-  mul rate_bytes block rate
-  le rate_bytes 0xffffffff else refused
+  bytes.len space dst
+  le header space ?
+  eq size 0xffffffffffffffff -> open sized
+open:
+  set riff_size 0xffffffff
+  set payload 0xffffffff
+  set frames 0
+  jump emit
+sized:
+  divmod frames tail size block ?
+  eq tail 0 ?
   and pad size 1
   sub riff_size header 8
   sub limit 0xffffffff riff_size
   sub limit limit pad
-  le size limit else refused
+  le size limit ?
   add riff_size riff_size size
   add riff_size riff_size pad
-  bytes.len space dst
-  le header space else refused
-
+  set payload size
+emit:
   set cursor 0
   set field 0x46464952  # RIFF
   call wav_append32 dst cursor field else refused
@@ -113,7 +162,7 @@ validate:
   call wav_append16 dst cursor bits else refused
   eq fmt_size 40 -> extended classic
 extended:
-  call wav_extensible dst cursor format channels bits else refused
+  call wav_extensible dst cursor format mask bits else refused
   eq format 1 -> data fact
 classic:
   eq format 1 -> data cb_size
@@ -121,6 +170,8 @@ cb_size:
   set field 0
   call wav_append16 dst cursor field else refused
 fact:
+  eq size 0xffffffffffffffff -> data write_fact
+write_fact:
   set field 0x74636166  # fact
   call wav_append32 dst cursor field else refused
   set field 4
@@ -135,7 +186,7 @@ fact_count:
 data:
   set field 0x61746164  # data
   call wav_append32 dst cursor field else refused
-  call wav_append32 dst cursor size else refused
+  call wav_append32 dst cursor payload else refused
   set out cursor
   return ok
 refused:

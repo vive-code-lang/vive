@@ -1,0 +1,85 @@
+import ../bsf/packet.vive
+
+# Stream copy starts with a key picture unless the user asks for initial
+# non-key packets. On the one-VOP-per-packet ASP profile, the two bits after
+# 00 00 01 b6 identify an intra-coded picture, as in the MPEG-4 parser.
+proc mkv_m4v_picture in src:bytes pos:word length:word kind?:word ok = kind err =
+  locals n:word end:word left:word word:word type:word
+  bytes.len n src
+  le pos n ?
+  sub left n pos
+  le length left ?
+  add end pos length
+  set type 4
+scan:
+  sub left end pos
+  lt left 4 -> done read
+read:
+  bytes.read word src pos u32be ?
+  eq word 0x000001b6 -> picture advance
+picture:
+  eq type 4 ?
+  lt 4 left ?
+  add pos pos 4
+  bytes.load word src pos ?
+  shr type word 6
+advance:
+  add pos pos 1
+  jump scan
+done:
+  set kind type
+  return ok
+end
+
+# Mode 0 is a raw MPEG-4 copy. dump_extra mode 1 runs on key frames, mode 2 on
+# all frames. If a packet already begins with CodecPrivate, never duplicate it.
+proc mkv_m4v_views in src:bytes private:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
+  locals n:word room:word pos:word kind:word all:word
+  bytes.len n src
+  le at n ?
+  sub room n at
+  le size room ?
+  bytes.len n private
+  le privateAt n ?
+  sub room n privateAt
+  le privateLen room ?
+  le mode 2 ?
+  eq started 0 -> inspect ongoing
+ongoing:
+  eq mode 1 -> inspect filter
+inspect:
+  set pos at
+  call mkv_m4v_picture src pos size kind ?
+  eq kind 4 -> admission picture
+picture:
+  eq kind 0 -> intra predicted
+intra:
+  set key 1
+  jump admission
+predicted:
+  set key 0
+admission:
+  eq started 0 -> first filter
+first:
+  eq key 0 -> skip filter
+filter:
+  eq mode 0 -> raw frequency
+frequency:
+  sub all mode 1
+  call bsf_prefix src at size private privateAt privateLen all key prefix ?
+  set emit 1
+  return ok
+raw:
+  set emit 1
+  set prefix 0
+  return ok
+skip:
+  set emit 0
+  set prefix 0
+  return ok
+end
+
+proc mkv_m4v_copy in src:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
+  call mkv_m4v_views src src at size privateAt privateLen key started mode emit prefix ?
+  return ok
+end
