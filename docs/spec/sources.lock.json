@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "6ce35bb5c2fc510c49438710ac50897a11f8e7c4",
+  "reviewed_commit": "3461392f658eb9c13a073c65d6c3a49db9bb3f07",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -239,7 +239,13 @@
     },
     {
       "path": "core/std/owned_vector.vive"
+    },
+    {
+      "path": "core/Vive/OwnedSlots.lean"
+    },
+    {
+      "path": "core/std/owned_deque.vive"
     }
   ],
-  "review_reason": "Reviewed 6ce35bb5 removal of buffer insert/remove primitives in favor of ordinary Vive vector procedures, exact adjacent-element loop recognition and guarded native bulk movement. Existing outcome, ownership, loan and host ABI obligations remain; Surface scalar syntax and lowering are unchanged. Full focused and paired conformance run recorded separately."
+  "review_reason": "Reviewed the combined vector-library migration, retained slots.reserve_gap admission and resident-order semantics, and Surface private inference. The source merge preserves both histories; vector opcode removal advances the pair to draft.5 / contract 4. Focused and full conformance results are recorded separately."
 }

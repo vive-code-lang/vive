@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6ce35bb5c2fc510c49438710ac50897a11f8e7c4`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3461392f658eb9c13a073c65d6c3a49db9bb3f07`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -286,7 +286,7 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 | Structural moves | `move src dst`, `drop value`, `pack record fields...`, `unpack record fields...`; ownership moves rather than duplicates |
 | Owned words | `owner.new`, `owner.from`, `owner.grow`, `owner.store`, `owner.load`, `owner.len`; checked allocation/index outcomes and non-consuming length |
 | Initialized prefix | `buffer.init`, `buffer.reserve`, `buffer.len`, `buffer.capacity`, `buffer.put`, `buffer.take`, `buffer.exchange`, `buffer.swap`, `buffer.release_empty` |
-| Sparse owned slots | `slots.init`, `slots.reserve`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.release_empty` |
+| Sparse owned slots | `slots.init`, `slots.reserve`, `slots.reserve_gap`, `slots.len`, `slots.capacity`, `slots.has`, `slots.put`, `slots.take`, `slots.move`, `slots.release_empty` |
 | Scoped access | `span.open`, `span.len`, `span.load`, `bytes.len`, `bytes.load`, `bytes.read`, `bytes.store`, `bytes.write`; `ref.local`, `buffer.borrow`, `slots.borrow`, `ref.field`, `ref.word`, `ref.len`, `ref.load` under VC-005 |
 | Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
 | Calls/control | `call f<T> args...`, `jump`, `return ok/err`, explicit `fault`; no ordinary fork/resource capability syntax in this route |
@@ -294,6 +294,8 @@ storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 Each fallible typed operation requires checked success/failure successors: `-> yes no`, `else no` with success at the next instruction, or the final `?` shorthand. An infallible operation cannot use `?`. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
 `owner.grow storage count` extends an initialized word owner and zeroes the added words. `slots.reserve storage count` extends sparse capacity, retaining every occupied index and value and leaving new slots vacant; resident count is unchanged. A count within the old length or capacity succeeds without allocation. A refused growth preserves the original storage. Both operations are rejected while a read span or reference borrows that storage, even for a potential no-op. Native allocation may move the backing; it checks size representability before allocation. `IndexedBuffer.extend_old` and `extend_new` prove preservation and added-cell values for the array extension used by the reference interpreter, not native realloc correctness. The [growth replay](../bench/storage-growth/README.md) checks forced relocation, overlapping occupancy flags and allocation refusal.
+
+`slots.reserve_gap storage count cut` requires `cut` at or before the old capacity. A valid request within that capacity succeeds without allocation. Growth inserts the additional vacant cells before `cut`, preserving the sequence of residents and their occupied count. Invalid cuts or refused allocation preserve the original storage and residents. A live read span or reference prevents this mutation. The reference uses `OwnedSlots.openGap`; its size and resident-order proofs do not establish native allocation correctness. The [deque-gap replay](../bench/deque-gap/README.md) checks sparse occupancy, wrapped resource order, relocation and refusal.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.
 
@@ -651,4 +653,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
 | [core/Vive/Values/ElementLoop.lean](../Vive/Values/ElementLoop.lean) |
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |
+| [core/Vive/OwnedSlots.lean](../Vive/OwnedSlots.lean) |
+| [core/std/owned_deque.vive](../std/owned_deque.vive) |
 <!-- sources:end -->
