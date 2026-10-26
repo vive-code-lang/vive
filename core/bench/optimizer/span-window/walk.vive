@@ -1,0 +1,53 @@
+import storage
+
+# Sum interior probes in a shrinking interval, then read a separately supplied index.
+private proc walk in data:owner n:word side:word last:word total?:word ok data n side last total err data n side last
+  locals view:span base:word count:word half:word mid:word value:word
+  span.open view data 0 n else empty
+  set base 0
+  span.len count view
+  set total 0
+head:
+  le count 1 -> finish probe
+probe:
+  shr half count 1
+  add mid half base
+  span.load value view mid else failed
+  add total total value
+  select.eq base side 0 mid base
+  sub count count half
+  jump head
+finish:
+  span.load value view last else failed
+  add total total value
+  drop view
+  return ok
+failed:
+  drop view
+  drop total
+empty:
+  return err
+end
+
+proc run in n:word side:word last:word total?:word ok n side last total err n side last
+  locals data:owner i:word value:word
+  owner.new data n else refused
+  set i 0
+fill:
+  lt i n -> store ready
+store:
+  add value i 9
+  owner.store data i value else broken
+  add i i 1
+  jump fill
+ready:
+  call walk data n side last total else release
+  drop data
+  return ok
+release:
+  drop data
+refused:
+  return err
+broken:
+  fault
+end

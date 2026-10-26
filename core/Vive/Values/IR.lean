@@ -150,6 +150,15 @@ inductive Bin where | add | sub | mul | xor | shl | shr | band | order
   deriving Repr, Inhabited
 inductive Cmp where | eq | lt | le
   deriving Repr, Inhabited
+
+def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
+  | .add => a + b | .sub => a - b | .mul => a * b
+  | .xor => a ^^^ b | .shl => a <<< (b % 64) | .shr => a >>> (b % 64) | .band => a &&& b
+  | .order => if a < b then 0 else if a == b then 1 else 2
+
+def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
+  | .eq => a == b | .lt => a < b | .le => a ≤ b
+
 inductive Op where
   | set (dst : Nat) (a : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
