@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -293,6 +293,8 @@ An admitted resource API supplies identity/backing, legal states, input access/d
 Applications use ordinary functions, records, sums, scopes and containers. They should not restate a protocol graph at every call, nor require a separate keyword for each resource family. All profiles use the same obligation model.
 
 A protocol's phase and instance identity must remain real checked facts even when its physical fields are unchanged. Current ordinary Core named-frame states alone do not provide that guarantee: they expand to live field masks. A Surface connector must not erase `Pending` and `Ready` into an identical frame and then claim lifecycle checking. It needs an admitted phase/instance-aware Core library or must reject that lowering as unsupported. The [Core obligation study](../../core/design/protocol-obligations/README.md) and separate Lean models document this integration gap.
+
+Core's separate typed-storage checker preserves complete nominal type arguments, including phantom phase arguments nested in other types. Its pending-read library uses that identity for two `ReadJob` phases with equal layouts. The checked type-equality and call-admission theorems do not add a Surface resource connector, phase-dependent destructor or general lifecycle guarantee, and do not repair ordinary System frame-state erasure.
 
 `resource Handle[State];` declares a nominal opaque non-copy family. Construction, transition and finalization are available only through its admitted library interface; client code cannot manufacture a handle from scalar bits. The package's protocol descriptor identifies the family, states, operations, per-outcome custody, terminal/recovery policy, backing/dependencies, mobility, host assumptions and the selected Core adapter/law obligations. An implementation MUST validate these against the actual admitted operations and evidence. An unchecked JSON claim or foreign annotation is not a proof. S0 defines these required descriptor fields; its serialized package-manifest schema remains an explicitly unimplemented tooling interface.
 

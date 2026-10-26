@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
+  "core_reviewed_commit": "051e391b4098a276e6cff090e777c8c8b8c4e9ea",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -803,6 +803,33 @@
         "VC-016"
       ],
       "note": "Native conformance also checks caller-visible words, both call returns and partial writes with the independent interleave model."
+    },
+    {
+      "id": "nominal-phases",
+      "path": "core/spec/examples/nominal-phases.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-011",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "nominal-phases-mismatch",
+      "path": "core/spec/examples/nominal-phases-mismatch.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-011",
+        "VC-012"
+      ],
+      "diagnostic": "expected Envelope<Job<Active>>, found Envelope<Job<Cancelled>>"
     }
   ],
   "surface_development_profile": {

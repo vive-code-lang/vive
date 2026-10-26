@@ -282,7 +282,7 @@ def conformance(lake=None):
             if status == 0:
                 assert 'pub trait Host' in out and 'pub fn evaluate' in out
         else:
-            run([binaries['vive'], fixture['check'], path], status)
+            run([binaries['vive'], fixture['check'], path], status, fixture.get('diagnostic'))
             if fixture.get('run'):
                 data = json.loads(run([binaries['vive'], 'run', path]))
                 assert data['status'] == 'ok', fixture['id']

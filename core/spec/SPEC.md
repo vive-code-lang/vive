@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -213,6 +213,8 @@ end
 ```
 
 Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals. Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits the admitted key operations. Calls spell explicit type arguments and physical arguments: `call vector_push<Reading> vec item -> yes no`.
+
+Nominal type equality includes every ordered type argument, recursively through records, buffers, slots and references, even when an argument has no stored field. `Ty.beq_iff` connects the checked equality test to complete type equality. Given the resolver's actual-slot list correspondence, `checkCallArgs_named` proves that an admitted named argument has the complete declared type and its actual slot occurs exactly once. This concerns type identity and argument admission, not foreign-provider behavior or general protocol completion. The pending-read library uses distinct `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>` types with the same one-word representation; the ordinary System frame gap below is unchanged.
 
 The separate final `?` token propagates an ordinary refusal under [VC-003](#vc-003); it is distinct from the `?` inside a vacant slot declaration such as `result?:word`. For example, a failed read below returns with `value` vacant and `src` retained. A successful read continues to `return ok`.
 
