@@ -1,5 +1,7 @@
 # Linked-list checks
 
+[Release timings and allocations](RESULTS.md)
+
 Build the Core tools and run from `core/`.
 
 ```sh
