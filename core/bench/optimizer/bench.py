@@ -113,11 +113,13 @@ def sample(out, method, kind, length, count, seed, calls, deny=0):
 
 
 def balanced_orders(names):
-    # Each cycle places every method in every position. Reverse rotations when
-    # timing three methods to also balance the immediate predecessor.
-    if len(names) == 3:
+    # Balance position and immediate predecessor in each complete cycle.
+    n = len(names)
+    if n == 3:
         return list(itertools.permutations(names))
-    return [[names[(i + k) % 4] for i in [0, 1, 3, 2]] for k in range(4)]
+    offsets = [0] + [(i + 1) // 2 if i % 2 else n - i // 2 for i in range(1, n)]
+    rotations = [[names[(i + k) % n] for i in offsets] for k in range(n)]
+    return rotations if n % 2 == 0 else rotations + [row[::-1] for row in rotations]
 
 
 def summarize(cases, names, timings, ref):
