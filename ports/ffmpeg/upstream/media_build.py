@@ -32,6 +32,7 @@ from reference import CACHE, REVISION, configure_args
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
            "png": "png", "flac-encode": "flac_encode", "qtrle": "qtrle"}
+UPSTREAM_FIXES = ("img2dec-local-close",)
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
@@ -64,11 +65,13 @@ def apply_patches(stock, src, out):
             run("git", "apply", "--include=configure", patch, cwd=directory, env=env)
             result = run("git", "merge-file", "-p", "--union", merged, base, variant, stdout=subprocess.PIPE)
             merged.write_bytes(result.stdout)
-            check = subprocess.run(["git", "apply", "--exclude=configure", "--reverse", "--check", patch],
-                                   cwd=src, env=env, capture_output=True)
-            if check.returncode:
-                run("git", "apply", "--exclude=configure", patch, cwd=src, env=env)
         shutil.copyfile(merged, src / "configure")
+    for name in (*PATCHES.values(), *UPSTREAM_FIXES):
+        patch = HERE / (name + ".patch")
+        check = subprocess.run(["git", "apply", "--exclude=configure", "--reverse", "--check", patch],
+                               cwd=src, env=env, capture_output=True)
+        if check.returncode:
+            run("git", "apply", "--exclude=configure", patch, cwd=src, env=env)
 
 
 def libraries(out, compiler, cc):
@@ -142,6 +145,8 @@ def build(args):
         receipt["builds"][mode] = {"ffmpeg_bytes": (target / "ffmpeg").stat().st_size,
             "ffprobe_bytes": (target / "ffprobe").stat().st_size, "callback_imports": symbols(target, mode),
             "registered": {key: len(names) for key, names in registry.items()}}
+        if mode == "vive":
+            receipt["builds"][mode]["upstream_fixes"] = list(UPSTREAM_FIXES)
         if mode == "vive" and (out / "stock/ffmpeg").is_file():
             if registry != registered(out / "stock/ffmpeg"):
                 raise RuntimeError("stock and substituted FFmpeg report different available components")
