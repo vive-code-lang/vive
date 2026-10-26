@@ -71,3 +71,34 @@ Across 522 compilation requests from 139 existing programs and the database adap
 Cold compiler wall time on CPU 88 increased from 9.22 to 9.59 ms for the sort export, with a median paired ratio of 1.043 [1.010, 1.058]. Across the twelve entries, the median paired ratios ranged from 1.009 to 1.043. [576 compiler observations](results/compile.tsv)
 
 Use `--previous /path/to/4026/nativeC --previous-revision 4026d0c` with the column command above to reproduce the five-method comparison.
+
+## Immutable words in checked fallbacks
+
+Revision `2d2beff` changes three scalar parameters of stable sort’s private checked merge. Across 572 compile and export requests on 149 existing programs, the two compilers produced the same 393 refusals and 178 identical successful outputs. Only `stable_run` emitted different C. This comparison includes the Rust database limit and backward-cursor adapters. The new interleave fixture independently compared caller-visible cursors and every output word on 5,132 native calls and 272 interpreter calls with each of GCC and Clang. The release built 298 targets and audited 4,681 declarations.
+
+Each row below compares the published compiler with parent `d7065f4`. The individual timings are medians. The ratios are medians and interquartile ranges of the 24 paired blocks. The merge worker uses a separately allocated record vector, source and destination. The complete sort uses mixed owning records and checks the final digest. [720 merge observations](results/word-inputs/merge.tsv) · [384 complete-sort observations](results/word-inputs/sort.tsv) · [Allocation counts](results/word-inputs/sort-allocations.tsv)
+
+| Workload | Parent | Candidate | Candidate / parent |
+| --- | ---: | ---: | ---: |
+| 32 words, last source word missing | 50.65 ns | 42.63 ns | 0.834 [0.828, 0.842] |
+| 4,096 words, last source word missing | 5.503 µs | 5.034 µs | 0.938 [0.869, 0.947] |
+| 4,096 words, complete merge | 3.850 µs | 3.884 µs | 1.004 [1.000, 1.079] |
+| 4,096 words, short destination | 1.926 µs | 1.963 µs | 1.070 [1.005, 1.082] |
+| 4,096 words, short record vector | 3.584 µs | 3.877 µs | 1.077 [1.000, 1.086] |
+| 4,096 mixed keys, complete sort | 203.1 µs | 202.2 µs | 0.989 [0.964, 1.008] |
+| 65,536 mixed keys, complete sort | 4.418 ms | 4.373 ms | 0.983 [0.959, 1.021] |
+
+The 4,096-word late refusal was faster than its parent in 22 of 24 blocks, but still took 1.144 times the earlier pre-range compiler `8de2253` by paired median. At 65,536 mixed keys Rust took 3.054 ms and C++ 4.271 ms. The paired Vive ratios were 1.432 [1.416, 1.469] against Rust and 1.027 [1.003, 1.056] against C++. Compiling `stable_run` took 9.12 ms for the parent and 9.10 ms for the candidate. Across thirteen exports and programs, median paired wall-time ratios ranged from 0.980 to 1.026. [624 cold compiler observations](results/word-inputs/compile.tsv)
+
+Run these commands in `core/` with the three compilers built from the revisions above. The recorded runs used logical CPU 68, Clang 18 and rustc 1.88 on x86-64-v3. [Merge environment](results/word-inputs/merge-environment.json) · [Sort environment and symbols](results/word-inputs/sort-environment.json)
+
+```sh
+python3 bench/optimizer/value-ranges/measure_merge.py --pre "$PRE" --pre-revision 8de2253 \
+  --parent "$PARENT" --parent-revision d7065f4 --candidate "$CANDIDATE" --candidate-revision 2d2beff \
+  --cpu 68 --out /tmp/vive-word-merge
+python3 bench/optimizer/paired_algorithms.py --workload stable \
+  --parent "$PARENT" --parent-revision d7065f4 --candidate "$CANDIDATE" --candidate-revision 2d2beff \
+  --cpu 68 --out /tmp/vive-word-sort
+python3 bench/optimizer/value-ranges/measure_compile.py --parent "$PARENT" --candidate "$CANDIDATE" \
+  --cpu 68 --out /tmp/vive-word-compile.tsv
+```
