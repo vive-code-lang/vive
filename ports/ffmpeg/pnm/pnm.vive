@@ -2,7 +2,7 @@ import text.vive
 
 # P1/P4 store one bit per pixel. P2/P5 use a gray sample, P3/P6 an RGB triple.
 # The packed external pixel view uses most-significant-bit first and big-endian words.
-private proc pnm_layout in kind:word width:word height:word limit:word size:word ok = err =
+proc pnm_layout in kind:word width:word height:word limit:word size:word ok = err =
   locals row:word room:word rem:word
   lt 0 width ?
   lt 0 height ?
@@ -102,7 +102,7 @@ check:
   return ok
 end
 
-private proc pnm_copy in src:bytes pos:word dst:mutbytes out:word n:word ok = err =
+proc pnm_copy in src:bytes pos:word dst:mutbytes out:word n:word ok = err =
   locals i:word byte:word
   set i 0
 loop:
@@ -169,7 +169,7 @@ end
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-private proc pnm_samples in src:bytes pos:word dst:mutbytes kind:word limit:word size:word ok = err =
+proc pnm_samples in src:bytes pos:word dst:mutbytes kind:word limit:word size:word check_binary:word ok = err =
   locals out:word peak:word half:word shift:word factor:word rem:word sample:word value:word precision:word
   set out 0
   set peak 255
@@ -207,7 +207,10 @@ byte:
 word:
   bytes.read sample src pos u16be ?
 read_done:
+  eq check_binary 1 -> validate_raw scaled_raw
+validate_raw:
   le sample limit ?
+scaled_raw:
   add pos pos precision
   mul value sample factor
   eq precision 1 -> round_byte round_word
@@ -246,7 +249,8 @@ plain:
 raw:
   eq kind 4 -> copy samples
 samples:
-  call pnm_samples src raster dst kind limit size ?
+  set out 1
+  call pnm_samples src raster dst kind limit size out ?
   jump done
 copy:
   set out 0
