@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 3,
-  "core_reviewed_commit": "e175bca5e48054faf07884c15918b841f8dfd3d3",
+  "core_reviewed_commit": "73121b07bbf2f9758f909da1c0c7fe2ca1d6281c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -69,7 +69,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows",
+      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows; named private-field read grants",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -160,7 +160,7 @@
       "id": "VC-012",
       "title": "Public contracts are closed",
       "surface_status": "scalar-0-subset",
-      "core_status": "module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility",
+      "core_status": "module/frame privacy; scoped per-field read grants; derived keys observe eligible private records; raw IR has no source visibility",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -217,7 +217,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, private immutable-word fallbacks, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained",
+      "core_status": "native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and byte maps; backend trust boundaries retained",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -870,6 +870,30 @@
         "VC-003",
         "VC-005",
         "VC-013"
+      ]
+    },
+    {
+      "id": "resident-key-read-grants",
+      "path": "core/bench/ordered/resident_key.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-007",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "call-bounds-weave",
+      "path": "core/bench/optimizer/call-bounds/weave.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-016"
       ]
     }
   ],

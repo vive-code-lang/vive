@@ -1,0 +1,165 @@
+import ../../std/linked_list.vive
+
+resource ListPending data:owner
+
+private proc make_item in id:word item?:ListPending ok id item err id
+  locals data:owner check:word
+  xor check id 90
+  owner.from data id check else refused
+  pack item data
+  return ok
+refused:
+  return err
+end
+
+private proc pending_id in item:ListPending id?:word ok item id err item
+  locals view:ref<ListPending> data:ref<owner>
+  ref.local view item
+  ref.field data view data
+  ref.load id data 0 else invalid
+  drop data
+  drop view
+  return ok
+invalid:
+  drop data
+  drop view
+  return err
+end
+
+private proc settle in item:ListPending h:word ok h err h
+  locals data:owner id:word check:word
+  unpack item data
+  owner.load id data 0 else free
+  owner.load check data 1 else free
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+free:
+  drop data
+  return ok
+end
+
+private proc drain in list:LinkedList<ListPending> h:word ok h err h
+  locals item:ListPending
+again:
+  call list_pop_front<ListPending> list item else empty
+  call settle item h else again
+  jump again
+empty:
+  call list_release_empty<ListPending> list else again
+  return ok
+end
+
+private proc inspect in cur:ListCursor<ListPending> id:word ok = err =
+  locals visit:ListVisit<ListPending> item:ListPending data:word
+  call list_cursor_open<ListPending> cur visit item else absent
+  call pending_id item data -> seen invalid
+seen:
+  set id data
+close:
+  call list_visit_close<ListPending> visit item cur else close
+  return ok
+invalid:
+  call list_visit_close<ListPending> visit item cur -> absent invalid
+absent:
+  return err
+end
+
+proc list_custody in mode:word result?:word ok mode result err mode
+  locals list:LinkedList<ListPending> suffix:LinkedList<ListPending> cur:ListCursor<ListPending> item:ListPending cap:word i:word id:word h:word direction:word before:word n:word at:word flag:word
+  set cap 4
+  call list_init<ListPending> list cap else refused
+  set h 0
+  set i 0
+fill:
+  lt i 4 else incoming
+  call make_item i item else clear
+  call list_push_back<ListPending> list item else clear_item
+  add i i 1
+  jump fill
+incoming:
+  set i 77
+  call make_item i item else clear
+  set direction 0
+  call list_cursor<ListPending> list direction cur else clear_item
+  call list_cursor_step<ListPending> cur direction else clear_held
+  call list_cursor_step<ListPending> cur direction else clear_held
+  select.eq before mode 0 1 0
+  call list_cursor_insert<ListPending> cur item before -> inserted retained
+retained:
+  call pending_id item id else clear_held
+  eq id 77 else clear_held
+  set id 0
+  call inspect cur id else clear_held
+  eq id 2 else clear_held
+  set h 2
+  call list_cursor_insert<ListPending> cur item before else clear_held
+  jump remove
+inserted:
+  set h 1
+remove:
+  call list_cursor_remove<ListPending> cur item else clear_cur
+  call settle item h else clear_cur
+  set id 0
+  call inspect cur id else clear_cur
+  mul h h 33
+  add h h id
+close:
+  call list_cursor_close<ListPending> cur list else close
+  set at 2
+  call list_split_off<ListPending> list at suffix -> split kept_whole
+kept_whole:
+  call list_len<ListPending> list n else clear
+  eq n 4 else clear
+  drop n
+  set flag 2
+  call list_split_off<ListPending> list at suffix else clear
+  jump join
+split:
+  set flag 1
+join:
+  mul h h 33
+  add h h flag
+  call list_append<ListPending> suffix list -> joined kept_both
+kept_both:
+  call list_len<ListPending> list n else clear_both
+  eq n 2 else clear_both
+  drop n
+  call list_len<ListPending> suffix n else clear_both
+  eq n 2 else clear_both
+  set flag 2
+  call list_append<ListPending> suffix list else clear_both
+  jump finish
+joined:
+  set flag 1
+finish:
+  mul h h 33
+  add h h flag
+  call list_release_empty<ListPending> list else clear_both
+  call list_release_empty<ListPending> suffix -> refused consume
+consume:
+  call list_pop_front<ListPending> suffix item else clear_suffix
+  call settle item h else clear_suffix
+  call list_pop_back<ListPending> suffix item else clear_suffix
+  call settle item h else clear_suffix
+  call drain suffix h else refused
+  set result h
+  return ok
+clear_held:
+  call settle item h else clear_cur
+clear_cur:
+  call list_cursor_close<ListPending> cur list else clear_cur
+  jump clear
+clear_item:
+  call settle item h else clear
+clear:
+  call drain list h else refused
+  return err
+clear_both:
+  call drain list h else clear_suffix
+clear_suffix:
+  call drain suffix h else refused
+refused:
+  return err
+end

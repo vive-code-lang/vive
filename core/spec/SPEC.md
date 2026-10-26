@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e175bca5e48054faf07884c15918b841f8dfd3d3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `73121b07bbf2f9758f909da1c0c7fe2ca1d6281c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -188,7 +188,7 @@ Authority is still checked for the parent actual. Several read-only formals may 
 
 `ByteRanges.Window.window_reborrows` proves that a bounded window of a valid parent has representable nonempty addresses and reborrows the parent's loan. `checked_pair` preserves compatibility after independently narrowing already compatible parent loans. Their premises include parent validity, bounds and the admitted parent permissions. They do not prove interpreter restoration or C-emitter refinement; those have separate [reference and guarded native checks](../bench/byte-windows/README.md).
 
-`ref<T>` grants immutable access to one live typed value; `T` must itself be an admitted stored type. `ref.local view value` borrows a slot; `buffer.borrow view buffer index else missing` and `slots.borrow view cells index else missing` borrow initialized/occupied residents. Failure leaves the new reference vacant and the source unchanged. `ref.field child parent field` projects a declared field while preserving module privacy. `ref.word` copies a referenced word; `ref.len` and checked `ref.load` read a referenced owned word sequence.
+`ref<T>` grants immutable access to one live typed value; `T` must itself be an admitted stored type. `ref.local view value` borrows a slot; `buffer.borrow view buffer index else missing` and `slots.borrow view cells index else missing` borrow initialized/occupied residents. Failure leaves the new reference vacant and the source unchanged. `ref.field child parent field` projects a declared field. Outside a private record or resource's defining module, only a field explicitly prefixed by `read` may be projected, as in `private record Visit cursor:Cursor read key:Key`. The grant applies to that field only: every nested projection checks the nested record's own visibility. It does not permit packing, unpacking, mutation or escaping references. `ref.word` copies a referenced word; `ref.len` and checked `ref.load` read a referenced owned word sequence.
 
 Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Borrowed parameters remain live on both returns and cannot be rebound or dropped; newly created local references must be closed before returning. References cannot be stored, used as generic type arguments, exported as new results or retained asynchronously. The `BorrowPath.protects_root` lemma covers the modeled per-frame loan test, not complete checker/native or pointer-lifetime refinement.
 
@@ -364,7 +364,7 @@ A frame's defining file may use its representation. Other files cannot directly 
 
 `LowLevel.compileSource` accepts resolved named procedures with physical contexts but no source frame-visibility metadata. A Surface direct-IR connector must enforce its own nominal/private boundary before using it. A public API fingerprint from the separate numeric control does not constitute an implemented Core incremental module system.
 
-Typed private records and resources use their own defining-module boundary. Foreign callers cannot directly pack, unpack or project their hidden representation. An ordinary private record admitted as a key still exposes derived content operations under VC-007; resources are excluded from that key contract.
+Typed private records and resources use their own defining-module boundary. Foreign callers cannot directly pack or unpack them. The named `read` field grant in VC-005 permits only a scoped immutable projection; unmarked fields remain hidden and composite fields retain their own visibility. An ordinary private record admitted as a key still exposes derived content operations under VC-007; resources are excluded from that key contract.
 
 ## Host leaves and callable exports
 
@@ -450,6 +450,8 @@ The typed-storage Range pass can separately prove word loads and owner stores wi
 
 The outlined checked fallback may receive a live word input by value when every instruction preserves that slot. Range analysis and `WordInputs.select` share a per-exit write footprint; passed call arguments and operations with unknown effects exclude a word from selection. `WordInputs.reference_slot` preserves the selected slot's exact value and occupancy across reachable reference-machine visits, including either normal call return. Only the private checked helper uses these copies; the public entry and specialized range body retain their existing calling conventions. This does not prove native rendering or change caller-visible writes, refusal or cleanup obligations.
 
+A caller may select a private merge/weave worker without repeated access checks when the compiler proves both ordered, clamped run endpoints, the required owner extents and every selected output store. The proof follows actual interpreter prefixes, including prefixes before a later fault; its frame-size facts require the declared root and call arities. Byte-window calls clear the tracked owner-capacity facts and retain normal window preflight/restoration. Unproved sites keep the ordinary checked worker. The public ABI and source-order refusal/fault effects remain unchanged. These model results do not establish general C-renderer refinement; the [call-bounds fixture](../bench/optimizer/call-bounds/README.md) separately compares native and reference outcomes.
+
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
 `[private] table name width` followed by literal rows and `end` instead supplies 1..65,536 immutable words directly. Rows use whitespace-separated decimal or hexadecimal word literals and ordinary `#` comments; each value must fit the declared width. The declaration defines a nongeneric, in-place word procedure: `call name index else outside` replaces an in-range index with its table value, while refusal leaves the index unchanged. The index cannot be overwritten through a live read loan. Public tables can be called across imports; `private` retains ordinary module privacy. Native code emits a read-only array and a bounds check. Unlike `tabulate`, an out-of-range literal-table call refuses rather than running a fallback body. `table.lookup` is internal checked metadata, not an additional source instruction.
@@ -507,18 +509,18 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-002](../../surface/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../surface/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | checked outcome contexts; typed-storage ordinary refusal propagation without implicit cleanup | pending |
 | [VC-004](../../surface/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
-| [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows | pending |
+| [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows; named private-field read grants | pending |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
 | [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | specified-candidate | generic typed storage, owner/sparse growth, explicit resources, derived ordering and stable key sorting; separate from concurrent System programs | pending |
 | [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
-| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
+| [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; scoped per-field read grants; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | scalar-0-only |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
-| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, private immutable-word fallbacks, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
+| [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, private immutable-word fallbacks, literal/pure-word tables and byte maps; backend trust boundaries retained | scalar-0-only |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../surface/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
 | [VC-019](../../surface/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |
@@ -621,4 +623,14 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/WordInputs.lean](../Vive/Values/WordInputs.lean) |
 | [core/design/protocol-obligations/ForkOutcomes.lean](../design/protocol-obligations/ForkOutcomes.lean) |
 | [core/Vive/Values/ByteWindows.lean](../Vive/Values/ByteWindows.lean) |
+| [core/Vive/Values/CallBounds.lean](../Vive/Values/CallBounds.lean) |
+| [core/Vive/Values/Clamped.lean](../Vive/Values/Clamped.lean) |
+| [core/Vive/Values/ConservedBounds.lean](../Vive/Values/ConservedBounds.lean) |
+| [core/Vive/Values/ConservedFacts.lean](../Vive/Values/ConservedFacts.lean) |
+| [core/Vive/Values/ConservedFrame.lean](../Vive/Values/ConservedFrame.lean) |
+| [core/Vive/Values/ConservedReference.lean](../Vive/Values/ConservedReference.lean) |
+| [core/Vive/Values/OwnerCapacity.lean](../Vive/Values/OwnerCapacity.lean) |
+| [core/Vive/Values/OwnerHeaders.lean](../Vive/Values/OwnerHeaders.lean) |
+| [core/Vive/Values/OwnerReturns.lean](../Vive/Values/OwnerReturns.lean) |
+| [core/Vive/Values/ReferenceHistory.lean](../Vive/Values/ReferenceHistory.lean) |
 <!-- sources:end -->

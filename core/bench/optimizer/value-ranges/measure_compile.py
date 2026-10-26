@@ -15,6 +15,7 @@ from run import measure
 def requests(ports):
     exports = (
         ('weave', HERE / 'interleave.vive', 'run'),
+        ('clamped_weave', HERE.parent / 'call-bounds/weave.vive', 'run'),
         ('range_walk', HERE / 'walk.vive', 'run'),
         ('split', HERE / 'split.vive', 'run'),
         ('window_walk', HERE.parent / 'span-window/walk.vive', 'run'),

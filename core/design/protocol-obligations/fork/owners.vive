@@ -1,0 +1,77 @@
+proc main in la lf ra rf ok - err -
+  alloc la 1 else failed
+  alloc ra 1 else first
+  branch set_left clear_left
+set_left: set lf 1
+  jump right_flag
+clear_left: set lf 0
+right_flag: branch set_right clear_right
+set_right: set rf 1
+  jump initialized
+clear_right: set rf 0
+initialized: save rf 83
+  fork settled settled with la lf -> normal_ok normal_err
+normal_ok: cleanup
+  return ok
+normal_err: cleanup
+  return err
+first: release la
+failed: return err
+end
+
+proc work in handle:owner flag:word ok handle:owner flag:word err flag:word
+  save flag 79
+  eq flag 1 -> kept spent
+kept: return ok
+spent: release handle
+  return err
+end
+
+proc settled in handle:owner flag:word ok flag:word err flag:word
+  call work else refused
+  release handle
+  return ok
+refused: return err
+end
+
+proc both in la:owner lf:word ra:owner rf:word ok - err -
+  cleanup
+  save lf 43
+  return ok
+end
+proc only_left in la:owner lf:word ra rf:word ok - err -
+  cleanup
+  save lf 42
+  return err
+end
+proc only_right in la lf:word ra:owner rf:word ok - err -
+  cleanup
+  save lf 41
+  return err
+end
+proc neither in la lf:word ra rf:word ok - err -
+  restore rf rf -> found missing
+found: eq rf 79 -> incoming missing
+incoming: restore rf rf -> older missing
+older: eq rf 83 -> cleared missing
+missing: cleanup
+  save lf 99
+  return err
+cleared: cleanup
+  save lf 40
+  return err
+end
+
+# Its input fits the left-only case, but its advertised exits retain an owner.
+proc escape in la:owner lf:word ra rf:word ok la:owner err la:owner
+  clear lf
+  clear rf
+  return ok
+end
+
+# Both jobs are settled on entry. The application still distinguishes two successes.
+proc neither_ok in la lf:word ra rf:word ok - err -
+  cleanup
+  save lf 44
+  return ok
+end

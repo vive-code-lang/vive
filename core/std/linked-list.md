@@ -1,0 +1,16 @@
+# Linked list
+
+Import `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live node contains one typed element and two word links. The root and every node handle are private. Freed slots can be reused by either end or by a cursor insertion. Growing storage can relocate the arena; it preserves the original owned payloads.
+
+| Operations | Behavior |
+|---|---|
+| `list_init`, `list_len`, `list_reserve` | Create an empty list with a requested capacity, read its length, or reserve space for at least a given total length. |
+| `list_push_front/back`, `list_pop_front/back` | Insert or transfer an element at either end. Failed insertion returns the list and incoming element. |
+| `list_contains` | Compare a structural search key with each resident in forward order. The caller keeps the query. |
+| `list_cursor`, `list_cursor_step`, `list_cursor_close` | Open at the front or back, move one link in either direction, or recover the list. A step past an end returns an exhausted cursor. Further steps stay exhausted. |
+| `list_cursor_insert`, `list_cursor_remove` | Insert before or after the current node without moving the cursor. Removal transfers that node's element and moves to its successor. Before an exhausted cursor, insertion appends. After it, insertion prepends. |
+| `list_cursor_open`, `list_visit_close` | Take the resident element with a visit, inspect it or replace it, then return a value of the same type to recover the cursor. The list cannot be used while the visit is open. |
+| `list_append`, `list_split_off` | Append a donor in order, leaving it empty, or split at an index. Allocation refusal occurs before element transfer. An index beyond the length returns the original list. |
+| `list_drop`, `list_release_empty` | Drop a list of disposable elements, or release empty storage after explicitly settling resource elements. |
+
+Cursor steps, pops and removal take constant time. An insertion takes amortized constant time with geometric arena growth. A resize takes time proportional to the backing capacity. Splitting at zero or appending to an empty receiver exchanges arena owners in constant time. A general split moves its suffix into another arena. Appending to a nonempty list moves the donor’s elements and can resize the receiver’s arena. Rust’s `LinkedList::append` can link independent node chains in constant time. [Behavior and custody checks](../bench/linked-list/README.md)

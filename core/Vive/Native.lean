@@ -243,6 +243,25 @@ private def procedure (libs : Std.Native.Libraries) (entryReturns : Array (Optio
 private def wordMask (ctx : Ctx) : String :=
   if ctx.isEmpty then "0" else String.intercalate ", " (ctx.map fun k => if k == .word then "1" else "0")
 
+private def declarations (p : LowLevel.Checked) (procedures : List Optimize.Reach.Procedure) : Code :=
+  procedures.map fun proc =>
+    let i := proc.id
+    let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
+    s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
+
+/-- Emit heap procedures with arbitrary typed incoming rows, including their saved words.
+    Each new entry contributes reachable callees. Only procedure-local optimization applies. -/
+def emitOpenHeap (p : LowLevel.Checked) (roots : List Nat) : Frontend.Result String := do
+  let groups ← roots.eraseDups.mapM (Optimize.Reach.plan p.core)
+  let entries := groups.flatten.foldl (fun table f => table.insert f.id f)
+    ({} : _root_.Std.HashMap Nat Optimize.Reach.Procedure)
+  let procedures := (List.range p.core.length).filterMap entries.get?
+  let libs := Std.Native.link ⟨0, {}, false, false⟩ (procedures.flatMap Optimize.Reach.Procedure.ops)
+  unless libs.linked.isEmpty do throw "open heap entries cannot use library operations"
+  let unknown := Array.replicate p.core.length none
+  let bodies ← procedures.mapM (procedure libs unknown .all false)
+  return String.intercalate "\n" (["#include \"runtime.h\"", ""] ++ declarations p procedures ++ [""] ++ bodies.flatten)
+
 private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
     (host : Std.Native.Libraries → Code → Frontend.Result Code) : Frontend.Result String := do
   let entryReturns := p.image.toArray.map fun blocks => match blocks.head? with
@@ -255,14 +274,10 @@ private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel
     if scratch.mayHold id i then some s!"    vive_forget_saved(&rows[{i}]);" else none
   let wrapper ← host libs forget
   let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
-  let declarations := procedures.map fun proc =>
-    let i := proc.id
-    let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
-    s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
   let promoted := Optimize.ScalarFrame.analyze procedures scratch entryReturns
   let definitions ← procedures.mapM fun proc =>
     procedure libs entryReturns scratch (promoted.contains proc.id) proc
-  return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
+  return String.intercalate "\n" (includes ++ declarations p procedures ++ [""] ++ definitions.flatten ++ wrapper)
 
 /-- Both the executable boundary and the instructions below come from the
     admitted core program. C source printing and the C toolchain remain trusted. -/

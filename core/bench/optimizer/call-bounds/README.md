@@ -25,3 +25,5 @@ python3 bench/algorithms/check_stable.py --sanitize
 The weave alternates two runs by comparing the distance traveled in each one. Its oracle checks every visible destination cell through a digest, including after refusal. Variants bypass the first clamp, reverse the minimum, shrink the destination, or exchange owners on both exits from a nested call. A trusted foreign function exercises a name that becomes unavailable only when the corresponding specialized worker is emitted.
 
 [Alternating weave](weave.vive) · [Model and native checks](check.py) · [Owning stable sort](../../algorithms/stable.vive)
+
+[Native, compiler and reference measurements](RESULTS.md)
