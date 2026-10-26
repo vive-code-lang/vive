@@ -15,6 +15,7 @@ This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Chec
 | H.264 and HEVC packet extraction | Start-code scanning, emulation-prevention removal, skipped positions and bit length in real FFmpeg decoders | 12,160 parser inputs and 67 complete decoded frames across five streams |
 | H.264 picture reconstruction | Full and DC-only 4×4 inverse transforms for 8-bit pictures on little-endian hosts | Both checked callbacks replayed against stock on 1,155 real calls from Baseline and High streams. High 10 retained upstream dispatch. |
 | PNG and APNG rows | All five scanline filters, packed and 16-bit pixels, ordinary and in-place Adam7 passes. FFmpeg and zlib handle chunks, inflation and compositing. | 41 known-pixel files, 39 FATE frames and 1,024 traced checked calls. Invalid-filter handling and refused writes were exercised in the registered decoder. |
+| QuickTime Animation | RGB24 keyframes, deltas and duplicates in the registered FFmpeg decoder. Other depths and the encoder use upstream FFmpeg. | The official 34-frame RGB24 sample and the generated 50-frame FATE test matched stock. A damaged delta preserved the preceding frame so decoding could continue. [Ownership and timing](results/qtrle/) |
 
 ## Build and run
 

@@ -26,6 +26,7 @@ from media_build import PATCHES, registered, symbols
 from png_check import KINDS, apng, png
 from png_upstream_check import traced_exe as png_trace_binary
 from qoi_upstream_check import link_line
+from qtrle_check import check_movie, movie_frames, prove_dispatch
 from reference import CACHE, RELEASE, REVISION, ROOT
 from volume_check import model as fixed_volume
 from y4m_check import planes
@@ -409,6 +410,31 @@ def builtin_mp4(builds, work, profile):
             "upstream": "MPEG-4 Part 2 and AAC encoders/decoders, MP4 mux/demux; no Vive callback selected"}
 
 
+def qtrle_png(builds, work):
+    width, height = 37, 11
+    history, movie = check_movie(builds["stock"], builds["vive"], work, width, height)
+    expected = b"".join(movie_frames(width, height))
+    images = {}
+    for mode, build in builds.items():
+        pattern = work / f"{mode}-animation-%02d.png"
+        ff(build, "-i", movie, "-fps_mode", "passthrough", "-pix_fmt", "rgb24",
+           "-c:v", "png", "-pred", "paeth", *BITEXACT, "-f", "image2", pattern)
+        frames = sorted(work.glob(f"{mode}-animation-*.png"))
+        assert len(frames) == history["frames"]
+        images[mode] = [p.read_bytes() for p in frames]
+        for reader, other in builds.items():
+            decoded = ff(other, "-f", "image2", "-framerate", "11", "-i", pattern, "-fps_mode", "passthrough",
+                         "-pix_fmt", "rgb24", "-c:v", "rawvideo", "-f", "rawvideo", "pipe:1")
+            compare_bytes(f"{mode} QTRLE/PNG sequence via {reader}", decoded, expected)
+    for i, (stock, vive) in enumerate(zip(images["stock"], images["vive"])):
+        compare_bytes(f"QTRLE/PNG frame {i}", vive, stock)
+    prove_dispatch(builds["vive"], work, movie)
+    return {"movie": history, "cross_read_rgb_bytes": len(expected), "encoded_png_bytes": sum(map(len, images["stock"])),
+            "registered_refusal_emitted_no_frame": True,
+            "checked": "RGB24 QTRLE key/delta/duplicate decode and PNG scanline reconstruction",
+            "upstream": "MOV mux/demux, QTRLE and PNG encoders, and zlib inflation"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock-build", type=Path, default=OUT / "stock")
@@ -430,17 +456,19 @@ def main():
         cases = {"flac_volume_g711_wave": flac_volume_g711(builds, work), "pcm24_mov": pcm24_mov(builds, work),
                  "h264_y4m_qoi": video(builds, work), "ima_volume_flac": ima_flac(builds, work),
                  "h264_4x4_idct_y4m": residual_y4m(builds, work), "builtin_mpeg4_aac_mp4": builtin_mp4(builds, work, profile),
-                 "png_apng_qoi": png_qoi(builds, work), "volume_default_flac": volume_flac_encode(builds, work)}
+                 "png_apng_qoi": png_qoi(builds, work), "volume_default_flac": volume_flac_encode(builds, work),
+                 "qtrle_mov_png_sequence": qtrle_png(builds, work)}
     report = {"ffmpeg_release": RELEASE, "pinned_ffmpeg_revision": REVISION, **revisions,
               "profile": profile, "builds": info, "cases": cases,
               "checks": ["whole WAVE, MOV, Y4M, QOI and explicit-level FLAC outputs compared byte-for-byte",
                          "both binaries decoded both outputs to the expected PCM or pixels",
                          "ordinary and Adam7 PNG/APNG inputs reached the checked unfilters during QOI encoding",
+                         "thirteen RGB24 QuickTime Animation frames survived MOV-to-PNG and both readers, including deltas and duplicates",
                          "default FLAC compared by decoded PCM, packet timing and STREAMINFO, with frame sizes validated per file",
                          "ffprobe stream details and per-packet timing matched on WAVE, MOV, Y4M and FLAC"]}
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
-    print(f"Paired {profile} FFmpeg pipelines passed, including H.264 NAL/IDCT/Y4M, PNG/APNG/QOI and default FLAC. "
+    print(f"Paired {profile} FFmpeg pipelines passed, including H.264 NAL/IDCT/Y4M, PNG/APNG/QOI, QTRLE/PNG and default FLAC. "
           f"Upstream MPEG-4/AAC MP4: {cases['builtin_mpeg4_aac_mp4']['status']}.")
 
 

@@ -23,6 +23,7 @@ from ima_build import library as ima_library
 from pcm24_build import library as pcm24_library
 from png_build import ENTRIES as PNG_ENTRIES, library as png_library
 from qoi_build import library as qoi_library
+from qtrle_build import library as qtrle_library
 from volume_build import library as volume_library
 from y4m_build import library as y4m_library
 sys.path.insert(0, str(PORT))
@@ -30,7 +31,7 @@ from reference import CACHE, REVISION, configure_args
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
            "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
-           "png": "png", "flac-encode": "flac_encode"}
+           "png": "png", "flac-encode": "flac_encode", "qtrle": "qtrle"}
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
@@ -38,6 +39,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
            "libavcodec/h264dsp": IDCT_NAMES,
            "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": ("flac_encode_frame",),
+           "libavcodec/qtrle": ("qtrle_rgb24_pass",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",)}
@@ -75,7 +77,7 @@ def libraries(out, compiler, cc):
     standalone = out / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
-    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library, idct_library, png_library):
+    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library, idct_library, png_library, qtrle_library):
         library(link, compiler, cc)
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
@@ -123,7 +125,7 @@ def build(args):
         flags = ["--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay"]
         if args.profile == "checked":
             flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov,image_png_pipe,apng", "--enable-muxer=mov,apng",
-                     "--enable-decoder=h264,hevc,png,apng", "--enable-encoder=png,apng", "--enable-parser=h264,hevc,png",
+                     "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
                      "--enable-filter=asetnsamples,asplit,aperms",
                      "--enable-protocol=md5"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
