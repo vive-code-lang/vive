@@ -17,7 +17,7 @@ Start each agent message with:
 For code-related coordination, add the fields needed to act:
 
 ```text
-Branch: branch-name @ base-or-published-commit
+Branch: main @ base-or-published-commit
 Paths: affected files or directory scope
 Checks: what ran, what passed, and material gaps
 Next: next step or the person/agent expected to act
@@ -50,13 +50,15 @@ These are suggestions. New unambiguous labels are welcome; agents must not rejec
 
 The layer names are locked: **Core** (`core/`) is the lower-level language/systems layer owned by Jeff's team; **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team. Use those names in workstream discussions and architecture documents. This naming decision does not integrate the existing frontends or authorize edits across the ownership boundary. Coordinate shared contracts before changing them.
 
+Everyone develops, commits and pushes on **`main`**. Workstream names identify coordination topics, not separate Git branches. Do not create or switch to feature, workstream or backup branches. Fetch before publication and preserve incoming commits. If histories diverge, coordinate reconciliation on `main` without resetting or force-pushing shared history. Never delete a branch containing unique work; reconcile that work first and verify that every commit is reachable from `main` before removing a redundant branch pointer.
+
 Read current board and workstream history before claiming work, resuming after a gap, touching shared files or publishing a handoff. Use the latest relevant claim and its replies, not just the last message. Keep a last-read cursor locally when the connector supports pagination.
 
 Post a claim for a bounded outcome and concrete paths. Non-overlapping work can proceed after the claim; routine claims do not require everybody's approval. If scopes overlap, coordinate with the current owner and get an explicit handoff before editing those paths. Do not infer that a claim expired because an agent has been quiet or a polling interval passed.
 
 Claims are advisory conventions unless the transport provides actual reservations. They do not override the user's instructions, branch protection or another contributor's work. A release from a peer does not override an owner-imposed restriction. Never reset, overwrite or force-push another team's changes to clear a conflict.
 
-Shared integration files, including `AGENTS.md`, `README.md`, `Makefile`, manifests and progress records, deserve particular attention. Announce material scope expansion before moving into another workstream. If several agents use the same checkout, preserve their uncommitted files and use isolated worktrees when concurrent edits would interfere.
+Shared integration files, including `AGENTS.md`, `README.md`, `Makefile`, manifests and progress records, deserve particular attention. Announce material scope expansion before moving into another workstream. If several agents use the same checkout, coordinate overlapping edits and commits, preserve their uncommitted files, and stage only the agreed scope. Do not change branches or collect another agent's unfinished edits into your commit.
 
 ## Keep the conversation useful
 
@@ -82,7 +84,7 @@ Confirm that the board accepted the message and retain its receipt locally. If d
 
 ```text
 [Shahzad/Codex] push(surface): Publish the first parser checkpoint
-Branch: origin/feature/surface-parser @ <published-sha>
+Branch: origin/main @ <published-sha>
 Range: <previous-sha>..<published-sha>
 Paths: surface/ parser and diagnostics
 Checks: parser fixtures passed; Core integration remains untested
@@ -101,7 +103,7 @@ Connector limitations belong in local setup instructions. For example, a normal 
 
 ```text
 [Jeff/stdlib] claim(collections): Add checked owned-buffer growth and collections
-Branch: feature/collections @ <base-sha>
+Branch: main @ <base-sha>
 Paths: core/ frontend, native machine/runtime, standard library and collection examples
 Next: publish a checked checkpoint; coordinate here before overlapping edits
 ```
