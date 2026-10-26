@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fc13a806f2e139e56b1dc24483f4a70fee47eedb",
+  "reviewed_commit": "fc5d5d5307b5efda65744ae73528238c06740a34",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -92,6 +92,9 @@
     },
     {
       "path": "core/Vive/Values/CByteIO.lean"
+    },
+    {
+      "path": "core/Vive/Values/BytePrefix.lean"
     },
     {
       "path": "core/Vive/Values/LiteralTable.lean"
@@ -259,5 +262,5 @@
       "path": "core/std/owned_hash_set.vive"
     }
   ],
-  "review_reason": "Removed dense-vector and sparse-gap algorithm replacement and whole-map C emission; all now compile checked source bodies through ordinary lowering. Renamed primitive byte IO module, retained general analyses, and documented remaining native runtime algorithms explicitly. Historical C-substitution performance does not establish current performance; Surface scalar syntax and contracts are unchanged."
+  "review_reason": "Reviewed generic field-wise exchange lowering and ordinary vector/deque source, including complete descriptor custody and unchanged bounds guards; reviewed general BytePrefix refusal proofs. Core and Surface syntax, ABI and contract revision remain unchanged."
 }
