@@ -13,7 +13,8 @@ bool vive_mkv_select(const uint8_t *src, size_t bytes, uint64_t tracks_start, ui
 bool vive_mkv_track(const uint8_t *src, size_t bytes, uint64_t cursor, uint64_t tracks_end,
                     uint64_t *next, uint64_t *number, uint64_t *kind, uint64_t *first,
                     uint64_t *second, uint64_t *private_at, uint64_t *private_len, uint64_t *default_ns,
-                    uint64_t *allow_lacing);
+                    uint64_t *allow_lacing, uint64_t *codec, uint64_t *bit_depth,
+                    uint64_t *init_at, uint64_t *init_len);
 bool vive_mkv_packet(const uint8_t *src, size_t bytes, uint64_t segment_end, uint64_t cursor,
                      uint64_t cluster_end, uint64_t cluster_time, uint64_t video, uint64_t audio,
                      uint64_t tracks_start, uint64_t tracks_end, uint64_t all_tracks, uint64_t *next, uint64_t *bound,
@@ -29,9 +30,17 @@ bool vive_mkv_m4v_copy(const uint8_t *src, size_t bytes, uint64_t at, uint64_t s
                        uint64_t private_at, uint64_t private_len, uint64_t key, uint64_t started,
                        uint64_t mode, uint64_t *emit, uint64_t *prefix);
 
+bool vive_mkv_data_copy(const uint8_t *src, size_t bytes, uint64_t pos, uint64_t size,
+                        uint64_t private_at, uint64_t private_len, uint64_t key, uint64_t started,
+                        uint64_t codec, uint64_t *emit);
+
+enum ViveMkvCodec {
+    VIVE_MKV_MPEG4 = 1, VIVE_MKV_PCM_S16LE = 2, VIVE_MKV_H264 = 3, VIVE_MKV_FLAC = 4
+};
+
 struct ViveMkvVisitor {
     bool (*header)(void *context, const uint64_t header[7], const uint64_t selected[2]);
-    bool (*track)(void *context, const uint64_t track[9]);
+    bool (*track)(void *context, const uint64_t track[13]);
     bool (*frame)(void *context, const uint64_t block[11], const uint64_t frame[4]);
 };
 /* Visit checked, borrowed spans in file order. NULL means success. */

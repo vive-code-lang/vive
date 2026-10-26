@@ -6,7 +6,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
-EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy")
+EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy", "mkv_data_copy")
 
 
 def build(out, native_c, runtime, sanitize=False):

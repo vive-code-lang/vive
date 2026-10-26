@@ -19,9 +19,9 @@ static bool header(void *ctx, const uint64_t h[7], const uint64_t selected[2])
     row(ctx,"header",h,7); row(ctx,"selected",selected,2); return !ferror(ctx);
 }
 
-static bool track(void *ctx, const uint64_t t[9])
+static bool track(void *ctx, const uint64_t t[13])
 {
-    row(ctx,"track",t,9); return !ferror(ctx);
+    row(ctx,"track",t,13); return !ferror(ctx);
 }
 
 static bool frame(void *ctx, const uint64_t b[11], const uint64_t f[4])

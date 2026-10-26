@@ -29,13 +29,13 @@ static uint64_t le64(const uint8_t *p)
 }
 
 struct Track {
-    uint64_t number, channels, default_ns, lacing;
+    uint64_t number, pcm_channels, default_ns, lacing;
 };
 
 static const char *visit(const uint8_t *src, size_t len, const struct ViveMkvVisitor *v,
                          void *ctx, bool all)
 {
-    uint64_t h[7], selected[2], t[9], b[11];
+    uint64_t h[7], selected[2], t[13], b[11];
     /* mkv_select admits at most 64 distinct track numbers. */
     struct Track tracks[64];
     size_t count_tracks = 0;
@@ -47,12 +47,12 @@ static const char *visit(const uint8_t *src, size_t len, const struct ViveMkvVis
     uint64_t cursor = h[1];
     for (;;) {
         PREPARE(t);
-        if (!vive_mkv_track(src,len,cursor,h[2],t,t+1,t+2,t+3,t+4,t+5,t+6,t+7,t+8)) {
+        if (!vive_mkv_track(src,len,cursor,h[2],t,t+1,t+2,t+3,t+4,t+5,t+6,t+7,t+8,t+9,t+10,t+11,t+12)) {
             CHECK(t); return "track";
         }
         if (!t[1]) break;
         if (all || t[1] == selected[t[2]-1])
-            tracks[count_tracks++] = (struct Track){t[1], t[2] == 2 ? t[4] : 0, t[7], t[8]};
+            tracks[count_tracks++] = (struct Track){t[1], t[9] == VIVE_MKV_PCM_S16LE ? t[4] : 0, t[7], t[8]};
         if (!v->track(ctx,t)) return "output";
         cursor = t[0];
     }
@@ -77,7 +77,7 @@ static const char *visit(const uint8_t *src, size_t len, const struct ViveMkvVis
         const char *short_table = getenv("VIVE_TEST_MKV_TABLE_BYTES");
         if (short_table) { size_t n = strtoul(short_table,NULL,10); if (n < capacity) capacity = n; }
 #endif
-        if (!vive_mkv_laces(src,len,b[7],b[8],b[10],track->channels,track->lacing,b[4],
+        if (!vive_mkv_laces(src,len,b[7],b[8],b[10],track->pcm_channels,track->lacing,b[4],
                             b[9],track->default_ns,h[3],table,capacity,&count)) {
             CHECK(table); CHECK(count); return "lace";
         }
