@@ -10,6 +10,39 @@ HERE = Path(__file__).resolve().parent
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
+def install_native_query(checkout: Path, core: Path) -> None:
+    query = checkout / "crates/query"
+    plan = query / "src/plan"
+    native = query / "vive-native"
+    native.mkdir()
+    sources = []
+    for source, procedure, symbol, scalar, adapter in [
+        ("limit/native.vive", "limit_export", "vive_limit_action", "vive_limit_action", "limit"),
+        ("cursor/native.vive", "backward_next_export", "vive_backward_next", "vive_cursor_backward_next", "backward_next"),
+    ]:
+        generated = native / f"{symbol}.c"
+        with generated.open("w") as output:
+            subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / source, procedure, symbol],
+                           stdout=output, check=True)
+        sources.append(generated)
+        rust = plan / f"{scalar}.rs"
+        rust.rename(plan / f"{scalar}_scalar.rs")
+        rust.write_text(f"pub(super) use crate::plan::vive_query_native::{adapter}::{{evaluate, Host}};\n")
+
+    runtime = core / "runtime"
+    objects = []
+    for source in [*sources, runtime / "runtime.c"]:
+        obj = native / f"{source.stem}.o"
+        subprocess.run(["clang", "-std=c11", "-O2", "-fPIC", "-pthread", "-I", runtime,
+                        "-c", source, "-o", obj], check=True)
+        objects.append(obj)
+    subprocess.run(["ar", "rcs", native / "libvive_query.a", *objects], check=True)
+    shutil.copyfile(HERE / "native_query/build.rs", query / "build.rs")
+    shutil.copyfile(HERE / "native_query/binding.rs", plan / "vive_query_native.rs")
+    with (plan / "mod.rs").open("a") as module:
+        module.write("\nmod vive_query_native;\n")
+
+
 def install(checkout: Path, compiler: Path) -> None:
     operations = checkout / "crates/query/src/mapper/filter/eval"
     plan = checkout / "crates/query/src/plan"
@@ -94,6 +127,8 @@ def main() -> None:
     parser.add_argument("output", type=Path, help="new directory for the runnable port")
     parser.add_argument("--native-rust", type=Path,
                         default=HERE.parents[1] / "core/.lake/build/bin/nativeRust")
+    parser.add_argument("--native-core", type=Path,
+                        help="Core directory with built nativeC; statically link the host limit and backward cursor decisions")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     args = parser.parse_args()
@@ -111,6 +146,8 @@ def main() -> None:
     if args.check:
         test(checkout, args.check, ported=False)
     install(checkout, args.native_rust.resolve())
+    if args.native_core:
+        install_native_query(checkout, args.native_core.resolve())
     if args.check:
         test(checkout, args.check, ported=True)
     print(f"Ported DefraDB checkout: {checkout}")

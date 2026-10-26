@@ -11,7 +11,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Ascending unsigned storage keys](uvarint/) | Select the canonical prefix and payload for each `u64`, and read the width and value from a borrowed byte slice. | Rust appends to the caller's `Vec<u8>`, returns the original suffix, and supplies the public error messages and signed wrappers. |
 | [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 
-The modules borrow the actual Rust slices. The port generator calls the existing `nativeRust` compiler and installs its output at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
+The RustHost procedures that take slices borrow them directly from DefraDB. By default, the port generator compiles the procedures with `nativeRust` and installs the generated code at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
 The same [limit procedure](limit/limit.vive) also compiles through checked Core to native C. Its [native entry](limit/native.vive) reads the bounded flag, limit, offset, row index and returned count from the caller's copied word buffer. A successful call returns action 0 (stop), 1 (skip) or 2 (emit). A short frame fails and leaves the output untouched. The Rust database owns polling and document access.
 
@@ -19,11 +19,19 @@ The [backward cursor decision](cursor/backward_next.vive) also runs through [nat
 
 ## Run
 
-Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the Vive repository root, run:
+Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. Run these commands from the Vive repository root.
 
 ```sh
 (cd core && lake build nativeRust)
 python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
+```
+
+To use native C for the limit and backward cursor decisions, build `nativeC` and pass its Core directory when creating the checkout. The materializer uses Clang and `ar` to build a host-specific static archive with the Core runtime. Cargo then links it into the query crate and its consumers. If an export returns false, the adapter evaluates the same checked RustHost procedure.
+
+```sh
+(cd core && lake build nativeRust nativeC)
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-native --native-core core --check query db
+(cd /path/to/new/defradb-native && cargo build --locked --profile super-dev -p cli --bin defra)
 ```
 
 Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
@@ -34,7 +42,7 @@ python3 ports/defradb/tests/native_limit.py core
 python3 ports/defradb/tests/native_cursor.py core
 ```
 
-The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
+The two positional arguments to `port.py` are a local Git repository containing the Rust pin and the path for the new checkout. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
 
 `query` runs the upstream query library suite, compares the new matcher to the original DP matcher, and compares limit and cursor traces against the original nodes. The cursor oracle shares the production page-info type to satisfy Rust's `PlanNode` trait. All of its pinned node methods are retained. The traces include EOF, errors, cancellation, reinitialization, child calls, tokens, retained documents and iteration counts. `crdt` exercises the public merge API on in-memory Regolith transactions and checks storage errors and operation order. `storage` runs the upstream storage package and covers every prefix, truncation, noncanonical forms, exact output and signed ordering. `db` loads real documents, queries them through GraphQL, and runs the upstream limit-pushdown and merge-reseeding cases.
 
