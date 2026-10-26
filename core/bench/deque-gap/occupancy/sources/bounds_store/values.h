@@ -1,0 +1,253 @@
+#ifndef VIVE_VALUES_H
+#define VIVE_VALUES_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include "allocation.h"
+
+static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
+#ifdef __clang__
+    return __builtin_unpredictable(test) ? yes : no;
+#else
+    return test ? yes : no;
+#endif
+}
+
+/* Untimed tests can supply allocators with the same signatures as libc. */
+#ifndef VV_MALLOC
+#define VV_MALLOC malloc
+#endif
+#ifndef VV_CALLOC
+#define VV_CALLOC calloc
+#endif
+#ifndef VV_REALLOC
+#define VV_REALLOC realloc
+#endif
+#ifndef VV_FREE
+#define VV_FREE free
+#endif
+
+typedef struct vv_owner {
+    uint64_t *data;
+    size_t len;
+} vv_owner;
+
+typedef struct vv_span {
+    const uint64_t *data;
+    size_t len;
+} vv_span;
+
+typedef struct vv_slice {
+    const void *data;
+    size_t len;
+} vv_slice;
+
+typedef struct vv_bytes {
+    const uint8_t *data;
+    size_t len;
+} vv_bytes;
+
+typedef struct vv_mutbytes {
+    uint8_t *data;
+    size_t len;
+} vv_mutbytes;
+
+/* The host supplies live objects of the declared extent. Check the flat
+   address ranges before entering Vive, without forming past-the-end pointers. */
+static inline bool vv_byte_range_valid(const void *data, size_t len) {
+    return !len || (data && len - 1 <= UINTPTR_MAX - (uintptr_t)data);
+}
+
+/* Word spans use element counts internally and byte extents for host alias checks. */
+static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
+    if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
+        return false;
+    *bytes = count * sizeof *data;
+    return true;
+}
+
+/* The leading reads require element last. The word count is
+   between last + 1 and the largest count convertible to a byte extent. */
+static inline bool vv_word_span_required(const uint64_t *data, size_t count,
+                                         uint64_t last, size_t *bytes) {
+    const size_t limit = SIZE_MAX / sizeof *data;
+    if (last >= limit) return false;
+    const size_t first = (size_t)last + 1;
+    if (count - first > limit - first || (uintptr_t)data % _Alignof(uint64_t)) return false;
+    *bytes = count * sizeof *data;
+    return true;
+}
+
+/* Each view is validated before a call runs. For nonempty valid ranges, the
+   last byte of b is within [a, a + n + m - 1) exactly when they overlap.
+   A width too large for uintptr_t makes overlap unavoidable. */
+static inline bool vv_byte_ranges_overlap(const void *a, size_t n,
+                                          const void *b, size_t m) {
+    if (!n || !m) return false;
+    uintptr_t x = (uintptr_t)a, y = (uintptr_t)b;
+    uintptr_t tail = m - 1, width = n + tail;
+    return width < n || y + tail - x < width;
+}
+
+static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
+                                uint64_t start, uint64_t count) {
+    if (start > len || count > len - start) return false;
+    out->data = count ? data + start : NULL;
+    out->len = (size_t)count;
+    return true;
+}
+
+static inline bool vv_slice_open(vv_slice *out, const void *data, size_t len,
+                                 uint64_t start, uint64_t count, size_t stride) {
+    if (start > len || count > len - start) return false;
+    out->data = count ? (const unsigned char *)data + (size_t)start * stride : NULL;
+    out->len = (size_t)count;
+    return true;
+}
+
+typedef struct vv_buffer {
+    void *data;
+    size_t len, cap;
+} vv_buffer;
+
+/* New owners have zeroed words. A successful empty owner needs no storage. */
+static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
+    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
+    uint64_t *data = words
+        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
+    if (words && !data) return false;
+    out->data = data;
+    out->len = (size_t)words;
+    return true;
+}
+
+/* Copy all initializer words before publishing the owner. */
+static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t count) {
+    uint64_t *data = NULL;
+    if (count) {
+        if (count > SIZE_MAX / sizeof(*data)) return false;
+        size_t bytes = count * sizeof(*data);
+        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
+        if (!data) return false;
+        memcpy(data, words, bytes);
+    }
+    out->data = data;
+    out->len = count;
+    return true;
+}
+
+static inline void vv_owner_drop(vv_owner *owner) {
+    VV_FREE(owner->data);
+    owner->data = NULL;
+    owner->len = 0;
+}
+
+/* Grow an initialized word owner in place logically. Failed growth leaves
+   the old allocation live; only the newly exposed words are zeroed. */
+static inline bool vv_owner_grow(vv_owner *owner, uint64_t words) {
+    if (words <= owner->len) return true;
+    if (words > SIZE_MAX / sizeof(uint64_t)) return false;
+    size_t n = (size_t)words;
+    uint64_t *data = vv_allocation_result(VV_REALLOC(owner->data, n * sizeof(*data)));
+    if (!data) return false;
+    memset(data + owner->len, 0, (n - owner->len) * sizeof(*data));
+    owner->data = data;
+    owner->len = n;
+    return true;
+}
+
+/* The checked element operations maintain len; reserve changes only capacity.
+   Bytes beyond len are uninitialized and must never be read or dropped. */
+static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
+    if (count <= buf->cap) return true;
+    if (count > SIZE_MAX / elem_size) return false;
+    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
+    if (!data) return false;
+    buf->data = data;
+    buf->cap = (size_t)count;
+    return true;
+}
+
+static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_size) {
+    vv_buffer buf = {NULL, 0, 0};
+    if (!vv_buffer_reserve(&buf, count, elem_size)) return false;
+    *out = buf;
+    return true;
+}
+
+/* [0, kept) and [read, len) own the live elements. Open, step and contiguous close
+   transfer custody of the same backing allocation without growing it. */
+typedef struct {
+    vv_buffer storage;
+    size_t kept;
+    size_t read;
+} vv_compact;
+
+/* The caller has already dropped the initialized prefix. */
+static inline void vv_buffer_free(vv_buffer *buf) {
+    VV_FREE(buf->data);
+    buf->data = NULL;
+    buf->len = buf->cap = 0;
+}
+
+typedef struct vv_slots {
+    void *data;
+    unsigned char *used;
+    size_t len, cap;
+} vv_slots;
+
+/* Only the flags need initialization. The element array comes first so it
+   keeps the allocator's alignment; the byte flags need no extra padding. */
+static inline bool vv_slots_reserve(vv_slots *slots, uint64_t count, size_t elem_size) {
+    if (count <= slots->cap) return true;
+    if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
+    size_t n = (size_t)count, old = slots->cap;
+    unsigned char *data = vv_allocation_result(VV_REALLOC(slots->data, n * (elem_size + 1)));
+    if (!data) return false;
+    unsigned char *used = data + n * elem_size;
+    memmove(used, data + old * elem_size, old);
+    memset(used + old, 0, n - old);
+    slots->data = data;
+    slots->used = used;
+    slots->cap = n;
+    return true;
+}
+
+static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size) {
+    vv_slots slots = {NULL, NULL, 0, 0};
+    if (!vv_slots_reserve(&slots, count, elem_size)) return false;
+    *out = slots;
+    return true;
+}
+
+static inline bool vv_slots_has(const vv_slots *s, uint64_t i) {
+    return i < s->cap;
+}
+
+static inline bool vv_slots_vacant(const vv_slots *s, uint64_t i) {
+    return i < s->cap;
+}
+
+/* Generated typed moves call these after checking the source or destination. */
+static inline void vv_slots_occupy(vv_slots *s, size_t i) {
+    ((volatile unsigned char *)s->used)[i] = 1;
+    ++s->len;
+}
+
+static inline void vv_slots_vacate(vv_slots *s, size_t i) {
+    ((volatile unsigned char *)s->used)[i] = 0;
+    --s->len;
+}
+
+/* The caller has already dropped every occupied element. */
+static inline void vv_slots_free(vv_slots *s) {
+    VV_FREE(s->data);
+    s->data = NULL;
+    s->used = NULL;
+    s->len = s->cap = 0;
+}
+
+#endif
