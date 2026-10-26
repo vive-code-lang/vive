@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import quote, urlsplit, urlunsplit
 from build_overview import render_homepage
 from build_brand_guide import render_brand_guide, render_404
 from package_downloads import package_downloads
@@ -38,7 +39,7 @@ PAGES = [
  ('14-size-optimization','Smaller binaries: experiments'),
  ('15-defra-baselines','Defra builds & first primitive'),
  ('16-vive-identity','Vive naming'), ('design-identity','Design identity & assets'),
- ('agent-coordination','Agent coordination'),
+ ('agent-coordination','Agent coordination'), ('licensing','License & notices'),
  ('13-roadmap','Roadmap & risks'), ('examples','Proposed program examples'), ('bibliography','Sources & provenance')]
 
 
@@ -76,7 +77,7 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
 {side}<div class="{'reading-layout' if article else 'page-layout'}"><main id="main"{' class="article-main"' if article else ''}>
 {('<div class="article-meta"><span>Research specification / revision 0.1</span><a href="' + prefix + 'source/' + active + '.md">Read source</a></div>') if article else ''}
 {content}</main>{'<aside class="toc" aria-label="On this page"><p>On this page</p>' + toc + '</aside>' if article else ''}</div>
-<footer class="footer"><span>Vive / language research</span><span>Evidence, proposals, experiments.</span><a href="{prefix}brand/mascots/yuzu.html">Yuzu art &amp; themes</a><a href="{prefix}docs/bibliography.html">Sources & limitations</a></footer>
+<footer class="footer"><span>Vive / language research</span><span>Evidence, proposals, experiments.</span><a href="{prefix}brand/mascots/yuzu.html">Yuzu art &amp; themes</a><a href="{prefix}docs/bibliography.html">Sources & limitations</a><a href="{prefix}docs/licensing.html">License &amp; notices</a></footer>
 <div id="notice" class="notice" role="status" aria-live="polite"></div></body></html>'''
 
 
@@ -89,10 +90,15 @@ def build():
     package_downloads()
     if SITE.exists(): shutil.rmtree(SITE)
     SITE.mkdir()
+    for name in ('LICENSE', 'NOTICE'):
+        shutil.copy(ROOT / name, SITE / name)
     shutil.copytree(ROOT / 'assets', SITE / 'assets')
     shutil.copytree(ROOT / 'examples', SITE / 'examples')
     shutil.copytree(DOCS / 'data', SITE / 'docs/data')
     shutil.copytree(DOCS / 'results', SITE / 'docs/results')
+    shutil.copytree(DOCS / 'research', SITE / 'docs/research',
+                    ignore=shutil.ignore_patterns('*.md', '__pycache__', '*.pyc'))
+    shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
     (SITE / 'source').mkdir()
@@ -105,7 +111,7 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md']
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md']
     for source in sources:
         relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
         text = source.read_text()
@@ -115,6 +121,23 @@ def build():
 
         def fix_link(match):
             attribute,link = match[1],match[2]
+            parsed = urlsplit(link)
+            if not parsed.scheme and not parsed.netloc and parsed.path:
+                # Research records also link to repository source, outside the atlas.
+                source_path = parsed.path
+                historical_root = '/root/code/vive-code-lang/'
+                if source_path.startswith(historical_root):
+                    repository_path = source_path[len(historical_root):]
+                    line = re.fullmatch(r'(.+):(\d+)', repository_path)
+                    if line:
+                        repository_path = line[1]
+                        parsed = parsed._replace(fragment='L'+line[2])
+                    link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
+                else:
+                    target = (source.parent / source_path).resolve()
+                    if target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                        repository_path = target.relative_to(ROOT).as_posix()
+                        link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
             if link == '../design-identity.md': link = 'design-identity.md'
             if link.startswith('../../assets/'):
                 return attribute+'="../assets/' + link[len('../../assets/'):] + '"'

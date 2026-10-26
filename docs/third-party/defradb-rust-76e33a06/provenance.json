@@ -1,0 +1,33 @@
+{
+  "repository": "https://github.com/sourcenetwork/defradb.rs",
+  "revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "license_declarations": {
+    "Cargo.toml": "Apache-2.0 OR MIT",
+    "README.md": "Apache-2.0 OR MIT",
+    "crates/query/Cargo.toml": "license.workspace = true"
+  },
+  "scope": "Retained upstream license records for source excerpts and research patch context. These records do not relicense upstream material or resolve the scope of its differing declarations.",
+  "files": [
+    {
+      "upstream_path": "licenses/APL.txt",
+      "retained_file": "APL.txt",
+      "git_blob": "db2c13da989fe40fca95d3731657fb53961d0a92",
+      "sha256": "5adb10269dde2c65f174ce3e2d2e877e70bd3f525ec9f9e0888af53588f73bd5",
+      "bytes": 10780
+    },
+    {
+      "upstream_path": "licenses/BSL.txt",
+      "retained_file": "BSL.txt",
+      "git_blob": "6c6c41dd111c0cebaeae33f7e5aa5fd8506b78b9",
+      "sha256": "9a5469ff43d326eab95e28f29cd1565e160b6f20f2c1ffd3eaf0527ae37305aa",
+      "bytes": 4998
+    },
+    {
+      "upstream_path": "licenses/DCL.txt",
+      "retained_file": "DCL.txt",
+      "git_blob": "521715f749e8e2dab266599af63071ddd220ed33",
+      "sha256": "ce2435ceadc33fcda01d68c1b73bd461389130eed99835aa31b9880294459c85",
+      "bytes": 22632
+    }
+  ]
+}

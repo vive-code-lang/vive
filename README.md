@@ -50,4 +50,4 @@ Open **[localhost:8787](http://localhost:8787)** for the specification, interact
 
 Start with the [roadmap](docs/vive/13-roadmap.md), [examples](examples/) or [contributor context](AGENTS.md). Run `./vive verify` to check the executable subset.
 
-[Design identity and GitHub asset guide](docs/design-identity.md).
+[Apache 2.0 with LLVM exception](LICENSE) · [Design identity and GitHub asset guide](docs/design-identity.md).
