@@ -19,6 +19,7 @@ import Vive.Publish
 import Vive.Reactor
 import Vive.ResourceExamples
 import Vive.Scan
+import Vive.ScopedTraversalRust
 import Vive.Shape
 import Vive.TaskProtocol
 import Vive.Transfer
