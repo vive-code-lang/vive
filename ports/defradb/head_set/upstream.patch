@@ -27,7 +27,7 @@
      fn resolve(self, input: State) -> State {
          match self {
              Self::Keep => input,
-@@ -72,25 +85,6 @@
+@@ -72,43 +85,17 @@
          ahead: Image::Keep,
          live: Image::Keep,
      };
@@ -51,9 +51,14 @@
 -    }
 -
      fn apply(self, state: State) -> State {
-         match state {
-             State::Absent => self.absent.resolve(state),
-@@ -101,16 +95,7 @@
+-        match state {
+-            State::Absent => self.absent.resolve(state),
+-            State::Ahead => self.ahead.resolve(state),
+-            State::Live(_) => self.live.resolve(state),
+-        }
++        let first = Image::To(state);
++        first.then_at(first.tag(), self).resolve(state)
+     }
  
      /// The function that applies `self`, then `next`.
      fn then(self, next: Self) -> Self {
@@ -61,17 +66,17 @@
 -            Image::Keep => second,
 -            Image::To(mid) => Image::To(next.apply(mid)),
 -        };
--        Self {
+         Self {
 -            absent: chain(self.absent, next.absent),
 -            ahead: chain(self.ahead, next.ahead),
 -            live: chain(self.live, next.live),
--        }
--        .canonical()
-+        operand::compose(self, next).canonical()
++            absent: self.absent.then_at(TO_ABSENT, next),
++            ahead: self.ahead.then_at(TO_AHEAD, next),
++            live: self.live.then_at(TO_LIVE, next),
+         }
+         .canonical()
      }
- 
-     /// Sending absent to absent, or ahead to ahead, is leaving them: one
-@@ -175,14 +160,9 @@
+@@ -175,14 +162,9 @@
  const TO_LIVE: u8 = 3;
  
  fn put_image(out: &mut Vec<u8>, image: Image) {
@@ -89,7 +94,7 @@
      }
  }
  
-@@ -353,18 +333,18 @@
+@@ -353,18 +335,18 @@
  
      /// `name` becomes a head at `priority`; an ahead `name` is consumed.
      pub fn add(&mut self, name: &[u8], priority: u64) {

@@ -6,6 +6,7 @@ import packed_bytes.vive
 private record HmBucket<K,V> hash:word key:K value:V
 private record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
 private record MapEntry<K,V> map:HashMap<K,V> pos:word hash:word key:K
+private record MapVacant<K,V> map:HashMap<K,V> pos:word hash:word key:K
 
 # reserve is the requested number of entries, rather than the raw bucket count.
 proc map_init<K,V> in map?:HashMap<K,V> reserve:word ok map reserve err reserve
@@ -41,12 +42,14 @@ proc map_drop<K,V> in map:HashMap<K,V> ok - err -
   return ok
 end
 
-private proc hm_hash<K,V> in bucket:HmBucket<K,V> result?:word ok bucket result err bucket
-  locals resident:K payload:V tag:word
-  unpack bucket tag resident payload
-  set result tag
-  pack bucket tag resident payload
+proc map_release_empty<K,V> in map:HashMap<K,V> ok - err map
+  locals cells:slots<HmBucket<K,V>> mask:word
+  unpack map cells mask
+  slots.release_empty cells else occupied
   return ok
+occupied:
+  pack map cells mask
+  return err
 end
 
 # Skip occupied buckets with a different hash and report the first vacancy.
@@ -89,10 +92,11 @@ missing:
   return err
 end
 
-private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash:word pos?:word ok cells mask key hash pos err cells mask key hash pos
+private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash?:word pos?:word ok cells mask key hash pos err cells mask key hash pos
   locals view:ref<slots<HmBucket<K,V>>> needle:ref<K> bucket:ref<HmBucket<K,V>>
   ref.local view cells
   ref.local needle key
+  ref.hash hash needle
   call hm_find<K,V> view mask needle hash pos bucket else missing
   drop bucket
   drop needle
@@ -119,40 +123,43 @@ end
 # Allocate the replacement before taking any entry. Refusal preserves the old
 # table; after that every old bucket can move to a vacant slot without allocation.
 private proc hm_grow<K,V> in cells:slots<HmBucket<K,V>> mask:word ok = err =
-  locals next:slots<HmBucket<K,V>> cap:word next_cap:word next_mask:word i:word dest:word hash:word b:HmBucket<K,V>
-  add cap mask 1
+  locals next:slots<HmBucket<K,V>> cap:word next_cap:word next_mask:word i:word dest:word hash:word bucket:ref<HmBucket<K,V>> tag:ref<word>
+  slots.capacity cap cells
   le cap 9223372036854775807 else refused
   add next_cap cap cap
   slots.init next next_cap else refused
   sub next_mask next_cap 1
+scan_start:
   set i 0
 scan:
-  lt i cap -> bucket done
-bucket:
-  slots.take cells i b else advance
-  call hm_hash<K,V> b hash else broken
-  call hm_gap<K,V> next next_mask hash dest else broken
-  slots.put next dest b else broken
-  drop dest
-  drop hash
+  lt i cap else finish
+  slots.borrow bucket cells i else advance
+  ref.field tag bucket hash
+  ref.word hash tag
+  drop tag
+  drop bucket
+  and dest hash next_mask
+probe:
+  slots.move cells i next dest -> advance occupied
+occupied:
+  add dest dest 1
+  and dest dest next_mask
+  jump probe
 advance:
   add i i 1
   jump scan
-done:
-  drop cells
+finish:
+  slots.release_empty cells else scan_start
   move next cells
   set mask next_mask
   return ok
 refused:
   return err
-broken:
-  fault
 end
 
 proc map_contains<K:key,V> in map:HashMap<K,V> key:K found?:word ok map key found err map key
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word
   unpack map cells mask
-  value.hash hash key
   call hm_probe<K,V> cells mask key hash pos -> yes no
 yes:
   set found 1
@@ -164,12 +171,34 @@ done:
   return ok
 end
 
+# The entry owns the map between probing and insertion, so pos stays vacant.
+# A grow relocates the table but retains the key hash and both incoming owners.
+private proc hm_insert_at<K,V> in cells:slots<HmBucket<K,V>> mask:word pos:word hash:word key:K value:V ok cells mask pos err =
+  locals n:word cap:word limit:word bucket:HmBucket<K,V>
+  slots.len n cells
+  add cap mask 1
+  shr limit cap 2
+  sub limit cap limit
+  lt n limit -> insert grow
+grow:
+  call hm_grow<K,V> cells mask else refused
+  drop pos
+  call hm_gap<K,V> cells mask hash pos else refused
+insert:
+  pack bucket hash key value
+  slots.put cells pos bucket else retained
+  return ok
+retained:
+  unpack bucket hash key value
+refused:
+  return err
+end
+
 # Replacement keeps the resident key. A duplicate insertion keeps the whole
 # resident pair. Only a refused growth returns the incoming pair to the caller.
 private proc hm_write<K:key,V> in map:HashMap<K,V> key:K value:V replace:word inserted?:word ok map replace inserted err map key value replace
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word n:word cap:word limit:word bucket:HmBucket<K,V> resident:K old:V tag:word
+  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word bucket:HmBucket<K,V> resident:K old:V tag:word
   unpack map cells mask
-  value.hash hash key
   call hm_probe<K,V> cells mask key hash pos -> existing absent
 existing:
   eq replace 0 -> duplicate update
@@ -187,18 +216,7 @@ keep:
   set inserted 0
   jump done
 absent:
-  slots.len n cells
-  add cap mask 1
-  shr limit cap 2
-  sub limit cap limit
-  lt n limit -> insert grow
-grow:
-  call hm_grow<K,V> cells mask else refused
-  drop pos
-  call hm_gap<K,V> cells mask hash pos else broken
-insert:
-  pack bucket hash key value
-  slots.put cells pos bucket else broken_insert
+  call hm_insert_at<K,V> cells mask pos hash key value else refused
   set inserted 1
 done:
   pack map cells mask
@@ -209,8 +227,6 @@ refused:
 broken:
   fault
 broken_update:
-  fault
-broken_insert:
   fault
 end
 
@@ -235,51 +251,43 @@ end
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
 private proc hm_close<K,V> in cells:slots<HmBucket<K,V>> mask:word hole:word ok = err =
-  locals pos:word hash:word home:word hd:word pd:word b:HmBucket<K,V>
+  locals pos:word hash:word home:word hd:word pd:word bucket:ref<HmBucket<K,V>> tag:ref<word>
   set pos hole
 next:
   add pos pos 1
   and pos pos mask
-  slots.take cells pos b else done
-  call hm_hash<K,V> b hash else broken
+  slots.borrow bucket cells pos else done
+  ref.field tag bucket hash
+  ref.word hash tag
+  drop tag
+  drop bucket
   and home hash mask
-  drop hash
   sub hd hole home
   and hd hd mask
   sub pd pos home
   and pd pd mask
-  lt hd pd -> shift same
-shift:
-  slots.put cells hole b else broken
+  lt hd pd else next
+  slots.move cells pos cells hole else next
   set hole pos
-  jump next
-same:
-  slots.put cells pos b else broken
   jump next
 done:
   return ok
-broken:
-  fault
 end
 
 # Return the original resident key, keeping the caller's equal query distinct.
 proc map_take_entry<K:key,V> in map:HashMap<K,V> key:K stored?:K out?:V ok map key stored out err map key
   locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word b:HmBucket<K,V> tag:word
   unpack map cells mask
-  value.hash hash key
   call hm_probe<K,V> cells mask key hash pos else missing
-  slots.take cells pos b else broken
+  slots.take cells pos b else missing
   unpack b tag stored out
-  call hm_close<K,V> cells mask pos else broken_pair
+  call hm_close<K,V> cells mask pos -> done done
+done:
   pack map cells mask
   return ok
 missing:
   pack map cells mask
   return err
-broken:
-  fault
-broken_pair:
-  fault
 end
 
 proc map_remove<K:key,V> in map:HashMap<K,V> key:K out?:V ok map key out err map key
@@ -294,21 +302,78 @@ end
 # The ticket keeps the map, its temporary hole, and the original key and hash.
 # The caller exclusively owns the value until close; abandoning the ticket
 # drops the resident key and the rest of the map.
-proc map_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
-  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word b:HmBucket<K,V> resident:K tag:word
+private proc hm_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V hash?:word pos?:word ok query entry value err map query hash pos
+  locals cells:slots<HmBucket<K,V>> mask:word b:HmBucket<K,V> resident:K tag:word
   unpack map cells mask
-  value.hash hash query
   call hm_probe<K,V> cells mask query hash pos else missing
-  slots.take cells pos b else broken
+  slots.take cells pos b else missing
   unpack b tag resident value
+  drop hash
   pack map cells mask
   pack entry map pos tag resident
   return ok
 missing:
   pack map cells mask
   return err
-broken:
-  fault
+end
+
+proc map_open<K:key,V> in map:HashMap<K,V> query:K entry?:MapEntry<K,V> value?:V ok query entry value err map query
+  locals hash:word pos:word
+  call hm_open<K,V> map query entry value hash pos ?
+  return ok
+end
+
+# A hit returns the original value and occupied ticket. A miss keeps the
+# candidate and first vacancy together, without growing or allocating.
+proc map_entry<K:key,V> in map:HashMap<K,V> candidate:K occupied?:MapEntry<K,V> value?:V vacant?:MapVacant<K,V> ok occupied value err vacant
+  locals hash:word pos:word
+  call hm_open<K,V> map candidate occupied value hash pos else missing
+  drop candidate
+  return ok
+missing:
+  pack vacant map pos hash candidate
+  return err
+end
+
+proc map_occupied_key<K,V> in entry:ref<MapEntry<K,V>> key?:ref<K>@entry ok = key err =
+  ref.field key entry key
+  return ok
+end
+
+proc map_vacant_key<K,V> in entry:ref<MapVacant<K,V>> key?:ref<K>@entry ok = key err =
+  ref.field key entry key
+  return ok
+end
+
+proc map_vacant_close<K,V> in entry:MapVacant<K,V> map?:HashMap<K,V> key?:K ok map key err entry
+  locals hash:word pos:word
+  unpack entry map pos hash key
+  return ok
+end
+
+proc map_vacant_insert<K,V> in entry:MapVacant<K,V> value:V map?:HashMap<K,V> ok map err entry value
+  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word key:K
+  unpack entry map pos hash key
+  unpack map cells mask
+  call hm_insert_at<K,V> cells mask pos hash key value else retain
+  pack map cells mask
+  return ok
+retain:
+  pack map cells mask
+  pack entry map pos hash key
+  return err
+end
+
+# The occupied value is already with the caller. Remove the resident key and
+# close the hole in its probe chain before returning the map.
+proc map_occupied_remove<K,V> in entry:MapEntry<K,V> map?:HashMap<K,V> key?:K ok map key err entry
+  locals cells:slots<HmBucket<K,V>> mask:word hash:word pos:word
+  unpack entry map pos hash key
+  unpack map cells mask
+  call hm_close<K,V> cells mask pos -> done done
+done:
+  pack map cells mask
+  return ok
 end
 
 # The ticket identifies the vacant bucket, so close needs no hash or allocation.

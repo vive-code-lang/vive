@@ -49,5 +49,6 @@ The writer is part of the pending packet. A caller cannot substitute another liv
 | Horizontal flip, `9e5bd7e` | 21,168,080 | 14,773,674 |
 | Parent of two-stream recoding, `3c591e1` | 21,168,080 | 14,773,674 |
 | Two-stream recoding, `b9d23b1` | 21,172,408 | 14,775,402 |
+| With Matroska duration on stdout, `00f9b02` | 21,172,448 | 14,775,578 |
 
-The two-stream command added 1,728 bytes of executable `.text` and 4,328 bytes to the linked file. Horizontal flip added 768 and 144 bytes respectively. All four measurements use unstripped x86-64 Linux executables, the same `07ba336` Core compiler, Clang 18.1.3 and the same FFmpeg 8.1.1 library build. Each input came from the named Git revision. Use `wc -c` for the complete file and `size -A` for the `.text` section. The absolute sizes include the linked FFmpeg libraries and other supported CLI paths.
+The corrected two-stream command added 1,904 bytes of executable `.text` and 4,368 bytes to the linked file over its video-only parent. The duration fix accounts for 176 and 40 of those bytes respectively. All measurements use unstripped x86-64 Linux executables, the same `07ba336` Core compiler, Clang 18.1.3 and the same FFmpeg 8.1.1 library build. Each input came from the named Git revision. Use `wc -c` for the complete file and `size -A` for the `.text` section. The absolute sizes include the linked FFmpeg libraries and other supported CLI paths.
