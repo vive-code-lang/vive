@@ -1,0 +1,1009 @@
+{
+  "purpose": "Combined standalone JPEG native decoder and public file/pipe CLI replay on Linux x86-64",
+  "application_and_checker": "ad82cd60dd1b678e57d247be7f2860bcf981392f",
+  "compiler_runtime": "36494b0096c36629d146a21bda44df2726a1955a",
+  "native_decoder_imports": "Frozen local JPEG modules and built-in storage",
+  "full_cli_standard_library": "ad82cd60dd1b678e57d247be7f2860bcf981392f",
+  "full_cli_standard_library_scope": {
+    "reachable_vive_files": 69,
+    "stdlib_modules": [
+      "bit_reader",
+      "bit_writer",
+      "byte_io",
+      "md5"
+    ],
+    "changed_since_7029723": [
+      "bit_reader"
+    ]
+  },
+  "FFmpeg_source": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "libjpeg_source": "4e151a4ad91001b3aa8c2ece2205c15f487ce320",
+  "cc": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "cc_target": "x86_64-pc-linux-gnu",
+  "public_checked_procedure": "mjpeg_decode_x86",
+  "stock_banner": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "checked_exports": [
+    {
+      "entry": "mjpeg_info",
+      "bytes": 49818,
+      "same_direct_and_cli_ordinary": true,
+      "same_direct_and_cli_sanitized": true
+    },
+    {
+      "entry": "mjpeg_decode",
+      "bytes": 121895,
+      "same_direct_and_cli_ordinary": true,
+      "same_direct_and_cli_sanitized": true
+    }
+  ],
+  "full_cli_builds": [
+    {
+      "profile": "ordinary",
+      "launches": 171,
+      "exits": 171,
+      "exit_counts": {
+        "2": 1,
+        "0": 170
+      },
+      "all_sampled_masks_88": true,
+      "binary_bytes": 551880
+    },
+    {
+      "profile": "sanitized",
+      "launches": 171,
+      "exits": 171,
+      "exit_counts": {
+        "2": 1,
+        "0": 170
+      },
+      "all_sampled_masks_88": true,
+      "binary_bytes": 3711696
+    }
+  ],
+  "specific_instrumentation": "Direct public decoder and whole sanitizer CLI; control shared library, compiler and native stock programs were separate.",
+  "stock_frames": 142,
+  "stock_samples": 4883195,
+  "stock_raw_bytes": 4972804,
+  "stock_different_samples": 0,
+  "malformed": 53,
+  "native_sanitizer_outcomes": {
+    "success": 145,
+    "refusal": 198
+  },
+  "all_native_sanitizer_stderr_empty": true,
+  "public_cli_outcomes": {
+    "cli-ordinary:forced": 144,
+    "cli-ordinary:pipe": 144,
+    "cli-sanitized:forced": 144,
+    "cli-sanitized:pipe": 144,
+    "cli-ordinary:refusal": 8,
+    "cli-sanitized:refusal": 8
+  },
+  "successful_cli_outputs_match_native_bytes": true,
+  "processes": {
+    "total": 1480,
+    "exits": {
+      "0": 1266,
+      "1": 214
+    },
+    "native_operations_observed": 801
+  },
+  "four_component_cases": 19,
+  "external_four_component_cases": [
+    "libjpeg-four-80000",
+    "libjpeg-four-80110",
+    "libjpeg-four-120011",
+    "libjpeg-four-120100",
+    "libjpeg-four-121111",
+    "libjpeg-four-121001"
+  ],
+  "separate_independent_exceptions": [
+    {
+      "case": "pydicom-JPEG-LL.dcm",
+      "independent_equal": true,
+      "native_sample_count": 262144,
+      "stock_differences": 262129
+    },
+    {
+      "case": "lossless-category16-implicit32768",
+      "independent_equal": true,
+      "native_sample_count": 1,
+      "stock_differences": 1
+    }
+  ],
+  "fourth_component_interpolation": {
+    "8": {
+      "frame": [
+        19,
+        23
+      ],
+      "coded_alpha": [
+        10,
+        12
+      ],
+      "coded_samples": 120,
+      "expanded_samples": 437,
+      "stock_different_from_component_interpolation": 0,
+      "first_difference": null
+    },
+    "12": {
+      "frame": [
+        19,
+        23
+      ],
+      "coded_alpha": [
+        10,
+        12
+      ],
+      "coded_samples": 120,
+      "expanded_samples": 437,
+      "stock_different_from_component_interpolation": 187,
+      "first_difference": {
+        "x": 5,
+        "y": 1,
+        "stock_storage_word": 63112,
+        "interpolated_word": 63240
+      }
+    }
+  },
+  "comparison_to_frozen_macos": {
+    "same_142_case_names_and_53_refusals": true,
+    "macOS_arm64_interpolation_differences": 185,
+    "x86_64_interpolation_differences": 187
+  },
+  "frame_results": [
+    {
+      "case": "gray-dc",
+      "native_samples": 1,
+      "raw_bytes": 1,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "gray-ac",
+      "native_samples": 323,
+      "raw_bytes": 323,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "gray-restart-wrap",
+      "native_samples": 1377,
+      "raw_bytes": 1377,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "444-interleaved-restart",
+      "native_samples": 969,
+      "raw_bytes": 969,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "422-horizontal",
+      "native_samples": 1071,
+      "raw_bytes": 1071,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "420-interleaved",
+      "native_samples": 503,
+      "raw_bytes": 503,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "420-components-in-reverse-order",
+      "native_samples": 503,
+      "raw_bytes": 503,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "420-separate-scans",
+      "native_samples": 503,
+      "raw_bytes": 503,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "444-split-mixed-scans",
+      "native_samples": 1197,
+      "raw_bytes": 1197,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sof1-16bit-quantization",
+      "native_samples": 187,
+      "raw_bytes": 187,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj444p-default",
+      "native_samples": 3069,
+      "raw_bytes": 3069,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "abbreviated-yuvj444p",
+      "native_samples": 3069,
+      "raw_bytes": 3069,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj444p-optimal",
+      "native_samples": 6669,
+      "raw_bytes": 6669,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj422p-default",
+      "native_samples": 2079,
+      "raw_bytes": 2079,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "abbreviated-yuvj422p",
+      "native_samples": 2079,
+      "raw_bytes": 2079,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj422p-optimal",
+      "native_samples": 4485,
+      "raw_bytes": 4485,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj420p-default",
+      "native_samples": 1567,
+      "raw_bytes": 1567,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "abbreviated-yuvj420p",
+      "native_samples": 1567,
+      "raw_bytes": 1567,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-yuvj420p-optimal",
+      "native_samples": 3383,
+      "raw_bytes": 3383,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "progressive-gray",
+      "native_samples": 1235,
+      "raw_bytes": 1235,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "progressive-444-restarts",
+      "native_samples": 2925,
+      "raw_bytes": 2925,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "progressive-420-restarts",
+      "native_samples": 2367,
+      "raw_bytes": 2367,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "progressive-dc-only",
+      "native_samples": 503,
+      "raw_bytes": 503,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "progressive-partial-spectral",
+      "native_samples": 503,
+      "raw_bytes": 503,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-gray",
+      "native_samples": 551,
+      "raw_bytes": 1102,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-gray-dqt16",
+      "native_samples": 551,
+      "raw_bytes": 1102,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-444",
+      "native_samples": 1653,
+      "raw_bytes": 3306,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-422",
+      "native_samples": 1121,
+      "raw_bytes": 2242,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-420",
+      "native_samples": 851,
+      "raw_bytes": 1702,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-progressive-gray",
+      "native_samples": 551,
+      "raw_bytes": 1102,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "12-progressive-420",
+      "native_samples": 851,
+      "raw_bytes": 1702,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "testorig12.jpg",
+      "native_samples": 50923,
+      "raw_bytes": 101846,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "testorig.jpg",
+      "native_samples": 50923,
+      "raw_bytes": 50923,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "testimgint.jpg",
+      "native_samples": 50923,
+      "raw_bytes": 50923,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "Landscape_5.jpg",
+      "native_samples": 3240000,
+      "raw_bytes": 3240000,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.progressive.jpeg",
+      "native_samples": 46350,
+      "raw_bytes": 46350,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.q50.420.progressive.jpeg",
+      "native_samples": 23250,
+      "raw_bytes": 23250,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.q50.422.progressive.jpeg",
+      "native_samples": 30900,
+      "raw_bytes": 30900,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.q50.444.progressive.jpeg",
+      "native_samples": 46350,
+      "raw_bytes": 46350,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.separate.dc.progression.progressive.jpeg",
+      "native_samples": 23250,
+      "raw_bytes": 23250,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-1",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-2",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-3",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-4",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-5",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-6",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-predictor-7",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-2-pt0",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-4-pt1",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-8-pt3",
+      "native_samples": 437,
+      "raw_bytes": 437,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-10-pt1",
+      "native_samples": 437,
+      "raw_bytes": 874,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-12-pt0",
+      "native_samples": 437,
+      "raw_bytes": 874,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-gray-16-pt0",
+      "native_samples": 437,
+      "raw_bytes": 874,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-planar-444-split",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-planar-422",
+      "native_samples": 897,
+      "raw_bytes": 1794,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-planar-420",
+      "native_samples": 677,
+      "raw_bytes": 677,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-bgr",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-abgr",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-9bit-rct",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-9bit-rct-alpha",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-bgr48",
+      "native_samples": 1311,
+      "raw_bytes": 2622,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-rgba64",
+      "native_samples": 1748,
+      "raw_bytes": 3496,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-bgr48-16",
+      "native_samples": 1311,
+      "raw_bytes": 2622,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj444p-pred1",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj444p-pred2",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj444p-pred3",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj422p-pred1",
+      "native_samples": 2325,
+      "raw_bytes": 2325,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj422p-pred2",
+      "native_samples": 2325,
+      "raw_bytes": 2325,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj422p-pred3",
+      "native_samples": 2325,
+      "raw_bytes": 2325,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj420p-pred1",
+      "native_samples": 1755,
+      "raw_bytes": 1755,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj420p-pred2",
+      "native_samples": 1755,
+      "raw_bytes": 1755,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-yuvj420p-pred3",
+      "native_samples": 1755,
+      "raw_bytes": 1755,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgr24-pred1",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgr24-pred2",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgr24-pred3",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgra-pred1",
+      "native_samples": 4588,
+      "raw_bytes": 4588,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgra-pred2",
+      "native_samples": 4588,
+      "raw_bytes": 4588,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-bgra-pred3",
+      "native_samples": 4588,
+      "raw_bytes": 4588,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "pydicom-JPGLosslessP14SV1_1s_1f_8b.dcm",
+      "native_samples": 786432,
+      "raw_bytes": 786432,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-numeric-rgb",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "named-rgb-no-app14",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-rgb-progressive",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-rgb12",
+      "native_samples": 1311,
+      "raw_bytes": 2622,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "named-rgb-440",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "named-rgb-422",
+      "native_samples": 1311,
+      "raw_bytes": 1311,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-rgb-420",
+      "native_samples": 677,
+      "raw_bytes": 677,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-cmyk",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "named-cmyk-no-app14",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-cmyk-progressive",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-ycck",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-ycck-progressive",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-cmyk-420-full-k",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-cmyk-420-small-k",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "adobe-ycck-420",
+      "native_samples": 1748,
+      "raw_bytes": 1748,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.cmyk.jpeg",
+      "native_samples": 61800,
+      "raw_bytes": 61800,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "video-001.rgb.jpeg",
+      "native_samples": 23250,
+      "raw_bytes": 23250,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-baseline-full",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-baseline-limited",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-progressive-full",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-progressive-limited",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-lossless-full",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-440-lossless-limited",
+      "native_samples": 1053,
+      "raw_bytes": 1053,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-baseline-full",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-baseline-limited",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-progressive-full",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-progressive-limited",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-lossless-full",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "sampling-411-lossless-limited",
+      "native_samples": 779,
+      "raw_bytes": 779,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "range-comment-exact",
+      "native_samples": 507,
+      "raw_bytes": 507,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "range-comment-LF",
+      "native_samples": 507,
+      "raw_bytes": 507,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "range-comment-nul-tail",
+      "native_samples": 507,
+      "raw_bytes": 507,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "range-comment-suffix",
+      "native_samples": 507,
+      "raw_bytes": 507,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "range-comment-late",
+      "native_samples": 507,
+      "raw_bytes": 507,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-mjpeg-limited-444",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-limited-444",
+      "native_samples": 3441,
+      "raw_bytes": 3441,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-mjpeg-limited-422",
+      "native_samples": 2325,
+      "raw_bytes": 2325,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-limited-422",
+      "native_samples": 2325,
+      "raw_bytes": 2325,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-mjpeg-limited-420",
+      "native_samples": 1755,
+      "raw_bytes": 1755,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "stock-ljpeg-limited-420",
+      "native_samples": 1755,
+      "raw_bytes": 1755,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-photo-440-baseline",
+      "native_samples": 67873,
+      "raw_bytes": 67873,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-photo-440-progressive",
+      "native_samples": 67873,
+      "raw_bytes": 67873,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-photo-411-baseline",
+      "native_samples": 50809,
+      "raw_bytes": 50809,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-photo-411-progressive",
+      "native_samples": 50809,
+      "raw_bytes": 50809,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-444",
+      "native_samples": 2268,
+      "raw_bytes": 2268,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-permuted-scan-ids",
+      "native_samples": 2268,
+      "raw_bytes": 2268,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-444-progressive",
+      "native_samples": 2268,
+      "raw_bytes": 2268,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-420",
+      "native_samples": 1442,
+      "raw_bytes": 1442,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-420-small-k",
+      "native_samples": 1442,
+      "raw_bytes": 1442,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-420-small-k-progressive",
+      "native_samples": 1442,
+      "raw_bytes": 1442,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-12-444",
+      "native_samples": 2268,
+      "raw_bytes": 4536,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-12-cmyk",
+      "native_samples": 2268,
+      "raw_bytes": 4536,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-12-ycck-progressive",
+      "native_samples": 2268,
+      "raw_bytes": 4536,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-12-420-cmyk",
+      "native_samples": 1442,
+      "raw_bytes": 2884,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "alpha-12-420-progressive",
+      "native_samples": 1442,
+      "raw_bytes": 2884,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "arbitrary-three-ids-beginning-R",
+      "native_samples": 1701,
+      "raw_bytes": 1701,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "lossless-nine-bit-arbitrary-ids",
+      "native_samples": 1428,
+      "raw_bytes": 1428,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-80000",
+      "native_samples": 4588,
+      "raw_bytes": 4588,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-80110",
+      "native_samples": 2902,
+      "raw_bytes": 2902,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-120011",
+      "native_samples": 4588,
+      "raw_bytes": 9176,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-120100",
+      "native_samples": 2902,
+      "raw_bytes": 5804,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-121111",
+      "native_samples": 2902,
+      "raw_bytes": 5804,
+      "stock_sample_differences": 0
+    },
+    {
+      "case": "libjpeg-four-121001",
+      "native_samples": 4588,
+      "raw_bytes": 9176,
+      "stock_sample_differences": 0
+    }
+  ],
+  "scope": "ad82 refuses the subsampled twelve-bit fourth plane. Its secondary stock interpolation witness is separate from the 142 stock-exact frames. No later decoder was used in this run."
+}
