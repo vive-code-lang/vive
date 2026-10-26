@@ -13,6 +13,7 @@
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/common.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/log.h>
 #include <libavutil/mem.h>
@@ -20,10 +21,14 @@
 
 /* The CLI supplies paths; only the private checked module can mint and use handles. */
 extern bool vive_transcode(uint64_t pixfmt, uint64_t limit, uint64_t *frames);
+#ifdef VIVE_WITH_HFLIP
+extern bool vive_hflip_row(const uint8_t *src, size_t src_len, uint8_t *dst, size_t dst_len,
+                           uint64_t pixels, uint64_t pixel_bytes, uint64_t *written);
+#endif
 
 struct Command {
     const char *input, *output;
-    bool overwrite, reported;
+    bool overwrite, hflip, reported;
 #ifdef VIVE_TRANSCODE_TESTS
     bool trace;
     const char *failure;
@@ -358,6 +363,39 @@ bool vt_frame_free(uint64_t handle)
     return cleanup("frame_free", handle);
 }
 
+static int pack_frame(uint8_t *dst, int size, const AVFrame *f, enum AVPixelFormat format)
+{
+#ifdef VIVE_WITH_HFLIP
+    if (command.hflip) {
+        uint8_t *planes[4];
+        int stride[4];
+        int rc = av_image_fill_arrays(planes, stride, dst, format, f->width, f->height, 1);
+        if (rc < 0)
+            return rc;
+        int count = format == AV_PIX_FMT_RGB24 ? 1 : 3;
+        int pixel_bytes = format == AV_PIX_FMT_RGB24 ? 3 : 1;
+        for (int p = 0; p < count; ++p) {
+            int rows = p ? AV_CEIL_RSHIFT(f->height, 1) : f->height;
+            int pixels = stride[p] / pixel_bytes;
+            for (int y = 0; y < rows; ++y) {
+                uint64_t written;
+                const uint8_t *src = f->data[p] + (ptrdiff_t)y * f->linesize[p];
+                uint8_t *row = planes[p] + (ptrdiff_t)y * stride[p];
+                if (inject("hflip_row", (uintptr_t)f))
+                    return AVERROR(EIO);
+                if (!vive_hflip_row(src, stride[p], row, stride[p], pixels, pixel_bytes, &written) ||
+                    written != (uint64_t)stride[p])
+                    return AVERROR_INVALIDDATA;
+                event("filter", "row", (uintptr_t)f, p);
+            }
+        }
+        return size;
+    }
+#endif
+    return av_image_copy_to_buffer(dst, size, (const uint8_t *const *)f->data,
+                                   f->linesize, format, f->width, f->height, 1);
+}
+
 bool vt_write(uint64_t handle, uint64_t frame, uint64_t pixfmt)
 {
     struct RawOutput *out = (struct RawOutput *)(uintptr_t)handle;
@@ -376,26 +414,26 @@ bool vt_write(uint64_t handle, uint64_t frame, uint64_t pixfmt)
     int size = av_image_get_buffer_size(format, f->width, f->height, 1);
     if (size < 0)
         return failure("raw frame size", size);
-    bool packed = format == AV_PIX_FMT_RGB24 && f->linesize[0] == 3 * f->width;
+    bool packed = !command.hflip && format == AV_PIX_FMT_RGB24 && f->linesize[0] == 3 * f->width;
     event("layout", "stride", frame, f->linesize[0]);
     const uint8_t *bytes = f->data[0];
     if (!packed) {
         av_fast_malloc(&out->packed, &out->capacity, size);
         if (!out->packed)
             return failure("pack image", AVERROR(ENOMEM));
-        int rc = av_image_copy_to_buffer(out->packed, size, (const uint8_t *const *)f->data,
-                                         f->linesize, format, f->width, f->height, 1);
+        int rc = pack_frame(out->packed, size, f, format);
         if (rc < 0)
             return failure("pack image", rc);
         bytes = out->packed;
     }
     if (fwrite(bytes, 1, size, out->file) != (size_t)size)
         return failure("write frame", AVERROR(errno ? errno : EIO));
-    event("write", packed ? "packed" : "planes", handle, size);
+    event("write", command.hflip ? "hflip" : packed ? "packed" : "planes", handle, size);
     return true;
 }
 
-int vt_run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt, uint64_t limit)
+static int run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt,
+                       uint64_t limit, bool hflip)
 {
     struct sigaction previous, ignore = { .sa_handler = SIG_IGN };
     uint64_t frames;
@@ -405,7 +443,7 @@ int vt_run_command(const char *input, const char *output, bool overwrite, uint64
         return 1;
     }
     command = (struct Command){ .input = strcmp(input, "-") == 0 ? "pipe:0" : input,
-                                .output = output, .overwrite = overwrite };
+                                .output = output, .overwrite = overwrite, .hflip = hflip };
 #ifdef VIVE_TRANSCODE_TESTS
     command.trace = getenv("VIVE_TRANSCODE_TRACE") != NULL;
     command.failure = getenv("VIVE_TRANSCODE_FAIL");
@@ -419,3 +457,16 @@ int vt_run_command(const char *input, const char *output, bool overwrite, uint64
         fputs("vive-ffmpeg: native video transcode refused\n", stderr);
     return ok && !command.reported ? 0 : 1;
 }
+
+int vt_run_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt, uint64_t limit)
+{
+    return run_command(input, output, overwrite, pixfmt, limit, false);
+}
+
+#ifdef VIVE_WITH_HFLIP
+int vt_run_hflip_command(const char *input, const char *output, bool overwrite, uint64_t pixfmt,
+                         uint64_t limit)
+{
+    return run_command(input, output, overwrite, pixfmt, limit, true);
+}
+#endif

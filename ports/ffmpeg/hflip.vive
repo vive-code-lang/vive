@@ -1,0 +1,47 @@
+import storage
+
+# Reverse whole pixels in one visible row. src and dst may include trailing padding.
+proc hflip_row in src:bytes dst:mutbytes pixels:word pixel_bytes:word written?:word ok = written err =
+  locals input_cap:word output_cap:word cap:word limit:word rem:word left:word at:word sample:word
+  bytes.len input_cap src
+  bytes.len output_cap dst
+  select.le cap input_cap output_cap input_cap output_cap
+  set at 0
+  eq pixel_bytes 1 -> planar rgb24
+rgb24:
+  eq pixel_bytes 3 ?
+  divmod limit rem cap 3 ?
+  le pixels limit ?
+  mul left pixels 3
+rgb_next:
+  eq left 0 -> finish rgb_pixel
+rgb_pixel:
+  sub left left 3
+  bytes.read sample src left u24le ?
+  bytes.write dst at u24le sample ?
+  add at at 3
+  jump rgb_next
+planar:
+  le pixels cap ?
+  set left pixels
+planar_next:
+  le 8 left -> group tail
+group:
+  # Opposite byte orders reverse eight one-byte pixels in one transfer.
+  sub left left 8
+  bytes.read sample src left u64be ?
+  bytes.write dst at u64le sample ?
+  add at at 8
+  jump planar_next
+tail:
+  eq left 0 -> finish octet
+octet:
+  sub left left 1
+  bytes.load sample src left ?
+  bytes.store dst at sample ?
+  add at at 1
+  jump tail
+finish:
+  set written at
+  return ok
+end

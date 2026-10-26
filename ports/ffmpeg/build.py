@@ -71,7 +71,8 @@ def main():
         ffmpeg = args.ffmpeg_build.resolve()
         transcode = PORT / "transcode"
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
-        flags += ["-DVIVE_WITH_TRANSCODE", "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
+        formats += export("hflip", ["hflip_row"])
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
         if args.transcode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")
         host += [transcode / "command.c", transcode / "host.c"]
