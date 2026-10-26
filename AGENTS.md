@@ -51,6 +51,7 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 
 ## Source map and measured state
 
+- `surface/README.md`, `surface/PLAN.md`, `surface/DECISIONS.md`, `surface/CORE_INTERFACE.md`, `surface/RESEARCH.md`, `surface/PROGRESS.json`: consolidated active Surface plan, decision status, reviewed Core boundary, research trace and implementation checkpoint. Start here for Surface work; preserve the earlier research sources and their evidence limits.
 - `prompt/1_Intro.txt`: project brief, with canonical naming.
 - `docs/vive/`: full proposed specification, 100 language dossiers, 47 consolidated advantages, 44 limitations, 24 requirements and 91 finding dispositions.
 - `docs/vive/PROGRESS.json`: resumable implementation/research checkpoint.

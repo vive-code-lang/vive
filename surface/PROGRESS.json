@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "layer": "Surface",
+  "owner": "Shahzad team",
+  "phase": "plan-consolidated",
+  "implementation_status": "not-started",
+  "implemented_surface_features": [],
+  "entry_document": "surface/README.md",
+  "plan": "surface/PLAN.md",
+  "decisions": "surface/DECISIONS.md",
+  "core_interface": "surface/CORE_INTERFACE.md",
+  "research_map": "surface/RESEARCH.md",
+  "reviewed_core_revision": "f2c1433ec307558b4e4ee8b0ca785442c6233d5d",
+  "core_boundary_status": "source-inspected; active Core/interop work must be rechecked before integration",
+  "next_milestone": "S1",
+  "milestones": [
+    {
+      "id": "S0",
+      "status": "complete",
+      "deliverable": "Consolidated plan, decision ledger, reviewed Core boundary and evidence map"
+    },
+    {
+      "id": "S1",
+      "status": "not-started",
+      "gates": [
+        "G0"
+      ],
+      "deliverable": "Independent semantic-contract corpus and declared initial subset"
+    },
+    {
+      "id": "S2",
+      "status": "not-started",
+      "gates": [
+        "G1"
+      ],
+      "deliverable": "One Surface development candidate through Core checking and native/reference execution"
+    },
+    {
+      "id": "S3",
+      "status": "not-started",
+      "gates": [
+        "G2"
+      ],
+      "deliverable": "Held-out familiar/compact/structured authoring comparison before syntax freeze"
+    },
+    {
+      "id": "S4",
+      "status": "not-started",
+      "gates": [
+        "G3"
+      ],
+      "deliverable": "Deterministic interfaces, bounded checking, dependency invalidation and compiler budgets"
+    },
+    {
+      "id": "S5",
+      "status": "not-started",
+      "gates": [
+        "G4",
+        "G5"
+      ],
+      "deliverable": "Staged data, collection and resource-aware lowering with independent acceptance"
+    },
+    {
+      "id": "S6",
+      "status": "not-started",
+      "gates": [
+        "G3",
+        "G4",
+        "G5"
+      ],
+      "deliverable": "Representation, sharing, specialization and optional implementation experiments"
+    },
+    {
+      "id": "S7",
+      "status": "not-started",
+      "gates": [
+        "G6"
+      ],
+      "deliverable": "Application migration and feature-equivalent complete deployment gate"
+    }
+  ],
+  "settled_decisions": [
+    "SD-001",
+    "SD-002",
+    "SD-003",
+    "SD-004",
+    "SD-005",
+    "SD-006",
+    "SD-007",
+    "SD-008"
+  ],
+  "research_constraints": [
+    "SC-001",
+    "SC-002",
+    "SC-003",
+    "SC-004",
+    "SC-005",
+    "SC-006",
+    "SC-007"
+  ],
+  "open_choices": [
+    "SO-001",
+    "SO-002",
+    "SO-003",
+    "SO-004",
+    "SO-005",
+    "SO-006",
+    "SO-007",
+    "SO-008",
+    "SO-009",
+    "SO-010"
+  ],
+  "preserved_research": {
+    "original_brief": "prompt/1_Intro.txt",
+    "first_principles": "docs/vive/17-first-principles.md",
+    "numeric_prototype_guide": "docs/vive/18-domain-frontend.md",
+    "requirements": "docs/vive/data/requirements.json",
+    "finding_dispositions": "docs/vive/data/design-coverage.json",
+    "gate_ledger": "docs/vive/data/first-principles-gates.json"
+  },
+  "proof_boundary": "Core model theorems and the independent proofs/lean model do not prove a Surface compiler or its native translation.",
+  "parity_status": "Full DefraDB parity and complete-application size/performance superiority remain unproved and unmeasured for Surface.",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "workflow": "main-only; preserve others work; routine coordination and verified push broadcasts; private MCP configuration stays local",
+  "experimental_host_compiler_revision": "9e6f36f183d2add212a697a0722d27b619bd07bd",
+  "external_followups": [
+    {
+      "path": "docs/vive/20-vive-2-design.md",
+      "owner": "Jeff / Scoped Loans",
+      "status": "announced-not-published",
+      "next": "Cross-reference and reconcile after publication/review; no design adoption implied."
+    }
+  ]
+}

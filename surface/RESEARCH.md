@@ -1,0 +1,41 @@
+# Surface research and evidence map
+
+The research remains at its original paths. Surface owns this consolidation and the active [plan](PLAN.md), not a replacement set of research catalogues. The current decision status is in [DECISIONS.md](DECISIONS.md).
+
+## Source hierarchy
+
+Later explicit owner decisions take precedence over contrary assumptions in the original brief or older proposals. The [original brief](https://github.com/vive-code-lang/vive/blob/main/prompt/1_Intro.txt) defines the research ambition and required studies. The first-principles review reopens production design choices; executable prototypes establish only their documented subsets. Core source and pinned experiments establish their own current boundaries.
+
+| Source | What to carry into Surface | Remaining limit |
+| --- | --- | --- |
+| [100-language audit](../docs/vive/02-language-audit.md), [coverage ledger](../docs/vive/data/coverage.json) | Mechanisms and workload conditions across all 100 entries | Historical/source gaps remain recorded; inventory coverage is not universal performance evidence |
+| [MASTER_PROS](../docs/vive/MASTER_PROS.md), [MASTER_CONS](../docs/vive/MASTER_CONS.md) | The two canonical catalogues: 47 advantages and 44 limitations | Do not create additional master lists or promise every conflicting advantage simultaneously |
+| [Design dispositions](../docs/vive/design-coverage.md), [machine ledger](../docs/vive/data/design-coverage.json) | All 91 finding dispositions, tradeoffs, costs and validation obligations | Proposed mechanisms are not achieved capabilities |
+| [Requirements](../docs/vive/05-requirements.md), [machine requirements](../docs/vive/data/requirements.json) | REQ-001 through REQ-024 and their acceptance conditions | Quantitative hurdles remain provisional; full acceptance is unrun |
+| [Architecture alternatives](../docs/vive/04-architecture.md) | Composable mechanisms, optional runtime, closed interfaces and competing architectures | Older familiar-source/Rust-backend recommendations are not final Surface choices |
+| [First-principles review](../docs/vive/17-first-principles.md), [gate ledger](../docs/vive/data/first-principles-gates.json) | Agent task cost; meaning/contract/representation split; G0-G6 | Production syntax, numeric fallback, memory and backend choices require evidence |
+| [Numeric frontend](../docs/vive/18-domain-frontend.md), [raw results](../docs/vive/results/domain-frontend.json) | Declared domains, monomorphic inference, guards and API fingerprints as executable controls | Signed 64-bit transport; no automatic narrow storage, broad effects or integrated Surface/Core compiler |
+| [Resource/SSH study](../docs/vive/07-resources-and-ssh.md), [parallelism study](../docs/vive/08-parallelism.md) | Lifecycle, cancellation and concurrent-checking requirements | Controlled fixtures and models do not establish remote completion or every platform capability |
+| [Size experiments](../docs/vive/14-size-optimization.md), [Defra baselines](../docs/vive/15-defra-baselines.md) | Share retained bodies, inspect feature roots, compare equivalent complete deployments | Small kernels and default Go/Rust binaries with different features are not a parity win |
+| [DefraDB design study](../docs/vive/19-defradb-language-design.md), [substitution plan](../docs/vive/research/defradb-substitution.md) | Typed views, lawful planner rewrites, explicit errors, host ownership and staged migration | Database semantics, current helper results and full product parity are distinct |
+| [Core design](../core/DESIGN.md), [Core source guide](../core/examples/README.md), [pilot](../core/bench/defradb-ordering/README.md) | Existing checked target and independent execution/integration evidence | Surface translation and future host-view/borrowed interfaces need separate validation |
+| [Independent Lean checkpoint](../docs/vive/19-lean-core.md) | Scope-aware formal evidence and reproducible axiom audit | Separate proof project; not an end-to-end production compiler theorem |
+| [Evaluation](../docs/vive/11-evaluation.md), [original roadmap](../docs/vive/13-roadmap.md) | Independent oracles, held-out agent tasks, full accounting and B001-B017 | Historical estimates are not a new implementation schedule |
+
+## Evidence that must not be overstated
+
+- The numeric-domain report records 3,774 valid native checks, 48 sampled native traps and 4,647 Wasm cases. These validate the numeric prototype, not Surface.
+- The older 1,848-byte native / 243-byte Wasm kernel and the bounded-domain 1,792-byte / 210-byte artifacts have different contracts/export sets. They are separate experiments, not a direct reduction claim.
+- The 64-layout body-sharing experiment motivates sharing and selective specialization. Dictionary, metadata, application behavior and total deployment costs remain part of acceptance.
+- Retained Defra generic families total roughly 10.3 MB of executable code; that is attribution, not a removable-byte forecast. Conservative safe linker folding saved zero bytes in that control.
+- Recorded ordering-pilot work passes a 251,199-case differential corpus and retains real query-crate test evidence. Initial copy/packing-inclusive native calls are slower than direct Rust. Later controls and renderer probes have their own revisions; neither a prepared-input timing nor a successful model proof establishes the final host-data interop target.
+- The newer [direct-host integration](../core/bench/defradb-ordering/integration/direct/README.md) retains results for 251,199 original-name cases, 18 string edge cases and 652 query tests, with zero Rust allocator attempts in its sampled helper calls. Its host compiler and review boundary are separate from the ordinary owned-buffer proof; final pinned performance and full-database claims remain open.
+- The complete Defra feature-parity, deployment-size and throughput gate is still open. Historical headline Go/Rust CLI sizes use different capability bundles.
+
+These are retained results, not new runs performed by this documentation consolidation. Consult raw reports for source/toolchain pins and limitations before using numbers.
+
+## How to resume
+
+Read `PROGRESS.json`, choose the next bounded milestone from `PLAN.md`, consult the relevant decision IDs and retrieve only the source sections needed. Keep the original requirement/finding IDs in tests, design changes and measurement reports. Update implementation and evidence status independently; document unrun or unsupported behavior explicitly.
+
+Jeff's team has announced a separate design synthesis at `docs/vive/20-vive-2-design.md`. At this checkpoint its publication/review is pending. Reconcile and link that work when it is published, preserving the distinction between proposed mechanisms and adopted owner decisions. It does not silently replace this plan or the current Surface/Core names.

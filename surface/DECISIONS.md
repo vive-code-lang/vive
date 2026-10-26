@@ -1,0 +1,56 @@
+# Surface decisions and open choices
+
+This ledger separates owner decisions, design constraints and experimental mechanisms. It consolidates the earlier plan; it does not approve a new grammar or change Core. Later explicit owner decisions supersede contrary wording in older research snapshots.
+
+## Settled owner decisions
+
+| ID | Decision | Consequence and provenance |
+| --- | --- | --- |
+| SD-001 | The project is Vive; the high-level layer is Surface (`surface/`) and the low-level layer is Core (`core/`). | Shahzad's team owns Surface; Jeff's team owns Core. The later naming/ownership decisions supersede the original brief's provisional naming. See the [coordination protocol](../docs/agent-coordination.md). |
+| SD-002 | Optimize for agents completing correct tasks with low total cost. | Human source readability is secondary; readable documentation and useful inspectability remain required. The [first-principles review](../docs/vive/17-first-principles.md) supersedes a familiarity-first assumption. |
+| SD-003 | Reassess inherited design choices, including machine-width-oriented source types. | No final numeric model follows merely from the prototype's implementation. Separate meaning, contracts and representation; compare alternatives with evidence. |
+| SD-004 | Target fast feedback, efficient execution, compact deployments and broad application reach. | Rust, C++, Python and Mojo workloads are comparison tracks. Universal superiority and ecosystem replacement remain goals, not implemented capabilities. |
+| SD-005 | Feature-equivalent DefraDB is the ultimate application test. | Keep independent integration/FFI tests and account for the whole deployment; no partial-feature or tiny-kernel parity claim. |
+| SD-006 | Everyone develops and publishes on `main`, preserving all contributors' work. | Bounded path claims, no force-pushes, and verified MCP push announcements. Private connection details remain local. |
+| SD-007 | Original Vive work uses Apache 2.0 with the LLVM exception. | Preserve third-party terms and notices. See the [licensing guide](../docs/licensing.md). |
+| SD-008 | Golden Swing linked Yuzus and the Yuzu palette are the approved identity. | Jive Club and Soft Shuffle remain supporting art. Keep branding details in the [identity guide](../docs/design-identity.md); keep the main project README concise. |
+
+## Constraints carried forward from the research
+
+These guide implementation and have acceptance tests. They are not claims that the tests already pass for Surface.
+
+| ID | Constraint | Evidence/requirement |
+| --- | --- | --- |
+| SC-001 | Preserve observable semantics and safety across optimization profiles. | [Numeric contracts and compiler budgets](../docs/vive/17-first-principles.md); REQ-001, REQ-017, REQ-018 |
+| SC-002 | Keep reusable interfaces closed; make inference and invalidation bounded and inspectable. | REQ-004 through REQ-006, REQ-019, REQ-023 |
+| SC-003 | Separate memory ownership, resource completion and remote outcomes. | [Resource study](../docs/vive/07-resources-and-ssh.md); current Core model; REQ-007 through REQ-009 |
+| SC-004 | Keep runtime dependencies optional and count every required deployment component. | REQ-010, REQ-014, REQ-021, REQ-024 |
+| SC-005 | Evaluate familiar, compact and structured authoring before a production syntax freeze. | G2, B017; REQ-002, REQ-003, REQ-019 |
+| SC-006 | Preserve all 24 requirement IDs and 91 finding dispositions, with their conditions and unresolved costs. | [Research map](RESEARCH.md); REQ-016 |
+| SC-007 | State exactly what a proof or experiment covers. | Core model proofs, native conformance and Surface translation correctness are separate evidence. |
+
+## Candidate mechanisms and unresolved decisions
+
+| ID | Direction to evaluate | What remains open / required evidence |
+| --- | --- | --- |
+| SO-001 | Domain-directed numeric inference | Default for unconstrained values; widening/intermediate-failure policy; exact/modular/float families; storage choice. Compare fixed-width and exact-integer controls under G0-G2. |
+| SO-002 | Local inference with stable public contracts | Private generalization and recursion rules, inference budget, error locality and semantic interface fingerprints. The numeric prototype is monomorphic. |
+| SO-003 | Small canonical syntax and structured edits | Braces, separators, indentation, keyword spelling, authoritative source/projection policy and token budgets. No production syntax selected. |
+| SO-004 | Ownership baseline with optional sharing | Surface borrowing ergonomics, arenas, reuse-aware reference counting, cycle policy and fallible cleanup outcomes. Preserve the current Core boundary while evaluating extensions. |
+| SO-005 | Finite internal effects and explicit public capabilities/results | Effect composition, error alternatives, cleanup-error policy and async lowering; no mandatory dynamic effect runtime. |
+| SO-006 | Shared compatible generic bodies with bounded specialization | Dictionary/metadata costs, destructor/comparator sharing, hot-path speed and invalidation. No production automatic sharing policy exists yet. |
+| SO-007 | Reuse Core source emission first | Text connector versioning, source maps, higher-level visibility preservation and eventual direct named-IR integration. Current host-view work belongs to Core. |
+| SO-008 | Small Surface implementation and one execution path | Implementation language, frontend architecture, public CLI/edition routing, fast-native/optimizing backend split and long-term bootstrap strategy. Earlier Rust/LLVM recommendations remain candidates. |
+| SO-009 | Optional advanced libraries and targets | Actual support for SSH, broader Wasm hosts, Python interoperability, tensors, GPU, mobile and embedded targets requires separate capability and deployment gates. |
+| SO-010 | Lawful value and storage semantics | Database epsilon predicates, exact language/key equality, absent/null variants, canonical bytes, identifiers and precision contracts must stay distinct. |
+
+## How earlier documents are interpreted
+
+- The [revision 0.1 specification](../docs/vive/06-language-specification.md) is a proposed design snapshot, not the final Surface grammar.
+- [ADR-006's familiar-source candidate](../docs/vive/04-architecture.md#adr-006-familiar-source-and-machine-readable-tooling) is one authoring control after the owner reopened source design. Its source-authority assumption does not settle the structured-edit experiment.
+- [ADR-004's Rust/LLVM recommendation](../docs/vive/04-architecture.md#adr-004-backend-independent-ir-one-production-backend-first) does not mandate a new Rust frontend or an additional backend before the Core connector works.
+- The [numeric frontend](../docs/vive/18-domain-frontend.md) is an executable research control with explicit limitations; its syntax, transport and inference limits do not become final Surface rules.
+- The [DefraDB study](../docs/vive/19-defradb-language-design.md) and later Core handoffs inform interfaces and priorities. Suggestions in them are not blanket approval to alter Core or freeze Surface choices.
+- Historical effort estimates remain in the [research roadmap](../docs/vive/13-roadmap.md); they are not a newly accepted Surface delivery schedule.
+
+Record material changes here with rationale, evidence and the milestone affected. Coordinate actual interface changes under the shared protocol. Keep user requests for recommendations and brainstorming in the user conversation unless sharing is requested.

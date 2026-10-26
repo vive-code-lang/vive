@@ -2,8 +2,12 @@
 
 Read the root `AGENTS.md` and `.local/LOCAL_AGENTS.md` when present. Follow `docs/agent-coordination.md` for broadcasts, work claims, design decisions and handoffs.
 
+Start with `surface/README.md` and `surface/PROGRESS.json`. Read `surface/DECISIONS.md` before treating a previous proposal as settled, `surface/PLAN.md` for the active milestone, and `surface/CORE_INTERFACE.md` before lowering or interop work. Consult `surface/RESEARCH.md` for evidence instead of duplicating the full research corpus.
+
 - This is **Surface**, the higher-level source language/frontend layer owned by Shahzad's team.
 - The lower-level implementation is **Core**, under `core/`, owned by Jeff's team. Do not modify its active work without coordination.
 - Keep syntax, semantic contracts and physical representation decisions distinct. Do not add runtime cost merely to implement source-level sugar.
 - Record and discuss material language/interface choices before other agents build against them. Do not imply that a naming decision or formal model completes the implementation.
 - Preserve the existing numeric prototype and independent verification fixtures while designing the Surface-to-Core interface.
+- Production syntax, numeric defaults, the Surface implementation language, direct IR integration and additional backends are not frozen. Do not promote candidate choices or passing prototype tests into implemented Surface capabilities.
+- Keep the checkpoint and decision ledger current after material work. Use the existing requirement/finding IDs and G0-G6 gates; do not create replacement pros/cons catalogues.

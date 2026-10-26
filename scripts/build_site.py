@@ -23,9 +23,13 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs/vive'
+SURFACE = ROOT / 'surface'
 SITE = ROOT / 'site'
 PAGES = [
  ('index','Executive recommendation'), ('01-feasibility','Feasibility & inventory'),
+ ('surface/README','Surface overview'), ('surface/PLAN','Surface development plan'),
+ ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
+ ('surface/RESEARCH','Surface evidence map'),
  ('06-language-specification','Language specification'), ('07-resources-and-ssh','Resources & SSH'),
  ('17-first-principles','First principles: agent-first design'),
  ('18-domain-frontend','Development: numeric-domain frontend'),
@@ -57,6 +61,7 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
     side = f'<aside class="sidebar" id="navigation">{sidebar(prefix, active)}</aside>' if article else ''
     primary = (f'<a href="{prefix}docs/06-language-specification.html">Specification</a><a href="{prefix}docs/02-language-audit.html">The audit</a><a href="{prefix}docs/13-roadmap.html">Roadmap</a>' if article else f'<a href="{prefix}index.html#research">Research</a><a href="{prefix}index.html#binary-size">Results</a><a href="{prefix}index.html#defradb">DefraDB</a><a href="{prefix}docs/06-language-specification.html">Specification</a>')
     overview_assets=f'<link rel="stylesheet" href="{prefix}assets/overview.css"><script src="{prefix}assets/overview.js" defer></script>' if not article else ''
+    article_label = 'Surface / development context' if active.startswith('surface/') else 'Research specification / revision 0.1'
     return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{html.escape(title)} - Vive</title>
@@ -75,7 +80,7 @@ def shell(title, content, prefix='', active='', article=False, toc=''):
 <div class="header-actions"><search><label class="sr-only" for="search">Search research</label><input id="search" type="search" placeholder="Search atlas" autocomplete="off" aria-controls="search-results" aria-expanded="false"><div id="search-results" class="search-results" hidden></div></search>
 <button class="theme-toggle" type="button" aria-label="Change color theme">Theme</button>{'<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>' if article else ''}</div></header>
 {side}<div class="{'reading-layout' if article else 'page-layout'}"><main id="main"{' class="article-main"' if article else ''}>
-{('<div class="article-meta"><span>Research specification / revision 0.1</span><a href="' + prefix + 'source/' + active + '.md">Read source</a></div>') if article else ''}
+{('<div class="article-meta"><span>' + article_label + '</span><a href="' + prefix + 'source/' + active + '.md">Read source</a></div>') if article else ''}
 {content}</main>{'<aside class="toc" aria-label="On this page"><p>On this page</p>' + toc + '</aside>' if article else ''}</div>
 <footer class="footer"><span>Vive / language research</span><span>Evidence, proposals, experiments.</span><a href="{prefix}brand/mascots/yuzu.html">Yuzu art &amp; themes</a><a href="{prefix}docs/bibliography.html">Sources & limitations</a><a href="{prefix}docs/licensing.html">License &amp; notices</a></footer>
 <div id="notice" class="notice" role="status" aria-live="polite"></div></body></html>'''
@@ -101,6 +106,9 @@ def build():
     shutil.copytree(ROOT / 'docs/third-party', SITE / 'docs/third-party')
     for record in DOCS.glob('*.json'):
         shutil.copy(record, SITE / 'docs' / record.name)
+    (SITE / 'docs/surface').mkdir(parents=True, exist_ok=True)
+    for record in SURFACE.glob('*.json'):
+        shutil.copy(record, SITE / 'docs/surface' / record.name)
     (SITE / 'source').mkdir()
     shutil.copy(ROOT / 'AGENTS.md', SITE / 'source/AGENTS.md')
     shutil.copy(ROOT / 'examples/prototype/kernel.vive', SITE / 'source/prototype-kernel.vive')
@@ -111,9 +119,12 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md']
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md', ROOT/'docs/licensing.md'] + sorted(SURFACE.glob('*.md'))
     for source in sources:
-        relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
+        if source.is_relative_to(SURFACE):
+            relative = Path('surface') / source.relative_to(SURFACE)
+        else:
+            relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
         text = source.read_text()
         title = next((line[2:] for line in text.splitlines() if line.startswith('# ')), source.stem)
         parser = markdown.Markdown(extensions=['fenced_code','tables','toc','sane_lists'], extension_configs={'toc': {'toc_depth': '2-3'}})
@@ -138,8 +149,15 @@ def build():
                     if target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
-            if link == '../design-identity.md': link = 'design-identity.md'
-            if link.startswith('../../assets/'):
+            if source.is_relative_to(SURFACE):
+                if link.startswith('../docs/vive/'):
+                    link = '../' + link[len('../docs/vive/'):]
+                elif link.startswith('../docs/'):
+                    link = '../' + link[len('../docs/'):]
+                elif link.startswith('../assets/') or link in ('../LICENSE', '../NOTICE'):
+                    link = '../' + link
+            if link == '../design-identity.md' and not source.is_relative_to(SURFACE): link = 'design-identity.md'
+            if link.startswith('../../assets/') and not source.is_relative_to(SURFACE):
                 return attribute+'="../assets/' + link[len('../../assets/'):] + '"'
             if not re.match(r'^[a-zA-Z]+:', link):
                 link = re.sub(r'\.md(?=#|$)', '.html', link)

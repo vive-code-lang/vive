@@ -1,0 +1,87 @@
+# Surface-to-Core interface
+
+Reviewed against Core at `f2c1433`, including the ordinary admission baseline at `0938e25435db0ca7982573eacf480481ece80029` and the experimental host compiler introduced at `9e6f36f`. This is a source-inspected handoff, not a fresh build result or a permanently frozen API. Core host-view and interop work is active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+
+## Boundary and entry paths
+
+Surface owns source-level syntax, name resolution, semantic domains, high-level visibility, inference, diagnostics and translation. Core owns the checked procedure/control-flow language, resource transitions, host admission, runtime and native lowering. Do not bypass Core checking by generating unchecked native code or constructing admission evidence outside its intended API.
+
+The initial connector emits Core `.vive` source and invokes its existing tools. Both layers use the project's extension; their parsers and current entrypoints are distinct. Do not route an existing Core program through root `./vive` or claim the root numeric frontend already understands Surface.
+
+Core also exposes `LowLevel.compileSource` for a list of named procedures, with optional cold-placement hints. It returns a checked Core program or a diagnostic. Raw named procedures have physical Core types but no source-level frame-visibility metadata. A later direct-IR connector must preserve and check Surface's nominal/private visibility and must agree its contract with Core; success from this API alone does not establish those higher-level rules.
+
+The main source path uses `LowLevel.compileDocument`. `LowLevel.checkExecutable` performs executable entry/exit admission. At the reviewed revision, executable certificates include host-entry admission for the exact checked program, entry procedure and visible host width. Keep those obligations attached to the program actually emitted.
+
+## Development connector
+
+These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
+
+```sh
+lake build
+lake env lean Audit.lean
+lake exe vive check examples/chain.vive
+lake exe vive check-exe examples/chain.vive
+lake exe vive run examples/chain.vive
+lake exe nativeC examples/chain.vive > /tmp/vive-chain.c
+clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-chain.c runtime/runtime.c -o /tmp/vive-chain
+/tmp/vive-chain
+```
+
+For generated standalone programs, substitute the generated Core file. `check` validates procedures; `check-exe` also validates the executable boundary. Keep library procedures with input owners separate from closed executable entries.
+
+Core infers instruction/label contexts from procedure signatures. At the reviewed revision, `main` starts with vacant slots and only supported fresh grants, and both exits discharge the corresponding obligations. Emit every required error edge and preserve ownership across calls, branches and fork/join. Unsupported lowering must produce a Surface diagnostic rather than drop an operation or invent a host capability.
+
+The ordinary scalar transport uses unsigned 64-bit words. It is a physical Core contract, not a decision that every Surface value is an unsigned word. Signed arithmetic, exact integers, floating values, records, spans and foreign layouts need an explicit supported lowering or an agreed Core extension.
+
+## Existing callable export
+
+The ordering pilot supplies an implemented library boundary and an independent corpus:
+
+```sh
+lake exe vive check bench/defradb-ordering/ordering.vive
+lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > /tmp/vive-ordering.c
+clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime /tmp/vive-ordering.c runtime/runtime.c -o /tmp/libvive-ordering.so
+```
+
+This is the Linux C-emission path. Target availability and ABI details require their own checks. The reviewed native CLI uses `BufferExport.check` before `Native.emitExport`; a library export is not the same admission path as a closed `main`.
+
+The implemented pilot accepts a host-owned word buffer, copies it into Core-owned storage, releases the copy and returns a status plus result. Its checked behavior does not imply zero-copy or zero-cost interoperability. Read the [callable ABI](../core/bench/native/README.md#calling-a-core-procedure-from-c-or-rust) and [pilot evidence](../core/bench/defradb-ordering/README.md).
+
+Jeff's interop work targets original Rust host data without caller-visible repacking/cache rewrites, with enforced borrow/lifetime/mutation contracts and first-call costs included. Borrowed views and structured Rust rendering are separate experiments. Their implementation and measurements must be checked at their exact revisions; prepared-input controls do not meet the complete target by themselves. Surface must coordinate before overlapping that work.
+
+## Experimental direct Rust host path
+
+The newer [host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data) provides an additional implemented research path. `HostLeaf.lean` uses Core's parser/shared elaborator with a read-only host type rule. It admits words, booleans, record views, slices and borrowed strings, then emits a generic inline safe-Rust module. `host.vive` makes the ordering decision while the host bindings expose original Rust fields. It needs no name-ID packing, schema cache or foreign-function call.
+
+```sh
+lake env lean --run bench/defradb-ordering/HostLeaf.lean \
+  bench/defradb-ordering/host.vive ordering_host > /tmp/vive-ordering-host.rs
+```
+
+The host implements the generated `Host` trait and calls the generated evaluator. Inputs are scoped to the call; exports are scalar. The instruction set excludes mutation, allocation, retention, ownership conversion, unknown calls and external effects. Rust enforces the generated memory/lifetime relationships; the host projections' declared meaning and the native rendering remain trust boundaries. This is not a new native-correspondence theorem or a general Rust-layout ABI.
+
+The [retained actual-query integration](../core/bench/defradb-ordering/integration/direct/README.md) records the original-name corpus, string edge cases and query tests, plus a counting-allocator probe with zero Rust `GlobalAlloc` attempts in its sampled calls. That is useful evidence, not a universal allocation proof or a pinned performance win. Independent review and exact-revision validation remain required before making this a stable Surface target.
+
+## What Surface must preserve
+
+| Contract | Required Surface behavior |
+| --- | --- |
+| Value meaning | No silent signed/unsigned reinterpretation, changed overflow or precision, or implicit codec layout |
+| Ownership and loans | Preserve transfer/return paths, initialization and escape restrictions; discharge required obligations on both exits |
+| Errors | Keep recoverable error results distinct from traps and malformed foreign representations |
+| Frame visibility | Resolve public interfaces and private storage correctly; direct raw IR cannot substitute for Surface visibility checking |
+| Host admission | Validate capabilities, entry widths and the exact exported/closed entry; retain the checked certificate relationship |
+| Reproducibility | Record compiler/toolchain/Core revisions, flags, source/interface hashes and generated Core artifacts |
+| Diagnostics | Map Core failures back to the originating Surface spans and semantic operations |
+
+## Proof and target boundaries
+
+Core's Lean proofs concern its modeled semantics and libraries. Surface parsing, name resolution, inference and lowering need their own correctness evidence. C rendering, the C compiler, OS adapters, foreign callers and hardware retain separate trust boundaries.
+
+`proofs/lean/` is an independent Lean 4.35.0 formal-model project. Its idealized unbounded two-stack result and Core's counter-machine results do not establish Turing completeness for the current fixed-width numeric frontend or prove an end-to-end Surface compiler. Preserve each toolchain and theorem scope.
+
+The root numeric frontend currently has native and bare-Wasm kernels. That does not establish Wasm support for the systems Core or a future Surface implementation. Keep per-target capabilities and runtimes explicit.
+
+## Integration handoff checklist
+
+Before implementation, record the exact Core commit and the source/API path being used. Coordinate any new operations, representations, loans, error or host contracts with its owner. For each milestone, retain generated Core input, positive and rejection cases, reference/native comparisons, and the important unverified boundaries. Publishing this guide does not reserve or modify Core files.
