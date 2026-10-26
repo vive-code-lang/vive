@@ -44,7 +44,9 @@ def main():
             prefix = [MAX] * len(fields)
             for n in range(len(fields)):
                 check_frame(function, prefix[:n], None)
-            check_frame(function, prefix + [17, 29], oracle(prefix))
+            # These frames succeed before the extra words are supplied.
+            trailing = [0, MAX, 0, MAX, MAX] if entry == 'limit_action' else [1, 0, 0, 1]
+            check_frame(function, trailing + [17, 29], oracle(trailing))
     print('Borrowed query frames preserve unsigned actions, refuse short inputs and ignore trailing words.')
 
 
