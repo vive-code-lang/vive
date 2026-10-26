@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.3 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -337,16 +337,18 @@ A primitive library supplies its local/shared state, operation rules and the pre
 
 The socket model distinguishes descriptor ownership, duplex streams, write-half shutdown and final close. The host-resource plan model tracks acquisitions/releases and pins backing through pending work. These models are not shipped SSH/HTTP/GPU adapters or automatic source coverage for every resource profile. The [shared resource catalogue](../../surface/spec/SPEC.md#resource-coverage-appendix) defines the broader integration obligation and retains SSH.
 
-**Known source gap:** ordinary named-frame state labels expand to their live physical fields. Two protocol phases with identical live fields are not thereby distinct checked states. The [published obligation study](../design/protocol-obligations/README.md) demonstrates a client accepted after discarding a pending phase or calling a ready-only finalizer without the required transition. Allocation receipts alone do not establish protocol completion. Built-in transaction phases are real checked context facts and are not subject to that particular erasure. Separate Lean custody/two-instance experiments model stronger obligations for statically identified instances, but their generic source/frontend/native integration remains pending.
+Ordinary named-frame state labels describe live physical fields. The source elaborator rejects two explicitly declared states of one frame with the same live-field membership, even when the fields are written in a different order or the declarations are unused. `Frame.checkLayouts_ok_iff` proves that this declaration check accepts exactly when the normalized explicit layouts have no duplicates. It does not make a frame state a nominal protocol phase. The implicit full `%Frame` and empty `%Frame.empty` layouts are not additional declarations, so one explicit alias of either remains legal.
 
-A specific ordinary library can prevent the demonstrated bypass by requiring an opaque sealed receipt issued by its checked transition. That repair does not turn all same-shaped frame phases into distinct Core states. Keep the historical source gap separate from the repaired library's public contract.
+The [published obligation study](../design/protocol-obligations/README.md) retains the earlier two-state counterexample; its library is now rejected before execution. A single-state structural library still permits raw cleanup and an implicit-full finalizer without a transition. Allocation receipts alone do not establish protocol completion. Built-in transaction phases are real checked context facts. Separate Lean custody/two-instance experiments model stronger obligations for statically identified instances, but their generic source/frontend/native integration remains pending.
+
+A specific ordinary library can require an opaque sealed receipt issued by its checked transition. That library contract and typed nominal resources remain separate from structural frame layouts; neither the declaration check nor allocation cleanup proves that a terminal protocol action occurred.
 
 ## Visibility and named frames
 
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
 
-Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. The physical frame still contains every slot.
+Named frames are elaboration-time storage descriptions. `frame Name fields...` declares physical fields; `expose` permits selected word fields as arguments; `state Name fields...` identifies a live subset. Two explicit state declarations of one frame MUST select different field memberships. `%Name` expands all declared fields; `%Name.state` selects a declared live state; `%Name.empty` selects none. An explicit full or empty state is permitted when its layout is unique among the explicit declarations. The physical frame still contains every slot.
 
 A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.
 
@@ -499,7 +501,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | binary fork/join implemented; general observation collections pending | pending |
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
-| [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
+| [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending | pending |
 | [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | scalar-0-only |
 | [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |

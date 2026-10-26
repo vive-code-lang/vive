@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "051e391b4098a276e6cff090e777c8c8b8c4e9ea",
+  "reviewed_commit": "6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -193,5 +193,5 @@
       "path": "core/Vive/Values/WordInputs.lean"
     }
   ],
-  "review_reason": "Reviewed 051e391 recursive nominal equality, resolver-list correspondence and exact-one named argument theorem; typed phantom phases, family-wide disposal, provider behavior and the ordinary System frame gap remain distinct."
+  "review_reason": "Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct."
 }

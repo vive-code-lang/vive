@@ -246,7 +246,7 @@ def check():
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
-        assert fixture['kind'] in ('positive', 'negative', 'known-gap'), fixture['id']
+        assert fixture['kind'] in ('positive', 'negative'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
     print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
     return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'scalar-0-only'}
@@ -290,11 +290,9 @@ def conformance(lake=None):
                     assert [row['word'] for row in data['rows'] if row['word'] is not None] == [fixture['expected_word']], fixture['id']
                 if 'expected_result' in fixture:
                     assert data['result'] == fixture['expected_result'], fixture['id']
-                if fixture['kind'] == 'known-gap':
-                    assert not any(row['saved'] for row in data['rows']), 'default gap path unexpectedly ran its finalizer marker'
-                    alternate = json.loads(run([binaries['vive'], 'run', path, '--branch-false']))
-                    assert alternate['status'] == 'ok' and 73 in [n for row in alternate['rows'] for n in row['saved']], 'ready-only finalizer control changed'
-        results.append({'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'known-gap-observed' if fixture['kind'] == 'known-gap' else 'passed', 'expected': fixture['kind']})
+                if 'expected_saved' in fixture:
+                    assert [n for row in data['rows'] for n in row['saved']] == fixture['expected_saved'], fixture['id']
+        results.append({'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']})
     with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary:
         temporary = Path(temporary)
         template = (core / 'spec/examples/sum.vive').read_text()
@@ -356,7 +354,6 @@ def conformance(lake=None):
               'reviewed_core_revision': manifest['core_reviewed_commit'],
               'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases, 'native_storage_examples': ['owned-records', 'owned-collections'],
-              'known_gaps_observed': [r['id'] for r in results if r['expected'] == 'known-gap'],
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
@@ -367,11 +364,11 @@ def conformance(lake=None):
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'immutable_word_fallback': word_inputs,
-              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
+              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Unique explicit frame layouts do not establish nominal custody or terminal-action enforcement.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} fixtures including {len(report["known_gaps_observed"])} explicitly observed known gap, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
+    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
 
 
