@@ -1,43 +1,37 @@
 import owned_vector.vive
 
-# Keep the first element of each adjacent run. A swap moves a new survivor
-# into the next output slot while keeping the displaced duplicate owned.
-# The tail is disposed only after all comparisons have finished.
+# Hold the first owner of the current run. It can be borrowed across advances
+# of the independent cursor, and is kept when a new run begins.
 proc vector_dedup<T:key> in vec:Vector<T> ok = err =
-  locals n:word write:word scan:word last:word same:word a:ref<T> b:ref<T> item:T
-  buffer.len n vec
-  le n 1 -> done start
-start:
-  set write 1
-  set scan 1
-next:
-  lt scan n else trim
-  sub last write 1
-  buffer.borrow a vec last else invalid
-  buffer.borrow b vec scan else release
-  ref.eq same a b
-  drop b
-  drop a
-  eq same 1 -> advance keep
-keep:
-  eq write scan -> kept move
-move:
-  buffer.swap vec write scan else invalid
-kept:
-  add write write 1
-advance:
-  add scan scan 1
-  jump next
-trim:
-  lt write n else done
-  buffer.take vec item else invalid
+  locals cur:compact<T> first:T item:T prior:ref<T> candidate:ref<T> same:word
+  compact.open cur vec
+  compact.next cur first else finish
+run:
+  ref.local prior first
+scan:
+  compact.next cur item else last
+  ref.local candidate item
+  ref.eq same prior candidate
+  drop candidate
+  eq same 0 -> change discard
+discard:
   drop item
-  sub n n 1
-  jump trim
-done:
+  jump scan
+change:
+  drop prior
+  compact.keep cur first else held_both
+  move item first
+  jump run
+last:
+  drop prior
+  compact.keep cur first else held_first
+finish:
+  compact.finish vec cur
   return ok
-release:
-  drop a
-invalid:
+held_both:
+  drop item
+held_first:
+  drop first
+  compact.finish vec cur
   return err
 end
