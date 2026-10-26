@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
+#include "host.h"
 #include "../encode/native.h"
 
 #include <inttypes.h>
@@ -11,10 +12,8 @@ bool vt_receive(uint64_t decoder, uint64_t frame, uint64_t *why);
 bool ve_send(uint64_t encoder, uint64_t frame, uint64_t *why);
 #ifdef VIVE_PARALLEL_RECODE
 #include "parallel.h"
-#define VIVE_RECODE_ENTRY vp_job
 #else
 bool vive_recode_mpeg4(uint64_t limit, uint64_t *frames, uint64_t *packets);
-#define VIVE_RECODE_ENTRY vive_recode_mpeg4
 #endif
 
 #ifdef VIVE_TRANSCODE_TESTS
@@ -22,12 +21,18 @@ void vt_start_test_probes(void);
 #endif
 
 int vr_run_command(const char *input, const char *output, bool overwrite, bool xerror,
-                   int threads, uint64_t limit)
+                   int threads, uint64_t limit, bool hflip)
 {
 #ifdef VIVE_TRANSCODE_TESTS
     vt_start_test_probes();
 #endif
-    return ve_run_job(input, output, overwrite, xerror, threads, limit, VIVE_RECODE_ENTRY,
+#ifdef VIVE_PARALLEL_RECODE
+    VeJob *job = hflip ? vp_hflip_job : vp_job;
+#else
+    (void)hflip;
+    VeJob *job = vive_recode_mpeg4;
+#endif
+    return ve_run_job(input, output, overwrite, xerror, threads, limit, job,
                       "invalid MPEG-4 recode profile or codec state");
 }
 
@@ -92,6 +97,42 @@ bool vr_receive(uint64_t decoder, uint64_t frame, uint64_t *why)
     return true;
 }
 
+#ifdef VIVE_PARALLEL_RECODE
+bool vive_hflip_row(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
+
+/* The queue transfers the shell, but the decoder can still reference its
+   pixel buffers. Commit the new planes only after every checked row succeeds. */
+int vr_hflip_picture(AVFrame *src)
+{
+    AVFrame *dst = av_frame_alloc();
+    if (!dst) return AVERROR(ENOMEM);
+    dst->format = src->format;
+    dst->width = src->width;
+    dst->height = src->height;
+    int rc = av_frame_get_buffer(dst, 0);
+    if (rc >= 0) rc = av_frame_copy_props(dst, src);
+    for (int p = 0; rc >= 0 && p < 3; ++p) {
+        unsigned width = p ? (src->width + 1U) / 2 : (unsigned)src->width;
+        unsigned rows = p ? (src->height + 1U) / 2 : (unsigned)src->height;
+        for (unsigned y = 0; y < rows; ++y) {
+            const uint8_t *in = src->data[p] + (ptrdiff_t)y * src->linesize[p];
+            uint8_t *out = dst->data[p] + (ptrdiff_t)y * dst->linesize[p];
+            uint64_t written;
+            if (!vive_hflip_row(in, width, out, width, width, 1, &written)) {
+                rc = AVERROR(EINVAL);
+                break;
+            }
+        }
+    }
+    if (rc >= 0) {
+        av_frame_unref(src);
+        av_frame_move_ref(src, dst);
+    }
+    av_frame_free(&dst);
+    return rc;
+}
+#endif
+
 bool vr_prepare(uint64_t encoder, uint64_t frame, uint64_t display_index)
 {
     const AVCodecContext *e = (const AVCodecContext *)(uintptr_t)encoder;
@@ -111,6 +152,13 @@ bool vr_prepare(uint64_t encoder, uint64_t frame, uint64_t display_index)
     if (pts != (int64_t)display_index ||
         f->best_effort_timestamp != av_rescale_q(pts, e->time_base, f->time_base))
         return ve_recode_error("decoded picture outside the fixed zero-origin CFR clock", AVERROR_INVALIDDATA);
+#ifdef VIVE_PARALLEL_RECODE
+    if (vp_hflip_enabled()) {
+        int rc = vr_hflip_picture(f);
+        if (rc < 0) return ve_recode_error("horizontal flip", rc);
+        trace_frame("hflip", f, 0);
+    }
+#endif
     f->pts = pts;
     f->time_base = e->time_base;
     f->duration = 1;

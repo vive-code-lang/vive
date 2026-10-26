@@ -32,7 +32,7 @@ struct Pipeline {
     uint64_t limit, produced, consumed, offered;
     uint64_t source, stream;
     bool ready, enc_claimed, started, full, tx_done, tx_ok, rx_done, cancelled;
-    bool decode_ok, worker_left;
+    bool decode_ok, worker_left, hflip;
     int cancel_fd[2];
 #ifdef VIVE_ENCODE_TESTS
     atomic_uint fault_ordinal;
@@ -288,9 +288,14 @@ static void *decode_worker(void *arg)
     return NULL;
 }
 
-bool vp_job(uint64_t limit, uint64_t *accepted, uint64_t *written)
+bool vp_hflip_enabled(void)
 {
-    struct Pipeline q = {.lock=PTHREAD_MUTEX_INITIALIZER, .changed=PTHREAD_COND_INITIALIZER, .limit=limit};
+    return active && role == encoder_role && active->hflip;
+}
+
+static bool run_job(uint64_t limit, uint64_t *accepted, uint64_t *written, bool hflip)
+{
+    struct Pipeline q = {.lock=PTHREAD_MUTEX_INITIALIZER, .changed=PTHREAD_COND_INITIALIZER, .limit=limit, .hflip=hflip};
     bool ok = false;
     uint64_t cell, frames, packets;
     pthread_t child;
@@ -341,4 +346,14 @@ close_pipe:
     pthread_mutex_destroy(&q.lock);
     if (ok) { *accepted = frames; *written = packets; }
     return ok;
+}
+
+bool vp_job(uint64_t limit, uint64_t *accepted, uint64_t *written)
+{
+    return run_job(limit, accepted, written, false);
+}
+
+bool vp_hflip_job(uint64_t limit, uint64_t *accepted, uint64_t *written)
+{
+    return run_job(limit, accepted, written, true);
 }

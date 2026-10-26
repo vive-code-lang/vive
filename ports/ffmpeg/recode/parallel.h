@@ -24,4 +24,6 @@ unsigned vp_fault_ordinal(unsigned *serial_count);
 int vp_cancel_fd(void);
 void vp_watch_pipe(struct AVIOContext *io);
 bool vp_job(uint64_t limit, uint64_t *accepted, uint64_t *written);
+bool vp_hflip_job(uint64_t limit, uint64_t *accepted, uint64_t *written);
+bool vp_hflip_enabled(void);
 #endif

@@ -271,7 +271,7 @@ def pipes(stock, corpus, texture, apps, work):
     return result
 
 
-def native_results(libraries, host_source, app, sanitize, source, folder):
+def build_native_probe(libraries, host_source, app, sanitize, probe, exe, cc=None):
     from upstream.avclient import client_link
     flags = ["-std=c11", "-O2", "-pthread", "-DVIVE_PARALLEL_RECODE", "-DVIVE_ENCODE_TESTS",
              "-DVIVE_TRANSCODE_TESTS", "-DVIVE_RECODE_TESTS", "-I", str(host_source),
@@ -281,12 +281,18 @@ def native_results(libraries, host_source, app, sanitize, source, folder):
     host = [host_source / name for name in ("encode/host.c", "transcode/host.c", "recode/host.c",
                                             "recode/parallel.c", "recode/pipe_reader.c", "media_io.c")]
     checked = [app.parent / f"{entry}.o" for entry in
-               ("transcode", "encode_mpeg4", "range_luma", "range_chroma", "parallel_decode", "parallel_encode")]
-    exe = folder / "native-probe"
+               ("transcode", "encode_mpeg4", "range_luma", "range_chroma", "hflip_row", "parallel_decode", "parallel_encode")]
     link = client_link(libraries)
+    if cc:
+        link[0] = cc
     idx = link.index("ffprobe_g")
-    link[idx:idx+1] = [exe, *flags, PORT / "recode/parallel_native_check.c", *host, *checked]
+    link[idx:idx+1] = [exe, *flags, probe, *host, *checked]
     subprocess.run(link, cwd=libraries, check=True)
+
+
+def native_results(libraries, host_source, app, sanitize, source, folder):
+    exe = folder / "native-probe"
+    build_native_probe(libraries, host_source, app, sanitize, PORT / "recode/parallel_native_check.c", exe)
     result = {}
     for name, limit, fault in (("zero", 0, {}), ("four", 4, {}), ("alias", 4, {}), ("write", 29, {"VIVE_ENCODE_FAIL": "write:2"})):
         dest = source if name == "alias" else folder / f"native-{name}.mkv"
