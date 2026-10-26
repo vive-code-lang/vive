@@ -22,7 +22,7 @@ extern bool vive_remux(uint64_t audio_mode, uint64_t copyinkf, uint64_t *packets
 struct Command {
     const char *input, *output;
     bool overwrite, reported;
-    struct ViveImageInputs images;
+    struct ViveMediaInput source;
 #ifdef VIVE_REMUX_TESTS
     const char *failure;
     unsigned occurrence;
@@ -79,13 +79,9 @@ static bool failure(const char *site, int rc)
 bool vm_input_open(uint64_t *out)
 {
     AVFormatContext *ctx = NULL;
-    AVDictionary *opts = NULL;
     int rc = inject("input_open", 0) ? AVERROR(EIO) :
-             av_dict_set(&opts, "protocol_whitelist", "file,pipe", 0);
-    if (rc >= 0) rc = avformat_open_input(&ctx, command.input, NULL, &opts);
-    av_dict_free(&opts);
-    if (rc >= 0) rc = vive_image_inputs(ctx, &command.images);
-    if (rc < 0) { avformat_close_input(&ctx); return failure("open input", rc); }
+             vive_open_media_input(&ctx, &command.source, command.input, NULL);
+    if (rc < 0) return failure("open input", rc);
     *out = (uintptr_t)ctx;
     event("acquire", "input", *out, 0);
     return true;
@@ -179,7 +175,7 @@ static int64_t seek_io(void *opaque, int64_t offset, int whence)
 
 static int open_io(struct Output *o)
 {
-    o->fd = vive_open_media_output(command.input, command.output, command.overwrite, &command.images);
+    o->fd = vive_open_media_output(command.input, command.output, command.overwrite, &command.source);
     if (o->fd < 0) return AVERROR(errno);
     struct stat dst;
     if (fstat(o->fd, &dst)) return AVERROR(errno);
@@ -379,7 +375,7 @@ bool vm_output_close(uint64_t output)
 bool vm_input_close(uint64_t input)
 {
     AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
-    avformat_close_input(&ctx);
+    vive_close_media_input(&ctx, &command.source);
     event("release", "input", input, 0);
     return !inject("input_close", input) || failure("close input", AVERROR(EIO));
 }

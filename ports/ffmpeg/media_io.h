@@ -3,17 +3,31 @@
 #define VIVE_FFMPEG_MEDIA_IO_H
 
 #include <stdbool.h>
+#include <sys/types.h>
 #include <libavformat/avformat.h>
 
 struct ViveImageInputs {
     int first;
     int64_t count;
+    bool image2;
     bool split_planes;
 };
 
-int vive_image_inputs(AVFormatContext *ctx, struct ViveImageInputs *images);
+struct ViveFileIdentity { dev_t device; ino_t inode; };
+
+struct ViveMediaInput {
+    struct ViveImageInputs images;
+    struct ViveFileIdentity *opened;
+    unsigned count, capacity;
+    bool output_open;
+    struct ViveFileIdentity output;
+};
+
+int vive_open_media_input(AVFormatContext **ctx, struct ViveMediaInput *input,
+                          const char *url, const AVInputFormat *format);
+void vive_close_media_input(AVFormatContext **ctx, struct ViveMediaInput *input);
 bool vive_media_stdout(const char *url);
 int vive_open_media_output(const char *input, const char *output, bool overwrite,
-                           const struct ViveImageInputs *images);
+                           struct ViveMediaInput *source);
 
 #endif

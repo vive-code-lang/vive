@@ -33,7 +33,7 @@ extern bool vive_hflip_row(const uint8_t *src, size_t src_len, uint8_t *dst, siz
 struct Command {
     const char *input, *output;
     bool overwrite, hflip, qoi, reported;
-    struct ViveImageInputs images;
+    struct ViveMediaInput source;
 #ifdef VIVE_TRANSCODE_TESTS
     bool trace;
     const char *failure;
@@ -126,18 +126,9 @@ static bool injected_io(const char *operation, uint64_t *why)
 bool vt_input_open(uint64_t *out)
 {
     AVFormatContext *ctx = NULL;
-    AVDictionary *options = NULL;
-    if (inject("input_open", 0))
-        return failure("open input", AVERROR(EIO));
-    int rc = av_dict_set(&options, "protocol_whitelist", "file,pipe", 0);
-    if (rc >= 0)
-        rc = avformat_open_input(&ctx, command.input, NULL, &options);
-    av_dict_free(&options);
-    if (rc >= 0) rc = vive_image_inputs(ctx, &command.images);
-    if (rc < 0) {
-        avformat_close_input(&ctx);
-        return failure(command.input, rc);
-    }
+    int rc = inject("input_open", 0) ? AVERROR(EIO) :
+             vive_open_media_input(&ctx, &command.source, command.input, NULL);
+    if (rc < 0) return failure("open input", rc);
     *out = (uintptr_t)ctx;
     event("acquire", "input", *out, 0);
     return true;
@@ -167,7 +158,7 @@ bool vt_stream_video(uint64_t input, uint64_t index, uint64_t *is_video)
 bool vt_input_close(uint64_t input)
 {
     AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
-    avformat_close_input(&ctx);
+    vive_close_media_input(&ctx, &command.source);
     event("release", "input", input, 0);
     return cleanup("input_close", input);
 }
@@ -213,7 +204,7 @@ bool vt_decoder_close(uint64_t decoder)
 
 static FILE *open_output(void)
 {
-    int fd = vive_open_media_output(command.input, command.output, command.overwrite, &command.images);
+    int fd = vive_open_media_output(command.input, command.output, command.overwrite, &command.source);
     if (fd < 0)
         return NULL;
     FILE *file = fdopen(fd, "wb");

@@ -25,6 +25,7 @@ struct Command {
     const char *input, *output;
     bool overwrite, xerror, reported;
     int threads;
+    struct ViveMediaInput source;
 #ifdef VIVE_ENCODE_TESTS
     const char *fail;
     unsigned ordinal;
@@ -105,15 +106,12 @@ bool ve_input_open(uint64_t *out)
     if (!y4m) return failure("registered YUV4MPEG2 demuxer",AVERROR_DEMUXER_NOT_FOUND);
     struct Input *in = inject("input_open",0) ? NULL : av_mallocz(sizeof *in);
     if (!in) return failure("allocate input",AVERROR(ENOMEM));
-    AVDictionary *opts = NULL;
-    int rc = av_dict_set(&opts,"protocol_whitelist","file,pipe",0);
-    if (rc >= 0) rc = avformat_open_input(&in->ctx,command.input,y4m,&opts);
-    av_dict_free(&opts);
+    int rc = vive_open_media_input(&in->ctx, &command.source, command.input, y4m);
     if (rc >= 0 && in->ctx->nb_streams != 1) rc = AVERROR_INVALIDDATA;
     if (rc >= 0 && !(in->raw = av_packet_alloc())) rc = AVERROR(ENOMEM);
     if (rc < 0) {
         av_packet_free(&in->raw);
-        avformat_close_input(&in->ctx); av_free(in);
+        vive_close_media_input(&in->ctx, &command.source); av_free(in);
         return failure("open YUV4MPEG2 input",rc);
     }
     const AVCodecParameters *par=in->ctx->streams[0]->codecpar;
@@ -178,7 +176,7 @@ bool ve_output_new(uint64_t *out)
    when stdout points to a regular file, just as in the stock command. */
 static int open_output_io(AVFormatContext *o)
 {
-    int fd = vive_open_media_output(command.input,command.output,command.overwrite,NULL);
+    int fd = vive_open_media_output(command.input,command.output,command.overwrite,&command.source);
     if (fd < 0) return AVERROR(errno);
 
     bool pipe = vive_media_stdout(command.output);
@@ -377,7 +375,7 @@ bool ve_encoder_close(uint64_t encoder)
 bool ve_input_close(uint64_t input)
 {
     struct Input *in=(struct Input *)(uintptr_t)input;
-    av_packet_free(&in->raw); avformat_close_input(&in->ctx); av_free(in);
+    av_packet_free(&in->raw); vive_close_media_input(&in->ctx, &command.source); av_free(in);
     event("release","input",input,0);
     return !inject("input_close",input) || failure("close YUV4MPEG2 input",AVERROR(EIO));
 }

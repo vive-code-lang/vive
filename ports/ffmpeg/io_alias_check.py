@@ -126,6 +126,26 @@ def image_sequences(stock, program, root):
             assert result.returncode and dangling.is_symlink() and not hole.exists(), result.stderr
             cases.append({"profile": "qoi-image-sequence", "input": layout, "output": "dangling-link-to-hole",
                           "status": result.returncode, "preserved_files": len(originals)})
+            # Creating a differently named output must not bring a missing input to life.
+            target = directory / "new.qoi"
+            subdir = directory / "links"
+            subdir.mkdir()
+            for route, links in (("one-hop-input", [hole]), ("two-hop-input", [hole, subdir / "next"])):
+                hole.unlink(missing_ok=True)
+                for link, dest in zip(links, [*links[1:], target]):
+                    link.symlink_to(os.path.relpath(dest, link.parent))
+                result = subprocess.run([program, "-y", *command, target], stderr=subprocess.PIPE)
+                assert result.returncode and not target.exists(), (route, result.stderr)
+                assert all(link.is_symlink() and not link.exists() for link in links), route
+                assert all(file.read_bytes() == raw for file, raw in originals.items()), route
+                cases.append({"profile": "qoi-image-sequence", "input": layout, "output": route,
+                              "status": result.returncode, "preserved_files": len(originals)})
+            out = directory / "unrelated.qoi"
+            result = subprocess.run([program, "-y", *command, out], stderr=subprocess.PIPE)
+            assert result.returncode == 0 and out.read_bytes() == expected, result.stderr
+            assert not target.exists() and not hole.exists()
+            cases.append({"profile": "qoi-image-sequence", "input": layout, "output": "unrelated-to-hole",
+                          "status": result.returncode, "preserved_files": len(originals)})
     return cases
 
 
