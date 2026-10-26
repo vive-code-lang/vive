@@ -41,9 +41,10 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
   unless filenames.eraseDups.length == filenames.length do
     IO.eprintln "export filenames must be distinct ignoring case"; return 2
   withExports path flags fun emit => do
-    let units ← pairs.mapM fun (proc, symbol) => do
-      let code ← IO.ofExcept <| emit proc symbol
-      return (out / (symbol ++ ".c"), code)
+    let jobs := pairs.map fun (proc, symbol) =>
+      (out / (symbol ++ ".c"), Task.spawn (fun _ => emit proc symbol))
+    let units ← jobs.mapM fun (file, task) => do
+      return (file, ← IO.ofExcept task.get)
     IO.FS.createDirAll out
     for (file, code) in units do IO.FS.writeFile file (code ++ "\n")
 
