@@ -277,16 +277,18 @@
       "surface/tests/resources/",
       "Surface contract plan and state"
     ],
-    "step": "Resource control implementation committed; retain evidence and hand off the bounded connector",
+    "step": "Checked resource reference model and refusal-owner rejection verified",
     "verified_this_checkpoint": [
-      "12 frozen cases; 36 native observations per compiler at O0/O2/sanitized",
-      "Three custody violations and two ungranted exports rejected",
-      "Reference foreign calls rejected, not counted as reference replay",
-      "Admitted cleanup-order mutation detected by independent trace"
+      "24 source/editor/model-independence unit groups",
+      "12 checked reference model cases per compiler replay",
+      "36 native observations per compiler at O0/O2/sanitized",
+      "Four custody misuse and two ungranted exports reject",
+      "Cleanup-order mutation and actual-file/model input sensitivity detected"
     ],
     "remaining": [
-      "Publish resource replay/evidence checkpoints",
-      "Review resource profile contracts with Core design owner before lowering"
+      "Publish model implementation and separate raw evidence",
+      "Define ordinary Result errors versus scalar traps at the callable boundary",
+      "Generate the first bounded resource body only after its contract is reviewed"
     ],
     "resume_commands": [
       "git status --short",
@@ -313,7 +315,7 @@
     }
   ],
   "verification": {
-    "source_oracle_groups": 22,
+    "source_oracle_groups": 24,
     "independent_inputs": 391,
     "execution_profiles": [
       "Core reference",
@@ -455,9 +457,12 @@
       "GCC 14"
     ],
     "resource_families": "Synchronous cursor/file custody only; broader 24-profile plan preserved",
-    "reference": "foreign calls reject",
+    "reference": "12 checked provider-model outcomes; actual foreign reference execution rejects",
     "next": "Review a bounded Surface cleanup connector using the existing admitted Core API",
     "evidence": "docs/spec/results/surface-resources.json",
-    "implementation_commit": "fb3a313"
+    "implementation_commit": "fb3a313",
+    "reference_trace_scope": "Scalar outcome only; external cleanup order/count checked independently by native adapter traces",
+    "model_limit": "Finite scripts require distinct acquisition offsets",
+    "refusal_owner_rejection": true
   }
 }

@@ -9,7 +9,7 @@ The first scalar implementation checkpoint now has independent behavior and nati
 | Area | State | What that means |
 | --- | --- | --- |
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
-| Semantic baseline, S1 | Scalar corpus verified; broader coverage in progress | Independent literal/formula expectations and source rejections exercise scalar-0; resource/concurrency corpora remain incomplete |
+| Semantic baseline, S1 | Scalar corpus verified; broader coverage in progress | Independent scalar oracles plus a bounded synchronous resource Core/model/native corpus; broader resource/concurrency coverage remains incomplete |
 | Surface checker and automatic lowering, S2 | First scalar path implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
 | Agent efficiency, S3 | Whole-task study unrun; source probe below floor | Six scalar tasks measure a median source ratio of 0.670; at least 2x remains the minimum, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
@@ -18,7 +18,7 @@ The first path is executable through `./surface/vive`, with 391 independent inpu
 
 The owner approved this sequence and explicitly requires [independent behavior and full-flow integration tests](TESTING.md). Every supported slice must run real Surface source through generated, admitted Core and native output against independent expectations. [STATE.md](STATE.md) documents crash recovery; `PROGRESS.json` retains the resumable implementation checkpoint.
 
-The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Next, evaluate optional module/declaration forms and revision-checked edits with their complete context cost; preserve nominal distinctions and explicit public boundaries. Also compare shared private Core procedures with current bounded inlining on repeated-helper workloads before choosing a code-size policy. None of these experiments may redefine the minimum gate around the current result.
+The [source probe](authoring/README.md) supplies the next decision input: declaration overhead dominates some tiny kernels, while branches/helpers have larger savings. Private parameter inference and selective API retrieval are implemented. Revision-checked body edits now have independent crash/concurrency/native controls; their six-task format replay saves about 6.6% on counted context/request/reply tokens, with whole-agent cost still unmeasured. Optional shared procedures reduce emitted source but did not shrink complete test executables, so inline remains the default. Next, use the independent synchronous resource corpus to define the first bounded `using`/`Result` connector; preserve ordinary errors, traps and cleanup obligations separately. Optional module/declaration forms remain an authoring experiment, with nominal distinctions and explicit public boundaries intact. None of these experiments may redefine the minimum gate around the current result.
 
 ### First executable checkpoint
 
