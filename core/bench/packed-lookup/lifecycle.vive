@@ -1,0 +1,93 @@
+import borrowed.vive
+
+private proc read_ends in key:ref<PackedBytes> h:word ok = err =
+  locals n:word zero:word last:word a:word b:word
+  call packed_len key n ?
+  mul h h 33
+  add h h n
+  eq n 0 -> done ends
+ends:
+  sub last n 1
+  set zero 0
+  call packed_get key zero a ?
+  call packed_get key last b ?
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+done:
+  return ok
+end
+
+proc packed_map_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
+  locals map:HashMap<PackedBytes,owner> view:ref<HashMap<PackedBytes,owner>> key:ref<PackedBytes> value:ref<owner> pos:word endpos:word n:word a:word b:word
+  call packed_build_map keys reserve map else refused
+  ref.local view map
+  set result 1
+  set pos 0
+  bytes.len endpos queries
+loop:
+  lt pos endpos else done
+  bytes.load n queries pos else invalid
+  add pos pos 1
+  call lookup_map view queries[pos,n] key value else miss
+  call read_ends key result else invalid_hit
+  ref.load a value 0 else invalid_hit
+  ref.load b value 1 else invalid_hit
+  mul result result 33
+  add result result a
+  mul result result 33
+  add result result b
+  drop key
+  drop value
+  jump advance
+miss:
+  mul result result 33
+  add result result 31
+advance:
+  add pos pos n
+  jump loop
+done:
+  drop view
+  drop map
+  return ok
+invalid_hit:
+  fault
+invalid:
+  fault
+refused:
+  return err
+end
+
+proc packed_set_run in keys:bytes queries:bytes reserve:word result?:word ok = result err =
+  locals set:HashSet<PackedBytes> view:ref<HashSet<PackedBytes>> key:ref<PackedBytes> pos:word endpos:word n:word
+  call packed_build_set keys reserve set else refused
+  ref.local view set
+  set result 1
+  set pos 0
+  bytes.len endpos queries
+loop:
+  lt pos endpos else done
+  bytes.load n queries pos else invalid
+  add pos pos 1
+  call lookup_set view queries[pos,n] key else miss
+  call read_ends key result else invalid_hit
+  drop key
+  jump advance
+miss:
+  mul result result 33
+  add result result 31
+advance:
+  add pos pos n
+  jump loop
+done:
+  drop view
+  drop set
+  return ok
+invalid_hit:
+  fault
+invalid:
+  fault
+refused:
+  return err
+end

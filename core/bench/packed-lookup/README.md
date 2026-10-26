@@ -11,3 +11,16 @@ From `core/`, run the independent Python oracle, native allocator and Lean inter
 ```sh
 CC=gcc python3 bench/packed-lookup/check.py --sanitize
 ```
+
+## Native lifecycles
+
+The four arms reserve a table, build it with the same `n` distinct owned byte keys, issue `n` permuted lookups, read the resident key length and its end bytes, and destroy the collection. Maps also allocate and read a separate two-word value per key. The input and query buffers are prepared before timing. Short ASCII route IDs are 7–10 bytes long. Long IDs add a shared 17-byte path. Modes 0 and 2 are all hits. Modes 1 and 3 replace every fourth query with an absent key of the same length.
+
+Both Vive arms run the same lifecycle. The borrowing arm passes an interior byte view, while the copying arm builds and frees a temporary `PackedBytes` for each lookup. The allocator checks that the copying arm performs exactly `n` additional allocations. Rust uses `HashMap<Box<[u8]>, _>` and `HashSet<Box<[u8]>>` with slice queries. C++ uses `unordered_map` and `unordered_set` with transparent span queries. Both controls use the same structural hash as Vive, with the hash stream checked independently for boundary lengths, route keys and three full-hash collisions.
+
+From `core/`, choose an available physical core for the 24 balanced four-arm blocks. Each timed sample includes four complete lifecycles.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/packed-lookup/measure.py \
+  --out /tmp/vive-packed-lookup --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
