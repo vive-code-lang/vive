@@ -209,9 +209,6 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     let src ← indexed source; let dst ← indexed target
     expectTy d dst (slotAt d src).ty
     return .smove src (← w srcIndex) dst (← w dstIndex)
-  | ["slots.eq", a, b, c] =>
-    let j ← i a; let t ← slotsElem d j; requireKey p d t
-    return .seqAt j (← w b) (← typedSlot d c t)
   | ["value.hash", a, b] =>
     let j ← i b; requireKey p d (slotAt d j).ty
     return .hash (← dst a) j
@@ -299,7 +296,6 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
-  | .seqAt cells idx key => unchanged do need cells; word idx; need key; pure s
   | .hash dst key => unchanged do need key; pure (mark s dst true)
   | .equal a b => unchanged do need a; need b; pure s
   | .call name _ args => do

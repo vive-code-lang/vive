@@ -113,7 +113,6 @@ inductive Op where
   | sput (table : Nat) (index : Arg) (elem : Nat)
   | stake (table : Nat) (index : Arg) (elem : Nat)
   | smove (source : Nat) (fromIndex : Arg) (target : Nat) (toIndex : Arg)
-  | seqAt (table : Nat) (index : Arg) (key : Nat)
   | hash (dst key : Nat) | equal (a b : Nat)
   | call (name : String) (types : List Ty) (args : List Nat)
   deriving Repr, Inhabited
@@ -122,7 +121,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .cmp .. | .alloc .. | .fromWords .. | .store .. | .load .. | .init .. | .reserve ..
   | .put .. | .take .. | .sinit .. | .shas .. | .sput .. | .stake ..
-  | .smove .. | .seqAt .. | .equal .. | .call .. => true
+  | .smove .. | .equal .. | .call .. => true
   | _ => false
 
 inductive Instr where

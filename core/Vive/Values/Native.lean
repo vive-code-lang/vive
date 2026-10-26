@@ -164,10 +164,6 @@ private def emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) 
     let ok := "vv_slots_has(&" ++ r src ++ ", " ++ a fromIdx ++ ") && vv_slots_vacant(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
     return guarded ok (cell (r dst) (a toIdx) ++ " = " ++ cell (r src) (a fromIdx) ++ "; " ++
       "vv_slots_occupy(&" ++ r dst ++ ", " ++ a toIdx ++ "); vv_slots_vacate(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
-  | .seqAt i idx key =>
-    let t ← elemType e i
-    let cell := e.layout.typedCell t (r i) (a idx)
-    return cond ("vv_slots_has(&" ++ r i ++ ", " ++ a idx ++ ") && " ++ e.layout.equal t cell (r key)) yes no
   | .hash dst key => return success (r dst ++ " = " ++ e.layout.hash (← e.typeAt key) (r key) ++ ";")
   | .equal x y => return cond (e.layout.equal (← e.typeAt x) (r x) (r y)) yes no
   | .call name types args =>
@@ -182,7 +178,7 @@ private def Emitter.keyTypes (e : Emitter) : Result (List Ty) := do
   for (ins,_) in ← e.proc.reachable do
     if let .step op _ _ := ins then
       match op with
-      | .hash _ key | .equal key _ | .seqAt _ _ key => keys := (← e.typeAt key) :: keys
+      | .hash _ key | .equal key _ => keys := (← e.typeAt key) :: keys
       | _ => pure ()
   return keys
 

@@ -224,11 +224,6 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let oldTable := Value.indexed (srcCount-1) (src.set! i none)
     let newTable := Value.indexed (dstCount+1) (dst.set! j v)
     return ⟨true, (slots.set! source oldTable).set! target newTable, mem⟩
-  | .seqAt arr index key => do
-    let (_, cells) ← readIndexed slots arr
-    let i := (← readArg slots index).toNat
-    let some v := cells[i]?.join | return ⟨false, slots, mem⟩
-    return ⟨← sameValue v (← liveAt slots key), slots, mem⟩
   | .hash dst key => do
     let n ← hashValue (← liveAt slots key)
     return ⟨true, slots.set! dst (.some (.word n)), mem⟩
