@@ -34,7 +34,7 @@ python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/p
 
 The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.
 
-The storage probe opens the same Regolith store in both directions across clean process restarts. It creates collection 240 to exercise a two-byte collection ID, checks an indexed read, then updates its indexed value and inserts another document. The original writer must see the new values and the removal of the old index entry when it reopens the store.
+The storage probe opens the same Regolith store in both directions across clean process restarts. It creates collection 240 to exercise a two-byte collection ID, checks an indexed read, then updates its indexed value and inserts another document. The offline store dump must show that the original `before` posting disappeared and only the `after` and `other` postings remain. The probe uses the CLI's rendered key text. The codec fixture compares raw bytes directly.
 
 ## Observable semantics
 
