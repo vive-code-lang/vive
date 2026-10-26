@@ -1,0 +1,291 @@
+import extract.vive
+
+# The stock muxer on a nonseekable output stores UINT32_MAX because it
+# cannot go back to fill the count. Count only for this recognized encoding;
+# the ordinary plan validates every chunk again after fixing that one field.
+proc apng_pipe_count in src:bytes control?:word frames?:word ok = control frames err =
+  locals width:word height:word at:word kind:word size:word data:word next:word actl:word count:word old:word start:word end:word
+  call png_file_header src width height ?
+  set at 33
+  set actl 0
+  set count 0
+chunk:
+  call png_file_chunk src at kind size data next ?
+  eq kind 0x6163544c -> header frame
+header:
+  eq actl 0 ?
+  eq size 8 ?
+  bytes.read old src data u32be ?
+  eq old 0xffffffff ?
+  add start at 4
+  sub end next 4
+  call png_file_crc src start end ?
+  set actl at
+  jump advance
+frame:
+  eq kind 0x6663544c -> increment finish_check
+increment:
+  add count count 1
+  jump advance
+finish_check:
+  eq kind 0x49454e44 -> finish advance
+advance:
+  set at next
+  drop kind
+  drop size
+  drop data
+  drop next
+  jump chunk
+finish:
+  lt 0 actl ?
+  lt 0 count ?
+  le count 0xffffffff ?
+  set control actl
+  set frames count
+  return ok
+end
+
+proc apng_pipe_fix in dst:mutbytes control:word frames:word written?:word ok = written err =
+  locals kind:word n:word at:word size:word
+  add at control 8
+  bytes.write dst at u32be frames ?
+  set kind 0x6163544c
+  set n 8
+  call png_encode_chunk dst[control,20] kind n size ?
+  set written size
+  return ok
+end
+
+# Nearest rational whose numerator and denominator both fit a PNG u16.
+# Convergents of the continued fraction bound both fields simultaneously.
+proc apng_fraction in num:word den:word out_num?:word out_den?:word ok = out_num out_den err =
+  locals n:word d:word q:word rem:word a:word b:word c:word e:word x:word y:word k:word z:word lhs:word rhs:word
+  lt 0 den ?
+  set n num
+  set d den
+gcd:
+  divmod q rem n d ?
+  set n d
+  set d rem
+  lt 0 d -> gcd reduced
+reduced:
+  set z n
+  divmod n rem num z ?
+  divmod d rem den z ?
+  le n 0x7fffffff ?
+  le d 0x7fffffff ?
+  set a 0
+  set b 1
+  set c 1
+  set e 0
+next:
+  divmod q rem n d ?
+  mul x q c
+  add x x a
+  mul y q e
+  add y y b
+  le x 65535 -> denominator bound
+denominator:
+  le y 65535 -> accept bound
+accept:
+  set a c
+  set b e
+  set c x
+  set e y
+  set n d
+  set d rem
+  lt 0 d -> next done
+bound:
+  set k q
+  eq c 0 -> bound_den bound_num
+bound_num:
+  sub z 65535 a
+  divmod k rem z c ?
+bound_den:
+  eq e 0 -> pick limit_den
+limit_den:
+  sub z 65535 b
+  divmod z rem z e ?
+  select.lt k z k z k
+pick:
+  mul lhs k e
+  shl lhs lhs 1
+  add lhs lhs b
+  mul lhs lhs d
+  mul rhs n e
+  lt rhs lhs -> interpolate done
+interpolate:
+  mul c k c
+  add c c a
+  mul e k e
+  add e e b
+done:
+  lt 0 e ?
+  set out_num c
+  set out_den e
+  return ok
+end
+
+# Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
+# Timestamps are in 1/100000 s. Compare rational positions before rounding.
+proc apng_schedule in pts:word duration:word next:word fn:word fd:word mode:word count?:word previous?:word start?:word ok = count previous start err =
+  locals unit:word p:word end:word base:word delta:word scale:word threshold:word frames:word prior:word at:word rem:word
+  lt 0 fn ?
+  lt 0 fd ?
+  le mode 2 ?
+  le fd 0x7fffffff ?
+  mul unit fd 100000
+  # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
+  divmod threshold rem 0x0fffffffffffffff fn ?
+  le pts threshold ?
+  sub scale threshold pts
+  le duration scale ?
+  divmod threshold rem 0x0fffffffffffffff unit ?
+  le next threshold ?
+  mul p pts fn
+  mul end duration fn
+  add end end p
+  mul base next unit
+  set frames 1
+  set prior 0
+  set at next
+  eq mode 2 -> stamp vfr
+vfr:
+  eq mode 1 -> variable constant
+variable:
+  le end base -> vfr_lag vfr_lead
+vfr_lag:
+  sub delta base end
+  mul scale delta 10
+  mul threshold unit 6
+  le threshold scale -> drop done
+vfr_lead:
+  sub delta end base
+  mul scale delta 10
+  mul threshold unit 6
+  lt threshold scale -> clipped done
+clipped:
+  lt p base -> done stamp
+constant:
+  le end base -> cfr_lag cfr_lead
+cfr_lag:
+  sub delta base end
+  mul scale delta 10
+  mul threshold unit 11
+  lt threshold scale -> drop done
+cfr_lead:
+  sub delta end base
+  mul scale delta 10
+  mul threshold unit 11
+  le scale threshold -> done more
+more:
+  shl scale delta 1
+  add scale scale unit
+  shl threshold unit 1
+  divmod frames rem scale threshold ?
+  lt base p -> prior_lead done
+prior_lead:
+  sub delta p base
+  mul scale delta 10
+  mul threshold unit 11
+  le scale threshold -> done prior_count
+prior_count:
+  sub scale scale unit
+  mul threshold unit 10
+  divmod prior rem scale threshold ?
+  jump done
+stamp:
+  shl scale p 1
+  add scale scale unit
+  shl threshold unit 1
+  divmod at rem scale threshold ?
+  jump done
+drop:
+  set frames 0
+done:
+  # Stock drops a request for more than 3,240,000 copies of one frame.
+  le frames 3240000 -> publish abandon
+abandon:
+  set frames 0
+publish:
+  set count frames
+  set previous prior
+  set start at
+  return ok
+end
+
+# Preserve shared chunks when copying packets. The muxer's single-frame PNG
+# strips acTL from the header and fcTL from the chosen frame.
+proc apng_mux_header in src:bytes dst:mutbytes single:word first?:word written?:word ok = first written err =
+  locals pos:word at:word size:word kind:word n:word data:word next:word total:word
+  set at 0
+  set pos 0
+  set size 8
+  call apng_copy src at dst pos size ?
+  set at 8
+scan:
+  call png_file_chunk src at kind n data next ?
+  eq kind 0x6663544c -> done other
+other:
+  eq kind 0x6163544c -> animation copy
+animation:
+  eq single 1 -> advance copy
+copy:
+  sub total next at
+  call apng_copy src at dst pos total ?
+advance:
+  set at next
+  drop kind
+  drop n
+  drop data
+  drop next
+  jump scan
+done:
+  set first at
+  set written pos
+  return ok
+end
+
+proc apng_mux_control in src:bytes at:word dst:mutbytes num:word den:word written?:word ok = written err =
+  locals n:word pos:word kind:word size:word
+  set n 38
+  set pos 0
+  call apng_copy src at dst pos n ?
+  bytes.write dst 28 u16be num ?
+  bytes.write dst 30 u16be den ?
+  set n 26
+  set kind 0x6663544c
+  call png_encode_chunk dst kind n size ?
+  set written size
+  return ok
+end
+
+# Recognize APNG as soon as its required pre-IDAT control appears. Structural
+# and raster errors after that point belong to the selected APNG decoder.
+proc apng_probe in src:bytes found?:word ok = found err =
+  locals width:word height:word pos:word kind:word size:word data:word next:word frames:word
+  call png_file_header src width height ?
+  set pos 33
+scan:
+  call png_file_chunk src pos kind size data next ?
+  eq kind 0x6163544c -> matched stop
+stop:
+  eq kind 0x49444154 -> invalid check_end
+check_end:
+  eq kind 0x49454e44 -> invalid advance
+advance:
+  set pos next
+  drop kind
+  drop size
+  drop data
+  drop next
+  jump scan
+matched:
+  eq size 8 ?
+  bytes.read frames src data u32be ?
+  lt 0 frames ?
+  set found 1
+  return ok
+invalid:
+  return err
+end

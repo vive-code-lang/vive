@@ -99,6 +99,14 @@ def main():
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",
                                         "png_encode_row", "png_encode_chunk"])
         host += [PORT / "png_file.c", PORT / "png_output.c"]
+        apng = PORT / "apng"
+        formats += export("parse", ["apng_info", "apng_plan", "apng_frame"], apng)
+        formats += export("extract", ["apng_static"], apng)
+        formats += export("compose", ["apng_compose", "apng_reset", "apng_mode"], apng)
+        formats += export("encode", ["apng_prefix", "apng_encode_control", "apng_encode_data"], apng)
+        formats += export("cli", ["apng_pipe_count", "apng_pipe_fix", "apng_fraction", "apng_schedule",
+                                 "apng_mux_header", "apng_mux_control", "apng_probe"], apng)
+        host += [apng / "decode.c", apng / "encode.c", apng / "command.c"]
         libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]

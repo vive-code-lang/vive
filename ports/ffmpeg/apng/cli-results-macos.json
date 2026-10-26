@@ -1,0 +1,280 @@
+{
+  "profile": "Standalone FFmpeg APNG CLI on macOS arm64",
+  "date_utc": "2026-10-26",
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "checked_apng_module_revision": "b9148a4b296aa3801ae56e7ff6798848db6f6737",
+  "ordinary_core_compiler": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "builder": "ports/ffmpeg/build.py",
+  "producer": "ports/ffmpeg/apng/cli_check.py",
+  "static_regression_producer": "ports/ffmpeg/image_cli_check.py",
+  "application_profiles": [
+    "release -O3",
+    "release with -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+  ],
+  "direct_linked_libraries": {
+    "release": [
+      "libz.1.dylib",
+      "libSystem.B.dylib"
+    ],
+    "sanitized": [
+      "libz.1.dylib",
+      "libclang_rt.asan_osx_dynamic.dylib",
+      "libSystem.B.dylib"
+    ]
+  },
+  "two_independent_builds": "The producer records and static regression results were equal across the ordinary and sanitized public executables. Each run used the separate pinned stock CLI and ffprobe.",
+  "raw_frame_mode_comparisons": 28,
+  "raw_frame_modes": [
+    {
+      "file": "misleading.bin",
+      "input_frames": 8,
+      "output_frames": {
+        "default": 12,
+        "passthrough": 8,
+        "cfr": 12,
+        "vfr": 7
+      }
+    },
+    {
+      "file": "clock.png",
+      "input_frames": 40,
+      "output_frames": {
+        "default": 40,
+        "passthrough": 40,
+        "cfr": 40,
+        "vfr": 40
+      }
+    },
+    {
+      "file": "o_sample.png",
+      "input_frames": 6,
+      "output_frames": {
+        "default": 18,
+        "passthrough": 6,
+        "cfr": 18,
+        "vfr": 6
+      }
+    },
+    {
+      "file": "apng_out_of_order_frames.png",
+      "input_frames": 134,
+      "output_frames": {
+        "default": 134,
+        "passthrough": 134,
+        "cfr": 134,
+        "vfr": 134
+      }
+    },
+    {
+      "file": "015.png",
+      "input_frames": 3,
+      "output_frames": {
+        "default": 3,
+        "passthrough": 3,
+        "cfr": 3,
+        "vfr": 3
+      }
+    },
+    {
+      "file": "alogo.png",
+      "input_frames": 20,
+      "output_frames": {
+        "default": 20,
+        "passthrough": 20,
+        "cfr": 20,
+        "vfr": 20
+      }
+    },
+    {
+      "file": "lavf.apng",
+      "input_frames": 25,
+      "output_frames": {
+        "default": 25,
+        "passthrough": 25,
+        "cfr": 25,
+        "vfr": 25
+      }
+    }
+  ],
+  "apng_transcodes_with_stock_pixels_and_packet_pts_duration": 21,
+  "transcode_command_modes": [
+    "default",
+    "-fps_mode passthrough",
+    "-enc_time_base demux -fps_mode passthrough"
+  ],
+  "byte_equal_packet_copies": 21,
+  "copy_frame_limits": [
+    "all",
+    1,
+    2
+  ],
+  "copy_without_inflate": [
+    "gray1",
+    "damaged-compression"
+  ],
+  "raw_input_rates_and_packet_clocks": {
+    "25": [
+      [
+        0,
+        4000
+      ],
+      [
+        4000,
+        4000
+      ],
+      [
+        8000,
+        4000
+      ],
+      [
+        12000,
+        14286
+      ]
+    ],
+    "30000/1001": [
+      [
+        0,
+        3337
+      ],
+      [
+        3337,
+        3337
+      ],
+      [
+        6674,
+        3337
+      ],
+      [
+        10011,
+        14286
+      ]
+    ],
+    "24000/1001": [
+      [
+        0,
+        4171
+      ],
+      [
+        4171,
+        4171
+      ],
+      [
+        8342,
+        4171
+      ],
+      [
+        12513,
+        14286
+      ]
+    ],
+    "7/2": [
+      [
+        0,
+        28571
+      ],
+      [
+        28571,
+        28571
+      ],
+      [
+        57142,
+        28571
+      ],
+      [
+        85713,
+        14286
+      ]
+    ],
+    "60000/1001": [
+      [
+        0,
+        1668
+      ],
+      [
+        1668,
+        1668
+      ],
+      [
+        3336,
+        1668
+      ],
+      [
+        5004,
+        14286
+      ]
+    ],
+    "3.5": [
+      [
+        0,
+        28571
+      ],
+      [
+        28571,
+        28571
+      ],
+      [
+        57142,
+        28571
+      ],
+      [
+        85713,
+        14286
+      ]
+    ]
+  },
+  "loop_output_frames": {
+    "0": 18,
+    "1": 8,
+    "2": 16,
+    "3": 24
+  },
+  "clock_units_per_second": 100000,
+  "demux_clock_options": [
+    "default-fps",
+    "max-fps",
+    "both",
+    "zero-default-fps"
+  ],
+  "long_input_delay_seconds": 65535,
+  "long_reencoded_packet_pts_and_duration": [
+    [
+      0,
+      2
+    ],
+    [
+      2,
+      3999
+    ],
+    [
+      4001,
+      3999
+    ]
+  ],
+  "seekless_stock_acTL_num_frames": 4294967295,
+  "seekless_output_acTL_num_frames": 4,
+  "automatic_one_frame_static_png": true,
+  "one_frame_encoded_png_byte_equal_to_stock": true,
+  "malformed_unchanged_output_cases": 6,
+  "automatic_probe_of_damaged_input_refused": true,
+  "short_input_refusals": 3,
+  "invalid_options": 3,
+  "overwrite_and_alias_refusals": 2,
+  "closed_output_pipe_refused": true,
+  "static_regression": {
+    "cli_fixture_formats": [
+      "mjpeg",
+      "pgm",
+      "pam"
+    ],
+    "qoi_fate_images": 13,
+    "compressed_png_and_explicit_wrong_codec_checks": true
+  },
+  "coverage_limits": [
+    "RGBA8 encoding and a one-play decoded buffer",
+    "image-command time modes tested on this corpus only",
+    "source-native high-depth output and full FFmpeg filter/format negotiation remain open",
+    "no metadata rewriting on re-encode or stock APNG delta/byte equality claim",
+    "packed subrectangles retain the standalone policy"
+  ]
+}

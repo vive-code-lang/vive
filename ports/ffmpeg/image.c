@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
+#include "apng/command.h"
 #include "mjpeg/codec.h"
 #include "pam/codec.h"
 #include "png_file.h"
@@ -120,6 +121,7 @@ static int usage(void) {
 }
 
 int image_command(int argc, char **argv) {
+    if (apng_command_requested(argc, argv)) return apng_command(argc, argv);
     const char *source = NULL, *dest = NULL, *from = NULL, *to = NULL, *decoder = NULL, *encoder = NULL;
     const char *raw = NULL;
     struct Image im = {0};

@@ -3,6 +3,7 @@
 #include "flac_output.h"
 #include "flac_stream.h"
 #ifdef VIVE_WITH_VIDEO
+#include "apng/command.h"
 #include "matroska/command.h"
 #endif
 #ifdef VIVE_WITH_ENCODE
@@ -344,6 +345,7 @@ static int usage(void) {
 
 int main(int argc, char **argv) {
 #ifdef VIVE_WITH_VIDEO
+    if (apng_command_requested(argc, argv)) return image_command(argc, argv);
     if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);
 #endif
 #ifdef VIVE_WITH_ENCODE
