@@ -50,7 +50,7 @@ def compile_order(out, order, previous):
     std.mkdir(parents=True,exist_ok=True)
     set_source = std/'owned_hash_set.vive'
     shutil.copyfile(CORE/'std/owned_hash_set.vive',set_source)
-    for name in ('set.vive','records.vive','collections.cpp','collections.rs'):
+    for name in ('set.vive','records.vive','collections.cpp','collections.rs','word_hash.rs'):
         shutil.copyfile(HERE.parent/name,src/name)
     if order == 'mixed':
         run('patch','--fuzz=0','--forward','-p1','-d',srcroot,'-i',HERE/'shuffled-workload.patch')

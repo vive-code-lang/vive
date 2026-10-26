@@ -1,4 +1,3 @@
-import ../../std/btree_set.vive
 import ../ordered/order.vive
 
 proc borrow_pair in rank:word data?:owner ok rank data err rank

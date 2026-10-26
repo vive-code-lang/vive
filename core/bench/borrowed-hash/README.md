@@ -1,0 +1,16 @@
+# Borrowed hash-table lookups
+
+`check.py` compares immutable structural hashes with an independent word-stream oracle while a nested span and a resource awaiting settlement are live. `check_collections.py` exercises both public getters with separate, equal query owners and a pair of unequal keys with the same full hash. The caller frees the query, reads the original resident, and queries again using the resident key. Both native checks support `--sanitize`.
+
+The map and set benchmarks use the ordered collections’ workload and digest. Each run grows a collection from empty, inserts `n` two-word owned keys and probes it `n` times in ascending or permuted order. Modes 0 and 1 hit three quarters of the keys. Modes 2 and 3 hit one quarter. Every transient query owns two words and is freed before observing the result. Destruction is timed. [Shared inputs and digest](../borrowed_lookup/oracle.py) · [Ordered workload](../borrowed-tree/README.md)
+
+Rust uses `std::collections::HashMap` and `HashSet`. C++ uses `std::unordered_map` and `std::unordered_set`. Their hashers fold the owner length and each word with the same FNV step and final mixer as Vive. The results apply to this deterministic hash. An independent allocator pass requires balanced frees and exactly `3n` two-word owners for maps or `2n` for sets.
+
+Run from `core/` on a free core. Each of the 24 blocks includes four complete lifecycles per implementation, with all six implementation orders balanced.
+
+```sh
+CC=gcc python3 bench/borrowed-hash/check.py --sanitize
+CC=gcc python3 bench/borrowed-hash/check_collections.py --sanitize
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/borrowed-hash/measure.py \
+  --out /tmp/vive-borrowed-hash --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
