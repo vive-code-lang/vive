@@ -37,6 +37,8 @@ The `7124ab6` Surface change adds `emit-core-export`, which lowers the existing 
 
 The `6ca1966` Core refactor shares exit occupancy between checking and emission and proves which initially vacant formal indices are written, in declaration order without duplicate indices. The emitter uses that list; provider initialization and physical pointer aliasing remain outside the proof. Existing source behavior, host ABI, Surface connector coverage and contract revision 2 are unchanged. The mixed true/false provider fixture is included in shared native conformance.
 
+The `2d2beff` review records private checked-fallback word copies and the shared per-exit write-footprint proof. Selected live words retain their exact reference-machine value and occupancy; passed call arguments and unknown operations stay by reference. Public signatures, source semantics, refusal and cleanup obligations, Surface connector coverage and contract revision 2 are unchanged. Conformance adds the caller-observing interleave fixture; native refinement and performance remain separate.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -74,3 +76,5 @@ Interface review at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`: Reconciled scala
 Interface review at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`: Reviewed f9e378b ordinary refusal expansion and ownership/source-location checks; System grammar, runtime IR, native ABI and candidate Surface Result cleanup remain unchanged.
 
 Interface review at `2f0c2e781b2e74c36832da5cae25713644d934a9`: Reviewed6ca1966 shared exit occupancy and proved foreign write indices; original formal positions/order, provider initialization, physical aliasing and Surface connector boundaries remain distinct.
+
+Interface review at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`: Reviewed 2d2beff shared per-exit write footprints and immutable-word private fallback selection; exact reference slot value/occupancy, caller-visible effects, public ABI and native-renderer boundaries remain distinct.
