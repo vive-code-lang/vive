@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import storage
+
+# Read the bounded pre-data metadata recognized by the WAVE demuxer. fact
+# and ds64 may declare sample duration even when stdin cannot tell its size.
+proc probe_wave_meta in src:bytes dataAt:word declared?:word listStart?:word listEnd?:word ok = declared listStart listEnd err =
+  locals n:word magic:word pos:word limit:word id:word at:word length:word room:word end:word pad:word frames:word first:word last:word field:word
+  bytes.len n src
+  le 8 dataAt ?
+  le dataAt n ?
+  sub limit dataAt 8
+  bytes.read magic src 0 u32be ?
+  set pos 12
+  set frames 0
+  set first 0
+  set last 0
+scan:
+  le limit pos -> finish read
+read:
+  sub room limit pos
+  le 8 room ?
+  bytes.read id src pos u32be ?
+  add at pos 4
+  eq magic 0x52494658 -> size_be size_le
+size_be:
+  bytes.read length src at u32be ?
+  jump body
+size_le:
+  bytes.read length src at u32le ?
+body:
+  add at pos 8
+  sub room limit at
+  # Optional metadata must not impose a stricter admission rule than the
+  # checked container reader (RF64 may encode ancillary sizes in its table).
+  lt room length -> finish extent
+extent:
+  add end at length
+  and pad length 1
+  add pos end pad
+  eq id 0x64733634 -> ds64 check_fact
+ds64:
+  le 24 length ?
+  add field at 16
+  bytes.read frames src field u64le ?
+  jump scan
+check_fact:
+  eq id 0x66616374 -> fact check_list
+fact:
+  eq frames 0 -> sample_width scan
+sample_width:
+  lt length 4 -> scan sample_order
+sample_order:
+  eq magic 0x52494658 -> fact_be fact_le
+fact_be:
+  bytes.read frames src at u32be ?
+  jump scan
+fact_le:
+  bytes.read frames src at u32le ?
+  jump scan
+check_list:
+  eq id 0x4c495354 -> list scan
+list:
+  lt length 4 -> scan list_kind
+list_kind:
+  bytes.read id src at u32be ?
+  eq id 0x494e464f -> info scan
+info:
+  add first at 4
+  set last end
+  jump scan
+finish:
+  set declared frames
+  set listStart first
+  set listEnd last
+  return ok
+end
+
+# Return one INFO pair. Only the writer interprets the public FourCC as
+# a field name. The returned value excludes its terminator and RIFF padding.
+proc probe_wave_tag in src:bytes pos:word limit:word next?:word valueAt?:word valueLen?:word ok = next valueAt valueLen err =
+  locals n:word room:word at:word length:word end:word cur:word pad:word byte:word
+  bytes.len n src
+  le limit n ?
+  le pos limit ?
+  sub room limit pos
+  le 8 room ?
+  add at pos 4
+  bytes.read length src at u32le ?
+  add at pos 8
+  sub room limit at
+  le length room ?
+  add end at length
+  and pad length 1
+  sub room limit end
+  le pad room ?
+  set cur at
+scan:
+  eq cur end -> found read
+read:
+  bytes.load byte src cur ?
+  eq byte 0 -> found advance
+advance:
+  add cur cur 1
+  jump scan
+found:
+  add next end pad
+  set valueAt at
+  sub valueLen cur at
+  return ok
+end
+
+# A declared sample count survives on pipes only when the coded size supports
+# it. Some encoders store the count across channels. Files with exact-size
+# integer samples instead publish the physical whole-frame count.
+proc probe_wave_duration in size:word frames:word align:word channels:word bits:word pipe:word out?:word ok = out err =
+  locals totalBits:word count:word rem:word max:word ignore:word lower:word upper:word test:word value:word
+  le size 0x1fffffffffffffff ?
+  shl totalBits size 3
+  eq pipe 0 -> seekable reported
+seekable:
+  eq size 0 -> reported physical
+physical:
+  divmod frames rem size align ?
+  jump finish
+reported:
+  eq frames 0 -> finish check_multichannel
+check_multichannel:
+  le channels 1 -> sanity divisible
+divisible:
+  divmod count rem frames channels ?
+  eq rem 0 -> maybe_per_channel sanity
+maybe_per_channel:
+  mul value bits 13
+  divmod max ignore 0xffffffffffffffff value ?
+  le frames max -> compare_size sanity
+compare_size:
+  divmod max ignore 0xffffffffffffffff 10 ?
+  le totalBits max -> compare_ratio sanity
+compare_ratio:
+  mul value frames bits
+  mul lower value 7
+  mul upper value 13
+  mul test totalBits 10
+  lt lower test -> below_upper sanity
+below_upper:
+  lt test upper -> adjust sanity
+adjust:
+  set frames count
+sanity:
+  eq size 0 -> finish validate
+validate:
+  divmod value rem totalBits frames ?
+  divmod value rem value channels ?
+  add max bits 1
+  lt max value -> invalid finish
+invalid:
+  set frames 0
+finish:
+  eq frames 0 -> unknown known
+unknown:
+  set frames 0x8000000000000000
+known:
+  set out frames
+  return ok
+end

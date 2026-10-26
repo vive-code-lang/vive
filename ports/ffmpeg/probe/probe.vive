@@ -1,0 +1,270 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Packet timing and bounded rational reduction follow FFmpeg libavformat/pcm.c,
+# libavformat/demux.c and libavutil/rational.c. See ../upstream/licenses/COPYING.LGPLv2.1.
+import ../avutil/time/time.vive
+
+# Identify only the checked container families supported by this frontend.
+proc probe_format in src:bytes format?:word score?:word ok = format score err =
+  locals magic:word
+  bytes.read magic src 0 u32be ?
+  eq magic 0x1a45dfa3 -> matroska riff
+riff:
+  eq magic 0x52494646 -> wave rifx
+rifx:
+  eq magic 0x52494658 -> wave rf64
+rf64:
+  eq magic 0x52463634 -> wide bw64
+bw64:
+  eq magic 0x42573634 ?
+wide:
+  set format 1
+  set score 100
+  return ok
+wave:
+  set format 1
+  set score 99
+  return ok
+matroska:
+  set format 2
+  set score 100
+  return ok
+end
+
+# Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
+# 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
+proc probe_wave_stream in tag:word channels:word rate:word align:word big:word codec?:word bits?:word batch?:word ok = codec bits batch err =
+  locals width:word tail:word limit:word frames:word next:word canonical:word depth:word
+  lt 0 rate ?
+  lt 0 channels ?
+  lt 0 align ?
+  divmod width tail align channels ?
+  eq tail 0 ?
+  eq tag 1 -> pcm companded
+pcm:
+  le 1 width ?
+  le width 4 ?
+  set canonical width
+  mul depth width 8
+  eq big 0 -> target endian
+endian:
+  eq width 1 -> target signed
+signed:
+  add canonical width 5
+  jump target
+companded:
+  eq width 1 ?
+  eq tag 6 -> alaw mulaw
+alaw:
+  set canonical 5
+  jump compressed
+mulaw:
+  eq tag 7 ?
+  set canonical 6
+compressed:
+  set depth 8
+target:
+  # ff_pcm_default_packet_size chooses the greatest power of two up to
+  # one tenth of a second, falling back to at least one complete frame.
+  divmod limit tail rate 10 ?
+  set frames 1
+next_power:
+  mul next frames 2
+  le next limit -> double done
+double:
+  set frames next
+  jump next_power
+done:
+  set codec canonical
+  set bits depth
+  mul batch frames align
+  return ok
+end
+
+# Consume one physical packet from an admitted WAVE data extent. The final
+# packet may contain a pad octet; only complete interleaved frames have time.
+proc probe_wave_packet in src:bytes origin:word size:word used:word batch:word align:word pos?:word length?:word pts?:word duration?:word ok = pos length pts duration err =
+  locals total:word left:word n:word stamp:word dt:word rem:word
+  bytes.len total src
+  le origin total ?
+  sub left total origin
+  le size left ?
+  lt used size ?
+  lt 0 batch ?
+  sub left size used
+  lt batch left -> full tail
+tail:
+  set n left
+  jump clock
+full:
+  set n batch
+clock:
+  divmod stamp rem used align ?
+  divmod dt rem n align ?
+  add pos origin used
+  set length n
+  set pts stamp
+  set duration dt
+  return ok
+end
+
+# Libavformat uses picture reorder for MPEG-4 with B pictures. The initial
+# reference picture has no preceding reference PTS; use one packet duration.
+# INT64_MIN is AV_NOPTS_VALUE. All arithmetic on timestamps uses signed bits.
+proc probe_mkv_clock in video:word picture:word reorder:word anchors:word pts:word previous:word dt:word size:word rate:word channels:word scale:word dts?:word duration?:word reference?:word ok = dts duration reference err =
+  locals clock:word span:word last:word divisor:word samples:word rem:word max:word mode:word scaled:word
+  set clock pts
+  set span dt
+  set last previous
+  eq video 1 -> video_clock audio_clock
+audio_clock:
+  eq dt 0 -> audio_duration done
+audio_duration:
+  mul divisor channels 2
+  divmod samples rem size divisor ?
+  eq rem 0 ?
+  divmod max rem 0xffffffffffffffff rate ?
+  le scale max ?
+  mul divisor scale rate
+  set mode 0
+  set max 1000000000
+  call av_rescale_rnd samples max divisor mode scaled ?
+  le scaled 0x7fffffffffffffff ?
+  set span scaled
+  jump done
+video_clock:
+  eq reorder 0 -> done reordered
+reordered:
+  lt anchors 2 -> relative anchored
+relative:
+  set clock 0
+  jump done
+anchored:
+  eq picture 2 -> done anchor
+anchor:
+  eq pts 0x8000000000000000 -> done dated
+dated:
+  set last pts
+  eq previous 0x8000000000000000 -> first earlier
+first:
+  sub clock pts span
+  jump done
+earlier:
+  set clock previous
+done:
+  set dts clock
+  set duration span
+  set reference last
+  return ok
+end
+
+# Nearest reduced rational with both terms <= 30000, the bound used by the
+# Matroska demuxer for its average frame rate. The last partial convergent
+# competes with the previous full one. Large periods round to zero fps.
+proc probe_video_rate in nanos:word num?:word den?:word ok = num den err =
+  locals n:word d:word pn:word pd:word cn:word cd:word q:word r:word nn:word dd:word lim:word other:word temp:word left:word right:word
+  eq nanos 0 -> missing bounded
+bounded:
+  lt 60000000000000 nanos -> zero init
+init:
+  set n 1000000000
+  set d nanos
+  set pn 0
+  set pd 1
+  set cn 1
+  set cd 0
+loop:
+  eq d 0 -> done step
+step:
+  divmod q r n d ?
+  mul nn q cn
+  add nn nn pn
+  mul dd q cd
+  add dd dd pd
+  lt 30000 nn -> partial denominator
+denominator:
+  lt 30000 dd -> partial advance
+advance:
+  set pn cn
+  set pd cd
+  set cn nn
+  set cd dd
+  set n d
+  set d r
+  jump loop
+partial:
+  set lim q
+  eq cn 0 -> den_limit num_limit
+num_limit:
+  sub temp 30000 pn
+  divmod lim r temp cn ?
+den_limit:
+  eq cd 0 -> candidate nonzero_den
+nonzero_den:
+  sub temp 30000 pd
+  divmod other r temp cd ?
+  lt other lim -> tighten candidate
+tighten:
+  set lim other
+candidate:
+  mul temp lim cd
+  mul temp temp 2
+  add temp temp pd
+  mul left d temp
+  mul right n cd
+  lt right left -> choose done
+choose:
+  mul cn lim cn
+  add cn cn pn
+  mul cd lim cd
+  add cd cd pd
+  jump done
+missing:
+  set cn 0
+  set cd 0
+  jump done
+zero:
+  set cn 0
+  set cd 1
+done:
+  set num cn
+  set den cd
+  return ok
+end
+
+# Sample clocks with no physical duration may gain the first known duration
+# when FFmpeg finishes collecting stream information. Later untimed samples
+# only gain a timestamp if their own duration can advance the audio clock.
+proc probe_audio_fill in stamp:word dt:word initial:word leading:word clock:word pts?:word duration?:word next?:word ok = pts duration next err =
+  eq dt 0 -> missing positioned
+missing:
+  eq leading 0 -> publish use_initial
+use_initial:
+  set dt initial
+positioned:
+  eq stamp 0x8000000000000000 -> infer observed
+infer:
+  eq dt 0 -> publish use_clock
+use_clock:
+  set stamp clock
+observed:
+  eq stamp 0x8000000000000000 -> publish advance
+advance:
+  add clock stamp dt
+publish:
+  set pts stamp
+  set duration dt
+  set next clock
+  return ok
+end
+
+# Positive container sizes and sample timestamps must fit signed presentation
+# time. Share the checked libavutil rounding used by the native CLI.
+proc probe_rescale in value:word factor:word divisor:word out?:word ok = out err =
+  locals nearest:word scaled:word
+  le value 0x7fffffffffffffff ?
+  set nearest 5
+  call av_rescale_rnd value factor divisor nearest scaled ?
+  le scaled 0x7fffffffffffffff ?
+  set out scaled
+  return ok
+end
