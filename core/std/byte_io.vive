@@ -1,26 +1,14 @@
 import storage
 
-# Byte offsets are unsigned words. A successful load proves the next offset
-# cannot wrap: the current index is strictly below the view length.
-proc read_le16 in src:bytes offset:word value?:word ok src offset value err src offset
-  locals lo:word hi:word at:word
-  bytes.load lo src offset else failed
-  add at offset 1
-  bytes.load hi src at else failed
-  mul hi hi 256
-  add value hi lo
+proc read_le16 in src:bytes offset:word value?:word ok = value err =
+  bytes.read value src offset u16le else failed
   return ok
 failed:
   return err
 end
 
-proc read_le32 in src:bytes offset:word value?:word ok src offset value err src offset
-  locals lo:word hi:word at:word
-  call read_le16 src offset lo else failed
-  add at offset 2
-  call read_le16 src at hi else failed
-  mul hi hi 65536
-  add value hi lo
+proc read_le32 in src:bytes offset:word value?:word ok = value err =
+  bytes.read value src offset u32le else failed
   return ok
 failed:
   return err
