@@ -1,0 +1,198 @@
+import stages.vive
+
+# Feed the two codecs in one process. The decoder is closed on both exits.
+# On source failure the output is still usable; fatal=1 forbids further writes.
+private proc rec_feed in input:RecodeInput d:Decoder e:Mpeg4Encoder w:EncodeWriter empty:EmptyPacket shell:FrameShell slot:PacketShell stream:word limit:word accepted:word written:word fatal?:word ok input e w empty shell slot stream limit accepted written err input e w empty shell slot stream limit accepted written fatal
+  locals p:Packet sent:SentPacket pending:RecodePending retry:RecodeRetry decoded:RecodePicture drain:RecodeDraining index:word why:word issue:word source_ok:word
+  set source_ok 1
+read:
+  eq accepted limit -> close_active read_packet
+read_packet:
+  call rec_read_packet input empty p index why else read_event
+  eq index stream -> selected skip
+skip:
+  drop index
+  call discard_packet p empty else bad_active
+  jump read
+selected:
+  drop index
+  call rec_submit_packet d p sent pending why -> sent_packet not_sent
+sent_packet:
+  call release_sent sent empty else bad_active
+  jump read
+not_sent:
+  eq why 1 else abandon_pending
+  drop why
+  call rec_pending_frame pending shell retry decoded why else abandon_pending
+  call rec_submit_frame e w slot decoded shell accepted written issue else abandon_retry
+  eq accepted limit -> capped_pending retry_send
+retry_send:
+  call rec_retry_packet retry d sent pending why -> sent_packet not_sent
+capped_pending:
+  call rec_drop_retry retry d empty else bad_active
+  jump close_active
+abandon_pending:
+  call rec_drop_pending pending d empty -> bad_active bad_active
+abandon_retry:
+  call rec_drop_retry retry d empty -> classify_active classify_active
+read_event:
+  eq why 1 -> read_again terminal_input
+read_again:
+  drop why
+  jump read
+terminal_input:
+  eq why 0 -> input_done source_failed
+source_failed:
+  set source_ok 0
+input_done:
+  drop why
+
+# Drain already-available pictures before the decoder NULL. Some registered
+# decoders accept NULL even when an input packet is still buffered internally.
+ready:
+  call rec_decode_frame d shell decoded why else ready_stopped
+  call rec_submit_frame e w slot decoded shell accepted written issue else classify_active
+  eq accepted limit -> close_active ready
+ready_stopped:
+  eq why 1 -> start_flush maybe_eof
+maybe_eof:
+  eq why 0 -> close_active bad_active
+start_flush:
+  drop why
+flush:
+  call rec_decoder_flush d drain why -> draining flush_refused
+flush_refused:
+  eq why 1 -> flush_room maybe_eof
+flush_room:
+  drop why
+  call rec_decode_frame d shell decoded why else bad_active
+  call rec_submit_frame e w slot decoded shell accepted written issue else classify_active
+  eq accepted limit -> close_active flush
+
+draining:
+  call rec_draining_frame drain shell decoded why else drain_stopped
+  call rec_submit_frame e w slot decoded shell accepted written issue else classify_draining
+  eq accepted limit -> close_draining draining
+drain_stopped:
+  eq why 0 -> close_draining bad_draining
+classify_draining:
+  call rec_close_draining drain -> classified classified
+classify_active:
+  call decoder_close d -> classified classified
+classified:
+  set fatal issue
+  return err
+bad_draining:
+  call rec_close_draining drain -> upstream_error upstream_error
+bad_active:
+  call decoder_close d -> upstream_error upstream_error
+upstream_error:
+  set fatal 0
+  return err
+close_draining:
+  call rec_close_draining drain else upstream_error
+  jump done
+close_active:
+  call decoder_close d else upstream_error
+done:
+  eq source_ok 1 else upstream_error
+  return ok
+end
+
+private proc rec_codecs in input:RecodeInput d:Decoder e:Mpeg4Encoder w:EncodeWriter stream:word limit:word frames?:word packets?:word ok input w stream limit frames packets err input w stream limit
+  locals empty:EmptyPacket shell:FrameShell slot:PacketShell n:word m:word fatal:word success:word
+  call packet_new empty else close_codecs
+  call enc_frame shell else free_empty_codecs
+  call enc_packet slot else free_shell_codecs
+  set n 0
+  set m 0
+  set success 1
+  call rec_feed input d e w empty shell slot stream limit n m fatal else feed_failed
+  jump flush
+feed_failed:
+  set success 0
+  eq fatal 0 -> flush abort_encoder
+abort_encoder:
+  call enc_close_encoder e -> free_slots free_slots
+flush:
+  call rec_finish_encoder e w slot m -> free_slots flush_failed
+flush_failed:
+  set success 0
+free_slots:
+  call enc_free_packet slot else slot_error
+  jump free_shell
+slot_error:
+  set success 0
+free_shell:
+  call enc_free_frame shell else shell_error
+  jump free_empty
+shell_error:
+  set success 0
+free_empty:
+  call packet_free empty ?
+  eq success 1 ?
+  set frames n
+  set packets m
+  return ok
+free_shell_codecs:
+  call enc_free_frame shell -> free_empty_codecs free_empty_codecs
+free_empty_codecs:
+  call packet_free empty -> close_codecs close_codecs
+close_codecs:
+  call enc_close_encoder e -> close_decoder close_decoder
+close_decoder:
+  call decoder_close d -> refused refused
+refused:
+  return err
+end
+
+private proc rec_output in input:RecodeInput d:Decoder e:Mpeg4Encoder stream:word limit:word frames?:word packets?:word ok input stream limit frames packets err input stream limit
+  locals setup:EncodeSetup w:EncodeWriter ended:EncodeEnded n:word m:word success:word
+  call enc_output setup else close_codecs
+  call enc_header e setup w else abort_setup
+  call rec_codecs input d e w stream limit n m -> encoded interrupted
+encoded:
+  set success 1
+  jump trailer
+interrupted:
+  set success 0
+  set n 0
+  set m 0
+trailer:
+  call enc_trailer w ended else trailer_failed
+  jump finish
+trailer_failed:
+  set success 0
+finish:
+  call enc_close_output ended ?
+  eq success 1 ?
+  set frames n
+  set packets m
+  return ok
+abort_setup:
+  call enc_abort_setup setup -> close_codecs close_codecs
+close_codecs:
+  call enc_close_encoder e -> close_decoder close_decoder
+close_decoder:
+  call decoder_close d -> refused refused
+refused:
+  return err
+end
+
+proc recode_mpeg4 in limit:word frames?:word packets?:word ok = frames packets err =
+  locals input:RecodeInput stream:word d:Decoder e:Mpeg4Encoder n:word m:word
+  call rec_input input ?
+  call rec_select_decoder input stream d else close_input
+  call rec_encoder input stream e else close_decoder
+  call rec_output input d e stream limit n m else close_input
+  call rec_close_input input ?
+  set frames n
+  set packets m
+  return ok
+close_decoder:
+  call decoder_close d -> close_input close_input
+close_input:
+  call rec_close_input input -> refused refused
+refused:
+  return err
+end

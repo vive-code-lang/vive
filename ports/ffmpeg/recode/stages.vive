@@ -1,0 +1,131 @@
+import ../transcode/media.vive
+import ../encode/codec.vive
+
+# A refused decoder send retains both owners. A successful receive authorizes a
+# retry of that exact packet; the ticket stays parked during encoder backpressure.
+resource RecodePending d:Decoder p:Packet
+resource RecodeRetry d:Decoder p:Packet
+resource RecodeDraining d:Decoder
+
+proc rec_submit_packet in d:Decoder p:Packet sent?:SentPacket pending?:RecodePending why?:word ok d sent err pending why
+  call packet_send d p sent why else held
+  return ok
+held:
+  pack pending d p
+  return err
+end
+
+proc rec_pending_frame in pending:RecodePending shell:FrameShell retry?:RecodeRetry decoded?:RecodePicture why?:word ok retry decoded err pending shell why
+  locals d:Decoder p:Packet
+  unpack pending d p
+  call rec_decode_frame d shell decoded why else failed
+  pack retry d p
+  return ok
+failed:
+  pack pending d p
+  return err
+end
+
+proc rec_retry_packet in retry:RecodeRetry d?:Decoder sent?:SentPacket pending?:RecodePending why?:word ok d sent err pending why
+  locals p:Packet
+  unpack retry d p
+  call rec_submit_packet d p sent pending why ?
+  return ok
+end
+
+proc rec_drop_pending in pending:RecodePending d?:Decoder empty?:EmptyPacket ok d empty err d empty
+  locals p:Packet
+  unpack pending d p
+  call discard_packet p empty ?
+  return ok
+end
+
+proc rec_drop_retry in retry:RecodeRetry d?:Decoder empty?:EmptyPacket ok d empty err d empty
+  locals p:Packet
+  unpack retry d p
+  call discard_packet p empty ?
+  return ok
+end
+
+proc rec_decoder_flush in d:Decoder drain?:RecodeDraining why?:word ok drain err d why
+  call decoder_flush d why ?
+  pack drain d
+  return ok
+end
+
+proc rec_draining_frame in drain:RecodeDraining shell:FrameShell decoded?:RecodePicture why?:word ok drain decoded err drain shell why
+  locals d:Decoder
+  unpack drain d
+  call rec_decode_frame d shell decoded why else failed
+  pack drain d
+  return ok
+failed:
+  pack drain d
+  return err
+end
+
+proc rec_close_draining in drain:RecodeDraining ok - err -
+  locals d:Decoder
+  unpack drain d
+  call decoder_close d ?
+  return ok
+end
+
+# Always return the decoder frame shell. Error 0 is a refused source picture;
+# error 1 means the encoder or sink failed and must not be flushed further.
+proc rec_submit_frame in e:Mpeg4Encoder w:EncodeWriter slot:PacketShell decoded:RecodePicture shell?:FrameShell accepted:word written:word cause?:word ok e w slot shell accepted written err e w slot shell accepted written cause
+  locals ready:EncodeFrame sent:SentFrame retry:RetryFrame packet:EncodedPacket why:word
+  call rec_prepare_frame e decoded accepted ready shell else incompatible
+send:
+  call rec_send_frame e ready sent retry why else not_sent
+  call enc_release_sent sent shell else fatal
+  add accepted accepted 1
+  return ok
+not_sent:
+  eq why 1 else cancel
+  drop why
+  call enc_retry_receive retry slot e ready packet why else cancel
+  call enc_write w packet slot else discard
+  add written written 1
+  jump send
+cancel:
+  call enc_cancel_send retry e shell -> fatal fatal
+discard:
+  call enc_drop_frame ready shell -> fatal fatal
+fatal:
+  set cause 1
+  return err
+incompatible:
+  set cause 0
+  return err
+end
+
+# Submit NULL to the still-active encoder, receive and write if it refuses
+# for space, then drain all delayed packets through EOF. Consume the encoder.
+proc rec_finish_encoder in e:Mpeg4Encoder w:EncodeWriter slot:PacketShell written:word ok w slot written err w slot written
+  locals drain:DrainingMpeg4 packet:EncodedPacket why:word
+flush:
+  call enc_flush e drain why -> drain_packets flush_refused
+flush_refused:
+  eq why 1 else active_error
+  drop why
+  call enc_receive e slot packet why else active_error
+  call enc_write w packet slot else active_error
+  add written written 1
+  jump flush
+drain_packets:
+  call enc_drain drain slot packet why else terminal
+  call enc_write w packet slot else draining_error
+  add written written 1
+  jump drain_packets
+terminal:
+  eq why 0 else draining_error
+  call enc_close_draining drain ?
+  return ok
+draining_error:
+  call enc_close_draining drain -> failed failed
+active_error:
+  call enc_close_encoder e -> failed failed
+failed:
+  return err
+end

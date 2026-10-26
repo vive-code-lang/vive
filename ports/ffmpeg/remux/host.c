@@ -375,7 +375,7 @@ bool vm_output_close(uint64_t output)
 bool vm_input_close(uint64_t input)
 {
     AVFormatContext *ctx = (AVFormatContext *)(uintptr_t)input;
-    vive_close_media_input(&ctx, &command.source);
+    vive_close_media_input(&ctx);
     event("release", "input", input, 0);
     return !inject("input_close", input) || failure("close input", AVERROR(EIO));
 }
@@ -394,5 +394,6 @@ int vm_run_command(const char *input, const char *output, bool overwrite, uint64
     bool ok = vive_remux(audio_mode, copyinkf, &packets);
     if (!ok && !command.reported) fputs("vive-ffmpeg: remux refused the input or requested stream map\n", stderr);
     if (ok) event("done", "packets", 0, (int64_t)packets);
+    command = (struct Command){0};
     return ok ? 0 : 1;
 }

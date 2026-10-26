@@ -24,10 +24,11 @@ def main():
     parser.add_argument("--transcode-test-hooks", action="store_true", help="enable native decoder lifetime and refusal probes")
     parser.add_argument("--remux-test-hooks", action="store_true", help="enable native muxer lifetime and refusal probes")
     parser.add_argument("--encode-test-hooks", action="store_true", help="enable native encoder lifetime and refusal probes")
+    parser.add_argument("--recode-test-hooks", action="store_true", help="trace both codec stages and retained frame and packet backings")
     args = parser.parse_args()
     if args.ffmpeg_build and args.audio_only:
         parser.error("the FFmpeg-linked video command requires video support")
-    if (args.transcode_test_hooks or args.remux_test_hooks or args.encode_test_hooks) and not args.ffmpeg_build:
+    if (args.transcode_test_hooks or args.remux_test_hooks or args.encode_test_hooks or args.recode_test_hooks) and not args.ffmpeg_build:
         parser.error("client test hooks require --ffmpeg-build")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -35,13 +36,13 @@ def main():
     if args.sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
 
-    def export(module, entries, directory=PORT, trusted=None):
+    def export(module, entries, directory=PORT, *trusted_modules):
         objects = []
         for name in entries:
             source, obj = out / (name + ".c"), out / (name + ".o")
             with source.open("w") as stream:
                 command = [args.native_c.resolve(), "export", directory / (module + ".vive"), name, "vive_" + name]
-                if trusted:
+                for trusted in trusted_modules:
                     command += ["--trust-foreign-module", trusted]
                 subprocess.run(command, cwd=CORE, stdout=stream, check=True)
             subprocess.run([args.cc, *flags, "-c", source, "-o", obj], check=True)
@@ -74,23 +75,27 @@ def main():
         transcode = PORT / "transcode"
         remux = PORT / "remux"
         encode = PORT / "encode"
+        recode = PORT / "recode"
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
         formats += export("driver", ["remux"], remux, remux / "mux.vive")
         formats += export("driver", ["encode_mpeg4"], encode, encode / "codec.vive")
+        formats += export("driver", ["recode_mpeg4"], recode, transcode / "media.vive", encode / "codec.vive")
         formats += export("range", ["range_luma", "range_chroma"], encode)
         formats += export("hflip", ["hflip_row"])
         formats += export("qoi", ["qoi_encode_frame"])
-        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE",
+        flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE", "-DVIVE_WITH_RECODE",
                   "-I", str(ffmpeg), "-I", str((ffmpeg / "src").resolve())]
-        if args.transcode_test_hooks:
+        if args.transcode_test_hooks or args.recode_test_hooks:
             flags.append("-DVIVE_TRANSCODE_TESTS")
         if args.remux_test_hooks:
             flags.append("-DVIVE_REMUX_TESTS")
-        if args.encode_test_hooks:
+        if args.encode_test_hooks or args.recode_test_hooks:
             flags.append("-DVIVE_ENCODE_TESTS")
+        if args.recode_test_hooks:
+            flags.append("-DVIVE_RECODE_TESTS")
         host += [transcode / "command.c", transcode / "host.c", remux / "command.c", remux / "host.c"]
         host += [encode / "command.c", encode / "host.c"]
-        host.append(PORT / "media_io.c")
+        host += [recode / "host.c", PORT / "media_io.c"]
         link = client_link(ffmpeg)
         link[0] = args.cc
         pos = link.index("ffprobe_g")

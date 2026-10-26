@@ -122,18 +122,30 @@ static int open_input_io(AVFormatContext *ctx, AVIOContext **pb, const char *url
     return rc;
 }
 
-void vive_close_media_input(AVFormatContext **ctx, struct ViveMediaInput *input)
+static void release_input(struct ViveMediaInput *input)
 {
-    avformat_close_input(ctx);
     av_freep(&input->opened);
-    *input = (struct ViveMediaInput){0};
+    input->active = NULL;
+    input->capacity = input->count = 0;
+    input->images = (struct ViveImageInputs){0};
+}
+
+void vive_close_media_input(AVFormatContext **ctx)
+{
+    if (!*ctx) return;
+    struct ViveMediaInput *input = (*ctx)->opaque;
+    avformat_close_input(ctx);
+    release_input(input);
 }
 
 int vive_open_media_input(AVFormatContext **ctx, struct ViveMediaInput *input,
                           const char *url, const AVInputFormat *format)
 {
+    if (input->active || input->input_claimed) return AVERROR(EBUSY);
+    if (!url) return AVERROR(EINVAL);
     *ctx = avformat_alloc_context();
     if (!*ctx) return AVERROR(ENOMEM);
+    input->active = *ctx;
     (*ctx)->opaque = input;
     (*ctx)->io_open = open_input_io;
     AVDictionary *options = NULL;
@@ -141,7 +153,14 @@ int vive_open_media_input(AVFormatContext **ctx, struct ViveMediaInput *input,
     if (rc >= 0) rc = avformat_open_input(ctx, url, format, &options);
     av_dict_free(&options);
     if (rc >= 0) rc = image_inputs(*ctx, &input->images);
-    if (rc < 0) vive_close_media_input(ctx, input);
+    if (rc < 0) {
+        /* avformat_open_input may already have freed the format context. */
+        avformat_close_input(ctx);
+        release_input(input);
+    } else {
+        /* An encoder may outlive its source. Its job cannot acquire a replacement. */
+        input->input_claimed = true;
+    }
     return rc;
 }
 
@@ -303,6 +322,10 @@ done:
 int vive_open_media_output(const char *input, const char *output, bool overwrite,
                            struct ViveMediaInput *source)
 {
+    if (!source->active || source->output_open) {
+        errno = EBUSY;
+        return -1;
+    }
     bool pipe = vive_media_stdout(output), created = false;
     int fd;
     if (pipe) fd = dup(STDOUT_FILENO);

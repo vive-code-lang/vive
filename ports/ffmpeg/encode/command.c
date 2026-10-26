@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "encode.h"
+#ifdef VIVE_WITH_RECODE
+#include "../recode/host.h"
+#endif
 
 #include <errno.h>
 #include <stdio.h>
@@ -20,6 +23,10 @@ static int usage(void)
 {
     fputs("usage: vive-ffmpeg [-y] [-xerror] -f yuv4mpegpipe -i INPUT [-an] -c:v mpeg4 "
           "-bf 2 -g 12 -q:v 3 [-threads:v 1] [-frames:v N] -f matroska OUTPUT\n", stderr);
+#ifdef VIVE_WITH_RECODE
+    fputs("       vive-ffmpeg [-y] [-xerror] -f matroska -i INPUT [-map 0:v:0] [-an] -c:v mpeg4 "
+          "-bf 2 -g 12 -q:v 3 [-threads:v 1] [-frames:v N] -f matroska OUTPUT\n", stderr);
+#endif
     return 2;
 }
 
@@ -27,6 +34,9 @@ int encode_command(int argc, char **argv)
 {
     const char *input = NULL, *output = NULL;
     bool overwrite = false, xerror = false, y4m = false, mkv = false, encoder = false, bf = false, gop = false, q = false;
+#ifdef VIVE_WITH_RECODE
+    bool recode = false;
+#endif
     uint64_t limit = UINT64_MAX;
     int threads = 0;
     for (int i = 1; i < argc; ++i) {
@@ -38,6 +48,12 @@ int encode_command(int argc, char **argv)
                  i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
         else if (!strcmp(a, "-f") && !input && i+1 < argc && !strcmp(argv[i+1],"yuv4mpegpipe")) {
             y4m = true; ++i;
+#ifdef VIVE_WITH_RECODE
+        } else if (!strcmp(a,"-f") && !input && i+1 < argc && !strcmp(argv[i+1],"matroska")) {
+            recode = true; ++i;
+        } else if (!strcmp(a,"-map") && recode && input && i+1 < argc && !strcmp(argv[i+1],"0:v:0")) {
+            ++i;
+#endif
         } else if (!strcmp(a, "-i") && !input && i+1 < argc) input = argv[++i];
         else if ((!strcmp(a, "-c:v") || !strcmp(a, "-vcodec")) && input && i+1 < argc && !strcmp(argv[i+1],"mpeg4")) {
             encoder = true; ++i;
@@ -61,6 +77,12 @@ int encode_command(int argc, char **argv)
         } else if (input && !output && (a[0] != '-' || !strcmp(a,"-"))) output = a;
         else return usage();
     }
-    if (!input || !output || !y4m || !mkv || !encoder || !bf || !gop || !q) return usage();
+    if (!input || !output || !mkv || !encoder || !bf || !gop || !q) return usage();
+#ifdef VIVE_WITH_RECODE
+    if (recode && !y4m)
+        return vr_run_command(input,output,overwrite,xerror,1,limit);
+    if (recode) return usage();
+#endif
+    if (!y4m) return usage();
     return ve_run_command(input,output,overwrite,xerror,threads,limit);
 }
