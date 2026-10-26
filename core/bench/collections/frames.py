@@ -256,7 +256,7 @@ def main():
     parser.add_argument("--bin-dir", type=Path, default=CORE / ".lake/build/bin")
     binaries = parser.parse_args().bin_dir.resolve()
     with tempfile.TemporaryDirectory(prefix="vive-frames-") as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve()
         (root / "crate.vive").write_text(CRATE)
         check_client(root, binaries)
         count = check_rejections(root, binaries)

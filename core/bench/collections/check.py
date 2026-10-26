@@ -264,7 +264,7 @@ def check(root, name, source, flags=(), status='ok'):
 def main():
     run('lake', 'build', 'nativeC')
     with tempfile.TemporaryDirectory(prefix='vive-collections-') as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve()
         for name, fn, denial in [('vector', lambda root, denied: sequence(root, True, denied), ('0', '1')),
                                  ('deque', lambda root, denied: sequence(root, False, denied), ('0', '1')),
                                  ('map', mapping, ('17', '0'))]:
