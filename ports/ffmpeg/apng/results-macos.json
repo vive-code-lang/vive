@@ -1,0 +1,195 @@
+{
+  "profile": "Standalone APNG source and RGBA8 rectangle encoder",
+  "date_utc": "2026-10-26",
+  "host": "Darwin arm64",
+  "ordinary_core_compiler": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "upstream_reference": "unmodified pinned stock and a matched FFmpeg build substituting only the two checked scanline entries",
+  "dependency": "system zlib via static PNG decode/encode adapters",
+  "producer": "ports/ffmpeg/apng/check.py",
+  "preparation": "ports/ffmpeg/apng/prepare_fate.py",
+  "standalone_profiles": [
+    "Clang -O3",
+    "Clang -O1 with ASan/UBSan on the direct driver, Core units, and host adapters"
+  ],
+  "generated_source_cases": 56,
+  "generated_encoder_cases": 25,
+  "fate_original_and_transcoded_frames": 228,
+  "fate_rgba_bytes_per_direction": 20843424,
+  "exact_outputs": [
+    "every displayed RGBA8 frame",
+    "every packet presentation timestamp and duration in 1/100000 seconds",
+    "stored frame rectangles, raw encoded delay fractions, dispose/blend modes and acTL.num_plays"
+  ],
+  "generated_decode_coverage": [
+    "24 eight-frame SOURCE/OVER \u00d7 NONE/BACKGROUND/PREVIOUS scenes with included/separate posters and ordinary/Adam7 scanlines, tested from files and from pipes",
+    "28 sample-layout/interlace cases",
+    "four truecolor/grayscale transparency key cases"
+  ],
+  "generated_encoder_coverage": [
+    "24 controls using all six predictors, both interlace modes, included/separate posters and plays 0,1,3",
+    "one multi-IDAT, multi-fdAT compressed-output case"
+  ],
+  "loop_playback": {
+    "0": 18,
+    "1": 8,
+    "2": 16,
+    "3": 24
+  },
+  "malformed_streams_refusing_without_output_mutation": [
+    "count-zero",
+    "count-plus-one",
+    "duplicate-control",
+    "late-control",
+    "missing-control",
+    "bad-first-sequence",
+    "gap-fdat",
+    "duplicate-fdat",
+    "gap-fctl",
+    "fctl-length",
+    "fdat-without-sequence",
+    "zero-width",
+    "overflowing-x",
+    "offset-below-canvas",
+    "default-subrect",
+    "invalid-disposal",
+    "invalid-blend",
+    "default-data-interrupted",
+    "unknown-critical",
+    "fdAT-before-fcTL",
+    "no-default-data",
+    "last-zlib-truncated",
+    "last-no-data",
+    "bytes-after-iend",
+    "truncated-iend",
+    "truncated-early",
+    "last-fdat-crc",
+    "last-filter-invalid",
+    "invalid-hidden-poster"
+  ],
+  "short_pixel_and_timing_buffers": 2,
+  "timing_optional": true,
+  "encoder_preflight_refusals": [
+    "late-rectangle",
+    "late-operation",
+    "late-delay",
+    "first-rectangle",
+    "plays-overflow",
+    "invalid-pred"
+  ],
+  "shared_refusals": [
+    "one-bit-grayscale",
+    "sixteen-bit-alpha-nonkey-over",
+    "first-subrect-after-poster"
+  ],
+  "packed_nonzero_x": {
+    "result": "The five two-frame cases match independently drawn samples. Both pinned binaries differ from those pixels at nonzero horizontal offsets.",
+    "two_frame_layouts": [
+      "packed-color0-depth2",
+      "packed-color0-depth4",
+      "packed-color3-depth1",
+      "packed-color3-depth2",
+      "packed-color3-depth4"
+    ],
+    "eight_frame_gray2_distinct_outputs": {
+      "release": {
+        "stock": {
+          "runs": 8,
+          "distinct_pixels": 4
+        },
+        "registered": {
+          "runs": 8,
+          "distinct_pixels": 5
+        }
+      },
+      "sanitized": {
+        "stock": {
+          "runs": 8,
+          "distinct_pixels": 6
+        },
+        "registered": {
+          "runs": 8,
+          "distinct_pixels": 4
+        }
+      }
+    }
+  },
+  "fate": [
+    {
+      "file": "clock.png",
+      "frames": 40,
+      "plays": 0,
+      "pixel_bytes": 3600000,
+      "original_bytes": 23680,
+      "encoded_bytes": 293247
+    },
+    {
+      "file": "o_sample.png",
+      "frames": 6,
+      "plays": 0,
+      "pixel_bytes": 375840,
+      "original_bytes": 115656,
+      "encoded_bytes": 159258
+    },
+    {
+      "file": "apng_out_of_order_frames.png",
+      "frames": 134,
+      "plays": 0,
+      "pixel_bytes": 5831680,
+      "original_bytes": 2514634,
+      "encoded_bytes": 3082782
+    },
+    {
+      "file": "015.png",
+      "frames": 3,
+      "plays": 1,
+      "pixel_bytes": 98304,
+      "original_bytes": 492,
+      "encoded_bytes": 1195
+    },
+    {
+      "file": "alogo.png",
+      "frames": 20,
+      "plays": 0,
+      "pixel_bytes": 800000,
+      "original_bytes": 63435,
+      "encoded_bytes": 80002
+    },
+    {
+      "file": "lavf.apng",
+      "frames": 25,
+      "plays": 1,
+      "pixel_bytes": 10137600,
+      "original_bytes": 3911913,
+      "encoded_bytes": 4913059
+    }
+  ],
+  "upstream_fate": {
+    "stock": [
+      "apng-clock",
+      "apng-osample",
+      "apng-dispose-previous",
+      "apng-dispose-background",
+      "apng-dispose-background2",
+      "lavf-apng",
+      "copy-apng"
+    ],
+    "vive": [
+      "apng-clock",
+      "apng-osample",
+      "apng-dispose-previous",
+      "apng-dispose-background",
+      "apng-dispose-background2",
+      "lavf-apng",
+      "copy-apng"
+    ]
+  },
+  "remaining": [
+    "native source-depth frame output",
+    "ancillary metadata",
+    "stock encoder delta selection and exact APNG bytes",
+    "streaming decode of one frame at a time",
+    "exact pixels for run-dependent packed subrectangles"
+  ]
+}
