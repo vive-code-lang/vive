@@ -1,3 +1,4 @@
+import Vive.Optimize.CursorBounds
 import Vive.Optimize.ForwardLoads
 
 namespace Vive.Optimize.Access
@@ -25,7 +26,7 @@ an unchecked access, even if the source already used the same two labels. -/
 def prepare (f : Proc Standard.Ctx Standard.Op Standard.Cut) (code : Array (Option Constants.Statement)) :
     Array Bool × Array (Option Constants.Statement) :=
   if !code.any (·.any fun stmt => (Bounds.access stmt).isSome) then (#[], code) else
-    let bounded := Bounds.analyze f
+    let bounded := Cursor.analyze f
     let forwarded := if code.any (·.any isLoad) then ForwardLoads.analyze f else #[]
     (bounded, code.mapIdx fun pc stmt =>
       stmt.map (specialize (bounded[pc]?.getD false) (forwarded[pc]?).join))
@@ -37,12 +38,12 @@ private theorem anyAt {code : Array (Option α)} {p : α → Bool} {pc : Nat} (a
 /-- For every retained access its renderer flag comes from the bounds proof.
 Equal source successors alone cannot enable an unchecked read or write. -/
 theorem flags_at {pc : Nat} {code : Array (Option Constants.Statement)} (atPC : code[pc]? = some (some stmt))
-    (mem : (Bounds.access stmt).isSome = true) : (prepare f code).1 = Bounds.analyze f := by
+    (mem : (Bounds.access stmt).isSome = true) : (prepare f code).1 = Cursor.analyze f := by
   simp [prepare, anyAt (p := fun stmt => (Bounds.access stmt).isSome) atPC mem]
 
 theorem load_at {pc : Nat} {code : Array (Option Constants.Statement)}
     (atPC : code[pc]? = some (some (.prim (.inl (.system (.load dst s i))) yes no))) :
-    (prepare f code).2[pc]? = some (some (specialize ((Bounds.analyze f)[pc]?.getD false)
+    (prepare f code).2[pc]? = some (some (specialize ((Cursor.analyze f)[pc]?.getD false)
       (ForwardLoads.analyze f)[pc]?.join (.prim (.inl (.system (.load dst s i))) yes no))) := by
   have access := anyAt (p := fun stmt => (Bounds.access stmt).isSome) atPC rfl
   have load := anyAt (p := isLoad) atPC rfl
@@ -51,7 +52,7 @@ theorem load_at {pc : Nat} {code : Array (Option Constants.Statement)}
 theorem store_at {pc : Nat} {code : Array (Option Constants.Statement)}
     (atPC : code[pc]? = some (some (.prim (.inl (.system (.store s i a))) yes no))) :
     (prepare f code).2[pc]? = some (some (.prim (.inl (.system (.store s i a))) yes
-      (if (Bounds.analyze f)[pc]?.getD false then yes else no))) := by
+      (if (Cursor.analyze f)[pc]?.getD false then yes else no))) := by
   have access := anyAt (p := fun stmt => (Bounds.access stmt).isSome) atPC rfl
   simp [prepare,access,Array.getElem?_mapIdx,atPC,specialize]
 
@@ -102,7 +103,7 @@ theorem specialize_load_on_visit {f : Proc Standard.Ctx Standard.Op Standard.Cut
     (compiled : (Constants.optimize f)[pc]? = some (some (.prim (.inl (.system (.load dst s i'))) yes no))) :
     let ins : Constants.Statement := .prim (.inl (.system (.load dst s i'))) yes no
     dispatch (Standard.runtime cap tk) turn procId pc x g
-        (specialize ((Bounds.analyze f)[pc]?.getD false) (ForwardLoads.analyze f)[pc]?.join ins) =
+        (specialize ((Cursor.analyze f)[pc]?.getD false) (ForwardLoads.analyze f)[pc]?.join ins) =
       dispatch (Standard.runtime cap tk) turn procId pc x g ins := by
   dsimp only
   cases selected : (ForwardLoads.analyze f)[pc]?.join with
@@ -110,8 +111,10 @@ theorem specialize_load_on_visit {f : Proc Standard.Ctx Standard.Op Standard.Cut
     simp only [specialize]
     split
     · rename_i bounded
+      simp [checkOp] at checked
+      obtain ⟨⟨_,typed⟩,_⟩ := checked
       obtain ⟨y,ran⟩ := Bounds.inBounds_load (env := turn.env.1.1) (dst := dst)
-        (Bounds.analyze_sound trace atPC rfl (checkedBound bounded))
+        (Cursor.analyze_sound trace atPC rfl (typed_arg rep typed) (checkedBound bounded))
       have took := compiledSuccess (g := g) (procId := procId) (tk := tk) (cap := cap) visited atPC compiled ran
       exact (redirectSuccess took).trans took.symm
     · rfl
@@ -140,20 +143,16 @@ theorem specialize_store_on_visit {f : Proc Standard.Ctx Standard.Op Standard.Cu
     (compiled : (Constants.optimize f)[pc]? = some (some (.prim (.inl (.system (.store s i' a'))) yes no))) :
     let ins : Constants.Statement := .prim (.inl (.system (.store s i' a'))) yes no
     dispatch (Standard.runtime cap tk) turn procId pc x g
-        (specialize ((Bounds.analyze f)[pc]?.getD false) selected ins) =
+        (specialize ((Cursor.analyze f)[pc]?.getD false) selected ins) =
       dispatch (Standard.runtime cap tk) turn procId pc x g ins := by
   dsimp only [specialize]
   split
   · rename_i bounded
     simp [checkOp] at checked
-    have ⟨⟨_,typed⟩,_⟩ := checked
-    have operand : ∃ w, a.eval x.1.1 = some w := by
-      cases a with
-      | lit w => exact ⟨w,rfl⟩
-      | reg j => exact rep.wordAt (by simpa [Arg.typed] using typed)
-    obtain ⟨w, hv⟩ := operand
+    obtain ⟨⟨⟨_,idx⟩,typed⟩,_⟩ := checked
+    obtain ⟨w,hv⟩ := typed_arg rep typed
     obtain ⟨y,ran⟩ := Bounds.inBounds_store (env := turn.env.1.1)
-      (Bounds.analyze_sound trace atPC rfl (checkedBound bounded)) hv
+      (Cursor.analyze_sound trace atPC rfl (typed_arg rep idx) (checkedBound bounded)) hv
     have took := compiledSuccess (g := g) (procId := procId) (tk := tk) (cap := cap) visited atPC compiled ran
     exact (redirectSuccess took).trans took.symm
   · rfl

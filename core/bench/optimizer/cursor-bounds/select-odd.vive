@@ -1,0 +1,52 @@
+# Copy the declared payload to a work buffer, filter it densely in place,
+# then fold the selected words in input order. Padding follows the payload.
+proc select_odd in data:owner digest work n read kept word odd ok data:owner digest:word err data:owner digest:word
+  set digest 0
+  set n 0
+  set read 0
+  set kept 0
+  set word 0
+  set odd 0
+  load n data 0 else failed
+  alloc work n else failed
+  copy work 0 data 1 n else drop
+scan:
+  lt read n -> inspect fold
+inspect:
+  load word work read else drop
+  add read read 1
+  and odd word 1
+  eq odd 0 -> scan keep
+keep:
+  store work kept word else drop
+  add kept kept 1
+  jump scan
+fold:
+  set digest kept
+  set read 0
+mix:
+  lt read kept -> combine done
+combine:
+  load word work read else drop
+  mul digest digest 33
+  xor digest digest word
+  add read read 1
+  jump mix
+done:
+  release work
+  clear n
+  clear read
+  clear kept
+  clear word
+  clear odd
+  return ok
+drop:
+  release work
+failed:
+  clear n
+  clear read
+  clear kept
+  clear word
+  clear odd
+  return err
+end

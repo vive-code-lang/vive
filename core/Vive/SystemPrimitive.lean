@@ -2,7 +2,7 @@ import Vive.SystemState
 
 namespace Vive.System
 
-private theorem typed_arg {x : State} {t : Ctx} {d} (rep : Rep d t x) {a : Arg}
+theorem typed_arg {x : State} {t : Ctx} {d} (rep : Rep d t x) {a : Arg}
     (ha : a.typed t = true) : ∃ v, a.eval x = some v := by
   cases a with
   | lit v => exact ⟨v, rfl⟩

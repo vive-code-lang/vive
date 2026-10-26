@@ -6,6 +6,7 @@ The ordinary `nativeC` backend applies these passes after Core checks the entire
 | --- | --- |
 | A word has the same wrapping value on every incoming edge. | Substitute the value in arithmetic, sizes and indices. Fold comparisons and omit blocks whose incoming edges cannot execute. |
 | An access succeeds on every incoming path. | Emit the load or store without another bounds branch. Joins intersect facts. A change to the owner or index can invalidate the proof. |
+| A checked read succeeds and another unsigned cursor stays at or below that index. | Keep the read's failure edge and omit a redundant check on that owner's next access. The proof follows assignments, comparisons and nonwrapping increments around the loop. |
 | A successful load or store supplied the same cell value and its carrier still holds it. | Read the carrier. A store to an independently owned buffer can preserve the fact. A checked call can also preserve it if the owner, index and carrier all stay in the caller's suffix. A fork discards it. |
 | An owner is live at entry and keeps its allocation and extent throughout the procedure. | Capture its backing pointer and length once. An empty owner still takes the checked failure edge on access. |
 | Two copy ranges belong to distinct owners or are provably disjoint in one owner. | Emit `memcpy`. Possible overlap uses `memmove`. Both paths check offsets and counts before forming pointers. |
@@ -46,6 +47,8 @@ A separate synthetic loop isolates forwarding. With all other emitted statements
 
 An independent application author wrote a run-compaction procedure that compiled on its first attempt, before seeing optimizer results. With the source frozen, `6360df0` cut runtime by 4–8% against the original Vive compiler. Rust still led on all six payloads. [First draft, correctness oracle and timings](holdout/README.md)
 
+The cursor analysis removes a further store check from that same source and from a stable odd-value filter. It can prove that a write cursor stays behind a read cursor even when only some iterations write. [Cursor bounds, control-flow proof and regressions](cursor-bounds/README.md)
+
 The compiler remembers up to 32 owner facts per control-flow edge. On a 1,024-arm join, the unbounded prototype took 12.08 s to compile, the bounded pass took 144 ms and the original compiler took 142 ms. A single known allocation still proved all 1,025 accesses in that program. With a different unknown-range write on each arm, the bounded pass took 206 ms and kept the check on the final reread. [Scaling inputs and results](scaling/RESULTS.md)
 
 Preserving caller-owned rows removed a bounds check and a cell reload that survived Clang `-O3` in a histogram loop. Across 48 timing pairs its runtime showed no consistent improvement. When a callee replaced a prefix owner or changed the index or cached word in its prefix, the compiler retained the load. [Histogram and invalidation cases](call-effects/check.py)
@@ -60,7 +63,7 @@ Run from `core/` with its pinned Lean toolchain and system C compiler. The first
 lake build nativeC
 python3 bench/optimizer/check.py
 CC=gcc python3 bench/optimizer/check.py --sanitize
-for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words reach-memory reach-scratch reach-fork scratch-reach; do
+for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words reach-memory reach-scratch reach-fork scratch-reach cursor-bounds; do
     python3 bench/optimizer/$pass/check.py
 done
 python3 bench/collections/check.py

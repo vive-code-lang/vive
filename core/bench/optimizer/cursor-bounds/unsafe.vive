@@ -1,0 +1,124 @@
+# A stale output cursor looked below the input cursor before MAX+1 wrapped.
+proc wrap in data:owner result read kept ok data:owner result:word err data:owner result:word
+  set result 19
+  set read 18446744073709551615
+  set kept 0
+  load kept data 0 else bad
+  add read read 1
+  load result data read else bad
+  store data kept result else bad
+  clear read
+  clear kept
+  return ok
+bad:
+  clear read
+  clear kept
+  return err
+end
+
+# Only one incoming edge establishes kept <= read. A union at the join is wrong.
+proc missing in data:owner result read kept ok data:owner result:word err data:owner result:word
+  set result 19
+  set read 0
+  set kept 0
+  load result data read else bad
+  eq result 0 -> safe other
+safe:
+  set kept 0
+  jump join
+other:
+  set kept 1
+join:
+  store data kept result else bad
+  clear read
+  clear kept
+  return ok
+bad:
+  clear read
+  clear kept
+  return err
+end
+
+# A successful load replaces its own index. The old successful address is stale.
+proc stale_index in data:owner result i ok data:owner result:word err data:owner result:word
+  set result 19
+  set i 0
+  load i data i else bad
+  store data i result else bad
+  clear i
+  return ok
+bad:
+  clear i
+  return err
+end
+
+# The new scratch owner at the same slot is empty.
+proc stale_owner in data:owner result scratch i ok data:owner result:word err data:owner result:word
+  set result 19
+  set i 0
+  alloc scratch 1 else failed
+  load result scratch i else drop
+  release scratch
+  alloc scratch 0 else failed
+  store scratch i 13 else drop
+  release scratch
+  clear i
+  return ok
+drop:
+  release scratch
+failed:
+  clear i
+  return err
+end
+
+# The callee changes j after a successful read with i.
+proc cross_call in data:owner result i j ok data:owner result:word err data:owner result:word
+  set result 19
+  set i 0
+  set j i
+  load result data i else bad
+  call new_index -> write bad
+write:
+  store data j result else bad
+  clear i
+  clear j
+  return ok
+bad:
+  clear i
+  clear j
+  return err
+end
+
+proc new_index in data:owner result:word i:word j:word ok = err =
+  load j data 0 else bad
+  return ok
+bad:
+  return err
+end
+
+# The join restores both child results. The right child changes j.
+proc cross_fork in data:owner result i j ok data:owner result:word err data:owner result:word
+  set result 19
+  set i 0
+  set j i
+  load result data i else bad
+  fork keep_data step_cursor with data result -> write bad
+write:
+  store data j result else bad
+  clear i
+  clear j
+  return ok
+bad:
+  clear i
+  clear j
+  return err
+end
+
+proc keep_data in data:owner result:word ok = err =
+  return ok
+end
+
+proc step_cursor in i:word j:word ok = err =
+  add j j 1
+  return ok
+end
