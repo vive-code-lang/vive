@@ -77,3 +77,25 @@ For node measurements, `run.py pilot` selects a common repetition count per case
 The six ordinary public limit-family cases order by the unindexed, zero-padded `payload`, so they include full scanning and an `OrderByNode`. This preserves the intended rank-ordered rows while avoiding two observed pinned-baseline defects: indexed `limit:0` returns one row, and indexed offset pagination applies the offset twice. Those original queries remain separate untimed diagnostic controls; all six cursor queries still order by indexed `rank`. This tier does not claim indexed-limit performance.
 
 Use the scripts' `--help` output for paths and options. Choose and record CPU masks before collecting timings. Public measurement records requested/effective server and client masks, its seeded 24-block plan, process identity, connection endpoints, first and repeated intervals, and every failed attempt. A passing trace run or node timing does not complete the separate public tier.
+
+## Five-arm stored-query entrypoint
+
+`public_link.py` reuses the stored fixture, twelve public cases and request timing above for the separate C/Rust linking comparison. Its explicit manifest contains absolute paths:
+
+```json
+{
+  "fixture_creator": "/path/to/pinned/defra",
+  "binaries": {
+    "scalar": "/path/to/scalar/defra",
+    "ordinary": "/path/to/ordinary/defra",
+    "plugin-scalar": "/path/to/plugin-scalar/defra",
+    "plugin-native": "/path/to/plugin-native/defra",
+    "plugin-bitcode": "/path/to/plugin-bitcode/defra"
+  },
+  "build_provenance": "/path/to/build-receipts.json"
+}
+```
+
+Run `prepare`, `validate`, then `plan` with the same work directory and `--manifest`. Planning writes three balanced ten-order cycles: 30 blocks per case, 360 groups and 1,800 planned servers. `measure` consumes that stored plan and additionally requires `--server-cpus`, `--client-cpu` and `--seek-proof`. The proof must contain all 30 arm/cursor-case observations tied to these timing paths; use diagnostic builds that preserve each arm's actual compiler/link flags. The original three-arm `seek.py build` settings are not the five-arm build recipe.
+
+Each server still runs one first request, three untimed warmups and 64 repeated requests. Completion is recorded only after every server returns successfully, and references the executed plan in `measured/`. Server and phase receipts retain adjacent UTC and monotonic/performance-counter observations without assuming synchronized clocks. This entrypoint adds benchmark tooling, not a stored-query performance result or a language/ABI change.
