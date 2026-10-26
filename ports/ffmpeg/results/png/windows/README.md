@@ -2,6 +2,8 @@
 
 The existing PNG row engine accepts two views. In the original standalone renderer, each Adam7 row was copied into a full-width residual buffer, then the engine scanned the full row. The checked byte-window source calls the same engine with `filtered[pos,n]` and `row[0,n]`. It removes one row of scratch capacity from the original single allocation and leaves the entire 451-line PNG filter module unchanged.
 
+The integrated renderer at `3859745` was also rebuilt from its Git archive with its own Core compiler. The ordinary standalone command and the full ASan/UBSan CLI replayed 38 generated pixel grids, 42 malformed streams, four policy refusals, six unsupported profiles and 39 FATE files. [Ordinary replay](macos-arm64.json) · [Sanitized replay](macos-arm64-sanitized.json)
+
 At 512×384 RGBA, 720 Adam7 rows have 786,432 active bytes. The original engine scanned 1,474,560 bytes. Both ordinary and Adam7 eliminate a 786,432-byte residual copy. A checked alternative passes numeric offsets and counts through five PNG helper bodies. It achieves similar whole-command times, but it gives the callee access to the whole underlying buffer. Another control limits the iteration count while retaining the original copy.
 
 | Full command, release Clang 18 | Window / original [IQR] | Window / numeric offset [IQR] |

@@ -1,0 +1,115 @@
+--- a/ports/ffmpeg/transcode/media.vive
++++ b/ports/ffmpeg/transcode/media.vive
+@@ -32,9 +32,3 @@
+ 
+-proc input_open in input?:Input ok input err -
+-  locals h:word
+-  call raw_input h else failed
+-  pack input h
+-  return ok
+-failed: return err
+-end
++acquire input_open input?:Input via raw_input
+ 
+@@ -74,27 +68,9 @@
+ 
+-proc output_open in output?:Output ok output err -
+-  locals h:word
+-  call raw_output h else failed
+-  pack output h
+-  return ok
+-failed: return err
+-end
++acquire output_open output?:Output via raw_output
+ 
+-proc packet_new in empty?:EmptyPacket ok empty err -
+-  locals h:word
+-  call raw_packet h else failed
+-  pack empty h
+-  return ok
+-failed: return err
+-end
++acquire packet_new empty?:EmptyPacket via raw_packet
+ 
+-proc frame_new in empty?:EmptyFrame ok empty err -
+-  locals h:word
+-  call raw_frame h else failed
+-  pack empty h
+-  return ok
+-failed: return err
+-end
++acquire frame_new empty?:EmptyFrame via raw_frame
+ 
+-proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err input empty why
++proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
+   locals i:word p:word
+@@ -113,3 +89,3 @@
+ # A refused send retains the pending packet, an accepted send cannot be retried.
+-proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err decoder packet why
++proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err = why
+   locals d:word p:word
+@@ -139,5 +115,4 @@
+   unpack packet h
+-  call unref_handle h empty else failed
++  call unref_handle h empty ?
+   return ok
+-failed: return err
+ end
+@@ -147,5 +122,4 @@
+   unpack sent h
+-  call unref_handle h empty else failed
++  call unref_handle h empty ?
+   return ok
+-failed: return err
+ end
+@@ -163,3 +137,3 @@
+ 
+-proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err decoder empty why
++proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err = why
+   locals d:word f:word
+@@ -195,40 +169,10 @@
+ 
+-proc packet_free in empty:EmptyPacket ok - err -
+-  locals h:word
+-  unpack empty h
+-  call raw_packet_free h else failed
+-  return ok
+-failed: return err
+-end
++consume packet_free empty:EmptyPacket via raw_packet_free
+ 
+-proc frame_free in empty:EmptyFrame ok - err -
+-  locals h:word
+-  unpack empty h
+-  call raw_frame_free h else failed
+-  return ok
+-failed: return err
+-end
++consume frame_free empty:EmptyFrame via raw_frame_free
+ 
+-proc output_close in output:Output ok - err -
+-  locals h:word
+-  unpack output h
+-  call raw_output_close h else failed
+-  return ok
+-failed: return err
+-end
++consume output_close output:Output via raw_output_close
+ 
+-proc decoder_close in decoder:Decoder ok - err -
+-  locals h:word
+-  unpack decoder h
+-  call raw_decoder_close h else failed
+-  return ok
+-failed: return err
+-end
++consume decoder_close decoder:Decoder via raw_decoder_close
+ 
+-proc input_close in input:Input ok - err -
+-  locals h:word
+-  unpack input h
+-  call raw_input_close h else failed
+-  return ok
+-failed: return err
+-end
++consume input_close input:Input via raw_input_close

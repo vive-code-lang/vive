@@ -1,0 +1,187 @@
+--- a/ports/ffmpeg/transcode/media.vive
++++ b/ports/ffmpeg/transcode/media.vive
+@@ -34,6 +34,5 @@
+   locals h:word
+-  call raw_input h else failed
++  call raw_input h ?
+   pack input h
+   return ok
+-failed: return err
+ end
+@@ -42,9 +41,5 @@
+   locals h:word
+-  unpack input h
+-  call raw_streams h count else failed
+-  pack input h
++  field.word h input h
++  call raw_streams h count ?
+   return ok
+-failed:
+-  pack input h
+-  return err
+ end
+@@ -53,9 +48,5 @@
+   locals h:word
+-  unpack input h
+-  call raw_video h index video else failed
+-  pack input h
++  field.word h input h
++  call raw_video h index video ?
+   return ok
+-failed:
+-  pack input h
+-  return err
+ end
+@@ -64,10 +55,6 @@
+   locals i:word d:word
+-  unpack input i
+-  call raw_decoder i index d else failed
+-  pack input i
++  field.word i input h
++  call raw_decoder i index d ?
+   pack decoder d
+   return ok
+-failed:
+-  pack input i
+-  return err
+ end
+@@ -76,6 +63,5 @@
+   locals h:word
+-  call raw_output h else failed
++  call raw_output h ?
+   pack output h
+   return ok
+-failed: return err
+ end
+@@ -84,6 +70,5 @@
+   locals h:word
+-  call raw_packet h else failed
++  call raw_packet h ?
+   pack empty h
+   return ok
+-failed: return err
+ end
+@@ -92,14 +77,12 @@
+   locals h:word
+-  call raw_frame h else failed
++  call raw_frame h ?
+   pack empty h
+   return ok
+-failed: return err
+ end
+ 
+-proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err input empty why
++proc packet_read in input:Input empty:EmptyPacket packet?:Packet index?:word why?:word ok input packet index err = why
+   locals i:word p:word
+-  unpack input i
++  field.word i input h
+   unpack empty p
+   call raw_read i p index why else failed
+-  pack input i
+   pack packet p
+@@ -107,3 +90,2 @@
+ failed:
+-  pack input i
+   pack empty p
+@@ -113,8 +95,7 @@
+ # A refused send retains the pending packet, an accepted send cannot be retried.
+-proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err decoder packet why
++proc packet_send in decoder:Decoder packet:Packet sent?:SentPacket why?:word ok decoder sent err = why
+   locals d:word p:word
+-  unpack decoder d
++  field.word d decoder h
+   unpack packet p
+   call raw_send d p why else retained
+-  pack decoder d
+   pack sent p
+@@ -122,3 +103,2 @@
+ retained:
+-  pack decoder d
+   pack packet p
+@@ -139,5 +119,4 @@
+   unpack packet h
+-  call unref_handle h empty else failed
++  call unref_handle h empty ?
+   return ok
+-failed: return err
+ end
+@@ -147,5 +126,4 @@
+   unpack sent h
+-  call unref_handle h empty else failed
++  call unref_handle h empty ?
+   return ok
+-failed: return err
+ end
+@@ -154,17 +132,12 @@
+   locals h:word
+-  unpack decoder h
+-  call raw_flush h why else failed
+-  pack decoder h
++  field.word h decoder h
++  call raw_flush h why ?
+   return ok
+-failed:
+-  pack decoder h
+-  return err
+ end
+ 
+-proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err decoder empty why
++proc frame_receive in decoder:Decoder empty:EmptyFrame frame?:Frame why?:word ok decoder frame err = why
+   locals d:word f:word
+-  unpack decoder d
++  field.word d decoder h
+   unpack empty f
+   call raw_receive d f why else failed
+-  pack decoder d
+   pack frame f
+@@ -172,3 +145,2 @@
+ failed:
+-  pack decoder d
+   pack empty f
+@@ -180,6 +152,5 @@
+   locals o:word f:word
+-  unpack output o
++  field.word o output h
+   unpack frame f
+   call raw_write o f fmt else write_failed
+-  pack output o
+   call raw_frame_unref f else unref_failed
+@@ -188,3 +159,2 @@
+ write_failed:
+-  pack output o
+   call raw_frame_unref f -> unref_failed unref_failed
+@@ -198,5 +168,4 @@
+   unpack empty h
+-  call raw_packet_free h else failed
++  call raw_packet_free h ?
+   return ok
+-failed: return err
+ end
+@@ -206,5 +175,4 @@
+   unpack empty h
+-  call raw_frame_free h else failed
++  call raw_frame_free h ?
+   return ok
+-failed: return err
+ end
+@@ -214,5 +182,4 @@
+   unpack output h
+-  call raw_output_close h else failed
++  call raw_output_close h ?
+   return ok
+-failed: return err
+ end
+@@ -222,5 +189,4 @@
+   unpack decoder h
+-  call raw_decoder_close h else failed
++  call raw_decoder_close h ?
+   return ok
+-failed: return err
+ end
+@@ -230,5 +196,4 @@
+   unpack input h
+-  call raw_input_close h else failed
++  call raw_input_close h ?
+   return ok
+-failed: return err
+ end

@@ -1,5 +1,7 @@
 # Checked video transcode qualification
 
+The later filtered command passed the same unfiltered suite and separately matched odd planar and negative-stride RGB images against stock. The typed media interface also got shorter while producing identical generated C and optimized objects. [Filtered command](hflip/) · [Source and object comparison](ergonomics/) · [Rebuilt library and application revisions](../combined/windows/)
+
 The public FFmpeg-linked `vive-ffmpeg` passed 15 byte comparisons, 15 real error or unsupported cases and 21 injected failures on macOS arm64. Repeating the suite with ASan and UBSan produced identical fixture, byte, status and trace records. The pinned stock `ffmpeg` and `ffprobe` were separate executables. [Ordinary run](macos-arm64.json) · [Sanitized run](macos-arm64-sanitized.json)
 
 | Input | Independent oracle | Full checked decode |
