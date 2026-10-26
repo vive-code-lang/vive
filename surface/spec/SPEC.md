@@ -287,6 +287,8 @@ Surface MUST preserve Core's admitted endpoint/network progress guarantees when 
 
 Typed concurrency checking, parallel compiler checking and runtime scheduling are separate capabilities. None may be advertised as evidence for the others.
 
+The separately versioned Core `JoinPlan` study at `08ad40e` checks heap-only workers and four continuations. Its post-return recombination premise assumes represented child exits in one common valid world; it does not implement a Surface fork connector or establish fault, progress or emitted-C guarantees. Ordinary Core fork still observes the conjunction of the two child results.
+
 ## Libraries and resource protocols
 
 <a id="vc-011"></a>
