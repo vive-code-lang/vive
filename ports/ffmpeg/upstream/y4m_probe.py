@@ -67,7 +67,9 @@ def relink(build, temp):
                 not (arg.startswith("fftools/") and arg.endswith(".o"))]
         args[args.index("ffmpeg_g")] = str(exe)
         i = args.index("-lvive_y4m")
-        args[i:i + 1] = [str(obj), *objects]
+        args.pop(i)
+        i = args.index("-lavdevice")
+        args[i:i] = [str(obj), *objects]
         subprocess.run(args, cwd=build, check=True)
         binaries.append(exe)
     return binaries
