@@ -1,5 +1,7 @@
 # Search and binary heap
 
+[Release timings and allocation counts](RESULTS.md)
+
 Run from `core/` after `lake build`. The focused suite checks sorted subspans against independent lower/upper bounds, verifies refusal of an invalid span, denies a real heap backing allocation, retries the same incoming item and tracks the addresses of both payloads through destruction.
 
 ```sh
