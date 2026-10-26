@@ -108,6 +108,17 @@ def main():
         formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
         formats += export("resize", ["sws_resize"], PORT / "swscale")
         host.append(PORT / "swscale/image_buffer.c")
+        webp = PORT / "webp"
+        formats += export("riff", ["webp_info", "webp_packet_size"], webp)
+        formats += export("encode", ["webp_plan", "webp_encode"], webp)
+        formats += export("entropy", ["webp_entropy_header", "webp_meta_count", "webp_pixels"], webp)
+        formats += export("huffman", ["webp_bank_info", "webp_groups"], webp)
+        formats += export("transforms", ["webp_transform_header", "webp_restore_color", "webp_restore_palette",
+                                         "webp_expand", "webp_rgba"], webp)
+        formats += export("predict", ["webp_restore_predict"], webp)
+        formats += export("output", ["webp_frame_size", "webp_output_plan", "webp_output_pixels"], webp)
+        formats += export("render", ["webp_pack"], webp)
+        host += [webp / "decode.c", webp / "output.c", webp / "stream.c"]
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
         formats += export("png_encode", ["png_encode_plan", "png_encode_prefix", "png_encode_pass",

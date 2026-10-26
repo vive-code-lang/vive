@@ -8,10 +8,13 @@
 #include "pnm/codec.h"
 #include "pnm/stream.h"
 #include "swscale/image_buffer.h"
+#include "webp/stream.h"
+#include "webp/output.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/mman.h>
 
 bool vive_qoi_header(const uint8_t *, size_t, uint64_t *);
@@ -117,21 +120,32 @@ static bool dimensions(const char *s, uint64_t *w, uint64_t *h) {
     return !*end && *w && *w <= UINT32_MAX && *h && *h <= UINT32_MAX;
 }
 
+static bool webp_encoder(const char *name) {
+    return name && (!strcmp(name, "libwebp") || !strcmp(name, "libwebp_anim") || !strcmp(name, "webp"));
+}
+
+static bool webp_filename(const char *path) {
+    const char *dot = strrchr(path, '.');
+    return dot && !strcasecmp(dot, ".webp");
+}
+
 static int usage(void) {
     fputs("usage: vive-ffmpeg -f rawvideo -pix_fmt FORMAT -video_size WxH -i RAW -c:v png|qoi|pbm|pgm|ppm|pam -f image2pipe IMAGE\n"
-          "       vive-ffmpeg -f image2pipe [-c:v png|qoi|pbm|pgm|ppm|pam|mjpeg] -i IMAGE [-s WxH] [-sws_flags neighbor|bilinear|bicubic] -pix_fmt FORMAT -f rawvideo RAW\n", stderr);
+          "       vive-ffmpeg -f image2pipe [-c:v png|qoi|pbm|pgm|ppm|pam|mjpeg|webp] -i IMAGE [-s WxH] [-sws_flags neighbor|bilinear|bicubic] -pix_fmt FORMAT -f rawvideo RAW\n"
+          "       vive-ffmpeg -f rawvideo -pixel_format FORMAT -video_size WxH -i RAW -c:v libwebp -lossless 1 -f webp OUTPUT\n", stderr);
     return 2;
 }
 
 int image_command(int argc, char **argv) {
     if (apng_command_requested(argc, argv)) return apng_command(argc, argv);
     const char *source = NULL, *dest = NULL, *from = NULL, *to = NULL, *decoder = NULL, *encoder = NULL;
-    const char *raw = NULL;
+    const char *raw = NULL, *input_raw = NULL, *output_raw = NULL;
     struct Image im = {0};
     struct ViveImageTarget target = { .filter=VIVE_SWS_BICUBIC };
     uint64_t n = 0, frames = UINT64_MAX;
     bool overwrite = false, adam7 = false, explicit_pred = false, exit_on_error = false;
     unsigned pred = 4;
+    int lossless = -1;
     for (int i = 1; i < argc; ++i) {
         const char *s = argv[i];
         if (!strcmp(s, "-y")) { overwrite = true; continue; }
@@ -152,8 +166,13 @@ int image_command(int argc, char **argv) {
         } else if ((!strcmp(s, "-pixel_format") || !strcmp(s, "-pix_fmt")) && i + 1 < argc) {
             raw = argv[++i];
             if (!strcmp(raw, "gray8")) raw = "gray";
+            if (source) output_raw = raw; else input_raw = raw;
         } else if (!strcmp(s, "-c:v") && i + 1 < argc) {
             if (source) encoder = argv[++i]; else decoder = argv[++i];
+        } else if (!strcmp(s, "-lossless") && source && i + 1 < argc) {
+            const char *value = argv[++i];
+            if (strcmp(value, "0") && strcmp(value, "1")) return usage();
+            lossless = value[0] - '0';
         } else if (!strcmp(s, "-pred") && i + 1 < argc) {
             static const char *const names[] = {"none", "sub", "up", "avg", "paeth", "mixed"};
             const char *v = argv[++i];
@@ -177,18 +196,38 @@ int image_command(int argc, char **argv) {
         else if (source && !dest && (s[0] != '-' || !strcmp(s, "-"))) dest = s;
         else return usage();
     }
-    if (!source || !dest || !from || !to) return usage();
-    bool encode = !strcmp(from, "rawvideo") && image_format(to);
-    if (!encode && !(image_format(from) && !strcmp(to, "rawvideo"))) return usage();
+    if (!source || !dest) return usage();
+    if (!to && webp_filename(dest)) to = "webp";
+    if (!from && to && !strcmp(to, "rawvideo")) from = "webp_pipe";
+    if (!from || !to) return usage();
+    if (!strcmp(from, "webp_pipe")) {
+        if (decoder && strcmp(decoder, "webp")) return usage();
+        decoder = "webp";
+    }
+    bool webp_mux = !strcmp(to, "webp");
+    bool encode = !strcmp(from, "rawvideo") && (image_format(to) || webp_mux);
+    if (!encode && !((image_format(from) || !strcmp(from, "webp_pipe")) && !strcmp(to, "rawvideo"))) return usage();
+    bool webp = encode && (webp_encoder(encoder) || (!encoder && (webp_mux ||
+                        (!strcmp(to, "image2") && webp_filename(dest)))));
+    if ((webp_mux || lossless >= 0) && !webp) return usage();
+    if (webp && lossless != 1) {
+        fputs("lossy WebP encoding is not supported; select -lossless 1 for VP8L\n", stderr);
+        return 1;
+    }
     const struct Netpbm *pnm = netpbm_codec(encoder);
     const struct PamFormat *pam = NULL;
     bool png = encode && encoder && !strcmp(encoder, "png");
     if ((explicit_pred || adam7) && !png) return usage();
     if (encode && (target.width || target.filter != VIVE_SWS_BICUBIC)) return usage();
-    uint64_t bits = 0, layout = 0, row_bytes = 0;
+    uint64_t bits = 0, layout = 0, row_bytes = 0, webp_bytes = 0;
     if (encode) {
         if (!im.width || !im.height || (decoder && strcmp(decoder, "rawvideo"))) return usage();
-        if (png) {
+        if (webp) {
+            uint64_t requested;
+            if (!input_raw || !webp_output_layout(input_raw, &layout) ||
+                (output_raw && !webp_output_layout(output_raw, &requested)) ||
+                !vive_webp_frame_size(im.width, im.height, layout, &webp_bytes)) return usage();
+        } else if (png) {
             if (!png_output_layout(raw ? raw : "rgba", &layout)) return usage();
         } else if (pnm) {
             if (!raw || !strcmp(raw, pnm->narrow)) bits = pnm->kind == 4 ? 1 : 8;
@@ -211,8 +250,22 @@ int image_command(int argc, char **argv) {
         }
     }
     bool ok = map_input(&in);
+    uint64_t packet;
+    if (ok && !encode && ((decoder && !strcmp(decoder, "webp")) ||
+                          (!decoder && vive_webp_packet_size(in.base, in.size, &packet)))) {
+        uint64_t limit = !strcmp(from, "image2") && frames > 1 ? 1 : frames;
+        ok = webp_stream_decode(&in, dest, overwrite, output_raw, limit, target);
+        goto finish;
+    }
     if (ok && !encode) ok = image_decoder(decoder, &in, &im);
-    if (ok && png) {
+    if (ok && webp) {
+        if (frames != 0) {
+            if (frames != 1 && in.size > webp_bytes) {
+                fputs("multi-frame WebP encoding is not supported\n", stderr);
+                ok = false;
+            } else ok = in.size >= webp_bytes && vive_webp_output_plan(webp_bytes, im.width, im.height, layout, &im.size);
+        }
+    } else if (ok && png) {
         ok = vive_png_encode_plan(in.base, in.size, im.width, im.height, layout, pred, adam7, &row_bytes);
     } else if (ok && encode && pnm) {
         ok = in.size <= SIZE_MAX - 64;
@@ -229,12 +282,13 @@ int image_command(int argc, char **argv) {
         if (ok) im.size = 22 + pixels * 5;
     }
     uint8_t *data = NULL;
-    if (ok && !png) {
+    if (ok && !png && !(webp && frames == 0)) {
         data = malloc(im.size);
         if (!data) ok = false;
         else if (!encode)
             ok = im.decode(in.base, in.size, data, im.size, &n) && n == im.size &&
                  vive_render_image(&data, &n, im.width, im.height, im.format, raw, target);
+        else if (webp) ok = webp_encode_ffmpeg(in.base, webp_bytes, data, im.size, im.width, im.height, layout, &n);
         else if (pnm) ok = vive_pnm_encode(in.base, in.size, data, im.size, pnm->kind, im.width, im.height, bits, &n);
         else if (pam) ok = vive_pam_encode(in.base, in.size, data, im.size, im.width, im.height,
                                             pam->depth, pam->maxval, &n);
@@ -250,6 +304,7 @@ int image_command(int argc, char **argv) {
         }
     }
     free(data);
+finish:
     if (in.base) munmap((void *)in.base, in.size);
     if (in.file != stdin) fclose(in.file);
     if (!ok) fputs("invalid or unsupported image, or media I/O failed\n", stderr);

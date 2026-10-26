@@ -1,0 +1,32 @@
+import storage
+
+# Integer fields use low bits first. Prefix codes use the bit order they
+# arrive in and accumulate their canonical codes from the most significant end.
+proc webp_read in src:bytes pos:word width:word value?:word ok = value err =
+  locals left:word at:word offset:word take:word shift:word byte:word mask:word bits:word result:word
+  le width 24 ?
+  set result 0
+  set shift 0
+  set left width
+next:
+  lt 0 left -> read done
+read:
+  shr at pos 3
+  and offset pos 7
+  bytes.load byte src at ?
+  sub take 8 offset
+  select.lt take left take left take
+  shl mask 1 take
+  sub mask mask 1
+  shr bits byte offset
+  and bits bits mask
+  shl bits bits shift
+  add result result bits
+  add pos pos take
+  add shift shift take
+  sub left left take
+  jump next
+done:
+  set value result
+  return ok
+end

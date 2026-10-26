@@ -153,3 +153,20 @@ finish:
 invalid:
   return err
 end
+
+# Locate one complete RIFF packet within an image pipe. webp_info validates
+# its chunks after the demuxer selects exactly this byte span.
+proc webp_packet_size in src:bytes size?:word ok = size err =
+  locals cap:word v:word n:word
+  bytes.read v src 0 u32be ?
+  eq v 0x52494646 ?
+  bytes.read v src 8 u32be ?
+  eq v 0x57454250 ?
+  bytes.read n src 4 u32le ?
+  le 4 n ?
+  add n n 8
+  bytes.len cap src
+  le n cap ?
+  set size n
+  return ok
+end

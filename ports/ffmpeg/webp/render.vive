@@ -1,0 +1,68 @@
+import storage
+
+# Pack rendered RGBA as BGRA, ARGB, ABGR or BGR24 for the rawvideo sink.
+proc webp_pack in src:bytes dst:mutbytes layout:word written?:word ok = written err =
+  locals size:word cap:word at:word to:word pixel:word r:word g:word b:word a:word v:word
+  eq layout 5 -> valid check
+check:
+  le 1 layout ?
+  le layout 3 ?
+valid:
+  bytes.len size src
+  and v size 3
+  eq v 0 ?
+  bytes.len cap dst
+  set v size
+  eq layout 5 -> bgr extent
+bgr:
+  shr v size 2
+  sub v size v
+extent:
+  le v cap ?
+  set at 0
+  set to 0
+next:
+  lt at size -> read done
+read:
+  bytes.read pixel src at u32be ?
+  shr r pixel 24
+  shr g pixel 16
+  and g g 255
+  shr b pixel 8
+  and b b 255
+  and a pixel 255
+  shl g g 8
+  eq layout 2 -> red_first blue_first
+red_first:
+  shl r r 16
+  add v r g
+  add v v b
+  jump lead
+blue_first:
+  shl b b 16
+  add v b g
+  add v v r
+  eq layout 5 -> three alpha
+alpha:
+  eq layout 1 -> tail lead
+tail:
+  shl v v 8
+  add v v a
+  jump four
+lead:
+  shl a a 24
+  add v v a
+four:
+  bytes.write dst to u32be v ?
+  add to to 4
+  jump advance
+three:
+  bytes.write dst to u24be v ?
+  add to to 3
+advance:
+  add at at 4
+  jump next
+done:
+  set written to
+  return ok
+end

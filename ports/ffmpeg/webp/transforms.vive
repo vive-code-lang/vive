@@ -1,0 +1,228 @@
+import read.vive
+
+# Parse one transform and derive both the entropy subimage dimensions and the
+# width of the image encoded after it. Kind four marks the end of the list.
+proc webp_transform_header in src:bytes start:word seen:word w:word h:word kind?:word scale?:word aux_w?:word aux_h?:word encoded_w?:word next?:word ok = kind scale aux_w aux_h encoded_w next err =
+  locals pos:word width:word v:word type:word flag:word tile:word x:word y:word encoded:word unit:word
+  set pos start
+  set width 1
+  call webp_read src pos width v ?
+  set tile 0
+  set x 0
+  set y 0
+  set encoded w
+  eq v 0 -> end_list parse
+end_list:
+  set type 4
+  jump done
+parse:
+  set width 2
+  call webp_read src pos width type ?
+  shl flag 1 type
+  and flag flag seen
+  eq flag 0 ?
+  eq type 2 -> done data
+data:
+  eq type 3 -> palette tiled
+tiled:
+  set width 3
+  drop v
+  call webp_read src pos width v ?
+  add tile v 2
+  shl unit 1 tile
+  sub unit unit 1
+  add x w unit
+  shr x x tile
+  add y h unit
+  shr y y tile
+  jump done
+palette:
+  set width 8
+  drop v
+  call webp_read src pos width v ?
+  add x v 1
+  set y 1
+  select.le tile x 16 1 0
+  select.le tile x 4 2 tile
+  select.le tile x 2 3 tile
+  shl unit 1 tile
+  sub unit unit 1
+  add encoded w unit
+  shr encoded encoded tile
+done:
+  set kind type
+  set scale tile
+  set aux_w x
+  set aux_h y
+  set encoded_w encoded
+  set next pos
+  return ok
+end
+
+# Color products use signed bytes and an arithmetic shift. Only the low eight
+# result bits affect the channel, so unsigned two's-complement arithmetic suffices.
+private proc webp_delta in factor:word channel:word delta?:word ok = delta err =
+  locals a:word b:word product:word
+  and a factor 255
+  and b channel 255
+  xor a a 128
+  sub a a 128
+  xor b b 128
+  sub b b 128
+  mul product a b
+  shr product product 5
+  and delta product 255
+  return ok
+end
+
+proc webp_restore_color in img:mutbytes map:bytes w:word h:word tile:word written?:word ok = written err =
+  locals count:word i:word at:word x:word y:word across:word index:word coeff:word offset:word factor:word g:word r:word b:word dr:word db:word extra:word
+  mul count w h
+  shl across 1 tile
+  add across across w
+  sub across across 1
+  shr across across tile
+  set i 0
+pixel:
+  lt i count -> transform done
+transform:
+  shl at i 2
+  add offset at 2
+  bytes.load g img offset ?
+  add offset at 1
+  bytes.load r img offset ?
+  add offset at 3
+  bytes.load b img offset ?
+  eq tile 0 -> subtract_green color
+subtract_green:
+  add r r g
+  add b b g
+  jump store
+color:
+  divmod y x i w ?
+  shr y y tile
+  shr x x tile
+  mul index y across
+  add index index x
+  shl index index 2
+  bytes.read coeff map index u32be ?
+  set factor coeff
+  call webp_delta factor g dr ?
+  add r r dr
+  and r r 255
+  shr factor coeff 8
+  call webp_delta factor g db ?
+  shr factor coeff 16
+  call webp_delta factor r extra ?
+  add b b db
+  add b b extra
+  drop dr
+  drop db
+  drop extra
+store:
+  and b b 255
+  and r r 255
+  bytes.store img offset b ?
+  add offset at 1
+  bytes.store img offset r ?
+  add i i 1
+  jump pixel
+done:
+  shl written count 2
+  return ok
+end
+
+proc webp_restore_palette in palette:mutbytes written?:word ok = written err =
+  locals size:word at:word prev:word v:word prior:word
+  bytes.len size palette
+  set at 4
+next:
+  lt at size -> delta done
+delta:
+  sub prev at 4
+  bytes.load prior palette prev ?
+  bytes.load v palette at ?
+  add v v prior
+  and v v 255
+  bytes.store palette at v ?
+  add at at 1
+  jump next
+done:
+  set written size
+  return ok
+end
+
+proc webp_expand in src:bytes palette:bytes dst:mutbytes w:word h:word packing:word written?:word ok = written err =
+  locals stride:word per:word width:word mask:word palette_n:word row:word x:word y:word pixel:word at:word index:word shift:word packed:word n:word
+  le packing 3 ?
+  shl per 1 packing
+  add stride w per
+  sub stride stride 1
+  shr stride stride packing
+  shr width 8 packing
+  shl mask 1 width
+  sub mask mask 1
+  bytes.len palette_n palette
+  set y 0
+  set n 0
+rows:
+  lt y h -> row done
+row:
+  mul row y stride
+  set x 0
+columns:
+  lt x w -> unpack advance
+unpack:
+  shr at x packing
+  add at at row
+  shl at at 2
+  add at at 2
+  bytes.load packed src at ?
+  sub shift per 1
+  and shift x shift
+  mul shift shift width
+  shr index packed shift
+  and index index mask
+  shl index index 2
+  lt index palette_n -> entry missing
+entry:
+  bytes.read pixel palette index u32be ?
+  jump write
+missing:
+  set pixel 0
+write:
+  bytes.write dst n u32be pixel ?
+  add n n 4
+  add x x 1
+  jump columns
+advance:
+  add y y 1
+  jump rows
+done:
+  set written n
+  return ok
+end
+
+proc webp_rgba in src:bytes dst:mutbytes written?:word ok = written err =
+  locals size:word cap:word at:word v:word alpha:word pixel:word
+  bytes.len size src
+  bytes.len cap dst
+  le size cap ?
+  and v size 3
+  eq v 0 ?
+  set at 0
+next:
+  lt at size -> convert done
+convert:
+  bytes.read v src at u32be ?
+  shl pixel v 8
+  shr alpha v 24
+  add pixel pixel alpha
+  and pixel pixel 0xffffffff
+  bytes.write dst at u32be pixel ?
+  add at at 4
+  jump next
+done:
+  set written size
+  return ok
+end

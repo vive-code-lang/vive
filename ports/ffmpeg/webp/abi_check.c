@@ -16,7 +16,12 @@ int main(void)
     check(bound==72 && colors==73 && alpha==74);
     check(!vive_webp_encode(index,sizeof index,pixels,8,out,sizeof out,3,1,&len));
     check(!vive_webp_encode(pixels,sizeof pixels,NULL,0,out,20,3,1,&len));
-    check(!vive_webp_encode(pixels,sizeof pixels,NULL,0,pixels,sizeof pixels,3,1,&len));
+    uint8_t alias[sizeof out], alias_saved[sizeof out];
+    memset(alias,0xa5,sizeof alias);memcpy(alias,pixels,sizeof pixels);memcpy(alias_saved,alias,sizeof alias);
+    check(vive_webp_plan(alias,sizeof pixels,NULL,0,3,1,&bound,&colors,&alpha));
+    check(bound<=sizeof alias);
+    check(!vive_webp_encode(alias,sizeof pixels,NULL,0,alias,sizeof alias,3,1,&len));
+    check(!memcmp(alias,alias_saved,sizeof alias));
     check(len==71 && !memcmp(out,saved,sizeof out));
     check(vive_webp_encode(pixels,sizeof pixels,NULL,0,out+1,sizeof out-2,3,1,&len));
     check(out[0]==0xa5 && !memcmp(out+1+len,saved+1+len,sizeof out-1-len));
