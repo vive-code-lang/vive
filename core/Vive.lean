@@ -12,6 +12,7 @@ import Vive.DeviceGrants
 import Vive.Flow
 import Vive.IndexGrants
 import Vive.IndexJob
+import Vive.LinearProbe
 import Vive.Infer
 import Vive.Interface
 import Vive.Io
