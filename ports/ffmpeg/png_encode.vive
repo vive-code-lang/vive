@@ -1,0 +1,312 @@
+import png_file_samples.vive
+import png_encode_filter.vive
+
+# Full image for pass zero. The Adam7 entries encode x0, y0, log2(dx), log2(dy).
+private table png_encode_grid u16
+  0x0000 0x0033 0x4033 0x0423 0x2022 0x0212 0x1011 0x0101
+end
+
+private proc png_encode_geometry in w:word h:word pass:word x?:word y?:word dx?:word dy?:word cols?:word rows?:word ok = x y dx dy cols rows err =
+  locals grid:word sx:word sy:word span:word
+  set grid pass
+  call png_encode_grid grid ?
+  shr x grid 12
+  shr y grid 8
+  and y y 15
+  shr sx grid 4
+  and sx sx 15
+  and sy grid 15
+  shl dx 1 sx
+  shl dy 1 sy
+  add span w dx
+  sub span span 1
+  sub span span x
+  shr cols span sx
+  add span h dy
+  sub span span 1
+  sub span span y
+  shr rows span sy
+  select.eq rows cols 0 0 rows
+  return ok
+end
+
+# A raw frame has one contiguous plane. PAL8 appends 256 native-order ARGB
+# words. All multibyte gray/RGB/alpha samples are already in PNG byte order.
+proc png_encode_plan in frame:bytes w:word h:word layout:word pred:word adam:word stride?:word ok = stride err =
+  locals depth:word bits:word n:word actual:word expected:word
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x4000000 ?
+  le h 0x4000000 ?
+  mul n w h
+  le n 0x4000000 ?
+  le pred 5 ?
+  le adam 1 ?
+  call png_file_bits layout bits ?
+  shr depth layout 8
+  le 8 depth -> size mono
+mono:
+  eq layout 0x0100 ?
+size:
+  mul n w bits
+  add n n 7
+  shr n n 3
+  mul expected n h
+  eq layout 0x0803 -> palette check
+palette:
+  add expected expected 1024
+check:
+  bytes.len actual frame
+  eq actual expected ?
+  set stride n
+  return ok
+end
+
+proc png_encode_pass in w:word h:word layout:word pass:word rows?:word rowbytes?:word ok = rows rowbytes err =
+  locals bits:word x:word y:word dx:word dy:word cols:word height:word
+  call png_file_bits layout bits ?
+  call png_encode_geometry w h pass x y dx dy cols height ?
+  mul cols cols bits
+  add cols cols 7
+  shr rowbytes cols 3
+  set rows height
+  return ok
+end
+
+private proc png_encode_crc_entry in value:word ok = err =
+  tabulate u32 256
+  locals bit:word n:word
+  set n 8
+next:
+  and bit value 1
+  shr value value 1
+  eq bit 0 -> advance polynomial
+polynomial:
+  xor value value 0xedb88320
+advance:
+  sub n n 1
+  lt 0 n -> next done
+done:
+  return ok
+end
+
+# The payload is already at offset eight. Frame its type, length and CRC in
+# place, so a compressor can fill the IDAT payload directly.
+proc png_encode_chunk in chunk:mutbytes kind:word size:word written?:word ok = written err =
+  locals capacity:word total:word end:word crc:word i:word byte:word entry:word
+  le size 0x7fffffff ?
+  add total size 12
+  bytes.len capacity chunk
+  le total capacity ?
+  bytes.write chunk 0 u32be size ?
+  bytes.write chunk 4 u32be kind ?
+  set crc 0xffffffff
+  set i 4
+  add end size 8
+next:
+  bytes.load byte chunk i ?
+  xor entry crc byte
+  and entry entry 255
+  call png_encode_crc_entry entry ?
+  shr crc crc 8
+  xor crc crc entry
+  add i i 1
+  lt i end -> next finish
+finish:
+  xor crc crc 0xffffffff
+  bytes.write chunk end u32be crc ?
+  set written total
+  return ok
+end
+
+# Include the physical aspect-ratio default emitted for an untagged rawvideo
+# source. Indexed frames supply 256 RGB entries and an optional 256-entry tRNS.
+proc png_encode_prefix in frame:bytes dst:mutbytes w:word h:word layout:word adam:word little:word written?:word ok = written err =
+  locals pred:word stride:word kind:word size:word n:word pos:word index:word entry:word rgb:word alpha:word last:word rgb_at:word alpha_at:word cap:word
+  set pred 0
+  call png_encode_plan frame w h layout pred adam stride ?
+  bytes.len cap dst
+  le 54 cap ?
+  bytes.write dst 0 u64be 0x89504e470d0a1a0a ?
+  bytes.write dst 16 u32be w ?
+  bytes.write dst 20 u32be h ?
+  bytes.write dst 24 u16be layout ?
+  bytes.write dst 26 u16be 0 ?
+  bytes.store dst 28 adam ?
+  set kind 0x49484452
+  set size 13
+  call png_encode_chunk dst[8,25] kind size n ?
+  drop n
+  bytes.write dst 41 u32be 0 ?
+  bytes.write dst 45 u32be 1 ?
+  bytes.store dst 49 0 ?
+  set kind 0x70485973
+  set size 9
+  call png_encode_chunk dst[33,21] kind size n ?
+  drop n
+  set pos 54
+  eq layout 0x0803 -> palette finish
+palette:
+  le 1102 cap ?
+  mul index stride h
+  set rgb_at 62
+  set alpha_at 842
+  set last 0
+  set n 0
+entry_loop:
+  eq little 0 -> big small
+small:
+  bytes.read entry frame index u32le ?
+  jump channels
+big:
+  bytes.read entry frame index u32be ?
+channels:
+  and rgb entry 0xffffff
+  shr alpha entry 24
+  bytes.write dst rgb_at u24be rgb ?
+  bytes.store dst alpha_at alpha ?
+  add n n 1
+  select.eq last alpha 255 last n
+  add index index 4
+  add rgb_at rgb_at 3
+  add alpha_at alpha_at 1
+  lt n 256 -> entry_loop plte
+plte:
+  drop n
+  set kind 0x504c5445
+  set size 768
+  call png_encode_chunk dst[54,780] kind size n ?
+  add pos pos n
+  drop n
+  eq last 0 -> finish trans
+trans:
+  set kind 0x74524e53
+  set size 256
+  call png_encode_chunk dst[pos,268] kind size n ?
+  add pos pos n
+finish:
+  set written pos
+  return ok
+end
+
+private proc png_encode_copy_row in src:bytes row:mutbytes ok = err =
+  locals size:word i:word left:word value:word
+  bytes.len size src
+  set i 0
+group:
+  sub left size i
+  le 8 left -> wide tail
+wide:
+  bytes.read value src i u64le ?
+  bytes.write row i u64le value ?
+  add i i 8
+  jump group
+tail:
+  eq i size -> done byte
+byte:
+  bytes.load value src i ?
+  bytes.store row i value ?
+  add i i 1
+  jump tail
+done:
+  return ok
+end
+
+# Select pixels from the original raw row. Packed monochrome is MSB first;
+# every Adam7 output row starts a fresh byte and zeroes its own padding.
+private proc png_encode_gather in frame:bytes row:mutbytes base:word x:word dx:word cols:word bits:word ok = err =
+  locals at:word dest:word i:word lane:word bpp:word value:word packed:word bit:word shift:word
+  set dest 0
+  set i 0
+  eq bits 1 -> mono unpacked
+unpacked:
+  shr bpp bits 3
+wide_pixel:
+  mul at x bpp
+  add at at base
+  set lane 0
+wide_byte:
+  bytes.load value frame at ?
+  bytes.store row dest value ?
+  add at at 1
+  add dest dest 1
+  add lane lane 1
+  lt lane bpp -> wide_byte wide_next
+wide_next:
+  add x x dx
+  add i i 1
+  lt i cols -> wide_pixel done
+mono:
+  set packed 0
+  set bit 0
+mono_pixel:
+  shr at x 3
+  add at base at
+  bytes.load value frame at ?
+  and shift x 7
+  sub shift 7 shift
+  shr value value shift
+  and value value 1
+  sub shift 7 bit
+  shl value value shift
+  xor packed packed value
+  add i i 1
+  add bit bit 1
+  add x x dx
+  eq bit 8 -> emit_byte check_end
+check_end:
+  lt i cols -> mono_pixel emit_byte
+emit_byte:
+  bytes.store row dest packed ?
+  add dest dest 1
+  set packed 0
+  set bit 0
+  lt i cols -> mono_pixel done
+done:
+  return ok
+end
+
+proc png_encode_row in frame:bytes row:mutbytes prior:bytes scan:mutbytes w:word h:word layout:word pass:word index:word pred:word written?:word ok = written err =
+  locals bits:word x:word y:word dx:word dy:word cols:word rows:word stride:word bytes:word size:word actual:word chosen:word bpp:word cost:word
+  call png_file_bits layout bits ?
+  call png_encode_geometry w h pass x y dx dy cols rows ?
+  lt index rows ?
+  le pred 5 ?
+  mul stride w bits
+  add stride stride 7
+  shr stride stride 3
+  mul bytes cols bits
+  add bytes bytes 7
+  shr bytes bytes 3
+  bytes.len actual row
+  eq actual bytes ?
+  bytes.len actual scan
+  add size bytes 1
+  le size actual ?
+  bytes.len actual prior
+  eq index 0 -> first following
+first:
+  eq actual 0 ?
+  select.eq chosen pred 0 0 1
+  jump gather
+following:
+  eq actual bytes ?
+  set chosen pred
+gather:
+  mul actual dy index
+  add y y actual
+  mul actual y stride
+  eq pass 0 -> ordinary interlaced
+ordinary:
+  call png_encode_copy_row frame[actual,bytes] row ?
+  jump filter
+interlaced:
+  call png_encode_gather frame row actual x dx cols bits ?
+filter:
+  add bpp bits 7
+  shr bpp bpp 3
+  select.eq chosen bits 1 0 chosen
+  call png_encode_choose row prior scan chosen bpp cost ?
+  set written size
+  return ok
+end
