@@ -10,7 +10,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+  "reviewed_core_revision": "be7b505fd931064fb41bbf931c401ee5309db69f",
   "core_boundary_status": "Reviewed Core source and typed-storage contracts at the recorded Git revision; selected checker/reference/native evidence remains separately scoped; no Surface connector or general native-refinement claim",
   "next_milestone": "S1",
   "milestones": [
@@ -185,7 +185,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "draft; reviewed Core target and selected functional fixtures; automatic Surface lowering pending",
-    "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+    "reviewed_core_revision": "be7b505fd931064fb41bbf931c401ee5309db69f",
     "known_core_source_gap": "Generic protocol phase/instance duties are not preserved by same-shape named frame states; separate models exist, source/native integration pending."
   },
   "syntax_probe": {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+  "reviewed_commit": "be7b505fd931064fb41bbf931c401ee5309db69f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -151,6 +151,9 @@
       "path": "core/Vive/Values/ByteRanges.lean"
     },
     {
+      "path": "core/Vive/Values/ByteCalls.lean"
+    },
+    {
       "path": "core/Vive/Values/IndexedBuffer.lean"
     },
     {
@@ -172,5 +175,5 @@
       "path": "core/std/rearrange.vive"
     }
   ],
-  "review_reason": "Reviewed b4877e0 additive literal-table, packed-byte map and divmod syntax, admission, reference behavior and native boundaries. Added their three implementation modules to the source inventory. Existing Surface grammar and lowering remain unchanged; independent runtime checks are recorded separately."
+  "review_reason": "Reviewed the 423cbc8 conditional byte-call loan theorem, positional resolver connection and unchanged admission behavior. Added ByteCalls to the source inventory. Type substitution, execution restoration, host provenance and native refinement retain separate evidence; Surface lowering and the paired contract revision remain unchanged."
 }
