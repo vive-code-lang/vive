@@ -1,0 +1,163 @@
+import ../avutil/time/time.vive
+
+# Both FFplay's SDL period and the WAV demuxer's target packet use powers of two.
+private proc play_floor_power in n:word value:word ok = err =
+  locals next:word
+  set value 1
+loop:
+  shl next value 1
+  le next n -> advance done
+advance:
+  set value next
+  jump loop
+done:
+  return ok
+end
+
+proc play_audio_layout in rate:word channels:word period?:word packet_frames?:word align?:word ok = period packet_frames align err =
+  locals n:word v:word rem:word block:word
+  lt 0 rate ?
+  le rate 2147483647 ?
+  lt 0 channels ?
+  le channels 8 ?
+  set v 0
+  divmod n rem rate 30 ?
+  call play_floor_power n v ?
+  shl v v 1
+  lt v 512 -> minimum save
+minimum:
+  set v 512
+save:
+  # SDL_AudioSpec.samples is an unsigned 16-bit value.
+  le v 65535 ?
+  set block v
+  divmod n rem rate 10 ?
+  call play_floor_power n v ?
+  set packet_frames v
+  set period block
+  mul align channels 2
+  return ok
+end
+
+# A startup WAVE seek is in audio frame units. FFmpeg rescales the requested
+# microseconds to the stream clock, rounding halfway away from zero.
+proc play_seek_frame in micros:word rate:word frame?:word ok = frame err =
+  locals scale:word rnd:word target:word
+  lt 0 rate ?
+  le rate 2147483647 ?
+  le micros 0x7fffffffffffffff ?
+  set scale 1000000
+  set rnd 5
+  call av_rescale_rnd micros rate scale rnd target ?
+  le target 0x7fffffffffffffff ?
+  set frame target
+  return ok
+end
+
+# The PCM seek index points at the last packet when a seek exceeds the
+# known data length. An exact EOF seek remains at EOF.
+proc play_wave_seek_bound in target:word samples:word packet:word actual?:word ok = actual err =
+  locals last:word index:word rest:word
+  lt 0 packet ?
+  le target samples -> keep fallback
+fallback:
+  eq samples 0 -> empty previous
+previous:
+  sub last samples 1
+  divmod index rest last packet ?
+  mul actual index packet
+  return ok
+empty:
+  set actual 0
+  return ok
+keep:
+  set actual target
+  return ok
+end
+
+# ffplay -t includes a whole packet by its starting timestamp. Values 0 and
+# 1 decide strictly outside/inside. Exactly at the endpoint (2), the host
+# evaluates ffplay's native binary64 expression. For example at 10 fps,
+# frame 3 is after -t 0.3 in ffplay's floating clock.
+proc play_event_range in tick:word fn:word fd:word start:word duration:word decision?:word ok = decision err =
+  locals room:word end:word one:word million:word comparison:word
+  lt 0 fn ?
+  le fn 2147483647 ?
+  lt 0 fd ?
+  le fd 2147483647 ?
+  le tick 0x7fffffffffffffff ?
+  le start 0x7fffffffffffffff ?
+  eq duration 0xffffffffffffffff -> inside bounded
+bounded:
+  sub room 0x7fffffffffffffff start
+  le duration room ?
+  add end start duration
+  set one 1
+  set million 1000000
+  call av_compare_ts tick fd fn end one million comparison ?
+  eq comparison 1 -> outside boundary
+boundary:
+  eq comparison 0 -> exact inside
+exact:
+  set decision 2
+  return ok
+inside:
+  set decision 1
+  return ok
+outside:
+  set decision 0
+  return ok
+end
+
+# One SDL callback consumes available whole audio frames, leaving the rest for
+# silence. FFplay estimates two hardware periods of latency. All coordinates
+# are sample frames; the signed microsecond clock can be negative at startup.
+proc play_audio_tick in at:word available:word request:word period:word rate:word taken?:word after?:word clock_us?:word ok = taken after clock_us err =
+  locals count:word stop:word room:word frames:word latency:word scale:word rounding:word
+  lt 0 period ?
+  le period 65535 ?
+  lt 0 rate ?
+  le rate 2147483647 ?
+  le at 0x7fffffffffffffff ?
+  set count request
+  le request available -> advance short
+short:
+  set count available
+advance:
+  sub room 0x7fffffffffffffff at
+  le count room ?
+  add stop at count
+  mul latency period 2
+  sub frames stop latency
+  set scale 1000000
+  set rounding 5
+  call av_rescale_rnd frames scale rate rounding clock_us ?
+  set after stop
+  set taken count
+  return ok
+end
+
+# Once the decoded queue is exhausted at EOF, give the device two whole
+# periods after the last submitted sample before authorizing normal autoexit.
+proc play_audio_drain in eof:word taken:word waited:word next?:word done?:word ok = next done err =
+  locals value:word stop:word
+  le eof 1 ?
+  le waited 2 ?
+  set value 0
+  set stop 0
+  eq taken 0 -> empty publish
+empty:
+  eq eof 1 -> drain publish
+drain:
+  set value waited
+  lt value 2 -> advance completed
+advance:
+  add value value 1
+  eq value 2 -> completed publish
+completed:
+  set stop 1
+publish:
+  set next value
+  set done stop
+  return ok
+end
