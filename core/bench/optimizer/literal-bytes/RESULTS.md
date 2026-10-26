@@ -1,6 +1,6 @@
 # Fixed byte fields on WAV, PNG and MD5
 
-WAV gained the most from the compiler change. With good, truncated and malformed frames mixed, the Clang-built parser used 15–26% less time and the GCC-built parser used 13–14% less time across three matched function addresses. Full PNG headers still cost more than the Rust and C++ controls. Clang sped up full MD5 initialization at all three addresses, but both controls were faster there too.
+With good, truncated and malformed WAV frames mixed, the Clang-built parser used 15–26% less time and the GCC-built parser used 13–14% less time across three matched function addresses. Full PNG headers still cost more than the Rust and C++ controls. Clang sped up full MD5 initialization at all three addresses, but both controls were faster there too.
 
 The measurements use ordinary Vive procedures from the FFmpeg port and the standard library, unchanged between the two compilers. The baseline is `e12e385` and the candidate is `6ca5741`. The host supplies a byte buffer and space for output words. Each implementation checks the same address extents, output disjointness and format semantics. A failed call leaves the output sentinel in place. MD5 writes an 88-byte state only when the full state fits. [WAV source](../../../../ports/ffmpeg/wav_stream.vive) · [PNG source](../../../../ports/ffmpeg/png_file.vive) · [MD5 source](../../../std/md5.vive) · [C++ control](timing/controls.cpp) · [Rust control](timing/controls.rs)
 
