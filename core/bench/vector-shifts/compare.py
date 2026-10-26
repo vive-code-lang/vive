@@ -25,6 +25,8 @@ MASK = 2**64 - 1
 
 def main(args):
     out = args.out.resolve()
+    if args.previous_artifacts and out == args.previous_artifacts.resolve():
+        raise ValueError('output must differ from the retained previous-artifact directory')
     out.mkdir(parents=True, exist_ok=True)
     commands = []
 

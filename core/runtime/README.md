@@ -18,7 +18,9 @@ Vector insertion/removal and sparse gap growth execute the checked transfers in
 their Vive library bodies. Packed-byte maps elaborate to checked instructions
 and use the same emitter. There is no algorithm-specific C replacement for
 these bodies. General optimizations may simplify their instructions or remove
-proved-redundant checks; they must not bypass the source with a separately
+proved-redundant checks. Individual checked exchange/swap instructions lower
+field by field for records and descriptors; the source loop remains intact.
+Optimizations must not bypass the source with a separately
 maintained implementation of a library algorithm.
 
 The earlier vector-loop and sparse-gap recognizers and packed-map C emitter
