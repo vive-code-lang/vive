@@ -10,3 +10,14 @@ The custody test checks original addresses and contents of independent owning qu
 CC=clang python3 bench/vector-search/check.py
 CC=gcc python3 bench/vector-search/check.py --sanitize
 ```
+
+## Native workloads
+
+Each implementation builds a sorted vector with three copies of each even rank and a separate vector of queries alternating equal keys and odd misses. The owning version allocates a distinct two-word key in both vectors, including duplicates. Each probe borrows a query and cycles through lower bound, upper bound and first-equal binary search. The four modes use ascending or permuted query order over a whole vector or a window of up to 65 keys. Each result enters an order-sensitive digest before both vectors are destroyed.
+
+Rust uses slice `partition_point` and checks the first candidate for binary search. C++ uses `std::lower_bound` and `std::upper_bound`. Python bisection independently computes every expected digest. The allocation audit checks both backings and two independently owned keys per input rank in the owning representation.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/vector-search/measure.py \
+  --out /tmp/vive-vector-search --source-revision "$(git rev-parse HEAD)" --cpu 30
+```

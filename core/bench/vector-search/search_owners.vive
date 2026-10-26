@@ -1,0 +1,56 @@
+import workload.vive
+
+proc search_owners_run in n:word mode:word result?:word ok n mode result err n mode
+  locals data:Vector<owner> queries:Vector<owner> d:ref<Vector<owner>> q:ref<Vector<owner>> value:owner query:owner i:word group:word lane:word rank:word probe:word check:word
+  buffer.init data n else refused
+  buffer.init queries n else no_queries
+  set i 0
+  set group 0
+  set lane 0
+  set rank 0
+  set probe 0
+fill:
+  lt i n else search
+  call vector_search_rank i group rank probe else bad
+  xor check rank 90
+  owner.from value rank check else bad
+  xor check probe 90
+  owner.from query probe check else bad_value
+  buffer.put data value else bad_pair
+  buffer.put queries query else bad_query
+  add i i 1
+  add lane lane 1
+  eq lane 3 -> advance fill
+advance:
+  set lane 0
+  add group group 1
+  jump fill
+search:
+  ref.local d data
+  ref.local q queries
+  set result 0
+  call vector_search_probes<owner> d q n mode result else bad_views
+  drop q
+  drop d
+  drop queries
+  drop data
+  return ok
+bad_views:
+  drop q
+  drop d
+  drop result
+  jump bad
+bad_pair:
+  drop query
+bad_value:
+  drop value
+  jump bad
+bad_query:
+  drop query
+bad:
+  drop queries
+no_queries:
+  drop data
+refused:
+  return err
+end
