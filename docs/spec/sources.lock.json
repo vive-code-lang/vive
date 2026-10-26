@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "37b7edcd413f262835f9a454ede30243829a26ee",
+  "reviewed_commit": "491013d565a2f0d0748383d7e9bf9839ec1ea008",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -151,5 +151,5 @@
       "path": "core/std/rearrange.vive"
     }
   ],
-  "review_reason": "Reviewed typed views, explicit resources and disposal, indexed moves, structural ordering, scoped read references, stable key sorting and pure-word tabulation; preserved distinct System, Rust-host and Surface boundaries."
+  "review_reason": "Reviewed the only Core interface delta since 37b7edc: 86c2fde synchronous readonly byte reborrows in Check, Native and ByteRanges, with independent admission/source review and 16 Rust-host calls. Surface lowering remains pending; earlier full conformance and browser reports retain their original revision."
 }

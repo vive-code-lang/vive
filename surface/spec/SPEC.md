@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `37b7edcd413f262835f9a454ede30243829a26ee`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `491013d565a2f0d0748383d7e9bf9839ec1ea008`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -189,6 +189,8 @@ Cleanup follows dependencies. Reverse acquisition order is the ordinary nested c
 A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.
 
 A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.
+
+The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; any writable parameter still requires exclusive use of that actual. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
 
 <a id="vc-006"></a>
 ### VC-006 - Liveness is not validity

@@ -8,6 +8,8 @@ Surface grammar and semantic contracts are unchanged. Its host-target descriptio
 
 Source review records now use Git revisions and reviewed file paths instead of custom source hashes. The spec and browser runners no longer hash source or assets. Generated-document parity, grammar/link checks and functional fixtures remain. Historical measurement reports retain their original provenance; no old run is represented as a new conformance run.
 
+The subsequent `86c2fde` review adds the implemented synchronous `mutbytes`-to-`bytes` call admission to VC-005. Repeated actuals require exclusively read-only formals; normal success or refusal restores the caller's original access without a backing copy. The existing shared-read/exclusive-edit contract, host ABI and Surface grammar are unchanged, so edition and contract revision remain the same. The independent replay covers eight Rust-owned buffer cases with Clang and GCC (16 native calls), including refusal, prior writes, result canaries and post-return access. The full conformance/browser reports retain their earlier `37b7edc` attribution; they are not new runs of this change.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -21,3 +23,5 @@ Initial paired Surface S0 and Core C0 reference, reviewed against published Core
 Compatibility impact: this edition introduces documentation and acceptance fixtures. It does not change Core semantics, its implementation, the root numeric frontend or public CLI routing. Earlier syntax research remains available as controls; S0 does not silently replace it in an executable.
 
 Interface review at `53a13955a1a7b807971545ec61e10f88496dbc81`: Reviewed derived checked key procedures and template invalidation, allocator-refusal preservation, and the generic same-shape protocol phase/instance source gap at 53a1395; both specs retain their distinct implementation/proof limits.
+
+Interface review at `491013d565a2f0d0748383d7e9bf9839ec1ea008`: Reviewed the only Core interface delta since 37b7edc: 86c2fde synchronous readonly byte reborrows in Check, Native and ByteRanges, with independent admission/source review and 16 Rust-host calls. Surface lowering remains pending; earlier full conformance and browser reports retain their original revision.
