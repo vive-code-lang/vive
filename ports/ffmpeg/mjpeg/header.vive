@@ -1,7 +1,8 @@
 import entropy.vive
 
 # Frame state. 0..8: width, height, component count, layout, output bytes,
-# maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1.
+# maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
+# 10 is the IDCT profile, and 11 is the JPEG sample precision.
 # At 16/20/24 are four source offsets per quantization/DC/AC table.
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
 # offsets, DC predictor, plane offset, width and height. 64..66 give SOS order.
@@ -123,6 +124,11 @@ format420:
   eq mv check ?
   set layout 3
 planes:
+  owner.load check state 11 ?
+  eq check 8 -> mode wide_mode
+wide_mode:
+  add layout layout 4
+mode:
   owner.store state 3 layout ?
   owner.store state 5 mh ?
   owner.store state 6 mv ?
@@ -154,6 +160,11 @@ plane:
   add i i 1
   lt i n -> plane done
 done:
+  owner.load check state 11 ?
+  eq check 8 -> publish wide_size
+wide_size:
+  shl offset offset 1
+publish:
   owner.store state 4 offset ?
   return ok
 end
@@ -203,7 +214,12 @@ private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = e
   owner.load value state 8 ?
   eq value 0 ?
   bytes.load value src pos ?
-  eq value 8 ?
+  eq value 8 -> precision extended
+extended:
+  eq value 12 ?
+  eq tag 192 -> invalid precision
+precision:
+  owner.store state 11 value ?
   add pos pos 1
   bytes.read h src pos u16be ?
   add pos pos 2
@@ -215,6 +231,24 @@ private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = e
   add y h 128
   mul value x y
   le value 268435455 ?
+  # Each luma block needs at least one entropy bit in a progressive DC scan,
+  # or two in sequential DC+AC. Reject impossible large shapes before allocation.
+  add x w 7
+  shr x x 3
+  add y h 7
+  shr y y 3
+  mul value x y
+  eq tag 194 -> dc_minimum sequential_minimum
+dc_minimum:
+  add value value 7
+  shr value value 3
+  jump packet_extent
+sequential_minimum:
+  add value value 3
+  shr value value 2
+packet_extent:
+  bytes.len x src
+  le value x ?
   bytes.load n src pos ?
   add pos pos 1
   eq n 1 -> shape color
@@ -277,6 +311,8 @@ progressive:
   call jpeg_progressive_sizes state ?
 done:
   return ok
+invalid:
+  return err
 end
 
 # A progressive band is introduced once, after its component DC scan. Each
@@ -304,6 +340,18 @@ check:
   owner.store state at new ?
   add k k 1
   le k se -> check done
+done:
+  return ok
+end
+
+private proc jpeg_huffman_offset in state:owner slot:word offset:word ok = err =
+  locals precision:word
+  owner.load offset state slot ?
+  lt 0 offset ?
+  le offset 4 -> standard done
+standard:
+  owner.load precision state 11 ?
+  eq precision 8 ?  # Annex K only defines defaults for eight-bit samples.
 done:
   return ok
 end
@@ -342,15 +390,13 @@ ac_scan:
   jump ac_table
 dc_table:
   add at dc 20
-  owner.load offset state at ?
-  lt 0 offset ?
+  call jpeg_huffman_offset state at offset ?
   add at base 4
   owner.store state at offset ?
   eq profile 194 -> done ac_table
 ac_table:
   add at ac 24
-  owner.load offset state at ?
-  lt 0 offset ?
+  call jpeg_huffman_offset state at offset ?
   add at base 5
   owner.store state at offset ?
 done:

@@ -3,6 +3,8 @@ import argparse
 import ctypes as ct
 import json
 import os
+import platform
+import struct
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +14,7 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cli_check import Cli
+from jpeg_target import jpeg_decoder_for_cc
 from progressive_fixtures import CODES, make_progressive
 from jpeg_fixtures import AC_CODES, DC_CODES, flush, make, segment
 
@@ -20,6 +23,7 @@ UPSTREAM = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 LIBJPEG = "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
 ORIENT = "219294e144531b0c01247913cb58b6f5531b5081"
 EXTERNAL = {
+    "testorig12.jpg": f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{LIBJPEG}/testimages/testorig12.jpg",
     "testorig.jpg": f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{LIBJPEG}/testimages/testorig.jpg",
     "testimgint.jpg": f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{LIBJPEG}/testimages/testimgint.jpg",
     "Landscape_5.jpg": f"https://raw.githubusercontent.com/recurser/exif-orientation-examples/{ORIENT}/Landscape_5.jpg",
@@ -29,7 +33,8 @@ for name in ("video-001.progressive.jpeg", "video-001.q50.420.progressive.jpeg",
              "video-001.q50.422.progressive.jpeg", "video-001.q50.444.progressive.jpeg",
              "video-001.separate.dc.progression.progressive.jpeg"):
     EXTERNAL[name] = f"https://raw.githubusercontent.com/golang/go/{GO}/src/image/testdata/{name}"
-LAYOUT = ("gray", "yuvj444p", "yuvj422p", "yuvj420p")
+LAYOUT = ("gray", "yuvj444p", "yuvj422p", "yuvj420p",
+          "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le")
 WORD = ct.c_uint64
 RESULT = ct.POINTER(WORD)
 VIEW = [ct.c_void_p, ct.c_size_t]
@@ -38,11 +43,13 @@ SENTINEL = 0xADC0FFEE
 
 class Codec:
     def __init__(self, compiler, cc, build, sanitize):
+        self.target, self.source = jpeg_decoder_for_cc(cc)
         sources = []
         for op in ("info", "decode", "decode_equation", "decode_scalar"):
             path = build / f"{op}.c"
             with path.open("wb") as out:
-                subprocess.run([compiler, "export", HERE/"mjpeg.vive", "mjpeg_"+op, "vive_mjpeg_"+op],
+                entry = self.source if op == "decode" else "mjpeg_"+op
+                subprocess.run([compiler, "export", HERE/"mjpeg.vive", entry, "vive_mjpeg_"+op],
                                stdout=out, check=True)
             sources.append(path)
         library = build/"mjpeg.so"
@@ -111,7 +118,7 @@ class Stock:
 
     def probe(self):
         metadata = subprocess.check_output([self.ffprobe, "-v", "error", "-select_streams", "v:0",
-                  "-show_entries", "stream=width,height,pix_fmt,color_range", "-of", "json", self.image])
+                  "-show_entries", "stream=width,height,pix_fmt,color_range,bits_per_raw_sample", "-of", "json", self.image])
         return json.loads(metadata)["streams"][0]
 
     def encode(self, target, w, h, raw, huffman, threads=1):
@@ -122,14 +129,21 @@ class Stock:
 
 
 def plane_shapes(layout, w, h):
+    layout %= 4
     planes = [(w, h)]
     if layout:
         planes += [((w+1)//2 if layout >= 2 else w, (h+1)//2 if layout == 3 else h)]*2
     return planes
 
 
-def distances(actual, reference):
+def distances(actual, reference, precision=8):
     assert len(actual) == len(reference) > 0
+    if precision == 12:
+        def samples(buffer):
+            for word, in struct.iter_unpack("<H", buffer):
+                assert not word & 15
+                yield word >> 4
+        actual, reference = list(samples(actual)), list(samples(reference))
     hist = {}
     for a,b in zip(actual, reference):
         delta = abs(a-b)
@@ -141,7 +155,8 @@ def distances(actual, reference):
 def qualify(c, stock, cli, historical, name, packet, ideal=None, counts=None):
     w,h,layout,size = c.metadata(packet)
     planes = plane_shapes(layout, w, h)
-    assert sum(x*y for x,y in planes) == size
+    precision = 12 if layout >= 4 else 8
+    assert sum(x*y for x,y in planes)*(1+(precision == 12)) == size
     pixels, used = c.pixels(packet + b"\xff\xd8", size)
     assert used == len(packet) and pixels is not None
     equation, eq_used = c.pixels(packet, size, method=1)
@@ -154,10 +169,11 @@ def qualify(c, stock, cli, historical, name, packet, ideal=None, counts=None):
     probe = stock.probe()
     assert (probe["width"], probe["height"], probe["pix_fmt"]) == (w, h, LAYOUT[layout])
     data = {"name": name, "stock_stream": probe, "bytes_consumed": used,
-            "stock_pixels": distances(pixels, ref.stdout),
-            "equation_vs_stock": distances(equation, ref.stdout),
-            "scalar_vs_stock_simple": distances(scalar, portable.stdout),
-            "stock_auto_vs_stock_simple": distances(ref.stdout, portable.stdout)}
+            "sample_precision": precision, "raw_bytes": size,
+            "stock_pixels": distances(pixels, ref.stdout, precision),
+            "equation_vs_stock": distances(equation, ref.stdout, precision),
+            "scalar_vs_stock_simple": distances(scalar, portable.stdout, precision),
+            "stock_auto_vs_stock_simple": distances(ref.stdout, portable.stdout, precision)}
     assert data["stock_pixels"]["max_abs"] == 0, (name, data)
     assert data["scalar_vs_stock_simple"]["max_abs"] == 0, (name, data)
     if cli:
@@ -165,10 +181,10 @@ def qualify(c, stock, cli, historical, name, packet, ideal=None, counts=None):
     if historical:
         progressive = b"\xff\xc2" in packet[:packet.index(b"\xff\xda")]
         data["historical_cli"] = historical.frames(packet, LAYOUT[layout], equation,
-                                                   valid=not progressive)
+                                                   valid=not progressive and precision == 8 and not name.startswith("abbreviated-"))
     if ideal is not None:
-        data["equation_vs_ideal"] = distances(equation, ideal)
-        data["stock_vs_ideal"] = distances(pixels, ideal)
+        data["equation_vs_ideal"] = distances(equation, ideal, precision)
+        data["stock_vs_ideal"] = distances(pixels, ideal, precision)
         assert data["equation_vs_ideal"]["max_abs"] <= 1, (name, data)
         data["entropy"] = counts
     c.pixels(packet, size-1, valid=False)
@@ -226,9 +242,11 @@ def corrupt(c):
         "zero-quantizer": (src[:qt+5]+b"\0"+src[qt+6:], False),
         "oversubscribed-huffman": (src[:ht+5]+b"\2"+src[ht+6:], False),
         "zero-height": (src[:sof+5]+b"\0\0"+src[sof+7:], False),
+        "impossible-frame-size": (src[:sof+5]+struct.pack(">HH", 8192, 8192)+src[sof+9:], False),
+        "undefined-dc-table-three": (src[:sos+6]+b"\x30"+src[sos+7:], False),
         "twelve-bit-sof0": (src[:sof+4]+b"\x0c"+src[sof+5:], False),
         "missing-dqt": (src[:qt]+src[qt+2+int.from_bytes(src[qt+2:qt+4],"big"):], False),
-        "missing-dht": (src[:ht]+src[ht+2+int.from_bytes(src[ht+2:ht+4],"big"):], False),
+        "nonstandard-data-without-custom-dht": (src[:ht]+src[ht+2+int.from_bytes(src[ht+2:ht+4],"big"):], True),
         "unsupported-spectral-range": (src[:data-2]+b"\x3e"+src[data-1:], False),
         "undefined-sos-component": (src[:sos+5]+b"\x05"+src[sos+6:], False),
         "missing-eoi": (src[:-2], True), "premature-eoi": (hdr+b"\xff\xd9", True),
@@ -244,11 +262,38 @@ def corrupt(c):
     color, _, _ = make(17, 17, [(2,2),(1,1),(1,1)])
     color = color[:2] + segment(238, b"Adobe\0\x64\0\0\0\0\0") + color[2:]
     cases["explicit-adobe-rgb"] = color, False
+    high,_,_ = make(16,8,[(1,1)],precision=12,sof=193)
+    cases["missing-12bit-huffman"] = omit_huffman(high,{0,16}), False
     cases.update(progressive_refusals())
     for data, info_valid in cases.values():
         c.metadata(data, info_valid)
         c.pixels(data, 8192, False)
     return sorted(cases)
+
+
+def omit_huffman(packet, selectors):
+    """Remove selected DHTs without changing any entropy bytes."""
+    output = bytearray(packet[:2])
+    at = 2
+    while at < len(packet):
+        assert packet[at] == 255
+        tag = packet[at+1]
+        if tag == 218:
+            return bytes(output) + packet[at:]
+        end = at+2+int.from_bytes(packet[at+2:at+4],"big")
+        if tag != 196:
+            output.extend(packet[at:end])
+        else:
+            pos, keep = at+4, bytearray()
+            while pos < end:
+                after = pos+17+sum(packet[pos+1:pos+17])
+                if packet[pos] not in selectors:
+                    keep.extend(packet[pos:after])
+                pos = after
+            if keep:
+                output.extend(segment(196, keep))
+        at = end
+    raise ValueError("missing SOS")
 
 
 def gate(c, stock, samples, cli=None, historical=None):
@@ -276,6 +321,13 @@ def gate(c, stock, samples, cli=None, historical=None):
                            for i,(pw,ph) in enumerate(plane_shapes(layout,w,h)))
             packet = stock.encode(LAYOUT[layout], w,h,raw,strategy)
             cases.append(qualify(c, stock, cli, historical, f"stock-{LAYOUT[layout]}-{strategy}", packet))
+            if strategy == "default":
+                selectors = ({0,1,16,17}, {16}, {1,17})[layout-1]
+                abbreviated = omit_huffman(packet, selectors)
+                assert len(abbreviated) < len(packet)
+                row = qualify(c,stock,cli,historical,f"abbreviated-{LAYOUT[layout]}",abbreviated)
+                assert stock.decode(packet,LAYOUT[layout]).stdout == stock.decode(abbreviated,LAYOUT[layout]).stdout
+                cases.append(row)
     for name,w,h,factors,r,stop,dc in [
             ("progressive-gray",65,19,[(1,1)],0,None,False),
             ("progressive-444-restarts",39,25,[(1,1)]*3,3,None,False),
@@ -283,6 +335,17 @@ def gate(c, stock, samples, cli=None, historical=None):
             ("progressive-dc-only",19,17,[(2,2),(1,1),(1,1)],0,None,True),
             ("progressive-partial-spectral",19,17,[(2,2),(1,1),(1,1)],2,4,False)]:
         packet,ideal,counts = make_progressive(w,h,factors,r,stop,dc)
+        cases.append(qualify(c,stock,cli,historical,name,packet,ideal,counts))
+    for name,factors,progressive,wide in [
+            ("12-gray",[(1,1)],False,False), ("12-gray-dqt16",[(1,1)],False,True),
+            ("12-444",[(1,1)]*3,False,True), ("12-422",[(2,1),(1,1),(1,1)],False,False),
+            ("12-420",[(2,2),(1,1),(1,1)],False,False),
+            ("12-progressive-gray",[(1,1)],True,False),
+            ("12-progressive-420",[(2,2),(1,1),(1,1)],True,False)]:
+        if progressive:
+            packet,ideal,counts = make_progressive(29,19,factors,restart=2,precision=12)
+        else:
+            packet,ideal,counts = make(29,19,factors,restart=2,precision=12,sof=193,wide=wide)
         cases.append(qualify(c,stock,cli,historical,name,packet,ideal,counts))
     if samples:
         for name,url in EXTERNAL.items():
@@ -323,6 +386,8 @@ def main():
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,
+                  "stock_build": os.path.relpath(args.stock_build.resolve(), ROOT), "machine": platform.machine(),
+                  "cc_target": c.target, "public_checked_procedure": c.source,
                   "sanitized_public_decode": args.sanitize,
                   "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
                   "frames": records, "refused": refusals}

@@ -18,14 +18,51 @@ private table jpeg_stock_basis u16
   16383 42811 21407 46270 16383 52663 8867 61016
 end
 
+private table jpeg_stock12_basis u32
+  32767 45451 42813 38531 32767 25746 17734 9041
+  32767 38531 17734 4294958255 4294934529 4294921845 4294924483 4294941550
+  32767 25746 4294949562 4294921845 4294934529 9041 42813 38531
+  32767 9041 4294924483 4294941550 32767 38531 4294949562 4294921845
+  32767 4294958255 4294924483 25746 32767 4294928765 4294949562 45451
+  32767 4294941550 4294949562 45451 4294934529 4294958255 42813 4294928765
+  32767 4294928765 17734 9041 4294934529 45451 4294924483 25746
+  32767 4294921845 42813 4294928765 32767 4294941550 17734 4294958255
+end
+
+private proc jpeg_weight in index:word precision:word ok = err =
+  eq precision 8 -> narrow wide
+narrow:
+  call jpeg_stock_basis index ?
+  sext index index 16
+  return ok
+wide:
+  call jpeg_stock12_basis index ?
+  sext index index 32
+  return ok
+end
+
 # In mode 0, AArch64's simple-IDCT widens each multiply, narrows the rounded row to an
 # int16, then uses the 32*W4 column bias and clips storage to an unsigned byte.
 # Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
 # MJPEG supplies its 128 sample offset as a +1024 DC term before the transform.
-proc jpeg_idct_stock in block:owner method:word ok = err =
-  locals x:word y:word k:word at:word i:word value:word basis:word sum:word first:word
+proc jpeg_idct_stock in block:owner method:word precision:word ok = err =
+  locals x:word y:word k:word at:word i:word value:word basis:word sum:word first:word rowshift:word colshift:word colbias:word rowround:word maximum:word dc_offset:word
+  set rowshift 11
+  set colshift 20
+  set colbias 32
+  set rowround 1024
+  set maximum 255
+  eq precision 8 -> offsets twelve
+twelve:
+  set rowshift 16
+  set colshift 17
+  set colbias 2
+  set rowround 32768
+  set maximum 4095
+offsets:
   owner.load value block 0 ?
-  add value value 1024
+  shl dc_offset 4 precision
+  add value value dc_offset
   add at value 32768
   lt at 65536 -> dc_valid dc_clip
 dc_clip:
@@ -40,6 +77,8 @@ dc_valid:
   set y 0
 row:
   set x 0
+  eq precision 12 -> sparse_check check_method
+check_method:
   eq method 2 -> sparse_check row_x
 sparse_check:
   shl first y 3
@@ -54,7 +93,15 @@ sparse_next:
   lt k 8 -> test_ac sparse_dc
 sparse_dc:
   owner.load value block first ?
+  sext value value 16
+  eq precision 8 -> sparse8 sparse12
+sparse8:
   shl value value 3
+  jump sparse_value
+sparse12:
+  add value value 1
+  sar value value 1 32
+sparse_value:
   sext value value 16
   add first first 64
 sparse_copy:
@@ -64,7 +111,7 @@ sparse_copy:
   lt x 8 -> sparse_copy next_row
 row_x:
   set k 0
-  set sum 1024
+  set sum rowround
 row_k:
   shl at y 3
   add at at k
@@ -72,14 +119,13 @@ row_k:
   sext value value 16
   shl basis x 3
   add basis basis k
-  call jpeg_stock_basis basis ?
-  sext basis basis 16
+  call jpeg_weight basis precision ?
   mul value value basis
   add sum sum value
   add k k 1
   lt k 8 -> row_k row_result
 row_result:
-  sar sum sum 11 32
+  sar sum sum rowshift 32
   sext sum sum 16
   shl at y 3
   add at at x
@@ -104,26 +150,27 @@ column_k:
   owner.load value block at ?
   eq k 0 -> bias multiply
 bias:
-  add value value 32
+  add value value colbias
+  eq precision 12 -> multiply check_neon
+check_neon:
   eq method 2 -> multiply neon_lane
 neon_lane:
   sext value value 16
 multiply:
   shl basis y 3
   add basis basis k
-  call jpeg_stock_basis basis ?
-  sext basis basis 16
+  call jpeg_weight basis precision ?
   mul value value basis
   add sum sum value
   add k k 1
   lt k 8 -> column_k clip
 clip:
-  sar sum sum 20 32
-  lt sum 256 -> publish outside
+  sar sum sum colshift 32
+  le sum maximum -> publish outside
 outside:
   lt sum 0x8000000000000000 -> white black
 white:
-  set sum 255
+  set sum maximum
   jump publish
 black:
   set sum 0
