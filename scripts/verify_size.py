@@ -51,8 +51,9 @@ def main():
     try:build(source,exports=['does_not_exist'])
     except Diagnostic as error:assert error.code=='T004'
     else:raise AssertionError('Invalid export accepted')
+    git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     report=dict(scope='Arithmetic subset only',profiles=results,unwind_omission_explicit=True,unknown_export_rejected=True,
-                source_sha256=__import__('hashlib').sha256(source.read_bytes()).hexdigest())
+                git_base=git_base,source_path=str(source.relative_to(ROOT)))
     (ROOT/'docs/vive/results/size-verification.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 

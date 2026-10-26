@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Differential native/Wasm numeric-domain fixtures; no application parity claim."""
 import ctypes
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -94,8 +93,9 @@ pub fn boundary(n:Small)->bool{return n<100;}
             executed=subprocess.run(['node','-e',js,str(wasm['artifact']),str(data),json.dumps(['bl_fn_'+f['name'] for f in manifest['functions'] if f['public']])],capture_output=True,text=True,timeout=30)
             assert executed.returncode==0,(name,profile,executed.stderr[:2000])
             wasm_checks+=len(rows)
-            artifacts.append(dict(fixture=name,profile=profile,native_bytes=native['bytes'],wasm_bytes=wasm['bytes'],interface_fingerprint=manifest['interface_fingerprint'],source_sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
-    report=dict(scope='Numeric-domain frontend milestone: Linux shared libraries and bare Wasm; no automatic narrow storage, full compiler or database parity claim',native_valid_checks=native_checks,native_sampled_traps=native_traps,wasm_all_case_checks=wasm_checks,profiles=['dev','size','speed'],artifacts=artifacts,semantics=['checked domain arithmetic and signed division/remainder','intermediate overflow preserved','validated incoming ABI values and explicit narrowing','short circuit','full-range explicit wrapping','private helpers excluded from default exports'])
+            artifacts.append(dict(fixture=name,profile=profile,native_bytes=native['bytes'],wasm_bytes=wasm['bytes'],interface_fingerprint=manifest['interface_fingerprint'],source_path=str(path.relative_to(ROOT))))
+    git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
+    report=dict(git_base=git_base,scope='Numeric-domain frontend milestone: Linux shared libraries and bare Wasm; no automatic narrow storage, full compiler or database parity claim',native_valid_checks=native_checks,native_sampled_traps=native_traps,wasm_all_case_checks=wasm_checks,profiles=['dev','size','speed'],artifacts=artifacts,semantics=['checked domain arithmetic and signed division/remainder','intermediate overflow preserved','validated incoming ABI values and explicit narrowing','short circuit','full-range explicit wrapping','private helpers excluded from default exports'])
     (ROOT/'docs/vive/results/domain-frontend.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2));return report
 
