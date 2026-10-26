@@ -8,7 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, BLOCK = 32768 };
+enum { PCM = 1, ALAW = 6, MULAW = 7, WAV = 8, IMA_WAV = 17, FLAC = 256, BLOCK = 32768 };
 
 struct Audio {
     unsigned tag, channels, rate;
@@ -57,6 +57,7 @@ static unsigned format(const char *s) {
     if (!strcmp(s, "s16le") || !strcmp(s, "pcm_s16le")) return PCM;
     if (!strcmp(s, "alaw") || !strcmp(s, "pcm_alaw")) return ALAW;
     if (!strcmp(s, "mulaw") || !strcmp(s, "pcm_mulaw")) return MULAW;
+    if (!strcmp(s, "flac")) return FLAC;
     return !strcmp(s, "wav") ? WAV : 0;
 }
 
@@ -81,6 +82,22 @@ static bool block(FILE *output, unsigned from, unsigned to, const uint8_t *src, 
     return write_bytes(output, encoded, (size_t)wrote);
 }
 
+static bool pcm_blocks(FILE *output, unsigned to, const uint8_t *pcm, size_t size) {
+    for (size_t i = 0; i < size;) {
+        size_t n = size - i < BLOCK ? size - i : BLOCK;
+        if (!block(output, PCM, to, pcm + i, n)) return false;
+        i += n;
+    }
+    return true;
+}
+
+static bool wav_header(FILE *out, struct Audio spec, unsigned tag, uint64_t bytes) {
+    uint64_t n;
+    uint8_t header[80];
+    return vive_wav_header(header, sizeof header, tag, spec.channels, spec.rate, bytes, &n) &&
+           write_bytes(out, header, (size_t)n);
+}
+
 // RIFF supplies packet boundaries. The Vive codec owns predictor state and sample counts.
 static bool ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len,
                         uint32_t align, unsigned channels) {
@@ -94,20 +111,52 @@ static bool ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t le
         size_t packet = len - pos < align ? len - pos : align;
         uint64_t used;
         ok = vive_decode_ima_wav_block(src + pos, packet, pcm, (size_t)capacity, channels, &used);
-        if (ok) {
-            for (size_t i = 0; ok && i < used;) {
-                size_t n = used - i < BLOCK ? (size_t)used - i : BLOCK;
-                ok = block(output, PCM, to, pcm + i, n);
-                i += n;
-            }
-        }
+        if (ok) ok = pcm_blocks(output, to, pcm, (size_t)used);
         pos += packet;
     }
     free(pcm);
     return ok;
 }
 
+static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned to) {
+    uint8_t info[16];
+    uint64_t first, declared, samples = 0;
+    if (!map_input(in) || !vive_flac_stream_info(in->base, in->size, info, sizeof info, &first) ||
+        !vive_flac_total_samples(in->base, in->size, &declared)) return false;
+    struct Audio spec = {PCM, info_u32(info), info_u32(info + 4)};
+    uint32_t bps = info_u32(info + 8), max_block = info_u32(info + 12);
+    size_t capacity = (size_t)max_block * spec.channels * 2;
+    uint8_t *pcm = malloc(capacity);
+    if (!pcm) return false;
+    // A FLAC stream may omit its total sample count. A RIFF header needs the actual byte count.
+    FILE *payload = outfmt == WAV ? tmpfile() : output;
+    bool ok = payload != NULL;
+    for (size_t pos = (size_t)first; ok && pos < in->size;) {
+        uint64_t result;
+        ok = vive_flac_frame(in->base + pos, in->size - pos, pcm, capacity, spec.channels,
+                             spec.rate, bps, max_block, &result);
+        if (!ok) break;
+        size_t consumed = (size_t)(result >> 32), produced = (uint32_t)result;
+        pos += consumed;
+        samples += produced / (2 * spec.channels);
+        ok = (!declared || samples <= declared) && pcm_blocks(payload, to, pcm, produced);
+    }
+    free(pcm);
+    ok = ok && (!declared || samples == declared);
+    if (outfmt == WAV && payload) {
+        off_t size = ftello(payload);
+        ok = ok && size >= 0 && fseeko(payload, 0, SEEK_SET) == 0 && wav_header(output, spec, to, (uint64_t)size);
+        uint8_t buf[BLOCK];
+        size_t n;
+        while (ok && (n = fread(buf, 1, sizeof buf, payload))) ok = write_bytes(output, buf, n);
+        ok = ok && !ferror(payload) && (!(size & 1) || fputc(0, output) != EOF);
+        if (fclose(payload)) ok = false;
+    }
+    return ok;
+}
+
 static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+    if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to);
     size_t len = 0, start = 0;
     bool mapped = spec.tag == WAV || outfmt == WAV;
     if (mapped) {
@@ -132,12 +181,8 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             samples = len / width(spec.tag);
         }
         if (outfmt == WAV) {
-            uint64_t header_size;
             if (samples > UINT32_MAX / width(to)) return false;
-            uint8_t header[80];
-            if (!vive_wav_header(header, sizeof header, to, spec.channels, spec.rate,
-                                 samples * width(to), &header_size)) return false;
-            if (!write_bytes(output, header, (size_t)header_size)) return false;
+            if (!wav_header(output, spec, to, samples * width(to))) return false;
         }
         if (spec.tag == IMA_WAV) {
             if (!ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
@@ -167,7 +212,7 @@ static unsigned number(const char *s) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|s16le|alaw|mulaw [-ar RATE] [-ac 1|2] -i INPUT "
+    fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|s16le|alaw|mulaw [-ar RATE] [-ac 1|2] -i INPUT "
                     "-f wav|s16le|alaw|mulaw [-c:a pcm_s16le|pcm_alaw|pcm_mulaw] OUTPUT\n");
     return 2;
 }
@@ -189,14 +234,14 @@ int main(int argc, char **argv) {
         if (!strcmp(s, "-y")) { overwrite = true; continue; }
         if (!strcmp(s, "-f") && i + 1 < argc) {
             unsigned f = format(argv[++i]);
-            if (!f) return usage();
+            if (!f || (source && f == FLAC)) return usage();
             if (source) outfmt = f; else in.tag = f;
         } else if (!strcmp(s, "-i") && i + 1 < argc && !source) source = argv[++i];
         else if (!strcmp(s, "-ar") && !source && i + 1 < argc) in.rate = number(argv[++i]);
         else if (!strcmp(s, "-ac") && !source && i + 1 < argc) in.channels = number(argv[++i]);
         else if (!strcmp(s, "-c:a") && source && i + 1 < argc) {
             codec = format(argv[++i]);
-            if (!codec || codec == WAV) return usage();
+            if (!codec || codec == WAV || codec == FLAC) return usage();
         } else if ((!strcmp(s, "-v") || !strcmp(s, "-loglevel")) && i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
         else if (source && !dest && (s[0] != '-' || !strcmp(s, "-"))) dest = s;
         else return usage();

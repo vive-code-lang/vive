@@ -1,0 +1,174 @@
+import flac_framing.vive
+import flac_subframe.vive
+import ../../core/std/byte_io.vive
+
+# RFC 9639 §§9.2–9.3. A frame ends on a byte boundary followed by a big-endian
+# CRC-16. src begins at the sync word and may contain further complete frames.
+private proc flac_end in src:bytes pos:word consumed?:word ok = consumed err =
+  locals gap:word padding:word footer:word start:word
+  sub gap 0 pos
+  and gap gap 7
+  eq gap 0 -> aligned padding_bits
+padding_bits:
+  call bits_read src pos gap padding else refused
+  eq padding 0 else refused
+aligned:
+  shr footer pos 3
+  set start 0
+  call flac_frame_footer src start footer consumed else refused
+  le consumed 0xffffffff -> done too_large
+too_large:
+  drop consumed
+refused:
+  return err
+done:
+  return ok
+end
+
+# The owner holds signed samples as two's-complement words. Biasing by 32768
+# puts exactly the signed 16-bit interval in the unsigned range 0..65535.
+private proc flac_check_mono in samples:owner count:word ok = err =
+  locals i:word sample:word biased:word
+  set i 0
+next:
+  lt i count -> check done
+check:
+  owner.load sample samples i else refused
+  add biased sample 32768
+  le biased 65535 else refused
+  drop sample
+  add i i 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+# Undo interchannel decorrelation into the two private sample owners. Check
+# both complete planes before publishing a byte to the borrowed destination.
+private proc flac_stereo in a:owner b:owner count:word assignment:word ok = err =
+  locals i:word left:word right:word half:word biased:word
+  set i 0
+next:
+  lt i count -> load done
+load:
+  owner.load left a i else refused
+  owner.load right b i else refused
+  eq assignment 1 -> range left_side
+left_side:
+  eq assignment 8 -> from_left right_side
+from_left:
+  sub right left right
+  jump range
+right_side:
+  eq assignment 9 -> from_right mid_side
+from_right:
+  add left left right
+  jump range
+mid_side:
+  eq assignment 10 else refused
+  # left = mid + ceil(side / 2), right = left - side. Bias the signed 17-bit
+  # side by 65536 before shifting, retaining the low bit for negative odd sides.
+  add half right 65537
+  shr half half 1
+  sub half half 32768
+  add left left half
+  sub right left right
+range:
+  add biased left 32768
+  le biased 65535 else refused
+  add biased right 32768
+  le biased 65535 else refused
+  owner.store a i left else refused
+  owner.store b i right else refused
+  drop left
+  drop right
+  add i i 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc flac_write_plane in dst:mutbytes samples:owner count:word at:word stride:word ok = err =
+  locals i:word sample:word
+  set i 0
+next:
+  lt i count -> emit done
+emit:
+  owner.load sample samples i else refused
+  and sample sample 65535
+  call write_le16 dst at sample else refused
+  drop sample
+  add at at stride
+  add i i 1
+  jump next
+done:
+  return ok
+refused:
+  return err
+end
+
+# Decode one frame from the start of src. On success the high 32 bits report
+# source bytes consumed and the low 32 bits report interleaved S16LE bytes.
+# Invalid input, a short destination, and failed allocations leave dst alone.
+proc flac_frame in src:bytes dst:mutbytes channels:word rate:word bps:word maxBlock:word out?:word ok = out err =
+  locals start:word block:word assignment:word strategy:word number:word first:word pos:word
+  locals widthA:word widthB:word capacity:word pcm:word consumed:word at:word stride:word a:owner b:owner
+  eq bps 16 else refused
+  le 1 channels else refused
+  le channels 2 else refused
+  le maxBlock 65535 else refused
+  set start 0
+  call flac_parse_frame_header src start channels rate bps maxBlock block assignment strategy number first else refused
+  le 1 block else refused
+  le block maxBlock else refused
+  shl stride channels 1
+  mul pcm block stride
+  bytes.len capacity dst
+  le pcm capacity else refused
+  shl pos first 3
+  set widthA bps
+  set widthB bps
+  eq assignment 9 -> side_first side_second
+side_first:
+  add widthA widthA 1
+  jump allocate
+side_second:
+  lt assignment 8 -> allocate widen_second
+widen_second:
+  add widthB widthB 1
+allocate:
+  owner.new a block else refused
+  call flac_subframe src pos block widthA a else drop_a
+  eq channels 1 -> mono stereo
+mono:
+  call flac_end src pos consumed else drop_a
+  call flac_check_mono a block else drop_a
+  set at 0
+  call flac_write_plane dst a block at stride else drop_a
+  jump finish
+stereo:
+  owner.new b block else drop_a
+  call flac_subframe src pos block widthB b else drop_b
+  call flac_end src pos consumed else drop_b
+  call flac_stereo a b block assignment else drop_b
+  set at 0
+  call flac_write_plane dst a block at stride else drop_b
+  set at 2
+  call flac_write_plane dst b block at stride else drop_b
+  drop b
+finish:
+  drop a
+  shl out consumed 32
+  add out out pcm
+  return ok
+drop_b:
+  drop b
+drop_a:
+  drop a
+refused:
+  return err
+end

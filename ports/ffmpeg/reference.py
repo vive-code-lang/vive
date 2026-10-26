@@ -17,11 +17,11 @@ def configure_args():
     return [
         "--disable-everything", "--disable-autodetect", "--disable-doc",
         "--disable-debug", "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe",
-        "--enable-protocol=file,pipe", f"--enable-demuxer={PCM},wav,image2,image2pipe,rawvideo,yuv4mpegpipe",
-        f"--enable-muxer={PCM},wav,image2,image2pipe,rawvideo,yuv4mpegpipe,crc,framecrc,framemd5",
-        f"--enable-decoder={PCM},adpcm_ima_wav,qoi,rawvideo,pgmyuv",
-        f"--enable-encoder={PCM},adpcm_ima_wav,qoi,rawvideo,wrapped_avframe",
-        "--enable-parser=qoi",
+        "--enable-protocol=file,pipe", f"--enable-demuxer={PCM},wav,flac,image2,image2pipe,rawvideo,yuv4mpegpipe",
+        f"--enable-muxer={PCM},wav,flac,image2,image2pipe,rawvideo,yuv4mpegpipe,crc,framecrc,framemd5",
+        f"--enable-decoder={PCM},flac,adpcm_ima_wav,qoi,rawvideo,pgmyuv",
+        f"--enable-encoder={PCM},flac,adpcm_ima_wav,qoi,rawvideo,wrapped_avframe",
+        "--enable-parser=qoi,flac",
         "--enable-filter=aformat,aresample,format,scale,anull,null",
     ]
 

@@ -1,0 +1,413 @@
+"""Cross-check complete checked S16 FLAC frames and the standalone CLI against FFmpeg."""
+import argparse
+import ctypes as C
+import json
+import math
+import os
+from pathlib import Path
+import random
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from reference import ROOT, REVISION, RELEASE
+
+WORD = C.c_uint64
+BYTES = (C.c_void_p, C.c_size_t)
+SENTINEL = 0xdededead76543210
+RFC_D1 = bytes.fromhex("664c6143800000221000100000000f00000f0ac442f0000000013e84b41807dc690307586a3dad1a2e0f"
+                       "fff869180000bf0358fd03128baa9a")
+
+# The hook intercepts only Vive owners in this test link. FFmpeg's allocator is independent.
+ALLOC = '''#include <stddef.h>
+#include <stdlib.h>
+static size_t calls, deny;
+static void *owners[4];
+void flac_test_reset(size_t n) { for (size_t j=0;j<4;j++) if (owners[j]) abort(); calls=0; deny=n; }
+size_t flac_test_calls(void) { return calls; }
+static void *flac_test_calloc(size_t n, size_t s) {
+    if (++calls == deny) return NULL;
+    void *p=calloc(n,s); if (!p) return NULL;
+    for (size_t j=0;j<4;j++) if (!owners[j]) { owners[j]=p; return p; }
+    abort();
+}
+static void flac_test_free(void *p) {
+    if (!p) return;
+    for (size_t j=0;j<4;j++) if (owners[j]==p) { owners[j]=NULL; free(p); return; }
+    abort();
+}
+#define VV_CALLOC flac_test_calloc
+#define VV_FREE flac_test_free
+'''
+
+
+def command(argv, **kw):
+    return subprocess.run([str(x) for x in argv], check=True, stdout=subprocess.PIPE, **kw).stdout
+
+
+def library(compiler, cc, tmp):
+    objects = []
+    hook = tmp / 'alloc.h'
+    hook.write_text(ALLOC)
+    for name in ('flac_frame', 'flac_frame_header', 'flac_stream_info'):
+        module = 'flac' if name == 'flac_frame' else 'flac_framing'
+        c, obj = tmp / (name + '.c'), tmp / (name + '.o')
+        c.write_bytes(command([compiler, 'export', HERE / (module + '.vive'), name, 'vive_' + name]))
+        options = ['-include', hook] if name == 'flac_frame' else []
+        command([cc, '-std=c11', '-O2', '-fPIC', '-I', ROOT / 'core/runtime', *options, '-c', c, '-o', obj])
+        objects.append(obj)
+    so = tmp / 'flac.so'
+    command([cc, '-shared', *objects, '-o', so])
+    lib = C.CDLL(str(so))
+    for name, args in [('frame', [*BYTES, *BYTES, WORD, WORD, WORD, WORD]),
+                       ('frame_header', [*BYTES, WORD, WORD, WORD, WORD, WORD, *BYTES]),
+                       ('stream_info', [*BYTES, *BYTES])]:
+        fn = getattr(lib, 'vive_flac_' + name)
+        fn.argtypes, fn.restype = [*args, C.POINTER(WORD)], C.c_bool
+    lib.flac_test_reset.argtypes = [C.c_size_t]
+    lib.flac_test_calls.argtypes, lib.flac_test_calls.restype = [], C.c_size_t
+    return lib
+
+
+def frame(lib, src, params, cap, deny=0):
+    data = C.create_string_buffer(bytes(src))
+    dst = (C.c_ubyte * (cap + 2))(*([0xA5] * (cap + 2)))
+    word = WORD(SENTINEL)
+    lib.flac_test_reset(deny)
+    ok = lib.vive_flac_frame(data, len(src), C.byref(dst, 1), cap, *params, C.byref(word))
+    calls = lib.flac_test_calls()
+    lib.flac_test_reset(0)  # Reaching this point proves every tracked owner was released.
+    assert dst[0] == dst[-1] == 0xa5
+    if not ok:
+        assert word.value == SENTINEL and bytes(dst) == b'\xa5' * len(dst)
+        return None, calls
+    consumed, size = divmod(word.value, 1 << 32)
+    assert 0 < consumed <= len(src) and 0 < size <= cap
+    assert bytes(dst)[1 + size:] == b'\xa5' * (cap + 1 - size)
+    return (consumed, bytes(dst)[1:1 + size]), calls
+
+
+def stream_info(lib, stream):
+    info, next_byte = C.create_string_buffer(16), WORD(SENTINEL)
+    assert lib.vive_flac_stream_info(stream, len(stream), info, 16, C.byref(next_byte))
+    return struct.unpack('<IIII', info.raw), next_byte.value
+
+
+def header(lib, packet, params):
+    info, first = C.create_string_buffer(20), WORD(SENTINEL)
+    assert lib.vive_flac_frame_header(packet, len(packet), 0, *params, info, 20, C.byref(first))
+    return struct.unpack('<IIIII', info.raw), first.value
+
+
+def crc(data, width, polynomial):
+    value, mask = 0, (1 << width) - 1
+    for byte in data:
+        value ^= byte << (width - 8)
+        for _ in range(8):
+            value = ((value << 1) ^ (polynomial if value >> (width - 1) else 0)) & mask
+    return value
+
+
+def footer(body):
+    return body + crc(body, 16, 0x8005).to_bytes(2, 'big')
+
+
+def raw_frame(mode, count, planes):
+    # Independent test packets contain only constant or verbatim fields. Pack
+    # the subframes contiguously so 17-bit side data exercises footer padding.
+    octets = 1 if count <= 256 else 2
+    h = bytes([255, 248, 0x60 if octets == 1 else 0x70, (mode << 4) | 8, 0]) + (count - 1).to_bytes(octets, 'big')
+    h += bytes([crc(h, 8, 7)])
+    fields = []
+    for index, samples in enumerate(planes):
+        width = 17 if (mode == 9 and index == 0) or (mode in (8, 10) and index == 1) else 16
+        fields.append((0 if len(samples) == 1 else 2, 8))
+        fields.extend((sample, width) for sample in samples)
+    bits, length = 0, 0
+    for value, width in fields:
+        bits = (bits << width) + (value & ((1 << width) - 1))
+        length += width
+    pad = -length % 8
+    return footer(h + (bits << pad).to_bytes((length + pad) // 8, 'big')), pad
+
+
+def stream_for(packet, count, channels, rate=44100):
+    props = (rate << 44) | ((channels - 1) << 41) | (15 << 36) | count
+    info = struct.pack('>HH', max(16, count), max(16, count)) + bytes(6) + props.to_bytes(8, 'big') + bytes(16)
+    return b'fLaC\x80\x00\x00\x22' + info + packet
+
+
+def vectors(lib):
+    params, start = stream_info(lib, RFC_D1)
+    got, _ = frame(lib, RFC_D1[start:], params, 4)
+    assert got == (15, bytes.fromhex('f463b028'))
+    cases = [('rfc-9639-d1', RFC_D1, got[1])]
+    left = ([-32768, 32767, -4, 1, -1, 0, 2, 222] * 3)[:17]
+    right = ([32767, -32768, 1, -2, -1, 0, -3, 444] * 3)[:17]
+    for mode in (0, 1, 8, 9, 10):
+        channels = 1 if mode == 0 else 2
+        side = [a - b for a, b in zip(left, right)]
+        mid = [(a + b) // 2 for a, b in zip(left, right)]
+        planes = {0: [left], 1: [left, right], 8: [left, side], 9: [side, right], 10: [mid, side]}[mode]
+        packet, _ = raw_frame(mode, len(left), planes)
+        expected = b''.join(struct.pack('<h', a) if channels == 1 else struct.pack('<hh', a, b)
+                            for a, b in zip(left, right))
+        params = (channels, 44100, 16, len(left))
+        got, calls = frame(lib, packet + b'next frame', params, len(expected) + 3)
+        assert got == (len(packet), expected) and calls == channels
+        for deny in range(1, calls + 1):
+            assert frame(lib, packet, params, len(expected), deny)[0] is None
+        cases.append((f'verbatim-assignment-{mode}', stream_for(packet, len(left), channels), expected))
+    params = (2, 44100, 16, 65535)
+    maximum, _ = raw_frame(10, 65535, [[-20], [-1]])
+    full_pcm = struct.pack('<hh', -20, -19) * 65535
+    assert frame(lib, maximum, params, len(full_pcm))[0] == (len(maximum), full_pcm)
+    cases.append(('maximum-stereo-block', stream_for(maximum, 65535, 2), full_pcm))
+    packet, pad = raw_frame(8, 17, [[32767], [1]])
+    assert pad != 0 and frame(lib, packet, params, 68)[0] is not None
+    bad_pad = bytearray(packet[:-2])
+    bad_pad[-1] |= 1
+    bad_header = bytearray(packet[:-2])
+    bad_header[6] ^= 1
+    high, _ = raw_frame(8, 17, [[32767], [-1]])  # right would be 32768.
+    low, _ = raw_frame(9, 17, [[-1], [-32768]])  # left would be -32769.
+    negative = {'crc8': footer(bad_header), 'crc16': packet[:-1] + bytes([packet[-1] ^ 1]),
+                'nonzero-padding-with-valid-crc': footer(bad_pad), 'reconstructed-too-high': high,
+                'reconstructed-too-low': low}
+    for broken in negative.values():
+        assert frame(lib, broken, params, 68)[0] is None
+    for end in range(len(packet)):
+        assert frame(lib, packet[:end], params, 68)[0] is None
+    for cap in (0, 1, 67):
+        assert frame(lib, packet, params, cap)[0] is None
+    for other in [(1,44100,16,65535), (2,44100,24,65535), (2,44100,16,16)]:
+        assert frame(lib, packet, other, 68)[0] is None
+    negative['truncated-footer'] = packet[:-1]
+    negative['truncated-body'] = packet[:8]
+    return (cases, {name: stream_for(bytes(broken), 17, 2) for name, broken in negative.items()},
+            [stream_for(packet[:end], 17, 2) for end in range(len(packet))])
+
+
+def signal(kind, channels, count, rate):
+    rng = random.Random(9639)
+    out = bytearray()
+    for i in range(count):
+        if kind == 'silence': a = b = 0
+        elif kind == 'noise': a, b = (rng.randrange(-32768, 32768) for _ in range(2))
+        else:
+            a = round(16000 * math.sin(i * 2 * math.pi * 440 / rate) + 4200 * math.sin(i * 2 * math.pi * 701 / rate))
+            b = a + i % 15 - 7 if kind == 'correlated' else round(19000 * math.sin(i * 2 * math.pi * 193 / rate))
+        out += struct.pack('<h', a) if channels == 1 else struct.pack('<hh', a, b)
+    return bytes(out)
+
+
+def cli_pcm(cli, stream):
+    return command([cli, '-f', 'flac', '-i', '-', '-f', 's16le', '-'], input=stream)
+
+
+def oracle_pcm(reference, source):
+    return command([reference, '-v', 'error', '-xerror', '-f', 'flac', '-i', source,
+                    '-map', '0:a:0', '-acodec', 'pcm_s16le', '-f', 's16le', 'pipe:1'])
+
+
+def differential(lib, ref, probe, cli, tmp, notes):
+    combinations = [('silence0', 'silence', 1, 8000, 0, []), ('noise5', 'noise', 1, 48000, 5, []),
+                    ('fixed0', 'tone', 1, 44100, 0, ['-lpc_type', 'fixed', '-min_prediction_order', 2, '-max_prediction_order', 2]),
+                    ('lpc12', 'tone', 2, 44100, 12, ['-ch_mode', 'indep', '-lpc_type', 'cholesky', '-min_prediction_order', 8, '-max_prediction_order', 8]),
+                    ('left5', 'correlated', 2, 44100, 5, ['-ch_mode', 'left_side']),
+                    ('right5', 'correlated', 2, 44100, 5, ['-ch_mode', 'right_side']),
+                    ('mid12', 'correlated', 2, 44100, 12, ['-ch_mode', 'mid_side'])]
+    report, observed, swept = [], set(), set()
+    for name, kind, channels, rate, level, options in combinations:
+        pcm = signal(kind, channels, 1319, rate)
+        path = tmp / (name + '.flac')
+        command([ref, '-v','error','-f','s16le','-ar',rate,'-ac',channels,'-i','pipe:0',
+                 '-c:a','flac','-compression_level',level,'-frame_size',128,*options,
+                 '-metadata','title=checked FLAC frame differential','-f','flac',path], input=pcm)
+        stream = path.read_bytes()
+        assert oracle_pcm(ref, path) == pcm
+        params, at = stream_info(lib, stream)
+        assert params[:3] == (channels, rate, 16)
+        container = json.loads(command([probe, '-v','error','-f','flac','-show_packets',
+                                        '-show_entries','packet=pos,size:format_tags=title','-of','json',path]))
+        assert container['format']['tags']['title'] == 'checked FLAC frame differential'
+        metadata_bytes, packets = at, container['packets']
+        got, modes, styles = bytearray(), set(), set()
+        for p in packets:
+            n = int(p['size'])
+            assert at == int(p['pos'])
+            segment = stream[at:]
+            (count, mode, _, _, _), first = header(lib, segment, params)
+            tag = (segment[first] >> 1) & 63
+            if tag < 2:
+                style = ('constant', 'verbatim')[tag]
+            elif 8 <= tag <= 12:
+                style = 'fixed'
+            else:
+                assert 32 <= tag <= 63, tag
+                style = 'lpc'
+            modes.add(mode)
+            styles.add(style)
+            observed.add(style)
+            result, calls = frame(lib, segment, params, count * channels * 2)
+            assert result is not None and (result[0], len(result[1])) == (n, count * channels * 2), (name, at)
+            if (channels, calls) not in swept:
+                for deny in range(1, calls + 1):
+                    assert frame(lib, segment, params, count * channels * 2, deny)[0] is None
+                swept.add((channels, calls))
+            got += result[1]
+            at += n
+        assert at == len(stream) and got == pcm and len(packets) > 1
+        if cli:
+            assert cli_pcm(cli, stream) == pcm
+            out = tmp / (name + '.s16le')
+            command([cli, '-f', 'flac', '-i', path, '-f', 's16le', out])
+            assert out.read_bytes() == pcm
+        report.append(dict(name=name, compression_level=level, channels=channels, rate=rate, frames=len(packets),
+                           assignments=sorted(modes), first_subframe_types=sorted(styles), metadata_bytes=metadata_bytes, pcm_bytes=len(pcm)))
+    assert observed == {'constant','verbatim','fixed','lpc'}, observed
+    for name, stream, pcm in notes:
+        path = tmp / (name + '.flac')
+        path.write_bytes(stream)
+        assert oracle_pcm(ref, path) == pcm
+        if cli:
+            assert cli_pcm(cli, stream) == pcm
+    return report, sorted(swept)
+
+
+def corrupt_files(reference, cli, tmp, cases):
+    result = {}
+    for name, stream in cases.items():
+        path = tmp / (name + '.flac')
+        path.write_bytes(stream)
+        probe = subprocess.run([reference, '-v','error','-xerror','-err_detect','crccheck+explode',
+                                '-f','flac','-i',path,'-c:a','pcm_s16le','-f','s16le','pipe:1'],capture_output=True)
+        result[name] = {'ffmpeg_exit_code':probe.returncode, 'ffmpeg_pcm_bytes':len(probe.stdout)}
+        if cli:
+            converted = subprocess.run([cli,'-f','flac','-i','-','-f','s16le','-'],input=stream,capture_output=True)
+            assert converted.returncode and not converted.stdout, name
+            result[name]['vive_refused_without_output'] = True
+    return result
+
+
+def unsupported_files(lib, reference, probe, cli, tmp):
+    kinds = [('24-bit-mono', 1, 24, ['-sample_fmt', 's32', '-bits_per_raw_sample', '24']),
+             ('three-channels', 3, 16, ['-channel_layout', '3.0'])]
+    result = []
+    for name, channels, depth, flags in kinds:
+        path = tmp / (name + '.flac')
+        command([reference, '-v', 'error', '-f', 's16le', '-ar', 44100, '-ac', channels,
+                 '-i', 'pipe:0', '-c:a', 'flac', *flags, '-f', 'flac', path], input=bytes(64 * channels * 2))
+        actual = json.loads(command([probe, '-v', 'error', '-show_entries', 'stream=channels,bits_per_raw_sample',
+                                     '-of', 'json', path]))['streams'][0]
+        assert (actual['channels'], int(actual['bits_per_raw_sample'])) == (channels, depth)
+        stream = path.read_bytes()
+        info, offset = C.create_string_buffer(b'\xA5' * 16, 16), WORD(SENTINEL)
+        assert not lib.vive_flac_stream_info(stream, len(stream), info, 16, C.byref(offset))
+        assert info.raw == b'\xA5' * 16 and offset.value == SENTINEL
+        if cli:
+            run = subprocess.run([cli, '-f', 'flac', '-i', '-', '-f', 's16le', '-'], input=stream, capture_output=True)
+            assert run.returncode and not run.stdout, name
+        result.append(name)
+    return result
+
+
+
+def cli_failures(cli, compiler, cc, tmp, prefixes, max_allocations):
+    def reject(args, stream=b'', env=None):
+        failure = subprocess.run(args, input=stream, env=env, capture_output=True)
+        assert failure.returncode and not failure.stdout, args
+        return failure.stderr
+
+    pipe = [cli, '-f', 'flac', '-i', '-', '-f', 's16le', '-']
+    for short in prefixes:
+        reject(pipe, short)
+    reject(pipe)
+    reject(pipe, b'fLaC\x80\0\0\x22')
+    reject([cli, '-f', 'flac', '-i', tmp / 'missing-input.flac', '-f', 's16le', '-'])
+    keep = tmp / 'existing.pcm'
+    keep.write_bytes(b'keep')
+    reject([cli, '-f', 'flac', '-i', tmp / 'lpc12.flac', '-f', 's16le', keep])
+    assert keep.read_bytes() == b'keep'
+
+    # Rebuild the ordinary audio CLI, instrumenting only the checked frame
+    # translation unit. A marker ties each failed allocation to Vive's owner.
+    hook = tmp / 'deny-owner.h'
+    hook.write_text('#include <stdlib.h>\n#include <stdio.h>\n'
+                    'static void *probe_calloc(size_t n, size_t size) {\n'
+                    '  static unsigned calls; const char *v = getenv("FLAC_DENY");\n'
+                    '  if (v && ++calls == strtoul(v, NULL, 10)) {\n'
+                    '    fprintf(stderr, "FLAC owner denial %u\\n", calls); return NULL; }\n'
+                    '  return calloc(n, size);\n}\n#define VV_CALLOC probe_calloc\n')
+    wrapper = tmp / 'fault-cc'
+    wrapper.write_text('#!' + sys.executable + '\nimport os, sys\n'
+                       'cc, args = os.environ["FLAC_CC"], sys.argv[1:]\n'
+                       'if any(arg.endswith("/flac_frame.c") for arg in args):\n'
+                       '    args = ["-include", os.environ["FLAC_HOOK"], *args]\n'
+                       'os.execvp(cc, [cc, *args])\n')
+    wrapper.chmod(0o755)
+    out = tmp / 'denial-cli'
+    command([sys.executable, HERE / 'build.py', '--audio-only', '--native-c', compiler,
+             '--cc', wrapper, '--out', out], env={**os.environ, 'FLAC_CC': cc, 'FLAC_HOOK': str(hook)})
+    packet = (tmp / 'lpc12.flac').read_bytes()
+    fault = [out / 'vive-ffmpeg', *pipe[1:]]
+    assert command(fault, input=packet) == cli_pcm(cli, packet)
+    for attempt in range(1, max_allocations + 1):
+        log = reject(fault, packet, {**os.environ, 'FLAC_DENY': str(attempt)})
+        assert f'FLAC owner denial {attempt}\n'.encode() in log, log
+    return {'all_proper_frame_prefixes_rejected': len(prefixes),
+            'input_output_refusals': ['empty-pipe', 'incomplete-streaminfo', 'missing-input', 'existing-output'],
+            'real_frame_allocator_denials': list(range(1, max_allocations + 1))}
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--native-c', type=Path, default=ROOT / 'core/.lake/build/bin/nativeC')
+    p.add_argument('--reference', type=Path, help='Pinned FFmpeg 8.1.1 executable with FLAC and a sibling ffprobe.')
+    p.add_argument('--cli', type=Path, help='Vive standalone media executable for complete-file comparisons.')
+    p.add_argument('--report', type=Path)
+    args = p.parse_args()
+    if args.cli and not args.reference:
+        p.error('--cli requires --reference')
+    with tempfile.TemporaryDirectory(prefix='vive-flac-frames-') as directory:
+        tmp = Path(directory)
+        lib = library(args.native_c.resolve(), os.environ.get('CC', 'cc'), tmp)
+        notes, rejected, prefixes = vectors(lib)
+        raw_cases = []
+        for name, container, pcm in notes:
+            params, at = stream_info(lib, container)
+            fields, _ = header(lib, container[at:], params)
+            raw_cases.append({'name': name, 'channels': params[0], 'frame_samples': fields[0],
+                              'channel_assignment': fields[1], 'packet_bytes': len(container) - at, 'pcm_bytes': len(pcm)})
+        report = {'ffmpeg_release': RELEASE, 'ffmpeg_revision': REVISION,
+                  'profile': 'Native FLAC, 16-bit mono or stereo, interleaved S16LE output',
+                  'frame_success_word': {'high_32': 'source bytes consumed', 'low_32': 'output PCM bytes'},
+                  'raw_frame_vectors': raw_cases, 'refused_without_output': list(rejected),
+                  'proper_frame_prefixes_tested': len(prefixes), 'short_destination_bytes_tested': [0, 1, 67],
+                  'standalone_cli_checked': bool(args.cli), 'encoded_streams': []}
+        if args.reference:
+            ref = args.reference.resolve()
+            probe = ref.with_name('ffprobe')
+            assert command([ref, '-version']).decode().splitlines()[0].startswith(f'ffmpeg version {RELEASE} ')
+            encodes, allocations = differential(lib, ref, probe, args.cli, tmp, notes)
+            report['encoded_streams'] = encodes
+            report['ffmpeg_encoded_frame_count'] = sum(x['frames'] for x in encodes)
+            report['ffmpeg_encoded_pcm_bytes'] = sum(x['pcm_bytes'] for x in encodes)
+            report['allocator_sweep_channels_and_attempts'] = allocations
+            report['malformed_native_files'] = corrupt_files(ref, args.cli, tmp, rejected)
+            report['unsupported_ffmpeg_streams'] = unsupported_files(lib, ref, probe, args.cli, tmp)
+            if args.cli:
+                maximum = max(calls for _, calls in allocations)
+                report['cli_io_and_failures'] = cli_failures(args.cli, args.native_c.resolve(),
+                                                           os.environ.get('CC', 'cc'), tmp, prefixes, maximum)
+    if args.report:
+        args.report.write_text(json.dumps(report, indent=2) + '\n')
+    print(f"{len(notes)} RFC/assignment/maximum-block vectors, {len(rejected)} corruption classes, "
+          f"every proper frame prefix and short destination refused cleanly; "
+          f"{len(report['encoded_streams'])} actual FFmpeg encoded streams compared.")
+
+
+if __name__ == '__main__':
+    main()

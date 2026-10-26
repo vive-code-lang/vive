@@ -1,0 +1,431 @@
+import ../../core/std/bit_reader.vive
+import ../../core/std/byte_io.vive
+
+# RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
+private proc flac_uint in src:bytes pos:word octets:word value?:word ok = value err =
+  locals at:word left:word raw:word acc:word
+  set at pos
+  set left octets
+  set acc 0
+next:
+  bytes.load raw src at else failed
+  shl acc acc 8
+  add acc acc raw
+  add at at 1
+  sub left left 1
+  eq left 0 -> done next
+done:
+  set pos at
+  set value acc
+  return ok
+failed:
+  return err
+end
+
+# Only STREAMINFO is interpreted. Other metadata is length-delimited; the
+# forbidden type and a second STREAMINFO are rejected before publishing info.
+proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
+  locals n:word p:word width:word raw:word header:word kind:word len:word minBlock:word maxBlock:word minFrame:word maxFrame:word
+  locals rate:word channels:word bps:word at:word room:word last:word
+  bytes.len n info
+  le 16 n else failed
+  bytes.len n src
+  le 42 n else failed
+  set at 0
+  call read_le32 src at raw else failed
+  eq raw 0x43614c66 else failed
+  bytes.load header src 4 else failed
+  and kind header 127
+  eq kind 0 else failed
+  set p 5
+  set width 3
+  call flac_uint src p width len else failed
+  eq len 34 else failed
+  drop len
+  # STREAMINFO's sample rate, channel count and depth straddle byte boundaries.
+  set p 64
+  set width 16
+  call bits_read src p width minBlock else failed
+  call bits_read src p width maxBlock else failed
+  le 16 minBlock else failed
+  le minBlock maxBlock else failed
+  set width 24
+  call bits_read src p width minFrame else failed
+  call bits_read src p width maxFrame else failed
+  eq maxFrame 0 -> fields frame_bounds
+frame_bounds:
+  le minFrame maxFrame else failed
+fields:
+  set width 20
+  call bits_read src p width rate else failed
+  lt 0 rate else failed
+  set width 3
+  call bits_read src p width channels else failed
+  add channels channels 1
+  le channels 2 else failed
+  set width 5
+  call bits_read src p width bps else failed
+  add bps bps 1
+  eq bps 16 else failed
+  set p 42
+metadata:
+  and last header 128
+  eq last 0 -> more publish
+more:
+  bytes.load header src p else failed
+  add p p 1
+  and kind header 127
+  lt 0 kind else failed
+  lt kind 127 else failed
+  set width 3
+  call flac_uint src p width len else failed
+  sub room n p
+  le len room else failed
+  add p p len
+  drop len
+  jump metadata
+publish:
+  set at 0
+  call write_le32 info at channels else failed
+  set at 4
+  call write_le32 info at rate else failed
+  set at 8
+  call write_le32 info at bps else failed
+  set at 12
+  call write_le32 info at maxBlock else failed
+  set out p
+  return ok
+failed:
+  return err
+end
+
+# After flac_stream_info admits the stream, read its 36-bit sample count.
+# Encoders that cannot determine the total use zero.
+proc flac_total_samples in src:bytes out?:word ok = out err =
+  locals pos:word width:word
+  set pos 172
+  set width 36
+  call bits_read src pos width out else failed
+  return ok
+failed:
+  return err
+end
+
+# Build the two one-byte remainder tables from the RFC polynomials.
+private proc flac_remainder in state:word top:word mask:word polynomial:word ok = err =
+  locals count:word carry:word
+  set count 8
+bit:
+  and carry state top
+  shl state state 1
+  and state state mask
+  eq carry 0 -> next reduce
+reduce:
+  xor state state polynomial
+next:
+  sub count count 1
+  eq count 0 -> done bit
+done:
+  return ok
+end
+
+private proc flac_crc8_entry in value:word ok = err =
+  tabulate u8 256
+  locals top:word mask:word polynomial:word
+  set top 128
+  set mask 255
+  set polynomial 0x07
+  call flac_remainder value top mask polynomial -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+private proc flac_crc16_entry in value:word ok = err =
+  tabulate u16 256
+  locals top:word mask:word polynomial:word
+  shl value value 8
+  set top 32768
+  set mask 65535
+  set polynomial 0x8005
+  call flac_remainder value top mask polynomial -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+private proc flac_crc8 in src:bytes start:word stop:word out?:word ok = out err =
+  locals p:word acc:word octet:word n:word
+  bytes.len n src
+  le start stop else failed
+  le stop n else failed
+  set p start
+  set acc 0
+next:
+  eq p stop -> done byte
+byte:
+  bytes.load octet src p else failed
+  xor acc acc octet
+  call flac_crc8_entry acc else failed
+  add p p 1
+  jump next
+done:
+  set out acc
+  return ok
+failed:
+  return err
+end
+
+# The previous result can seed the next nonoverlapping chunk of a frame.
+proc flac_crc16 in src:bytes start:word stop:word seed:word out?:word ok = out err =
+  locals p:word acc:word octet:word i:word n:word
+  le seed 65535 else failed
+  bytes.len n src
+  le start stop else failed
+  le stop n else failed
+  set p start
+  set acc seed
+next:
+  eq p stop -> done byte
+byte:
+  bytes.load octet src p else failed
+  shr i acc 8
+  xor i i octet
+  call flac_crc16_entry i else failed
+  shl acc acc 8
+  and acc acc 65535
+  xor acc acc i
+  add p p 1
+  jump next
+done:
+  set out acc
+  return ok
+failed:
+  return err
+end
+
+proc flac_frame_footer in src:bytes start:word footer:word out?:word ok = out err =
+  locals pos:word seed:word crc:word stored:word width:word
+  set pos footer
+  set width 2
+  call flac_uint src pos width stored else failed
+  set seed 0
+  call flac_crc16 src start footer seed crc else failed
+  eq crc stored else failed
+  set out pos
+  return ok
+failed:
+  return err
+end
+
+# FLAC uses UTF-8 prefix lengths for unsigned numbers, including six- and
+# seven-byte sequences. The first row at each length excludes overlong forms.
+private table flac_number_min u32
+  0 0 128 2048 65536 2097152 67108864 2147483648
+end
+
+private proc flac_number in src:bytes pos:word value?:word ok = value err =
+  locals cur:word first:word mask:word bit:word count:word left:word raw:word octet:word tag:word limit:word
+  set cur pos
+  bytes.load first src cur else failed
+  add cur cur 1
+  lt first 128 -> ascii multibyte
+ascii:
+  set raw first
+  jump done
+multibyte:
+  set mask 128
+  set count 0
+prefix:
+  and bit first mask
+  eq bit 0 -> payload another
+another:
+  add count count 1
+  le count 7 else failed
+  shr mask mask 1
+  jump prefix
+payload:
+  le 2 count else failed
+  sub mask mask 1
+  and raw first mask
+  sub left count 1
+continuation:
+  bytes.load octet src cur else failed
+  and tag octet 0xc0
+  eq tag 0x80 else failed
+  shl raw raw 6
+  and octet octet 0x3f
+  add raw raw octet
+  add cur cur 1
+  sub left left 1
+  eq left 0 -> minimal continuation
+minimal:
+  set limit count
+  call flac_number_min limit else failed
+  le limit raw else failed
+done:
+  set pos cur
+  set value raw
+  return ok
+failed:
+  return err
+end
+
+private table flac_block_code u16
+  0 192 576 1152 2304 4608 0 0 256 512 1024 2048 4096 8192 16384 32768
+end
+
+private table flac_rate_code u32
+  0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
+end
+
+private proc flac_block_size in src:bytes pos:word code:word samples?:word ok = samples err =
+  locals width:word count:word
+  lt 0 code else failed
+  eq code 6 -> extra_byte check_word
+check_word:
+  eq code 7 -> extra_word standard
+standard:
+  set count code
+  call flac_block_code count else failed
+  jump done
+extra_byte:
+  set width 1
+  jump extra
+extra_word:
+  set width 2
+extra:
+  call flac_uint src pos width count else failed
+  add count count 1
+done:
+  set samples count
+  return ok
+failed:
+  return err
+end
+
+private proc flac_check_rate in src:bytes pos:word code:word rate:word ok = err =
+  locals width:word actual:word scale:word
+  eq code 0 -> done select
+select:
+  lt code 12 -> standard uncommon
+standard:
+  set actual code
+  call flac_rate_code actual else failed
+  jump match
+uncommon:
+  eq code 12 -> kilohertz hz
+kilohertz:
+  set width 1
+  set scale 1000
+  jump extra
+hz:
+  eq code 13 -> units check_tens
+units:
+  set scale 1
+  jump word
+check_tens:
+  eq code 14 else failed
+  set scale 10
+word:
+  set width 2
+extra:
+  call flac_uint src pos width actual else failed
+  mul actual actual scale
+match:
+  eq actual rate else failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# This scalar form lets the packet decoder validate before it touches PCM.
+# Number is a frame number for fixed blocks, or a sample number otherwise.
+proc flac_parse_frame_header in src:bytes start:word channels:word rate:word bps:word maxBlock:word block?:word assignment?:word strategy?:word number?:word first?:word ok = block assignment strategy number first err =
+  locals pos:word count:word mode:word variable:word num:word bcode:word rcode:word width:word code:word raw:word depth:word crc:word stored:word
+  le 1 rate else failed
+  le rate 0xfffff else failed
+  eq bps 16 else failed
+  le 16 maxBlock else failed
+  le maxBlock 65535 else failed
+  set pos start
+  set width 2
+  call flac_uint src pos width raw else failed
+  and variable raw 1
+  shr code raw 1
+  eq code 0x7ffc else failed
+  bytes.load raw src pos else failed
+  add pos pos 1
+  shr bcode raw 4
+  and rcode raw 15
+  bytes.load raw src pos else failed
+  add pos pos 1
+  and depth raw 15
+  # Only inherited depth or explicit 16 bits is valid for this PCM profile.
+  eq depth 0 -> channel explicit_depth
+explicit_depth:
+  eq depth 8 else failed
+channel:
+  shr mode raw 4
+  eq mode 0 -> mono stereo
+mono:
+  eq channels 1 else failed
+  jump coded_number
+stereo:
+  eq channels 2 else failed
+  eq mode 1 -> coded_number decorrelated
+decorrelated:
+  le 8 mode else failed
+  le mode 10 else failed
+coded_number:
+  call flac_number src pos num else failed
+  eq variable 0 -> fixed get_size
+fixed:
+  le num 0x7fffffff else failed
+get_size:
+  call flac_block_size src pos bcode count else failed
+  le count maxBlock else failed
+  call flac_check_rate src pos rcode rate else failed
+  call flac_crc8 src start pos crc else failed
+  bytes.load stored src pos else failed
+  eq crc stored else failed
+  set block count
+  set assignment mode
+  set strategy variable
+  set number num
+  add first pos 1
+  return ok
+failed:
+  return err
+end
+
+# info contains little-endian words: block samples, channel assignment,
+# blocking strategy, followed by the low and high words of the coded number.
+# Return the byte position of the first subframe.
+proc flac_frame_header in src:bytes start:word channels:word rate:word bps:word maxBlock:word info:mutbytes out?:word ok = out err =
+  locals n:word block:word mode:word strategy:word number:word first:word part:word at:word
+  bytes.len n info
+  le 20 n else failed
+  call flac_parse_frame_header src start channels rate bps maxBlock block mode strategy number first else failed
+  set at 0
+  call write_le32 info at block else failed
+  set at 4
+  call write_le32 info at mode else failed
+  set at 8
+  call write_le32 info at strategy else failed
+  set at 12
+  and part number 0xffffffff
+  call write_le32 info at part else failed
+  set at 16
+  shr part number 32
+  call write_le32 info at part else failed
+  set out first
+  return ok
+failed:
+  return err
+end
+
+

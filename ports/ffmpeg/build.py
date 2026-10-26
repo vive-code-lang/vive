@@ -39,6 +39,7 @@ def main():
     subprocess.run(["ar", "rcs", library, *codecs], check=True)
     formats = export("wav", ["wav_demux"]) + export("wav_mux", ["wav_header"])
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
+    formats += export("flac_framing", ["flac_stream_info", "flac_total_samples"]) + export("flac", ["flac_frame"])
     host = [PORT / "main.c"]
     if not args.audio_only:
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])

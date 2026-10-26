@@ -1,0 +1,258 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "profile": "Native FLAC, 16-bit mono or stereo, interleaved S16LE output",
+  "frame_success_word": {
+    "high_32": "source bytes consumed",
+    "low_32": "output PCM bytes"
+  },
+  "raw_frame_vectors": [
+    {
+      "name": "rfc-9639-d1",
+      "channels": 2,
+      "frame_samples": 1,
+      "channel_assignment": 1,
+      "packet_bytes": 15,
+      "pcm_bytes": 4
+    },
+    {
+      "name": "verbatim-assignment-0",
+      "channels": 1,
+      "frame_samples": 17,
+      "channel_assignment": 0,
+      "packet_bytes": 44,
+      "pcm_bytes": 34
+    },
+    {
+      "name": "verbatim-assignment-1",
+      "channels": 2,
+      "frame_samples": 17,
+      "channel_assignment": 1,
+      "packet_bytes": 79,
+      "pcm_bytes": 68
+    },
+    {
+      "name": "verbatim-assignment-8",
+      "channels": 2,
+      "frame_samples": 17,
+      "channel_assignment": 8,
+      "packet_bytes": 82,
+      "pcm_bytes": 68
+    },
+    {
+      "name": "verbatim-assignment-9",
+      "channels": 2,
+      "frame_samples": 17,
+      "channel_assignment": 9,
+      "packet_bytes": 82,
+      "pcm_bytes": 68
+    },
+    {
+      "name": "verbatim-assignment-10",
+      "channels": 2,
+      "frame_samples": 17,
+      "channel_assignment": 10,
+      "packet_bytes": 82,
+      "pcm_bytes": 68
+    },
+    {
+      "name": "maximum-stereo-block",
+      "channels": 2,
+      "frame_samples": 65535,
+      "channel_assignment": 10,
+      "packet_bytes": 17,
+      "pcm_bytes": 262140
+    }
+  ],
+  "refused_without_output": [
+    "crc8",
+    "crc16",
+    "nonzero-padding-with-valid-crc",
+    "reconstructed-too-high",
+    "reconstructed-too-low",
+    "truncated-footer",
+    "truncated-body"
+  ],
+  "proper_frame_prefixes_tested": 16,
+  "short_destination_bytes_tested": [
+    0,
+    1,
+    67
+  ],
+  "standalone_cli_checked": true,
+  "encoded_streams": [
+    {
+      "name": "silence0",
+      "compression_level": 0,
+      "channels": 1,
+      "rate": 8000,
+      "frames": 11,
+      "assignments": [
+        0
+      ],
+      "first_subframe_types": [
+        "constant"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 2638
+    },
+    {
+      "name": "noise5",
+      "compression_level": 5,
+      "channels": 1,
+      "rate": 48000,
+      "frames": 11,
+      "assignments": [
+        0
+      ],
+      "first_subframe_types": [
+        "verbatim"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 2638
+    },
+    {
+      "name": "fixed0",
+      "compression_level": 0,
+      "channels": 1,
+      "rate": 44100,
+      "frames": 11,
+      "assignments": [
+        0
+      ],
+      "first_subframe_types": [
+        "fixed"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 2638
+    },
+    {
+      "name": "lpc12",
+      "compression_level": 12,
+      "channels": 2,
+      "rate": 44100,
+      "frames": 11,
+      "assignments": [
+        1
+      ],
+      "first_subframe_types": [
+        "lpc"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 5276
+    },
+    {
+      "name": "left5",
+      "compression_level": 5,
+      "channels": 2,
+      "rate": 44100,
+      "frames": 11,
+      "assignments": [
+        8
+      ],
+      "first_subframe_types": [
+        "lpc"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 5276
+    },
+    {
+      "name": "right5",
+      "compression_level": 5,
+      "channels": 2,
+      "rate": 44100,
+      "frames": 11,
+      "assignments": [
+        9
+      ],
+      "first_subframe_types": [
+        "lpc"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 5276
+    },
+    {
+      "name": "mid12",
+      "compression_level": 12,
+      "channels": 2,
+      "rate": 44100,
+      "frames": 11,
+      "assignments": [
+        10
+      ],
+      "first_subframe_types": [
+        "lpc"
+      ],
+      "metadata_bytes": 8329,
+      "pcm_bytes": 5276
+    }
+  ],
+  "ffmpeg_encoded_frame_count": 77,
+  "ffmpeg_encoded_pcm_bytes": 29018,
+  "allocator_sweep_channels_and_attempts": [
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      4
+    ]
+  ],
+  "malformed_native_files": {
+    "crc8": {
+      "ffmpeg_exit_code": 0,
+      "ffmpeg_pcm_bytes": 0,
+      "vive_refused_without_output": true
+    },
+    "crc16": {
+      "ffmpeg_exit_code": 183,
+      "ffmpeg_pcm_bytes": 0,
+      "vive_refused_without_output": true
+    },
+    "nonzero-padding-with-valid-crc": {
+      "ffmpeg_exit_code": 0,
+      "ffmpeg_pcm_bytes": 68,
+      "vive_refused_without_output": true
+    },
+    "reconstructed-too-high": {
+      "ffmpeg_exit_code": 0,
+      "ffmpeg_pcm_bytes": 68,
+      "vive_refused_without_output": true
+    },
+    "reconstructed-too-low": {
+      "ffmpeg_exit_code": 0,
+      "ffmpeg_pcm_bytes": 68,
+      "vive_refused_without_output": true
+    },
+    "truncated-footer": {
+      "ffmpeg_exit_code": 183,
+      "ffmpeg_pcm_bytes": 0,
+      "vive_refused_without_output": true
+    },
+    "truncated-body": {
+      "ffmpeg_exit_code": 0,
+      "ffmpeg_pcm_bytes": 0,
+      "vive_refused_without_output": true
+    }
+  },
+  "unsupported_ffmpeg_streams": [
+    "24-bit-mono",
+    "three-channels"
+  ],
+  "cli_io_and_failures": {
+    "all_proper_frame_prefixes_rejected": 16,
+    "input_output_refusals": [
+      "empty-pipe",
+      "incomplete-streaminfo",
+      "missing-input",
+      "existing-output"
+    ],
+    "real_frame_allocator_denials": [
+      1,
+      2,
+      3,
+      4
+    ]
+  }
+}

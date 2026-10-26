@@ -1,0 +1,119 @@
+import storage
+
+# Read from the high bit of each byte first. Commit the cursor only after the
+# whole field fits. A zero-width field is valid at the end of the input.
+proc bits_read in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+  locals at:word left:word cur:word bit:word n:word take:word shift:word mask:word octet:word acc:word room:word
+  le width 64 else failed
+  sub room 0xffffffffffffffff width
+  le pos room else failed
+  set cur pos
+  set acc 0
+  set left width
+  eq left 0 -> empty next
+empty:
+  bytes.len n src
+  shr at pos 3
+  lt at n -> done boundary
+boundary:
+  eq at n else failed
+  and bit pos 7
+  eq bit 0 -> done failed
+next:
+  shr at cur 3
+  bytes.load octet src at else failed
+  and bit cur 7
+  sub take 8 bit
+  le take left -> whole tail
+tail:
+  sub shift take left
+  shr octet octet shift
+  set take left
+whole:
+  shl mask 1 take
+  sub mask mask 1
+  and octet octet mask
+  shl acc acc take
+  add acc acc octet
+  add cur cur take
+  sub left left take
+  eq left 0 -> done next
+done:
+  set pos cur
+  set value acc
+  return ok
+failed:
+  return err
+end
+
+# A signed field is sign-extended to a word. Zero bits produce zero.
+proc bits_signed in src:bytes pos:word width:word value?:word ok src pos width value err src pos width
+  locals raw:word bit:word sign:word
+  call bits_read src pos width raw else failed
+  eq width 0 -> done extend
+extend:
+  sub bit width 1
+  shl sign 1 bit
+  xor raw raw sign
+  sub raw raw sign
+done:
+  set value raw
+  return ok
+failed:
+  return err
+end
+
+# Count at most maximum zeros and consume the following one. Stop at the
+# first byte proving the prefix is too long, and commit pos only on success.
+proc bits_unary_bounded in src:bytes pos:word maximum:word value?:word ok src pos maximum value err src pos maximum
+  locals cur:word at:word octet:word used:word width:word mask:word room:word bit:word last:word
+  set cur pos
+  sub room 0xffffffffffffffff pos
+  le maximum room -> bounded saturated
+bounded:
+  add last pos maximum
+  jump next
+saturated:
+  set last 0xffffffffffffffff
+next:
+  shr at cur 3
+  bytes.load octet src at else failed
+  and used cur 7
+  sub width 8 used
+  shl mask 1 width
+  sub mask mask 1
+  and octet octet mask
+  eq octet 0 -> skip search
+skip:
+  sub room last cur
+  le width room else failed
+  add cur cur width
+  jump next
+search:
+  shr mask 128 used
+bit_test:
+  and bit octet mask
+  eq bit 0 -> lower done
+lower:
+  lt cur last else failed
+  add cur cur 1
+  shr mask mask 1
+  jump bit_test
+done:
+  lt cur 0xffffffffffffffff else failed
+  sub value cur pos
+  add pos cur 1
+  return ok
+failed:
+  return err
+end
+
+proc bits_unary in src:bytes pos:word value?:word ok src pos value err src pos
+  locals maximum:word
+  set maximum 0xffffffffffffffff
+  call bits_unary_bounded src pos maximum value -> done failed
+done:
+  return ok
+failed:
+  return err
+end
