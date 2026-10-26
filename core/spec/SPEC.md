@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `be7b505fd931064fb41bbf931c401ee5309db69f`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -169,6 +169,8 @@ In a view program, `read start length` grants shared read access and `write star
 The separate typed-storage profile supplies read-only word spans. `span.open view source start count` opens a local `span` over an `owner`, another span or a `ref<owner>`; the range must fit the source. `span.len` and `span.load` read it. Each local span retains its immediate source until dropped, preventing mutation, movement or disposal along the chain. Dropping the span ends its loan without freeing the backing allocation. Borrowed span parameters remain live on both returns. Spans cannot be stored in records/containers or used as generic type arguments.
 
 `bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len` and checked `bytes.load`; only `mutbytes` supports `bytes.store`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. An actual may fill several parameters only when every receiving parameter is `bytes`; any writable occurrence requires the actual to occur just once, regardless of argument order. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
+
+`ByteRanges.checked_call_loans` proves loan inheritance and pairwise compatibility for the complete concrete checked argument list, assuming a correctly typed, compatible caller-view assignment. It preserves repeated-reader positions even among non-byte arguments; `callArguments_slots` connects those positions to the resolver's arity-checked builder. `read_descriptor` identifies the read-only downgrade. These results concern call admission; type substitution, execution/return restoration, foreign provenance and native-C refinement retain separate evidence.
 
 `ref<T>` grants immutable access to one live typed value; `T` must itself be an admitted stored type. `ref.local view value` borrows a slot; `buffer.borrow view buffer index else missing` and `slots.borrow view cells index else missing` borrow initialized/occupied residents. Failure leaves the new reference vacant and the source unchanged. `ref.field child parent field` projects a declared field while preserving module privacy. `ref.word` copies a referenced word; `ref.len` and checked `ref.load` read a referenced owned word sequence.
 
@@ -538,6 +540,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/CLayout.lean](../Vive/Values/CLayout.lean) |
 | [core/Vive/Values/Disposal.lean](../Vive/Values/Disposal.lean) |
 | [core/Vive/Values/ByteRanges.lean](../Vive/Values/ByteRanges.lean) |
+| [core/Vive/Values/ByteCalls.lean](../Vive/Values/ByteCalls.lean) |
 | [core/Vive/Values/IndexedBuffer.lean](../Vive/Values/IndexedBuffer.lean) |
 | [core/Vive/Values/TableCheck.lean](../Vive/Values/TableCheck.lean) |
 | [core/Vive/Values/Loans.lean](../Vive/Values/Loans.lean) |

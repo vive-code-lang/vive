@@ -25,7 +25,7 @@ Surface targets **at least 2x token efficiency versus equivalent direct Core aut
 | [Authoring and deployment experiments](EXPERIMENTS.md) | Prior art, compact decision edits and contract-aware code sharing to evaluate |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
 
-The next milestone is a differential semantic-contract corpus covering values, resources and concurrent custody, followed by small complete Surface-to-Core paths. The recovered ordering host entry and scoped traversal are concrete joint targets. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+The [next executable checkpoint](PLAN.md#first-executable-checkpoint) completes the initial scalar semantic cases and one automatic Surface-to-Core path, while the broader resource/concurrency corpus develops. The recovered ordering host entry and scoped traversal follow as concrete joint targets. Production syntax and numeric defaults remain subject to the agent authoring experiments.
 
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "surface-strategy-and-authoring-experiment-design",
+  "phase": "ready-for-first-scalar-implementation-checkpoint",
   "implementation_status": "not-started",
   "implemented_surface_features": [],
   "entry_document": "surface/README.md",
@@ -10,7 +10,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+  "reviewed_core_revision": "be7b505fd931064fb41bbf931c401ee5309db69f",
   "core_boundary_status": "Reviewed Core source and typed-storage contracts at the recorded Git revision; selected checker/reference/native evidence remains separately scoped; no Surface connector or general native-refinement claim",
   "next_milestone": "S1",
   "milestones": [
@@ -185,7 +185,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "draft; reviewed Core target and selected functional fixtures; automatic Surface lowering pending",
-    "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+    "reviewed_core_revision": "be7b505fd931064fb41bbf931c401ee5309db69f",
     "known_core_source_gap": "Generic protocol phase/instance duties are not preserved by same-shape named frame states; separate models exist, source/native integration pending."
   },
   "syntax_probe": {
@@ -202,10 +202,53 @@
     "master_limitations": 44,
     "delivery_areas": 9,
     "status": "engineering assessment; no new Surface implementation or measured gains",
-    "next": "Complete S1 semantic corpus, then executable S2 scalar lowering with compact compiler feedback and an early six-task development pilot.",
+    "next": "Complete initial S1 scalar contracts and one automatic S2 source-to-Core path; develop broader S1 cases alongside it. Run only executable-capability pilots before the held-out S3 study.",
     "experiments": "surface/EXPERIMENTS.md",
     "research_review_date": "2026-10-26",
     "novelty_status": "Prior art reviewed; unprecedented syntax is not established",
     "new_token_or_deployment_measurements": false
+  },
+  "next_checkpoint": {
+    "document": "surface/PLAN.md#first-executable-checkpoint",
+    "milestones": [
+      "S1",
+      "S2"
+    ],
+    "status": "planned-not-implemented",
+    "initial_source": "surface/spec/examples/sum.vive",
+    "required_evidence": [
+      "Independent scalar oracle and rejection cases",
+      "Source-mapped parsing, names, domain checking and inference",
+      "Generated Core source with actual public checker/admission and execution",
+      "Admitted native execution comparison and explicit trust boundary",
+      "Stable diagnostics and compact public contract summaries",
+      "Source-edit sensitivity, pinned toolchains and compile/artifact measurements"
+    ],
+    "broader_s1_continues_alongside": true,
+    "whole_s1_or_s2_completion_claimed": false,
+    "blocked_by_general_resource_phase_gap": false,
+    "general_resource_admission_requires_core_coordination": true,
+    "early_agent_pilot_is_s3_pass": false,
+    "research_priority": {
+      "build_with_first_path": [
+        "local-domain-inference",
+        "compact-contracts",
+        "source-diagnostics"
+      ],
+      "pilot_after_prerequisites": [
+        "revision-checked-edits",
+        "outcome-forwarding"
+      ],
+      "defer": [
+        "inferred-dependency-edges",
+        "descriptor-sharing",
+        "bounded-optimization-validation"
+      ],
+      "park": [
+        "new-isa-or-assembler",
+        "mandatory-vm",
+        "unrestricted-synthesis"
+      ]
+    }
   }
 }

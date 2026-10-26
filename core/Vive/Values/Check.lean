@@ -114,11 +114,13 @@ private partial def scopedTy : Ty → String
   | .ref t => "ref<" ++ scopedTy t ++ ">"
   | t => t.spelling
 
+private def typeMismatch (slot : Slot) (ty : Ty) : String :=
+  let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
+  s!"'{slot.name}': expected {showTy ty}, found {showTy slot.ty}"
+
 private def expectTy (d : Proc) (i : Nat) (ty : Ty) : Result Unit := do
   let slot := slotAt d i
-  unless slot.ty == ty do
-    let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
-    throw s!"'{slot.name}': expected {showTy ty}, found {showTy slot.ty}"
+  unless slot.ty == ty do throw (typeMismatch slot ty)
 
 private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
   let i ← slotIndex d name
@@ -161,7 +163,46 @@ private def fieldsFor (p : Program) (d : Proc) (record : Nat) (names : List Stri
   return fields
 
 /-- An exclusive byte view can be lent to a read-only formal for a call. -/
-def Ty.reborrowsAs (actual formal : Ty) := actual == .mutbytes && formal == .bytes
+def Ty.reborrowsAs : Ty → Ty → Bool
+  | .mutbytes, .bytes => true
+  | _, _ => false
+
+/-- Byte parameters admit either shared access or exclusive access according
+    to the formal. All other formals require the exact type. -/
+def Ty.acceptsCallArg (formal actual : Ty) : Bool := match formal with
+  | .bytes => actual.isByteView
+  | .mutbytes => (actual matches .mutbytes)
+  | _ => actual == formal
+
+/-- Only read-only byte formals may repeat a slot within one call. -/
+def Ty.requiresUniqueActual : Ty → Bool
+  | .bytes => false
+  | _ => true
+
+def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
+  let slot := slotAt d i
+  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
+  else if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
+
+/-- The concrete invocation checker grants only the formal's permission, and
+    only a read-only byte formal may share a repeated actual. -/
+theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
+    (ok : checkCallArg d indices i formal = .ok ()) :
+    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
+    formal.acceptsCallArg d.slots[i]!.ty = true := by
+  simp only [checkCallArg, slotAt] at ok
+  split at ok
+  · cases ok
+  · split at ok
+    · simp_all [slotAt]
+    · cases ok
+
+/-- Pair each actual slot with its formal type after substitution. -/
+def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
+  List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
+
+def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
+  args.forM fun (i, formal) => checkCallArg d indices i formal
 
 private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
@@ -180,10 +221,7 @@ private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List S
     if callee.keyParams.contains param then requireKey p d t
   unless names.length == callee.args.length do throw s!"'{name}' expects {callee.args.length} arguments"
   let indices ← names.mapM (slotIndex d)
-  for (i, formal) in indices.zip callee.args do
-    let expected := formal.ty.subst bindings
-    if expected != .bytes && indices.count i > 1 then throw "duplicate slot in call"
-    unless (slotAt d i).ty.reborrowsAs expected do expectTy d i expected
+  checkCallArgs d indices (callArguments indices callee.args bindings)
   return .call name types indices
 
 private def wordBin : String → Option Bin
