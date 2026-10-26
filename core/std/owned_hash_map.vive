@@ -40,18 +40,6 @@ proc map_drop<K,V> in map:HashMap<K,V> ok - err -
   return ok
 end
 
-private proc hm_match<K:key,V> in bucket:HmBucket<K,V> key:K hash:word ok = err =
-  locals resident:K payload:V tag:word
-  unpack bucket tag resident payload
-  eq tag hash else different
-  value.eq resident key else different
-  pack bucket tag resident payload
-  return ok
-different:
-  pack bucket tag resident payload
-  return err
-end
-
 private proc hm_hash<K,V> in bucket:HmBucket<K,V> result?:word ok bucket result err bucket
   locals resident:K payload:V tag:word
   unpack bucket tag resident payload
@@ -60,27 +48,45 @@ private proc hm_hash<K,V> in bucket:HmBucket<K,V> result?:word ok bucket result 
   return ok
 end
 
-# Taking a bucket gives us its fields without borrowing an address. Restore it
-# on both paths: equal hashes still need a full key comparison, and a miss
-# must leave the resident pair in place before probing the next bucket.
-private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash:word pos?:word ok cells mask key hash pos err cells mask key hash pos
-  locals bucket:HmBucket<K,V>
+# Return either the live matching bucket or the first vacant position.
+private proc hm_find<K:key,V> in cells:ref<slots<HmBucket<K,V>>> mask:word query:ref<K> hash:word pos?:word bucket?:ref<HmBucket<K,V>>@cells ok cells mask query hash pos bucket err cells mask query hash pos
+  locals tag:ref<word> key:ref<K> cached:word equal:word
   and pos hash mask
-loop:
-  slots.take cells pos bucket else absent
-  call hm_match<K,V> bucket key hash -> hit miss
-hit:
-  slots.put cells pos bucket else broken
-  return ok
-miss:
-  slots.put cells pos bucket else broken
+probe:
+  slots.borrow bucket cells pos else missing
+  ref.field tag bucket hash
+  ref.word cached tag
+  drop tag
+  eq cached hash -> compare next
+compare:
+  ref.field key bucket key
+  ref.eq equal key query
+  drop key
+  eq equal 1 -> found next
+next:
+  drop bucket
   add pos pos 1
   and pos pos mask
-  jump loop
-absent:
+  jump probe
+found:
+  return ok
+missing:
   return err
-broken:
-  fault
+end
+
+private proc hm_probe<K:key,V> in cells:slots<HmBucket<K,V>> mask:word key:K hash:word pos?:word ok cells mask key hash pos err cells mask key hash pos
+  locals view:ref<slots<HmBucket<K,V>>> needle:ref<K> bucket:ref<HmBucket<K,V>>
+  ref.local view cells
+  ref.local needle key
+  call hm_find<K,V> view mask needle hash pos bucket else missing
+  drop bucket
+  drop needle
+  drop view
+  return ok
+missing:
+  drop needle
+  drop view
+  return err
 end
 
 private proc hm_gap<K,V> in cells:slots<HmBucket<K,V>> mask:word hash:word pos?:word ok cells mask hash pos err cells mask hash pos
@@ -309,31 +315,14 @@ end
 # Shared probes leave the bucket in place. Both results borrow the map, so the
 # caller can drop an independent equal query immediately after a successful read.
 proc map_get_key_value<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
-  locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> tag:ref<word> mask:word hash:word pos:word cached:word equal:word
+  locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> mask:word hash:word pos:word
   ref.field cells map cells
   ref.field mask_view map mask
   ref.word mask mask_view
   drop mask_view
   ref.hash hash query
-  and pos hash mask
-probe:
-  slots.borrow bucket cells pos else missing
-  ref.field tag bucket hash
-  ref.word cached tag
-  drop tag
-  eq cached hash -> compare next
-compare:
+  call hm_find<K,V> cells mask query hash pos bucket else missing
   ref.field key bucket key
-  ref.eq equal key query
-  eq equal 1 -> found different
-different:
-  drop key
-next:
-  drop bucket
-  add pos pos 1
-  and pos pos mask
-  jump probe
-found:
   ref.field value bucket value
   drop bucket
   drop cells
