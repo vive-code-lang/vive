@@ -1,0 +1,155 @@
+import header.vive
+
+# FFmpeg 8.1.1's native color/upsampling rules are in libavcodec/mjpegdec.c.
+# Copyright 2000–2001 Fabrice Bellard, 2003 Alex Beregszaszi,
+# 2003–2004 Michael Niedermayer. LGPL-2.1-or-later; see ../upstream/licenses/.
+
+# Upsample one Adobe component into its reserved full-size plane. The pinned
+# interpolation averages horizontal neighbors first, then vertical neighbors.
+# Write backwards so the tightly packed coded plane remains available in place.
+private proc jpeg_adobe_widen in state:owner dst:mutbytes index:word w:word h:word ok = err =
+  locals base:word at:word cw:word ch:word offset:word x:word y:word x0:word x1:word y0:word y1:word a:word b:word p:word q:word v:word
+  set base 0
+  call jpeg_component index base ?
+  add at base 8
+  owner.load cw state at ?
+  add at base 9
+  owner.load ch state at ?
+  eq cw w -> same_width expand
+same_width:
+  eq ch h -> done expand
+expand:
+  add at base 7
+  owner.load offset state at ?
+  set y h
+row:
+  sub y y 1
+  eq h ch -> full_y half_y
+full_y:
+  set y0 y
+  set y1 y
+  jump start_row
+half_y:
+  shr y0 y 1
+  add y1 y 1
+  shr y1 y1 1
+  lt y1 ch -> start_row end_y
+end_y:
+  set y1 y0
+start_row:
+  set x w
+column:
+  sub x x 1
+  eq w cw -> full_x half_x
+full_x:
+  set x0 x
+  set x1 x
+  jump sample
+half_x:
+  shr x0 x 1
+  add x1 x 1
+  shr x1 x1 1
+  lt x1 cw -> sample end_x
+end_x:
+  set x1 x0
+sample:
+  mul p y0 cw
+  add p p offset
+  add at p x0
+  bytes.load a dst at ?
+  add at p x1
+  bytes.load v dst at ?
+  add a a v
+  shr a a 1
+  mul q y1 cw
+  add q q offset
+  add at q x0
+  bytes.load b dst at ?
+  add at q x1
+  bytes.load v dst at ?
+  add b b v
+  shr b b 1
+  add v a b
+  shr v v 1
+  mul at y w
+  add at at x
+  add at at offset
+  bytes.store dst at v ?
+  lt 0 x -> column next_row
+next_row:
+  lt 0 y -> row done
+done:
+  return ok
+end
+
+# The 8-bit FFmpeg Adobe output folds inverted K into three color planes
+# with its integer multiply-by-257 rule; output alpha is fully opaque.
+proc jpeg_adobe_output in state:owner dst:mutbytes ok = err =
+  locals layout:word w:word h:word area:word i:word n:word at:word p:word q:word r:word g:word b:word k:word
+  owner.load layout state 3 ?
+  eq layout 12 -> rgb need_four
+rgb:
+  set n 3
+  jump shape
+need_four:
+  lt layout 14 -> done four
+four:
+  set n 4
+shape:
+  owner.load w state 0 ?
+  owner.load h state 1 ?
+  mul area w h
+  set i 0
+planes:
+  call jpeg_adobe_widen state dst i w h ?
+  add i i 1
+  lt i n -> planes project
+project:
+  eq layout 12 -> done start
+start:
+  set i 0
+pixel:
+  set at i
+  bytes.load r dst at ?
+  add p at area
+  bytes.load g dst p ?
+  add q p area
+  bytes.load b dst q ?
+  add at q area
+  bytes.load k dst at ?
+  bytes.store dst at 255 ?
+  eq layout 14 -> cmyk ycck
+cmyk:
+  mul k k 257
+  mul r r k
+  shr r r 16
+  mul g g k
+  shr g g 16
+  mul b b k
+  shr b b 16
+  bytes.store dst i g ?
+  bytes.store dst p b ?
+  bytes.store dst q r ?
+  jump next
+ycck:
+  mul k k 257
+  sub r 255 r
+  mul r r k
+  shr r r 16
+  sub g 128 g
+  mul g g k
+  sar g g 16 64
+  add g g 128
+  sub b 128 b
+  mul b b k
+  sar b b 16 64
+  add b b 128
+  bytes.store dst i r ?
+  bytes.store dst p g ?
+  bytes.store dst q b ?
+next:
+  add i i 1
+  lt i area -> pixel done
+done:
+  return ok
+end

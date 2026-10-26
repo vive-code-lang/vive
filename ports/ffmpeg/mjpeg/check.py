@@ -14,6 +14,7 @@ import urllib.request
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cli_check import Cli
+from adobe_check import EXTERNAL as ADOBE_EXTERNAL, cases as adobe_cases, refusals as adobe_refusals
 from jpeg_target import jpeg_decoder_for_cc
 from lossless_check import PYDICOM, lossless_cases, lossless_refusals
 from progressive_fixtures import CODES, make_progressive
@@ -261,12 +262,13 @@ def corrupt(c):
     cases["wrong-rst-number"] = restarted[:rst+1]+b"\xd3"+restarted[rst+2:], True
     cases["missing-required-rst"] = restarted[:rst]+restarted[rst+2:], True
     color, _, _ = make(17, 17, [(2,2),(1,1),(1,1)])
-    color = color[:2] + segment(238, b"Adobe\0\x64\0\0\0\0\0") + color[2:]
-    cases["explicit-adobe-rgb"] = color, False
+    color = color[:2] + segment(238, b"Adobe\0\x64\0\0\0\0\3") + color[2:]
+    cases["undefined-adobe-transform"] = color, False
     high,_,_ = make(16,8,[(1,1)],precision=12,sof=193)
     cases["missing-12bit-huffman"] = omit_huffman(high,{0,16}), False
     cases.update(progressive_refusals())
     cases.update(lossless_refusals())
+    cases.update(adobe_refusals())
     for data, info_valid in cases.values():
         c.metadata(data, info_valid)
         c.pixels(data, 8192, False)
@@ -377,7 +379,7 @@ def main():
         if not args.samples:
             p.error("--fetch-samples requires --samples")
         args.samples.mkdir(parents=True, exist_ok=True)
-        for name,url in {**EXTERNAL, **PYDICOM}.items():
+        for name,url in {**EXTERNAL, **PYDICOM, **ADOBE_EXTERNAL}.items():
             if not (args.samples/name).exists():
                 urllib.request.urlretrieve(url, args.samples/name)
     compiler = args.native_c.resolve()
@@ -391,6 +393,7 @@ def main():
         records = gate(c, stock, args.samples, cli, historical)
         lossless,standard = lossless_cases(c,stock,cli,historical,args.samples,args.djpeg)
         records.extend(lossless)
+        records.extend(adobe_cases(c,stock,cli,historical,args.samples))
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,

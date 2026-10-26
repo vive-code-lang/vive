@@ -3947,6 +3947,631 @@
         "forced_file_exit": 1,
         "auto_pipe_exit": 1
       }
+    },
+    {
+      "name": "adobe-numeric-rgb",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1311,
+      "sample_precision": 8,
+      "bytes_consumed": 760,
+      "detail": {
+        "restart": 12,
+        "stuffed": 4,
+        "blocks": 27
+      },
+      "neutral_component_format": "yuvj444p",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "named-rgb-no-app14",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1311,
+      "sample_precision": 8,
+      "bytes_consumed": 703,
+      "detail": {
+        "restart": 4,
+        "stuffed": 1,
+        "blocks": 27
+      },
+      "neutral_component_format": "yuvj444p",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-rgb-progressive",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1311,
+      "sample_precision": 8,
+      "bytes_consumed": 1037,
+      "detail": {
+        "restart": 60,
+        "stuffed": 4,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      },
+      "neutral_component_format": "yuvj444p",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-rgb12",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp16le",
+        "bits_per_raw_sample": "12"
+      },
+      "raw_bytes": 2622,
+      "sample_precision": 12,
+      "bytes_consumed": 925,
+      "detail": {
+        "restart": 4,
+        "stuffed": 3,
+        "blocks": 27
+      },
+      "neutral_component_format": "yuv444p16le",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "named-rgb-422",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1311,
+      "sample_precision": 8,
+      "bytes_consumed": 666,
+      "detail": {
+        "restart": 2,
+        "stuffed": 1,
+        "blocks": 24
+      },
+      "neutral_component_format": "yuvj422p",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-rgb-420",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 677,
+      "sample_precision": 8,
+      "bytes_consumed": 677,
+      "detail": {
+        "restart": 1,
+        "stuffed": 0,
+        "blocks": 24
+      },
+      "neutral_component_format": "yuvj420p",
+      "independent_pixel_samples": 677,
+      "stock_pixels": {
+        "samples": 677,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-cmyk",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 821,
+      "detail": {
+        "restart": 4,
+        "stuffed": 0,
+        "blocks": 36
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "named-cmyk-no-app14",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 843,
+      "detail": {
+        "restart": 12,
+        "stuffed": 1,
+        "blocks": 36
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-cmyk-progressive",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 1210,
+      "detail": {
+        "restart": 76,
+        "stuffed": 5,
+        "scans": 19,
+        "longest_eobrun": 2,
+        "new_ac_scans": 8,
+        "ac_refinement_scans": 8,
+        "dc_refinement_scans": 2
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-ycck",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuva444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 821,
+      "detail": {
+        "restart": 4,
+        "stuffed": 0,
+        "blocks": 36
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-ycck-progressive",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuva444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 1210,
+      "detail": {
+        "restart": 76,
+        "stuffed": 5,
+        "scans": 19,
+        "longest_eobrun": 2,
+        "new_ac_scans": 8,
+        "ac_refinement_scans": 8,
+        "dc_refinement_scans": 2
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-cmyk-420-full-k",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 854,
+      "detail": {
+        "restart": 1,
+        "stuffed": 0,
+        "blocks": 40
+      },
+      "neutral_component_format": "yuva420p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-cmyk-420-small-k",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 725,
+      "detail": {
+        "restart": 1,
+        "stuffed": 0,
+        "blocks": 28
+      },
+      "neutral_component_format": "yuva420p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "adobe-ycck-420",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "yuva444p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1748,
+      "sample_precision": 8,
+      "bytes_consumed": 1030,
+      "detail": {
+        "restart": 43,
+        "stuffed": 4,
+        "scans": 19,
+        "longest_eobrun": 2,
+        "new_ac_scans": 8,
+        "ac_refinement_scans": 8,
+        "dc_refinement_scans": 2
+      },
+      "neutral_component_format": "yuva420p",
+      "independent_pixel_samples": 1748,
+      "stock_pixels": {
+        "samples": 1748,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "video-001.cmyk.jpeg",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "gbrap",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 61800,
+      "sample_precision": 8,
+      "bytes_consumed": 19477,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.cmyk.jpeg"
+      },
+      "neutral_component_format": "yuva444p",
+      "independent_pixel_samples": 61800,
+      "stock_pixels": {
+        "samples": 61800,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "video-001.rgb.jpeg",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 150,
+        "height": 103,
+        "pix_fmt": "yuvj420p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 23250,
+      "sample_precision": 8,
+      "bytes_consumed": 6237,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/golang/go/6885bad7dd86880be6929c02085e5c7a67ff2887/src/image/testdata/video-001.rgb.jpeg"
+      },
+      "neutral_component_format": "yuvj420p",
+      "independent_pixel_samples": 23250,
+      "stock_pixels": {
+        "samples": 23250,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
     }
   ],
   "standard_stock_differences": [
@@ -4059,8 +4684,12 @@
   ],
   "refused": [
     "ac-run-past-63",
+    "adobe-conflicting-transform-between-scans",
+    "adobe-high-depth-cmyk",
+    "adobe-repeated-frame-id",
+    "adobe-ten-plus-samples-per-mcu",
+    "adobe-undefined-scan-id",
     "empty",
-    "explicit-adobe-rgb",
     "impossible-frame-size",
     "invalid-padding",
     "lossless-ac-selector",
@@ -4098,6 +4727,7 @@
     "segment-length-past-end",
     "truncated-magnitude",
     "twelve-bit-sof0",
+    "undefined-adobe-transform",
     "undefined-dc-table-three",
     "undefined-sos-component",
     "unsupported-spectral-range",
@@ -4111,7 +4741,7 @@
     "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
   },
   "cli": {
-    "program": ".research-cache/ffmpeg/mjpeg-qa/lossless-cli/vive-ffmpeg",
+    "program": ".research-cache/ffmpeg/mjpeg-qa/adobe-final-cli/vive-ffmpeg",
     "refused": {
       "jpeg-forced-png": 1,
       "pgm-forced-mjpeg": 1,
@@ -4124,7 +4754,7 @@
         "missing-eoi": 1
       }
     },
-    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/lossless-cli-sanitized/vive-ffmpeg"
+    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/adobe-final-cli-sanitized/vive-ffmpeg"
   },
   "historical_cli": {
     "program": ".research-cache/ffmpeg/full-jpeg-client/vive-ffmpeg",

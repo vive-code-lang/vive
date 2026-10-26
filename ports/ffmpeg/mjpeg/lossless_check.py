@@ -1,6 +1,7 @@
 """Compare SOF3 samples, including point transforms and reversible packed color."""
 import struct
 import subprocess
+import tempfile
 
 from lossless_fixtures import lossless
 
@@ -23,7 +24,12 @@ def metric(actual, reference, precision, layout):
 
 
 def djpeg_gray(djpeg, packet, width, height, precision):
-    ref = subprocess.run([djpeg,"-pnm"],input=packet,capture_output=True,check=True,timeout=30)
+    # djpeg may fill stdout while it is still reading a large compressed
+    # fragment. A seekable input avoids bidirectional pipe backpressure.
+    with tempfile.TemporaryFile() as source:
+        source.write(packet)
+        source.seek(0)
+        ref = subprocess.run([djpeg,"-pnm"],stdin=source,capture_output=True,check=True,timeout=30)
     magic,shape,maximum,pixels = ref.stdout.split(b"\n",3)
     assert not ref.stderr and magic == b"P5" and tuple(map(int,shape.split())) == (width,height)
     assert int(maximum) == (1 << precision)-1

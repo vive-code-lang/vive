@@ -2,6 +2,7 @@ import header.vive
 import idct.vive
 import stock_idct.vive
 import progressive.vive
+import adobe.vive
 
 private proc jpeg_store_block in state:owner block:owner dst:mutbytes base:word bx:word by:word ac:word ok = err =
   locals at:word width:word height:word offset:word x0:word y0:word x:word y:word col:word row:word i:word to:word value:word precision:word
@@ -90,7 +91,7 @@ private proc jpeg_mcu in src:bytes state:owner block:owner coeff:owner dst:mutby
   set i 0
   set base 0
 component:
-  add slot i 290
+  add slot i 356
   owner.load index state slot ?
   call jpeg_component index base ?
   eq ns 1 -> single interleaved
@@ -148,7 +149,7 @@ private proc jpeg_grid in state:owner cols:word rows:word ok = err =
   owner.load ns state 67 ?
   eq ns 1 -> plane frame
 plane:
-  owner.load index state 290 ?
+  owner.load index state 356 ?
   set base 0
   call jpeg_component index base ?
   add at base 8
@@ -218,6 +219,7 @@ restart:
   owner.store state 38 0 ?
   owner.store state 48 0 ?
   owner.store state 58 0 ?
+  owner.store state 386 0 ?
 decode:
   call jpeg_mcu src state block coeff dst x y pos byte left ?
   add count count 1
@@ -255,7 +257,7 @@ plane:
   owner.load value state at ?
   lt 0 value ?  # Every component must have supplied its initial DC scan.
   call jpeg_component i base ?
-  add at i 82
+  add at i 352
   owner.load quant state at ?
   add at base 8
   owner.load width state at ?
@@ -302,7 +304,7 @@ proc mjpeg_info in src:bytes width?:word height?:word layout?:word pixel_bytes?:
   locals state:owner pos:word tag:word w:word h:word mode:word size:word
   bytes.read tag src 0 u16be ?
   eq tag 0xffd8 ?
-  owner.new state 308 ?
+  owner.new state 390 ?
   call jpeg_defaults state else cleanup
   set pos 2
   call jpeg_headers src state pos tag else cleanup
@@ -326,7 +328,7 @@ private proc jpeg_decode_method in src:bytes dst:mutbytes method:word written?:w
   locals state:owner block:owner coeff:owner pos:word tag:word count:word done:word mask:word size:word cap:word amount:word profile:word
   bytes.read tag src 0 u16be ?
   eq tag 0xffd8 ?
-  owner.new state 308 ?
+  owner.new state 390 ?
   call jpeg_defaults state else release_state
   owner.store state 10 method else release_state
   owner.new block 128 else release_state
@@ -347,13 +349,15 @@ end_image:
   eq profile 194 -> progressive sequential
 progressive:
   call jpeg_render src state block coeff dst else cleanup
-  jump publish
+  jump color
 sequential:
   owner.load count state 2 else cleanup
   shl mask 1 count
   sub mask mask 1
   owner.load done state 69 else cleanup
   eq done mask else cleanup
+color:
+  call jpeg_adobe_output state dst else cleanup
 publish:
   drop coeff
   drop block

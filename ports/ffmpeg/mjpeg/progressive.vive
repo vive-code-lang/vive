@@ -4,9 +4,9 @@ import entropy.vive
 # Padded interleaved data units and noninterleaved scans share these block slots.
 proc jpeg_block_address in state:owner index:word bx:word by:word start:word ok = err =
   locals at:word stride:word base:word
-  add at index 73
+  add at index 348
   owner.load stride state at ?
-  add at index 70
+  add at index 344
   owner.load base state at ?
   mul start by stride
   add start start bx

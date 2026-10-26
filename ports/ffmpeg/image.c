@@ -92,7 +92,8 @@ static bool image_decoder(const char *codec, const struct Input *in, struct Imag
                vive_mjpeg_info(in->base, in->size, &im->width, &im->height, &kind, &im->size)) {
         static const char *const layouts[] = {"gray", "yuvj444p", "yuvj422p", "yuvj420p",
                                               "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le",
-                                              "bgr24", "abgr", "bgr48le", "rgba64le"};
+                                              "bgr24", "abgr", "bgr48le", "rgba64le",
+                                              "gbrp", "gbrp16le", "gbrap", "yuva444p"};
         if (kind >= sizeof layouts / sizeof *layouts) return false;
         im->format = layouts[kind];
         im->decode = mjpeg_picture;
