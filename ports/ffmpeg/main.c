@@ -9,6 +9,7 @@
 #endif
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -27,14 +28,26 @@ bool write_bytes(FILE *file, const void *data, size_t size) {
 
 FILE *open_output(FILE *input, const char *path, bool overwrite) {
     bool standard = !strcmp(path, "-");
-    struct stat a, b;
-    if (!fstat(fileno(input), &a) && (!standard || S_ISREG(a.st_mode)) &&
-        !(standard ? fstat(fileno(stdout), &b) : stat(path, &b)) &&
-        a.st_dev == b.st_dev && a.st_ino == b.st_ino) {
+    struct stat src, dst;
+    if (fstat(fileno(input), &src)) return NULL;
+    int fd = standard ? fileno(stdout) : open(path, O_WRONLY | O_CREAT | (overwrite ? 0 : O_EXCL), 0666);
+    if (fd < 0) return NULL;
+    if (fstat(fd, &dst)) goto failed;
+    if ((!standard || S_ISREG(src.st_mode)) && src.st_dev == dst.st_dev && src.st_ino == dst.st_ino) {
         errno = EINVAL;
-        return NULL;
+        goto failed;
     }
-    return standard ? stdout : fopen(path, overwrite ? "wb" : "wbx");
+    if (standard) return stdout;
+    if (overwrite && S_ISREG(dst.st_mode) && ftruncate(fd, 0)) goto failed;
+    FILE *out = fdopen(fd, "wb");
+    if (out) return out;
+failed:
+    if (!standard) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+    }
+    return NULL;
 }
 
 bool map_input(struct Input *in) {
