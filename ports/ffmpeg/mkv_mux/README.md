@@ -1,0 +1,30 @@
+# Matroska muxer
+
+The parallel recode command writes its MPEG-4 Part 2 and PCM tracks directly from checked Vive. It works with a named output file or a pipe. The codec, input demuxer, packet storage and AVIO handles still come from FFmpeg 8.1.1. [Command and admitted input profile](../recode/av/) · [Matroska specification](https://www.rfc-editor.org/rfc/rfc9559.html) · [EBML specification](https://www.rfc-editor.org/rfc/rfc8794.html)
+
+The wire code writes the EBML document, Segment Info, both Tracks, codec-private data, Clusters and SimpleBlocks. The scheduler chooses a queued packet by DTS, writes its PTS relative to the Cluster timestamp, drains delayed packets and finalizes the Segment. Seekable files get exact Cluster and Segment lengths and final Duration. On pipes those lengths remain unknown, and the header includes Duration only when the selected input metadata supplies an estimate. [Header](header.vive) · [Blocks and lacing](block.vive) · [Scheduling and timestamps](policy.vive)
+
+`MkvQueuedPacket` holds both the native packet and the exact `MkvWriter` that dequeued it. Emission and discard are the two ways to get that writer back. The C adapter issues a one-use ticket for the synchronous call, keeps it on the calling thread and retires the writer on either exit from finalization. It moves packet references into per-stream queues and copies the original compressed bytes to AVIO. The checker requires an explicit grant to call the module's foreign primitives. Their native pointer and disposal behavior belongs to the trusted adapter. [Checked session](session.vive) · [Native transport](adapter.c) · [Interpreter proof for packing and unpacking a writer and packet](../../../core/design/protocol-obligations/PacketReceipt.lean)
+
+The live command writes each packet as a separate SimpleBlock. The block encoder also supports Xiph, fixed and EBML lacing for 2–256 frames. The current command profile uses one video track and one mono 48 kHz little-endian PCM track. Cue indexes, SeekHead, arbitrary metadata and additional codec tracks are separate parts of the FFmpeg port.
+
+## Run
+
+```sh
+python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$FFMPEG_BUILD" \
+  --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/app"
+"$WORK/app/vive-ffmpeg" -v error -y -threads:v 1 -f matroska -i input.mkv \
+  -map 0:v:0 -map 0:a:0 -c:v mpeg4 -bf 2 -g 12 -q:v 3 -threads:v 1 \
+  -c:a copy -f matroska output.mkv
+python3 ports/ffmpeg/mkv_mux/check.py --native "$CORE/.lake/build/bin/nativeC" \
+  --runtime "$CORE/runtime" --stock-build "$STOCK" --work "$WORK/wire"
+python3 ports/ffmpeg/mkv_mux/check_custody.py --bin-dir "$CORE/.lake/build/bin"
+python3 ports/ffmpeg/mkv_mux/check_scope.py --ffmpeg-build "$FFMPEG_BUILD" \
+  --app-build "$WORK/app" --out "$WORK/writer-test"
+python3 ports/ffmpeg/matroska/build.py --native-c "$CORE/.lake/build/bin/nativeC" \
+  --runtime "$CORE/runtime" --out "$WORK/demux"
+python3 ports/ffmpeg/mkv_mux/check_readers.py --probe "$WORK/demux/mkv-probe" \
+  --stock "$STOCK/ffmpeg" --file output.mkv --pipe stdout-capture.mkv --report "$WORK/readers.json"
+```
+
+The Linux replay used Core `e293808d`, FFmpeg `239f2c73` and the demuxer from `e2cd381`. The public, diagnostic and ASan/UBSan binaries each passed eight input cases over file and stdout. The three retained workloads matched stock packet order, timestamps, payloads, 177 decoded pictures and 322,008 PCM samples. On the medium file the independent Vive reader and stock FFprobe both consumed all 132 packets in nine Clusters. The same packets occupied 99 Clusters on stdout. The native scope tests also exercise stale, fabricated, cross-thread and exhausted tickets and empty audio/video packet behavior. These are functional runs. [Recorded observations](results.json) · [Stock media and Duration comparison](../results/recode/av/00f9b02/linux/admit.py)

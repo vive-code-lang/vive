@@ -81,6 +81,8 @@ For progressive YUV420P Y4M input, `-c:v mpeg4 -bf 2 -g 12 -q:v 3 -f matroska` r
 
 With `-f matroska` input, Vive can also re-encode fixed-size, zero-origin CFR MPEG-4 video in a single process. The checked driver retains refused packets and frames until the codec accepts them. Add `--parallel-recode` at build time to overlap decoding and encoding while transferring the original frame and all three pixel buffers. [Supported profile and command](recode/) · [Serial verification on two hosts](results/recode/checked/) · [Two-worker checks and timing](results/recode/parallel/)
 
+When this command maps both MPEG-4 video and mono 48 kHz signed 16-bit PCM, the Matroska writer runs in Vive. The same packets can be read by the separate Vive demuxer or by stock FFmpeg. [Muxer and replay](mkv_mux/) · [Demuxer](matroska/)
+
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 
 ## Language work

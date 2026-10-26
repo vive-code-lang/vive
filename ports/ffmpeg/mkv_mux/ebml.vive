@@ -1,0 +1,259 @@
+import storage
+
+# Writers advance cursor only after their complete scalar field fits.
+proc ebml_put_be in dst:mutbytes cursor:word width:word value:word ok = err =
+  locals size:word room:word n:word pos:word bits:word octet:word
+  le 1 width ?
+  le width 8 ?
+  bytes.len size dst
+  le cursor size ?
+  sub room size cursor
+  le width room ?
+  mul bits width 8
+  eq width 8 -> begin fits
+fits:
+  shr n value bits
+  eq n 0 ?
+begin:
+  set n width
+  set bits value
+  add pos cursor width
+store:
+  sub pos pos 1
+  and octet bits 255
+  bytes.store dst pos octet ?
+  shr bits bits 8
+  sub n n 1
+  eq n 0 -> done store
+done:
+  add cursor cursor width
+  return ok
+end
+
+# size VINTs reserve the all-ones payload for unknown length.
+proc ebml_size_width in value:word width?:word ok = width err =
+  locals limit:word n:word
+  set n 1
+  set limit 127
+again:
+  lt value limit -> done more
+more:
+  lt n 8 ?
+  add n n 1
+  shl limit limit 7
+  xor limit limit 127
+  jump again
+done:
+  set width n
+  return ok
+end
+
+# Numeric VINT payloads (e.g. lace differences) can use all data bits.
+proc ebml_put_vint in dst:mutbytes cursor:word width:word value:word ok = err =
+  locals bits:word marker:word encoded:word
+  le 1 width ?
+  le width 8 ?
+  mul bits width 7
+  shl marker 1 bits
+  lt value marker ?
+  xor encoded value marker
+  call ebml_put_be dst cursor width encoded ?
+  return ok
+end
+
+proc ebml_put_size in dst:mutbytes cursor:word value:word ok = err =
+  locals width:word
+  call ebml_size_width value width ?
+  call ebml_put_vint dst cursor width value ?
+  return ok
+end
+
+proc ebml_put_unknown in dst:mutbytes cursor:word width:word ok = err =
+  locals bits:word ones:word
+  le 1 width ?
+  le width 8 ?
+  mul bits width 7
+  shl ones 1 bits
+  sub ones ones 1
+  call ebml_put_vint dst cursor width ones ?
+  return ok
+end
+
+# An element ID already includes its VINT marker. Reject the reserved
+# all-ones identifier as well as wider encodings of a shorter identifier.
+proc ebml_put_id in dst:mutbytes cursor:word id:word ok = err =
+  locals width:word marker:word past:word low:word
+  set width 1
+  set marker 128
+  set low 0
+select:
+  shl past marker 1
+  lt id past -> check wider
+wider:
+  lt width 4 ?
+  sub low marker 1
+  add width width 1
+  shl marker marker 7
+  jump select
+check:
+  add low marker low
+  le low id ?
+  sub past past 1
+  lt id past ?
+  call ebml_put_be dst cursor width id ?
+  return ok
+end
+
+proc ebml_put_header in dst:mutbytes cursor:word id:word size:word ok = err =
+  call ebml_put_id dst cursor id ?
+  call ebml_put_size dst cursor size ?
+  return ok
+end
+
+proc ebml_uint_width in value:word width?:word ok = width err =
+  locals bits:word
+  set width 1
+  shr bits value 8
+loop:
+  eq bits 0 -> done more
+more:
+  add width width 1
+  shr bits bits 8
+  jump loop
+done:
+  return ok
+end
+
+proc ebml_put_uint in dst:mutbytes cursor:word id:word value:word ok = err =
+  locals width:word
+  call ebml_uint_width value width ?
+  call ebml_put_header dst cursor id width ?
+  call ebml_put_be dst cursor width value ?
+  return ok
+end
+
+# Known-size masters are assembled once in a caller-owned staging span.
+# Keep the reserved size width when closing, which EBML explicitly permits.
+proc ebml_begin in dst:mutbytes cursor:word id:word width:word mark:word ok = err =
+  locals zero:word
+  set zero 0
+  call ebml_put_id dst cursor id ?
+  set mark cursor
+  call ebml_put_vint dst cursor width zero ?
+  return ok
+end
+
+proc ebml_end in dst:mutbytes cursor:word width:word mark:word ok = err =
+  locals size:word at:word bits:word limit:word
+  le 1 width ?
+  le width 8 ?
+  le mark cursor ?
+  sub size cursor mark
+  le width size ?
+  sub size size width
+  mul bits width 7
+  shl limit 1 bits
+  sub limit limit 1
+  lt size limit ?
+  set at mark
+  call ebml_put_vint dst at width size ?
+  return ok
+end
+
+# A fixed ASCII string of up to sixteen octets, stored most significant first.
+proc ebml_put_text in dst:mutbytes cursor:word id:word n:word first:word m:word second:word ok = err =
+  locals size:word
+  le n 8 ?
+  le m 8 ?
+  add size n m
+  call ebml_put_header dst cursor id size ?
+  eq n 0 -> tail prefix
+prefix:
+  call ebml_put_be dst cursor n first ?
+tail:
+  eq m 0 -> done write_tail
+write_tail:
+  call ebml_put_be dst cursor m second ?
+done:
+  return ok
+end
+
+proc ebml_put_blob in dst:mutbytes cursor:word id:word data:bytes ok = err =
+  locals size:word room:word pos:word octet:word
+  bytes.len size data
+  call ebml_put_header dst cursor id size ?
+  bytes.len room dst
+  le cursor room ?
+  sub room room cursor
+  le size room ?
+  set pos 0
+loop:
+  lt pos size -> copy done
+copy:
+  bytes.load octet data pos ?
+  bytes.store dst cursor octet ?
+  add pos pos 1
+  add cursor cursor 1
+  jump loop
+done:
+  return ok
+end
+
+# Convert an unsigned integer to IEEE binary64 bits. Duration ticks and PCM
+# sampling frequency use the same conversion. Ties round to even.
+proc ebml_float_bits in value:word bits?:word ok = bits err =
+  locals e:word scan:word shift:word mantissa:word unit:word rem:word half:word odd:word biased:word
+  eq value 0 -> zero start
+zero:
+  set bits 0
+  return ok
+start:
+  set e 0
+  set scan value
+log:
+  shr scan scan 1
+  eq scan 0 -> fraction inc_exp
+inc_exp:
+  add e e 1
+  jump log
+fraction:
+  le e 52 -> left right
+left:
+  sub shift 52 e
+  shl mantissa value shift
+  jump pack
+right:
+  sub shift e 52
+  shr mantissa value shift
+  shl unit 1 shift
+  sub rem unit 1
+  and rem value rem
+  shr half unit 1
+  lt half rem -> round tie
+tie:
+  eq rem half -> tie_even pack
+tie_even:
+  and odd mantissa 1
+  eq odd 1 -> round pack
+round:
+  add mantissa mantissa 1
+  eq mantissa 0x20000000000000 -> overflow pack
+overflow:
+  shr mantissa mantissa 1
+  add e e 1
+pack:
+  and mantissa mantissa 0xfffffffffffff
+  add biased e 1023
+  shl biased biased 52
+  xor bits biased mantissa
+  return ok
+end
+
+proc ebml_put_float in dst:mutbytes cursor:word id:word value:word ok = err =
+  locals width:word bits:word
+  set width 8
+  call ebml_float_bits value bits ?
+  call ebml_put_header dst cursor id width ?
+  call ebml_put_be dst cursor width bits ?
+  return ok
+end
