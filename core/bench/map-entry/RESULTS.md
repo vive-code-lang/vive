@@ -21,7 +21,7 @@ On source `e7182ba`, all four arms insert owned bindings, edit or cancel entries
 | 65,536 | 25% | Ascending | Reserved | 0.975 [0.950, 0.996] | 1.469 [1.431, 1.512] | 0.563 [0.547, 0.576] |
 | 65,536 | 25% | Permuted | Reserved | 0.981 [0.963, 0.995] | 1.376 [1.343, 1.391] | 0.485 [0.481, 0.490] |
 
-At 65,536 entries the cached path takes 0.959–0.993× the composed time. The four reserved-table cells have their upper quartile below parity. In the same workloads Vive takes 1.337–1.450× Rust’s time. These measurements include hash-table construction, query and value allocation, replacement, keyed removal and destruction.
+At 65,536 entries the cached path takes 0.959–0.993× the composed time. The four reserved-table cells have their upper quartile below parity. In the same workloads Vive takes 1.337–1.469× Rust’s time. The slowest ratio was the reserved, ascending, 25%-hit case at 1.469 [1.431, 1.512]. These measurements include hash-table construction, query and value allocation, replacement, keyed removal and destruction.
 
 Each cell ran all 24 arm orders on CPU 30. Each timed observation includes four complete lifecycles. All 384 blocks produced the independent digest. Every one of the 64 allocation audits balanced, and all arms produced the same expected count of two-word payloads.
 
