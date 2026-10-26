@@ -16,3 +16,16 @@ The shape suite uses 186 snapshots with 48,535 insertion, deletion and lookup re
 The public traversal suite checks 3,012 cursors against Python's sorted order and bisection, including empty bounds, early stop, key comparison and retained edits to visited values. It also checks 27 ordered-set histories with alternating extreme pops and 1,000 overlapping or invalid word copies. Small public-client cases run through the reference evaluator.
 
 The custody suite uses an owned key and a resource payload that requires explicit settlement. Every successful resize relocates. The native allocator records each original client allocation by identity, length and contents at release. Forty-two successful or refused executions check all three backing resizes, duplicate owners with equal keys, the cursor path allocation, successful retry with the original incoming owners, transfer of resident owners, and exactly-once release. The native observations and reference status/digest are compared with a Python model.
+
+## Matched native workloads
+
+Build and run from the commit under test. Use a free physical CPU for timing.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/ordered/measure.py \
+  --out /tmp/vive-ordered --source-revision "$(git rev-parse HEAD)" --cpu 30
+```
+
+Each map starts empty. Insert `n` word keys with distinct two-word owning payloads, attempt another `n/2` inserts with equal keys and fresh owners, then run `n` probes alternating hits and misses. Every 127th insertion selects a lower bound for a scan of up to 16 entries. A separate forward cursor scans the complete map. Both scan shapes observe both payload words and mutate one, so later removal observes those writes. Finally, take all even keys and pop the remaining entries in order. The set uses word keys and the same insertion, duplicate, membership, removal and extreme-pop phases. Rust uses `BTreeMap` and `BTreeSet`. C++ uses `std::map` and `std::set`.
+
+The ordered and permuted modes use identical key sets. An independent Python model constructs the permuted walk by repeated modular addition, checks every timed digest and accounts for all scan edits. The runner compares it with the Vive reference on small powers of two and with all three native programs at 4,096 and 65,536 entries. A separate untimed allocator run checks balanced frees and, for maps, exactly `n+n/2` two-word allocations in every implementation. The timed programs use the same C clock, CPU, target ISA, and four complete lifecycles per sample. Each of 24 blocks contains all three implementations, with all six orders represented once per six blocks.

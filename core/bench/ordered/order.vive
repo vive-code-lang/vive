@@ -1,0 +1,17 @@
+import storage
+
+# The benchmark sizes are powers of two. The odd multiplier permutes every
+# key in [0,n) exactly once; the ordered mode visits the same keys in order.
+proc ordered_index in n:word mode:word i:word key:word ok = err =
+  locals mask:word
+  eq mode 0 -> straight permuted
+straight:
+  set key i
+  return ok
+permuted:
+  sub mask n 1
+  mul key i 2654435761
+  add key key 109
+  and key key mask
+  return ok
+end
