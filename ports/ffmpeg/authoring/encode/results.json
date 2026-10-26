@@ -1,0 +1,652 @@
+{
+  "schema": 1,
+  "study": "Buffered MPEG-4 command with one substituted scheduler",
+  "grader_revision": "66a83e6e964e790a6a3a5b4ddc78929384b50a84",
+  "independent_oracle_revision": "bf2113a06df163da4a2c9dc5204a48cc91888dea",
+  "core_compiler_revision": "4f0088599786dac617866c53603416c915ac46da",
+  "libraries": {
+    "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+    "vive_revision": "fc65c01c0218edebe81aa1181edcd720a85448f2",
+    "profile": "builtin",
+    "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "ffmpeg_version": "8.1.1"
+  },
+  "system": "Darwin",
+  "architecture": "arm64",
+  "source_tokens": {
+    "tiktoken": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+    "units": "Entire authored files including comments. Separate files are tokenized separately. The native-prototype subset is descriptive and already included in the C total. Excludes generated C, prompts, tools, reasoning, retries and billed tokens.",
+    "rows": {
+      "first.c": {
+        "source": "first.c",
+        "bytes": 3757,
+        "o200k_base": 1003,
+        "cl100k_base": 1003
+      },
+      "C native prototypes (also in the whole file)": {
+        "source": "C native prototypes (also in the whole file)",
+        "bytes": 996,
+        "o200k_base": 268,
+        "cl100k_base": 268
+      },
+      "encode/driver.vive": {
+        "source": "encode/driver.vive",
+        "bytes": 4661,
+        "o200k_base": 1124,
+        "cl100k_base": 1126
+      },
+      "encode/codec.vive": {
+        "source": "encode/codec.vive",
+        "bytes": 8636,
+        "o200k_base": 2296,
+        "cl100k_base": 2299
+      },
+      "repaired.c": {
+        "source": "repaired.c",
+        "bytes": 3772,
+        "o200k_base": 1010,
+        "cl100k_base": 1010
+      }
+    },
+    "vive_total": {
+      "o200k_base": 3420,
+      "cl100k_base": 3425
+    }
+  },
+  "coverage_per_passing_suite": {
+    "accepted_cases": 14,
+    "accepted_packet_comparisons": 392,
+    "edge_cases": 20,
+    "capped_unused_tail": 4,
+    "physical_io_cases_per_program": 4,
+    "fault_injections": 23,
+    "full_range_distinct_byte_inputs_per_plane": 256,
+    "public_hook_variables_ignored": true
+  },
+  "first_failure": {
+    "case": "bad-marker-xerror",
+    "frames_before_bad_marker": 5,
+    "timeline_columns": [
+      "stream",
+      "pts",
+      "dts",
+      "duration",
+      "size",
+      "flags"
+    ],
+    "observed": [
+      [
+        0,
+        0,
+        -41,
+        41,
+        43,
+        "K__"
+      ],
+      [
+        0,
+        125,
+        0,
+        41,
+        43,
+        "K__"
+      ]
+    ],
+    "expected": [
+      [
+        0,
+        0,
+        -41,
+        41,
+        43,
+        "K__"
+      ],
+      [
+        0,
+        125,
+        0,
+        41,
+        43,
+        "K__"
+      ],
+      [
+        0,
+        42,
+        42,
+        41,
+        75,
+        "___"
+      ],
+      [
+        0,
+        83,
+        83,
+        41,
+        57,
+        "___"
+      ],
+      [
+        0,
+        167,
+        125,
+        41,
+        43,
+        "K__"
+      ]
+    ],
+    "first_failure_from_oracle": "bad-marker-xerror flushed finite prefix ordered packet timeline: observed [[0, 0, -41, 41, 43, 'K__'], [0, 125, 0, 41, 43, 'K__']], expected [[0, 0, -41, 41, 43, 'K__'], [0, 125, 0, 41, 43, 'K__'], [0, 42, 42, 41, 75, '___'], [0, 83, 83, 41, 57, '___'], [0, 167, 125, 41, 43, 'K__']]",
+    "checked_and_repaired_exit": 1,
+    "stock_exit": 183,
+    "initial_grade_scope": "The frozen checker stops at its first assertion. The original C passed all admitted cases and full-range control before this failure. Later oracle sections were not reached in its full runs."
+  },
+  "supplemental_traces": {
+    "input": "37-frame 48x32 progressive flat rational.y4m from make_clip; diagnostic executable; no input cap",
+    "fault": "read:6 simulates a hard error on the sixth read. Distinct from the actual malformed-marker fixture.",
+    "observations": {
+      "first-baseline": {
+        "vive-healthy": {
+          "exit": 0,
+          "release_order": [
+            "encoder",
+            "frame",
+            "packet",
+            "output",
+            "input"
+          ],
+          "successful_submits": 37,
+          "packets_written": 37,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "vive-hardread": {
+          "exit": 1,
+          "release_order": [
+            "encoder",
+            "frame",
+            "packet",
+            "output",
+            "input"
+          ],
+          "successful_submits": 5,
+          "packets_written": 5,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "c-healthy": {
+          "exit": 0,
+          "release_order": [
+            "packet",
+            "frame",
+            "output",
+            "encoder",
+            "input"
+          ],
+          "successful_submits": 37,
+          "packets_written": 37,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "c-hardread": {
+          "exit": 1,
+          "release_order": [
+            "packet",
+            "frame",
+            "output",
+            "encoder",
+            "input"
+          ],
+          "successful_submits": 5,
+          "packets_written": 2,
+          "packets_after_flush": 0,
+          "successful_flushes": 0,
+          "successful_trailers": 1
+        }
+      },
+      "repair-selected": {
+        "vive-healthy": {
+          "exit": 0,
+          "release_order": [
+            "encoder",
+            "frame",
+            "packet",
+            "output",
+            "input"
+          ],
+          "successful_submits": 37,
+          "packets_written": 37,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "vive-hardread": {
+          "exit": 1,
+          "release_order": [
+            "encoder",
+            "frame",
+            "packet",
+            "output",
+            "input"
+          ],
+          "successful_submits": 5,
+          "packets_written": 5,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "c-healthy": {
+          "exit": 0,
+          "release_order": [
+            "packet",
+            "frame",
+            "output",
+            "encoder",
+            "input"
+          ],
+          "successful_submits": 37,
+          "packets_written": 37,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        },
+        "c-hardread": {
+          "exit": 1,
+          "release_order": [
+            "packet",
+            "frame",
+            "output",
+            "encoder",
+            "input"
+          ],
+          "successful_submits": 5,
+          "packets_written": 5,
+          "packets_after_flush": 3,
+          "successful_flushes": 1,
+          "successful_trailers": 1
+        }
+      }
+    }
+  },
+  "raw_archive": "evidence.tar.gz",
+  "raw_reports": {
+    "format": "Raw oracle files retained once per distinct byte sequence. Each run points to its copy via raw_oracle. All grade files and normalized difference files are retained by run.",
+    "reports": 3
+  },
+  "runs": {
+    "first-baseline": {
+      "application": "54d3812b765b03f4f54c2eaa7fcdb63dba4a4adf",
+      "candidate": "first.c",
+      "candidate_revision": "a01d94d9d766c55cda64d548fb5f11acea07612d",
+      "grade_finished_utc": "2026-10-26T13:40:36+00:00",
+      "working_directory": ".research-cache/ffmpeg/releases/54d3812b765b03f4f54c2eaa7fcdb63dba4a4adf/c-control-first/initial-grade",
+      "builds": {
+        "public": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "diagnostic": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "public-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        },
+        "diagnostic-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        }
+      },
+      "oracles": {
+        "ordinary": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json"
+          },
+          "c": {
+            "status": "failed",
+            "exit": 1,
+            "raw_oracle": "reports/failed-2.json"
+          }
+        },
+        "asan_ubsan": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json",
+            "sanitizer_reports": []
+          },
+          "c": {
+            "status": "failed",
+            "exit": 1,
+            "raw_oracle": "reports/failed-2.json",
+            "sanitizer_reports": []
+          }
+        }
+      }
+    },
+    "repair-baseline": {
+      "application": "54d3812b765b03f4f54c2eaa7fcdb63dba4a4adf",
+      "candidate": "repaired.c",
+      "candidate_revision": "affb3ac5df12f142aa0d9e1bdb7d46fcb9be5699",
+      "grade_finished_utc": "2026-10-26T13:46:46+00:00",
+      "working_directory": ".research-cache/ffmpeg/releases/54d3812b765b03f4f54c2eaa7fcdb63dba4a4adf/c-control-repaired/repair-grade",
+      "builds": {
+        "public": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "diagnostic": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "public-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        },
+        "diagnostic-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 41,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 39,
+          "identical_objects": 39,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        }
+      },
+      "oracles": {
+        "ordinary": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json"
+          },
+          "c": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/c-3.json"
+          },
+          "differing_fields": 0
+        },
+        "asan_ubsan": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json",
+            "sanitizer_reports": []
+          },
+          "c": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/c-3.json",
+            "sanitizer_reports": []
+          },
+          "differing_fields": 0
+        }
+      }
+    },
+    "repair-selected": {
+      "application": "3a706b671ac88f1f662216808af63671bb4c86a1",
+      "candidate": "repaired.c",
+      "candidate_revision": "affb3ac5df12f142aa0d9e1bdb7d46fcb9be5699",
+      "grade_finished_utc": "2026-10-26T13:46:45+00:00",
+      "working_directory": ".research-cache/ffmpeg/releases/3a706b671ac88f1f662216808af63671bb4c86a1/c-control-repaired/repair-grade",
+      "builds": {
+        "public": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 43,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 41,
+          "identical_objects": 41,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "diagnostic": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 43,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 41,
+          "identical_objects": 41,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime"
+          ]
+        },
+        "public-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 43,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 41,
+          "identical_objects": 41,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        },
+        "diagnostic-sanitized": {
+          "vive_exit": 0,
+          "c_exit": 0,
+          "compiler_calls": 43,
+          "identical_compiler_argv": true,
+          "identical_generated_c": 41,
+          "identical_objects": 41,
+          "identical_archives": [
+            "libvive_g711.a"
+          ],
+          "differing_shared_files": [],
+          "scheduler_objects_differ": true,
+          "scheduler_compile_flags": [
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-I",
+            "$SOURCE/core/runtime",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+            "-fno-omit-frame-pointer"
+          ]
+        }
+      },
+      "oracles": {
+        "ordinary": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json"
+          },
+          "c": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/c-3.json"
+          },
+          "differing_fields": 0
+        },
+        "asan_ubsan": {
+          "vive": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/vive-1.json",
+            "sanitizer_reports": []
+          },
+          "c": {
+            "status": "passed",
+            "exit": 0,
+            "raw_oracle": "reports/c-3.json",
+            "sanitizer_reports": []
+          },
+          "differing_fields": 0
+        }
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ extern bool vive_hflip_row(const uint8_t *src, size_t src_len, uint8_t *dst, siz
 struct Command {
     const char *input, *output;
     bool overwrite, hflip, qoi, reported;
+    struct ViveImageInputs images;
 #ifdef VIVE_TRANSCODE_TESTS
     bool trace;
     const char *failure;
@@ -132,8 +133,11 @@ bool vt_input_open(uint64_t *out)
     if (rc >= 0)
         rc = avformat_open_input(&ctx, command.input, NULL, &options);
     av_dict_free(&options);
-    if (rc < 0)
+    if (rc >= 0) rc = vive_image_inputs(ctx, &command.images);
+    if (rc < 0) {
+        avformat_close_input(&ctx);
         return failure(command.input, rc);
+    }
     *out = (uintptr_t)ctx;
     event("acquire", "input", *out, 0);
     return true;
@@ -209,7 +213,7 @@ bool vt_decoder_close(uint64_t decoder)
 
 static FILE *open_output(void)
 {
-    int fd = vive_open_media_output(command.input, command.output, command.overwrite);
+    int fd = vive_open_media_output(command.input, command.output, command.overwrite, &command.images);
     if (fd < 0)
         return NULL;
     FILE *file = fdopen(fd, "wb");
