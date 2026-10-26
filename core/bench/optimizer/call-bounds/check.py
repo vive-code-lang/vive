@@ -113,30 +113,35 @@ def check_foreign_symbol(compiler, root):
     assert result.value == expected('short', *args) and ctypes.c_uint.in_dll(host, 'seen').value == 1
 
 
-def check(compiler):
+def check_programs(compiler, root, programs, oracle):
     count = raw = 0
     word = ctypes.c_uint64
+    for variant, text in programs:
+        src, c, so = (root / (variant + ext) for ext in ('.vive', '.c', '.so'))
+        src.write_text(text)
+        c.write_bytes(subprocess.check_output([compiler, 'export', src, 'run', 'vive_weave']))
+        subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-shared', '-fPIC', '-I', CORE / 'runtime', c, '-o', so],
+                       check=True)
+        run = ctypes.CDLL(str(so)).vive_weave
+        run.argtypes = [word] * 5 + [ctypes.POINTER(word)]
+        run.restype = ctypes.c_bool
+        for i, args in enumerate(inputs()):
+            want = oracle(variant, *args)
+            result = word(MAX)
+            assert run(*args, ctypes.byref(result)) and result.value == want, (variant, args, want, result.value)
+            count += 1
+            if i % 17 == 0:
+                report = json.loads(subprocess.check_output([compiler, 'reference', src, 'run', *map(str, args)]))
+                assert report == {'status': 'ok', 'result': want}, (variant, args, report, want)
+                raw += 1
+    return count, raw
+
+
+def check(compiler):
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         check_foreign_symbol(compiler, root)
-        for variant, text in variants():
-            src, c, so = (root / (variant + ext) for ext in ('.vive', '.c', '.so'))
-            src.write_text(text)
-            c.write_bytes(subprocess.check_output([compiler, 'export', src, 'run', 'vive_weave']))
-            subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-shared', '-fPIC', '-I', CORE / 'runtime', c, '-o', so],
-                           check=True)
-            run = ctypes.CDLL(str(so)).vive_weave
-            run.argtypes = [word] * 5 + [ctypes.POINTER(word)]
-            run.restype = ctypes.c_bool
-            for i, args in enumerate(inputs()):
-                want = expected(variant, *args)
-                result = word(MAX)
-                assert run(*args, ctypes.byref(result)) and result.value == want, (variant, args, want, result.value)
-                count += 1
-                if i % 17 == 0:
-                    report = json.loads(subprocess.check_output([compiler, 'reference', src, 'run', *map(str, args)]))
-                    assert report == {'status': 'ok', 'result': want}, (variant, args, report, want)
-                    raw += 1
+        count, raw = check_programs(compiler, root, variants(), expected)
     print(f'{count} native calls and {raw} interpreter calls match the independent model; '
           'the foreign symbol is callable when the specialized worker is absent')
 

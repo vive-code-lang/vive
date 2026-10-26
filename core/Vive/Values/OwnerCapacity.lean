@@ -65,6 +65,7 @@ def apply (p : Checked) (cap : Nat) (ok : Bool) (fs : Facts) (op : Op) : Facts :
   match op with
   | .alloc d amount => alloc cap d amount ok fs
   | .move a b => move cap a b fs
+  | .len d src => if d == cap && src != cap then [src] else ordinary cap ok op fs
   | .call name _ args [] => returning p cap name args fs
   | .call _ _ _ (_ :: _) => []
   | _ => ordinary cap ok op fs
@@ -147,11 +148,36 @@ private theorem alloc_sound (valid : Valid cap fs s) (raw : runOp policy s m (.a
     · exact kept rest
   · exact kept member
 
+/-- Reading the length of independently supplied storage establishes its capacity.
+    The observed word can wrap when a mathematical length exceeds UInt64.max. -/
+private theorem length_sound (raw : runOp policy s m (.len cap src) = .ok out) (apart : src ≠ cap) :
+    Holds cap src out.slots := by
+  obtain ⟨size,measured,done⟩ := bind_ok raw
+  cases done
+  intro n h read seen
+  have stayed := header_eq (Range.set_other (s := s) cap (some (.word size.toUInt64)) src (by simpa using apart))
+  have old := stayed.symm.trans seen
+  have bound := Range.measured_le measured
+  rw [OwnerHeaders.header_extent,old] at bound
+  have cell := Range.set_word_le (s := s) cap size.toUInt64
+  simpa only [Range.word,read,Except.toOption,Option.getD_some] using
+    (Nat.le_trans cell (by simpa using bound) : _ ≤ h.2)
+
 private theorem op_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .ok out) :
     Valid cap (apply p cap out.ok fs op) out.slots := by
   cases op <;> try exact ordinary_sound valid raw
   case alloc => exact alloc_sound valid raw
   case move => exact move_sound valid raw
+  case len d src =>
+    simp only [apply]
+    split
+    next eligible =>
+      have slots : d = cap ∧ src ≠ cap := by simpa using eligible
+      rw [slots.1] at raw
+      intro i member
+      obtain rfl : i = src := by simpa using member
+      exact length_sound raw slots.2
+    next => exact ordinary_sound valid raw
   case call => contradiction
 
 
