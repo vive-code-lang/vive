@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
+  "reviewed_commit": "893b6bce08020fab51b496c7eb940a475c671154",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -154,6 +154,9 @@
       "path": "core/Vive/Values/ByteCalls.lean"
     },
     {
+      "path": "core/Vive/Values/Foreign.lean"
+    },
+    {
       "path": "core/Vive/Values/IndexedBuffer.lean"
     },
     {
@@ -187,5 +190,5 @@
       "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed 4026d0c bounded word-range selection, ordered call restoration, conditional reference load/store theorems and outlined checked fallback. Added four proof/analysis source paths. No source syntax, host ABI or Surface semantic change; native rendering and pointer validity remain separate."
+  "review_reason": "Reviewed 893b6bc host-authorized foreign leaves and origin-only export theorem, 90e packed reads and explicit signed widths, and 90b common-limit fallback placement. Existing System and shared outcome/loan contracts remain unchanged; Surface syntax and automatic lowering remain pending."
 }
