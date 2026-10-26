@@ -290,6 +290,8 @@ inductive Op where
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
+  | insert (buf : Nat) (index : Arg) (elem : Nat)
+  | remove (buf : Nat) (index : Arg) (elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
   | releaseEmpty (store : Nat)
@@ -307,7 +309,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .borrowCell .. | .init .. | .reserve ..
-  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .insert .. | .remove .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .shas .. | .sput .. | .stake ..
   | .smove .. | .equal .. | .call .. => true
   | _ => false
 

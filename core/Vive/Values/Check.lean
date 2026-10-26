@@ -364,6 +364,12 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     let src ← buffer b; return .borrowCell (← localRef d a (← bufferElem d src)) src (← w index)
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
+  | ["buffer.insert", a, index, value] =>
+    let j ← buffer a
+    return .insert j (← w index) (← typedSlot d value (← bufferElem d j))
+  | ["buffer.remove", a, index, value] =>
+    let j ← buffer a
+    return .remove j (← w index) (← typedSlot d value (← bufferElem d j))
   | ["buffer.exchange", a, index, value] =>
     let j ← buffer a
     return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
@@ -519,8 +525,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do read cells; word idx; pure s
-  | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
-  | .stake cells idx elem => unchanged do
+  | .insert cells idx elem | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)
+  | .remove cells idx elem | .stake cells idx elem => unchanged do
     need cells; word idx; requireState d s elem false; pure (mark s elem true)
   | .smove src fromIdx dst toIdx => unchanged do need src; word fromIdx; need dst; word toIdx; pure s
   | .hash dst key => unchanged do fresh dst; need key; pure (mark s dst true)

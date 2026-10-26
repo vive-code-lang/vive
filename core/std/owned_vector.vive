@@ -12,27 +12,62 @@ refused:
   return err
 end
 
-proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
+private proc vector_room<T> in vec:Vector<T> ok = err =
   locals len:word cap:word next:word
   buffer.len len vec
   buffer.capacity cap vec
-  lt len cap -> place full
+  lt len cap -> done full
 full:
   eq cap 0 -> first double
 first:
   set next 4
   jump reserve
 double:
-  le cap 9223372036854775807 -> size refused
-size:
+  le cap 9223372036854775807 else refused
   add next cap cap
 reserve:
-  buffer.reserve vec next -> place refused
-place:
-  buffer.put vec item -> appended refused
-appended:
+  buffer.reserve vec next else refused
+done:
   return ok
 refused:
+  return err
+end
+
+proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
+  call vector_room<T> vec else refused
+  buffer.put vec item else refused
+  return ok
+refused:
+  return err
+end
+
+proc vector_insert<T> in vec:Vector<T> index:word item:T ok vec index err =
+  locals len:word
+  buffer.len len vec
+  le index len else refused
+  call vector_room<T> vec else refused
+  buffer.insert vec index item else refused
+  return ok
+refused:
+  return err
+end
+
+proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
+  buffer.remove vec index item else absent
+  return ok
+absent:
+  return err
+end
+
+proc vector_swap_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
+  locals len:word last:word
+  buffer.len len vec
+  lt index len else absent
+  sub last len 1
+  buffer.swap vec index last else absent
+  buffer.take vec item else absent
+  return ok
+absent:
   return err
 end
 

@@ -1,0 +1,121 @@
+import ../../std/owned_vector.vive
+
+resource ShiftPending data:owner
+
+private proc make in id:word item?:ShiftPending ok id item err id
+  locals data:owner check:word
+  xor check id 90
+  owner.from data id check else refused
+  pack item data
+  return ok
+refused:
+  return err
+end
+
+private proc settle in item:ShiftPending h:word ok h err h
+  locals data:owner id:word check:word
+  unpack item data
+  owner.load id data 0 else free
+  owner.load check data 1 else free
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+free:
+  drop data
+  return ok
+end
+
+private proc drain in vec:Vector<ShiftPending> h:word ok h err h
+  locals item:ShiftPending
+next:
+  call vector_pop<ShiftPending> vec item else empty
+  call settle item h else next
+  jump next
+empty:
+  call vector_release_empty<ShiftPending> vec else next
+  return ok
+end
+
+proc shift in n:word spare:word op:word index:word result?:word ok = result err =
+  locals vec:Vector<ShiftPending> item:ShiftPending i:word cap:word x:word h:word
+  add cap n spare
+  call vector_init<ShiftPending> vec cap else refused
+  set i 0
+  set h 0
+fill:
+  lt i n else edit
+  call make i item else clear
+  call vector_push<ShiftPending> vec item else held
+  add i i 1
+  jump fill
+edit:
+  eq op 2 -> remove stable
+stable:
+  eq op 3 -> swap insert
+remove:
+  call vector_remove<ShiftPending> vec index item -> removed retained
+swap:
+  call vector_swap_remove<ShiftPending> vec index item -> removed retained
+removed:
+  set h 1
+  call settle item h else finish
+  jump finish
+insert:
+  set x 99
+  call make x item else clear
+  eq op 1 -> raw api
+raw:
+  buffer.insert vec index item -> added rejected
+api:
+  call vector_insert<ShiftPending> vec index item -> added retry
+retry:
+  eq op 4 -> again rejected
+again:
+  call vector_insert<ShiftPending> vec index item -> restored rejected
+restored:
+  set h 2
+  jump finish
+added:
+  set h 1
+  jump finish
+rejected:
+  set h 0
+  call settle item h else finish
+  jump finish
+retained:
+  set h 0
+finish:
+  call drain vec h else refused
+  set result h
+  return ok
+held:
+  call settle item h else clear
+clear:
+  call drain vec h else refused
+refused:
+  return err
+end
+
+# A word used as both the index and incoming element is captured before the
+# slot is moved. Follow the result through a stable removal at the same index.
+proc index_alias in x:word result?:word ok x result err x
+  locals vec:buffer<word> a:word i:word observed:word
+  buffer.init vec 3 else refused
+  set a 27
+  buffer.put vec a else bad
+  set a 51
+  buffer.put vec a else bad
+  set i x
+  buffer.insert vec i i else bad
+  buffer.remove vec x observed else bad
+  buffer.take vec a else bad
+  mul result observed 257
+  add result result a
+  drop vec
+  return ok
+bad:
+  drop vec
+refused:
+  return err
+end

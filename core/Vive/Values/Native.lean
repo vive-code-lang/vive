@@ -206,6 +206,10 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (r elem ++ " = " ++ place ++ ";")
+  | .insert i idx elem | .remove i idx elem =>
+    let f := match op with | .insert .. => "vv_buffer_insert" | _ => "vv_buffer_remove"
+    return cond (f ++ "(&" ++ r i ++ ", " ++ a idx ++ ", &" ++ r elem ++
+      ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .exchange i idx elem =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
