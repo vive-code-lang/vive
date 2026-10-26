@@ -262,6 +262,10 @@ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
 def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b
 
+inductive RefRelation where
+  | compare | equal
+  deriving BEq, Repr, Inhabited
+
 inductive Op where
   | set (dst : Nat) (a : Arg)
   | bin (fn : Bin) (dst : Nat) (a b : Arg)
@@ -285,7 +289,7 @@ inductive Op where
   | borrowCell (dst store : Nat) (index : Arg)
   | borrowField (dst source field : Nat)
   | readRef (dst source : Nat)
-  | compareRefs (dst a b : Nat)
+  | relateRefs (relation : RefRelation) (dst a b : Nat)
   | init (dst : Nat) (capacity : Arg)
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)

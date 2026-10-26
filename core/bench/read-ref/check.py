@@ -47,6 +47,12 @@ def rejections(tmp):
            'ref.local root rec\nref.field child root tag\ndrop root\ndrop child\nreturn ok', 'live read span or reference', 'record Outer tag:word')
 
 
+    reject(tmp, 'mixed_eq', 'proc bad in left:ref<word> right:ref<owner> result?:word ok = result err =',
+           'ref.eq result left right\nreturn ok', 'expected ref<word>')
+    reject(tmp, 'store_eq', 'proc bad in left:ref<buffer<word>> result?:word ok = result err =',
+           'ref.eq result left left\nreturn ok', 'key')
+
+
 def main():
     probe = HERE/'probe.vive'
     cc = os.getenv('CC', 'clang')
@@ -67,13 +73,14 @@ def main():
             tag,n,last,ident = fields
             return (tag, ([0]*(n-1) + [last]) if n else [], ident)
         for i, (a,b) in enumerate(itertools.product(variants, repeat=2)):
-            expected = int(key(a) >= key(b)) + int(key(a) > key(b))
+            ordering = int(key(a) >= key(b)) + int(key(a) > key(b))
+            expected = ordering * 100 + int(key(a) == key(b)) * 10 + 1
             dst = word(MAX)
             assert order(*a,*b,ctypes.byref(dst)) and dst.value == expected, (a,b,dst.value)
             if i % 5 == 0:
                 output = subprocess.check_output([BIN/'nativeC','reference',probe,'borrowed_order',*map(str,a+b)])
                 assert json.loads(output) == {'status':'ok','result':expected}
-        print('144 borrowed structural order cases match the tuple oracle; illegal mutations, escapes and invalid loans reject')
+        print('144 borrowed order, equality and reflexivity cases match the tuple oracle; illegal mutations, escapes and invalid loans reject')
 
 
 if __name__ == '__main__':

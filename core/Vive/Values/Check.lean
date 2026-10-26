@@ -338,9 +338,9 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["ref.word", a, b] => return .readRef (← dst a) (← typedSlot d b (.ref .word))
   | ["ref.len", a, b] => return .len (← dst a) (← typedSlot d b (.ref .owner))
   | ["ref.load", a, b, index] => return .load (← dst a) (← typedSlot d b (.ref .owner)) (← w index)
-  | ["ref.cmp", out, left, right] =>
+  | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
     let l ← i left; let t ← refElem d l; requireKey p d t
-    return .compareRefs (← dst out) l (← typedSlot d right (.ref t))
+    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← typedSlot d right (.ref t))
   | ["span.open", a, b, start, count] =>
     let view ← typedSlot d a .span
     let src ← i b
@@ -515,7 +515,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (.borrowed src))
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
-  | .compareRefs dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
+  | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
