@@ -33,6 +33,8 @@ The shared checker requires passing scalar integration evidence with Git provena
 
 The `f9e378b` Core change adds a final standalone `?` to fallible typed-storage instructions. It elaborates to the existing checked ordinary error return, preserving source-local ownership diagnostics, fault behavior and the requirement for a success successor. The paired references distinguish this form from candidate Surface `Result` propagation and required scope cleanup; scalar-0 syntax is unchanged. Existing outcome and custody contracts retain revision 2. The shared conformance harness includes the committed propagation fixture and its independent native allocation/disposal and rejected-exit checks.
 
+The `7124ab6` Surface change adds `emit-core-export`, which lowers the existing scalar-0 language to Core's direct-word callable entry. Runtime inputs preserve domain guards, and scalar traps return false without publishing the result. Both references and VC-013 now identify this bounded connector; resources, borrowed host views and traversal remain pending. Core's implementation, host ABI, contract revision 2 and the Surface source grammar are unchanged. The callable test is included in the existing Core/Surface CI job.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.

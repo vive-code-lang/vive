@@ -61,3 +61,5 @@ jobs:
         run: python scripts/specs.py --check --conformance
       - name: Surface to Core to native output against independent expectations
         run: python surface/tests/integration.py --report "$RUNNER_TEMP/surface-scalar.json"
+      - name: Callable Surface exports through Core reference and Rust
+        run: python surface/tests/exports.py --artifacts "$RUNNER_TEMP/surface-exports"

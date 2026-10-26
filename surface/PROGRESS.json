@@ -11,7 +11,8 @@
     "checked +,-,* and conversion; comparisons and short-circuit booleans",
     "bounded acyclic call inlining",
     "generated System Core with public admission/reference/native C",
-    "source diagnostics/maps and public contract fingerprints"
+    "source diagnostics/maps and public contract fingerprints",
+    "callable scalar word exports through Core admission with runtime inputs"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -19,7 +20,7 @@
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
-  "core_boundary_status": "Reviewed Core source and typed-storage contracts at the recorded Git revision; selected checker/reference/native evidence remains separately scoped; no typed-storage, Rust-host or traversal Surface connector or general native-refinement claim",
+  "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Richer typed-storage values, Rust-host views and traversal connectors remain pending; no general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
     {
@@ -43,7 +44,7 @@
         "G1"
       ],
       "deliverable": "First admitted scalar/host/traversal Surface paths with custody, access and outcome rejection cases",
-      "initial_evidence": "scalar-0 standalone source-to-Core-to-native path; host/traversal and richer values pending"
+      "initial_evidence": "scalar-0 standalone and callable word source-to-Core-to-native paths; host views, traversal and richer values pending"
     },
     {
       "id": "S3",
@@ -194,7 +195,7 @@
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 implemented; full S0/resource/host/traversal connectors pending",
+    "status": "scalar-0 standalone and callable words implemented; full S0/resource/host-view/traversal connectors pending",
     "reviewed_core_revision": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
     "known_core_source_gap": "Generic protocol phase/instance duties are not preserved by same-shape named frame states; separate models exist, source/native integration pending."
   },
@@ -340,9 +341,23 @@
     ],
     "integrated_run_status": "passed",
     "source_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
-    "core_report_revision": "0f7d2b2506bf68492f5f751087ebc8b68a7fa49d",
-    "browser_report_revision": "e3c0af2b80543868e334df7b8ab1b76d5f9b7069",
+    "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
+    "browser_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
     "atlas_report_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
-    "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff."
-  }
+    "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff.",
+    "direct_exports": {
+      "report": "docs/spec/results/surface-exports.json",
+      "source_revision": "7124ab67b331d3679091ded2c9c3bfd17153b348",
+      "exports": 21,
+      "independent_inputs": 343,
+      "native_compilers": [
+        "Clang 18",
+        "GCC 13"
+      ],
+      "reference_calls": 686,
+      "rust_calls": 686,
+      "runtime_object_linked": false
+    }
+  },
+  "surface_export_report": "docs/spec/results/surface-exports.json"
 }

@@ -1,6 +1,6 @@
 # Surface-to-Core interface
 
-Interface sources inspected through Core `22ab1d4`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+Interface sources inspected through Core `1aba550`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 

@@ -173,16 +173,17 @@
     {
       "id": "VC-013",
       "title": "The selected host path must admit the values",
-      "surface_status": "specified-candidate",
+      "surface_status": "scalar-0-subset",
       "core_status": "read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves",
-      "connector_status": "pending",
+      "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
         "system",
         "storage"
       ],
       "surface": "surface/spec/SPEC.md#vc-013",
-      "core": "core/spec/SPEC.md#vc-013"
+      "core": "core/spec/SPEC.md#vc-013",
+      "evidence": "docs/spec/results/surface-exports.json"
     },
     {
       "id": "VC-014",
@@ -784,7 +785,8 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local inference, branches/loops, acyclic inlined calls; standalone System source only",
-    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal, Wasm and dynamic native inputs"
+    "scope": "Bounded nonnegative domains, Bool, local inference, branches/loops and acyclic inlined calls; standalone System and callable typed word entries",
+    "excluded": "Resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm",
+    "export_evidence": "docs/spec/results/surface-exports.json"
   }
 }
