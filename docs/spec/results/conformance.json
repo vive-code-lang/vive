@@ -3,8 +3,8 @@
   "edition": "0.1-draft.3",
   "contract_revision": 3,
   "passed": true,
-  "git_base": "c090e0fc15782a75378b3519cc4ed52660c8abaa",
-  "reviewed_core_revision": "81a08fc8ff42e8685a3df69457408d98a47f12b6",
+  "git_base": "24de8595d04b40fcead75c07a6a1770cdd4b2daf",
+  "reviewed_core_revision": "e175bca5e48054faf07884c15918b841f8dfd3d3",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -36,7 +36,8 @@
     "core/bench/optimizer/value-ranges/interleave.vive",
     "core/spec/examples/nominal-phases.vive",
     "core/spec/examples/nominal-phases-mismatch.vive",
-    "core/bench/storage-growth/grow.vive"
+    "core/bench/storage-growth/grow.vive",
+    "core/bench/byte-windows/native.vive"
   ],
   "fixtures": [
     {
@@ -224,6 +225,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "positive"
+    },
+    {
+      "id": "byte-window-calls",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -278,6 +285,8 @@
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
   "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
+  "byte_windows_reference": "byte windows: shared reads, nested write/refusal/fault, scoped restoration, preflight and affine custody passed\nPNG: all five actual unfilter modes matched on nonzero-offset row windows; truncated output was untouched",
+  "byte_windows_native": "native byte windows: guarded ranges, full parent restoration, retained effects on refusal/fault, ownership and invalid actuals passed",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
   "immutable_word_fallback": "5132 native calls and 272 interpreter calls match the partial-write model",

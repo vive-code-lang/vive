@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "81a08fc8ff42e8685a3df69457408d98a47f12b6",
+  "reviewed_commit": "e175bca5e48054faf07884c15918b841f8dfd3d3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -194,7 +194,10 @@
     },
     {
       "path": "core/design/protocol-obligations/ForkOutcomes.lean"
+    },
+    {
+      "path": "core/Vive/Values/ByteWindows.lean"
     }
   ],
-  "review_reason": "Reviewed 81a08fc typed owner/sparse growth preservation, no-op/refusal and active-loan admission; mapped 3241bcf fork-outcome study separately from production behavior and ABI."
+  "review_reason": "Reviewed checked call-scoped byte windows at 638a6b4, preserved with growth and paired notes in e175bca; bounds/parent-loan proofs, preflight/refusal agreement, descriptor restoration and unchanged host ABI retain separate native/foreign limits."
 }

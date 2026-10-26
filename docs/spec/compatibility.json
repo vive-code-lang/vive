@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 3,
-  "core_reviewed_commit": "81a08fc8ff42e8685a3df69457408d98a47f12b6",
+  "core_reviewed_commit": "e175bca5e48054faf07884c15918b841f8dfd3d3",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -69,7 +69,7 @@
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "specified-candidate",
-      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs",
+      "core_status": "common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs; checked call-scoped byte windows",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -858,6 +858,18 @@
         "VC-004",
         "VC-005",
         "VC-007"
+      ]
+    },
+    {
+      "id": "byte-window-calls",
+      "path": "core/bench/byte-windows/native.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-013"
       ]
     }
   ],

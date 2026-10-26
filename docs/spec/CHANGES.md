@@ -8,6 +8,8 @@ The former `same-shape-protocol-gap` fixture is superseded by `duplicate-frame-s
 
 The `81a08fc` review adds typed `owner.grow` and `slots.reserve` under the existing reserve/outcome/loan contract. Old values and sparse occupancy survive growth, added cells are zero or vacant, and refusal retains storage. Existing source behavior, public ABI and Surface syntax/connector coverage are unchanged, so the edition and contract remain draft.3/3. The shared gate includes the committed 27-case relocation/refusal/active-loan suite. The `3241bcf` fork-outcome study is separately linked: its exact-state recovery result and two-bit native prototype introduce no production fork instruction or ABI.
 
+The `c603729` call-window feature, merged with growth at `638a6b4`, adds temporary `view[offset,count]` byte actuals. Bounds preflight precedes transfer; a shared refusal edge must admit both preflight and callee refusal states. Parent permissions, complete descriptor restoration on normal return, and full-parent host admission remain explicit. This additive syntax does not change prior calls, the C ABI or Surface syntax/connector status; draft.3/contract3 remains. The shared gate exercises the reference window/PNG driver and guarded native sanitizer/rejection suite.
+
 ## 0.1-draft.2 - contract revision 2
 
 The Core target now documents typed word and byte views, explicit resources and recursive disposal requirements, scoped read references, indexed moves, structural ordering, stable sorting by a key with an independent payload, and bounded pure-word native tabulation. Typed hexadecimal operands and additive exit lists remain separate from the ordinary System grammar. The byte-view C entry has explicit interval admission, partial-write and host-lifetime boundaries; typed references do not cross that ABI.
@@ -94,3 +96,5 @@ Interface review at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`: Reviewed 051e391
 Interface review at `6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e`: Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct.
 
 Interface review at `81a08fc8ff42e8685a3df69457408d98a47f12b6`: Reviewed 81a08fc typed owner/sparse growth preservation, no-op/refusal and active-loan admission; mapped 3241bcf fork-outcome study separately from production behavior and ABI.
+
+Interface review at `e175bca5e48054faf07884c15918b841f8dfd3d3`: Reviewed checked call-scoped byte windows at 638a6b4, preserved with growth and paired notes in e175bca; bounds/parent-loan proofs, preflight/refusal agreement, descriptor restoration and unchanged host ABI retain separate native/foreign limits.
