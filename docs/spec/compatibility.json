@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 2,
-  "core_reviewed_commit": "0c0cdc66b5924646aefc5bfbabba20766f7b03c0",
+  "core_reviewed_commit": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
   "surface_implementation": "not-started",
   "automatic_surface_lowering": "not-implemented",
   "contracts": [
@@ -212,7 +212,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "specified-candidate",
-      "core_status": "native analyses and bounded pure-word tabulation; backend trust boundaries retained",
+      "core_status": "native analyses, literal and pure-word tables, checked byte-map lowering; backend trust boundaries retained",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -649,6 +649,44 @@
         "VC-005"
       ],
       "note": "a reader and a writer cannot share an actual in one call"
+    },
+    {
+      "id": "literal-divmod",
+      "path": "core/spec/examples/literal-divmod.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "run": true,
+      "expected_result": 31,
+      "contracts": [
+        "VC-001",
+        "VC-003",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "literal-refusal",
+      "path": "core/spec/examples/literal-refusal.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "run": true,
+      "expected_result": 2,
+      "contracts": [
+        "VC-003",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "map-invalid-mapper",
+      "path": "core/spec/examples/map-invalid-mapper.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-005",
+        "VC-016"
+      ]
     }
   ]
 }

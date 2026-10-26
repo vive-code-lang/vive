@@ -1,0 +1,7 @@
+import storage
+
+private proc two_words in a:word b:word ok = err =
+  return ok
+end
+
+map invalid u8 u16le two_words

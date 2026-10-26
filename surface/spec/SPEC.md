@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
@@ -418,7 +418,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export and separate typed C word/byte-view admission | pending |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses and bounded pure-word tabulation; backend trust boundaries retained | pending |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal and pure-word tables, checked byte-map lowering; backend trust boundaries retained | pending |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
 | [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
 | [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0c0cdc66b5924646aefc5bfbabba20766f7b03c0",
+  "reviewed_commit": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -88,6 +88,15 @@
       "path": "core/Vive/Values/Native.lean"
     },
     {
+      "path": "core/Vive/Values/ByteMap.lean"
+    },
+    {
+      "path": "core/Vive/Values/CByteMap.lean"
+    },
+    {
+      "path": "core/Vive/Values/LiteralTable.lean"
+    },
+    {
       "path": "core/Vive/Values/WindowFacts.lean"
     },
     {
@@ -163,5 +172,5 @@
       "path": "core/std/rearrange.vive"
     }
   ],
-  "review_reason": "Reviewed 9dcc5f5 shrinking-window selection, invalidation and original-interpreter load theorem, with independent final-source/emission mapping for 7320 native and 80 reference observations. Added its four proof modules to the source inventory. Semantics, Surface lowering and ABI remain unchanged; performance and full spec conformance retain separate evidence."
+  "review_reason": "Reviewed b4877e0 additive literal-table, packed-byte map and divmod syntax, admission, reference behavior and native boundaries. Added their three implementation modules to the source inventory. Existing Surface grammar and lowering remain unchanged; independent runtime checks are recorded separately."
 }
