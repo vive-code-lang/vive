@@ -1,0 +1,3680 @@
+{
+  "upstream_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "cpu": "Apple M5 Max",
+  "system": "Darwin",
+  "architecture": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "method": "Both registered decoders use one thread. File reads, codec setup, a priming key when required and a warm trace are outside each interval. The interval includes avcodec_send_packet, avcodec_receive_frame, a three-pixel result sum and releasing or retaining the output through the next call. Rows are matched AB/BA pairs, nanoseconds per frame; lower is faster.",
+  "observations": [
+    {
+      "profile": "literal-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        43567,
+        43567,
+        43567
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 1643438623615958060,
+      "hold_previous": false,
+      "frames_per_observation": 196,
+      "result_sum": 270055560907042102,
+      "stock_ns": 23568.877551020407,
+      "vive_ns": 5650.510204081633,
+      "paired_ratio": 0.23795249931725287,
+      "paired_ns_per_frame": [
+        {
+          "stock": 22923.469387755104,
+          "vive": 6071.428571428572,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4493000,
+            "vive": 1190000
+          }
+        },
+        {
+          "vive": 5678.571428571428,
+          "stock": 23704.081632653062,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1113000,
+            "stock": 4646000
+          }
+        },
+        {
+          "stock": 22903.061224489797,
+          "vive": 5397.959183673469,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4489000,
+            "vive": 1058000
+          }
+        },
+        {
+          "vive": 5566.326530612245,
+          "stock": 23908.163265306124,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1091000,
+            "stock": 4686000
+          }
+        },
+        {
+          "stock": 23336.73469387755,
+          "vive": 5959.183673469388,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4574000,
+            "vive": 1168000
+          }
+        },
+        {
+          "vive": 6408.163265306122,
+          "stock": 23551.020408163266,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1256000,
+            "stock": 4616000
+          }
+        },
+        {
+          "stock": 24316.326530612245,
+          "vive": 5704.081632653061,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4766000,
+            "vive": 1118000
+          }
+        },
+        {
+          "vive": 5561.224489795918,
+          "stock": 23586.73469387755,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1090000,
+            "stock": 4623000
+          }
+        },
+        {
+          "stock": 22806.122448979593,
+          "vive": 5510.2040816326535,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4470000,
+            "vive": 1080000
+          }
+        },
+        {
+          "vive": 5607.142857142857,
+          "stock": 23724.48979591837,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1099000,
+            "stock": 4650000
+          }
+        },
+        {
+          "stock": 23010.20408163265,
+          "vive": 5729.591836734694,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4510000,
+            "vive": 1123000
+          }
+        },
+        {
+          "vive": 5622.448979591837,
+          "stock": 25030.61224489796,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1102000,
+            "stock": 4906000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 57600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "literal-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        43567,
+        43567,
+        43567
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 1643438623615958060,
+      "hold_previous": true,
+      "frames_per_observation": 196,
+      "result_sum": 270055560907042102,
+      "stock_ns": 25051.020408163266,
+      "vive_ns": 7015.306122448979,
+      "paired_ratio": 0.28149937030865235,
+      "paired_ns_per_frame": [
+        {
+          "stock": 25341.836734693876,
+          "vive": 6928.571428571428,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4967000,
+            "vive": 1358000
+          }
+        },
+        {
+          "vive": 6892.857142857143,
+          "stock": 25219.38775510204,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1351000,
+            "stock": 4943000
+          }
+        },
+        {
+          "stock": 24984.69387755102,
+          "vive": 7127.551020408163,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4897000,
+            "vive": 1397000
+          }
+        },
+        {
+          "vive": 7107.142857142857,
+          "stock": 25056.122448979593,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1393000,
+            "stock": 4911000
+          }
+        },
+        {
+          "stock": 25045.918367346938,
+          "vive": 7306.122448979592,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4909000,
+            "vive": 1432000
+          }
+        },
+        {
+          "vive": 6897.959183673469,
+          "stock": 24290.816326530614,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1352000,
+            "stock": 4761000
+          }
+        },
+        {
+          "stock": 24081.632653061224,
+          "vive": 6846.938775510204,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4720000,
+            "vive": 1342000
+          }
+        },
+        {
+          "vive": 7198.9795918367345,
+          "stock": 25780.61224489796,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1411000,
+            "stock": 5053000
+          }
+        },
+        {
+          "stock": 24913.26530612245,
+          "vive": 6877.551020408163,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4883000,
+            "vive": 1348000
+          }
+        },
+        {
+          "vive": 7122.448979591837,
+          "stock": 24964.285714285714,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1396000,
+            "stock": 4893000
+          }
+        },
+        {
+          "stock": 25846.938775510203,
+          "vive": 6903.061224489796,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 5066000,
+            "vive": 1353000
+          }
+        },
+        {
+          "vive": 7102.040816326531,
+          "stock": 25423.469387755104,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1392000,
+            "stock": 4983000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 57600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        907,
+        907,
+        907,
+        907
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 15036584866594145536,
+      "hold_previous": false,
+      "frames_per_observation": 196,
+      "result_sum": 5898558885276523136,
+      "stock_ns": 4150.510204081633,
+      "vive_ns": 5752.551020408163,
+      "paired_ratio": 1.3706272286379493,
+      "paired_ns_per_frame": [
+        {
+          "stock": 4076.530612244898,
+          "vive": 5836.734693877551,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 799000,
+            "vive": 1144000
+          }
+        },
+        {
+          "vive": 5709.183673469388,
+          "stock": 4102.040816326531,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1119000,
+            "stock": 804000
+          }
+        },
+        {
+          "stock": 4178.571428571428,
+          "vive": 5459.183673469388,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 819000,
+            "vive": 1070000
+          }
+        },
+        {
+          "vive": 5693.877551020408,
+          "stock": 4107.142857142857,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1116000,
+            "stock": 805000
+          }
+        },
+        {
+          "stock": 4122.448979591837,
+          "vive": 5739.7959183673465,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 808000,
+            "vive": 1125000
+          }
+        },
+        {
+          "vive": 5765.306122448979,
+          "stock": 5270.408163265306,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1130000,
+            "stock": 1033000
+          }
+        },
+        {
+          "stock": 4913.265306122449,
+          "vive": 6428.571428571428,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 963000,
+            "vive": 1260000
+          }
+        },
+        {
+          "vive": 7397.959183673469,
+          "stock": 7091.836734693878,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1450000,
+            "stock": 1390000
+          }
+        },
+        {
+          "stock": 6147.959183673469,
+          "vive": 10066.326530612245,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1205000,
+            "vive": 1973000
+          }
+        },
+        {
+          "vive": 5551.0204081632655,
+          "stock": 4096.938775510204,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1088000,
+            "stock": 803000
+          }
+        },
+        {
+          "stock": 4112.244897959184,
+          "vive": 5510.2040816326535,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 806000,
+            "vive": 1080000
+          }
+        },
+        {
+          "vive": 5933.673469387755,
+          "stock": 4270.408163265306,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1163000,
+            "stock": 837000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 57600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        907,
+        907,
+        907,
+        907
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 15036584866594145536,
+      "hold_previous": true,
+      "frames_per_observation": 196,
+      "result_sum": 5898558885276523136,
+      "stock_ns": 4647.959183673469,
+      "vive_ns": 5974.489795918367,
+      "paired_ratio": 1.2909493624415673,
+      "paired_ns_per_frame": [
+        {
+          "stock": 4561.224489795918,
+          "vive": 6056.122448979592,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 894000,
+            "vive": 1187000
+          }
+        },
+        {
+          "vive": 6015.306122448979,
+          "stock": 4505.102040816327,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1179000,
+            "stock": 883000
+          }
+        },
+        {
+          "stock": 4688.775510204082,
+          "vive": 5969.3877551020405,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 919000,
+            "vive": 1170000
+          }
+        },
+        {
+          "vive": 6260.2040816326535,
+          "stock": 4653.061224489796,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1227000,
+            "stock": 912000
+          }
+        },
+        {
+          "stock": 4688.775510204082,
+          "vive": 5938.775510204082,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 919000,
+            "vive": 1164000
+          }
+        },
+        {
+          "vive": 5928.571428571428,
+          "stock": 4581.632653061224,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1162000,
+            "stock": 898000
+          }
+        },
+        {
+          "stock": 4719.3877551020405,
+          "vive": 5806.122448979592,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 925000,
+            "vive": 1138000
+          }
+        },
+        {
+          "vive": 6244.897959183673,
+          "stock": 4678.571428571428,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1224000,
+            "stock": 917000
+          }
+        },
+        {
+          "stock": 4617.34693877551,
+          "vive": 5908.163265306122,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 905000,
+            "vive": 1158000
+          }
+        },
+        {
+          "vive": 5913.265306122449,
+          "stock": 4709.183673469388,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1159000,
+            "stock": 923000
+          }
+        },
+        {
+          "stock": 4612.244897959184,
+          "vive": 6280.6122448979595,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 904000,
+            "vive": 1231000
+          }
+        },
+        {
+          "vive": 5979.591836734694,
+          "stock": 4642.857142857143,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1172000,
+            "stock": 910000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 57600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        43567,
+        39,
+        39,
+        102,
+        39,
+        39,
+        102
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 518400,
+      "qualification_sum": 2604693282966849792,
+      "hold_previous": false,
+      "frames_per_observation": 258,
+      "result_sum": 378273554912395648,
+      "stock_ns": 158.91472868217053,
+      "vive_ns": 166.66666666666666,
+      "paired_ratio": 1.0609756097560976,
+      "paired_ns_per_frame": [
+        {
+          "stock": 158.91472868217053,
+          "vive": 162.7906976744186,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 41000,
+            "vive": 42000
+          }
+        },
+        {
+          "vive": 166.66666666666666,
+          "stock": 151.1627906976744,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 43000,
+            "stock": 39000
+          }
+        },
+        {
+          "stock": 162.7906976744186,
+          "vive": 155.03875968992247,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 42000,
+            "vive": 40000
+          }
+        },
+        {
+          "vive": 166.66666666666666,
+          "stock": 158.91472868217053,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 43000,
+            "stock": 41000
+          }
+        },
+        {
+          "stock": 158.91472868217053,
+          "vive": 170.54263565891472,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 41000,
+            "vive": 44000
+          }
+        },
+        {
+          "vive": 166.66666666666666,
+          "stock": 158.91472868217053,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 43000,
+            "stock": 41000
+          }
+        },
+        {
+          "stock": 162.7906976744186,
+          "vive": 170.54263565891472,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 42000,
+            "vive": 44000
+          }
+        },
+        {
+          "vive": 166.66666666666666,
+          "stock": 155.03875968992247,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 43000,
+            "stock": 40000
+          }
+        },
+        {
+          "stock": 151.1627906976744,
+          "vive": 182.1705426356589,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 39000,
+            "vive": 47000
+          }
+        },
+        {
+          "vive": 170.54263565891472,
+          "stock": 162.7906976744186,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 44000,
+            "stock": 42000
+          }
+        },
+        {
+          "stock": 147.28682170542635,
+          "vive": 174.41860465116278,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 38000,
+            "vive": 45000
+          }
+        },
+        {
+          "vive": 162.7906976744186,
+          "stock": 147.28682170542635,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 42000,
+            "stock": 38000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 86256
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        43567,
+        39,
+        39,
+        102,
+        39,
+        39,
+        102
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 518400,
+      "qualification_sum": 2604693282966849792,
+      "hold_previous": true,
+      "frames_per_observation": 258,
+      "result_sum": 378273554912395648,
+      "stock_ns": 734.4961240310078,
+      "vive_ns": 761.6279069767442,
+      "paired_ratio": 1.0107477417196387,
+      "paired_ns_per_frame": [
+        {
+          "stock": 759.6899224806201,
+          "vive": 763.5658914728682,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 196000,
+            "vive": 197000
+          }
+        },
+        {
+          "vive": 693.7984496124031,
+          "stock": 717.0542635658915,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 179000,
+            "stock": 185000
+          }
+        },
+        {
+          "stock": 736.4341085271318,
+          "vive": 720.9302325581396,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 190000,
+            "vive": 186000
+          }
+        },
+        {
+          "vive": 883.7209302325581,
+          "stock": 790.6976744186046,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 228000,
+            "stock": 204000
+          }
+        },
+        {
+          "stock": 759.6899224806201,
+          "vive": 763.5658914728682,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 196000,
+            "vive": 197000
+          }
+        },
+        {
+          "vive": 786.8217054263566,
+          "stock": 736.4341085271318,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 203000,
+            "stock": 190000
+          }
+        },
+        {
+          "stock": 697.6744186046511,
+          "vive": 759.6899224806201,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 180000,
+            "vive": 196000
+          }
+        },
+        {
+          "vive": 720.9302325581396,
+          "stock": 709.3023255813954,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 186000,
+            "stock": 183000
+          }
+        },
+        {
+          "stock": 771.3178294573644,
+          "vive": 705.4263565891473,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 199000,
+            "vive": 182000
+          }
+        },
+        {
+          "vive": 686.046511627907,
+          "stock": 713.1782945736434,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 177000,
+            "stock": 184000
+          }
+        },
+        {
+          "stock": 709.3023255813954,
+          "vive": 844.9612403100775,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 183000,
+            "vive": 218000
+          }
+        },
+        {
+          "vive": 856.5891472868217,
+          "stock": 732.5581395348837,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 221000,
+            "stock": 189000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 86256
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 10165707985606772224,
+      "hold_previous": false,
+      "frames_per_observation": 1024,
+      "result_sum": 10418485766266224640,
+      "stock_ns": 189.453125,
+      "vive_ns": 212.890625,
+      "paired_ratio": 1.00797845816296,
+      "paired_ns_per_frame": [
+        {
+          "stock": 131.8359375,
+          "vive": 242.1875,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 135000,
+            "vive": 248000
+          }
+        },
+        {
+          "vive": 316.40625,
+          "stock": 350.5859375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 324000,
+            "stock": 359000
+          }
+        },
+        {
+          "stock": 164.0625,
+          "vive": 240.234375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 168000,
+            "vive": 246000
+          }
+        },
+        {
+          "vive": 171.875,
+          "stock": 157.2265625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 176000,
+            "stock": 161000
+          }
+        },
+        {
+          "stock": 191.40625,
+          "vive": 309.5703125,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 196000,
+            "vive": 317000
+          }
+        },
+        {
+          "vive": 185.546875,
+          "stock": 180.6640625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 190000,
+            "stock": 185000
+          }
+        },
+        {
+          "stock": 284.1796875,
+          "vive": 169.921875,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 291000,
+            "vive": 174000
+          }
+        },
+        {
+          "vive": 261.71875,
+          "stock": 264.6484375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 268000,
+            "stock": 271000
+          }
+        },
+        {
+          "stock": 184.5703125,
+          "vive": 246.09375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 189000,
+            "vive": 252000
+          }
+        },
+        {
+          "vive": 167.96875,
+          "stock": 208.984375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 172000,
+            "stock": 214000
+          }
+        },
+        {
+          "stock": 299.8046875,
+          "vive": 163.0859375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 307000,
+            "vive": 167000
+          }
+        },
+        {
+          "vive": 165.0390625,
+          "stock": 187.5,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 169000,
+            "stock": 192000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 57600
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        43567,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 345600,
+      "qualification_sum": 10165707985606772224,
+      "hold_previous": true,
+      "frames_per_observation": 1024,
+      "result_sum": 10418485766266224640,
+      "stock_ns": 245.60546875,
+      "vive_ns": 177.734375,
+      "paired_ratio": 0.9431261140819964,
+      "paired_ns_per_frame": [
+        {
+          "stock": 199.21875,
+          "vive": 170.8984375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 204000,
+            "vive": 175000
+          }
+        },
+        {
+          "vive": 435.546875,
+          "stock": 257.8125,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 446000,
+            "stock": 264000
+          }
+        },
+        {
+          "stock": 290.0390625,
+          "vive": 172.8515625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 297000,
+            "vive": 177000
+          }
+        },
+        {
+          "vive": 270.5078125,
+          "stock": 252.9296875,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 277000,
+            "stock": 259000
+          }
+        },
+        {
+          "stock": 174.8046875,
+          "vive": 352.5390625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 179000,
+            "vive": 361000
+          }
+        },
+        {
+          "vive": 176.7578125,
+          "stock": 171.875,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 181000,
+            "stock": 176000
+          }
+        },
+        {
+          "stock": 262.6953125,
+          "vive": 172.8515625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 269000,
+            "vive": 177000
+          }
+        },
+        {
+          "vive": 177.734375,
+          "stock": 281.25,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 182000,
+            "stock": 288000
+          }
+        },
+        {
+          "stock": 182.6171875,
+          "vive": 315.4296875,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 187000,
+            "vive": 323000
+          }
+        },
+        {
+          "vive": 262.6953125,
+          "stock": 253.90625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 269000,
+            "stock": 260000
+          }
+        },
+        {
+          "stock": 238.28125,
+          "vive": 177.734375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 244000,
+            "vive": 182000
+          }
+        },
+        {
+          "vive": 170.8984375,
+          "stock": 208.0078125,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 175000,
+            "stock": 213000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 57600
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        43567,
+        63,
+        7,
+        63,
+        51,
+        43408,
+        7,
+        63,
+        51,
+        7,
+        43285,
+        63,
+        51
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 1123200,
+      "qualification_sum": 4397314148023735168,
+      "hold_previous": false,
+      "frames_per_observation": 195,
+      "result_sum": 11289024984713731206,
+      "stock_ns": 7476.923076923076,
+      "vive_ns": 2956.4102564102564,
+      "paired_ratio": 0.39362268915536025,
+      "paired_ns_per_frame": [
+        {
+          "stock": 8933.333333333334,
+          "vive": 2856.4102564102564,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1742000,
+            "vive": 557000
+          }
+        },
+        {
+          "vive": 3230.769230769231,
+          "stock": 7748.717948717948,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 630000,
+            "stock": 1511000
+          }
+        },
+        {
+          "stock": 7774.358974358975,
+          "vive": 2656.4102564102564,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1516000,
+            "vive": 518000
+          }
+        },
+        {
+          "vive": 2912.8205128205127,
+          "stock": 7425.641025641025,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 568000,
+            "stock": 1448000
+          }
+        },
+        {
+          "stock": 7379.48717948718,
+          "vive": 2871.7948717948716,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1439000,
+            "vive": 560000
+          }
+        },
+        {
+          "vive": 3066.6666666666665,
+          "stock": 7764.102564102564,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 598000,
+            "stock": 1514000
+          }
+        },
+        {
+          "stock": 7528.205128205128,
+          "vive": 2892.3076923076924,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1468000,
+            "vive": 564000
+          }
+        },
+        {
+          "vive": 3000.0,
+          "stock": 6774.358974358975,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 585000,
+            "stock": 1321000
+          }
+        },
+        {
+          "stock": 7384.615384615385,
+          "vive": 2800.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1440000,
+            "vive": 546000
+          }
+        },
+        {
+          "vive": 3230.769230769231,
+          "stock": 7117.948717948718,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 630000,
+            "stock": 1388000
+          }
+        },
+        {
+          "stock": 7000.0,
+          "vive": 3856.4102564102564,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1365000,
+            "vive": 752000
+          }
+        },
+        {
+          "vive": 3271.7948717948716,
+          "stock": 8056.410256410257,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 638000,
+            "stock": 1571000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 42969,
+        "repeated": 399,
+        "preserved": 143832
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 160,
+      "height": 90,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        43567,
+        63,
+        7,
+        63,
+        51,
+        43408,
+        7,
+        63,
+        51,
+        7,
+        43285,
+        63,
+        51
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 1123200,
+      "qualification_sum": 4397314148023735168,
+      "hold_previous": true,
+      "frames_per_observation": 195,
+      "result_sum": 11289024984713731206,
+      "stock_ns": 9405.128205128205,
+      "vive_ns": 4546.153846153846,
+      "paired_ratio": 0.476015676081464,
+      "paired_ns_per_frame": [
+        {
+          "stock": 9276.923076923076,
+          "vive": 5333.333333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1809000,
+            "vive": 1040000
+          }
+        },
+        {
+          "vive": 4312.820512820513,
+          "stock": 8835.897435897436,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 841000,
+            "stock": 1723000
+          }
+        },
+        {
+          "stock": 8835.897435897436,
+          "vive": 3846.153846153846,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1723000,
+            "vive": 750000
+          }
+        },
+        {
+          "vive": 4728.205128205128,
+          "stock": 8846.153846153846,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 922000,
+            "stock": 1725000
+          }
+        },
+        {
+          "stock": 9471.794871794871,
+          "vive": 4153.846153846154,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1847000,
+            "vive": 810000
+          }
+        },
+        {
+          "vive": 4569.2307692307695,
+          "stock": 9482.051282051281,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 891000,
+            "stock": 1849000
+          }
+        },
+        {
+          "stock": 9620.51282051282,
+          "vive": 4523.076923076923,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1876000,
+            "vive": 882000
+          }
+        },
+        {
+          "vive": 4794.871794871795,
+          "stock": 10251.28205128205,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 935000,
+            "stock": 1999000
+          }
+        },
+        {
+          "stock": 6825.641025641025,
+          "vive": 3758.974358974359,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1331000,
+            "vive": 733000
+          }
+        },
+        {
+          "vive": 4682.051282051282,
+          "stock": 9964.102564102564,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 913000,
+            "stock": 1943000
+          }
+        },
+        {
+          "stock": 9523.076923076924,
+          "vive": 4415.384615384615,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1857000,
+            "vive": 861000
+          }
+        },
+        {
+          "vive": 4928.205128205128,
+          "stock": 9338.461538461539,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 961000,
+            "stock": 1821000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 42969,
+        "repeated": 399,
+        "preserved": 143832
+      }
+    },
+    {
+      "profile": "literal-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        694087,
+        694087,
+        694087
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15865015257917393452,
+      "hold_previous": false,
+      "frames_per_observation": 12,
+      "result_sum": 9505592447107894850,
+      "stock_ns": 536541.6666666667,
+      "vive_ns": 187833.33333333334,
+      "paired_ratio": 0.3555101250409366,
+      "paired_ns_per_frame": [
+        {
+          "stock": 538166.6666666666,
+          "vive": 215000.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 6458000,
+            "vive": 2580000
+          }
+        },
+        {
+          "vive": 219083.33333333334,
+          "stock": 545000.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 2629000,
+            "stock": 6540000
+          }
+        },
+        {
+          "stock": 528500.0,
+          "vive": 187583.33333333334,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 6342000,
+            "vive": 2251000
+          }
+        },
+        {
+          "vive": 225166.66666666666,
+          "stock": 537500.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 2702000,
+            "stock": 6450000
+          }
+        },
+        {
+          "stock": 594750.0,
+          "vive": 148833.33333333334,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7137000,
+            "vive": 1786000
+          }
+        },
+        {
+          "vive": 188083.33333333334,
+          "stock": 527666.6666666666,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 2257000,
+            "stock": 6332000
+          }
+        },
+        {
+          "stock": 535583.3333333334,
+          "vive": 199500.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 6427000,
+            "vive": 2394000
+          }
+        },
+        {
+          "vive": 194333.33333333334,
+          "stock": 545750.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 2332000,
+            "stock": 6549000
+          }
+        },
+        {
+          "stock": 596166.6666666666,
+          "vive": 126166.66666666667,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7154000,
+            "vive": 1514000
+          }
+        },
+        {
+          "vive": 139083.33333333334,
+          "stock": 401833.3333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1669000,
+            "stock": 4822000
+          }
+        },
+        {
+          "stock": 399500.0,
+          "vive": 113083.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4794000,
+            "vive": 1357000
+          }
+        },
+        {
+          "vive": 112250.0,
+          "stock": 397666.6666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1347000,
+            "stock": 4772000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 921600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "literal-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        694087,
+        694087,
+        694087
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15865015257917393452,
+      "hold_previous": true,
+      "frames_per_observation": 12,
+      "result_sum": 9505592447107894850,
+      "stock_ns": 400000.0,
+      "vive_ns": 111208.33333333333,
+      "paired_ratio": 0.27833454948106684,
+      "paired_ns_per_frame": [
+        {
+          "stock": 442250.0,
+          "vive": 108416.66666666667,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 5307000,
+            "vive": 1301000
+          }
+        },
+        {
+          "vive": 126750.0,
+          "stock": 403333.3333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1521000,
+            "stock": 4840000
+          }
+        },
+        {
+          "stock": 401333.3333333333,
+          "vive": 112750.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4816000,
+            "vive": 1353000
+          }
+        },
+        {
+          "vive": 109500.0,
+          "stock": 397500.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1314000,
+            "stock": 4770000
+          }
+        },
+        {
+          "stock": 397250.0,
+          "vive": 109250.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4767000,
+            "vive": 1311000
+          }
+        },
+        {
+          "vive": 109916.66666666667,
+          "stock": 402750.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1319000,
+            "stock": 4833000
+          }
+        },
+        {
+          "stock": 399500.0,
+          "vive": 111583.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4794000,
+            "vive": 1339000
+          }
+        },
+        {
+          "vive": 113416.66666666667,
+          "stock": 397000.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1361000,
+            "stock": 4764000
+          }
+        },
+        {
+          "stock": 397333.3333333333,
+          "vive": 111750.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4768000,
+            "vive": 1341000
+          }
+        },
+        {
+          "vive": 111083.33333333333,
+          "stock": 400500.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1333000,
+            "stock": 4806000
+          }
+        },
+        {
+          "stock": 397666.6666666667,
+          "vive": 111333.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 4772000,
+            "vive": 1336000
+          }
+        },
+        {
+          "vive": 108583.33333333333,
+          "stock": 410500.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1303000,
+            "stock": 4926000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 921600,
+        "repeated": 0,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        9367,
+        9367,
+        9367,
+        9367
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15036584866594145536,
+      "hold_previous": false,
+      "frames_per_observation": 12,
+      "result_sum": 14065070012645631872,
+      "stock_ns": 70416.66666666666,
+      "vive_ns": 91041.66666666666,
+      "paired_ratio": 1.292905201003899,
+      "paired_ns_per_frame": [
+        {
+          "stock": 70666.66666666667,
+          "vive": 91250.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 848000,
+            "vive": 1095000
+          }
+        },
+        {
+          "vive": 89916.66666666667,
+          "stock": 71583.33333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1079000,
+            "stock": 859000
+          }
+        },
+        {
+          "stock": 70583.33333333333,
+          "vive": 89833.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 847000,
+            "vive": 1078000
+          }
+        },
+        {
+          "vive": 90416.66666666667,
+          "stock": 70083.33333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1085000,
+            "stock": 841000
+          }
+        },
+        {
+          "stock": 70083.33333333333,
+          "vive": 97416.66666666667,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 841000,
+            "vive": 1169000
+          }
+        },
+        {
+          "vive": 90833.33333333333,
+          "stock": 70166.66666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1090000,
+            "stock": 842000
+          }
+        },
+        {
+          "stock": 71916.66666666667,
+          "vive": 90750.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 863000,
+            "vive": 1089000
+          }
+        },
+        {
+          "vive": 90583.33333333333,
+          "stock": 72000.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1087000,
+            "stock": 864000
+          }
+        },
+        {
+          "stock": 70583.33333333333,
+          "vive": 92416.66666666667,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 847000,
+            "vive": 1109000
+          }
+        },
+        {
+          "vive": 91500.0,
+          "stock": 69833.33333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1098000,
+            "stock": 838000
+          }
+        },
+        {
+          "stock": 69500.0,
+          "vive": 98333.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 834000,
+            "vive": 1180000
+          }
+        },
+        {
+          "vive": 97750.0,
+          "stock": 70250.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1173000,
+            "stock": 843000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 921600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "repeat-key",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "key",
+        "key",
+        "key"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        9367,
+        9367,
+        9367,
+        9367
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 15036584866594145536,
+      "hold_previous": true,
+      "frames_per_observation": 12,
+      "result_sum": 14065070012645631872,
+      "stock_ns": 95666.66666666667,
+      "vive_ns": 108166.66666666666,
+      "paired_ratio": 1.1624478024209928,
+      "paired_ns_per_frame": [
+        {
+          "stock": 96750.0,
+          "vive": 106083.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1161000,
+            "vive": 1273000
+          }
+        },
+        {
+          "vive": 108833.33333333333,
+          "stock": 91666.66666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1306000,
+            "stock": 1100000
+          }
+        },
+        {
+          "stock": 97583.33333333333,
+          "vive": 107500.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1171000,
+            "vive": 1290000
+          }
+        },
+        {
+          "vive": 125833.33333333333,
+          "stock": 97333.33333333333,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1510000,
+            "stock": 1168000
+          }
+        },
+        {
+          "stock": 95416.66666666667,
+          "vive": 117916.66666666667,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1145000,
+            "vive": 1415000
+          }
+        },
+        {
+          "vive": 104500.0,
+          "stock": 97166.66666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1254000,
+            "stock": 1166000
+          }
+        },
+        {
+          "stock": 80750.0,
+          "vive": 109083.33333333333,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 969000,
+            "vive": 1309000
+          }
+        },
+        {
+          "vive": 118916.66666666667,
+          "stock": 95916.66666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1427000,
+            "stock": 1151000
+          }
+        },
+        {
+          "stock": 82750.0,
+          "vive": 119750.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 993000,
+            "vive": 1437000
+          }
+        },
+        {
+          "vive": 106083.33333333333,
+          "stock": 93250.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1273000,
+            "stock": 1119000
+          }
+        },
+        {
+          "stock": 96250.0,
+          "vive": 105000.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1155000,
+            "vive": 1260000
+          }
+        },
+        {
+          "vive": 99916.66666666667,
+          "stock": 88666.66666666667,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 1199000,
+            "stock": 1064000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 921600,
+        "preserved": 0
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        694087,
+        45,
+        45,
+        108,
+        45,
+        45,
+        108
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 8294400,
+      "qualification_sum": 15858530019221945856,
+      "hold_previous": false,
+      "frames_per_observation": 258,
+      "result_sum": 10798201252202722560,
+      "stock_ns": 166.66666666666666,
+      "vive_ns": 174.41860465116278,
+      "paired_ratio": 1.0564182194616978,
+      "paired_ns_per_frame": [
+        {
+          "stock": 174.41860465116278,
+          "vive": 166.66666666666666,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 45000,
+            "vive": 43000
+          }
+        },
+        {
+          "vive": 166.66666666666666,
+          "stock": 166.66666666666666,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 43000,
+            "stock": 43000
+          }
+        },
+        {
+          "stock": 158.91472868217053,
+          "vive": 182.1705426356589,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 41000,
+            "vive": 47000
+          }
+        },
+        {
+          "vive": 189.92248062015503,
+          "stock": 178.29457364341084,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 49000,
+            "stock": 46000
+          }
+        },
+        {
+          "stock": 162.7906976744186,
+          "vive": 174.41860465116278,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 42000,
+            "vive": 45000
+          }
+        },
+        {
+          "vive": 178.29457364341084,
+          "stock": 166.66666666666666,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 46000,
+            "stock": 43000
+          }
+        },
+        {
+          "stock": 162.7906976744186,
+          "vive": 178.29457364341084,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 42000,
+            "vive": 46000
+          }
+        },
+        {
+          "vive": 174.41860465116278,
+          "stock": 166.66666666666666,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 45000,
+            "stock": 43000
+          }
+        },
+        {
+          "stock": 170.54263565891472,
+          "vive": 174.41860465116278,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 44000,
+            "vive": 45000
+          }
+        },
+        {
+          "vive": 178.29457364341084,
+          "stock": 158.91472868217053,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 46000,
+            "stock": 41000
+          }
+        },
+        {
+          "stock": 166.66666666666666,
+          "vive": 170.54263565891472,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 43000,
+            "vive": 44000
+          }
+        },
+        {
+          "vive": 170.54263565891472,
+          "stock": 162.7906976744186,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 44000,
+            "stock": 42000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 1382256
+      }
+    },
+    {
+      "profile": "delta",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 6,
+      "bytes_per_packet": [
+        694087,
+        45,
+        45,
+        108,
+        45,
+        45,
+        108
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 8294400,
+      "qualification_sum": 15858530019221945856,
+      "hold_previous": true,
+      "frames_per_observation": 258,
+      "result_sum": 10798201252202722560,
+      "stock_ns": 27866.279069767443,
+      "vive_ns": 35453.48837209302,
+      "paired_ratio": 1.1654855881069945,
+      "paired_ns_per_frame": [
+        {
+          "stock": 27856.58914728682,
+          "vive": 38310.07751937985,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7187000,
+            "vive": 9884000
+          }
+        },
+        {
+          "vive": 22414.728682170542,
+          "stock": 28658.91472868217,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 5783000,
+            "stock": 7394000
+          }
+        },
+        {
+          "stock": 27875.96899224806,
+          "vive": 41344.96124031008,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7192000,
+            "vive": 10667000
+          }
+        },
+        {
+          "vive": 26895.3488372093,
+          "stock": 28368.217054263565,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 6939000,
+            "stock": 7319000
+          }
+        },
+        {
+          "stock": 29945.736434108527,
+          "vive": 37073.64341085271,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7726000,
+            "vive": 9565000
+          }
+        },
+        {
+          "vive": 25825.581395348836,
+          "stock": 27027.131782945737,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 6663000,
+            "stock": 6973000
+          }
+        },
+        {
+          "stock": 26732.558139534885,
+          "vive": 39139.53488372093,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 6897000,
+            "vive": 10098000
+          }
+        },
+        {
+          "vive": 40883.72093023256,
+          "stock": 37406.976744186046,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 10548000,
+            "stock": 9651000
+          }
+        },
+        {
+          "stock": 29635.658914728683,
+          "vive": 14003.875968992248,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 7646000,
+            "vive": 3613000
+          }
+        },
+        {
+          "vive": 42360.46511627907,
+          "stock": 12848.837209302326,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 10929000,
+            "stock": 3315000
+          }
+        },
+        {
+          "stock": 26538.75968992248,
+          "vive": 28050.387596899225,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 6847000,
+            "vive": 7237000
+          }
+        },
+        {
+          "vive": 33833.333333333336,
+          "stock": 25492.248062015504,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 8729000,
+            "stock": 6577000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 48,
+        "repeated": 96,
+        "preserved": 1382256
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 5940540546198656000,
+      "hold_previous": false,
+      "frames_per_observation": 1024,
+      "result_sum": 15065539514492125184,
+      "stock_ns": 130.37109375,
+      "vive_ns": 135.7421875,
+      "paired_ratio": 1.0301606288448393,
+      "paired_ns_per_frame": [
+        {
+          "stock": 141.6015625,
+          "vive": 143.5546875,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 145000,
+            "vive": 147000
+          }
+        },
+        {
+          "vive": 131.8359375,
+          "stock": 128.90625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 135000,
+            "stock": 132000
+          }
+        },
+        {
+          "stock": 129.8828125,
+          "vive": 141.6015625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 133000,
+            "vive": 145000
+          }
+        },
+        {
+          "vive": 156.25,
+          "stock": 118.1640625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 160000,
+            "stock": 121000
+          }
+        },
+        {
+          "stock": 133.7890625,
+          "vive": 133.7890625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 137000,
+            "vive": 137000
+          }
+        },
+        {
+          "vive": 136.71875,
+          "stock": 126.953125,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 140000,
+            "stock": 130000
+          }
+        },
+        {
+          "stock": 129.8828125,
+          "vive": 134.765625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 133000,
+            "vive": 138000
+          }
+        },
+        {
+          "vive": 133.7890625,
+          "stock": 130.859375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 137000,
+            "stock": 134000
+          }
+        },
+        {
+          "stock": 131.8359375,
+          "vive": 132.8125,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 135000,
+            "vive": 136000
+          }
+        },
+        {
+          "vive": 139.6484375,
+          "stock": 133.7890625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 143000,
+            "stock": 137000
+          }
+        },
+        {
+          "stock": 136.71875,
+          "vive": 128.90625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 140000,
+            "vive": 132000
+          }
+        },
+        {
+          "vive": 137.6953125,
+          "stock": 129.8828125,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 141000,
+            "stock": 133000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 921600
+      }
+    },
+    {
+      "profile": "duplicate",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "duplicate",
+        "duplicate",
+        "duplicate",
+        "duplicate"
+      ],
+      "first_timed": 1,
+      "packets_per_cycle": 4,
+      "bytes_per_packet": [
+        694087,
+        7,
+        7,
+        7,
+        7
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 5529600,
+      "qualification_sum": 5940540546198656000,
+      "hold_previous": true,
+      "frames_per_observation": 1024,
+      "result_sum": 15065539514492125184,
+      "stock_ns": 137.6953125,
+      "vive_ns": 141.11328125,
+      "paired_ratio": 1.0212301587301587,
+      "paired_ns_per_frame": [
+        {
+          "stock": 142.578125,
+          "vive": 139.6484375,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 146000,
+            "vive": 143000
+          }
+        },
+        {
+          "vive": 141.6015625,
+          "stock": 155.2734375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 145000,
+            "stock": 159000
+          }
+        },
+        {
+          "stock": 135.7421875,
+          "vive": 140.625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 139000,
+            "vive": 144000
+          }
+        },
+        {
+          "vive": 140.625,
+          "stock": 136.71875,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 144000,
+            "stock": 140000
+          }
+        },
+        {
+          "stock": 136.71875,
+          "vive": 142.578125,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 140000,
+            "vive": 146000
+          }
+        },
+        {
+          "vive": 141.6015625,
+          "stock": 130.859375,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 145000,
+            "stock": 134000
+          }
+        },
+        {
+          "stock": 144.53125,
+          "vive": 140.625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 148000,
+            "vive": 144000
+          }
+        },
+        {
+          "vive": 142.578125,
+          "stock": 140.625,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 146000,
+            "stock": 144000
+          }
+        },
+        {
+          "stock": 139.6484375,
+          "vive": 134.765625,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 143000,
+            "vive": 138000
+          }
+        },
+        {
+          "vive": 143.5546875,
+          "stock": 132.8125,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 147000,
+            "stock": 136000
+          }
+        },
+        {
+          "stock": 130.859375,
+          "vive": 143.5546875,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 134000,
+            "vive": 147000
+          }
+        },
+        {
+          "vive": 139.6484375,
+          "stock": 138.671875,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 143000,
+            "stock": 142000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 0,
+        "repeated": 0,
+        "preserved": 921600
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        694087,
+        75,
+        7,
+        75,
+        63,
+        693922,
+        7,
+        75,
+        63,
+        7,
+        693799,
+        75,
+        63
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 17971200,
+      "qualification_sum": 6831099676547461376,
+      "hold_previous": false,
+      "frames_per_observation": 13,
+      "result_sum": 10901950071255345876,
+      "stock_ns": 88769.23076923078,
+      "vive_ns": 23538.46153846154,
+      "paired_ratio": 0.26517557202114633,
+      "paired_ns_per_frame": [
+        {
+          "stock": 88384.61538461539,
+          "vive": 23230.76923076923,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1149000,
+            "vive": 302000
+          }
+        },
+        {
+          "vive": 22538.46153846154,
+          "stock": 88000.0,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 293000,
+            "stock": 1144000
+          }
+        },
+        {
+          "stock": 87461.53846153847,
+          "vive": 24153.846153846152,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1137000,
+            "vive": 314000
+          }
+        },
+        {
+          "vive": 23692.30769230769,
+          "stock": 89538.46153846153,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 308000,
+            "stock": 1164000
+          }
+        },
+        {
+          "stock": 89384.61538461539,
+          "vive": 23153.846153846152,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1162000,
+            "vive": 301000
+          }
+        },
+        {
+          "vive": 22769.23076923077,
+          "stock": 89384.61538461539,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 296000,
+            "stock": 1162000
+          }
+        },
+        {
+          "stock": 89615.38461538461,
+          "vive": 23846.153846153848,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1165000,
+            "vive": 310000
+          }
+        },
+        {
+          "vive": 22153.846153846152,
+          "stock": 86153.84615384616,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 288000,
+            "stock": 1120000
+          }
+        },
+        {
+          "stock": 86076.92307692308,
+          "vive": 23384.615384615383,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1119000,
+            "vive": 304000
+          }
+        },
+        {
+          "vive": 24769.23076923077,
+          "stock": 89615.38461538461,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 322000,
+            "stock": 1165000
+          }
+        },
+        {
+          "stock": 85692.30769230769,
+          "vive": 23692.30769230769,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1114000,
+            "vive": 308000
+          }
+        },
+        {
+          "vive": 23692.30769230769,
+          "stock": 89153.84615384616,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 308000,
+            "stock": 1159000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 690969,
+        "repeated": 399,
+        "preserved": 2303832
+      }
+    },
+    {
+      "profile": "mixed",
+      "width": 640,
+      "height": 360,
+      "packet_kinds": [
+        "key",
+        "delta",
+        "duplicate",
+        "delta",
+        "delta",
+        "key",
+        "duplicate",
+        "delta",
+        "delta",
+        "duplicate",
+        "key",
+        "delta",
+        "delta"
+      ],
+      "first_timed": 0,
+      "packets_per_cycle": 13,
+      "bytes_per_packet": [
+        694087,
+        75,
+        7,
+        75,
+        63,
+        693922,
+        7,
+        75,
+        63,
+        7,
+        693799,
+        75,
+        63
+      ],
+      "qualification_rgb_bytes_per_variant_and_policy": 17971200,
+      "qualification_sum": 6831099676547461376,
+      "hold_previous": true,
+      "frames_per_observation": 13,
+      "result_sum": 10901950071255345876,
+      "stock_ns": 98230.76923076923,
+      "vive_ns": 35807.69230769231,
+      "paired_ratio": 0.35452150227067775,
+      "paired_ns_per_frame": [
+        {
+          "stock": 105307.69230769231,
+          "vive": 35615.38461538462,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1369000,
+            "vive": 463000
+          }
+        },
+        {
+          "vive": 32538.46153846154,
+          "stock": 100307.69230769231,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 423000,
+            "stock": 1304000
+          }
+        },
+        {
+          "stock": 97076.92307692308,
+          "vive": 36000.0,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1262000,
+            "vive": 468000
+          }
+        },
+        {
+          "vive": 43153.846153846156,
+          "stock": 101384.61538461539,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 561000,
+            "stock": 1318000
+          }
+        },
+        {
+          "stock": 91461.53846153847,
+          "vive": 36615.38461538462,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1189000,
+            "vive": 476000
+          }
+        },
+        {
+          "vive": 41230.769230769234,
+          "stock": 98307.69230769231,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 536000,
+            "stock": 1278000
+          }
+        },
+        {
+          "stock": 98153.84615384616,
+          "vive": 32076.923076923078,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1276000,
+            "vive": 417000
+          }
+        },
+        {
+          "vive": 40692.307692307695,
+          "stock": 102153.84615384616,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 529000,
+            "stock": 1328000
+          }
+        },
+        {
+          "stock": 97307.69230769231,
+          "vive": 38846.153846153844,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1265000,
+            "vive": 505000
+          }
+        },
+        {
+          "vive": 31384.615384615383,
+          "stock": 107384.61538461539,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 408000,
+            "stock": 1396000
+          }
+        },
+        {
+          "stock": 97384.61538461539,
+          "vive": 31692.30769230769,
+          "order": [
+            "stock",
+            "vive"
+          ],
+          "elapsed_ns": {
+            "stock": 1266000,
+            "vive": 412000
+          }
+        },
+        {
+          "vive": 32076.923076923078,
+          "stock": 97615.38461538461,
+          "order": [
+            "vive",
+            "stock"
+          ],
+          "elapsed_ns": {
+            "vive": 417000,
+            "stock": 1269000
+          }
+        }
+      ],
+      "pixels_per_cycle": {
+        "literal": 690969,
+        "repeated": 399,
+        "preserved": 2303832
+      }
+    }
+  ],
+  "aggregate_timed_ns": {
+    "stock": 457196000,
+    "vive": 269230000
+  },
+  "observed_frame_decodes": 153024,
+  "scope": "Initial stock QTRLE RGB24 implementation and the checked two-pass source; no disk I/O or ffmpeg CLI processing in the timed interval."
+}
