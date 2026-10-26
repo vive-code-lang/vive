@@ -10,6 +10,8 @@ The standalone decoder refused 42 malformed streams, four single-image or resour
 
 All 39 fixture files from the three official FFmpeg image FATE targets were replayed. The 13 352×288 RGB8 frames from `fate-lavf-png` produced 5,271,552 bytes identical to stock. All 26 grayscale16 and RGB16 frames from `fate-lavf-gray16be.png` and `fate-lavf-rgb48be.png` were refused. Those results cover the generated FATE images; the optional external `fate-suite/png1` files were unavailable on the test hosts. [Case-by-case acceptance, stock outcomes and FATE receipts](checks.json)
 
+An independent x86-64 Linux replay used the compiler and application from commit `dee9f233`, Clang 18 for the release executable and GCC 13 with ASan/UBSan for the whole CLI and direct exports. Both runs produced the same five fixture-result groups as macOS, including the FATE dispositions and allocation refusals. [Linux release and sanitizer results](linux-x86_64.json)
+
 ## End-to-end timing
 
 These are new command-line processes on an Apple M5 Max running macOS 26.7.1. Each command opened one file, decoded it and sent RGBA to stdout redirected to `/dev/null`. The timer includes process launch and exit. Filesystem pages and executables were warmed with a complete run of each input and each decoder. Stock used one codec and filter thread. Each of the 12 rounds randomized both the case order and the executable order. Ratios are medians of the paired time ratios. [Raw times and order](timing.json)

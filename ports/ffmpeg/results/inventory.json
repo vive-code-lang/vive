@@ -11,7 +11,8 @@
         "adpcm_ima_wav",
         "flac",
         "pcm_s24be",
-        "qtrle"
+        "qtrle",
+        "png"
       ],
       "inside_upstream_ffmpeg": [
         "pcm_alaw",
@@ -20,7 +21,8 @@
         "adpcm_ima_wav",
         "flac",
         "pcm_s24be",
-        "qtrle"
+        "qtrle",
+        "png"
       ]
     },
     {
@@ -110,7 +112,7 @@
     "h264": "Checked NAL extraction in Annex B and length-prefixed streams. The 8-bit little-endian 4x4 full and DC-only inverse transform slots use Vive. Entropy decoding, prediction, grouped transforms and output frames remain upstream.",
     "hevc": "Checked NAL extraction in Annex B and length-prefixed streams. Picture reconstruction and output frames remain upstream.",
     "qtrle": "The RGB24 decoder checks the selected row commands before writing and preserves the previous frame across deltas and duplicates. Other color depths and the encoder remain upstream.",
-    "png,apng": "Checked byte reconstruction for all five scanline filters on ordinary and Adam7 rows. Chunk handling, inflation, color expansion and animation compositing remain upstream."
+    "png,apng": "Standalone static RGB8/RGBA8 PNG uses checked chunk/CRC parsing, filter and pass reconstruction, and RGBA expansion with zlib inflation. The registered upstream PNG/APNG decoder uses checked scanlines; upstream handles its chunks, animation and color expansion."
   },
   "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."
 }

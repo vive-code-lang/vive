@@ -15,6 +15,7 @@ This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Chec
 | H.264 and HEVC packet extraction | Start-code scanning, emulation-prevention removal, skipped positions and bit length in real FFmpeg decoders | 12,160 parser inputs and 67 complete decoded frames across five streams |
 | H.264 picture reconstruction | Full and DC-only 4×4 inverse transforms for 8-bit pictures on little-endian hosts | Both checked callbacks replayed against stock on 1,155 real calls from Baseline and High streams. High 10 retained upstream dispatch. |
 | PNG and APNG rows | All five scanline filters, packed and 16-bit pixels, ordinary and in-place Adam7 passes. FFmpeg and zlib handle chunks, inflation and compositing. | 41 known-pixel files, 39 FATE frames and 1,024 traced checked calls. Invalid-filter handling and refused writes were exercised in the registered decoder. |
+| Standalone PNG | Static RGB8/RGBA8 file or stdin to RGBA8, including split IDAT chunks, RGB transparency and Adam7. Vive validates chunks/CRCs, selects pass geometry and assembles pixels. System zlib inflates the selected bytes. | 38 independent images, 13 eligible upstream-generated FATE images, malformed-file and allocation refusal tests in the CLI and native adapter. [Profile and checks](png_file.md) |
 | QuickTime Animation | RGB24 keyframes, deltas and duplicates in the registered FFmpeg decoder. Other depths and the encoder use upstream FFmpeg. | The official 34-frame RGB24 sample and the generated 50-frame FATE test matched stock. A damaged delta preserved the preceding frame so decoding could continue. [Ownership and timing](results/qtrle/) |
 
 ## Build and run
@@ -30,6 +31,7 @@ app=.research-cache/ffmpeg/vive/vive-ffmpeg
 "$app" -f mulaw -ar 8000 -ac 1 -i output.ul -f wav restored.wav
 "$app" -f rawvideo -pix_fmt rgba -video_size 256x128 -i frame.rgba -c:v qoi -f image2pipe frame.qoi
 "$app" -f image2pipe -i frame.qoi -pix_fmt rgba -f rawvideo restored.rgba
+"$app" -f image2pipe -c:v png -i image.png -pix_fmt rgba -f rawvideo image.rgba
 "$app" -f flac -i album.flac -f wav restored.wav
 "$app" -f s16le -ar 48000 -ac 2 -i stereo.pcm -f flac album.flac
 "$app" -f yuv4mpegpipe -i frames.y4m -f rawvideo frames.yuv
@@ -62,7 +64,9 @@ The upstream checks exercise the registered FFmpeg callback interfaces. Their re
 
 The multi-component build installs these optional substitutions in one FFmpeg executable. Its end-to-end checks compare complete files and decoded media in both writer/reader directions. [Build and reproduce](upstream/media.md)
 
-A separate `vive-ffprobe` command runs a checked packet loop over libavformat. It lists six packet fields as JSON, supports a numeric stream filter and a matching-packet limit, and reads files or stdin. Thirteen comparisons with stock and ten failure paths exercised the native handle lifetimes. [Build, commands and exact projection](packet_probe/README.md)
+In a two-stream MOV test, stock and hybrid FFmpeg produced the same file. `vive-ffmpeg` recovered 13 PNG frames and encoded the audio to FLAC through a pipe; `vive-ffprobe` reproduced the 26 MOV packet records and the FLAC timeline. [Command-level reproduction and results](results/commands/)
+
+A separate `vive-ffprobe` command runs a checked packet loop over libavformat. It lists six packet fields as JSON, supports a numeric stream filter and a matching-packet limit, and reads files or stdin. It reuses one packet shell while scanning. Thirteen stock comparisons and eleven failure paths exercised the native handle lifetimes. [Build, commands and packet benchmarks](packet_probe/README.md)
 
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 
