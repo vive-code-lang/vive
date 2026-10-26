@@ -11,3 +11,5 @@ Start with `surface/README.md` and `surface/PROGRESS.json`. Read `surface/DECISI
 - Preserve the existing numeric prototype and independent verification fixtures while designing the Surface-to-Core interface.
 - Production syntax, numeric defaults, the Surface implementation language, direct IR integration and additional backends are not frozen. Do not promote candidate choices or passing prototype tests into implemented Surface capabilities.
 - Keep the checkpoint and decision ledger current after material work. Use the existing requirement/finding IDs and G0-G6 gates; do not create replacement pros/cons catalogues.
+- Treat the roughly 0.50 Surface/Core source and whole-task token ratios as explicit unmeasured targets. Read `surface/TOKENS.md`; never gain a ratio by weakening guarantees, hiding setup/glue or inflating Core verbosity.
+- Preserve recovered SF feature contracts and the RP resource coverage from `surface/FEATURES.md`, `surface/features.json` and `surface/RESOURCES.md`. SSH stays an intact example among the profiles. Read `surface/SYNTAX.md` before inventing new spellings for recovered mechanisms.

@@ -1,0 +1,983 @@
+{
+  "schema_version": 1,
+  "source": {
+    "path": "docs/vive/20-vive-2-design.md",
+    "last_change_commit": "7eaff4039244eaad4af2e3fb33541e0ab83dee79",
+    "sha256": "b1c7414993f9d2035049447b1391a5f26e63d41efb5a011eed4f739a8d556bca",
+    "reviewed_main": "cce2aba8ec7e3fb402ef801ac689e764df94c5ea",
+    "initial_recovery_commit": "c5b161fcefa3ffee790d3c4041dd4a1d158bbad9",
+    "initial_recovery_sha256": "52544b259dfe62303b2d66cb3d8d052e7af73c0da4d80fb4448b58be7cff43dc"
+  },
+  "audit_scope": "Source/record review and Surface planning only; no new proof, native or agent study runs.",
+  "surface_implementation_status": "not-started",
+  "features": [
+    {
+      "id": "SF-001",
+      "feature": "Independent ownership and terminal-duty facts",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "core-model-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/Vive/Language.lean",
+        "core/Vive/Resource.lean"
+      ],
+      "acceptance": "Reject duplicated/missing custody; preserve duties on both exits.",
+      "limits": "Model guarantees require admitted library laws; Surface translation is not implemented."
+    },
+    {
+      "id": "SF-002",
+      "feature": "Dependencies and shared-read/exclusive-edit footprints",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "core-model-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009"
+      ],
+      "evidence": [
+        "core/Vive/Memory.lean",
+        "core/Vive/Frame.lean"
+      ],
+      "acceptance": "Keep roots live; reject conflicting access and preserve caller frames.",
+      "limits": "Backing identity and foreign access contracts remain assumptions."
+    },
+    {
+      "id": "SF-003",
+      "feature": "Validity distinct from liveness",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "separate-model-proofs",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/Vive/Arena.lean",
+        "core/Vive/References.lean"
+      ],
+      "acceptance": "Reject stale generations, invalidated witnesses and retained references after replacement.",
+      "limits": "Finite-key exhaustion cannot support endless reuse with permanent stale-key rejection."
+    },
+    {
+      "id": "SF-004",
+      "feature": "Representation, relocation, pinning and ABI facts",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "recovered-design-and-partial-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-011",
+        "REQ-014"
+      ],
+      "evidence": [
+        "docs/vive/17-first-principles.md",
+        "core/Vive/Values/CLayout.lean"
+      ],
+      "acceptance": "Keep physical constraints explicit at host/codec boundaries; reject unsupported layouts.",
+      "limits": "No general foreign pointer-provenance or Rust-layout ABI theorem."
+    },
+    {
+      "id": "SF-005",
+      "feature": "Transfer, sharing and suspension are separate mobility permissions",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "recovered-design-and-partial-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009",
+        "REQ-011"
+      ],
+      "evidence": [
+        "core/Vive/Transfer.lean",
+        "core/Vive/ScopedTraversalRust.lean"
+      ],
+      "acceptance": "Reject illegal task/thread transfer and suspension of a restricted resource.",
+      "limits": "A handle fitting in a word does not justify mobility; host contracts still matter."
+    },
+    {
+      "id": "SF-006",
+      "feature": "Values, owners and effects on every outcome",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "core-model-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/Vive/Language.lean",
+        "core/Vive/ProtocolLibrary.lean"
+      ],
+      "acceptance": "Preserve input custody on refusal and an owned pending result on uncertainty.",
+      "limits": "A closed Surface error/effect system remains to be implemented."
+    },
+    {
+      "id": "SF-007",
+      "feature": "Compositional products, selected sum arms and generic wrappers",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "recovered-design-and-partial-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/Vive/Values/IR.lean",
+        "core/Vive/Builder.lean"
+      ],
+      "acceptance": "Fields and selected variants retain duties; generic wrapping cannot erase dependencies.",
+      "limits": "Current typed values and concurrent resource programs are separate slices."
+    },
+    {
+      "id": "SF-008",
+      "feature": "Unique ownership with explicit sharing; resource completion separate from reclamation",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "recovered-design-and-partial-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-010"
+      ],
+      "evidence": [
+        "core/DESIGN.md",
+        "docs/vive/07-resources-and-ssh.md"
+      ],
+      "acceptance": "Reclaiming an object cannot silently stand for transaction/device completion.",
+      "limits": "Sharing/RC policies and general Surface borrowing remain candidates."
+    },
+    {
+      "id": "SF-009",
+      "feature": "Applied, refused and unknown results carry different responsibility",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "core-model-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008"
+      ],
+      "evidence": [
+        "core/Vive/ProtocolLibrary.lean",
+        "core/Vive/TaskProtocol.lean"
+      ],
+      "acceptance": "Return the request on refusal and pending custody after uncertain acknowledgement; no usable partial capacity result.",
+      "limits": "Exactly-once settlement needs an authoritative reconciliation adapter."
+    },
+    {
+      "id": "SF-010",
+      "feature": "Numeric domains and arithmetic policy separate from representation",
+      "source_kind": "recovered",
+      "source_section": "values-outcomes-and-responsibility",
+      "evidence_status": "numeric-prototype",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "requirements": [
+        "REQ-018",
+        "REQ-014"
+      ],
+      "evidence": [
+        "docs/vive/18-domain-frontend.md",
+        "docs/vive/17-first-principles.md"
+      ],
+      "acceptance": "Preserve signed/word differences, intermediate failures and explicit conversions.",
+      "limits": "No final Surface default, automatic narrow storage or implicit bigint runtime."
+    },
+    {
+      "id": "SF-011",
+      "feature": "Scoped child authority and disjoint editable captures",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "core-model-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009"
+      ],
+      "evidence": [
+        "core/Vive/Memory.lean",
+        "core/Vive/ScopedTraversal.lean"
+      ],
+      "acceptance": "Permit shared reads/disjoint edits; return conflicting parent authority only after completion.",
+      "limits": "Runtime pool/backpressure policy and arbitrary captured closures need their own support."
+    },
+    {
+      "id": "SF-012",
+      "feature": "Scope owns jobs; observations can live in ordinary scoped collections",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "recovered-ancestry",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009"
+      ],
+      "evidence": [
+        "docs/vive/20-vive-2-design.md"
+      ],
+      "acceptance": "Allow helper-created observations without dangling stack jobs; dropping an observation preserves scope responsibility.",
+      "limits": "Reported earlier compiler implementation was not rebuilt/imported; general observation collections are not exposed by current Core source."
+    },
+    {
+      "id": "SF-013",
+      "feature": "Linear task results require explicit join or recovery",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "core-model-and-recovered-design",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-009"
+      ],
+      "evidence": [
+        "core/Vive/TaskProtocol.lean",
+        "core/Vive/Callback.lean"
+      ],
+      "acceptance": "Account for completed-but-unobserved results on cancellation and scope exit.",
+      "limits": "Different recovered lineage admission rules cannot be combined without a complete terminal policy."
+    },
+    {
+      "id": "SF-014",
+      "feature": "Cancellation request, acknowledgement and target quiescence are distinct",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "separate-model-proofs",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-008",
+        "REQ-009",
+        "REQ-011"
+      ],
+      "evidence": [
+        "core/Vive/Io.lean",
+        "core/Vive/Reactor.lean",
+        "core/Vive/DeviceGrants.lean"
+      ],
+      "acceptance": "Retain backing/write grants and operation tags until the respective terminal events.",
+      "limits": "No general kernel/device adapter proof; event identity and synchronization are assumptions."
+    },
+    {
+      "id": "SF-015",
+      "feature": "Publication needs matching release/acquire and valid generations",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "core-and-separate-model-proofs",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-009",
+        "REQ-017"
+      ],
+      "evidence": [
+        "core/Vive/AtomicLibrary.lean",
+        "core/Vive/Publish.lean"
+      ],
+      "acceptance": "Reject reads before the relevant acquire and unsound generation reuse.",
+      "limits": "Proofs concern the named single-writer/stable-payload models, not every memory protocol."
+    },
+    {
+      "id": "SF-016",
+      "feature": "Actual backing identity differs from pointer or close-token identity",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "recovered-design-and-model-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-011",
+        "REQ-017"
+      ],
+      "evidence": [
+        "core/DESIGN.md",
+        "core/design/expressiveness.md"
+      ],
+      "acceptance": "Do not infer disjoint edits from duplicated handles or distinct virtual addresses.",
+      "limits": "Foreign adapters must provide accurate backing and alias contracts."
+    },
+    {
+      "id": "SF-017",
+      "feature": "Prefix safety plus explicit bounded session/network progress",
+      "source_kind": "recovered",
+      "source_section": "concurrency-and-cleanup",
+      "evidence_status": "core-model-proofs",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009"
+      ],
+      "evidence": [
+        "core/Vive/Language.lean",
+        "core/Vive/Protocol.lean",
+        "core/Vive/Deadlock.lean"
+      ],
+      "acceptance": "Preserve finite-prefix safety; accepted finite channel networks can advance and complete under stated fairness.",
+      "limits": "No universal termination, eventual-release or arbitrary actor/network deadlock theorem."
+    },
+    {
+      "id": "SF-018",
+      "feature": "Admitted mutable-slice traversal with exact logical indices",
+      "source_kind": "recovered",
+      "source_section": "implemented-scoped-slice-traversal",
+      "evidence_status": "core-model-proofs-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/Vive/ScopedTraversal.lean"
+      ],
+      "acceptance": "Reject read-only write admission; split disjoint loans; completed traversals visit each index once for positive chunk width.",
+      "limits": "Normal-completion and supplied element-loan scope; arbitrary visitor side effects remain outside exact visitation."
+    },
+    {
+      "id": "SF-019",
+      "feature": "Scoped Rust traversal and safe serial spawn-refusal recovery",
+      "source_kind": "recovered",
+      "source_section": "implemented-scoped-slice-traversal",
+      "evidence_status": "experimental-emitter-and-subset-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S5",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-009",
+        "REQ-011",
+        "REQ-021"
+      ],
+      "evidence": [
+        "core/Vive/ScopedTraversalRust.lean",
+        "core/bench/defradb-slices/README.md"
+      ],
+      "acceptance": "Preserve indices and disjoint loans through serial thresholds and root/deeper spawn refusal; reject retained cell references.",
+      "limits": "Rust lifetimes/Send/Sync, scoped threads, panic behavior and renderer remain separate trust boundaries."
+    },
+    {
+      "id": "SF-020",
+      "feature": "Finite split-view source and proved serial lowering",
+      "source_kind": "recovered",
+      "source_section": "implemented-scoped-slice-traversal",
+      "evidence_status": "core-model-and-source-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/examples/split-view.vive",
+        "core/Vive/NativeViews.lean"
+      ],
+      "acceptance": "Retain an accepted source witness for disjoint edits and ownership return.",
+      "limits": "Dynamic traversal uses a separate API; ordinary source does not automatically expose it."
+    },
+    {
+      "id": "SF-021",
+      "feature": "Idle-fork elision preserves sibling work and error outcomes",
+      "source_kind": "recovered",
+      "source_section": "implemented-scoped-slice-traversal",
+      "evidence_status": "implemented-lowering",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-009",
+        "REQ-021"
+      ],
+      "evidence": [
+        "core/Vive/Native.lean"
+      ],
+      "acceptance": "Do not spawn known idle children; still run active siblings and preserve combined outcomes.",
+      "limits": "Not permission to eliminate genuinely observable work or arbitrary scheduling semantics."
+    },
+    {
+      "id": "SF-022",
+      "feature": "Resolved procedures, explicit outcomes, frames, laws and source maps",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "core-model-and-interface-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S4",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-004",
+        "REQ-007",
+        "REQ-019"
+      ],
+      "evidence": [
+        "core/Vive/LowLevel.lean",
+        "core/Vive/Elaborate.lean",
+        "core/Vive/Link.lean"
+      ],
+      "acceptance": "Lower calls/backedges/forks/returns with library requirements and trace errors to Surface.",
+      "limits": "Surface elaboration preservation and native correspondence need their own evidence."
+    },
+    {
+      "id": "SF-023",
+      "feature": "Required admission facts versus optional optimization evidence",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "recovered-design-and-partial-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S4",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-017",
+        "REQ-018",
+        "REQ-023"
+      ],
+      "evidence": [
+        "docs/vive/14-size-optimization.md",
+        "core/DESIGN.md"
+      ],
+      "acceptance": "Missing required safety facts reject; absent optimization evidence retains checks and original failures.",
+      "limits": "Native noalias/readonly/alignment/arithmetic flags need premises for exact subjects, including foreign/interior-mutable storage."
+    },
+    {
+      "id": "SF-024",
+      "feature": "Dense typed IR, index evidence, replayed lowering and bounded passes",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "recovered-ancestry",
+      "surface_status": "planned",
+      "milestones": [
+        "S4",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-004",
+        "REQ-006",
+        "REQ-023"
+      ],
+      "evidence": [
+        "docs/vive/20-vive-2-design.md"
+      ],
+      "acceptance": "Preserve useful checked facts before backend lowering and bound development/release work.",
+      "limits": "Earlier Rust/LLVM source was inspected by the recovery author, not rebuilt or imported as Surface here."
+    },
+    {
+      "id": "SF-025",
+      "feature": "Erase static brands/facts while retaining observable work",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "recovered-design-and-model-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S5",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-010",
+        "REQ-014",
+        "REQ-024"
+      ],
+      "evidence": [
+        "core/Vive/Cleanup.lean",
+        "docs/vive/20-vive-2-design.md"
+      ],
+      "acceptance": "Erase unobservable scope/ownership facts; preserve required cleanup distinctions, allocation and synchronization.",
+      "limits": "Mixed cleanup joins can need control-flow distinctions or runtime bits."
+    },
+    {
+      "id": "SF-026",
+      "feature": "Share generic bodies only under semantic/representation compatibility",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "model-and-controlled-experiment",
+      "surface_status": "planned",
+      "milestones": [
+        "S4",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-014",
+        "REQ-018",
+        "REQ-021"
+      ],
+      "evidence": [
+        "core/Vive/Shape.lean",
+        "docs/vive/14-size-optimization.md"
+      ],
+      "acceptance": "Match layout, effects, cleanup and selected implementations; budget specialization, dictionaries/stubs/relocations.",
+      "limits": "No automatic production Surface generic-sharing policy; distinct callback-address promises can require separate stubs."
+    },
+    {
+      "id": "SF-027",
+      "feature": "Matched useful-work, deployment and compiler-cost comparisons",
+      "source_kind": "recovered",
+      "source_section": "lowering-and-performance-policy",
+      "evidence_status": "evaluation-target",
+      "surface_status": "planned",
+      "milestones": [
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requirements": [
+        "REQ-002",
+        "REQ-014",
+        "REQ-020",
+        "REQ-021"
+      ],
+      "evidence": [
+        "docs/vive/11-evaluation.md",
+        "core/bench/defradb-ordering/INTEROP.md"
+      ],
+      "acceptance": "Compare idiomatic safe Rust/C++ at matched behavior; retain tuned controls and complete-call costs.",
+      "limits": "Prepared inputs and historical kernel timings do not establish end-to-end language wins."
+    },
+    {
+      "id": "SF-028",
+      "feature": "First Defra slices: ordering and K-means traversal",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "prototype-and-integration-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S5",
+        "S7"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-009",
+        "REQ-015"
+      ],
+      "evidence": [
+        "core/bench/defradb-ordering/integration/direct/README.md",
+        "core/bench/defradb-slices/README.md"
+      ],
+      "acceptance": "Preserve ordering codes, full K-means behavior, original callback indices and spawn-refusal behavior at the pinned Rust revision.",
+      "limits": "Partial components do not establish database parity or current performance superiority."
+    },
+    {
+      "id": "SF-029",
+      "feature": "Recursive index eligibility, scoring and order facts",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "proposed-migration",
+      "surface_status": "planned",
+      "milestones": [
+        "S7"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-015"
+      ],
+      "evidence": [
+        "docs/vive/research/defradb-2026-10-25/first-port-contract.md"
+      ],
+      "acceptance": "Preserve ties, errors and fallback through real planner calls; adapters only expose data.",
+      "limits": "Beyond the first helper pilot; no full planner implementation claimed."
+    },
+    {
+      "id": "SF-030",
+      "feature": "Host-owned pure probe controller",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "proposed-migration",
+      "surface_status": "planned",
+      "milestones": [
+        "S5",
+        "S7"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-007",
+        "REQ-015"
+      ],
+      "evidence": [
+        "docs/vive/19-defradb-language-design.md"
+      ],
+      "acceptance": "Match begin/step policy, caps, order, observations, snapshot association and recoverable capacity refusal.",
+      "limits": "Host retains cursors and async I/O; no hidden replacement of the executor."
+    },
+    {
+      "id": "SF-031",
+      "feature": "Scan normalization, bounds and residual construction",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "proposed-migration",
+      "surface_status": "planned",
+      "milestones": [
+        "S7"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-015",
+        "REQ-018"
+      ],
+      "evidence": [
+        "docs/vive/research/defradb-2026-10-25/first-port-contract.md"
+      ],
+      "acceptance": "Preserve candidate completeness, identity/multiplicity, ordering, continuation and visible-row limits.",
+      "limits": "Lawful policy needs independent counterexample and integration suites."
+    },
+    {
+      "id": "SF-032",
+      "feature": "Resource-bearing pull operators and worker/transaction handoffs",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "proposed-migration-with-model-controls",
+      "surface_status": "planned",
+      "milestones": [
+        "S5",
+        "S7"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-015"
+      ],
+      "evidence": [
+        "core/Vive/TxnCursor.lean",
+        "core/Vive/TaskProtocol.lean"
+      ],
+      "acceptance": "Account for callbacks, partial initialization, uncertain commit, cancellation and shutdown on every outcome.",
+      "limits": "Snapshot and settlement models do not certify a complete storage engine."
+    },
+    {
+      "id": "SF-033",
+      "feature": "Feature-equivalent product deployment gate",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "acceptance-target",
+      "surface_status": "planned",
+      "milestones": [
+        "S7"
+      ],
+      "requirements": [
+        "REQ-014",
+        "REQ-015",
+        "REQ-020",
+        "REQ-021"
+      ],
+      "evidence": [
+        "docs/vive/10-defradb-parity.md"
+      ],
+      "acceptance": "Run independent compatibility, persistence/recovery and mixed-node tests on matched full/lean bundles before size/speed claims.",
+      "limits": "Full parity and complete-application superiority remain open."
+    },
+    {
+      "id": "SF-034",
+      "feature": "Public Rust-host export for direct ordering views",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "experimental-implementation-and-integration",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-011",
+        "REQ-015"
+      ],
+      "evidence": [
+        "core/Vive/RustHost.lean",
+        "core/RustHostMain.lean",
+        "core/bench/defradb-ordering/integration/direct/README.md"
+      ],
+      "acceptance": "Emit through Vive.RustHost.compile / nativeRust export with read-only host rules and preserve error/result/custody contracts.",
+      "limits": "LowLevel.compileSource accepts System values, not these views; shared host-entry connector and host-operation preservation proof remain open."
+    },
+    {
+      "id": "SF-035",
+      "feature": "Surface connector to the admitted traversal Plan",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "joint-implementation-target",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-009",
+        "REQ-011"
+      ],
+      "evidence": [
+        "core/Vive/ScopedTraversal.lean",
+        "core/bench/defradb-slices/README.md"
+      ],
+      "acceptance": "Map one mutable-slice operation and callback contract into the published Plan, preserving original indices.",
+      "limits": "The ordinary source frontend does not currently produce this traversal; coordinate with Core."
+    },
+    {
+      "id": "SF-036",
+      "feature": "Source-to-Core positive and rejection examples at real call sites",
+      "source_kind": "recovered",
+      "source_section": "defradb-acceptance-and-joint-handoff",
+      "evidence_status": "joint-acceptance-target",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-001",
+        "REQ-007",
+        "REQ-009",
+        "REQ-019"
+      ],
+      "evidence": [
+        "core/bench/defradb-ordering/integration/direct/README.md",
+        "core/bench/defradb-slices/README.md"
+      ],
+      "acceptance": "Reject overlapping edits, read-only mutation and escaping loans; exercise ordering and K-means integration.",
+      "limits": "Core acceptance alone is not proof of Surface meaning preservation."
+    },
+    {
+      "id": "SF-037",
+      "feature": "Closed summaries contain every fact imported callers use",
+      "source_kind": "recovered",
+      "source_section": "direction-and-layer-boundary",
+      "evidence_status": "design-constraint-and-interface-controls",
+      "surface_status": "planned",
+      "milestones": [
+        "S2",
+        "S4"
+      ],
+      "requirements": [
+        "REQ-004",
+        "REQ-006",
+        "REQ-019"
+      ],
+      "evidence": [
+        "docs/vive/18-domain-frontend.md",
+        "core/Vive/LowLevel.lean"
+      ],
+      "acceptance": "Public dependency/access/effect/layout/outcome changes invalidate semantic dependents.",
+      "limits": "A numeric API fingerprint is not an implemented Surface incremental compiler."
+    },
+    {
+      "id": "SF-038",
+      "feature": "Preserve ancestry, source pins and separate proof boundaries",
+      "source_kind": "recovered",
+      "source_section": "provenance-and-proof-boundary",
+      "evidence_status": "source-and-record-audit",
+      "surface_status": "planned",
+      "milestones": [
+        "S0",
+        "S1",
+        "S2",
+        "S6"
+      ],
+      "requirements": [
+        "REQ-016",
+        "REQ-017",
+        "REQ-020"
+      ],
+      "evidence": [
+        "docs/vive/20-vive-2-design.md",
+        "docs/vive/19-lean-core.md"
+      ],
+      "acceptance": "Keep earlier compiler mechanisms, imported Core model guarantees and native/host trust boundaries distinct.",
+      "limits": "No independent rebuild of earlier Rust/LLVM compiler or blanket native correctness theorem."
+    },
+    {
+      "id": "SF-039",
+      "feature": "Generic vector of records with owned fields",
+      "source_kind": "current-core-follow-up",
+      "source_section": null,
+      "evidence_status": "separate-model-and-source-native-tests",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-018"
+      ],
+      "evidence": [
+        "core/std/owned-vector.md",
+        "core/Vive/OwnedStorage.lean",
+        "core/bench/owned-vector/check.py"
+      ],
+      "acceptance": "Preserve failed-push custody, inline payload moves, initialized-prefix disposal and exactly-once destruction in the supported slice.",
+      "limits": "One type parameter; no borrowed element views/custom destructors/concurrent-resource mixing; model does not prove checker/C refinement."
+    },
+    {
+      "id": "SF-040",
+      "feature": "Parallel deterministic type/effect/resource checking",
+      "source_kind": "retained-requirement",
+      "source_section": null,
+      "evidence_status": "planned-with-synthetic-control",
+      "surface_status": "planned",
+      "milestones": [
+        "S4"
+      ],
+      "requirements": [
+        "REQ-004",
+        "REQ-005",
+        "REQ-006",
+        "REQ-023"
+      ],
+      "evidence": [
+        "docs/vive/08-parallelism.md"
+      ],
+      "acceptance": "Schedule independent bodies; compare worker/cache hashes, public invalidation and CPU/RSS including small-project overhead.",
+      "limits": "Existing scheduler experiment is synthetic, not measured production checker scaling."
+    },
+    {
+      "id": "SF-041",
+      "feature": "General extensible resource protocols with SSH retained",
+      "source_kind": "owner-requirement",
+      "source_section": null,
+      "evidence_status": "owner-requirement-and-partial-core-evidence",
+      "surface_status": "planned",
+      "milestones": [
+        "S1",
+        "S2",
+        "S5"
+      ],
+      "requirements": [
+        "REQ-007",
+        "REQ-008",
+        "REQ-009",
+        "REQ-011"
+      ],
+      "evidence": [
+        "surface/RESOURCES.md",
+        "docs/vive/07-resources-and-ssh.md"
+      ],
+      "acceptance": "Use one protocol contract across resource profiles; preserve SSH examples and all supported outcome duties.",
+      "limits": "Complete Surface declarations and real adapters are not implemented."
+    },
+    {
+      "id": "SF-042",
+      "feature": "Roughly half the tokens versus matched direct Core",
+      "source_kind": "owner-requirement",
+      "source_section": null,
+      "evidence_status": "owner-target-unrun",
+      "surface_status": "planned",
+      "milestones": [
+        "S3"
+      ],
+      "requirements": [
+        "REQ-002",
+        "REQ-003",
+        "REQ-019",
+        "REQ-024"
+      ],
+      "evidence": [
+        "surface/TOKENS.md"
+      ],
+      "acceptance": "Measure matched-source and whole-task ratios near 0.50 without reduced success, semantics, safety or hidden runtime costs.",
+      "limits": "No Surface token study has run; this target does not establish gains over every other language."
+    }
+  ]
+}

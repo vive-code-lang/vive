@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "plan-consolidated",
+  "phase": "plan-token-resource-recovery-consolidated",
   "implementation_status": "not-started",
   "implemented_surface_features": [],
   "entry_document": "surface/README.md",
@@ -10,8 +10,8 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f2c1433ec307558b4e4ee8b0ca785442c6233d5d",
-  "core_boundary_status": "source-inspected; active Core/interop work must be rechecked before integration",
+  "reviewed_core_revision": "cce2aba8ec7e3fb402ef801ac689e764df94c5ea",
+  "core_boundary_status": "Interface source/record-inspected only; no new Core build or proof audit; recheck active Core/interop work before integration",
   "next_milestone": "S1",
   "milestones": [
     {
@@ -25,7 +25,7 @@
       "gates": [
         "G0"
       ],
-      "deliverable": "Independent semantic-contract corpus and declared initial subset"
+      "deliverable": "Independent value/resource/concurrency contract corpus; representative resource profiles including SSH"
     },
     {
       "id": "S2",
@@ -33,7 +33,7 @@
       "gates": [
         "G1"
       ],
-      "deliverable": "One Surface development candidate through Core checking and native/reference execution"
+      "deliverable": "First admitted scalar/host/traversal Surface paths with custody, access and outcome rejection cases"
     },
     {
       "id": "S3",
@@ -41,7 +41,7 @@
       "gates": [
         "G2"
       ],
-      "deliverable": "Held-out familiar/compact/structured authoring comparison before syntax freeze"
+      "deliverable": "Held-out source and whole-task half-token target versus Core; familiar/compact/structured comparison and established-language baselines"
     },
     {
       "id": "S4",
@@ -58,7 +58,7 @@
         "G4",
         "G5"
       ],
-      "deliverable": "Staged data, collection and resource-aware lowering with independent acceptance"
+      "deliverable": "Compositional values, scoped observations and linear results, plus admitted general resource profiles"
     },
     {
       "id": "S6",
@@ -87,7 +87,10 @@
     "SD-005",
     "SD-006",
     "SD-007",
-    "SD-008"
+    "SD-008",
+    "SD-009",
+    "SD-010",
+    "SD-011"
   ],
   "research_constraints": [
     "SC-001",
@@ -96,7 +99,9 @@
     "SC-004",
     "SC-005",
     "SC-006",
-    "SC-007"
+    "SC-007",
+    "SC-008",
+    "SC-009"
   ],
   "open_choices": [
     "SO-001",
@@ -108,7 +113,8 @@
     "SO-007",
     "SO-008",
     "SO-009",
-    "SO-010"
+    "SO-010",
+    "SO-011"
   ],
   "preserved_research": {
     "original_brief": "prompt/1_Intro.txt",
@@ -127,8 +133,41 @@
     {
       "path": "docs/vive/20-vive-2-design.md",
       "owner": "Jeff / Scoped Loans",
-      "status": "announced-not-published",
-      "next": "Cross-reference and reconcile after publication/review; no design adoption implied."
+      "status": "published-and-reviewed",
+      "preservation_ledger": "surface/features.json",
+      "next": "Implement the joint host/traversal handoffs under the current Core owners; retain unimplemented/proof boundaries."
     }
-  ]
+  ],
+  "token_protocol": "surface/TOKENS.md",
+  "syntax_recovery": "surface/SYNTAX.md",
+  "feature_ledger": "surface/features.json",
+  "feature_guide": "surface/FEATURES.md",
+  "resource_profiles": "surface/RESOURCES.md",
+  "token_targets": {
+    "baseline": "equivalent idiomatic direct Core authoring",
+    "matched_source_surface_core_ratio": 0.5,
+    "whole_task_surface_core_ratio": 0.5,
+    "established_language_hurdle_ratio": 0.8,
+    "status": "target-unrun",
+    "safety_correctness_runtime_guardrails": true,
+    "include_setup_context_schema_tools_repairs_and_failures": true
+  },
+  "recovered_source": {
+    "path": "docs/vive/20-vive-2-design.md",
+    "last_change_commit": "7eaff4039244eaad4af2e3fb33541e0ab83dee79",
+    "sha256": "b1c7414993f9d2035049447b1391a5f26e63d41efb5a011eed4f739a8d556bca",
+    "reviewed_main": "cce2aba8ec7e3fb402ef801ac689e764df94c5ea",
+    "initial_recovery_commit": "c5b161fcefa3ffee790d3c4041dd4a1d158bbad9",
+    "initial_recovery_sha256": "52544b259dfe62303b2d66cb3d8d052e7af73c0da4d80fb4448b58be7cff43dc"
+  },
+  "preservation": {
+    "feature_entries": 42,
+    "recovered_entries": 38,
+    "resource_profiles": 24,
+    "syntax_candidates": 10,
+    "ssh_worked_example": "retained unchanged from its lifecycle heading onward",
+    "new_proof_native_or_agent_measurements": false
+  },
+  "public_host_export_revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
+  "public_host_export_command": "cd core && lake exe nativeRust export FILE PROCEDURE"
 }

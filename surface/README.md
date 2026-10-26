@@ -6,6 +6,8 @@ Surface work covers source syntax, parsing, names, elaboration/inference, diagno
 
 This directory holds the consolidated Surface development plan and decision record. It does not yet contain a Surface implementation. The root `./vive` numeric research frontend and the independent Core frontend remain available at their existing entrypoints.
 
+Surface targets **roughly half the tokens of equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured acceptance target. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
+
 ## Start here
 
 | Document | Purpose |
@@ -14,9 +16,13 @@ This directory holds the consolidated Surface development plan and decision reco
 | [Decisions](DECISIONS.md) | Settled choices, candidate mechanisms and open questions |
 | [Core interface](CORE_INTERFACE.md) | Current checked target, bring-up commands and ownership boundary |
 | [Research map](RESEARCH.md) | Original brief, requirements, findings and measured evidence |
+| [Token target](TOKENS.md) | Matched-source and whole-task measurement, fair baselines and bloat review |
+| [Recovered features](FEATURES.md) | Feature-by-feature preservation, evidence, limits and acceptance |
+| [Resource protocols](RESOURCES.md) | Shared checking model and 24 resource profiles, including SSH |
+| [Syntax lessons](SYNTAX.md) | Surface candidates recovered from the earlier design |
 | [Checkpoint](PROGRESS.json) | Machine-readable implementation status and next milestone |
 
-The next milestone is a differential semantic-contract corpus, followed by one small Surface program lowered through the existing Core checker and native backend. Production syntax and numeric defaults remain subject to the agent authoring experiments.
+The next milestone is a differential semantic-contract corpus covering values, resources and concurrent custody, followed by small complete Surface-to-Core paths. The recovered ordering host entry and scoped traversal are concrete joint targets. Production syntax and numeric defaults remain subject to the agent authoring experiments.
 
 The earlier research remains in `docs/vive/`; this directory consolidates the active Surface plan without replacing its evidence or moving the numeric prototype. Read documents on demand rather than loading the entire research corpus into every agent task.
 

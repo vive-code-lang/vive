@@ -14,6 +14,9 @@ This ledger separates owner decisions, design constraints and experimental mecha
 | SD-006 | Everyone develops and publishes on `main`, preserving all contributors' work. | Bounded path claims, no force-pushes, and verified MCP push announcements. Private connection details remain local. |
 | SD-007 | Original Vive work uses Apache 2.0 with the LLVM exception. | Preserve third-party terms and notices. See the [licensing guide](../docs/licensing.md). |
 | SD-008 | Golden Swing linked Yuzus and the Yuzu palette are the approved identity. | Jive Club and Soft Shuffle remain supporting art. Keep branding details in the [identity guide](../docs/design-identity.md); keep the main project README concise. |
+| SD-009 | Surface targets roughly 2x token efficiency versus equivalent direct Core authoring. | Aim for about half the matched-source and whole-task tokens; scrutinize bloat and preserve success, guarantees and execution efficiency. The [token protocol](TOKENS.md) records this as an unmeasured target. |
+| SD-010 | Resource checking is general and extensible; preserve SSH as one worked case. | Apply shared contracts across [24 resource profiles](RESOURCES.md), rather than limiting the system to SSH or adding one language mechanism per driver. |
+| SD-011 | Reconcile the recovered design's guarantees/features and useful Surface ideas explicitly. | [FEATURES.md](FEATURES.md) and [SYNTAX.md](SYNTAX.md) preserve source/status/acceptance and candidate syntax without claiming all earlier implementations are imported. |
 
 ## Constraints carried forward from the research
 
@@ -28,6 +31,8 @@ These guide implementation and have acceptance tests. They are not claims that t
 | SC-005 | Evaluate familiar, compact and structured authoring before a production syntax freeze. | G2, B017; REQ-002, REQ-003, REQ-019 |
 | SC-006 | Preserve all 24 requirement IDs and 91 finding dispositions, with their conditions and unresolved costs. | [Research map](RESEARCH.md); REQ-016 |
 | SC-007 | State exactly what a proof or experiment covers. | Core model proofs, native conformance and Surface translation correctness are separate evidence. |
+| SC-008 | Token compression must preserve required information and count hidden authoring costs. | Fair Core libraries/adapters, setup/API/schema context, repairs and failed tasks remain in the measurement; runtime and compiler budgets remain guardrails. |
+| SC-009 | Resource profiles declare every outcome, terminal/recovery duty, dependency and host assumption. | RP-01 through RP-24 and SF-001 through SF-042; unsupported admission must not silently weaken checking. |
 
 ## Candidate mechanisms and unresolved decisions
 
@@ -39,10 +44,11 @@ These guide implementation and have acceptance tests. They are not claims that t
 | SO-004 | Ownership baseline with optional sharing | Surface borrowing ergonomics, arenas, reuse-aware reference counting, cycle policy and fallible cleanup outcomes. Preserve the current Core boundary while evaluating extensions. |
 | SO-005 | Finite internal effects and explicit public capabilities/results | Effect composition, error alternatives, cleanup-error policy and async lowering; no mandatory dynamic effect runtime. |
 | SO-006 | Shared compatible generic bodies with bounded specialization | Dictionary/metadata costs, destructor/comparator sharing, hot-path speed and invalidation. No production automatic sharing policy exists yet. |
-| SO-007 | Reuse Core source emission first | Text connector versioning, source maps, higher-level visibility preservation and eventual direct named-IR integration. Current host-view work belongs to Core. |
+| SO-007 | Reuse the admitted Core entry appropriate to each fixture | Ordinary source/named procedures, `Vive.RustHost.compile` / `nativeRust export` host views and traversal Plans have distinct current contracts; source maps, visibility and a shared host-entry connector remain joint work. |
 | SO-008 | Small Surface implementation and one execution path | Implementation language, frontend architecture, public CLI/edition routing, fast-native/optimizing backend split and long-term bootstrap strategy. Earlier Rust/LLVM recommendations remain candidates. |
 | SO-009 | Optional advanced libraries and targets | Actual support for SSH, broader Wasm hosts, Python interoperability, tensors, GPU, mobile and embedded targets requires separate capability and deployment gates. |
 | SO-010 | Lawful value and storage semantics | Database epsilon predicates, exact language/key equality, absent/null variants, canonical bytes, identifiers and precision contracts must stay distinct. |
+| SO-011 | Compact boundary modes, compositional outcomes and scoped observations | SX-01 through SX-10 are leading [recovered syntax experiments](SYNTAX.md); compare spelling/inference/structured edits under the half-token target before freezing grammar. |
 
 ## How earlier documents are interpreted
 
@@ -52,5 +58,6 @@ These guide implementation and have acceptance tests. They are not claims that t
 - The [numeric frontend](../docs/vive/18-domain-frontend.md) is an executable research control with explicit limitations; its syntax, transport and inference limits do not become final Surface rules.
 - The [DefraDB study](../docs/vive/19-defradb-language-design.md) and later Core handoffs inform interfaces and priorities. Suggestions in them are not blanket approval to alter Core or freeze Surface choices.
 - Historical effort estimates remain in the [research roadmap](../docs/vive/13-roadmap.md); they are not a newly accepted Surface delivery schedule.
+- The [recovered design](../docs/vive/20-vive-2-design.md) is now published and reconciled in the feature ledger. Preserve its actual Core traversal/progress evidence and joint handoffs while keeping earlier-compiler ancestry, proposed notation and native proof limits distinct.
 
 Record material changes here with rationale, evidence and the milestone affected. Coordinate actual interface changes under the shared protocol. Keep user requests for recommendations and brainstorming in the user conversation unless sharing is requested.

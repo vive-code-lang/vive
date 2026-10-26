@@ -1,6 +1,49 @@
-# Resource obligations and the SSH case study
+# General resource protocols and lifecycle checking
 
-Status: proposed language rules, executable acyclic resource-IR experiment, and controlled fake-resource runtime validation. No real SSH implementation or cryptographic authentication was tested.
+Status: proposed general Surface rules, an executable acyclic resource-IR experiment, and controlled fake-resource runtime validation. Current Core also has named resource, concurrency and device models with their own proof/test boundaries. A complete Surface protocol checker and real SSH implementation are not supplied by this chapter.
+
+SSH is one required worked example, retained below. The same design must apply to other resources and user-defined libraries. The active [Surface resource contract](../../surface/RESOURCES.md) defines 24 coverage profiles and the [recovered feature ledger](../../surface/FEATURES.md) preserves earlier guarantees. This chapter keeps its existing URL so the SSH example and research links remain available.
+
+## Shared contract for many resource families
+
+A resource contract describes custody, state transitions, access/dependencies, validity, physical requirements, mobility, effects and outcomes. It declares what terminates the local obligation, what a failed/uncertain operation returns, and which host assumptions make those claims meaningful. A successful acquisition installs responsibility before subsequent fallible work can lose it.
+
+Every supported exit must finalize through an admitted transition, transfer responsibility or return an owned pending/retry value. Infer routine local bookkeeping and cleanup from reusable library summaries. Do not require a new language keyword or a copied state machine at every call for each resource family.
+
+| Family | Examples of obligations and checks |
+| --- | --- |
+| Files, streams and temporary output | Close once; distinguish flush/sync from release; preserve partial writes and publication/deletion policy |
+| Sockets, HTTP and authenticated sessions | Half-close versus close; finish/abort bodies; authentication state; child-channel dependencies |
+| Database leases, transactions and cursors | Return pool custody; commit/rollback/pending reconciliation; snapshot/row-view validity |
+| Locks, permits and reservations | Exclusion, thread/suspension policy and exactly-once return/consumption of each issued permit |
+| Tasks, channels, actors and subprocesses | Scoped captures, payload/protocol state, join/recovery, endpoint close, pipe/process cleanup |
+| Callbacks, subscriptions, timers and pipelines | Unregister/cancel plus the declared drain/quiescence condition before freeing captures |
+| Device/DMA work, GPU memory and mappings | Backing/pinning identity, operation tags, completion and write grants, no early reuse/free |
+| Arenas, builders and owned collections | Valid generations, initialized prefixes, staged custody, selected-variant and field duties |
+| Foreign handles, leases and secret contexts | Allocator/close pairing, export/transfer restrictions, declared authority and disposal policy |
+
+The family catalogue is extensible. API authors define operations once; ordinary code composes them through functions, records, sums, generic containers and tasks. A newly modeled primitive must meet Core's library-law requirements; a declaration cannot by itself prove a foreign driver honest.
+
+## Outcome and dependency rules
+
+Memory access, terminal duty and in-flight operation identity are different facts. A failed transition cannot discard an input owner. A timeout cannot invent a terminal remote outcome. Two close obligations do not establish disjoint backing. Keep dependencies live until the particular child/loan/callback/device obligation ends.
+
+Cleanup follows dependency order; reverse acquisition order is the ordinary nested case. Some close errors consume a local handle, while other APIs return a retry owner or a pending recovery obligation. The library must say which. Do not apply a universal retry rule or universal cleanup-error wrapper. Preserve primary and cleanup outcomes through the declared library policy. The SSH example below deliberately chooses `CleanupError`; that is its example package's policy.
+
+## Concrete acceptance cases beyond SSH
+
+| Scenario | Required static contract or rejection | Runtime/adapter evidence |
+| --- | --- | --- |
+| A buffered-file operation fails before scope exit | Keep or finalize the handle; do not silently discard dirty-state/close errors | Inject short writes, flush failure and the platform's close outcomes |
+| Transaction submission times out | Retain an owned pending/recovery state; reject blind success/rollback claims | Model delayed application and authoritative reconciliation separately |
+| A cursor advances while a borrowed row is retained | Reject use of the invalidated row, or require an explicit owned copy/stable snapshot contract | Validate actual row-buffer reuse and transaction/snapshot lifetimes |
+| A lock guard or permit crosses suspension or a thread boundary | Check that particular guard's mobility/suspension policy | Exercise allowed and forbidden adapters; do not globally ban every asynchronous permit |
+| A callback is unregistered while an invocation is queued | Retain captured data until the declared drain/quiescence event | Inject reentry, queued invocation and cancellation races |
+| A GPU/DMA cancellation acknowledgement arrives before target completion | Reject backing reuse while the write grant remains live | Check both completion orders, event attribution and device failure policies |
+| Resource collection construction fails after several elements | Preserve the initialized prefix plus staged temporary and discharge each duty | Interrupt acquisition, insertion/publication and asynchronous cleanup |
+| A task observation is dropped before a linear result is consumed | Require scope-owned terminal handling or explicit join/recovery | Exercise completed-but-unobserved results and cancellation paths |
+
+All profiles need applicable normal/early/error exits, partial initialization, transition failure, terminal failure, cancellation, transfer, dependent cleanup and long-lived owner tests. Types check the admitted obligation structure; driver conformance, actual completion and progress have separate obligations.
 
 ## What each mechanism proves
 
@@ -13,7 +56,7 @@ Status: proposed language rules, executable acyclic resource-IR experiment, and 
 | Effect/capability | Interaction and authority are visible at interfaces | Does not prove a server's behavior or liveness |
 | RAII/defer-like scope | Cleanup scheduled on supported scope exits | Sync destructors cannot represent all async outcomes |
 | Structured tasks | Ordinary child work cannot outlive its owner scope | Cancellation is cooperative; blocking FFI needs an adapter |
-| Session types | Can check richer communication order | State explosion, inference and multi-peer protocols add cost; deferred |
+| Session/protocol types | Can reject invalid communication order; Core has bounded endpoint/network results | General Surface integration and broader progress checking remain work; no arbitrary distributed deadlock theorem |
 
 Static rules and runtime cleanup must both exist. A resource wrapper is part of the trusted boundary until its implementation is checked. Runtime locks or atomics are still needed for permitted shared state.
 

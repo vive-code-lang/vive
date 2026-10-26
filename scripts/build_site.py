@@ -5,6 +5,7 @@ import functools
 import html
 import http.server
 import json
+import posixpath
 import re
 import shutil
 import sys
@@ -30,10 +31,13 @@ PAGES = [
  ('surface/README','Surface overview'), ('surface/PLAN','Surface development plan'),
  ('surface/DECISIONS','Surface decisions'), ('surface/CORE_INTERFACE','Surface to Core'),
  ('surface/RESEARCH','Surface evidence map'),
- ('06-language-specification','Language specification'), ('07-resources-and-ssh','Resources & SSH'),
+ ('surface/TOKENS','Surface token target'), ('surface/SYNTAX','Surface source experiments'),
+ ('surface/FEATURES','Recovered features & guarantees'), ('surface/RESOURCES','Resource protocol coverage'),
+ ('06-language-specification','Language specification'), ('07-resources-and-ssh','Resource protocols & examples'),
  ('17-first-principles','First principles: agent-first design'),
  ('18-domain-frontend','Development: numeric-domain frontend'),
  ('19-lean-core','Lean proofs & merge handoff'),
+ ('20-vive-2-design','Recovered Surface/Core design'),
  ('08-parallelism','Compiler & runtime parallelism'), ('09-deployment-and-size','Deployment & size'),
  ('10-defradb-parity','The DefraDB acceptance test'), ('02-language-audit','100-language audit'),
  ('MASTER_PROS','Master advantages'), ('MASTER_CONS','Master limitations'),
@@ -146,7 +150,12 @@ def build():
                     link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
                 else:
                     target = (source.parent / source_path).resolve()
-                    if target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
+                    if target.is_relative_to(SURFACE) and target.suffix in ('.md', '.json'):
+                        destination = Path('docs/surface') / target.relative_to(SURFACE)
+                        if destination.suffix == '.md': destination = destination.with_suffix('.html')
+                        web_path = posixpath.relpath(destination.as_posix(), (Path('docs') / relative.parent).as_posix())
+                        link = urlunsplit(('', '', web_path, parsed.query, parsed.fragment))
+                    elif target.is_relative_to(ROOT) and (target.is_relative_to(ROOT / 'core') or target == ROOT / 'AGENTS.md' or re.fullmatch(r'L\d+(?:-L\d+)?', parsed.fragment)):
                         repository_path = target.relative_to(ROOT).as_posix()
                         link = urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/'+quote(repository_path, safe='/'), parsed.query, parsed.fragment))
             if source.is_relative_to(SURFACE):

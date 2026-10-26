@@ -1,0 +1,66 @@
+# Surface token-efficiency target
+
+Owner requirement: Surface should be **roughly twice as token-efficient as equivalent direct Core authoring**, while preserving guarantees and useful execution performance. Treat about half the tokens as an acceptance target, not an achieved result. A Surface compiler and the authoring study are not implemented yet.
+
+## Two measurements, both required
+
+For the same independently specified task, define efficiency as `Core tokens / Surface tokens`. A ratio near 2 means the Surface treatment uses roughly half the tokens. Publish both of these measurements; success on one does not establish the other:
+
+| Metric | What is counted | Target |
+| --- | --- | --- |
+| Matched source | Canonical agent-authored source and task-specific declarations/adapters needed for the same behavior | Median Surface/Core token ratio at most 0.50 across a preregistered corpus; report every task and family |
+| Complete agent task | Input/context retrieval, teaching/schema material, generated source, tool envelopes/results, diagnostics, repairs and regression iterations | Target median ratio at most 0.50 on tasks reaching the same independent acceptance criteria, with all failed attempts reported |
+
+This adds a Core comparison. It does not replace the existing requirement to compare successful whole tasks with suitable established-language baselines. REQ-002's provisional 0.80 hurdle against those baselines remains a separate measure. No result against Core establishes a 2x advantage over Rust, C++, Python or Mojo.
+
+## Fair Core baseline
+
+Use idiomatic valid Core at a pinned revision, reviewed for avoidable verbosity. Allow Core its normal procedures, imports, named frames and libraries. Do not compare Surface library calls against deliberately inlined Core algorithms, unrolled control flow or generated debug output. Both sides must have equivalent API/library access and identical behavior, error outcomes, ownership duties, concurrency limits and target capabilities.
+
+Include task-specific glue on whichever side needs it. Publish shared helper implementations and interface sizes. Report cold-start teaching/setup costs and repeated-use costs separately, with an explicit amortization count; never hide setup behind an unlimited reuse assumption. An adapter may expose data but must not precompute the algorithm being compared.
+
+Generated Core is a useful lowering artifact, not the direct-Core authoring baseline. Count it in compile/debug/context costs when it is produced, inspected or returned to the model. Do not claim agent-token savings solely from expansion into a verbose generated artifact the agent never needed to write.
+
+## What Surface should remove
+
+| Repeated work in low-level authoring | Surface design direction | Information that must survive |
+| --- | --- | --- |
+| Instruction temporaries, labels and jump plumbing | Structured expressions, branches, loops and binding inference | Evaluation order, failure edges and source mappings |
+| Repeated physical slot/frame descriptions | Named values, closed API summaries and inferred internal partitions | Liveness, visibility, layout constraints and the exact arguments passed |
+| Repeating routine moves and state transitions | Infer unambiguous local custody; state boundary access once | Every owner's custody on each outcome, including refusal and cancellation |
+| Handwritten cleanup on many exits | Checked resource scopes and library-declared terminal policies | Required cleanup, error handling, dependent lifetimes and pending recovery owners |
+| Spelling task capture/split/join mechanics repeatedly | Scoped tasks and admitted traversal abstractions | Disjoint editable footprints, borrow lifetime, child responsibility and result recovery |
+| Repeated machine-width choices | Semantic domains and boundary-supplied representation | Arithmetic failures, precision, codec/ABI requirements and inspectable layout |
+| Full-library context for a small edit | Bounded API retrieval and dependency-aware diagnostics | Relevant public contracts, stable symbols and revision validity |
+
+Shorter notation earns no exemption from safety or behavior. Private inference must not move required exported facts into hidden global state. A necessary public contract is not bloat merely because it consumes tokens.
+
+## Per-feature bloat review
+
+For each proposed Surface feature, record its common agent task, the repeated work it removes, existing mechanisms that could express it, its canonical spelling/API, compiler/checking cost, runtime dependencies, diagnostic cost and independent acceptance cases. Prefer one composable mechanism over a new keyword or type family per resource. Reject redundant aliases and layers that exist only to make the language look novel.
+
+Infer routine details locally. Keep explicit annotations where they establish a public semantic, ownership, escape, capability or physical boundary. A feature with a new runtime root, unbounded inference/search, excessive specialization or large contextual schema needs measured justification. Erase static scope/ownership evidence only where running behavior cannot observe it; retain necessary cleanup discriminators and genuine synchronization.
+
+Recovered features and guarantees in [FEATURES.md](FEATURES.md) may not silently disappear to meet a token threshold. Simplify their expression and placement, preserve their acceptance cases, and record any proposed semantic tradeoff explicitly.
+
+## Study protocol
+
+Start with a six-task development pilot. Before the held-out run, freeze 24 independent tasks across scalar/domain work, records/owned collections, resource protocols, concurrent work, foreign/query integration and maintenance. Include successful programs and repairs of invalid programs. Cover multiple resource profiles and both ordinary and failure/cancellation paths.
+
+Use at least two pinned model configurations and their named, versioned tokenizers. Record exact prompts, API summaries, tools, settings, dates, repetitions, run ordering and independent test hashes. Keep task selection and budgets independent of which notation wins. Preserve the familiar/compact/structured authoring comparison over the same semantics.
+
+Count model tokens rather than characters, whitespace tokens or lexer tokens. Report input/output, cached/uncached and provider-reported usage separately; hidden reasoning is counted only when observable. Report costs in money only where known. Count automatic rewrites as repair. Distinguish first parse success, first semantic success, first independent-test success and eventual success.
+
+Report per-task and per-family distributions, paired ratios, medians and uncertainty intervals. Failed or timed-out tasks remain visible with their consumed tokens and fixed budgets; do not drop them to improve a successful-only ratio. Publish any successful-pair analysis alongside the full cohort and its success rates. Do not average per-task ratios into an unexplained headline.
+
+Predeclare success/non-inferiority criteria and uncertainty reporting before the held-out run. A lower success rate or reduced guarantee coverage cannot buy a token-efficiency pass. Preserve the full cohort and record which delivered capabilities each result covers.
+
+Use cold-start and repeated-use conditions. Include long edits, unfamiliar APIs, public contract changes, token/context limits, cancellation and resource misuse. A source-size win that disappears after teaching, diagnostics or repairs does not pass the whole-task target.
+
+## Runtime and compile-time guardrails
+
+Pair token measurements with Core acceptance, independent behavior tests, source-to-Core traceability, cold/incremental compile CPU/RSS, required runtime roots and complete-call performance. Match algorithms, safety checks and actual host data. Infer or synthesize ceremony; do not remove work, checks, failures or capabilities needed by the comparison.
+
+A 2x token result does not establish faster machine code. A source abstraction that adds dispatch, allocation, copies or a mandatory scheduler must disclose those costs and pass its workload gate. A faster prepared-input kernel does not establish faster first calls or complete applications.
+
+Production syntax selection requires S3/G2 evidence. The target remains open until the study runs. See [syntax candidates](SYNTAX.md), the [implementation plan](PLAN.md) and [existing evaluation protocol](../docs/vive/11-evaluation.md).
