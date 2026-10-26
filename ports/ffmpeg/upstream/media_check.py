@@ -1,9 +1,12 @@
 """Compare complete, multi-component files produced by paired FFmpeg 8.1.1 builds."""
 
 import argparse
+import base64
 import json
+import os
 from pathlib import Path
 import shlex
+import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -11,12 +14,14 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from fixtures import bench_input, chunks, compare_bytes, verify_reference
-from flac_check import RFC_D1
+from flac_check import RFC_D1, signal
+from h264_idct_check import trace_binary
 from h264_nal_check import pcm_fixture
 from ima_check import handcrafted
-from media_build import PATCHES, symbols
-from reference import CACHE, RELEASE, REVISION
+from media_build import PATCHES, registered, symbols
+from reference import CACHE, RELEASE, REVISION, ROOT
 from volume_check import model as fixed_volume
+from y4m_check import planes
 
 OUT = CACHE / "vive-media-suite"
 BITEXACT = ["-fflags", "+bitexact", "-flags", "+bitexact", "-threads", "1"]
@@ -24,6 +29,16 @@ FIXED = "aformat=sample_fmts=s16,volume=1.5:precision=fixed:replaygain=drop"
 STEREO = ["-f", "s16le", "-ar", "16000", "-ac", "2"]
 PCM = ["-c:a", "pcm_s16le", "-f", "s16le"]
 FFMPEG = ["-nostdin", "-y", "-v", "error", "-xerror", "-threads", "1"]
+
+# Project-generated Constrained Baseline stream, under the repository license.
+# Four 32×32 YUV420 frames use h264_idct_check.fixture's ramps at half size
+# (split the luma pattern at x=16). Encode at 12 fps with libx264, baseline,
+# CRF 32, threads=1:scenecut=0:keyint=6, and omit the encoder's SEI text.
+RESIDUAL_CLIP = base64.b64decode(
+    "AAAAAWdCwArZCWhAAAADAEAAAAYDxImSAAAAAWjLgZLIAAAAAWWIhBX3jiJHeYvUSAATxmHn"
+    "CRbiisOHikYsiRbpcIIk4zCnw4yKq5YWQ4AAgBxwABAC8PkHDuOI+OIF+OIAD44gXwOSBL8H"
+    "J/hDAPZB+sABA8Pw5VZIMS3row3J0Yk7R5ZtAmwoMSSNhqMpGPImMTiEOIBEO4OQbdMHH/Ac"
+    "g2RMHEC/FA/FAAN/AAAAAUGaOCuWAAAAAUGaVA7lgAAAAAFBmmAl/q/6v+r/q+A=")
 
 
 def ff(build, *args, data=None):
@@ -41,6 +56,7 @@ def build_info(build, mode):
     if not probe.startswith(f"ffprobe version {RELEASE} "):
         raise ValueError(f"unexpected {build}/ffprobe: {probe}")
     return {"ffmpeg": banner[0], "ffprobe": probe, "integrations": sorted(enabled),
+            "profile": "checked" if "--disable-everything" in config else "builtin",
             "callback_imports": symbols(build, mode)}
 
 
@@ -60,9 +76,9 @@ def cross_decode(builds, files, want, output, *, input_args=()):
 
 
 def probe_pair(builds, files):
-    fields = ("stream=codec_name,codec_tag_string,sample_rate,channels,bits_per_raw_sample,"
-              "width,height,pix_fmt,field_order,chroma_location,r_frame_rate,time_base,duration_ts:"
-              "stream_disposition=:stream_tags=:packet=pts,dts,duration,size")
+    fields = ("stream=index,codec_name,codec_tag_string,sample_rate,channels,bits_per_raw_sample,"
+              "width,height,pix_fmt,field_order,chroma_location,r_frame_rate,time_base,duration_ts,nb_frames:"
+              "stream_disposition=:stream_tags=:packet=stream_index,pts,dts,duration,size")
     reports = {mode: json.loads(subprocess.check_output(
         [build / "ffprobe", "-v", "error", "-show_streams", "-show_packets",
          "-show_entries", fields, "-of", "json", files[mode]])) for mode, build in builds.items()}
@@ -185,25 +201,125 @@ def ima_flac(builds, work):
             "checked": "4-bit IMA WAV decode, fixed S16 volume, S16 FLAC decode", "upstream": "WAVE demux and FLAC encode"}
 
 
+def residual_y4m(builds, work):
+    seed = work / "residual.h264"
+    seed.write_bytes(RESIDUAL_CLIP)
+    pictures = {}
+    for mode, build in builds.items():
+        info = json.loads(subprocess.check_output([build / "ffprobe", "-v", "error", "-show_entries",
+                          "stream=profile,pix_fmt:frame=pict_type", "-of", "json", seed]))
+        assert info["streams"] == [{"profile": "Constrained Baseline", "pix_fmt": "yuv420p"}], info
+        pictures[mode] = [frame["pict_type"] for frame in info["frames"]]
+    assert pictures["stock"] == pictures["vive"] == ["I", "P", "P", "P"]
+    # Give the raw Annex B input an explicit timestamp for each decoded picture.
+    video_in = ["-r", "12", "-f", "h264", "-i", seed]
+    yuv = ["-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo"]
+    expected = ff(builds["stock"], *video_in, *yuv, "pipe:1")
+    assert len(expected) == 4 * 32 * 32 * 3 // 2
+    args = [*video_in, "-fps_mode", "passthrough", "-pix_fmt", "yuv420p",
+            "-chroma_sample_location", "left", "-f", "yuv4mpegpipe"]
+    files = paired_files(builds, work, "residual.y4m", args)
+    cross_decode(builds, files, expected, yuv, input_args=["-f", "yuv4mpegpipe"])
+    timing = probe_pair(builds, files)
+    stream, = timing["streams"]
+    assert (stream["width"], stream["height"], stream["time_base"]) == (32, 32, "1/12"), stream
+    check_timeline(timing, 4)
+
+    # Private relink of this hybrid binary records calls on the very same pipeline.
+    traced = trace_binary(work, builds["vive"], os.environ.get("CC", "cc"))
+    capture = work / "residual.trace"
+    traced_y4m = subprocess.check_output([traced, *FFMPEG, *args, *BITEXACT, "pipe:1"],
+                                         env={**os.environ, "VIVE_IDCT_CAPTURE_FILE": str(capture)})
+    compare_bytes("instrumented residual decode + Y4M", traced_y4m, files["stock"].read_bytes())
+    if not capture.is_file():
+        raise AssertionError("the hybrid H.264-to-Y4M pipeline did not call either checked IDCT")
+    full = dc_only = ac = 0
+    for dc, _, before, _ in struct.iter_unpack("<Bi48s48s", capture.read_bytes()):
+        full += dc == 0
+        dc_only += dc == 1
+        ac += dc == 0 and any(struct.unpack_from("<16h", before, 16)[1:])
+    assert full and dc_only and ac, (full, dc_only, ac)
+    return {"input_bytes": len(RESIDUAL_CLIP), "pictures": pictures["stock"], "decoded_yuv_bytes": len(expected),
+            "container_bytes": len(traced_y4m), "probe": timing,
+            "traced_calls": {"full": full, "dc_only": dc_only, "full_with_nonzero_ac": ac},
+            "checked": "NAL extraction, 8-bit 4×4 full and DC-only IDCT, progressive I420 Y4M mux/demux",
+            "upstream": "H.264 prediction, remaining reconstruction and FFmpeg scheduling"}
+
+
+def builtin_mp4(builds, work, profile):
+    needs = {"encoders": ("mpeg4", "aac"), "decoders": ("mpeg4", "aac"), "muxers": ("mp4",), "demuxers": ("mov",)}
+    missing = {}
+    for mode, build in builds.items():
+        inventory = registered(build / "ffmpeg")
+        missing[mode] = []
+        for kind, names in needs.items():
+            available = {alias for entry in inventory[kind] for alias in entry.split(",")}
+            missing[mode].extend(f"{kind}/{name}" for name in names if name not in available)
+    if missing["stock"] != missing["vive"]:
+        raise AssertionError(f"upstream MP4 registrations differ: {missing}")
+    if missing["stock"]:
+        if profile == "builtin":
+            raise AssertionError(f"builtin profile lacks upstream MP4 components: {missing}")
+        return {"status": "not available in checked profile", "missing": missing["stock"]}
+
+    width, height, frames, rate = 64, 48, 12, 48000
+    raw_video, raw_audio = work / "source.yuv", work / "source.s16"
+    raw_video.write_bytes(b"".join(planes(width, height, i) for i in range(frames)))
+    raw_audio.write_bytes(signal("tones", 2, rate, rate))
+    args = ["-f", "rawvideo", "-s", f"{width}x{height}", "-pix_fmt", "yuv420p", "-framerate", "12", "-i", raw_video,
+            "-f", "s16le", "-ar", str(rate), "-ac", "2", "-i", raw_audio, "-map", "0:v", "-map", "1:a",
+            "-c:v", "mpeg4", "-q:v", "3", "-bf", "2", "-g", "6", "-c:a", "aac", "-b:a", "128k", "-f", "mp4"]
+    files = paired_files(builds, work, "builtin.mp4", args)
+    yuv = ["-map", "0:v:0", "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-f", "rawvideo"]
+    wave = ["-map", "0:a:0", *PCM]
+    # Both codecs are lossy; the paired stock decoder supplies the byte oracle.
+    decoded_video = ff(builds["stock"], "-i", files["stock"], *yuv, "pipe:1")
+    decoded_audio = ff(builds["stock"], "-i", files["stock"], *wave, "pipe:1")
+    assert len(decoded_video) == width * height * 3 // 2 * frames
+    assert rate * 4 <= len(decoded_audio) < (rate + 1024) * 4
+    cross_decode(builds, files, decoded_video, yuv)
+    cross_decode(builds, files, decoded_audio, wave)
+    timing = probe_pair(builds, files)
+    v, a = timing["streams"]
+    assert (v["codec_name"], v["width"], v["height"], int(v["nb_frames"])) == ("mpeg4", width, height, frames)
+    assert (a["codec_name"], a["channels"], int(a["sample_rate"]), a["duration_ts"]) == ("aac", 2, rate, rate)
+    reordered = sum(p["pts"] != p["dts"] for p in timing["packets"] if p["stream_index"] == v["index"])
+    assert reordered, "MPEG-4 fixture did not exercise reordered video timestamps"
+    return {"status": "passed", "file_bytes": files["stock"].stat().st_size, "probe": timing, "reordered_video_packets": reordered,
+            "decoded_video_bytes": len(decoded_video), "decoded_audio_bytes": len(decoded_audio),
+            "upstream": "MPEG-4 Part 2 and AAC encoders/decoders, MP4 mux/demux; no Vive callback selected"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock-build", type=Path, default=OUT / "stock")
     parser.add_argument("--vive-build", type=Path, default=OUT / "vive")
+    parser.add_argument("--vive-revision", help="source commit used to build the checked callbacks (not inferred from the working tree)")
+    parser.add_argument("--driver-revision", help="commit of the acceptance driver used for this run")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     builds = {"stock": args.stock_build.resolve(), "vive": args.vive_build.resolve()}
     info = {mode: build_info(build, mode) for mode, build in builds.items()}
+    profile = info["stock"]["profile"]
+    if profile != info["vive"]["profile"]:
+        raise ValueError("stock and hybrid configure profiles differ")
+    revisions = {name: subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
+                                               cwd=ROOT, text=True).strip() if ref else None
+                 for name, ref in (("vive_revision", args.vive_revision), ("driver_revision", args.driver_revision))}
     with TemporaryDirectory(prefix="vive-media-acceptance-") as tmp:
         work = Path(tmp)
         cases = {"flac_volume_g711_wave": flac_volume_g711(builds, work), "pcm24_mov": pcm24_mov(builds, work),
-                 "h264_y4m_qoi": video(builds, work), "ima_volume_flac": ima_flac(builds, work)}
-    report = {"ffmpeg_release": RELEASE, "pinned_ffmpeg_revision": REVISION, "builds": info, "cases": cases,
+                 "h264_y4m_qoi": video(builds, work), "ima_volume_flac": ima_flac(builds, work),
+                 "h264_4x4_idct_y4m": residual_y4m(builds, work), "builtin_mpeg4_aac_mp4": builtin_mp4(builds, work, profile)}
+    report = {"ffmpeg_release": RELEASE, "pinned_ffmpeg_revision": REVISION, **revisions,
+              "profile": profile, "builds": info, "cases": cases,
               "checks": ["whole WAVE, MOV, Y4M, QOI and FLAC outputs compared byte-for-byte",
                          "both binaries decoded both outputs to the expected PCM or pixels",
                          "ffprobe stream details and per-packet timing matched on WAVE, MOV, Y4M and FLAC"]}
     if args.report:
         args.report.write_text(json.dumps(report, indent=2) + "\n")
-    print("Paired FFmpeg pipelines passed for FLAC/volume/G.711/WAVE, S24BE/MOV, H.264/Y4M/QOI and IMA/volume/FLAC.")
+    print(f"Paired {profile} FFmpeg pipelines passed, including H.264 NAL/IDCT/Y4M. "
+          f"Upstream MPEG-4/AAC MP4: {cases['builtin_mpeg4_aac_mp4']['status']}.")
 
 
 if __name__ == "__main__":

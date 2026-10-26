@@ -33,7 +33,9 @@ def main():
         rows.append({"family": family, "upstream_registered": len(names),
                      "vive_profiles": implemented, "inside_upstream_ffmpeg": SUBSTITUTED.get(family, [])})
     report = {"upstream": REVISION, "rows": rows,
-              "partial_components": {"h264,hevc": "Checked NAL extraction in both Annex B and length-prefixed streams. FFmpeg continues to own slice reconstruction and output frames."},
+              "partial_components": {
+                  "h264": "Checked NAL extraction in Annex B and length-prefixed streams. The 8-bit little-endian 4x4 full and DC-only inverse transform slots use Vive. Entropy decoding, prediction, grouped transforms and output frames remain upstream.",
+                  "hevc": "Checked NAL extraction in Annex B and length-prefixed streams. Picture reconstruction and output frames remain upstream."},
               "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."}
     output = json.dumps(report, indent=2) + "\n"
     if args.out: args.out.write_text(output)
