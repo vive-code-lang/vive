@@ -117,10 +117,18 @@ There is no defensible percentage forecast for a feature-equivalent Vive DefraDB
 
 | Stage | Work and controls | Decision evidence |
 | --- | --- | --- |
-| S1/S2 | Finish independent semantic cases; implement one scalar Surface-to-Core path, source maps and compact contract queries | Correct outputs and rejection behavior; no claim of general resources or synthesis |
-| Early pilot | Compare ordinary text, A transactions, B forwarding and C composition on the same six development tasks, APIs and models | Full token breakdown, failure-inclusive cost, repairs and check latency; reject mechanisms that only move cost into setup |
+| S1/S2 | Finish the initial slice's independent semantic cases; implement one scalar Surface-to-Core path, source maps and compact contract queries while broader S1 work continues | Correct outputs and rejection behavior; no claim of general resources or synthesis |
+| Early pilot | Compare ordinary text with one admitted alternative at a time on the same six development tasks, APIs and models; A follows the scalar path, B needs executable outcomes/custody, C remains deferred | Full token breakdown, failure-inclusive cost, repairs and check latency; reject mechanisms that only move cost into setup; this pilot is not an S3 pass |
 | S3 | Evaluate selected forms on held-out tasks, including resource/concurrency misuse and established-language controls | At least 2x source and whole-task efficiency against idiomatic direct Core is the minimum gate; continue improving beyond it |
 | S6 | Prototype a descriptor-shared destructor/comparator family against specialized and shared Rust controls in isolated research fixtures | Semantic oracle, complete bytes, cold/incremental build cost, throughput and retained dependency attribution |
 | S7 | Integrate only validated mechanisms into matched complete Defra capability bundles | Full parity, deployment bytes, startup/RSS, throughput and recovery behavior |
 
 Do not multiply isolated savings, count only successful attempts, hide helper code or compare an optimized Vive path against an artificially verbose baseline. Report each workload and model as well as aggregate results. The next deliverable remains executable S1/S2 work, not another syntax freeze or an unsupported claim of worldwide leadership.
+
+## Follow-up: validate the translation, not just its endpoints
+
+A Surface program with the wrong meaning can still lower to a perfectly well-typed Core program. Core acceptance therefore cannot replace source-to-Core correctness evidence. Start with independent semantic oracles, generated positive/rejection programs and cross-execution comparisons; retain source mappings and counterexamples. These checks find defects but are not general proofs.
+
+[Alive2's PLDI 2021 study](https://web.ist.utl.pt/nuno.lopes/pubs.php?id=alive2-pldi21) supplies relevant prior art for checking individual compiler transformations through bounded LLVM translation validation. Its loop bounds can miss bugs; the [current project documentation](https://github.com/AliveToolkit/alive2) also excludes inter-procedural transformations. It is not a drop-in validator for Surface-to-Core, resource protocols or the C bridge.
+
+Evaluate such validation later for suitable local LLVM optimizations if that path is used. For the Surface/Core boundary, explore small proved lowering rules in the appropriate formal model separately from the executable checker. Declare semantic assumptions, coverage and solver budgets. A bounded check is not permission to erase a required safety guard beyond its validated scope; optional optimization can fall back, while missing required evidence must reject. This research does not add a solver, LLVM backend or proof dependency to the first executable milestone.
