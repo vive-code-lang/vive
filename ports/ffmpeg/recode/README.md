@@ -10,6 +10,8 @@ The linked Vive command takes a Matroska file containing MPEG-4 Part 2 video and
 
 Use `-` for stdin or stdout, and `-frames:v N` before the output format to stop after the encoder accepts N pictures. The first video stream must contain fixed-size, progressive, limited-range 8-bit YUV420P pictures at constant frame rate. Its display timestamps must begin at zero and round-trip through the encoder clock. The command retains the sample aspect, color metadata and chroma location admitted for the stream. A stream or frame that calls for display rotation, cropping or a change to the admitted geometry or color profile is refused.
 
+Each command may acquire one input successfully and admit one output while that input is live. A failed input open can be retried. Closing a successful input ends its file authority for that command, even if an encoder still holds frames from it.
+
 ## What stays live on retry
 
 The decoder can refuse a compressed packet while the encoder is still holding a decoded picture. The Vive driver keeps the original packet, receives a picture, and submits it to the encoder. If the encoder is full, the driver receives and writes an output packet before trying the same picture again. Only after the encoder accepts the picture can the driver reuse its shell and retry the original decoder packet. The encoder receives the decoder’s original frame and three plane buffers. [Driver](driver.vive) · [Retry and drain operations](stages.vive)
@@ -32,3 +34,5 @@ python3 ports/ffmpeg/recode/check.py --stock-build "$STOCK" \
   --public "$OUT/public/vive-ffmpeg" --diagnostic "$OUT/diagnostic/vive-ffmpeg" \
   --work "$OUT/corpus" --report "$OUT/recode.json"
 ```
+
+The released command runs the two codecs sequentially. Stock can decode the next picture while encoding the previous one. On the M5 its two workers jointly used 1.69–1.70 CPU seconds per elapsed second in the four sampled large runs. [Acceptance on two hosts](../results/recode/checked/) · [Native ownership](../results/recode/native/) · [Authoring cost](../results/recode/authoring/) · [Whole-command timing](../results/recode/bench-runs/a096baa/) · [CPU and stage measurements](../results/recode/diagnostics/)

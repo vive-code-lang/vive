@@ -1,0 +1,655 @@
+{
+  "base_revision": "fc09155c15ee972453a04eae1f4735a66183d631",
+  "tiktoken": "0.13.0+tree.t3801650007.oaiinternal.os.unknown",
+  "application_revision": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "native_base_revision": "fc09155c15ee972453a04eae1f4735a66183d631",
+  "driver_protocol": {
+    "recode/driver.vive": {
+      "bytes": 6510,
+      "o200k_base": 1597,
+      "cl100k_base": 1591
+    },
+    "recode/stages.vive": {
+      "bytes": 4154,
+      "o200k_base": 1046,
+      "cl100k_base": 1047
+    }
+  },
+  "bindings": {
+    "ports/ffmpeg/transcode/media.vive": {
+      "before": {
+        "bytes": 6189,
+        "o200k_base": 1619,
+        "cl100k_base": 1615
+      },
+      "after": {
+        "bytes": 8724,
+        "o200k_base": 2248,
+        "cl100k_base": 2244
+      },
+      "net": {
+        "bytes": 2535,
+        "o200k_base": 629,
+        "cl100k_base": 629
+      },
+      "added_chunks": {
+        "bytes": 2535,
+        "o200k_base": 630,
+        "cl100k_base": 630
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "verbatim_prior_procedures": [
+        "input_open",
+        "stream_count",
+        "stream_video",
+        "decoder_open",
+        "output_open",
+        "packet_new",
+        "frame_new",
+        "packet_read",
+        "packet_send",
+        "unref_handle",
+        "discard_packet",
+        "release_sent",
+        "decoder_flush",
+        "frame_receive",
+        "frame_output",
+        "packet_free",
+        "frame_free",
+        "output_close",
+        "decoder_close",
+        "input_close"
+      ],
+      "reached_verbatim_procedures": [
+        "stream_count",
+        "stream_video",
+        "decoder_open",
+        "packet_new",
+        "packet_read",
+        "packet_send",
+        "unref_handle",
+        "discard_packet",
+        "release_sent",
+        "decoder_flush",
+        "packet_free",
+        "decoder_close"
+      ],
+      "modified_or_removed_prior_procedures": [],
+      "added_procedures": [
+        "rec_input",
+        "rec_close_input",
+        "rec_select_decoder",
+        "rec_read_packet",
+        "rec_encoder",
+        "rec_decode_frame"
+      ]
+    },
+    "ports/ffmpeg/encode/codec.vive": {
+      "before": {
+        "bytes": 8636,
+        "o200k_base": 2296,
+        "cl100k_base": 2299
+      },
+      "after": {
+        "bytes": 10688,
+        "o200k_base": 2816,
+        "cl100k_base": 2819
+      },
+      "net": {
+        "bytes": 2052,
+        "o200k_base": 520,
+        "cl100k_base": 520
+      },
+      "added_chunks": {
+        "bytes": 2052,
+        "o200k_base": 521,
+        "cl100k_base": 521
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "verbatim_prior_procedures": [
+        "enc_input",
+        "enc_output",
+        "enc_frame",
+        "enc_packet",
+        "enc_open",
+        "enc_header",
+        "enc_read",
+        "enc_send",
+        "enc_retry_receive",
+        "enc_cancel_send",
+        "enc_flush",
+        "enc_receive",
+        "enc_drain",
+        "enc_release_sent",
+        "enc_drop_frame",
+        "enc_drop_packet",
+        "enc_write",
+        "enc_trailer",
+        "enc_free_frame",
+        "enc_free_packet",
+        "enc_close_input",
+        "enc_close_encoder",
+        "enc_close_draining",
+        "enc_abort_setup",
+        "enc_close_output"
+      ],
+      "reached_verbatim_procedures": [
+        "enc_output",
+        "enc_frame",
+        "enc_packet",
+        "enc_header",
+        "enc_retry_receive",
+        "enc_cancel_send",
+        "enc_flush",
+        "enc_receive",
+        "enc_drain",
+        "enc_release_sent",
+        "enc_drop_frame",
+        "enc_write",
+        "enc_trailer",
+        "enc_free_frame",
+        "enc_free_packet",
+        "enc_close_encoder",
+        "enc_close_draining",
+        "enc_abort_setup",
+        "enc_close_output"
+      ],
+      "modified_or_removed_prior_procedures": [],
+      "added_procedures": [
+        "rec_gate_open",
+        "rec_gate_receive",
+        "rec_prepare_frame",
+        "rec_send_frame"
+      ]
+    }
+  },
+  "prior_bindings_once": {
+    "bytes": 14825,
+    "o200k_base": 3915,
+    "cl100k_base": 3914
+  },
+  "full_checked_sources_once": {
+    "bytes": 30076,
+    "o200k_base": 7707,
+    "cl100k_base": 7701
+  },
+  "incremental_checked": {
+    "bytes": 15251,
+    "o200k_base": 3792,
+    "cl100k_base": 3787
+  },
+  "native_bridge": {
+    "ports/ffmpeg/recode/host.c": {
+      "before": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "after": {
+        "bytes": 5270,
+        "o200k_base": 1482,
+        "cl100k_base": 1463
+      },
+      "net": {
+        "bytes": 5270,
+        "o200k_base": 1482,
+        "cl100k_base": 1463
+      },
+      "added_chunks": {
+        "bytes": 5270,
+        "o200k_base": 1482,
+        "cl100k_base": 1463
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      }
+    },
+    "ports/ffmpeg/recode/host.h": {
+      "before": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "after": {
+        "bytes": 316,
+        "o200k_base": 79,
+        "cl100k_base": 79
+      },
+      "net": {
+        "bytes": 316,
+        "o200k_base": 79,
+        "cl100k_base": 79
+      },
+      "added_chunks": {
+        "bytes": 316,
+        "o200k_base": 79,
+        "cl100k_base": 79
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      }
+    },
+    "ports/ffmpeg/encode/native.h": {
+      "before": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      },
+      "after": {
+        "bytes": 777,
+        "o200k_base": 197,
+        "cl100k_base": 195
+      },
+      "net": {
+        "bytes": 777,
+        "o200k_base": 197,
+        "cl100k_base": 195
+      },
+      "added_chunks": {
+        "bytes": 777,
+        "o200k_base": 197,
+        "cl100k_base": 195
+      },
+      "removed_chunks": {
+        "bytes": 0,
+        "o200k_base": 0,
+        "cl100k_base": 0
+      }
+    },
+    "ports/ffmpeg/encode/host.c": {
+      "before": {
+        "bytes": 16064,
+        "o200k_base": 4752,
+        "cl100k_base": 4697
+      },
+      "after": {
+        "bytes": 17264,
+        "o200k_base": 5058,
+        "cl100k_base": 5004
+      },
+      "net": {
+        "bytes": 1200,
+        "o200k_base": 306,
+        "cl100k_base": 307
+      },
+      "added_chunks": {
+        "bytes": 1976,
+        "o200k_base": 526,
+        "cl100k_base": 526
+      },
+      "removed_chunks": {
+        "bytes": 776,
+        "o200k_base": 219,
+        "cl100k_base": 218
+      }
+    },
+    "ports/ffmpeg/transcode/host.c": {
+      "before": {
+        "bytes": 19020,
+        "o200k_base": 5228,
+        "cl100k_base": 5187
+      },
+      "after": {
+        "bytes": 19790,
+        "o200k_base": 5455,
+        "cl100k_base": 5413
+      },
+      "net": {
+        "bytes": 770,
+        "o200k_base": 227,
+        "cl100k_base": 226
+      },
+      "added_chunks": {
+        "bytes": 1082,
+        "o200k_base": 309,
+        "cl100k_base": 308
+      },
+      "removed_chunks": {
+        "bytes": 312,
+        "o200k_base": 82,
+        "cl100k_base": 82
+      }
+    }
+  },
+  "shared_media_input": {
+    "ports/ffmpeg/media_io.c": {
+      "before": {
+        "bytes": 12629,
+        "o200k_base": 3550,
+        "cl100k_base": 3529
+      },
+      "after": {
+        "bytes": 13317,
+        "o200k_base": 3722,
+        "cl100k_base": 3701
+      },
+      "net": {
+        "bytes": 688,
+        "o200k_base": 172,
+        "cl100k_base": 172
+      },
+      "added_chunks": {
+        "bytes": 892,
+        "o200k_base": 228,
+        "cl100k_base": 228
+      },
+      "removed_chunks": {
+        "bytes": 204,
+        "o200k_base": 56,
+        "cl100k_base": 56
+      }
+    },
+    "ports/ffmpeg/media_io.h": {
+      "before": {
+        "bytes": 976,
+        "o200k_base": 223,
+        "cl100k_base": 224
+      },
+      "after": {
+        "bytes": 999,
+        "o200k_base": 229,
+        "cl100k_base": 230
+      },
+      "net": {
+        "bytes": 23,
+        "o200k_base": 6,
+        "cl100k_base": 6
+      },
+      "added_chunks": {
+        "bytes": 105,
+        "o200k_base": 25,
+        "cl100k_base": 25
+      },
+      "removed_chunks": {
+        "bytes": 82,
+        "o200k_base": 19,
+        "cl100k_base": 19
+      }
+    },
+    "ports/ffmpeg/remux/host.c": {
+      "before": {
+        "bytes": 15691,
+        "o200k_base": 4575,
+        "cl100k_base": 4551
+      },
+      "after": {
+        "bytes": 15709,
+        "o200k_base": 4580,
+        "cl100k_base": 4556
+      },
+      "net": {
+        "bytes": 18,
+        "o200k_base": 5,
+        "cl100k_base": 5
+      },
+      "added_chunks": {
+        "bytes": 69,
+        "o200k_base": 17,
+        "cl100k_base": 17
+      },
+      "removed_chunks": {
+        "bytes": 51,
+        "o200k_base": 12,
+        "cl100k_base": 12
+      }
+    }
+  },
+  "command_and_build": {
+    "ports/ffmpeg/encode/command.c": {
+      "before": {
+        "bytes": 3007,
+        "o200k_base": 929,
+        "cl100k_base": 926
+      },
+      "after": {
+        "bytes": 3799,
+        "o200k_base": 1190,
+        "cl100k_base": 1183
+      },
+      "net": {
+        "bytes": 792,
+        "o200k_base": 261,
+        "cl100k_base": 257
+      },
+      "added_chunks": {
+        "bytes": 884,
+        "o200k_base": 294,
+        "cl100k_base": 290
+      },
+      "removed_chunks": {
+        "bytes": 92,
+        "o200k_base": 33,
+        "cl100k_base": 33
+      }
+    },
+    "ports/ffmpeg/build.py": {
+      "before": {
+        "bytes": 5775,
+        "o200k_base": 1491,
+        "cl100k_base": 1480
+      },
+      "after": {
+        "bytes": 6281,
+        "o200k_base": 1618,
+        "cl100k_base": 1606
+      },
+      "net": {
+        "bytes": 506,
+        "o200k_base": 127,
+        "cl100k_base": 126
+      },
+      "added_chunks": {
+        "bytes": 955,
+        "o200k_base": 239,
+        "cl100k_base": 237
+      },
+      "removed_chunks": {
+        "bytes": 449,
+        "o200k_base": 112,
+        "cl100k_base": 111
+      }
+    }
+  },
+  "group_deltas": {
+    "native_bridge": {
+      "added_chunks": {
+        "bytes": 9421,
+        "o200k_base": 2593,
+        "cl100k_base": 2571
+      },
+      "removed_chunks": {
+        "bytes": 1088,
+        "o200k_base": 301,
+        "cl100k_base": 300
+      },
+      "net": {
+        "bytes": 8333,
+        "o200k_base": 2291,
+        "cl100k_base": 2270
+      }
+    },
+    "shared_media_input": {
+      "added_chunks": {
+        "bytes": 1066,
+        "o200k_base": 270,
+        "cl100k_base": 270
+      },
+      "removed_chunks": {
+        "bytes": 337,
+        "o200k_base": 87,
+        "cl100k_base": 87
+      },
+      "net": {
+        "bytes": 729,
+        "o200k_base": 183,
+        "cl100k_base": 183
+      }
+    },
+    "command_and_build": {
+      "added_chunks": {
+        "bytes": 1839,
+        "o200k_base": 533,
+        "cl100k_base": 527
+      },
+      "removed_chunks": {
+        "bytes": 541,
+        "o200k_base": 145,
+        "cl100k_base": 144
+      },
+      "net": {
+        "bytes": 1298,
+        "o200k_base": 388,
+        "cl100k_base": 383
+      }
+    }
+  },
+  "compiler_revision": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "compiler_implementation": {
+    "fd81f5b02fef3a5db15748f1612365a416aa9b8a": {
+      "core/Vive/Values/Check.lean": {
+        "before": {
+          "bytes": 34902,
+          "o200k_base": 10176,
+          "cl100k_base": 10126
+        },
+        "after": {
+          "bytes": 35289,
+          "o200k_base": 10273,
+          "cl100k_base": 10224
+        },
+        "net": {
+          "bytes": 387,
+          "o200k_base": 97,
+          "cl100k_base": 98
+        },
+        "added_chunks": {
+          "bytes": 1187,
+          "o200k_base": 319,
+          "cl100k_base": 318
+        },
+        "removed_chunks": {
+          "bytes": 800,
+          "o200k_base": 222,
+          "cl100k_base": 220
+        }
+      },
+      "core/Vive/Values/Syntax.lean": {
+        "before": {
+          "bytes": 14451,
+          "o200k_base": 3829,
+          "cl100k_base": 3786
+        },
+        "after": {
+          "bytes": 15649,
+          "o200k_base": 4157,
+          "cl100k_base": 4115
+        },
+        "net": {
+          "bytes": 1198,
+          "o200k_base": 328,
+          "cl100k_base": 329
+        },
+        "added_chunks": {
+          "bytes": 1382,
+          "o200k_base": 376,
+          "cl100k_base": 376
+        },
+        "removed_chunks": {
+          "bytes": 184,
+          "o200k_base": 47,
+          "cl100k_base": 47
+        }
+      }
+    },
+    "07ba3363cd5da14675a82a273c0977d19c17fa09": {
+      "core/Vive/Values/Check.lean": {
+        "before": {
+          "bytes": 35289,
+          "o200k_base": 10273,
+          "cl100k_base": 10224
+        },
+        "after": {
+          "bytes": 35211,
+          "o200k_base": 10249,
+          "cl100k_base": 10200
+        },
+        "net": {
+          "bytes": -78,
+          "o200k_base": -24,
+          "cl100k_base": -24
+        },
+        "added_chunks": {
+          "bytes": 101,
+          "o200k_base": 29,
+          "cl100k_base": 29
+        },
+        "removed_chunks": {
+          "bytes": 179,
+          "o200k_base": 53,
+          "cl100k_base": 53
+        }
+      },
+      "core/Vive/Values/Syntax.lean": {
+        "before": {
+          "bytes": 15649,
+          "o200k_base": 4157,
+          "cl100k_base": 4115
+        },
+        "after": {
+          "bytes": 16446,
+          "o200k_base": 4340,
+          "cl100k_base": 4284
+        },
+        "net": {
+          "bytes": 797,
+          "o200k_base": 183,
+          "cl100k_base": 169
+        },
+        "added_chunks": {
+          "bytes": 1937,
+          "o200k_base": 495,
+          "cl100k_base": 481
+        },
+        "removed_chunks": {
+          "bytes": 1140,
+          "o200k_base": 312,
+          "cl100k_base": 312
+        }
+      }
+    }
+  },
+  "resolver_final_vs_initial": {
+    "added_chunks": {
+      "bytes": 3338,
+      "o200k_base": 870,
+      "cl100k_base": 855
+    },
+    "removed_chunks": {
+      "bytes": 1034,
+      "o200k_base": 285,
+      "cl100k_base": 283
+    },
+    "net": {
+      "bytes": 2304,
+      "o200k_base": 584,
+      "cl100k_base": 572
+    }
+  },
+  "compiler_test": {
+    "bytes": 4847,
+    "o200k_base": 1310,
+    "cl100k_base": 1321
+  }
+}

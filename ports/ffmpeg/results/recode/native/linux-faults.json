@@ -1,0 +1,198 @@
+{
+  "application": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "purpose": "additional checked export scalar sentinel/error propagation; no old positive corpus rerun",
+  "profiles": {
+    "diagnostic": {
+      "cases": {
+        "decode-read": {
+          "frame_send_ok": 7,
+          "packet_write_ok": 7,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_stock_prefix": true
+        },
+        "decode-send": {
+          "frame_send_ok": 2,
+          "packet_write_ok": 2,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "decode-receive": {
+          "frame_send_ok": 7,
+          "packet_write_ok": 7,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "decode-flush": {
+          "frame_send_ok": 28,
+          "packet_write_ok": 28,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encode-header": {
+          "frame_send_ok": 0,
+          "packet_write_ok": 0,
+          "trailer": 0,
+          "balanced_handles": 4,
+          "result_sentinels_preserved": true
+        },
+        "encode-no-progress": {
+          "frame_send_ok": 0,
+          "packet_write_ok": 0,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encoder-write": {
+          "frame_send_ok": 4,
+          "packet_write_ok": 1,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encode-flush": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 26,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "frame-unref": {
+          "frame_send_ok": 4,
+          "packet_write_ok": 0,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "trailer": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        },
+        "output-close": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        },
+        "input-close": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        }
+      },
+      "subprocesses": 32,
+      "failed_expected": 12
+    },
+    "diagnostic-sanitized": {
+      "cases": {
+        "decode-read": {
+          "frame_send_ok": 7,
+          "packet_write_ok": 7,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_stock_prefix": true
+        },
+        "decode-send": {
+          "frame_send_ok": 2,
+          "packet_write_ok": 2,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "decode-receive": {
+          "frame_send_ok": 7,
+          "packet_write_ok": 7,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "decode-flush": {
+          "frame_send_ok": 28,
+          "packet_write_ok": 28,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encode-header": {
+          "frame_send_ok": 0,
+          "packet_write_ok": 0,
+          "trailer": 0,
+          "balanced_handles": 4,
+          "result_sentinels_preserved": true
+        },
+        "encode-no-progress": {
+          "frame_send_ok": 0,
+          "packet_write_ok": 0,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encoder-write": {
+          "frame_send_ok": 4,
+          "packet_write_ok": 1,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "encode-flush": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 26,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "frame-unref": {
+          "frame_send_ok": 4,
+          "packet_write_ok": 0,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true
+        },
+        "trailer": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        },
+        "output-close": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        },
+        "input-close": {
+          "frame_send_ok": 29,
+          "packet_write_ok": 29,
+          "trailer": 1,
+          "balanced_handles": 7,
+          "result_sentinels_preserved": true,
+          "output_is_full_stock_result": true
+        }
+      },
+      "subprocesses": 32,
+      "failed_expected": 12
+    }
+  },
+  "sanitizer_scope": "generated/native client C only; FFmpeg/callback archives retain old uninstrumented profile",
+  "changes_to_supplied_driver": "subprocess recorder plus same Clang18 wrapper providing compiler-rt; explicit app/source/library/corpus paths; no assertion changes",
+  "previous_complete_receipt": "4571 remains unchanged"
+}

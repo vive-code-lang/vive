@@ -77,6 +77,8 @@ The same program accepts `-copyts -i input.mov -map 0:v:0 -map '0:a:0?' -c copy 
 
 For progressive YUV420P Y4M input, `-c:v mpeg4 -bf 2 -g 12 -q:v 3 -f matroska` runs the buffered encoder loop in Vive. Checked resource states enforce which frame can be retried, when to flush the codec and when an encoded packet has been consumed. MPEG-4 compression and the Matroska writer use FFmpeg. [Command, ownership and failure behavior](encode/)
 
+With `-f matroska` input, Vive can also re-encode fixed-size, zero-origin CFR MPEG-4 video in a single process. The checked driver retains a refused decoder packet while the encoder processes the same decoded frame and its three original pixel buffers. Both stages can delay output past their respective flushes. [Supported profile and command](recode/) · [Two-host verification](results/recode/checked/) · [Measured runtime](results/recode/bench-runs/a096baa/)
+
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 
 ## Language work

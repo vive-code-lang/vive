@@ -1,0 +1,52 @@
+{
+  "application": "a096baad8cf1b459545ac04a481d6772cadd0fe6",
+  "compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "ffmpeg": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arch": "arm64",
+  "os": "Darwin",
+  "source": "four full app archives, same pinned hybrid static libraries; stock_recode direct corpus supplies the reference",
+  "generated_C_bytes": 44185,
+  "procedures": 114,
+  "checked_sources": [
+    "transcode/media.vive",
+    "encode/codec.vive",
+    "recode/stages.vive",
+    "recode/driver.vive"
+  ],
+  "declaring_grants": [
+    "transcode/media.vive",
+    "encode/codec.vive"
+  ],
+  "clients": [
+    "public",
+    "diagnostic",
+    "public-sanitized",
+    "diagnostic-sanitized"
+  ],
+  "cases_per_client": 12,
+  "aggregate_per_client": {
+    "frames": 90,
+    "packets": 90,
+    "compared_packet_bytes": 10110,
+    "compared_plane_bytes": 829440,
+    "send_attempts": 150,
+    "decoder_send_attempts": 173,
+    "decoder_send_again": 76,
+    "nested_encoder_again": 52,
+    "same_frame_and_three_backings": 90
+  },
+  "encoder_again": 60,
+  "source_refusal_cases_per_diagnostic_mode": 12,
+  "cadence": "separate fixture process; the aggregate does not sum duplicate builds",
+  "native_fixtures": [
+    "count",
+    "max",
+    "order",
+    "reverse",
+    "retry",
+    "reset",
+    "retained"
+  ],
+  "native_fixture_binding": "Portable C ABI harness links the corresponding archive-generated objects with the exact application native sources, rather than substituting an executable. Compiler sanitizers instrument the client and probe, not all pinned FFmpeg objects."
+}

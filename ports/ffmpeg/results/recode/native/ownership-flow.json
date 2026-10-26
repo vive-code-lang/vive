@@ -1,0 +1,203 @@
+{
+  "former_live_inputs": [
+    "mix before_bytes=    4177",
+    "acquisition1 same_tracker=0 remembered=1",
+    "after acquired=1 active_identities=1 allocated_capacity=49 checked_ok=1",
+    "mix after_bytes=    4177",
+    "repeat before_bytes=    4177",
+    "acquisition1 same_tracker=0 remembered=1",
+    "acquisition2 same_tracker=1 remembered=2",
+    "after acquired=2 active_identities=0 allocated_capacity=0 checked_ok=1",
+    "repeat after_bytes=     610"
+  ],
+  "former_reopen_after_release": [
+    "input_original_bytes 4177 new_source_bytes 4177 original_inode_bytes 610 exit 0 "
+  ],
+  "fixed_reopen_after_release": {
+    "stage": "reopen_after_release",
+    "status": 1,
+    "first_inode_bytes": 4177,
+    "configured_path_bytes": 4177,
+    "original_file_preserved": true
+  },
+  "failed_initial_open_recovers_in_two_new_jobs": [
+    "job=1 attempted_opens=2 exit=0",
+    "job=2 attempted_opens=2 exit=0",
+    "vive-ffmpeg: open input: No such file or directory",
+    "vive-ffmpeg: open input: No such file or directory"
+  ],
+  "fixed_admissions": [
+    {
+      "mode": "mix",
+      "exit": 0,
+      "source_bytes": 4177,
+      "output_bytes": null,
+      "stdout": [
+        "acquire=1 active=1 ident=1",
+        "after acquired=1 active=0 identities=0 capacity=0 output_admitted=0 checked_ok=1 result=1"
+      ],
+      "stderr": []
+    },
+    {
+      "mode": "repeat",
+      "exit": 1,
+      "source_bytes": 4177,
+      "output_bytes": null,
+      "stdout": [
+        "acquire=1 active=1 ident=1",
+        "after acquired=1 active=0 identities=0 capacity=0 output_admitted=0 checked_ok=0 result=18446744073709551615"
+      ],
+      "stderr": [
+        "vive-ffmpeg: open input: Resource busy"
+      ]
+    },
+    {
+      "mode": "allowed",
+      "exit": 0,
+      "source_bytes": 4177,
+      "output_bytes": 610,
+      "stdout": [
+        "acquire=1 active=1 ident=1",
+        "after acquired=1 active=0 identities=0 capacity=0 output_admitted=1 checked_ok=1 result=0"
+      ],
+      "stderr": [
+        "vive-ffmpeg: open input: Resource busy"
+      ]
+    },
+    {
+      "mode": "alias",
+      "exit": 0,
+      "source_bytes": 4177,
+      "output_bytes": 4177,
+      "stdout": [
+        "acquire=1 active=1 ident=1",
+        "after acquired=1 active=0 identities=0 capacity=0 output_admitted=0 checked_ok=1 result=1"
+      ],
+      "stderr": [
+        "vive-ffmpeg: open input: Resource busy"
+      ]
+    },
+    {
+      "mode": "early",
+      "exit": 0,
+      "source_bytes": 4177,
+      "output_bytes": null,
+      "stdout": [
+        "acquire=1 active=1 ident=1",
+        "after acquired=1 active=0 identities=0 capacity=0 output_admitted=0 checked_ok=1 result=2"
+      ],
+      "stderr": [
+        "vive-ffmpeg: open input: Resource busy"
+      ]
+    }
+  ],
+  "dual_codec_traces": [
+    {
+      "name": "both",
+      "exit": 0,
+      "read": 29,
+      "decoder_packet_retries": 26,
+      "frame_send_attempts": 55,
+      "accepted_frames": 29,
+      "encoder_retries": 26,
+      "simultaneously_refused_frames": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        22,
+        24
+      ],
+      "decoder_nulls": 1,
+      "encoder_nulls": 1,
+      "released_handles": 7
+    },
+    {
+      "name": "short",
+      "exit": 0,
+      "read": 6,
+      "decoder_packet_retries": 4,
+      "frame_send_attempts": 4,
+      "accepted_frames": 4,
+      "encoder_retries": 0,
+      "simultaneously_refused_frames": [],
+      "decoder_nulls": 0,
+      "encoder_nulls": 1,
+      "released_handles": 7
+    },
+    {
+      "name": "zero",
+      "exit": 0,
+      "read": 0,
+      "decoder_packet_retries": 0,
+      "frame_send_attempts": 0,
+      "accepted_frames": 0,
+      "encoder_retries": 0,
+      "simultaneously_refused_frames": [],
+      "decoder_nulls": 0,
+      "encoder_nulls": 1,
+      "released_handles": 7
+    },
+    {
+      "name": "nested_write",
+      "exit": 1,
+      "read": 8,
+      "decoder_packet_retries": 5,
+      "frame_send_attempts": 5,
+      "accepted_frames": 4,
+      "encoder_retries": 1,
+      "simultaneously_refused_frames": [
+        4
+      ],
+      "decoder_nulls": 0,
+      "encoder_nulls": 0,
+      "released_handles": 7
+    },
+    {
+      "name": "late_read",
+      "exit": 1,
+      "read": 11,
+      "decoder_packet_retries": 8,
+      "frame_send_attempts": 16,
+      "accepted_frames": 10,
+      "encoder_retries": 6,
+      "simultaneously_refused_frames": [
+        4,
+        6
+      ],
+      "decoder_nulls": 1,
+      "encoder_nulls": 1,
+      "released_handles": 7
+    },
+    {
+      "name": "output_flush",
+      "exit": 1,
+      "read": 29,
+      "decoder_packet_retries": 26,
+      "frame_send_attempts": 55,
+      "accepted_frames": 29,
+      "encoder_retries": 26,
+      "simultaneously_refused_frames": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20,
+        22,
+        24
+      ],
+      "decoder_nulls": 1,
+      "encoder_nulls": 0,
+      "released_handles": 7
+    }
+  ]
+}
