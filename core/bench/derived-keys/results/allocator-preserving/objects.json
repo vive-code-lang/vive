@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "version": "before",
+      "case": "deque",
+      "selected_header_same_object": true
+    },
+    {
+      "version": "before",
+      "case": "map",
+      "selected_header_same_object": true
+    },
+    {
+      "version": "before",
+      "case": "set",
+      "selected_header_same_object": true
+    },
+    {
+      "version": "after",
+      "case": "deque",
+      "selected_header_same_object": true,
+      "current_compiler_same_object": true
+    },
+    {
+      "version": "after",
+      "case": "map",
+      "selected_header_same_object": true,
+      "current_compiler_same_object": true
+    },
+    {
+      "version": "after",
+      "case": "set",
+      "selected_header_same_object": true,
+      "current_compiler_same_object": true
+    }
+  ],
+  "method": "Compile from stdin with the measured compiler flags; compare complete relocatable objects byte for byte. No debug information or source filenames."
+}

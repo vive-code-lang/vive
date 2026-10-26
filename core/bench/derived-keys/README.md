@@ -16,9 +16,31 @@ The key suite checks 17 cases against fixed known answers and an independent Pyt
 
 Lake tracks the embedded library as an explicit text input. An isolated [incremental rebuild probe](results/template-rebuild.json) changed only the source hash seed, rebuilt `Vive.Values.Run`, and observed the new result through the actual compiler modules; restoring the source restored the original result. Without the dependency, Lake could keep an old embedded library after a source-only edit. Independently rebuilt Linux code also passed ten fixed hash/ownership cases, and a separate GCC ASan/UBSan sweep of the final generated sources passed all 310 single-allocation denial positions at both O1 and O3.
 
-## Measured compiler change
+## Comparison with allocation refusal preserved
 
-**Historical experiment, not an accepted performance gain.** Subsequent uninstrumented Clang testing found that allocation elimination can also erase an observable refusal: an `owner.from`/drop client returned its success value without calling a deliberately failing allocator. Instrumented tests below do not establish that release behavior. The allocation boundary must preserve the failure outcome, and the comparison must be repeated with that same boundary on both compiler versions before claiming a safety-preserving speedup. The original data is retained to explain the finding.
+Both compiler versions now use the same corrected allocation boundary. The boundary preserves each allocation result, including refusal, even when the program immediately drops the value. On Clang/GCC this uses a tied register constraint, with no additional call or hardware fence. It does not require unused payload stores to survive optimization.
+
+The unchanged collection workloads create their inputs inside the timed call, then construct, query, replace, extract and destroy their contents. At 65,536 records, the median new/old time ratios were:
+
+| Workload | Median ratio | Observed IQR |
+| --- | ---: | ---: |
+| Deque | 0.987 | 0.969–1.014 |
+| Map, growing | 1.013 | 0.997–1.041 |
+| Map, reserved | 0.999 | 0.966–1.018 |
+| Set, growing | 1.010 | 0.995–1.034 |
+| Set, reserved | 1.007 | 0.987–1.024 |
+
+These measurements show no clear performance change from moving the key algorithms into Vive. They do not establish equivalence within a fixed margin. All ten workload/size IQRs cross 1; IQRs describe sample spread, not confidence intervals. This is a before/after Vive compiler comparison on one shared Linux host, not a Rust comparison or a DefraDB query benchmark.
+
+There are 24 balanced paired blocks, five workload variants, and two sizes (4,096 and 65,536): 480 raw samples. Each small sample contains 32 complete calls, each large sample eight. Clang 18.1.3 uses `-O3 -march=x86-64-v3`, pinned to CPU 95, without allocator instrumentation during timing. All five variants match the independent Python oracle at nine sizes. A separate allocation audit finds identical allocation/free counts on both versions, including every required temporary key allocation, at 33 and 65,536 records.
+
+The final result-only runtime header produces exactly the same complete relocatable objects as the measured header for all six version/workload combinations. Regenerating the candidate from the current compiler also produces the same objects. This verifies that the completed cohort still measures the selected code after library reorganization and shared allocator-helper integration; it is not a new timing run.
+
+Raw [timings](results/allocator-preserving/timings.tsv), [allocation counts](results/allocator-preserving/allocations.tsv), [summary](results/allocator-preserving/summary.json), [environment](results/allocator-preserving/environment.json), and [object comparison](results/allocator-preserving/objects.json) retain this corrected cohort. The original compiler control is `08d3c7ada0edcb57104d01f9827a6debe6a2cf9c`; the key implementation is `ba754bdd8f8a1c416304dfbd0ef7c8b24838e867`. The same allocation repair is applied to both controls.
+
+## Earlier experiment
+
+**Historical experiment, not an accepted performance gain.** Subsequent uninstrumented Clang testing found that allocation elimination can also erase an observable refusal: an `owner.from`/drop client returned its success value without calling a deliberately failing allocator. Instrumented tests below do not establish that release behavior. The corrected comparison above preserves the failure outcome and applies the same boundary to both compiler versions. The original data is retained to explain the finding.
 
 Baseline: `08d3c7ada0edcb57104d01f9827a6debe6a2cf9c`. Candidate: `ba754bdd8f8a1c416304dfbd0ef7c8b24838e867`. Both compile the unchanged baseline collection workload: construction, duplicate/replacement operations, hit/miss queries, extraction and destruction. Inputs are created inside the timed call. This is a comparison between two Vive compiler implementations, not a Rust comparison or an actual DefraDB query benchmark.
 

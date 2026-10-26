@@ -1,0 +1,122 @@
+[
+  {
+    "case": "map",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 0.9738054301707725,
+    "iqr": [
+      0.942055431453037,
+      1.0171939728960573
+    ],
+    "before_ms": 0.722970890625,
+    "after_ms": 0.712441328125
+  },
+  {
+    "case": "set",
+    "reserved": true,
+    "records": 4096,
+    "after_before_median": 0.9836893942025855,
+    "iqr": [
+      0.9523079856027266,
+      1.0192645875113495
+    ],
+    "before_ms": 0.37682003125,
+    "after_ms": 0.368388765625
+  },
+  {
+    "case": "deque",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 0.9804767768359752,
+    "iqr": [
+      0.9177399973507062,
+      1.014195891035216
+    ],
+    "before_ms": 0.268283390625,
+    "after_ms": 0.261620984375
+  },
+  {
+    "case": "set",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 1.01033715839112,
+    "iqr": [
+      0.9947177179742734,
+      1.0343170090268663
+    ],
+    "before_ms": 10.435543125,
+    "after_ms": 10.611882
+  },
+  {
+    "case": "map",
+    "reserved": true,
+    "records": 4096,
+    "after_before_median": 0.9947588649813397,
+    "iqr": [
+      0.9666821780031646,
+      1.0348899273796979
+    ],
+    "before_ms": 0.502097515625,
+    "after_ms": 0.508037328125
+  },
+  {
+    "case": "map",
+    "reserved": true,
+    "records": 65536,
+    "after_before_median": 0.9988958926635548,
+    "iqr": [
+      0.9658713075337333,
+      1.0182719822303192
+    ],
+    "before_ms": 12.7002878125,
+    "after_ms": 12.5124854375
+  },
+  {
+    "case": "deque",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 0.9872072358097002,
+    "iqr": [
+      0.9688295795889139,
+      1.013668958698869
+    ],
+    "before_ms": 4.0519896875,
+    "after_ms": 3.9788854375
+  },
+  {
+    "case": "map",
+    "reserved": false,
+    "records": 65536,
+    "after_before_median": 1.0131935283638067,
+    "iqr": [
+      0.9968420335382493,
+      1.041209175926383
+    ],
+    "before_ms": 14.99397275,
+    "after_ms": 15.335787875
+  },
+  {
+    "case": "set",
+    "reserved": true,
+    "records": 65536,
+    "after_before_median": 1.006634981546573,
+    "iqr": [
+      0.9865270932482971,
+      1.023543452022518
+    ],
+    "before_ms": 8.732808625,
+    "after_ms": 8.8522466875
+  },
+  {
+    "case": "set",
+    "reserved": false,
+    "records": 4096,
+    "after_before_median": 1.0065530320065945,
+    "iqr": [
+      0.9875530744758676,
+      1.0564763420287273
+    ],
+    "before_ms": 0.58606940625,
+    "after_ms": 0.597298421875
+  }
+]
