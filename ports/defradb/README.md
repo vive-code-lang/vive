@@ -9,6 +9,7 @@ Build a Rust DefraDB checkout with query, merge and storage-key operations suppl
 | [Cursor pagination](cursor/) | Select forward pulls, boundary skips, page completion and lookahead, and choose how to fill, trim and emit indexed or scanned backward windows. | Rust polls the child, owns documents and deques, captures token fields, and encodes the public cursor. |
 | [Last-write-wins register](lww/merge.vive) | Decide which reads a merge needs, compare unsigned priorities and raw bytes, and choose rejection, deletion or replacement. | Rust validates deltas, encodes keys and priorities, and executes the requested reads and writes in the caller's transaction. |
 | [Ascending unsigned storage keys](uvarint/) | Select the canonical prefix and payload for each `u64`, and read the width and value from a borrowed byte slice. | Rust appends to the caller's `Vec<u8>`, returns the original suffix, and supplies the public error messages and signed wrappers. |
+| [Document IDs](docid/parse.vive) | Find the text version separator, decode and validate its unsigned LEB128 version, and locate the UUID within a binary ID. | Rust uses the pinned multibase and UUID libraries, constructs the public errors, and retains the original ID generation and serialization. |
 
 The modules borrow the actual Rust slices. The port generator calls the existing `nativeRust` compiler and installs its output at the pinned production call sites. The original matcher and a copy of the original pagination node serve as test oracles. Database execution, storage and networking still come from the pinned Rust tree. The generated Rust requires a 64-bit target.
 
@@ -18,12 +19,14 @@ Use Lean 4.19 and the Rust toolchain specified by the pinned checkout. From the 
 
 ```sh
 (cd core && lake build nativeRust)
-python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage db
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-vive --check query crdt storage docid db
 ```
 
 The first path is a local Git repository containing the pin. The second is a new checkout you can build or run. Omit `--check` to materialize just the port. Set `CARGO_TARGET_DIR` if you want to reuse compiled dependencies. The runner leaves the input repository untouched and runs Cargo with the lockfile and default features.
 
 `query` runs the upstream query library suite, compares the new matcher to the original DP matcher, and compares limit and cursor traces against the original nodes. The cursor oracle shares the production page-info type to satisfy Rust's `PlanNode` trait. All of its pinned node methods are retained. The traces include EOF, errors, cancellation, reinitialization, child calls, tokens, retained documents and iteration counts. `crdt` exercises the public merge API on in-memory Regolith transactions and checks storage errors and operation order. `storage` runs the upstream storage package and covers every prefix, truncation, noncanonical forms, exact output and signed ordering. `db` loads real documents, queries them through GraphQL, and runs the upstream limit-pushdown and merge-reseeding cases.
+
+`docid` runs the core and document packages and the database ID-mapping tests. The parser fixture checks canonical output, accepted multibase and UUID spellings, version overflow and exact error precedence.
 
 To exercise HTTP and replication, build the CLI in the original and ported trees. Give the two binaries distinct paths, especially if you share a Cargo target directory.
 
@@ -32,6 +35,7 @@ cargo build --locked --profile super-dev -p cli --bin defra
 python3 ports/defradb/tests/http_replication.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/storage_reopen.py /path/to/original/defra /path/to/ported/defra
 python3 ports/defradb/tests/cursor_pages.py /path/to/original/defra /path/to/ported/defra
+python3 ports/defradb/tests/docid_crud.py /path/to/original/defra /path/to/ported/defra
 ```
 
 The probe starts a writer and a replica on loopback for each pairing of original and ported binaries. It compares document IDs, replicated values and ordered pages before and after an update to the writer.
@@ -47,6 +51,7 @@ The cursor probe creates five documents under a local access-control policy. The
 - A negated LIKE on a null or non-string value passes the residual filter but fails the index value filter. The shared matcher sees strings only.
 - On an equal LWW priority, only strictly greater bytes win. An empty incoming value deletes the stored value when applied. A later nonempty value at that same priority can resurrect it.
 - The `storage::keys::utils` codec emits `00` for zero and `F9 08 F0` for 2288. It also accepts noncanonical inputs, including `F8 00` for zero. DefraDB's separate `storage::encoding` codec emits `88` for zero and retains its original implementation.
+- Document IDs use a separate LEB128 version prefix. For an overlong encoding of version 1, Rust takes the UUID from binary offset 1. Rust rejects version 65,537 and reports `InvalidVersion(1)`; Go at `a19570c8` accepts it after narrowing. A canonical version-1 binary ID has 17 bytes in pinned Rust and 19 bytes in that Go revision.
 - This port follows the pinned Rust LIKE behavior. On Go revision `a19570c8200a4e4d98fb572183157e828379cb98`, `xyz` against `%` and `abc` against `a%b%c` return false, while Rust and Vive return true. Go also matches `aba` against `aba%aba`, while Rust and Vive reject it.
 
 The patches retain context from the pinned Rust source. See the [upstream provenance and notices](../../docs/licensing.md#retained-upstream-research-material).
