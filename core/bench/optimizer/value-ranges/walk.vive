@@ -1,0 +1,69 @@
+import storage
+
+private proc write_word in target:word word:word refuse:word ok = err =
+  set target word
+  eq refuse 0 -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# The two return edges of the helper deliberately meet before the memory access.
+private proc update in cells:owner limit:word bad:word refuse:word ok = err =
+  locals i:word value:word scratch:word
+  set i 0
+  set scratch 0
+loop:
+  lt i limit -> visit done
+visit:
+  call write_word scratch bad refuse -> access access
+access:
+  owner.load value cells i else failed
+  add value value 3
+  owner.store cells i value else failed
+  add i i 1
+  jump loop
+done:
+  return ok
+failed:
+  return err
+end
+
+# Observe both the status and all earlier stores, even when update refuses.
+proc run in n:word limit:word bad:word refuse:word digest?:word ok n limit bad refuse digest err n limit bad refuse
+  locals cells:owner i:word v:word
+  owner.new cells n else refused
+  set i 0
+fill:
+  lt i n -> put start
+put:
+  add v i 1
+  owner.store cells i v else broken
+  add i i 1
+  jump fill
+start:
+  call update cells limit bad refuse -> succeeded stopped
+succeeded:
+  set digest 1
+  jump inspect
+stopped:
+  set digest 0
+inspect:
+  set i 0
+read:
+  lt i n -> fold done
+fold:
+  owner.load v cells i else broken
+  mul digest digest 33
+  add digest digest v
+  add i i 1
+  jump read
+done:
+  drop cells
+  return ok
+refused:
+  return err
+broken:
+  fault
+end

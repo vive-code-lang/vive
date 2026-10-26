@@ -14,12 +14,12 @@ From `core/`:
 python3 bench/optimizer/span-window/check.py
 CC=gcc python3 bench/algorithms/check.py --sanitize
 CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc \
-  python3 bench/optimizer/span-window/benchmark.py --parent /path/to/before/nativeC \
+  python3 bench/optimizer/paired_algorithms.py --parent /path/to/before/nativeC \
   --candidate /path/to/after/nativeC --parent-revision BEFORE --candidate-revision AFTER \
   --out /tmp/vive-window-results --cpu CPU
 ```
 
-The walk fixture uses a model independent of the compiler and keeps a separate, fallible final read. Two mutations overwrite the probe or the loop-carried base. The benchmark uses the standard library's complete search entry, allocation, fill, queries and cleanup, and checks every timed digest against Python's lower bound. Each size and query order receives 24 paired blocks with eight calls per implementation. The four implementations occupy each measurement position six times.
+The walk fixture uses a model independent of the compiler and keeps a separate, fallible final read. Two mutations overwrite the probe or the loop-carried base. The benchmark uses the standard library's complete search entry, allocation, fill, queries and cleanup, and checks each block's accumulated result against eight times the Python oracle. Untimed runs check individual results. Each size and query order receives 24 paired blocks with eight calls per implementation. The four implementations occupy each measurement position six times.
 
 ## Search measurements
 
