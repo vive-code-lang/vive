@@ -90,7 +90,8 @@ private def resolver : Resolver Ctx Op Unit :=
 private def parse (src : String) : Result (Schema × Document) := do
   let mut schema : Schema := []; let mut body : List String := []
   for line in src.splitOn "\n" do
-    match (line.split Char.isWhitespace).filter (· != "") with
+    let code := (line.splitOn "#").head!
+    match (code.split Char.isWhitespace).filter (· != "") with
     | "host" :: name :: fs =>
       discard <| SourceSlots.identifier name
       if (schema.lookup name).isSome then throw "duplicate host type"

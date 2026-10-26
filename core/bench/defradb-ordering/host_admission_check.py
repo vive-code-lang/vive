@@ -36,7 +36,8 @@ end
         records=[('type',['field']),('Host-Record',['some-field']),('A',['value','b_value']),
                  ('a',['value']),('A_b',['value']),('_',['self']),
                  ('ViveEsc_116_121_112_101',['field']),('Self',['type'])]
-        body=[f"host {name} "+' '.join(f'{field}:word' for field in fields) for name,fields in records]
+        body=[f"host {name} "+' '.join(f'{field}:word' for field in fields)+
+              ' # borrowed host fields' for name,fields in records]
         body+=['proc names in '+' '.join(f'x{i}:{name}' for i,(name,_) in enumerate(records))+
                ' result temp ok result:word err result:word','  set result 0']
         expected=0
@@ -58,5 +59,5 @@ end
         subprocess.run(['rustc','--edition=2021','-Awarnings',str(rust),'-o',str(binary)],check=True)
         subprocess.run([str(binary)],check=True)
     print(f'{len(cases)} typed host admission rejections passed')
-    print('Rust keyword, punctuation and colliding host names executed correctly')
+    print('Commented host declarations and Rust keyword, punctuation and colliding host names executed correctly')
 if __name__=='__main__': main()
