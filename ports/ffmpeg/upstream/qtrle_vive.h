@@ -10,4 +10,9 @@ bool vive_qtrle_rgb24_pass(const uint8_t *, size_t, uint8_t *, size_t,
                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_qtrle_rgb24(const uint8_t *, size_t, uint8_t *, size_t,
                       uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+/* Other depths add the coded depth and native word endianness before paint. */
+bool vive_qtrle_depth_pass(const uint8_t *, size_t, uint8_t *, size_t,
+                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_qtrle_depth(const uint8_t *, size_t, uint8_t *, size_t,
+                     uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 #endif

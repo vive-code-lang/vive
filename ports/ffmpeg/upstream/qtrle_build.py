@@ -1,4 +1,4 @@
-"""Build the pinned FFmpeg RGB24 QTRLE decoder with its stock or checked packet path."""
+"""Build the pinned FFmpeg QTRLE decoder with its stock or checked packet path."""
 import argparse
 import os
 from pathlib import Path
@@ -19,10 +19,11 @@ FLAGS = ["--disable-everything","--disable-autodetect","--disable-doc","--disabl
 def library(directory, native, cc):
     directory.mkdir(exist_ok=True)
     objects = []
-    for name in ("qtrle_rgb24_pass","qtrle_rgb24"):
+    for name in ("qtrle_rgb24_pass", "qtrle_rgb24", "qtrle_depth_pass", "qtrle_depth"):
         c, obj = directory/(name+".c"), directory/(name+".o")
+        source = HERE.parent / ("qtrle_depth.vive" if name.startswith("qtrle_depth") else "qtrle.vive")
         with c.open("w") as out:
-            subprocess.run([native,"export",HERE.parent/"qtrle.vive",name,"vive_"+name],stdout=out,check=True)
+            subprocess.run([native,"export",source,name,"vive_"+name],stdout=out,check=True)
         subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",REPO/"core/runtime","-c",c,"-o",obj],check=True)
         objects.append(obj)
     subprocess.run(["ar","rcs",directory/"libvive_qtrle.a",*objects],check=True)
