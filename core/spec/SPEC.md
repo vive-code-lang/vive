@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3461392f658eb9c13a073c65d6c3a49db9bb3f07`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6b277ab05bb84193172d09226f59c34032da5198`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -296,6 +296,8 @@ Each fallible typed operation requires checked success/failure successors: `-> y
 `owner.grow storage count` extends an initialized word owner and zeroes the added words. `slots.reserve storage count` extends sparse capacity, retaining every occupied index and value and leaving new slots vacant; resident count is unchanged. A count within the old length or capacity succeeds without allocation. A refused growth preserves the original storage. Both operations are rejected while a read span or reference borrows that storage, even for a potential no-op. Native allocation may move the backing; it checks size representability before allocation. `IndexedBuffer.extend_old` and `extend_new` prove preservation and added-cell values for the array extension used by the reference interpreter, not native realloc correctness. The [growth replay](../bench/storage-growth/README.md) checks forced relocation, overlapping occupancy flags and allocation refusal.
 
 `slots.reserve_gap storage count cut` requires `cut` at or before the old capacity. A valid request within that capacity succeeds without allocation. Growth inserts the additional vacant cells before `cut`, preserving the sequence of residents and their occupied count. Invalid cuts or refused allocation preserve the original storage and residents. A live read span or reference prevents this mutation. The reference uses `OwnedSlots.openGap`; its size and resident-order proofs do not establish native allocation correctness. The [deque-gap replay](../bench/deque-gap/README.md) checks sparse occupancy, wrapped resource order, relocation and refusal.
+
+`slots.len`, `slots.capacity` and `slots.has` accept either `slots<T>` or `ref<slots<T>>`. These observations preserve the storage and its residents and may run while read references are live. They do not permit mutation, movement or release of borrowed storage. The deque and linked-list getters return read references to the original resident slots; those references remain tied to their collection or cursor view.
 
 `drop` requires an implicit disposer. Ordinary disposable records release fields in reverse declaration order, and buffers release initialized elements from the end. A resource, or a record/container recursively containing one, has no implicit disposer. A defining module can expose checked transitions that unpack and settle its resource. Disposal requirements propagate through generic calls and all reachable fault-unwind sites, including owned values retained in suspended callers. An admitted explicit fault disposes the applicable live values and stops; a scalar native export returns false without publishing its result. This is not cleanup or protocol-completion assurance for arbitrary foreign traps.
 
@@ -655,4 +657,5 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |
 | [core/Vive/OwnedSlots.lean](../Vive/OwnedSlots.lean) |
 | [core/std/owned_deque.vive](../std/owned_deque.vive) |
+| [core/std/linked_list.vive](../std/linked_list.vive) |
 <!-- sources:end -->

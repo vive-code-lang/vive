@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3461392f658eb9c13a073c65d6c3a49db9bb3f07",
+  "reviewed_commit": "6b277ab05bb84193172d09226f59c34032da5198",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -245,7 +245,10 @@
     },
     {
       "path": "core/std/owned_deque.vive"
+    },
+    {
+      "path": "core/std/linked_list.vive"
     }
   ],
-  "review_reason": "Reviewed the combined vector-library migration, retained slots.reserve_gap admission and resident-order semantics, and Surface private inference. The source merge preserves both histories; vector opcode removal advances the pair to draft.5 / contract 4. Focused and full conformance results are recorded separately."
+  "review_reason": "Reviewed the combined vector-library migration and retained slots.reserve_gap semantics, plus shared slots.len/capacity/has admission and resident deque/list reads from a46290d. The final Check, Native and Run files preserve the reviewed changes from both parents. Shared observations retain existing loan and mutation rules; Surface scalar syntax and lowering are unchanged. Runtime conformance and timing receipts retain their separately recorded revisions."
 }
