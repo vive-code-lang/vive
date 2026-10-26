@@ -46,6 +46,25 @@ private def binExpr (op : Bin) (x y : String) := match op with
   | .xor => x ++ " ^ " ++ y | .band => x ++ " & " ++ y
   | .shr => x ++ " >> (" ++ y ++ " & 63)" | .shl => x ++ " << (" ++ y ++ " & 63)"
   | .order => "(" ++ x ++ " >= " ++ y ++ ") + (" ++ x ++ " > " ++ y ++ ")"
+  | .ashr width => s!"vv_ashr{width.bits}({x}, {y})"
+
+/-- GCC and Clang implement arithmetic right shift for negative signed integers.
+    Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
+private def signedHelper (width : WordWidth) : String :=
+  let bits := width.bits
+  String.intercalate "\n" [
+    "static inline uint64_t vv_ashr" ++ toString bits ++ "(uint64_t raw, uint64_t amount) {",
+    s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
+    s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
+    "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
+    s!"  int{bits}_t value;",
+    "  (memcpy)(&value, &bits, sizeof value);",
+    "  return (uint64_t)(int64_t)(value >> k);",
+    "#else",
+    s!"  const uint64_t sign = UINT64_C({(2 ^ (bits - 1) : Nat)});",
+    "  return (((uint64_t)bits ^ sign) >> k) - (sign >> k);",
+    "#endif",
+    "}"]
 
 private def cmpExpr (op : Cmp) := match op with
   | .eq => " == " | .lt => " < " | .le => " <= "
@@ -74,7 +93,7 @@ private def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat)
   return "goto F" ++ toString (plans.idxOf (← e.cleanup pc args)) ++ ";"
 
 /-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
-private def tableDeclaration (words : Array UInt64) (width : TableWidth) : String := Id.run do
+private def tableDeclaration (words : Array UInt64) (width : WordWidth) : String := Id.run do
   let mut rows := #[]
   let mut row := #[]
   let suffix := if width == .u64 then "ULL" else ""
@@ -311,8 +330,10 @@ def emitExport (p : Checked) (proc symbol : String) : Result String := do
   let emitters := p.procs.map fun proc => ({ layout, names, faulty, proc } : Native.Emitter)
   let types ← layout.emit p
   let definitions ← emitters.mapM (·.emit p)
+  let widths := (p.procs.flatMap fun d => d.code.toList.filterMap fun
+    | .step (.bin (.ashr width) ..) .. => some width | _ => none).eraseDups
   return String.intercalate "\n\n"
-    (["#include \"values.h\"\n#include <string.h>", types, String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++
-     definitions ++ [wrapper]) ++ "\n"
+    (["#include \"values.h\"\n#include <string.h>", types] ++ widths.map Native.signedHelper ++
+     [String.intercalate "\n" (emitters.map (·.prototype ++ ";"))] ++ definitions ++ [wrapper]) ++ "\n"
 
 end Vive.Values

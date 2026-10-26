@@ -118,7 +118,7 @@ private def appendLine (resolve : Resolve) (p : Proc) (ln : Line) : Result Proc 
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
     let [storage, count] := config | throw "expected 'tabulate u8|u16|u32|u64 count'"
-    let width ← TableWidth.parse storage
+    let width ← WordWidth.parse storage
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: ws =>
@@ -146,7 +146,7 @@ private structure RawProc where
   isPrivate : Bool
   body : Array Line := #[]
   byteMap : Option MapSpec := none
-  tableWidth : Option TableWidth := none
+  tableWidth : Option WordWidth := none
   deriving Inhabited
 
 private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
@@ -161,7 +161,7 @@ private def rawMap (ln : Line) (isPrivate : Bool) (args : List String) : Result 
 
 private def rawTable (ln : Line) (isPrivate : Bool) (args : List String) : Result RawProc := do
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
-  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← TableWidth.parse width) }
+  return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← WordWidth.parse width) }
 
 private structure Source where
   path : String

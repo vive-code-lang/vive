@@ -244,6 +244,8 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   let malformed : Result Op := throw s!"unknown or malformed instruction '{String.intercalate " " words}'"
   match words with
   | ["set", x, a] => return .set (← dst x) (← w a)
+  | ["sext", x, a, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
+  | ["sar", x, a, count, bits] => return .bin (.ashr (← WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
   | ["divmod", q, r, a, b] =>
     if q == r then throw "divmod requires two distinct result slots"
     return .divmod (← dst q) (← dst r) (← w a) (← w b)

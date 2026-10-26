@@ -4,7 +4,7 @@ import Vive.Values.IR
     data belongs to its lookup instruction, rather than to runtime storage. -/
 namespace Vive.Values
 
-def TableWidth.parse : String → Result TableWidth
+def WordWidth.parse : String → Result WordWidth
   | "u8" => pure .u8 | "u16" => pure .u16 | "u32" => pure .u32 | "u64" => pure .u64
   | s => throw s!"unsupported table width '{s}'; expected u8, u16, u32 or u64"
 
@@ -20,7 +20,7 @@ def wordLiteral? (token : String) : Result (Option UInt64) := do
   unless n < 2^64 do throw s!"word literal '{token}' is out of range"
   return some n.toUInt64
 
-private def TableWidth.maxWord (width : TableWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
+private def WordWidth.maxWord (width : WordWidth) := ((2 ^ width.bits : Nat) - 1).toUInt64
 
 def WordTable.check (t : WordTable) : Result Unit := do
   TableSpec.checkCount t.words.size
@@ -28,7 +28,7 @@ def WordTable.check (t : WordTable) : Result Unit := do
   for i in [:t.words.size] do
     if t.words[i]! > max then throw s!"table entry {i} does not fit in u{t.width.bits}"
 
-def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : TableWidth)
+def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : WordWidth)
     (rows : Array Line) : Result Proc := do
   let mut data := #[]
   let max := width.maxWord
