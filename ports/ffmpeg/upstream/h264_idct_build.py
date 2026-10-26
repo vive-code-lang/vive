@@ -1,4 +1,4 @@
-"""Build FFmpeg with an opt-in checked 8-bit H.264 inverse transform."""
+"""Build FFmpeg with an opt-in checked H.264 block and grouped inverse transforms."""
 import argparse
 import os
 from pathlib import Path
@@ -9,8 +9,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 
-OUT = CACHE / "h264-idct"
+OUT = CACHE / "h264-idct-reconstruction"
 NAMES = ("h264_idct_add", "h264_idct_dc_add")
+BLOCK_NAMES = ("h264_idct_block", "h264_idct_group", "h264_idct_luma_dc", "h264_idct_chroma_dc")
 FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
          "--disable-ffplay", "--disable-ffprobe", "--enable-ffmpeg", "--enable-protocol=file,pipe",
          "--enable-decoder=h264", "--enable-parser=h264", "--enable-demuxer=h264",
@@ -20,10 +21,11 @@ FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--dis
 def library(link, native, cc):
     link.mkdir(parents=True, exist_ok=True)
     objects = []
-    for name in NAMES:
+    for name in (*NAMES, *BLOCK_NAMES):
+        module = "h264_idct.vive" if name in NAMES else "h264_idct_blocks.vive"
         source = link / (name + ".c")
         with source.open("w") as output:
-            subprocess.run([native, "export", HERE.parent / "h264_idct.vive", name, "vive_" + name],
+            subprocess.run([native, "export", HERE.parent / module, name, "vive_" + name],
                            check=True, stdout=output)
         obj = source.with_suffix(".o")
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", REPO / "core/runtime",
