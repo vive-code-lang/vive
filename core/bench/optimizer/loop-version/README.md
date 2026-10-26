@@ -33,6 +33,28 @@ python3 bench/optimizer/cursor-bounds/compile.py \
   --export bench/optimizer/loop-version/owned-prefix.vive transform_frame --cpu "$CPU" --out /tmp/vive-loop-compile
 ```
 
+## Loop-header and post-allocation results
+
+Compiler `2e65e2b` and its parent `ec55d36` were built from clean Git archives. Clang 18.1.3 and Rust 1.95.0 targeted x86-64-v3 on a Xeon Platinum 8573C. Each cell below gives median elapsed time relative to the named control across 24 paired trials on CPU 68. Each method appeared six times in each running position. Ratios below one favor Vive. [Borrowed-buffer measurements](results/header/transform-linux.tsv) · [Copied-export measurements](results/header/frame-linux.tsv)
+
+| Input | Borrowed / parent | Borrowed / Rust | Borrowed / C++ | Copied / parent | Copied / Rust | Copied / C++ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Zero words | 1.115 | 1.143 | 1.330 | 1.009 | 0.959 | 0.934 |
+| 15 words | 0.741 | 1.932 | 1.463 | 1.009 | 1.012 | 1.008 |
+| 32 words | 0.980 | 0.976 | 1.070 | 0.905 | 1.126 | 1.132 |
+| 4,096 words | 0.988 | 0.999 | 1.001 | 0.819 | 1.003 | 1.003 |
+| 131,072 words | 0.996 | 0.979 | 0.990 | 0.924 | 0.985 | 0.984 |
+| Short source, 4,095 words written | 0.997 | 1.004 | 1.001 | 0.802 | 0.993 | 0.997 |
+| Short destination, 4,095 words written | 0.997 | 1.004 | 1.002 | 0.817 | 1.008 | 1.009 |
+| Both short, 4,095 words written | 0.996 | 1.002 | 1.004 | 0.793 | 0.990 | 1.006 |
+| `UINT64_MAX` requested, 16 words written | 0.311 | 0.977 | 0.882 | 0.951 | 1.090 | 1.080 |
+
+For 4,096 words, the complete copied call took 8.30 µs versus 10.21 µs with the parent. All 24 pairs favored the new compiler, with an interquartile range of 0.808–0.836. Against Rust and C++ with the common adapter, the interquartile ranges were 0.978–1.029 and 0.976–1.017. At 131,072 words, the complete call took 895 µs versus 997 µs, with 23 of 24 paired trials faster. Clang vectorized the post-allocation transform four words at a time with four-way interleaving. The complete Vive entry grew from 538 to 787 bytes. The controls each have a 621-byte outer entry plus their separately compiled transform. [Copied-export quartiles, symbol sizes and toolchains](results/header/frame-linux.json)
+
+For already-owned buffers, the 15-word call fell from 13.47 to 9.78 ns. Rust took 5.26 ns. The max request with a short buffer fell from 12.97 to 4.03 ns, with all 24 trials faster. The zero-word call took 2.54 ns versus 2.25 ns for the parent. The compiled entry shrank from 610 to 411 bytes. [Borrowed-buffer quartiles, symbol sizes and toolchains](results/header/transform-linux.json)
+
+Across the 354 existing example and benchmark compile/export requests, only the standalone transform changed. The other 135 successful compilations and 218 refusals retained identical outputs and diagnostics. The published DefraDB limit and backward cursor adapters passed their native tests with both compilers and emitted identical C. In 16 paired compiler trials per program on CPU 88, the median new/parent wall-time ratios were 0.980 for the borrowed transform, 1.003 for the copied export, and 1.013 for the 1,024-arm scatter stress case. Their interquartile ranges were 0.955–1.003, 0.991–1.020 and 0.996–1.043. [480 compiler samples](results/header/compile.tsv)
+
 ## Initial whole-procedure comparison
 
 Clean Git archives of parent `990f82e` and compiler `1da5a37` built the same source with Clang 18.1.3 on a Xeon Platinum 8573C. A valid 4,096-word call took 0.92 µs with the new compiler and a valid 131,072-word call took 46.21 µs. At the larger size, Vive, Rust and C++ had paired ratios near one. On 15 words, Vive took 12.26 ns, more than twice the Rust control. [Toolchains, flags and quartiles](results/transform-linux.json) · [960 native timings](results/transform-linux.tsv)
