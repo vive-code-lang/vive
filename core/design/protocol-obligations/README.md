@@ -2,9 +2,9 @@
 
 A library may need to distinguish two states with exactly the same representation. An open cursor and a cursor awaiting close can both contain the same handle. Releasing the handle's backing memory does not show that the close completed. Core needs to know **which instance owes which action**, even when the physical fields stay the same.
 
-## What the source compiler accepts
+## The original frame counterexample
 
-The library declares `pending` and `ready` over the same private owner and word. `acquire` returns `pending`. The client either executes `cleanup` immediately or calls `finish_ready` without a transition to `ready`. On `a9ae1be` the raw machine and generated Linux executable both accepted these paths. [Library](resource.vive) · [Client](client.vive)
+The library declares `pending` and `ready` over the same private owner and word. `acquire` returns `pending`. The client either executes `cleanup` immediately or calls `finish_ready` without a transition to `ready`. Both the reference machine and the generated Linux executable accepted these paths at `a9ae1be` and again at `051e391`. [Library](resource.vive) · [Client](client.vive)
 
 | Input | Outcome | Allocation release receipts | Finalizer marker |
 | --- | --- | --- | --- |
@@ -12,7 +12,11 @@ The library declares `pending` and `ready` over the same private owner and word.
 | `--branch-false` | Success | `[0]` | `[73]` |
 | `--allocation-fails` | Failure | `[]` | `[]` |
 
-Both successful paths release the allocation exactly once. The second calls a method whose phase precondition the client never met. The marker is an ordinary saved word written only by that method. The current source elaborator translates a named frame state to its live fields. The built-in transaction has its own phase in the checked context and rejects an attempt to return with an uncertain submission. [Frame elaboration](../../Vive/FrameSyntax.lean) · [Transaction control](../../examples/defradb/transaction-drop-pending.vive)
+Both successful paths release the allocation exactly once. The second calls a method whose phase precondition the client never met. The marker is an ordinary saved word written only by that method. The earlier elaborator discarded the distinction between names with the same live fields. The built-in transaction has its own phase in the checked context and rejects an attempt to return with an uncertain submission. [Frame elaboration](../../Vive/FrameSyntax.lean) · [Transaction control](../../examples/defradb/transaction-drop-pending.vive)
+
+The current source checker rejects this library before generating code. It names `pending` and `ready` because their live fields are identical. Reordering fields cannot create a different state. The same check applies to a linked in-memory source document. A plain storage frame with one declared state still supports ordinary `cleanup` of its allocation.
+
+To keep a protocol obligation, use an opaque `resource`. The worker library uses `ReadJob<ActiveRead>` and `ReadJob<CancelRequested>` over the same one-word handle. Clients must call a permitted transition or return the job to a caller. These two phases generated the same C as the previous pair of resource declarations. [Worker library](../../examples/resource/pending-read.vive) · [Type equality and call checking](../../Vive/Values/Check.lean)
 
 ## Checking the design in Lean
 
@@ -30,12 +34,18 @@ The host adapter must also attribute each completion to the operation that issue
 
 ## Reproduce
 
-Run from `core/` using the pinned Lean toolchain and Clang.
+Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.
 
 ```sh
-lake build Vive nativeC
+lake build Vive vive nativeC
 lake env lean design/protocol-obligations/Custody.lean
 lake env lean design/protocol-obligations/Instances.lean
+.lake/build/bin/vive check design/protocol-obligations/client.vive
+```
+
+To reproduce the historical rows, run the following in a checkout of `051e391` after building `nativeC`.
+
+```sh
 probe=design/protocol-obligations/client.vive
 out=$(mktemp -d)
 .lake/build/bin/nativeC "$probe" > "$out/client.c"

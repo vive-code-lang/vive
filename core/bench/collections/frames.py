@@ -181,6 +181,16 @@ def rejected(tool, source, name, reason, subject, action="check", *extra):
         raise AssertionError(f"{name}: expected rejection about {subject}; got {p.returncode}: {diagnostic}")
 
 
+def check_layouts(root, binaries):
+    source = root / "layouts.vive"
+    distinct = CRATE.replace(
+        "state capacity value", "state capacity value\n  state first data secret\n  state second value secret")
+    source.write_text(distinct)
+    run(binaries / "vive", "check", source)
+    source.write_text(distinct.replace("second value secret", "second secret data"))
+    rejected(binaries / "vive", source, "reordered equal frame layouts", "same live fields", "second")
+
+
 def check_rejections(root, binaries):
     private = r"private|hidden|not exposed|not visible|unknown (slot|procedure)"
     shape = r"frame|nominal"
@@ -259,6 +269,7 @@ def main():
         root = Path(tmp).resolve()
         (root / "crate.vive").write_text(CRATE)
         check_client(root, binaries)
+        check_layouts(root, binaries)
         count = check_rejections(root, binaries)
         check_host(root, binaries)
     print(f"Third-party frame, private helper and drop preserving a caller-owned suffix passed; {count} clients rejected.")
