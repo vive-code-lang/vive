@@ -1,0 +1,57 @@
+import storage
+
+# A sign-extended S16 sample times the Q8 gain is rounded toward +infinity
+# at a half step. The FFmpeg clip function takes the resulting signed i32.
+private proc volume_sample in sample:word gain:word ok = err =
+  xor sample sample 0x8000
+  sub sample sample 0x8000
+  mul sample sample gain
+  add sample sample 128
+  shr sample sample 8
+  and sample sample 0xffffffff
+  le sample 0x7fff -> done signed
+signed:
+  lt sample 0x80000000 -> maximum negative
+maximum:
+  set sample 0x7fff
+  return ok
+negative:
+  lt sample 0xffff8000 -> minimum fits
+minimum:
+  set sample 0x8000
+  return ok
+fits:
+  and sample sample 0xffff
+done:
+  return ok
+end
+
+# The view contains precisely the used samples of one packed or planar plane.
+proc volume_s16le in plane:mutbytes gain:word out?:word ok = out err =
+  locals length:word odd:word at:word next:word lo:word hi:word sample:word
+  le gain 0x7fffffff else refused
+  bytes.len length plane
+  and odd length 1
+  eq odd 0 else refused
+  set at 0
+loop:
+  lt at length -> element done
+element:
+  add next at 1
+  bytes.load lo plane at else refused
+  bytes.load hi plane next else refused
+  shl hi hi 8
+  xor sample lo hi
+  call volume_sample sample gain else refused
+  and lo sample 0xff
+  shr hi sample 8
+  bytes.store plane at lo else refused
+  bytes.store plane next hi else refused
+  add at next 1
+  jump loop
+done:
+  set out at
+  return ok
+refused:
+  return err
+end
