@@ -73,20 +73,21 @@ refused:
   return err
 end
 
+# Carry the tail backward through the suffix. Each exchange writes one
+# resident; the final carried value is the requested element.
 proc vector_remove<T> in vec:Vector<T> index:word item?:T ok = item err =
-  locals len:word pos:word next:word last:word
+  locals len:word pos:word
   buffer.len len vec
   lt index len else absent
-  sub last len 1
-  set pos index
+  buffer.take vec item -> ready absent
+ready:
+  sub pos len 1
 shift:
-  lt pos last else take
-  add next pos 1
-  buffer.swap vec pos next else absent
-  set pos next
-  jump shift
-take:
-  buffer.take vec item else absent
+  lt index pos else done
+  sub pos pos 1
+  # pos is below the shortened length; either edge retains the carried item.
+  buffer.exchange vec pos item -> shift shift
+done:
   return ok
 absent:
   return err

@@ -40,6 +40,32 @@ def Layout.ctype (l : Layout) : Ty → String
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
 
+/-- Exchange record fields individually so a large temporary aggregate does not
+    force a memory round trip. This lowers one checked transfer, not a loop. -/
+partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : String) : Result String := do
+  let scalar := fun ty x y =>
+    "{ " ++ ty ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }"
+  let fields := fun (members : List (String × String)) =>
+    String.intercalate " " <| members.map fun (name, ty) =>
+      scalar ty ("(" ++ left ++ ")." ++ name) ("(" ++ right ++ ")." ++ name)
+  match t with
+  | .named .. =>
+    let fields ← (← concreteFields p t).zipIdx.mapM fun (f,i) =>
+      l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
+    return String.intercalate " " fields
+  | .owner => return fields [("data", "uint64_t *"), ("len", "size_t")]
+  | .buf _ => return fields [("data", "void *"), ("len", "size_t"), ("cap", "size_t")]
+  | .slots _ => return fields [("data", "void *"), ("used", "unsigned char *"), ("len", "size_t"), ("cap", "size_t")]
+  | .span => return fields [("data", "const uint64_t *"), ("len", "size_t")]
+  | .bytes => return fields [("data", "const uint8_t *"), ("len", "size_t")]
+  | .mutbytes => return fields [("data", "uint8_t *"), ("len", "size_t")]
+  | .slice _ => return fields [("data", "const void *"), ("len", "size_t")]
+  | .compact elem =>
+    let storage ← l.exchange p (.buf elem) ("(" ++ left ++ ").storage") ("(" ++ right ++ ").storage")
+    return storage ++ " " ++ fields [("kept", "size_t"), ("read", "size_t")]
+  | _ =>
+    return scalar (l.ctype t) left right
+
 private def dropName (l : Layout) (t : Ty) := "vv_drop_" ++ toString (l.types.idxOf t)
 
 /-- A vacant source is never subsequently read, so moving only transfers the

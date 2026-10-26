@@ -234,13 +234,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
     return guarded (a idx ++ " < " ++ r i ++ ".len")
-      ("{ " ++ e.layout.ctype t ++ " old = " ++ cell ++ "; " ++ cell ++ " = " ++ r elem ++ "; " ++ r elem ++ " = old; }")
+      (← e.layout.exchange p t cell (r elem))
   | .swap i left right =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)
     let x := cell (a left); let y := cell (a right)
     return guarded (a left ++ " < " ++ r i ++ ".len && " ++ a right ++ " < " ++ r i ++ ".len")
-      ("{ " ++ e.layout.ctype t ++ " old = " ++ x ++ "; " ++ x ++ " = " ++ y ++ "; " ++ y ++ " = old; }")
+      (← e.layout.exchange p t x y)
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf _ => pure "vv_buffer_free"

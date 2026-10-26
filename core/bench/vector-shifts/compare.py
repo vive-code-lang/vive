@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import shutil
 import subprocess
 import sys
 
@@ -40,13 +41,24 @@ def main(args):
     cxx = os.getenv('CXX', 'clang++')
     rust = os.getenv('RUSTC', 'rustc')
     flags = ['-O2']
+    if args.previous_artifacts:
+        prior_env = json.loads((args.previous_artifacts/'environment.json').read_text())
+        assert prior_env['source_revision'] == args.previous_revision
+        assert prior_env['c_flags'] == flags
+        (out/'previous-environment.json').write_text(json.dumps(prior_env, indent=2)+'\n')
     started = datetime.now(timezone.utc).isoformat()
     run([cxx, *flags, '-std=c++20', '-c', HERE/'controls.cpp', '-o', out/'cpp.o'])
     run([rust, '--edition=2021', '--crate-type=staticlib', '-Copt-level=2', '-Cpanic=abort',
          HERE/'controls.rs', '-o', out/'rust.a'])
     for kind in KINDS:
-        for arm, core in (('vive', CORE), ('previous', args.previous_core.resolve())):
+        for arm, core in (('vive', CORE), ('previous', args.previous_core)):
             unit = out/f'{kind}-{arm}.c'
+            if arm == 'previous' and args.previous_artifacts:
+                prior = args.previous_artifacts.resolve()
+                shutil.copy2(prior/f'{kind}-vive.c', unit)
+                shutil.copy2(prior/f'{kind}-vive.o', out/f'{kind}-previous.o')
+                continue
+            core = core.resolve()
             unit.write_text(run([core/'.lake/build/bin/nativeC', 'export',
                                  core/'bench/vector-shifts'/f'{kind}.vive', f'{kind}_run', f'vive_{kind}']))
             run([cc, *flags, '-std=c11', '-I', core/'runtime', '-c', unit, '-o', out/f'{kind}-{arm}.o'])
@@ -90,6 +102,8 @@ def main(args):
                run_start_utc=started, run_end_utc=datetime.now(timezone.utc).isoformat(),
                boundary='Construction, up to 64 edits, full digest and destruction; no prepared inputs',
                affinity='OS scheduled; no CPU pinning requested')
+    if args.previous_artifacts:
+        env['previous_artifacts'] = str(args.previous_artifacts.resolve())
     (out/'environment.json').write_text(json.dumps(env, indent=2)+'\n')
     print('All four arms agree; 768 balanced timing rows retained.')
 
@@ -97,7 +111,10 @@ def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--previous-core', type=Path, required=True)
+    prior = parser.add_mutually_exclusive_group(required=True)
+    prior.add_argument('--previous-core', type=Path)
+    prior.add_argument('--previous-artifacts', type=Path,
+                       help='retained compare.py output with prior Vive C and objects at the same flags')
     parser.add_argument('--previous-revision', required=True)
     parser.add_argument('--source-revision', required=True)
     parser.add_argument('--repeats', type=int, default=4)
