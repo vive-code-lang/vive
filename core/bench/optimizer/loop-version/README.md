@@ -33,6 +33,24 @@ python3 bench/optimizer/cursor-bounds/compile.py \
   --export bench/optimizer/loop-version/owned-prefix.vive transform_frame --cpu "$CPU" --out /tmp/vive-loop-compile
 ```
 
+## Equality and inclusive loop comparisons
+
+Compiler `8cd1bcc` and parent `0bef5ed` built the same two workloads with the equality spelling. Both timed procedures start at index zero. The borrowed call reports the first failing operation and all preceding writes. The copied export includes its three allocations, copies, transform, digest and release. Rust and C++ use the shared outer adapter for the copied export. The table reports median time ratios from 24 paired trials per input on CPU 68. [960 borrowed timings](results/comparisons/transform-eq-linux.tsv) · [960 copied timings](results/comparisons/frame-eq-linux.tsv)
+
+| Input | Borrowed / parent | Borrowed / Rust | Borrowed / C++ | Copied / parent | Copied / Rust | Copied / C++ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Zero words | 1.000 | 1.016 | 1.173 | 1.003 | 0.950 | 0.942 |
+| 15 words | 0.714 | 1.871 | 1.445 | 1.011 | 1.007 | 1.017 |
+| 32 words | 0.415 | 1.009 | 1.107 | 0.863 | 1.108 | 1.111 |
+| 4,096 words | 1.000 | 0.998 | 1.002 | 0.820 | 1.004 | 1.002 |
+| 131,072 words | 0.990 | 0.991 | 0.989 | 0.937 | 0.997 | 0.998 |
+| Both short, 4,095 words written | 1.000 | 1.003 | 1.004 | 0.805 | 1.001 | 1.003 |
+| `UINT64_MAX` requested, 16 words written | 0.270 | 0.980 | 0.960 | 0.928 | 1.045 | 1.039 |
+
+For already-owned buffers the 15-word, 32-word and max-request cases improved in all 24 pairs. The 32-word call fell from 14.52 to 6.03 ns and the max request fell from 15.36 to 4.17 ns. Rust still took 5.35 ns on 15 words versus Vive's 10.02 ns. At 4,096 words the complete copied call fell from 10.64 to 8.71 µs, faster in 22 of 24 pairs. Its new/parent interquartile range was 0.805–0.839. Against Rust and C++ the ranges were 1.000–1.029 and 0.997–1.016. The copied 32-word case was slower than Rust in all 24 pairs. The borrowed entry grew from 623 to 646 bytes and the copied entry grew from 628 to 786 bytes. [Borrowed distributions and sizes](results/comparisons/transform-eq-linux.json) · [Copied distributions and sizes](results/comparisons/frame-eq-linux.json)
+
+The release audit checked 4,197 public theorem declarations. All 371 existing compile/export requests on 115 files kept their output, diagnostics and exit status. The DefraDB limit and backward cursor adapters emitted identical C and passed with both builds. All six unsigned comparison spellings were exercised under GCC, GCC with ASan/UBSan, and Clang LTO. The endpoint cases cover an equality loop starting beyond its stop, an inclusive final write, a short owner and high-bit cursors. In 16 paired compiler trials on CPU 88 the borrowed equality transform's wall time ratio was 0.986 (interquartile range 0.978–1.005). The copied equality export's ratio was 0.994 (0.978–1.009). [544 compiler samples](results/comparisons/compile.tsv) · [Endpoint and raw-machine runner](check.py)
+
 ## Loop-header and post-allocation results
 
 Compiler `2e65e2b` and its parent `ec55d36` were built from clean Git archives. Clang 18.1.3 and Rust 1.95.0 targeted x86-64-v3 on a Xeon Platinum 8573C. Each cell below gives median elapsed time relative to the named control across 24 paired trials on CPU 68. Each method appeared six times in each running position. Ratios below one favor Vive. [Borrowed-buffer measurements](results/header/transform-linux.tsv) · [Copied-export measurements](results/header/frame-linux.tsv)

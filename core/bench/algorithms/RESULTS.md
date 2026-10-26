@@ -1,5 +1,20 @@
 # Search and heap measurements
 
+## Checked conditional selection in search
+
+At `28faa9d` search halves the remaining interval at each iteration and selects its next base with a checked word comparison. Clang 18 emits a conditional move for that decision. The bounds checks remain in the emitted machine code. The compiler and runtime came from an isolated build of the exact published revision. The same workloads, controls, CPU, interleaving, digest oracle and allocation checks were used for both releases. [Individual samples](results/28faa9d/timings.tsv) · [Allocation counts](results/28faa9d/allocations.tsv) · [Build environment](results/28faa9d/environment.json)
+
+| Search workload | Size | Vive / Rust [IQR] | Vive / C++ [IQR] |
+|---|---:|---:|---:|
+| Ordered | 4,096 | 1.005 [0.981, 1.031] | 0.768 [0.754, 0.787] |
+| Mixed | 4,096 | 1.115 [1.085, 1.145] | 0.785 [0.781, 0.806] |
+| Ordered | 65,536 | 0.976 [0.960, 1.017] | 0.768 [0.747, 0.807] |
+| Mixed | 65,536 | 1.027 [0.997, 1.073] | 0.788 [0.755, 0.801] |
+
+The 4,096-element mixed trace remains 11.5% slower than Rust by the paired median. The unchanged heap measured 1.559/1.497 times Rust at 4,096 (grow/reserve) and 1.172/1.153 at 65,536. Each release has its own 24 paired blocks; an interquartile range describes sample spread. These measurements cover successful operations on this host.
+
+## First library release
+
 The first release used library commit `4060a81` and the checked compiler built at `cefed2b`. The runtime headers in the build and release tree matched. Each cell gives the median of 24 within-block elapsed-time ratios, followed by the middle half of those ratios. A ratio above one means Vive took longer. Timings include allocation, construction, all queries or removals, and destruction on an Intel Xeon Platinum 8573C. [Workloads and reproduction](README.md) · [576 individual samples](results/4060a81/timings.tsv) · [Build environment](results/4060a81/environment.json)
 
 | Workload | Size | Vive / Rust | Vive / C++ |
