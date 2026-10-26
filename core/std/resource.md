@@ -2,7 +2,9 @@
 
 Declare an unsettled value as `resource Pending backing:owner instance:word request:word`. Only the defining module can pack or unpack it. Its public procedures can create it, move it, or return it on either ordinary outcome. An opaque resource has no implicit disposer, even when all its fields are words. An ordinary record containing a resource carries the same obligation.
 
-The transaction library defines `Open`, `Pending` and a discardable `Receipt`. Submission transfers the backing allocation and both tags into `Pending`. A definitive applied reply carrying the original instance and request yields a receipt for that pair. An unknown reply or a mismatched tag returns `Pending`. `Receipt` is a private ordinary record. Clients can discard it, but only the library can construct it or read its fields. [Transaction library](../examples/resource/transaction.vive)
+The transaction library defines `Open`, `Pending` and a discardable `Receipt`. Submission transfers the backing allocation and both tags into `Pending`. A definitive applied reply carrying the original instance and request yields a receipt for that pair. An unknown reply or a mismatched tag returns `Pending`. `Receipt` is a private ordinary record. Clients can discard it. Only the library can pack or unpack it. [Transaction library](../examples/resource/transaction.vive)
+
+Clients can still compare and hash a receipt because both fields are structural keys. With the current word hash, knowing the instance and the hash of a genuine receipt is enough to recover the request number. The privacy rule protects issuance. Applications can observe both tags. [Structural-key implementation](structural_keys.vive)
 
 Response projection starts from a `Receipt`. `project` returns the instance and request when the response can be encoded. Both its success and error edges give the receipt back to the caller. The client can retry the response using that receipt, without submitting another transaction. In this example words stand in for adapter replies and encoding outcomes. [Client](../examples/resource/client.vive)
 
