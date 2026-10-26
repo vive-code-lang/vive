@@ -10,6 +10,8 @@ Source review records now use Git revisions and reviewed file paths instead of c
 
 The subsequent `86c2fde` review adds the implemented synchronous `mutbytes`-to-`bytes` call admission to VC-005. Repeated actuals require exclusively read-only formals; normal success or refusal restores the caller's original access without a backing copy. The existing shared-read/exclusive-edit contract, host ABI and Surface grammar are unchanged, so edition and contract revision remain the same. The independent replay covers eight Rust-owned buffer cases with Clang and GCC (16 native calls), including refusal, prior writes, result canaries and post-return access. The full conformance/browser reports retain their earlier `37b7edc` attribution; they are not new runs of this change.
 
+The `9dcc5f5` review documents the bounded shrinking-window analysis and its reference-interpreter theorem in VC-016. Source, grammar, outcomes, ABI and Surface obligations are unchanged, so no companion semantic change or contract revision is needed. Independent source/emission mapping carries 7,320 native and 80 reference invalidation observations to that commit; those checks are distinct from the earlier full spec conformance run and from performance measurements.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -25,3 +27,5 @@ Compatibility impact: this edition introduces documentation and acceptance fixtu
 Interface review at `53a13955a1a7b807971545ec61e10f88496dbc81`: Reviewed derived checked key procedures and template invalidation, allocator-refusal preservation, and the generic same-shape protocol phase/instance source gap at 53a1395; both specs retain their distinct implementation/proof limits.
 
 Interface review at `491013d565a2f0d0748383d7e9bf9839ec1ea008`: Reviewed the only Core interface delta since 37b7edc: 86c2fde synchronous readonly byte reborrows in Check, Native and ByteRanges, with independent admission/source review and 16 Rust-host calls. Surface lowering remains pending; earlier full conformance and browser reports retain their original revision.
+
+Interface review at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`: Reviewed 9dcc5f5 shrinking-window selection, invalidation and original-interpreter load theorem, with independent final-source/emission mapping for 7320 native and 80 reference observations. Added its four proof modules to the source inventory. Semantics, Surface lowering and ABI remain unchanged; performance and full spec conformance retain separate evidence.

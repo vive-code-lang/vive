@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `491013d565a2f0d0748383d7e9bf9839ec1ea008`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `0c0cdc66b5924646aefc5bfbabba20766f7b03c0`; automatic Surface lowering remains pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's source grammar is a candidate; an automatic Surface compiler is not implemented. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -375,6 +375,8 @@ The native C path can simplify constants, promote scalar frames and use admitted
 
 Eliminating a loop or access check must preserve the failing iteration, successful-write prefix and endpoint behavior, including strict and equality-bounded loops. Optional optimizations do not change those outcomes.
 
+The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. `span.open`, `move` or `drop` clears all analysis facts. The covered search implementation keeps its final probe checked. `Window.Plan.reference_load` relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.
+
 A typed procedure may declare `tabulate u8|u16|u32|u64 count` before instructions/labels. The decimal count is 1..65,536. The root is nongeneric with one live in-place word argument retained on both exits; every reachable concrete helper uses only word slots. The native emitter evaluates each input from zero through `count - 1` with fresh interpreter state and 100,000 instruction fuel per row. Refusal, fault, fuel exhaustion or storage-width overflow rejects emission with the original source location/name and failing index. Accepted rows become immutable C data; out-of-domain inputs execute the ordinary body. Reference execution always uses the checked body. This adds no effectful compile-time execution or external ABI.
 
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
@@ -470,7 +472,7 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 ## Interface source appendix
 
-The following source inventory is generated from the reviewed lock. Hashes detect drift; links identify the implementation associated with this edition. They are not a substitute for behavioral conformance.
+The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
 
 <!-- sources:start -->
 | Reviewed interface source |
@@ -503,6 +505,10 @@ The following source inventory is generated from the reviewed lock. Hashes detec
 | [core/Vive/Values/CLI.lean](../Vive/Values/CLI.lean) |
 | [core/Vive/Values/Run.lean](../Vive/Values/Run.lean) |
 | [core/Vive/Values/Native.lean](../Vive/Values/Native.lean) |
+| [core/Vive/Values/WindowFacts.lean](../Vive/Values/WindowFacts.lean) |
+| [core/Vive/Values/WindowTransfer.lean](../Vive/Values/WindowTransfer.lean) |
+| [core/Vive/Values/WindowBounds.lean](../Vive/Values/WindowBounds.lean) |
+| [core/Vive/Values/WindowReference.lean](../Vive/Values/WindowReference.lean) |
 | [core/std/owned-vector.md](../std/owned-vector.md) |
 | [core/std/owned-collections.md](../std/owned-collections.md) |
 | [core/Vive/Values/KeyLower.lean](../Vive/Values/KeyLower.lean) |
