@@ -2,6 +2,46 @@
 
 This is the active Surface plan consolidated from the original brief, later owner decisions, the first-principles review, numeric experiments and the current Core handoff. It plans implementation; it does not claim a Surface compiler already exists. [Decision status](DECISIONS.md), [research provenance](RESEARCH.md) and [machine-readable checkpoint](PROGRESS.json) accompany it.
 
+## Current checkpoint and immediate priority
+
+As reviewed after `6f5600e`, Surface has a maintained candidate reference and initial acceptance infrastructure. Implementation has not begun. Keep this distinction visible:
+
+| Area | State | What that means |
+| --- | --- | --- |
+| Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
+| Semantic baseline, S1 | In progress | Grammar recognition and selected hand-authored Core/oracle fixtures exist; an independent Surface semantic corpus is incomplete |
+| Surface checker and automatic lowering, S2 | Not started | No Surface program is automatically translated into checked Core yet |
+| Agent efficiency, S3 | Unmeasured | At least 2x is the minimum gate, including failures and tool/context costs |
+| Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
+
+The next checkpoint is one real scalar source-to-Core path with independent behavior and rejection tests. Complete the S1 contracts needed by that slice, then implement it while the broader S1 resource/concurrency corpus develops. Do not wait for all 24 resource profiles, a final grammar, a new backend or a global synthesis engine. This overlap does not mark all of S1 or S2 complete.
+
+### First executable checkpoint
+
+Use [the bounded sum example](spec/SPEC.md#a-complete-source-example), stored in `surface/spec/examples/sum.vive`, as the initial integration target, with independently authored branch/call variants to prevent a fixture-specific translation. The implementation must:
+
+1. Parse the admitted S0 subset into source-mapped syntax; resolve names and declared domains; check local inference, calls, branches/loops and results. Explicitly reject unsupported constructs. Choose and record a small implementation approach at the start of this work without treating it as a permanent backend decision.
+2. Preserve input, intermediate-operation and result contracts when lowering to Core's physical words. Insert the necessary guards; never silently replace checked domain arithmetic with wrapping arithmetic. Cover zero, boundaries, invalid inputs, narrowing and intermediate failures with an independent oracle.
+3. Emit reproducible Core source, run its actual public checking/admission path, and compare execution with the independent expected results. Retain the generated program and source mapping. Exercise native output for the admitted path and state the compiler/host trust boundary.
+4. Return stable, bounded diagnostics with original source spans and a compact public contract summary. Keep the text frontend and future structured edits on the same semantic checker so they cannot drift into different languages.
+5. Demonstrate a source edit changing the result and the generated program, plus invalid edits rejected for the right reason. Record toolchain/source pins, check/compile time and required artifact bytes. A passing grammar probe or manually edited Core fixture does not meet this checkpoint.
+
+The first path does not need signed, exact or floating lowering, generic resource admission, a public CLI migration or an alternative execution runtime. Those remain explicit unsupported capabilities until separately admitted. Preserve the root numeric prototype and Core entrypoints. Define the required slice rather than silently changing S0's broader semantics to fit its implementation.
+
+### What to build, test or defer
+
+| Candidate | Priority and prerequisite | Keep it only if |
+| --- | --- | --- |
+| Domain/local inference, compact contracts and useful diagnostics | Build with the first path; these enable meaningful authoring measurement | They preserve observable arithmetic and give deterministic, bounded feedback |
+| Revision-checked typed edits, experiment A | Pilot after ordinary source works; reuse the same checker | Full task tokens or repair cost improve without reduced acceptance; schemas, handles and tool calls are counted |
+| Outcome forwarding and admitted cleanup, experiment B | Test when matching outcomes/custody are executable | Repeated plumbing shrinks while every refusal, cancellation and pending owner remains explicit in the contract |
+| Inferred dependency edges, experiment C | Defer until simpler source/edits have measured costs | Ambiguity rejects cleanly and savings survive teaching/context/diagnostics; otherwise retain ordinary bindings |
+| Descriptor sharing and selective specialization | S6 joint experiment after a real retained-code inventory and Core coordination | Complete deployments improve under matched behavior, runtime and compiler budgets; equivalent Rust sharing is a control |
+| Translation validation of optimization steps | Research candidate; first use independent source/Core tests | It checks a precisely scoped transformation at acceptable cost; bounded or unsupported results are never reported as general proofs |
+| New assembler/ISA, mandatory VM or unrestricted synthesis | Park outside the implementation critical path | A concrete measured bottleneck survives simpler alternatives and the total dependency/startup/execution cost is justified |
+
+Run one baseline and one bounded alternative at a time. Predeclare its tasks, budget, correctness guardrails and decision metric. A useful negative result retires a mechanism; inconclusive results stay experimental. Research should answer a specific implementation uncertainty rather than keep adding prerequisites to the first compiler.
+
 ## Product objective
 
 Make it cheaper and more reliable for an agent to produce, test, change and maintain correct software. Optimize the whole task: interface retrieval, generation, checking, diagnostics, repair, compilation, deployment and useful execution. Human source readability is secondary to measured agent success; documentation and inspection tools must remain readable. Intentional obfuscation is not a goal.
@@ -66,9 +106,11 @@ Grammar-constrained generation can restrict syntax where the model interface sup
 
 ### Execution order and proof of leadership
 
-Finish the S1 independent semantic and rejection cases, then make the S2 scalar source-to-Core path executable with source mappings. Add compact contract retrieval/diagnostics at that point so agent-cost measurement can begin on real programs. Run the six-task development pilot before broad grammar growth; keep the held-out S3 evaluation separate.
+Finish the S1 semantic and rejection cases for the initial scalar slice, then make that S2 source-to-Core path executable with source mappings. Continue the broader S1 corpus alongside implementation. Add compact contract retrieval/diagnostics at that point so agent-cost measurement can begin on real programs. Run the six-task development pilot before broad grammar growth; keep the held-out S3 evaluation separate.
 
 Next exercise the real Rust-host ordering and scoped traversal handoffs. Bring general resource families through their admission gates with the Core owners; the known phase/instance gap is a concrete integration prerequisite. Extend libraries and modules only with independent behavior and misuse tests. Measure compiler cost and binary attribution continuously; application-scale sharing/representation conclusions still belong to S6/S7 evidence.
+
+The first pilot measures only executable capabilities and is not an S3 pass. Add resource/concurrency treatments when their S2/S5 admission paths exist, then run the preregistered held-out study and repeat it after material source changes. Minimal closed contracts belong in S2; S4 extends them into modules, dependency invalidation, caches and parallel checking. The milestone labels describe evidence obligations, not a strict waterfall that delays every safety or tooling feature until a later stage.
 
 A leadership claim requires repeated wins against strong idiomatic, tool-assisted Rust/C++/Python/Mojo controls on the workloads they support, across multiple model families. Report first-attempt and eventual correctness, failures, total tokens and wall time, cold/incremental compilation, complete deployment bytes, startup/RSS and useful execution. The initial 0.80 established-language cost hurdle is a screening gate. Passing it or the 2x Core floor alone does not establish universal superiority. Keep the 47/44 catalogue dispositions and workload limits visible as scope grows.
 
@@ -163,7 +205,7 @@ Pin source, tools, workload, target, safety behavior, exports and dependencies. 
 
 Stop or simplify when a candidate worsens agent success, needs weakened safety, hides dependencies, or offers no meaningful end-to-end benefit over improved tooling on an existing language. Keep the constrained-language/tooling alternative as a falsifier. Reuse optional libraries before expanding the language core.
 
-Current Surface implementation status is **not started**. The next implementation task is S1, followed by S2. Read [PROGRESS.json](PROGRESS.json) before claiming work and update it after material changes.
+Current Surface implementation status is **not started**. The next implementation checkpoint completes the initial S1 scalar contracts and an S2 executable slice; broader S1 coverage continues alongside it. Read [PROGRESS.json](PROGRESS.json) before claiming work and update it after material changes.
 
 ## Maintained language reference
 
