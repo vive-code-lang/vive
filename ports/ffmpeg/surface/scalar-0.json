@@ -1,0 +1,914 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "vive_revision": "14940d73a274d4cba5fc4da08f66842849ac4af7",
+  "surface_profile": "scalar-0",
+  "stock_png_predictors": 45,
+  "domain_traps": 3,
+  "native_opt": 2,
+  "binding": "Each input triple is bound during emission.",
+  "cases": [
+    {
+      "neighbors": [
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        0,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        0,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        127,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        127,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        127,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        255,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        255,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        255,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        0,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        0,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        127,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        127,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        127,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        255,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        255,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        255,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        0,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        0,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 0
+      },
+      "reference": {
+        "status": "ok",
+        "value": 0
+      },
+      "native": {
+        "status": "ok",
+        "value": 0
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        127,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        127,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        127,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 127
+      },
+      "reference": {
+        "status": "ok",
+        "value": 127
+      },
+      "native": {
+        "status": "ok",
+        "value": 127
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        255,
+        0
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        255,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        255,
+        255
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 255
+      },
+      "reference": {
+        "status": "ok",
+        "value": 255
+      },
+      "native": {
+        "status": "ok",
+        "value": 255
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        3,
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      },
+      "reference": {
+        "status": "ok",
+        "value": 3
+      },
+      "native": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "neighbors": [
+        3,
+        0,
+        1
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 3
+      },
+      "reference": {
+        "status": "ok",
+        "value": 3
+      },
+      "native": {
+        "status": "ok",
+        "value": 3
+      }
+    },
+    {
+      "neighbors": [
+        255,
+        249,
+        253
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 249
+      },
+      "reference": {
+        "status": "ok",
+        "value": 249
+      },
+      "native": {
+        "status": "ok",
+        "value": 249
+      }
+    },
+    {
+      "neighbors": [
+        249,
+        255,
+        253
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 249
+      },
+      "reference": {
+        "status": "ok",
+        "value": 249
+      },
+      "native": {
+        "status": "ok",
+        "value": 249
+      }
+    },
+    {
+      "neighbors": [
+        127,
+        128,
+        127
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 128
+      },
+      "reference": {
+        "status": "ok",
+        "value": 128
+      },
+      "native": {
+        "status": "ok",
+        "value": 128
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        255,
+        128
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 128
+      },
+      "reference": {
+        "status": "ok",
+        "value": 128
+      },
+      "native": {
+        "status": "ok",
+        "value": 128
+      }
+    },
+    {
+      "neighbors": [
+        60,
+        98,
+        76
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 76
+      },
+      "reference": {
+        "status": "ok",
+        "value": 76
+      },
+      "native": {
+        "status": "ok",
+        "value": 76
+      }
+    },
+    {
+      "neighbors": [
+        213,
+        52,
+        223
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 52
+      },
+      "reference": {
+        "status": "ok",
+        "value": 52
+      },
+      "native": {
+        "status": "ok",
+        "value": 52
+      }
+    },
+    {
+      "neighbors": [
+        31,
+        188,
+        209
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 31
+      },
+      "reference": {
+        "status": "ok",
+        "value": 31
+      },
+      "native": {
+        "status": "ok",
+        "value": 31
+      }
+    },
+    {
+      "neighbors": [
+        6,
+        145,
+        132
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 6
+      },
+      "reference": {
+        "status": "ok",
+        "value": 6
+      },
+      "native": {
+        "status": "ok",
+        "value": 6
+      }
+    },
+    {
+      "neighbors": [
+        148,
+        73,
+        12
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 148
+      },
+      "reference": {
+        "status": "ok",
+        "value": 148
+      },
+      "native": {
+        "status": "ok",
+        "value": 148
+      }
+    },
+    {
+      "neighbors": [
+        44,
+        59,
+        28
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 59
+      },
+      "reference": {
+        "status": "ok",
+        "value": 59
+      },
+      "native": {
+        "status": "ok",
+        "value": 59
+      }
+    },
+    {
+      "neighbors": [
+        122,
+        137,
+        189
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 122
+      },
+      "reference": {
+        "status": "ok",
+        "value": 122
+      },
+      "native": {
+        "status": "ok",
+        "value": 122
+      }
+    },
+    {
+      "neighbors": [
+        243,
+        13,
+        222
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 13
+      },
+      "reference": {
+        "status": "ok",
+        "value": 13
+      },
+      "native": {
+        "status": "ok",
+        "value": 13
+      }
+    },
+    {
+      "neighbors": [
+        231,
+        248,
+        46
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 248
+      },
+      "reference": {
+        "status": "ok",
+        "value": 248
+      },
+      "native": {
+        "status": "ok",
+        "value": 248
+      }
+    },
+    {
+      "neighbors": [
+        173,
+        203,
+        222
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 173
+      },
+      "reference": {
+        "status": "ok",
+        "value": 173
+      },
+      "native": {
+        "status": "ok",
+        "value": 173
+      }
+    },
+    {
+      "neighbors": [
+        90,
+        109,
+        121
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 90
+      },
+      "reference": {
+        "status": "ok",
+        "value": 90
+      },
+      "native": {
+        "status": "ok",
+        "value": 90
+      }
+    },
+    {
+      "neighbors": [
+        78,
+        164,
+        37
+      ],
+      "expected": {
+        "status": "ok",
+        "value": 164
+      },
+      "reference": {
+        "status": "ok",
+        "value": 164
+      },
+      "native": {
+        "status": "ok",
+        "value": 164
+      }
+    },
+    {
+      "neighbors": [
+        256,
+        0,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "reference": {
+        "status": "trap"
+      },
+      "native": {
+        "status": "trap"
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        256,
+        0
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "reference": {
+        "status": "trap"
+      },
+      "native": {
+        "status": "trap"
+      }
+    },
+    {
+      "neighbors": [
+        0,
+        0,
+        256
+      ],
+      "expected": {
+        "status": "trap"
+      },
+      "reference": {
+        "status": "trap"
+      },
+      "native": {
+        "status": "trap"
+      }
+    }
+  ]
+}
