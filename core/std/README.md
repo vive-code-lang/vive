@@ -6,6 +6,8 @@ Resource libraries use named imports. `channel` supplies FIFO endpoints, `public
 
 [Byte I/O](byte_io.vive) reads and writes little-endian fields in borrowed buffers. The [bit reader](bit_reader.vive) reads unsigned and signed fields MSB first or counts a bounded unary prefix. Both field and unary reads advance the caller’s bit cursor only on success. The FLAC decoder uses these ordinary library procedures for STREAMINFO, frame headers and Rice-coded residuals. [Executable cursor and framing cases](../../ports/ffmpeg/flac_framing_check.py)
 
+Packed byte-string keys store eight bytes per word. Their structural order matches lexicographic byte order, including proper prefixes with zero trailers. Construction accepts a borrowed byte subrange. Indexing and prefix checks can inspect a resident key through a scoped reference. [API and prefix scans](../bench/packed-bytes/README.md)
+
 ## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).

@@ -687,7 +687,7 @@ end
 
 # A cursor owns the tree while it holds node positions. A visit keeps its
 # resident key private while the caller holds the corresponding mutable value.
-private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word
+private record BTreeCursor<K,V> tree:BTreeMap<K,V> path:owner depth:word reverse:word
 private record BTreeVisit<K,V> cursor:BTreeCursor<K,V> slot:word read key:K
 
 private proc tree_path in nodes:owner root:word path?:owner ok nodes root path err nodes root
@@ -719,10 +719,9 @@ invalid:
   return err
 end
 
-# Push the left spine. The top frame identifies the next unvisited entry.
-private proc tree_left_spine in nodes:owner path:owner depth:word start:word ok = err =
+# Push the spine at the requested end. Each frame is the next entry to visit.
+private proc tree_spine in nodes:owner path:owner depth:word start:word reverse:word ok = err =
   locals node:word pos:word count:word at:word
-  set pos 0
   set node start
 level:
   eq node 0 -> done frame
@@ -730,8 +729,16 @@ frame:
   owner.load count nodes node else invalid
   eq count 0 -> done push
 push:
+  sub pos count 1
+  select.eq pos reverse 0 0 pos
   call tree_push_path path depth node pos else invalid
   add at node 10
+  owner.load node nodes at else invalid
+  eq node 0 -> done child
+child:
+  eq reverse 0 -> level right
+right:
+  add at at count
   owner.load node nodes at else invalid
   jump level
 done:
@@ -740,14 +747,15 @@ invalid:
   return err
 end
 
-proc btree_cursor_start<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word
+private proc tree_cursor_end<K,V> in tree:BTreeMap<K,V> reverse:word cur?:BTreeCursor<K,V> ok reverse cur err tree reverse
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word direction:word
   unpack tree nodes entries links root top_node free_node top free
   call tree_path nodes root path else refused
   set depth 0
-  call tree_left_spine nodes path depth root else clear
+  call tree_spine nodes path depth root reverse else clear
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  set direction reverse
+  pack cur tree path depth direction
   return ok
 clear:
   drop path
@@ -756,10 +764,26 @@ refused:
   return err
 end
 
-# Position at the first key >= query; a nonzero exclusive flag skips equality.
-# The cursor is valid and empty when the query exceeds the greatest key.
-proc btree_cursor_seek<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err tree query exclusive
-  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word
+proc btree_cursor_start<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
+  locals reverse:word
+  set reverse 0
+  call tree_cursor_end<K,V> tree reverse cur else refused
+  return ok
+refused:
+  return err
+end
+
+proc btree_cursor_last<K,V> in tree:BTreeMap<K,V> cur?:BTreeCursor<K,V> ok cur err tree
+  locals reverse:word
+  set reverse 1
+  call tree_cursor_end<K,V> tree reverse cur else refused
+  return ok
+refused:
+  return err
+end
+
+private proc tree_cursor_bound<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word reverse:word cur?:BTreeCursor<K,V> ok query exclusive reverse cur err tree query exclusive reverse
+  locals nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word needle:ref<K> node:word pos:word slot:word count:word at:word child:word candidate_pos:word direction:word
   unpack tree nodes entries links root top_node free_node top free
   call tree_path nodes root path else refused
   ref.local needle query
@@ -770,13 +794,23 @@ proc btree_cursor_seek<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word cur
 scan:
   call tree_scan<K,V> nodes entries needle node pos slot -> equal candidate
 equal:
-  eq exclusive 0 -> match after
+  eq exclusive 0 -> match skip
 match:
   call tree_push_path path depth node pos else clear
   jump ready
+skip:
+  eq reverse 0 -> after candidate
 after:
   add pos pos 1
 candidate:
+  eq reverse 0 -> forward backward
+backward:
+  eq pos 0 -> descend prior
+prior:
+  sub candidate_pos pos 1
+  call tree_push_path path depth node candidate_pos else clear
+  jump descend
+forward:
   owner.load count nodes node else clear
   lt pos count -> remember descend
 remember:
@@ -792,7 +826,8 @@ branch:
 ready:
   drop needle
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  set direction reverse
+  pack cur tree path depth direction
   return ok
 clear:
   drop needle
@@ -802,22 +837,48 @@ refused:
   return err
 end
 
-private proc tree_advance in nodes:owner path:owner depth:word slot:word ok = err =
-  locals at:word node:word pos:word count:word child:word
+# First key >= query, or > query for an exclusive bound.
+proc btree_cursor_seek<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err tree query exclusive
+  locals reverse:word
+  set reverse 0
+  call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
+  return ok
+refused:
+  return err
+end
+
+# Last key <= query, or < query for an exclusive bound.
+proc btree_cursor_seek_back<K:key,V> in tree:BTreeMap<K,V> query:K exclusive:word cur?:BTreeCursor<K,V> ok query exclusive cur err tree query exclusive
+  locals reverse:word
+  set reverse 1
+  call tree_cursor_bound<K,V> tree query exclusive reverse cur else refused
+  return ok
+refused:
+  return err
+end
+
+private proc tree_advance in nodes:owner path:owner depth:word reverse:word slot:word ok = err =
+  locals at:word node:word pos:word edge:word count:word child:word
   eq depth 0 -> empty frame
 frame:
-  sub at depth 2
-  owner.load node path at else empty
-  add at at 1
+  sub depth depth 2
+  owner.load node path depth else empty
+  add at depth 1
   owner.load pos path at else empty
-  set depth at
-  sub depth depth 1
   add at node 1
   add at at pos
   owner.load slot nodes at else empty
+  eq reverse 0 -> forward backward
+forward:
   add pos pos 1
+  set edge pos
   owner.load count nodes node else empty
   lt pos count -> keep descend
+backward:
+  set edge pos
+  eq pos 0 -> descend previous
+previous:
+  sub pos pos 1
 keep:
   call tree_push_path path depth node pos else empty
 descend:
@@ -825,9 +886,9 @@ descend:
   owner.load child nodes at else empty
   eq child 0 -> done branch
 branch:
-  add at at pos
+  add at at edge
   owner.load child nodes at else empty
-  call tree_left_spine nodes path depth child else empty
+  call tree_spine nodes path depth child reverse else empty
 done:
   return ok
 empty:
@@ -835,20 +896,20 @@ empty:
 end
 
 proc btree_cursor_next<K,V> in cur:BTreeCursor<K,V> visit?:BTreeVisit<K,V> value?:V ok visit value err cur
-  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word slot:word item:KeyValue<K,V> key:K
-  unpack cur tree path depth
+  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K
+  unpack cur tree path depth reverse
   unpack tree nodes entries links root top_node free_node top free
   set slot 0
-  call tree_advance nodes path depth slot else empty
+  call tree_advance nodes path depth reverse slot else empty
   slots.take entries slot item else empty
   unpack item key value
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  pack cur tree path depth reverse
   pack visit cur slot key
   return ok
 empty:
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  pack cur tree path depth reverse
   return err
 end
 
@@ -873,26 +934,26 @@ proc btree_visit_cmp<K:key,V> in visit:BTreeVisit<K,V> query:K order?:word ok vi
 end
 
 proc btree_visit_close<K,V> in visit:BTreeVisit<K,V> value:V cur?:BTreeCursor<K,V> ok cur err visit value
-  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word slot:word item:KeyValue<K,V> key:K
+  locals tree:BTreeMap<K,V> nodes:owner entries:slots<KeyValue<K,V>> links:owner root:word top_node:word free_node:word top:word free:word path:owner depth:word reverse:word slot:word item:KeyValue<K,V> key:K
   unpack visit cur slot key
-  unpack cur tree path depth
+  unpack cur tree path depth reverse
   unpack tree nodes entries links root top_node free_node top free
   pack item key value
   slots.put entries slot item else retained
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  pack cur tree path depth reverse
   return ok
 retained:
   unpack item key value
   pack tree nodes entries links root top_node free_node top free
-  pack cur tree path depth
+  pack cur tree path depth reverse
   pack visit cur slot key
   return err
 end
 
 proc btree_cursor_close<K,V> in cur:BTreeCursor<K,V> tree?:BTreeMap<K,V> ok tree err cur
-  locals path:owner depth:word
-  unpack cur tree path depth
+  locals path:owner depth:word reverse:word
+  unpack cur tree path depth reverse
   drop path
   return ok
 end

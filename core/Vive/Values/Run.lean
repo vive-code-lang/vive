@@ -334,80 +334,212 @@ end Reference
 
 open Reference
 
-private structure Frame where
+private def prepareWindows (slots : Slots) (args : List Nat) :
+    List CallWindow → Slots → List (Nat × ByteView) → Result (Option (Slots × List (Nat × ByteView)))
+  | [], values, parents => pure (some (values,parents))
+  | w :: ws, values, parents => do
+    let parent ← readByteView slots args[w.position]!
+    let start := (← readArg slots w.start).toNat
+    let count := (← readArg slots w.count).toNat
+    let some child := parent.window start count | return none
+    prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
+
+/-- Evaluate windows against the untouched caller and retain every parent
+    descriptor for restoration on either ordinary callee return. -/
+def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
+  prepareWindows slots args windows (args.map (fun i => slots[i]!)).toArray []
+
+theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
+    prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
+
+def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
+  views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
+
+def Reference.entrySlots (p : CheckedProc) (args : Slots) : Slots :=
+  args ++ Array.replicate p.decl.locals.length none
+
+theorem Reference.bind_ok {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
+    ∃ x, v = .ok x ∧ f x = .ok y := by
+  cases v with
+  | error => contradiction
+  | ok x => exact ⟨x,rfl,h⟩
+
+theorem Reference.alloc_frame (raw : runOp policy s mem (.alloc d size) = .ok out) :
+    ∃ n, readArg s size = .ok n ∧
+      ((out.ok = false ∧ out.slots = s) ∨
+       (out.ok = true ∧ ∃ id, out.slots = s.set! d (some (.owner id (Array.replicate n.toNat 0))))) := by
+  obtain ⟨n,read,done⟩ := bind_ok raw
+  refine ⟨n,read,?_⟩
+  unfold newOwner at done
+  cases allowance : request policy mem n.toNat with
+  | mk allowed fresh =>
+    cases allowed <;> simp [allowance,bind,Except.bind,pure,Except.pure] at done <;> subst out
+    · exact Or.inl ⟨rfl,rfl⟩
+    · exact Or.inr ⟨rfl,_,rfl⟩
+
+private theorem fold_size {f : Slots → α → Slots} (fixed : ∀ s a, (f s a).size = s.size)
+    (xs : List α) (s : Slots) : (xs.foldl f s).size = s.size := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a rest ih => exact (ih _).trans (fixed s a)
+
+private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
+  unfold newOwner at raw
+  cases got : request policy mem n with
+  | mk allowed fresh =>
+    cases allowed <;> simp [got,pure,Except.pure] at raw
+    · cases raw; rfl
+    · cases made : init () <;> simp [made,bind,Except.bind] at raw
+      subst out
+      simp [Array.set!_eq_setIfInBounds]
+
+private theorem clear_size (xs : List Nat) (s : Slots) :
+    (xs.foldl (fun s i => s.set! i none) s).size = s.size :=
+  fold_size (fun s a => by simp [Array.set!_eq_setIfInBounds]) xs s
+
+private theorem fields_size (xs : List (Nat × Value)) (s : Slots) :
+    (xs.foldl (fun (s : Slots) (i,v) => s.set! i v) s).size = s.size :=
+  fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) xs s
+
+private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v).size = s.size := by
+  simp [Array.set!_eq_setIfInBounds]
+
+@[irreducible] private def Sized (s : Slots) (action : Result Effect) :=
+  ∀ out, action = .ok out → out.slots.size = s.size
+
+private theorem sized_bind {v : Result α} {f : α → Result Effect} :
+    Sized s (v >>= f) ↔ ∀ x, v = .ok x → Sized s (f x) := by
+  cases v <;> simp [Sized,bind,Except.bind]
+
+private theorem sized_pure (out : Effect) : Sized s (pure out) ↔ out.slots.size = s.size := by
+  simp [Sized,pure,Except.pure]
+
+private theorem sized_throw (msg : String) : Sized s (throw msg) := by simp [Sized,throw]
+
+set_option maxHeartbeats 1000000 in
+theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.size = s.size := by
+  suffices fit : Sized s (runOp policy s mem op) by
+    unfold Sized at fit
+    exact fit out raw
+  cases op
+  case alloc d size =>
+    simp only [runOp,sized_bind]
+    intro n _
+    unfold Sized
+    intro out actual
+    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := n.toNat)
+      (init := fun _ => pure (Array.replicate n.toNat 0)) actual
+  case fromWords d items =>
+    unfold Sized
+    intro out actual
+    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := items.length)
+      (init := fun _ => items.toArray.mapM (readArg s)) actual
+  all_goals simp only [runOp,sized_bind,sized_pure,sized_throw]
+  all_goals
+    iterate 7
+      all_goals try intros
+      all_goals try simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+      all_goals try split
+  all_goals try solve | simp only [sized_bind,sized_pure,sized_throw,size_set,clear_size,fields_size]
+
+private theorem prepared_frame {slots : Slots} {args : List Nat} (windows : List CallWindow) :
+    ∀ {initial parents actual kept}, prepareWindows slots args windows initial parents = .ok (some (actual,kept)) →
+    actual.size = initial.size := by
+  induction windows with
+  | nil => intro _ _ _ _ done; cases done; rfl
+  | cons w ws ih =>
+    intro initial parents actual kept done
+    obtain ⟨parent,_,next⟩ := bind_ok done
+    obtain ⟨a,_,next⟩ := bind_ok next
+    obtain ⟨n,_,next⟩ := bind_ok next
+    cases narrowed : parent.window a.toNat n.toNat with
+    | none => simp [narrowed,pure,Except.pure] at next
+    | some child =>
+      have step : prepareWindows slots args ws (initial.set! w.position (some (.byteView child)))
+          ((w.position,parent)::parents) = .ok (some (actual,kept)) := by simpa [narrowed] using next
+      simpa [Array.set!_eq_setIfInBounds] using ih step
+
+theorem Reference.prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
+    actual.size = args.length := by simpa using prepared_frame windows done
+
+theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
+  clear_size args s
+
+theorem Reference.restoreArgs_size (s : Slots) (args : List Nat) (returned : Slots) :
+    (restoreArgs s args returned).size = s.size :=
+  fold_size (fun s p => by cases p; simp [Array.set!_eq_setIfInBounds]) args.zipIdx s
+
+namespace Reference.Machine
+
+structure Frame where
   proc : CheckedProc
   pc : Nat
   slots : Slots
 
-private structure Continuation where
+structure Continuation where
   caller : Frame
   args : List Nat
   parents : List (Nat × ByteView)
   yes : Nat
   no : Nat
 
-/-- Evaluate every window against the untouched caller. Retain full descriptors
-    for the normal return, including repeated shared views of the same actual. -/
-private def prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :
-    Result (Option (Slots × List (Nat × ByteView))) := do
-  let mut values := (args.map fun i => slots[i]!).toArray
-  let mut parents := []
-  for w in windows do
-    let parent ← readByteView slots args[w.position]!
-    let start := (← readArg slots w.start).toNat
-    let count := (← readArg slots w.count).toNat
-    let some child := parent.window start count | return none
-    values := values.set! w.position (some (.byteView child))
-    parents := (w.position, parent) :: parents
-  return some (values, parents)
-
-private def findProc (p : Checked) (name : String) : Result CheckedProc :=
+def findProc (p : Checked) (name : String) : Result CheckedProc :=
   (p.procs.find? (·.decl.name == name)).elim (.error s!"unknown value procedure '{name}'") .ok
 
-private def frame (p : CheckedProc) (args : Slots) : Frame :=
-  ⟨p, 0, args ++ Array.replicate p.decl.locals.length none⟩
+def frame (p : CheckedProc) (args : Slots) : Frame :=
+  ⟨p, 0, entrySlots p args⟩
 
-private inductive Stop where
+inductive Stop where
   | returned (ok : Bool) (slots : Slots)
   | fault (message : String)
 
 private def releaseFrame (f : Frame) (mem : Memory) :=
   f.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) mem
 
-/-- A single instruction budget covers all calls and backwards jumps. A call
-    moves its actual slots into the callee, then restores their exit state on
-    either edge; slots outside that argument list stay in the caller. A fault
-    instead drops each live frame from the innermost to the outermost. -/
-private def exec (p : Checked) (policy : RunPolicy) :
+inductive Next where
+  | stop (out : Stop) (mem : Memory)
+  | next (frame : Frame) (stack : List Continuation) (mem : Memory)
+
+/-- One actual machine instruction. The interpreter and the history proof
+    use this same successor, including return writes and fault cleanup. -/
+@[inline] def advance (p : Checked) (policy : RunPolicy) (f : Frame)
+    (stack : List Continuation) (mem : Memory) : Result Next := do
+  let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
+  match instr with
+  | .fault =>
+    let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
+    let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
+    return .stop (.fault s!"{loc}: fault in value procedure '{f.proc.decl.name}'") mem
+  | .ret ok =>
+    match stack with
+    | [] => return .stop (.returned ok f.slots) mem
+    | k :: rest =>
+      let slots := restoreArgs k.caller.slots k.args (restoreParents k.parents f.slots)
+      return .next { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
+  | .jump pc => return .next { f with pc } stack mem
+  | .step (.call name _ args windows) yes no =>
+    let some (values, parents) ← prepareCall f.slots args windows | return .next { f with pc := no } stack mem
+    let callee ← findProc p name
+    if callee.decl.foreignSymbol.isSome then
+      throw s!"reference execution does not support trusted foreign leaf '{name}'"
+    let saved := moveArgs f.slots args
+    let k := Continuation.mk { f with slots := saved } args parents yes no
+    return .next (frame callee values) (k :: stack) mem
+  | .step op yes no =>
+    let e ← runOp policy f.slots mem op
+    return .next { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
+
+def exec (p : Checked) (policy : RunPolicy) :
     Nat → Frame → List Continuation → Memory → Result (Stop × Memory)
   | 0, _, _, _ => throw "value execution exhausted its instruction fuel"
   | fuel+1, f, stack, mem => do
-    let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
-    match instr with
-    | .fault =>
-      let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
-      let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
-      return (.fault s!"{loc}: fault in value procedure '{f.proc.decl.name}'", mem)
-    | .ret ok =>
-      match stack with
-      | [] => return (.returned ok f.slots, mem)
-      | k :: rest =>
-        let returned := k.parents.foldl (fun s (i, view) => s.set! i (some (.byteView view))) f.slots
-        let slots := restoreArgs k.caller.slots k.args returned
-        exec p policy fuel { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
-    | .jump pc => exec p policy fuel { f with pc } stack mem
-    | .step (.call name _ args windows) yes no =>
-      let some (values, parents) ← prepareCall f.slots args windows |
-        exec p policy fuel { f with pc := no } stack mem
-      let callee ← findProc p name
-      if callee.decl.foreignSymbol.isSome then
-        throw s!"reference execution does not support trusted foreign leaf '{name}'"
-      let saved := moveArgs f.slots args
-      let k := Continuation.mk { f with slots := saved } args parents yes no
-      exec p policy fuel (frame callee values) (k :: stack) mem
-    | .step op yes no =>
-      let e ← runOp policy f.slots mem op
-      exec p policy fuel { f with pc := if e.ok then yes else no, slots := e.slots } stack e.mem
+    match ← advance p policy f stack mem with
+    | .stop out final => return (out,final)
+    | .next next rest final => exec p policy fuel next rest final
+
+end Reference.Machine
+
+open Reference.Machine
 
 /-- Run a public entry on host values and return the external byte regions in input
     order (omitting words). A region outlives all callee frames, so preceding

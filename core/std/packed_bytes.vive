@@ -1,0 +1,128 @@
+import storage
+
+# Big-endian words compare in byte order. A partial final word is zero-padded;
+# size distinguishes prefixes whose stored words otherwise compare equal.
+private record PackedBytes data:owner size:word
+
+proc packed_from in src:bytes offset:word count:word out?:PackedBytes ok = out err =
+  locals cap:word room:word full:word tail:word words:word data:owner at:word i:word value:word b:word left:word shift:word size:word
+  bytes.len cap src
+  le offset cap else refused
+  sub room cap offset
+  le count room else refused
+  shr full count 3
+  and tail count 7
+  select.eq words tail 0 0 1
+  add words words full
+  owner.new data words else refused
+  set i 0
+  set at offset
+blocks:
+  lt i full else remainder
+  bytes.read value src at u64be else invalid
+  owner.store data i value else invalid
+  add at at 8
+  add i i 1
+  jump blocks
+remainder:
+  eq tail 0 -> done assemble
+assemble:
+  set value 0
+  set left tail
+bytes:
+  eq left 0 -> pad one
+one:
+  bytes.load b src at else invalid
+  shl value value 8
+  add value value b
+  add at at 1
+  sub left left 1
+  jump bytes
+pad:
+  sub shift 8 tail
+  shl shift shift 3
+  shl value value shift
+  owner.store data i value else invalid
+done:
+  set size count
+  pack out data size
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+end
+
+proc packed_len in key:ref<PackedBytes> size?:word ok = size err =
+  locals length:ref<word>
+  ref.field length key size
+  ref.word size length
+  drop length
+  return ok
+end
+
+proc packed_get in key:ref<PackedBytes> index:word byte?:word ok = byte err =
+  locals data:ref<owner> size:word i:word shift:word value:word
+  call packed_len key size else absent
+  lt index size else absent
+  ref.field data key data
+  shr i index 3
+  ref.load value data i else release
+  drop data
+  and shift index 7
+  sub shift 7 shift
+  shl shift shift 3
+  shr byte value shift
+  and byte byte 255
+  return ok
+release:
+  drop data
+absent:
+  return err
+end
+
+proc packed_starts_with in key:ref<PackedBytes> prefix:ref<PackedBytes> found?:word ok = found err =
+  locals a:ref<owner> b:ref<owner> size:word n:word full:word tail:word i:word x:word y:word shift:word
+  call packed_len key size else refused
+  call packed_len prefix n else refused
+  le n size else too_short
+  ref.field a key data
+  ref.field b prefix data
+  shr full n 3
+  and tail n 7
+  set i 0
+blocks:
+  lt i full else partial
+  ref.load x a i else invalid
+  ref.load y b i else invalid
+  eq x y else different
+  add i i 1
+  jump blocks
+partial:
+  eq tail 0 -> equal last
+last:
+  ref.load x a i else invalid
+  ref.load y b i else invalid
+  sub shift 8 tail
+  shl shift shift 3
+  shr x x shift
+  shr y y shift
+  eq x y -> equal different
+equal:
+  set found 1
+  jump done
+different:
+  set found 0
+done:
+  drop b
+  drop a
+  return ok
+too_short:
+  set found 0
+  return ok
+invalid:
+  drop b
+  drop a
+refused:
+  return err
+end

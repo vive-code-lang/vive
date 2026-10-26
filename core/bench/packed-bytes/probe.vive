@@ -1,0 +1,133 @@
+import ../../std/packed_bytes.vive
+import ../../std/btree.vive
+
+private proc fold_bytes in key:ref<PackedBytes> h:word ok = err =
+  locals n:word i:word x:word
+  call packed_len key n else invalid
+  mul h h 33
+  add h h n
+  set i 0
+next:
+  lt i n else past
+  call packed_get key i x else invalid
+  mul h h 33
+  add h h x
+  drop x
+  add i i 1
+  jump next
+past:
+  call packed_get key n x -> invalid done
+done:
+  return ok
+invalid:
+  return err
+end
+
+proc packed_case in src:bytes a:word an:word b:word bn:word result?:word ok = result err =
+  locals left:PackedBytes right:PackedBytes l:ref<PackedBytes> r:ref<PackedBytes> h:word found:word
+  call packed_from src a an left else refused
+  call packed_from src b bn right else clear
+  ref.local l left
+  ref.local r right
+  ref.cmp h l r
+  call packed_starts_with l r found else invalid
+  mul h h 33
+  add h h found
+  drop found
+  call packed_starts_with r l found else invalid
+  mul h h 33
+  add h h found
+  call fold_bytes l h else invalid
+  call fold_bytes r h else invalid
+  drop r
+  drop l
+  drop right
+  drop left
+  set result h
+  return ok
+invalid:
+  fault
+clear:
+  drop left
+refused:
+  return err
+end
+
+# The input is a sequence of one-byte lengths followed by each key's bytes.
+# A duplicate retains the value from its first insertion.
+proc prefix_map in keys:bytes prefix:bytes limit:word result?:word ok = result err =
+  locals tree:BTreeMap<PackedBytes,word> cur:BTreeCursor<PackedBytes,word> visit:BTreeVisit<PackedBytes,word> key:PackedBytes query:PackedBytes view:ref<BTreeVisit<PackedBytes,word>> resident:ref<PackedBytes> pre:ref<PackedBytes> cap:word pos:word size:word n:word id:word value:word h:word count:word matched:word exclusive:word exists:word
+  set cap 0
+  call btree_init<PackedBytes,word> tree cap else refused
+  bytes.len size keys
+  set pos 0
+  set id 0
+fill:
+  lt pos size else seek
+  bytes.load n keys pos else bad
+  add pos pos 1
+  call packed_from keys pos n key else bad
+  set value id
+  call btree_try_insert<PackedBytes,word> tree key value -> advance duplicate
+duplicate:
+  call btree_contains<PackedBytes,word> tree key exists else bad_key
+  eq exists 1 else bad_key
+  drop exists
+  drop key
+  drop value
+advance:
+  add pos pos n
+  add id id 1
+  jump fill
+seek:
+  bytes.len n prefix
+  call packed_from prefix cap n query else bad
+  set exclusive 0
+  call btree_cursor_seek<PackedBytes,word> tree query exclusive cur else bad_query
+  ref.local pre query
+  set h 1
+  set count 0
+next:
+  lt count limit else finish
+  call btree_cursor_next<PackedBytes,word> cur visit value else finish
+  ref.local view visit
+  ref.field resident view key
+  call packed_starts_with resident pre matched else invalid_test
+  eq matched 0 -> mismatch observe
+observe:
+  call fold_bytes resident h else invalid_test
+  mul h h 33
+  add h h value
+  add count count 1
+mismatch:
+  drop resident
+  drop view
+  call btree_visit_close<PackedBytes,word> visit value cur else invalid_visit
+  eq matched 0 -> finish continue
+continue:
+  drop matched
+  jump next
+finish:
+  drop pre
+  drop query
+  call btree_cursor_close<PackedBytes,word> cur tree else invalid_cursor
+  drop tree
+  mul result h 33
+  add result result count
+  return ok
+invalid_test:
+  fault
+invalid_visit:
+  fault
+invalid_cursor:
+  fault
+bad_key:
+  drop key
+  jump bad
+bad_query:
+  drop query
+bad:
+  drop tree
+refused:
+  return err
+end

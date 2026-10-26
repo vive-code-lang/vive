@@ -15,7 +15,7 @@ def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.ind
 private theorem word_eq {s t : Slots} (same : s[i]? = t[i]?) : word s i = word t i := by
   simp [word,readArg,liveAt,same]
 
-private theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
+theorem extent_eq {s t : Slots} (same : s[i]? = t[i]?) : extent s i = extent t i := by
   simp [extent,readWords,liveAt,same]
 
 private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args → t[j]? = s[j]?) :
@@ -23,7 +23,7 @@ private theorem writes {r : Rule} {args : List Nat} (same : ∀ j, j ∉ args �
   refine ⟨fun h => extent_eq (same _ ?_),fun h => word_eq (same _ ?_),fun h => word_eq (same _ ?_),?_,?_⟩
   all_goals simp_all [Rule.writes,List.contains_iff_mem]
 
-private theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
+theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
     ∀ j, j ∉ [d] → (s.set! d v)[j]? = s[j]? := by
   intro j h
   have ne : d ≠ j := Ne.symm (by simpa using h)
@@ -61,12 +61,6 @@ theorem call_other (slots returned : Slots) (args : List Nat) (j : Nat) (outside
   apply outside
   rw [← eq]
   exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp h)
-
-private theorem bind_ok {v : Result α} {f : α → Result β} (h : (v >>= f) = .ok y) :
-    ∃ x, v = .ok x ∧ f x = .ok y := by
-  cases v with
-  | error => contradiction
-  | ok x => exact ⟨x,rfl,h⟩
 
 
 private theorem seen (h : readArg s (.reg i) = .ok v) : word s i = v.toNat := by
@@ -113,7 +107,7 @@ private theorem owner_extent {s : Slots} (h : liveAt s i = .ok (.owner ownerId c
     extent s i = cells.size := by
   simp [extent,readWords,h,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size]
 
-private theorem store_length (stored : liveAt s d = .ok (.owner ownerId cells)) (j : Nat) :
+theorem store_length (stored : liveAt s d = .ok (.owner ownerId cells)) (j : Nat) :
     extent (s.set! d (some (.owner ownerId (cells.set! k v)))) j = extent s j := by
   by_cases same : j = d
   · subst j

@@ -1,0 +1,27 @@
+# Bounds proved at a call
+
+A procedure that constructs two adjacent runs can give its merge worker enough information to avoid testing the same bounds on each load and store. The native compiler looks for an ordinary call whose caller computes each endpoint by adding the smaller of a width and the unsigned distance to a common limit. The widths may differ. All arithmetic uses Vive's wrapping word semantics.
+
+The compiler checks three properties before selecting a worker at a particular call.
+
+1. Every path into the call executes both clamps under an ordering test. No path enters halfway through either calculation. The first, middle and stop words reach the callee in that order.
+2. Each required owner extent covers the common limit. The analysis tracks successful allocations, moves, stored cells, and ordinary calls that preserve the owner header through either return. A call with byte-window arguments clears these facts. Its preflight and descriptor restoration still run normally.
+3. The worker consumes one element from either input run per emitted element. A forward analysis proves that the relevant output cursor stays in bounds at each selected store, including when the output and input cursors advance in different instructions.
+
+The caller then calls a private specialized worker directly. Its checks for the proved accesses disappear. Other sites call the ordinary worker and still observe source-order failures and any preceding writes. Every exported signature stays the same.
+
+[Call-site proof](../../../Vive/Values/CallBounds.lean) · [Unsigned endpoints](../../../Vive/Values/Clamped.lean) · [Owner capacities](../../../Vive/Values/OwnerCapacity.lean) · [Output stores](../../../Vive/Values/ConservedReference.lean) · [Interpreter histories](../../../Vive/Values/ReferenceHistory.lean)
+
+## Reproduce
+
+From `core/` with a built compiler, run the alternating weave against its independent model.
+
+```sh
+CC=gcc python3 bench/optimizer/call-bounds/check.py
+CC=clang python3 bench/optimizer/call-bounds/check.py
+python3 bench/algorithms/check_stable.py --sanitize
+```
+
+The weave alternates two runs by comparing the distance traveled in each one. Its oracle checks every visible destination cell through a digest, including after refusal. Variants bypass the first clamp, reverse the minimum, shrink the destination, or exchange owners on both exits from a nested call. A trusted foreign function exercises a name that becomes unavailable only when the corresponding specialized worker is emitted.
+
+[Alternating weave](weave.vive) · [Model and native checks](check.py) · [Owning stable sort](../../algorithms/stable.vive)

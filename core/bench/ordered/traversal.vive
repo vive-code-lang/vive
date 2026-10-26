@@ -30,7 +30,7 @@ end
 
 # Use sparse even keys so searches encounter both present and absent bounds.
 proc traverse in n:word query:word mode:word limit:word result?:word ok n query mode limit result err n query mode limit
-  locals tree:BTreeMap<word,word> cur:BTreeCursor<word,word> visit:BTreeVisit<word,word> pair:KeyValue<word,word> i:word key:word value:word order:word seq:word cap:word seen:word h:word at:word size:word
+  locals tree:BTreeMap<word,word> cur:BTreeCursor<word,word> visit:BTreeVisit<word,word> pair:KeyValue<word,word> i:word key:word value:word order:word seq:word cap:word seen:word h:word at:word size:word exclusive:word
   set cap 0
   call btree_init<word,word> tree cap else refused
   set i 0
@@ -53,12 +53,23 @@ prune:
   set key 1
   call btree_try_insert<word,word> tree key value else bad
 open:
+  lt mode 3 -> forward backward
+forward:
   eq mode 2 -> start seek
 start:
   call btree_cursor_start<word,word> tree cur else bad
   jump iterate
 seek:
   call btree_cursor_seek<word,word> tree query mode cur else bad
+  jump iterate
+backward:
+  eq mode 5 -> last seek_back
+last:
+  call btree_cursor_last<word,word> tree cur else bad
+  jump iterate
+seek_back:
+  sub exclusive mode 3
+  call btree_cursor_seek_back<word,word> tree query exclusive cur else bad
 iterate:
   set seen 0
   set h 7
@@ -111,8 +122,44 @@ refused:
   return err
 end
 
+private proc trace_set_cursor in set:BTreeSet<word> probe:word reverse:word exclusive:word full:word limit:word h:word ok = err =
+  locals cur:BTreeSetCursor<word> visit:BTreeSetVisit<word> v:ref<BTreeSetVisit<word>> e:ref<BTreeVisit<word,word>> k:ref<word> key:word i:word
+  eq full 0 -> bound endpoint
+bound:
+  call btree_set_cursor_bound<word> set probe exclusive reverse cur else refused
+  jump init
+endpoint:
+  call btree_set_cursor<word> set reverse cur else refused
+init:
+  set i 0
+next:
+  lt i limit else close
+  call btree_set_cursor_next<word> cur visit else close
+  ref.local v visit
+  ref.field e v entry
+  ref.field k e key
+  ref.word key k
+  drop k
+  drop e
+  drop v
+  mul h h 257
+  add h h key
+  call btree_set_visit_close<word> visit cur else bad
+  add i i 1
+  jump next
+close:
+  call btree_set_cursor_close<word> cur set else invalid
+  return ok
+bad:
+  fault
+invalid:
+  fault
+refused:
+  return err
+end
+
 proc set_trace in n:word mode:word result?:word ok n mode result err n mode
-  locals set:BTreeSet<word> cap:word i:word seq:word key:word probe:word stored:word found:word h:word size:word parity:word
+  locals set:BTreeSet<word> cap:word i:word seq:word key:word probe:word stored:word found:word h:word size:word parity:word reverse:word exclusive:word full:word limit:word
   set cap 0
   call btree_set_init<word> set cap else refused
   set i 0
@@ -158,6 +205,20 @@ drain:
   mul h h 257
   add h h size
   drop size
+  set reverse 0
+  set exclusive 0
+  set full 1
+  add limit n 1
+  call trace_set_cursor set n reverse exclusive full limit h else bad
+  set reverse 1
+  call trace_set_cursor set n reverse exclusive full limit h else bad
+  set full 0
+  set limit 5
+  call trace_set_cursor set n reverse exclusive full limit h else bad
+  set exclusive 1
+  call trace_set_cursor set n reverse exclusive full limit h else bad
+  set reverse 0
+  call trace_set_cursor set n reverse exclusive full limit h else bad
   set i 0
 pop:
   and parity i 1
