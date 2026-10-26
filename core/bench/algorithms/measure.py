@@ -16,7 +16,8 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 CLOCK = HERE.parent / "owned-vector"
-CASES = tuple(itertools.product(("search", "heap"), (0, 1)))
+KINDS = ("search", "heap", "stable")
+CASES = tuple(itertools.product(KINDS, (0, 1)))
 SIZES = (4096, 65536)
 MASK = 2**64 - 1
 SEED = 20261026
@@ -35,7 +36,7 @@ def digest(kind, n, mode):
             key = (i * 2654435761 + 109) & (n - 1) if mode else i
             pos = bisect_left(data, key)
             d = ((d * 33 + pos) * 33 + (pos < n and data[pos] == key)) & MASK
-    else:
+    elif kind == "heap":
         def ticket(i):
             return ((i * 2654435761 & MASK) >> 8 & 63, i, i ^ 90)
         first = sorted(map(ticket, range(n)), reverse=True)
@@ -43,6 +44,13 @@ def digest(kind, n, mode):
         rest = sorted(first[half:] + list(map(ticket, range(n, n + half))), reverse=True)
         for record in itertools.chain(first[:half], rest):
             for word in record:
+                d = (d * 33 + word) & MASK
+    else:
+        def rank(i):
+            return ((i * 2654435761 & MASK) >> 8 & 63, i >> 3, (n-i-1) >> 3, 0)[mode]
+        d = 1
+        for i in reversed(sorted(range(n), key=rank)):
+            for word in (rank(i), i, i ^ 90):
                 d = (d * 33 + word) & MASK
     return d
 
@@ -56,7 +64,7 @@ def build(out, bins):
     run(cxx, *cflags, "-std=c++20", "-c", HERE/"controls.cpp", "-o", out/"cpp.o")
     run(rust, *rustflags, HERE/"controls.rs", "-o", out/"rust.a")
     run(cc, *cflags, "-std=c11", "-c", CLOCK/"alloc_audit.c", "-o", out/"audit.o")
-    for kind in ("search", "heap"):
+    for kind in KINDS:
         source = HERE/f"{kind}.vive"
         unit = out/f"{kind}.c"
         unit.write_text(run(bins/"nativeC", "export", source, f"{kind}_run", f"vive_{kind}").stdout)
@@ -97,7 +105,9 @@ def verify(out, bins):
                         continue
                     _, counts = invoke(out, kind, n, mode, app, audit=True)
                     m, c, i, frees, _, size16 = map(int, counts.split())
-                    assert m + c + i == frees and (kind != "heap" or size16 == n + n // 2), (kind, n, app, counts)
+                    assert m + c + i == frees, (kind, n, app, counts)
+                    if kind in ("heap", "stable"):
+                        assert size16 == (n + n // 2 if kind == "heap" else n), (kind, n, app, counts)
                     w.writerow((kind, n, mode, app, m + c + i, frees, size16, digest(kind, n, mode)))
 
 

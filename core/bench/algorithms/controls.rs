@@ -45,3 +45,15 @@ pub extern "C" fn run_heap(n: u64, reserved: u64, out: &mut u64) -> bool {
     *out = digest;
     true
 }
+
+#[no_mangle]
+pub extern "C" fn run_stable(n: u64, mode: u64, out: &mut u64) -> bool {
+    let mut values: Vec<_> = (0..n).map(|i| {
+        let mut item = Ticket::new(i);
+        item.rank = match mode { 0 => item.rank, 1 => i >> 3, 2 => (n - i - 1) >> 3, _ => 0 };
+        item
+    }).collect();
+    values.sort_by_key(|item| item.rank);
+    *out = values.into_iter().rev().fold(1, |d, item| item.fold(d));
+    true
+}

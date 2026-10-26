@@ -1,12 +1,12 @@
-import storage
+import owned_vector.vive
 
-# A max-heap occupies the prefix [0, len) of cells. Sifting transfers values
-# into a single vacant slot; it never duplicates an owned field.
-private record BinaryHeap<T> cells:slots<T>
+# Every initialized cell belongs to the heap. Read loans compare residents
+# without vacating them; each swap transfers both complete owned values.
+private record BinaryHeap<T> cells:buffer<T>
 
 proc heap_init<T> in heap?:BinaryHeap<T> cap:word ok heap cap err cap
-  locals cells:slots<T>
-  slots.init cells cap else refused
+  locals cells:buffer<T>
+  buffer.init cells cap else refused
   pack heap cells
   return ok
 refused:
@@ -14,9 +14,9 @@ refused:
 end
 
 proc heap_len<T> in heap:BinaryHeap<T> n?:word ok heap n err heap
-  locals cells:slots<T>
+  locals cells:buffer<T>
   unpack heap cells
-  slots.len n cells
+  buffer.len n cells
   pack heap cells
   return ok
 end
@@ -26,69 +26,46 @@ proc heap_drop<T> in heap:BinaryHeap<T> ok - err -
   return ok
 end
 
-private proc heap_grow<T> in cells:slots<T> cap:word ok = err =
-  locals fresh:slots<T> next:word i:word
-  eq cap 0 -> first double
-first:
-  set next 4
-  jump allocate
-double:
-  le cap 9223372036854775807 else refused
-  add next cap cap
-allocate:
-  slots.init fresh next else refused
-  set i 0
-copy:
-  lt i cap -> one done
-one:
-  slots.move cells i fresh i else broken
-  add i i 1
-  jump copy
-done:
-  slots.release_empty cells else broken
-  move fresh cells
+private proc heap_order<T:key> in cells:buffer<T> i:word j:word order:word ok = err =
+  locals a:ref<T> b:ref<T>
+  buffer.borrow a cells i else absent
+  buffer.borrow b cells j else close
+  ref.cmp order a b
+  drop b
+  drop a
   return ok
-refused:
+close:
+  drop a
+absent:
   return err
-broken:
-  fault
 end
 
-private proc heap_sift_up<T:key> in cells:slots<T> hole:word item:T ok cells hole err cells hole item
-  locals p:word parent:T order:word
-next:
-  eq hole 0 -> place parent_index
-parent_index:
-  sub p hole 1
-  shr p p 1
-  slots.take cells p parent else broken
-  value.cmp order parent item
-  eq order 0 -> lift restore
+private proc heap_sift_up<T:key> in cells:buffer<T> pos:word ok = err =
+  locals parent:word order:word
+  set order 0
+again:
+  eq pos 0 -> done probe
+probe:
+  sub parent pos 1
+  shr parent parent 1
+  call heap_order<T> cells parent pos order else broken
+  eq order 0 -> lift done
 lift:
-  slots.put cells hole parent else held
-  set hole p
-  jump next
-restore:
-  slots.put cells p parent else held
-place:
-  slots.put cells hole item else broken
+  buffer.swap cells pos parent else broken
+  set pos parent
+  jump again
+done:
   return ok
-held:
-  fault
 broken:
   fault
 end
 
 proc heap_push<T:key> in heap:BinaryHeap<T> item:T ok heap err heap item
-  locals cells:slots<T> n:word cap:word
+  locals cells:buffer<T> pos:word
   unpack heap cells
-  slots.len n cells
-  slots.capacity cap cells
-  lt n cap -> place grow
-grow:
-  call heap_grow<T> cells cap else refused
-place:
-  call heap_sift_up<T> cells n item else broken
+  buffer.len pos cells
+  call vector_push<T> cells item else refused
+  call heap_sift_up<T> cells pos else broken
   pack heap cells
   return ok
 refused:
@@ -98,58 +75,34 @@ broken:
   fault
 end
 
-# Promote the larger child into the hole until the hole reaches a leaf.
-# The final value generally came from a leaf and needs few upward comparisons.
-private proc heap_hole_down<T:key> in cells:slots<T> hole:word n:word ok = err =
-  locals parents:word left:word right:word a:T b:T order:word
-  shr parents n 1
-next:
-  lt hole parents -> children done
-children:
-  add left hole hole
-  add left left 1
-  add right left 1
-  slots.take cells left a else broken
-  lt right n -> both lift_left
-both:
-  slots.take cells right b else held_left
-  value.cmp order a b
-  eq order 0 -> lift_right keep_right
-lift_right:
-  slots.put cells left a else held_both
-  slots.put cells hole b else held_right
-  set hole right
-  jump next
-keep_right:
-  slots.put cells right b else held_both
-lift_left:
-  slots.put cells hole a else held_left
-  set hole left
-  jump next
-done:
-  return ok
-held_both:
-  fault
-held_left:
-  fault
-held_right:
-  fault
-broken:
-  fault
-end
-
 proc heap_pop<T:key> in heap:BinaryHeap<T> item?:T ok heap item err heap
-  locals cells:slots<T> n:word hole:word last:T
+  locals cells:buffer<T> n:word pos:word parents:word child:word right:word order:word
   unpack heap cells
-  set hole 0
-  slots.take cells hole item else empty
-  slots.len n cells
-  eq n 0 -> done replace
-replace:
-  slots.take cells n last else broken
-  call heap_hole_down<T> cells hole n else held
-  call heap_sift_up<T> cells hole last else held
-done:
+  buffer.len n cells
+  eq n 0 -> empty extract
+extract:
+  sub n n 1
+  buffer.swap cells 0 n else broken
+  buffer.take cells item else broken
+  set pos 0
+  set order 0
+  shr parents n 1
+again:
+  lt pos parents -> children rise
+children:
+  add child pos pos
+  add child child 1
+  add right child 1
+  lt right n -> both sink
+both:
+  call heap_order<T> cells child right order else held
+  select.lt child order 1 right child
+sink:
+  buffer.swap cells pos child else held
+  set pos child
+  jump again
+rise:
+  call heap_sift_up<T> cells pos else held
   pack heap cells
   return ok
 empty:

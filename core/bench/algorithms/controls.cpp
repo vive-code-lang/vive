@@ -60,3 +60,23 @@ extern "C" bool run_heap(Word n, Word reserved, Word* out) {
     *out = digest;
     return true;
 }
+
+extern "C" bool run_stable(Word n, Word mode, Word* out) {
+    std::vector<Ticket> values;
+    values.reserve(n);
+    for (Word i = 0; i < n; ++i) {
+        values.emplace_back(i);
+        if (mode == 1) values.back().rank = i >> 3;
+        else if (mode == 2) values.back().rank = (n - i - 1) >> 3;
+        else if (mode != 0) values.back().rank = 0;
+    }
+    std::stable_sort(values.begin(), values.end(), [](const Ticket& a, const Ticket& b) { return a.rank < b.rank; });
+    Word digest = 1;
+    while (!values.empty()) {
+        const auto& item = values.back();
+        digest = fold(fold(fold(digest, item.rank), item.data[0]), item.data[1]);
+        values.pop_back();
+    }
+    *out = digest;
+    return true;
+}

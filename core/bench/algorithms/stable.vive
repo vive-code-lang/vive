@@ -1,0 +1,90 @@
+import ../../std/stable_sort.vive
+
+# A transaction handle must be explicitly settled. Its creation index and
+# second payload word are both observable when the sorted vector is drained.
+resource SortPayload data:owner
+
+private proc settle_sort in item:KeyValue<word,SortPayload> digest:word ok digest err digest
+  locals rank:word payload:SortPayload data:owner id:word second:word
+  unpack item rank payload
+  unpack payload data
+  owner.load id data 0 else release
+  owner.load second data 1 else release
+  mul digest digest 33
+  add digest digest rank
+  mul digest digest 33
+  add digest digest id
+  mul digest digest 33
+  add digest digest second
+release:
+  drop data
+  return ok
+end
+
+private proc drain_sort in vec:Vector<KeyValue<word,SortPayload>> digest:word ok digest err digest
+  locals item:KeyValue<word,SortPayload>
+again:
+  buffer.take vec item else empty
+  call settle_sort item digest else again
+  jump again
+empty:
+  buffer.release_empty vec else again
+  return ok
+end
+
+proc stable_run in n:word mode:word result?:word ok n mode result err n mode
+  locals vec:Vector<KeyValue<word,SortPayload>> item:KeyValue<word,SortPayload> payload:SortPayload data:owner i:word rank:word second:word digest:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n -> rank_mode sort
+rank_mode:
+  eq mode 0 -> mixed ordered_mode
+ordered_mode:
+  eq mode 1 -> sorted descending_mode
+descending_mode:
+  eq mode 2 -> descending tied
+mixed:
+  mul rank i 2654435761
+  shr rank rank 8
+  and rank rank 63
+  jump make
+sorted:
+  shr rank i 3
+  jump make
+descending:
+  sub rank n i
+  sub rank rank 1
+  shr rank rank 3
+  jump make
+tied:
+  set rank 0
+make:
+  xor second i 90
+  owner.from data i second else clear
+  pack payload data
+  pack item rank payload
+  buffer.put vec item else clear_item
+  add i i 1
+  jump fill
+sort:
+  call vector_stable_sort_by_key<word,SortPayload> vec -> sorted_result retained
+sorted_result:
+  set digest 1
+  jump finish
+retained:
+  set digest 0
+finish:
+  call drain_sort vec digest else done
+done:
+  set result digest
+  return ok
+clear_item:
+  set digest 0
+  call settle_sort item digest else clear
+clear:
+  set digest 0
+  call drain_sort vec digest else refused
+refused:
+  return err
+end
