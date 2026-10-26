@@ -89,6 +89,8 @@ The manifest's edition identifies the paired reference. `contract_revision` incr
 
 The current pair has editorial parity, selected Core fixture evidence and separately recorded scalar-0 Surface integration. The Surface harness builds the pinned Core tools and compares actual generated Core/reference/native output with independent expectations at `-O0` and `-O2`, including edit/mutation controls. Broader Surface connectors remain pending. A historical Core fixture report is not a fresh Surface integration result; each report records its Git provenance and exact scope.
 
+The reverse-map gate adds `core/bench/byte-map/reverse.py`: reference outcomes, rejected reverse in-place and repeated mutable actuals, plus native and forced portable-endian runs under ASan/UBSan. It covers whole-range refusal, widening/narrowing, visitation order, captured words, allocation/disposal effects, completed output prefixes and nested windows. The recorded source inventory includes the separate JoinPlan study; this harness does not execute that study or establish general C-renderer refinement.
+
 ## Editorial and visual rules
 
 Write precise, connected prose. Give each construct its syntax, static conditions, dynamic behavior, outcome/ownership policy, example and implementation boundary. Keep rationale and experiment history outside normative rules. Use terms consistently and link definitions. Avoid promising performance from syntax or model proofs.

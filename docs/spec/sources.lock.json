@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "73121b07bbf2f9758f909da1c0c7fe2ca1d6281c",
+  "reviewed_commit": "11856142f2e19ec2d7a5d629bc727082545fe40a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -227,7 +227,13 @@
     },
     {
       "path": "core/Vive/Values/ReferenceHistory.lean"
+    },
+    {
+      "path": "core/Vive/Native.lean"
+    },
+    {
+      "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
     }
   ],
-  "review_reason": "Reviewed named private-field read grants and call-site bounds specialization through 73121b0: per-hop visibility and loan limits, interpreter-prefix and arity premises, window invalidation and unchanged public ABI remain explicit; native and model evidence stay separate."
+  "review_reason": "Reviewed merge 1185614: reverse packed-byte maps from 31769c3 retain whole-range preflight, element-local byte order, ordered mapper effects and disjoint views. The separate 08ad40e JoinPlan study retains its ordinary-return/common-world premises and open fault, progress and C-refinement boundaries. All prior read-grant and call-bounds interfaces remain unchanged."
 }

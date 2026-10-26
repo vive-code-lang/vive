@@ -335,6 +335,7 @@ def conformance(lake=None):
         resident_key_reads = run([sys.executable, core / 'bench/ordered/check_resident_key.py', '--sanitize']).strip()
         call_bounds = run([sys.executable, core / 'bench/optimizer/call-bounds/check.py',
                            '--compiler', binaries['nativeC']]).strip()
+        reverse_byte_maps = run([sys.executable, core / 'bench/byte-map/reverse.py']).strip()
         word_inputs = run([sys.executable, core / 'bench/optimizer/value-ranges/check_interleave.py',
                            '--compiler', binaries['nativeC']]).strip()
         foreign_client = core / 'examples/resource/read-cursors.vive'
@@ -373,6 +374,7 @@ def conformance(lake=None):
               'byte_windows_native': byte_windows_native,
               'resident_key_reads': resident_key_reads,
               'call_bounds': call_bounds,
+              'reverse_byte_maps': reverse_byte_maps,
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'immutable_word_fallback': word_inputs,
