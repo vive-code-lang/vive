@@ -1,0 +1,146 @@
+[
+  {
+    "case": "explicit-loop-unsigned-fortified-copy-q384",
+    "loop": "explicit-loop",
+    "scalar": "unsigned",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "../mac-volume-original/timings.tsv"
+  },
+  {
+    "case": "mapped-unsigned-fortified-copy-q384",
+    "loop": "mapped",
+    "scalar": "unsigned",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "../mac-volume-map/timings.tsv"
+  },
+  {
+    "case": "mapped-unsigned-fortified-copy-q65536",
+    "loop": "mapped",
+    "scalar": "unsigned",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 65536,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-unsigned-iso-copy-q384",
+    "loop": "mapped",
+    "scalar": "unsigned",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-fortified-copy-q384",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-iso-copy-q384",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-iso-disjoint-q384",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "disjoint",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-unsigned-iso-copy-q65536",
+    "loop": "mapped",
+    "scalar": "unsigned",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 65536,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-fortified-copy-q65536",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 65536,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-iso-copy-q65536",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 65536,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-signed-iso-disjoint-q65536",
+    "loop": "mapped",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "disjoint",
+    "gain_q8": 65536,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-unsigned-fortified-disjoint-q384",
+    "loop": "mapped",
+    "scalar": "unsigned",
+    "load_store": "fortified",
+    "shared_output": "disjoint",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-centered-fortified-copy-q384",
+    "loop": "mapped",
+    "scalar": "centered",
+    "load_store": "fortified",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "mapped-centered-fortified-disjoint-q384",
+    "loop": "mapped",
+    "scalar": "centered",
+    "load_store": "fortified",
+    "shared_output": "disjoint",
+    "gain_q8": 384,
+    "raw_file": "timings.tsv"
+  },
+  {
+    "case": "canonical-map-signed-iso-copy-q384",
+    "loop": "canonical-map",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 384,
+    "raw_file": "../mac-volume-signed/timings.tsv"
+  },
+  {
+    "case": "canonical-map-signed-iso-copy-q65536",
+    "loop": "canonical-map",
+    "scalar": "signed",
+    "load_store": "ISO",
+    "shared_output": "copy",
+    "gain_q8": 65536,
+    "raw_file": "../mac-volume-signed/timings.tsv"
+  }
+]

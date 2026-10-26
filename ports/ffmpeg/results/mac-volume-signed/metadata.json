@@ -1,0 +1,42 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "blocks": 12,
+  "cycles": 4,
+  "frames_per_cycle": 327680,
+  "channels": 2,
+  "clock": "monotonic around FFmpeg AVFilter send/receive; each input prepared once before timing; one warm corpus; metadata checked per frame",
+  "binary_bytes": {
+    "stock": {
+      "harness": 581472,
+      "ffmpeg": 1666152
+    },
+    "vive": {
+      "harness": 581536,
+      "ffmpeg": 1666216
+    }
+  },
+  "q8_gains": [
+    384,
+    65536
+  ],
+  "implementation": "captured in-place map, signed extension and fixed-width arithmetic right shift, ISO fixed-size memcpy",
+  "source_file": "ports/ffmpeg/volume.vive",
+  "replaced_source_revision": "20ea3c0f0de6dcbbef9d59783f8d16520565b515",
+  "stock_controls": "original stock AVFilter build reused for both gains",
+  "cpu_pinning": false,
+  "abi": "bool vive_volume_s16le(uint8_t *plane, size_t byte_length, uint64_t gain_q8, uint64_t *written)",
+  "supported": "fixed S16/S16P when replaygain=drop; FFmpeg retains expression evaluation, frame properties, unity and silent bypass, float/double, other integer formats and replaygain cases",
+  "gain_domain": "unsigned Q8 in 0..2147483647; invalid gain or odd byte length refuses without writing",
+  "hardware": [
+    "Chip: Apple M5 Max",
+    "Total Number of Cores: 18 (6 Super and 12 Performance)",
+    "Memory: 128 GB"
+  ],
+  "compiler_revision": "43dbca2dbc79ffb6b54ee6ec409c60bc50d08771",
+  "adapter_file": "ports/ffmpeg/upstream/volume_plane.h",
+  "checked_compiler_and_scratch_control": "The M5 Clang -O3 -fPIC object from the complete release build and the signed ISO diagnostic were byte-identical.",
+  "recorded_date": "2026-10-26"
+}

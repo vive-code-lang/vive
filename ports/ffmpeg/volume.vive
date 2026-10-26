@@ -1,38 +1,56 @@
 import storage
 
-# A sign-extended S16 sample times the Q8 gain is rounded toward +infinity
-# at a half step. The FFmpeg clip function takes the resulting signed i32.
-private proc volume_sample in sample:word gain:word ok = err =
-  xor sample sample 0x8000
-  sub sample sample 0x8000
-  mul sample sample gain
-  add sample sample 128
-  shr sample sample 8
-  and sample sample 0xffffffff
-  le sample 0x7fff -> done signed
-signed:
-  lt sample 0x80000000 -> maximum negative
-maximum:
-  set sample 0x7fff
-  return ok
-negative:
-  lt sample 0xffff8000 -> minimum fits
-minimum:
-  set sample 0x8000
-  return ok
-fits:
-  and sample sample 0xffff
+# FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
+# right shift extracts an all-zero or all-one sign mask for the saturation.
+private proc clip_s16 in sample:word ok = err =
+  locals biased:word
+  add biased sample 0x8000
+  and biased biased 0xffffffff
+  le biased 0xffff -> done clipped
+clipped:
+  sar sample sample 31 32
+  xor sample sample 0x7fff
 done:
+  and sample sample 0xffff
   return ok
 end
 
-# One FFmpeg plane, with an invariant Q8 gain across all signed samples.
-private map volume_plane inplace u16le volume_sample with word
+private proc scale_small in sample:word gain:word ok = err =
+  sext sample sample 16
+  sext gain gain 32
+  mul sample sample gain
+  add sample sample 128
+  sar sample sample 8 32
+  call clip_s16 sample else refuse
+  return ok
+refuse:
+  return err
+end
+
+private proc scale_wide in sample:word gain:word ok = err =
+  sext sample sample 16
+  sext gain gain 32
+  mul sample sample gain
+  add sample sample 128
+  sar sample sample 8 64
+  call clip_s16 sample else refuse
+  return ok
+refuse:
+  return err
+end
+
+private map narrow inplace u16le scale_small with word
+private map wide inplace u16le scale_wide with word
 
 proc volume_s16le in plane:mutbytes gain:word out?:word ok = out err =
-  le gain 0x7fffffff else refused
-  call volume_plane plane gain out else refused
+  le gain 0x7fffffff else refuse
+  lt gain 65536 -> small large
+small:
+  call narrow plane gain out else refuse
   return ok
-refused:
+large:
+  call wide plane gain out else refuse
+  return ok
+refuse:
   return err
 end
