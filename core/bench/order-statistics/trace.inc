@@ -1,7 +1,7 @@
 # Included only in the isolated conformance build so both fallbacks can be
 # forced even when the normal sample chooses a good pivot.
 private proc run_order<T:key> in vec:Vector<T> op:word nth:word status:word ok = err =
-  locals first:word end:word
+  locals first:word end:word heap:BinaryHeap<T>
   set status 1
   eq op 0 -> sort choose
 choose:
@@ -9,13 +9,30 @@ choose:
 other:
   buffer.len end vec
   set first 0
-  eq op 2 -> heapsort deterministic
+  eq op 2 -> heapsort more
+more:
+  eq op 3 -> deterministic heap_ops
+heap_ops:
+  eq op 6 -> subrange build_heap
+subrange:
+  shr first nth 32
+  and end nth 4294967295
+  jump heapsort
+build_heap:
+  call heap_from_vector<T> vec heap else refused
+  eq op 4 -> raw sorted
+raw:
+  call heap_into_vector<T> heap vec -> done bad_heap
+sorted:
+  call heap_into_sorted_vector<T> heap vec -> done bad_heap
+bad_heap:
+  fault
 sort:
   call vector_sort_unstable<T> vec -> done refused
 select:
   call vector_select_nth<T> vec nth -> done refused
 heapsort:
-  call order_heapsort<T> vec first end -> done refused
+  call vector_heap_sort_range<T> vec first end -> done refused
 deterministic:
   lt nth end else refused
   call order_deterministic<T> vec first end nth -> done refused

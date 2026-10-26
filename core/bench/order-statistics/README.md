@@ -25,3 +25,5 @@ CC=clang CXX=clang++ RUSTC=rustc python3 bench/order-statistics/measure.py \
 Timing includes construction, ordering or median selection, observation and destruction. At each of 4,096 and 65,536 entries, 24 blocks use all six arm orders four times. Each sample contains four complete lifecycles. The untimed audits count all allocations and frees separately.
 
 [Matched release timings](RESULTS.md)
+
+Bulk heap cases use the same word and owner fixtures. They check the max-heap relation after adopting a vector, sorted output after consuming a heap, subrange sorting and unchanged bounds on refusal. The native allocator records every original payload address and rejects any request to replace the vector backing during these operations.

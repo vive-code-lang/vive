@@ -1,19 +1,5 @@
 import rearrange.vive
-
-# Compare live elements without opening a hole or releasing either owner.
-private proc order_at<T:key> in vec:Vector<T> a:word b:word order:word ok = err =
-  locals left:ref<T> right:ref<T>
-  buffer.borrow left vec a else invalid
-  buffer.borrow right vec b else release
-  ref.cmp order left right
-  drop right
-  drop left
-  return ok
-release:
-  drop left
-invalid:
-  return err
-end
+import binary_heap.vive
 
 private proc order_small<T:key> in vec:Vector<T> first:word end:word ok = err =
   locals i:word at:word prior:word order:word
@@ -26,7 +12,7 @@ next:
 insert:
   lt first at else advance
   sub prior at 1
-  call order_at<T> vec at prior order else invalid
+  call vector_order_at<T> vec at prior order else invalid
   eq order 0 -> swap advance
 swap:
   buffer.swap vec at prior else invalid
@@ -49,16 +35,16 @@ private proc order_sample<T:key> in vec:Vector<T> first:word end:word pivot:word
   shr pivot pivot 1
   add pivot pivot first
   set order 0
-  call order_at<T> vec first pivot order else invalid
+  call vector_order_at<T> vec first pivot order else invalid
   eq order 2 -> swap_first second
 swap_first:
   buffer.swap vec first pivot else invalid
 second:
-  call order_at<T> vec pivot last order else invalid
+  call vector_order_at<T> vec pivot last order else invalid
   eq order 2 -> swap_last done
 swap_last:
   buffer.swap vec pivot last else invalid
-  call order_at<T> vec first pivot order else invalid
+  call vector_order_at<T> vec first pivot order else invalid
   eq order 2 -> swap_again done
 swap_again:
   buffer.swap vec first pivot else invalid
@@ -81,7 +67,7 @@ private proc order_partition<T:key> in vec:Vector<T> first:word end:word pivot:w
   set order 0
 distinct:
   lt i last else no_ties
-  call order_at<T> vec i last order else invalid
+  call vector_order_at<T> vec i last order else invalid
   eq order 1 -> first_tie split
 split:
   buffer.swap vec lo i else invalid
@@ -95,7 +81,7 @@ first_tie:
   add i i 1
 scan:
   lt i last else finish
-  call order_at<T> vec i last order else invalid
+  call vector_order_at<T> vec i last order else invalid
   eq order 2 -> advance move
 move:
   buffer.swap vec hi i else invalid
@@ -217,62 +203,6 @@ invalid:
   return err
 end
 
-# Sift the root of a relative max-heap, whose absolute base is first.
-private proc order_sift<T:key> in vec:Vector<T> first:word size:word start:word ok = err =
-  locals root:word parents:word child:word right:word a:word b:word order:word
-  set root start
-  shr parents size 1
-  set order 0
-again:
-  lt root parents else done
-  add child root root
-  add child child 1
-  add right child 1
-  lt right size -> choose check_root
-choose:
-  add a first child
-  add b first right
-  call order_at<T> vec a b order else invalid
-  select.eq child order 0 right child
-check_root:
-  add a first root
-  add b first child
-  call order_at<T> vec a b order else invalid
-  eq order 0 else done
-  buffer.swap vec a b else invalid
-  set root child
-  jump again
-done:
-  return ok
-invalid:
-  return err
-end
-
-private proc order_heapsort<T:key> in vec:Vector<T> first:word end:word ok = err =
-  locals size:word at:word parent:word root:word
-  sub size end first
-  shr parent size 1
-  set root 0
-build:
-  eq parent 0 -> extract down
-down:
-  sub parent parent 1
-  call order_sift<T> vec first size parent else invalid
-  jump build
-extract:
-  le size 1 -> done largest
-largest:
-  sub size size 1
-  add at first size
-  buffer.swap vec first at else invalid
-  call order_sift<T> vec first size root else invalid
-  jump extract
-done:
-  return ok
-invalid:
-  return err
-end
-
 # Recurse only into the shorter side and iterate over the longer one.
 private proc order_sort_range<T:key> in vec:Vector<T> first:word end:word depth:word ok = err =
   locals lo:word hi:word width:word budget:word pivot:word left:word right:word nleft:word nright:word
@@ -309,7 +239,7 @@ before:
   set hi left
   jump again
 heap:
-  call order_heapsort<T> vec lo hi else invalid
+  call vector_heap_sort_range<T> vec lo hi else invalid
   return ok
 small:
   call order_small<T> vec lo hi else invalid
@@ -327,7 +257,7 @@ private proc order_single_run<T:key> in vec:Vector<T> end:word handled:word ok =
 direction:
   lt i end else ordered
   sub prior i 1
-  call order_at<T> vec prior i order else invalid
+  call vector_order_at<T> vec prior i order else invalid
   add i i 1
   eq order 1 -> direction known
 known:
@@ -335,7 +265,7 @@ known:
 scan:
   lt i end else complete
   sub prior i 1
-  call order_at<T> vec prior i order else invalid
+  call vector_order_at<T> vec prior i order else invalid
   eq order opposite -> mixed next
 next:
   add i i 1
