@@ -31,7 +31,7 @@ The domain theorems concern mathematical integers and an option-valued check. Th
 make proof
 ```
 
-The pinned version is in `proofs/lean/lean-toolchain`. The project uses Lean's standard library, with no Mathlib dependency. `scripts/check_lean.py` builds the model, runs all 13 transitive axiom reports, rejects proof shortcuts and writes the [source-hashed verification record](results/lean-core.json).
+The pinned version is in `proofs/lean/lean-toolchain`. The project uses Lean's standard library, with no Mathlib dependency. `scripts/check_lean.py` builds the model, runs all 13 transitive axiom reports, rejects proof shortcuts and writes the [verification record](results/lean-core.json).
 
 The current transitive axiom set is **`propext` only**. There are no added proof axioms or incomplete proof placeholders, and no native-decision shortcut. Lean's kernel, its standard logical foundations and the accuracy of the formal statement remain part of the trust boundary. See the official [proof validation guide](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) and [axiom reference](https://lean-lang.org/doc/reference/latest/Axioms/).
 
