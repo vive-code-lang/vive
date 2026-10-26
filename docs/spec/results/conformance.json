@@ -3,8 +3,8 @@
   "edition": "0.1-draft.3",
   "contract_revision": 3,
   "passed": true,
-  "git_base": "58a81db429d5f0841717d8c589c238df5935a613",
-  "reviewed_core_revision": "6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e",
+  "git_base": "c090e0fc15782a75378b3519cc4ed52660c8abaa",
+  "reviewed_core_revision": "81a08fc8ff42e8685a3df69457408d98a47f12b6",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
     "core/spec/examples/owner-abandon.vive",
@@ -35,7 +35,8 @@
     "core/bench/foreign/writebacks.vive",
     "core/bench/optimizer/value-ranges/interleave.vive",
     "core/spec/examples/nominal-phases.vive",
-    "core/spec/examples/nominal-phases-mismatch.vive"
+    "core/spec/examples/nominal-phases-mismatch.vive",
+    "core/bench/storage-growth/grow.vive"
   ],
   "fixtures": [
     {
@@ -217,6 +218,12 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-growth",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -270,6 +277,7 @@
   "packed_byte_writes": "328 inputs through reference, native and forced portable byte order; read-only writer rejected",
   "signed_word_operations": "native and forced unsigned comparisons, 240 reference cases and invalid-width rejection",
   "ordinary_refusal_propagation": "four reference/native outcomes, allocation/disposal counts and four source-located rejection controls",
+  "storage_growth": "27 growth traces match, with forced relocation, overlapping flag moves, refusals and active-loan rejection",
   "foreign_admission": "default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected",
   "foreign_output_selection": "native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs",
   "immutable_word_fallback": "5132 native calls and 272 interpreter calls match the partial-write model",
