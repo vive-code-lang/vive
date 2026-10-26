@@ -1,0 +1,40 @@
+{
+  "checked_source_revision": "dee9f233215f6cc3dc9108aa9e685c7271cca4aa",
+  "compiler_replay_revision": "e0ef85cc40af98180965efd6a411c82dcdf320e7",
+  "compiler_comparison": "The four freshly emitted Core translation units from the independent compiler archive are byte-identical to the shared compiler outputs built and timed. Original compiler binary Git identity unassigned.",
+  "timed_and_rebuilt_release_cli": "byte-identical",
+  "stages": [
+    {
+      "stage": "png_file_header",
+      "generated_c_bytes": 10906,
+      "release_object_bytes": 2680
+    },
+    {
+      "stage": "png_file_plan",
+      "generated_c_bytes": 24383,
+      "release_object_bytes": 6152
+    },
+    {
+      "stage": "png_file_collect",
+      "generated_c_bytes": 5666,
+      "release_object_bytes": 1888
+    },
+    {
+      "stage": "png_file_render",
+      "generated_c_bytes": 30556,
+      "release_object_bytes": 6272
+    }
+  ],
+  "stock_source_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "standalone_compiler": "Original shared nativeC was linked before the latest writeback changes and its precise source revision is unassigned. The recorded comparison used the independent clean compiler binary named by compiler_replay_revision.",
+  "compared_production_paths": [
+    "ports/ffmpeg/png_file.vive",
+    "ports/ffmpeg/png_file_raster.vive",
+    "ports/ffmpeg/png.vive",
+    "ports/ffmpeg/png_file.c",
+    "ports/ffmpeg/png_file.h",
+    "ports/ffmpeg/image.c",
+    "ports/ffmpeg/build.py"
+  ],
+  "runtime": "Apple libz.1.dylib and libSystem; no linked FFmpeg or libpng in the standalone executable"
+}

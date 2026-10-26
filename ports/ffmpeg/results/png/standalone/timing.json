@@ -1,0 +1,651 @@
+{
+  "unit": "monotonic wall ns, new process/file to stdout, stdout redirected to /dev/null",
+  "warmup": "one complete CLI per mode and input, page cache warmed",
+  "seed": 20261026,
+  "pairs": 12,
+  "stock_threads": 1,
+  "start_utc": "2026-10-26T11:01:34.347893+00:00",
+  "end_utc": "2026-10-26T11:01:35.436691+00:00",
+  "cases": [
+    {
+      "case": "31x17-color2-adam0",
+      "width": 31,
+      "height": 17,
+      "bytes_in": 1294,
+      "bytes_out": 2108,
+      "median_ms": {
+        "stock": 9.352896,
+        "standalone": 8.178
+      },
+      "standalone_stock_median": 0.8749442662392267,
+      "q25": 0.8118430782740111,
+      "q75": 0.9317282393776706
+    },
+    {
+      "case": "fate-lavf-png-01",
+      "width": 352,
+      "height": 288,
+      "bytes_in": 156647,
+      "bytes_out": 405504,
+      "median_ms": {
+        "stock": 11.748667,
+        "standalone": 9.0848335
+      },
+      "standalone_stock_median": 0.7944813863319875,
+      "q25": 0.7053651539466638,
+      "q75": 0.8089654130524089
+    },
+    {
+      "case": "641x359-color6-adam1",
+      "width": 641,
+      "height": 359,
+      "bytes_in": 178045,
+      "bytes_out": 920476,
+      "median_ms": {
+        "stock": 15.1438125,
+        "standalone": 10.013771
+      },
+      "standalone_stock_median": 0.6160848688515597,
+      "q25": 0.604799229840425,
+      "q75": 0.6489944323750085
+    },
+    {
+      "case": "1024x768-color6-adam0",
+      "width": 1024,
+      "height": 768,
+      "bytes_in": 531216,
+      "bytes_out": 3145728,
+      "median_ms": {
+        "stock": 15.041875,
+        "standalone": 11.826271
+      },
+      "standalone_stock_median": 0.7995980209616322,
+      "q25": 0.783447143931017,
+      "q75": 0.8382386243866262
+    }
+  ],
+  "observations": [
+    {
+      "pair": 0,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 11561292,
+        "standalone": 8427709
+      }
+    },
+    {
+      "pair": 0,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 14143000,
+        "standalone": 8813959
+      }
+    },
+    {
+      "pair": 0,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 10949000,
+        "stock": 14608959
+      }
+    },
+    {
+      "pair": 0,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 8375541,
+        "stock": 10076042
+      }
+    },
+    {
+      "pair": 1,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 8764667,
+        "standalone": 10198667
+      }
+    },
+    {
+      "pair": 1,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 12783084,
+        "standalone": 7488042
+      }
+    },
+    {
+      "pair": 1,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 6530833,
+        "stock": 13762750
+      }
+    },
+    {
+      "pair": 1,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 11530458,
+        "standalone": 11102250
+      }
+    },
+    {
+      "pair": 2,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 5233292,
+        "stock": 6956500
+      }
+    },
+    {
+      "pair": 2,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 8440958,
+        "stock": 12471042
+      }
+    },
+    {
+      "pair": 2,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 10593667,
+        "standalone": 9123250
+      }
+    },
+    {
+      "pair": 2,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 12995375,
+        "standalone": 10720166
+      }
+    },
+    {
+      "pair": 3,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 14545167,
+        "standalone": 8978667
+      }
+    },
+    {
+      "pair": 3,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 9311792,
+        "standalone": 7416375
+      }
+    },
+    {
+      "pair": 3,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 14833833,
+        "standalone": 11920333
+      }
+    },
+    {
+      "pair": 3,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 9046417,
+        "stock": 11225917
+      }
+    },
+    {
+      "pair": 4,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 9100375,
+        "standalone": 8117666
+      }
+    },
+    {
+      "pair": 4,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 9002834,
+        "stock": 14641750
+      }
+    },
+    {
+      "pair": 4,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 11219625,
+        "standalone": 8063292
+      }
+    },
+    {
+      "pair": 4,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 13579416,
+        "standalone": 11323959
+      }
+    },
+    {
+      "pair": 5,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 8761459,
+        "standalone": 7793083
+      }
+    },
+    {
+      "pair": 5,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 18643166,
+        "standalone": 10694542
+      }
+    },
+    {
+      "pair": 5,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 16394917,
+        "standalone": 15138542
+      }
+    },
+    {
+      "pair": 5,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 11539083,
+        "standalone": 9278333
+      }
+    },
+    {
+      "pair": 6,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 8946958,
+        "stock": 13445416
+      }
+    },
+    {
+      "pair": 6,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 13925333,
+        "stock": 16358958
+      }
+    },
+    {
+      "pair": 6,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 9055750,
+        "stock": 9962542
+      }
+    },
+    {
+      "pair": 6,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 10011500,
+        "stock": 17090916
+      }
+    },
+    {
+      "pair": 7,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 10782250,
+        "stock": 12572167
+      }
+    },
+    {
+      "pair": 7,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 10266000,
+        "standalone": 7787125
+      }
+    },
+    {
+      "pair": 7,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 14969000,
+        "standalone": 10016042
+      }
+    },
+    {
+      "pair": 7,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 12433750,
+        "stock": 15628041
+      }
+    },
+    {
+      "pair": 8,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 11001583,
+        "stock": 15318625
+      }
+    },
+    {
+      "pair": 8,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 9393750,
+        "stock": 9394000
+      }
+    },
+    {
+      "pair": 8,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 12191000,
+        "standalone": 9641334
+      }
+    },
+    {
+      "pair": 8,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 12346167,
+        "stock": 16047542
+      }
+    },
+    {
+      "pair": 9,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 13014666,
+        "standalone": 10387084
+      }
+    },
+    {
+      "pair": 9,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 16042042,
+        "standalone": 10303583
+      }
+    },
+    {
+      "pair": 9,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 8323084,
+        "stock": 9673333
+      }
+    },
+    {
+      "pair": 9,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 15249917,
+        "standalone": 12019167
+      }
+    },
+    {
+      "pair": 10,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 14781542,
+        "standalone": 11732209
+      }
+    },
+    {
+      "pair": 10,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 11936042,
+        "standalone": 7338042
+      }
+    },
+    {
+      "pair": 10,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 10048416,
+        "stock": 16371833
+      }
+    },
+    {
+      "pair": 10,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 10083959,
+        "standalone": 8238334
+      }
+    },
+    {
+      "pair": 11,
+      "case": "641x359-color6-adam1",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 16517375,
+        "standalone": 10094417
+      }
+    },
+    {
+      "pair": 11,
+      "case": "1024x768-color6-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 18237875,
+        "standalone": 11107667
+      }
+    },
+    {
+      "pair": 11,
+      "case": "fate-lavf-png-01",
+      "order": [
+        "standalone",
+        "stock"
+      ],
+      "nanoseconds": {
+        "standalone": 9392000,
+        "stock": 11477334
+      }
+    },
+    {
+      "pair": 11,
+      "case": "31x17-color2-adam0",
+      "order": [
+        "stock",
+        "standalone"
+      ],
+      "nanoseconds": {
+        "stock": 6821792,
+        "standalone": 6832416
+      }
+    }
+  ],
+  "ffmpeg": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "arch": "arm64",
+  "cpu": "Apple M5 Max",
+  "os": "macOS-26.7.1-arm64-arm-64bit",
+  "source": "png_file.vive and png_file.c in this revision"
+}
