@@ -55,8 +55,10 @@ private def typeName (name : String) : Result String := do
   return name
 
 private def exitNames (args : List Slot) (words : List String) : Result (List String) := do
-  if words == ["="] then return (args.filter (·.live)).map (·.name)
-  let names ← (← listOrDash words).mapM identifier
+  let names ← match words with
+    | "=" :: extra => do
+      pure ((args.filter (·.live)).map (·.name) ++ (← extra.mapM identifier))
+    | _ => (← listOrDash words).mapM identifier
   distinct "exit slot" names
   for name in names do
     unless args.any (fun a => a.name == name) do throw s!"unknown exit slot '{name}'"

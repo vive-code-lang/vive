@@ -122,7 +122,12 @@ private def typedSlot (d : Proc) (name : String) (ty : Ty) : Result Nat := do
   return i
 
 private def wordArg (d : Proc) (s : String) : Result Arg := do
-  if let some n := s.toNat? then
+  let value ← if s.startsWith "0x" || s.startsWith "0X" then do
+    let decoded := if s.length > 2 && !s.contains '_' then Lean.Syntax.decodeNatLitVal? s else none
+    let some n := decoded | throw s!"malformed hexadecimal word literal '{s}'"
+    pure (some n)
+  else pure s.toNat?
+  if let some n := value then
     unless n < 2^64 do throw s!"word literal '{s}' is out of range"
     return .lit n.toUInt64
   return .reg (← typedSlot d s .word)
