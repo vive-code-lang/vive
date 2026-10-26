@@ -5,7 +5,7 @@ import storage
 # The host applies an admitted immutable packet to the same dimensions.
 proc qtrle_rgb24_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word paint:word out?:word ok = out err =
   locals n:word stop:word field:word start:word lines:word pos:word row:word col:word at:word byte:word run:word source:word copies:word step:word
-  locals remaining:word end:word limit:word rowbytes:word row_at:word pixels:word changed:word area:word color:word
+  locals remaining:word end:word limit:word rowbytes:word row_at:word pixels:word changed:word area:word color:word two:word first:word second:word third:word
   le 1 width else bad
   le width 0x7fffffff else bad
   le 1 height else bad
@@ -114,13 +114,60 @@ fill:
   mul at col 3
   add at at row_at
   set copies run
-pixel:
-  bytes.read color src source u24be else bad
-  bytes.write dst at u24be color else bad
-  add source source step
+  eq step 0 -> repeat_color literal_size
+literal_size:
+  # Literal pixels already have the destination byte order. Copy complete
+  # eight-byte words and finish the short tail, including incomplete RGB triples.
+  set copies pixels
+  lt copies 8 -> literal_tail literal_word
+literal_word:
+  bytes.read color src source u64le else bad
+  bytes.write dst at u64le color else bad
+  add source source 8
+  add at at 8
+  sub copies copies 8
+  le 8 copies -> literal_word literal_tail
+literal_tail:
+  eq copies 0 -> advance literal_byte
+literal_byte:
+  bytes.load color src source else bad
+  bytes.store dst at color else bad
+  add source source 1
+  add at at 1
+  sub copies copies 1
+  eq copies 0 -> advance literal_byte
+repeat_color:
+  bytes.read color src source u24le else bad
+  lt copies 8 -> repeat_pixel prepare_eight
+prepare_eight:
+  # Two RGB copies occupy the low 48 bits. Eight pixels fill three words
+  # beginning with R, B, then G.
+  shl two color 24
+  add two two color
+  shl first two 48
+  add first first two
+  shr second two 16
+  shl third two 32
+  add second second third
+  shr third two 8
+  shl two two 40
+  add third third two
+repeat_eight:
+  bytes.write dst at u64le first else bad
+  add at at 8
+  bytes.write dst at u64le second else bad
+  add at at 8
+  bytes.write dst at u64le third else bad
+  add at at 8
+  sub copies copies 8
+  le 8 copies -> repeat_eight repeat_tail
+repeat_tail:
+  eq copies 0 -> advance repeat_pixel
+repeat_pixel:
+  bytes.write dst at u24le color else bad
   add at at 3
   sub copies copies 1
-  eq copies 0 -> advance pixel
+  eq copies 0 -> advance repeat_pixel
 advance:
   add col col run
   jump command
