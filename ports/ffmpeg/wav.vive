@@ -2,13 +2,14 @@ import ../../core/std/byte_io.vive
 
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
-private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word ok = tag err =
-  locals at:word valid:word mask:word count:word next:word code:word g1:word g2:word g3:word
+private proc wav_subformat in src:bytes base:word extra:word channels:word bits:word tag?:word speakers?:word ok = tag speakers err =
+  locals at:word valid:word mask:word count:word next:word layout:word code:word g1:word g2:word g3:word
   le 22 extra else invalid
   add at base 18
   call read_le16 src at valid else invalid
   add at base 20
   call read_le32 src at mask else invalid
+  set layout mask
   # Zero means no speaker positions were specified.
   eq mask 0 -> guid count_speakers
 count_speakers:
@@ -32,12 +33,22 @@ guid:
   add at base 36
   call read_le32 src at g3 else invalid
   eq g3 0x719b3800 else invalid
-  # PCM carries its full declared precision. For G.711 the extension may
-  # instead describe the single encoded sample in each channel's block.
+  # PCM valid bits may leave low padding bits in its container. When the
+  # widths round to different byte counts, FFmpeg selects a different codec
+  # framing, including Cool Edit's floating-point 24-valid-in-32 form.
   eq valid 0 -> done precision
 precision:
   eq valid bits -> done block
 block:
+  eq code 1 -> pcm_precision law
+pcm_precision:
+  le valid bits else invalid
+  add next valid 7
+  shr next next 3
+  shl next next 3
+  eq next bits else invalid
+  jump done
+law:
   eq code 6 -> one ulaw
 ulaw:
   eq code 7 else invalid
@@ -45,6 +56,7 @@ one:
   eq valid 1 else invalid
 done:
   set tag code
+  set speakers layout
   return ok
 invalid:
   return err
@@ -56,6 +68,7 @@ private proc wav_ima_block in src:bytes base:word extra:word channels:word bits:
   locals group:word mask:word tail:word samples:word at:word shift:word
   eq bits 4 else invalid
   le 2 extra else invalid
+  le channels 2 else invalid
   mul group channels 4
   le group block else invalid
   sub mask group 1
@@ -74,14 +87,15 @@ invalid:
   return err
 end
 
-proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
-  locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word
+proc wav_format_layout in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word speakers?:word ok = tag channels rate align speakers err =
+  locals at:word code:word ch:word hz:word average:word block:word bits:word extra:word needed:word subtype:word width:word layout:word reading:word
+  set layout 0
   le 14 size else invalid
   call read_le16 src base code else invalid
   add at base 2
   call read_le16 src at ch else invalid
   le 1 ch else invalid
-  le ch 2 else invalid
+  le ch 8 else invalid
   add at base 4
   call read_le32 src at hz else invalid
   lt 0 hz else invalid
@@ -90,8 +104,7 @@ proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:
   call read_le32 src at average else invalid
   add at base 12
   call read_le16 src at block else invalid
-  # Fourteen-byte WAVEFORMAT headers imply eight bits; PCM with that width
-  # is outside this port, while legacy A-law and mu-law are unambiguous.
+  # Fourteen-byte WAVEFORMAT headers imply eight bits per sample.
   eq size 14 -> legacy depth
 legacy:
   set bits 8
@@ -113,21 +126,41 @@ ima:
   # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
   jump publish
 other_extension:
-  eq code 65534 -> extensible codec
+  eq code 65534 -> extensible plain_extension
+plain_extension:
+  add at base 18
+  jump maybe_float
 extensible:
-  call wav_subformat src base extra ch bits subtype else invalid
+  call wav_subformat src base extra ch bits subtype reading else invalid
+  set layout reading
   set code subtype
+  sub extra extra 22
+  add at base 40
+maybe_float:
+  # Cool Edit's two-byte value 1 reclassifies tagged PCM32 as float16.
+  eq code 1 -> pcm32 codec
+pcm32:
+  eq bits 32 -> extra_word codec
+extra_word:
+  eq extra 2 -> float_word codec
+float_word:
+  call read_le16 src at width else invalid
+  eq width 1 -> invalid codec
 codec:
   eq code 1 -> pcm alaw
 pcm:
-  eq bits 16 else invalid
-  set width 2
+  le 8 bits else invalid
+  le bits 32 else invalid
+  and needed bits 7
+  eq needed 0 else invalid
+  shr width bits 3
   jump framing
 alaw:
   eq code 6 -> companded ulaw
 ulaw:
   eq code 7 else invalid
 companded:
+  le ch 2 else invalid
   eq bits 8 else invalid
   set width 1
 framing:
@@ -140,18 +173,26 @@ publish:
   set channels ch
   set rate hz
   set align block
+  set speakers layout
   return ok
 invalid:
   return err
 end
 
+proc wav_format in src:bytes base:word size:word tag?:word channels?:word rate?:word align?:word ok = tag channels rate align err =
+  locals mask:word
+  call wav_format_layout src base size tag channels rate align mask ?
+  return ok
+end
+
 # Publish six little-endian uint32s: format tag, channels, rate, block size,
-# data offset and data length. The byte count is 24 on success. No output is
+# data offset and data length. With 28 bytes, also publish the speaker mask
+# (zero when unspecified). No output is
 # written until the entire declared RIFF container and its format are valid.
 proc wav_demux in src:bytes info:mutbytes written?:word ok = written err =
   locals available:word capacity:word riff:word riff_size:word wave:word end_pos:word pos:word at:word
   locals kind:word size:word payload:word pad:word next:word fmt_pos:word fmt_size:word data_pos:word data_size:word
-  locals tag:word channels:word rate:word align:word tail:word
+  locals tag:word channels:word rate:word align:word unit:word frames:word tail:word mask:word
   bytes.len capacity info
   le 24 capacity else invalid
   bytes.len available src
@@ -212,18 +253,17 @@ advance:
 complete:
   lt 0 fmt_pos else invalid
   lt 0 data_pos else invalid
-  call wav_format src fmt_pos fmt_size tag channels rate align else invalid
+  call wav_format_layout src fmt_pos fmt_size tag channels rate align mask else invalid
   eq tag 17 -> ima_groups linear_frames
 ima_groups:
   # Full blocks are group-aligned. A shorter final block must still contain
   # its predictors and whole groups; a single predictor group is valid.
-  mul tail channels 4
+  mul unit channels 4
   jump data_alignment
 linear_frames:
-  set tail align
+  set unit align
 data_alignment:
-  sub tail tail 1
-  and tail data_size tail
+  divmod frames tail data_size unit else invalid
   eq tail 0 else invalid
   set at 0
   call write_le32 info at tag else invalid
@@ -237,6 +277,13 @@ data_alignment:
   call write_le32 info at data_pos else invalid
   set at 20
   call write_le32 info at data_size else invalid
+  le 28 capacity -> with_mask legacy
+with_mask:
+  set at 24
+  call write_le32 info at mask else invalid
+  set written 28
+  return ok
+legacy:
   set written 24
   return ok
 invalid:

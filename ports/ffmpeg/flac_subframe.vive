@@ -271,25 +271,20 @@ done:
   return ok
 end
 
-# Samples fit at most 17 bits here. With at most 32 signed 15-bit
-# coefficients the dot product has magnitude at most 2^35. Adding 2^48
-# before a logical right shift and subtracting its shifted value gives the
-# same rounded-down signed sum for each allowed shift (zero through 15).
+# A 32-bit stereo stream can have a 33-bit side plane. Even at 32 taps
+# with 15-bit signed coefficients the dot product fits in a signed word.
 private proc flac_lpc_order1 in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word sum:word residual:word at:word undo:word shifted:word
+  locals i:word sum:word residual:word at:word shifted:word
   locals c0:word w0:word
   sub at order 1
   owner.load c0 coeffs 0 ?
   owner.load w0 samples at ?
   set i order
-  shr undo 0x1000000000000 shift
 loop:
   lt i count -> dot done
 dot:
   mul sum c0 w0
-  add sum sum 0x1000000000000
-  shr sum sum shift
-  sub sum sum undo
+  sar sum sum shift 64
   owner.load residual samples i ?
   add sum sum residual
   drop residual
@@ -325,7 +320,7 @@ unused:
 end
 
 private proc flac_lpc_short in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word sum:word product:word residual:word at:word undo:word shifted:word
+  locals i:word sum:word product:word residual:word at:word shifted:word
   locals c0:word w0:word c1:word w1:word c2:word w2:word c3:word w3:word c4:word w4:word c5:word w5:word c6:word w6:word c7:word w7:word
   set at 0
   call flac_lpc_tap samples coeffs order at c0 w0 ?
@@ -344,7 +339,6 @@ private proc flac_lpc_short in samples:owner coeffs:owner count:word order:word 
   set at 7
   call flac_lpc_tap samples coeffs order at c7 w7 ?
   set i order
-  shr undo 0x1000000000000 shift
 loop:
   lt i count -> dot done
 dot:
@@ -363,9 +357,7 @@ dot:
   add sum sum product
   mul product c7 w7
   add sum sum product
-  add sum sum 0x1000000000000
-  shr sum sum shift
-  sub sum sum undo
+  sar sum sum shift 64
   owner.load residual samples i ?
   add sum sum residual
   drop residual
@@ -387,7 +379,7 @@ done:
 end
 
 private proc flac_lpc_predict in samples:owner coeffs:owner count:word order:word shift:word bias:word span_size:word ok = err =
-  locals i:word j:word prev:word sum:word coeff:word past:word product:word sign:word residual:word shifted:word
+  locals i:word j:word prev:word sum:word coeff:word past:word product:word residual:word shifted:word
   eq order 1 -> one choose_eight
 one:
   call flac_lpc_order1 samples coeffs count order shift bias span_size -> done invalid
@@ -415,11 +407,7 @@ dot:
   lt j order -> dot finish
 finish:
   # Arithmetic right shift rounds a negative sum toward minus infinity.
-  shr sign sum 63
-  sub sign 0 sign
-  xor sum sum sign
-  shr sum sum shift
-  xor sum sum sign
+  sar sum sum shift 64
   owner.load residual samples i ?
   add sum sum residual
   drop residual
@@ -470,7 +458,7 @@ proc flac_subframe in src:bytes pos:word count:word bps:word samples:owner ok = 
   le 1 count ?
   le count 65535 ?
   le 1 bps ?
-  le bps 17 ?
+  le bps 33 ?
   owner.len capacity samples
   le count capacity ?
   set p pos

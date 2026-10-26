@@ -229,7 +229,7 @@ def abi(cli, tmp):
     frames = C.CDLL(str(lib)).vive_wav_stream_frames
     frames.argtypes = [word]*4 + [C.POINTER(word)]*3
     frames.restype = C.c_bool
-    for align,left,held,n in ((3,10,0,1),(4,4,4,0),(2,0,0,1),
+    for align,left,held,n in ((33,10,0,1),(4,4,4,0),(2,0,0,1),
                               (4,2,0,3),(4,0xffffffffffffffff,3,0xffffffffffffffff)):
         output = [word(101),word(102),word(103)]
         assert not frames(align,left,held,n,*(C.byref(x) for x in output))

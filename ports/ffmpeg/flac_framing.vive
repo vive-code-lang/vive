@@ -1,5 +1,6 @@
 import ../../core/std/bit_reader.vive
 import ../../core/std/byte_io.vive
+import flac_layout.vive
 
 # RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
 private proc flac_uint in src:bytes pos:word octets:word value?:word ok = value err =
@@ -20,8 +21,8 @@ done:
   return ok
 end
 
-# Only STREAMINFO is interpreted. Other metadata is length-delimited; the
-# forbidden type and a second STREAMINFO are rejected before publishing info.
+# This entry reads STREAMINFO and validates metadata block boundaries.
+# The optional WAVE speaker layout is read separately by flac_channel_mask.
 proc flac_stream_info in src:bytes info:mutbytes out?:word ok = out err =
   locals n:word p:word width:word raw:word header:word kind:word len:word minBlock:word maxBlock:word minFrame:word maxFrame:word
   locals rate:word channels:word bps:word at:word room:word last:word
@@ -60,11 +61,10 @@ fields:
   set width 3
   call bits_read src p width channels ?
   add channels channels 1
-  le channels 2 ?
   set width 5
   call bits_read src p width bps ?
   add bps bps 1
-  eq bps 16 ?
+  le 4 bps ?
   set p 42
 metadata:
   and last header 128
@@ -380,13 +380,19 @@ done:
   return ok
 end
 
+# Frame bit-depth codes from RFC 9639 §9.1.4. Zero inherits STREAMINFO.
+private table flac_depth_code u8
+  0 8 12 0 16 20 24 32
+end
+
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
 proc flac_parse_frame_header in src:bytes start:word channels:word rate:word bps:word maxBlock:word block?:word assignment?:word strategy?:word number?:word first?:word ok = block assignment strategy number first err =
   locals pos:word count:word mode:word variable:word num:word bcode:word rcode:word width:word code:word raw:word depth:word crc:word stored:word
   le 1 rate ?
   le rate 0xfffff ?
-  eq bps 16 ?
+  le 4 bps ?
+  le bps 32 ?
   le 16 maxBlock ?
   le maxBlock 65535 ?
   set pos start
@@ -402,21 +408,22 @@ proc flac_parse_frame_header in src:bytes start:word channels:word rate:word bps
   bytes.load raw src pos ?
   add pos pos 1
   and depth raw 15
-  # Only inherited depth or explicit 16 bits is valid for this PCM profile.
+  and code depth 1
+  eq code 0 ?
   eq depth 0 -> channel explicit_depth
 explicit_depth:
-  eq depth 8 ?
+  shr depth depth 1
+  call flac_depth_code depth ?
+  eq depth bps ?
 channel:
   shr mode raw 4
-  eq mode 0 -> mono stereo
-mono:
-  eq channels 1 ?
+  lt mode 8 -> independent decorrelated
+independent:
+  add code mode 1
+  eq code channels ?
   jump coded_number
-stereo:
-  eq channels 2 ?
-  eq mode 1 -> coded_number decorrelated
 decorrelated:
-  le 8 mode ?
+  eq channels 2 ?
   le mode 10 ?
 coded_number:
   call flac_number src pos num ?

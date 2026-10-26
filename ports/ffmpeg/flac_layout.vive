@@ -1,0 +1,190 @@
+import ../../core/std/byte_io.vive
+
+# FFmpeg's FLAC defaults for one through eight channels. Vorbis comments may
+# name another WAVE speaker mask, without changing interleaved sample order.
+private table flac_layout_default u32
+  0 0x4 0x3 0x7 0x33 0x607 0x60f 0x70f 0x63f
+end
+
+private table flac_mask_tag u8
+  119 97 118 101 102 111 114 109 97 116 101 120 116 101 110 115 105 98 108 101 95 99 104 97 110 110 101 108 95 109 97 115 107 61
+end
+
+# A Vorbis vendor or comment is a little-endian length followed by bytes.
+private proc flac_string in src:bytes pos:word stop:word text?:word ok = text err =
+  locals n:word left:word first:word
+  le pos stop ?
+  sub left stop pos
+  le 4 left ?
+  call read_le32 src pos n ?
+  add first pos 4
+  sub left stop first
+  le n left ?
+  add pos first n
+  set text first
+  return ok
+end
+
+# Like FFmpeg's base-zero integer parsing, decimal, octal and 0x hex are
+# accepted. Match ASCII case only in the tag. An unusable comment leaves
+# the codec's default in place.
+private proc flac_mask_comment in src:bytes at:word stop:word channels:word mask?:word ok = mask err =
+  locals i:word want:word c:word
+  sub i stop at
+  lt 34 i ?
+  set i 0
+name:
+  bytes.load c src at ?
+  lt c 65 -> compare upper
+upper:
+  le c 90 -> lower compare
+lower:
+  add c c 32
+compare:
+  set want i
+  call flac_mask_tag want ?
+  eq want c ?
+  add at at 1
+  add i i 1
+  lt i 34 -> name number
+number:
+  call flac_mask_number src at stop channels mask -> matched invalid_value
+invalid_value:
+  set mask 0
+matched:
+  return ok
+end
+
+private proc flac_mask_number in src:bytes at:word stop:word channels:word mask?:word ok = mask err =
+  locals c:word base:word digit:word value:word bits:word count:word next:word
+leading:
+  lt at stop ?
+  bytes.load c src at ?
+  eq c 32 -> advance check_tab
+check_tab:
+  le 9 c -> space_or_value sign
+space_or_value:
+  le c 13 -> advance sign
+advance:
+  add at at 1
+  jump leading
+sign:
+  eq c 43 -> plus radix
+plus:
+  add at at 1
+  lt at stop ?
+  bytes.load c src at ?
+radix:
+  set base 10
+  eq c 48 -> leading_zero begin
+leading_zero:
+  set base 8
+  add at at 1
+  lt at stop ?
+  bytes.load c src at ?
+  and c c 0xdf
+  eq c 88 -> hex begin
+hex:
+  set base 16
+  add at at 1
+begin:
+  set value 0
+digits:
+  lt at stop -> byte finish
+byte:
+  bytes.load c src at ?
+  sub digit c 48
+  le digit 9 -> valid letter
+letter:
+  and c c 0xdf
+  sub digit c 65
+  le digit 5 -> hex_digit finish
+hex_digit:
+  add digit digit 10
+valid:
+  lt digit base -> accumulate finish
+accumulate:
+  mul value value base
+  add value value digit
+  le value 0x3ffff ?
+  add at at 1
+  jump digits
+finish:
+  lt 0 value ?
+  set bits value
+  set count 0
+speaker:
+  sub next bits 1
+  and bits bits next
+  add count count 1
+  eq bits 0 -> matched speaker
+matched:
+  eq count channels ?
+  set mask value
+  return ok
+end
+
+private proc flac_comment_layout in src:bytes pos:word stop:word channels:word mask:word ok = err =
+  locals item:word count:word room:word candidate:word
+  call flac_string src pos stop item ?
+  drop item
+  sub room stop pos
+  le 4 room ?
+  call read_le32 src pos count ?
+  add pos pos 4
+next:
+  eq count 0 -> done read
+read:
+  call flac_string src pos stop item ?
+  call flac_mask_comment src item pos channels candidate -> recognized skip
+recognized:
+  # FFmpeg joins duplicate comment values with a semicolon; its integer
+  # parser therefore sees only the first nonempty mask value.
+  eq candidate 0 -> done override
+override:
+  set mask candidate
+  return ok
+skip:
+  drop item
+  sub count count 1
+  jump next
+done:
+  return ok
+end
+
+# Call after flac_stream_info. Unknown or malformed optional comment fields
+# leave the codec layout intact. Bound every metadata block against src.
+proc flac_channel_mask in src:bytes channels:word out?:word ok = out err =
+  locals pos:word n:word header:word len:word kind:word endPos:word mask:word last:word room:word
+  le 1 channels ?
+  le channels 8 ?
+  set mask channels
+  call flac_layout_default mask ?
+  bytes.len n src
+  le 42 n ?
+  bytes.load header src 4 ?
+  set pos 42
+next:
+  and last header 128
+  eq last 0 -> metadata done
+metadata:
+  bytes.load header src pos ?
+  add pos pos 1
+  bytes.read len src pos u24be else invalid
+  add pos pos 3
+  sub room n pos
+  le len room ?
+  add endPos pos len
+  and kind header 127
+  eq kind 4 -> comments skip
+comments:
+  call flac_comment_layout src pos endPos channels mask -> skip skip
+skip:
+  set pos endPos
+  jump next
+done:
+  set out mask
+  return ok
+invalid:
+  return err
+end

@@ -1,0 +1,76 @@
+import storage
+
+private proc pcm_bytes in bits:word width?:word ok = width err =
+  locals tail:word
+  le 8 bits ?
+  le bits 32 ?
+  and tail bits 7
+  eq tail 0 ?
+  shr width bits 3
+  return ok
+end
+
+# U8 is biased by 128. Signed samples share the high bits of the S32 word,
+# so widening preserves magnitude and narrowing discards only low bits.
+proc wav_pcm_convert in src:bytes dst:mutbytes src_bits:word dst_bits:word written?:word ok = written err =
+  locals n:word room:word src_width:word dst_width:word samples:word slots:word tail:word from:word to:word src_shift:word dst_shift:word sample:word
+  call pcm_bytes src_bits src_width ?
+  call pcm_bytes dst_bits dst_width ?
+  bytes.len n src
+  bytes.len room dst
+  divmod samples tail n src_width ?
+  eq tail 0 ?
+  divmod slots tail room dst_width ?
+  le samples slots ?
+  sub src_shift 32 src_bits
+  sub dst_shift 32 dst_bits
+  set from 0
+  set to 0
+next:
+  eq from n -> done load
+load:
+  eq src_width 1 -> u8_in s16_in
+u8_in:
+  bytes.load sample src from ?
+  xor sample sample 128
+  jump scale
+s16_in:
+  eq src_width 2 -> load16 s24_in
+load16:
+  bytes.read sample src from u16le ?
+  jump scale
+s24_in:
+  eq src_width 3 -> load24 load32
+load24:
+  bytes.read sample src from u24le ?
+  jump scale
+load32:
+  bytes.read sample src from u32le ?
+scale:
+  shl sample sample src_shift
+  shr sample sample dst_shift
+  eq dst_width 1 -> u8_out s16_out
+u8_out:
+  xor sample sample 128
+  bytes.store dst to sample ?
+  jump advance
+s16_out:
+  eq dst_width 2 -> store16 s24_out
+store16:
+  bytes.write dst to u16le sample ?
+  jump advance
+s24_out:
+  eq dst_width 3 -> store24 store32
+store24:
+  bytes.write dst to u24le sample ?
+  jump advance
+store32:
+  bytes.write dst to u32le sample ?
+advance:
+  add from from src_width
+  add to to dst_width
+  jump next
+done:
+  set written to
+  return ok
+end

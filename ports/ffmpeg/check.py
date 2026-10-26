@@ -43,13 +43,13 @@ def malformed():
     yield "format extension exceeds chunk", riff([(b"fmt ", fmt + b"\x05\x00"), (b"data", data)])
     for label, broken in [
         ("unsupported float", format_fields(tag=3, bits=32)),
-        ("unsupported PCM width", format_fields(bits=8)),
-        ("unsupported channel count", format_fields(channels=3)),
+        ("unsupported PCM width", format_fields(bits=40)),
+        ("unsupported channel count", format_fields(channels=9)),
         ("zero sample rate", format_fields(rate=0)),
         ("block alignment mismatch", fmt[:12] + b"\x01\x00" + fmt[14:]),
         ("byte rate mismatch", fmt[:8] + b"\x01\x00\x00\x00" + fmt[12:]),
         ("extensible unknown GUID tail", extensible(7, 8, suffix=bytes(12))),
-        ("extensible invalid precision", extensible(1, 16, valid=9)),
+        ("extensible invalid precision", extensible(1, 16, valid=17)),
         ("extensible speaker/channel mismatch", extensible(1, 16, mask=1)),
     ]:
         yield label, riff([(b"fmt ", broken), (b"data", data)])
