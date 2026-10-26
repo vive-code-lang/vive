@@ -55,6 +55,7 @@ static const char *read_wave(struct Probe *p)
     if (!vive_probe_wave_stream(tag,channels,rate,align,big,&codec,&s->bits,&batch)) return "WAVE codec";
     s->codec=(enum Codec)codec; s->tag=tag; s->first=rate; s->second=channels; s->mask=mask;
     s->time_num=1; s->time_den=rate;
+    if (p->want_chapters && !probe_wave_chapters(p,origin,size)) return "WAVE chapters";
     uint64_t frames;
     if (!vive_probe_wave_duration(size,declared,align,channels,s->bits,p->pipe,&frames)) return "WAVE sample count";
     s->duration=(int64_t)frames;
@@ -152,6 +153,7 @@ static const char *read_mkv(struct Probe *p)
     const struct ViveMkvVisitor visitor={header,track,frame};
     const char *error=vive_mkv_visit_all(p->bytes,p->size,&visitor,p);
     if (error) return error;
+    if (p->want_chapters && !probe_mkv_chapters(p)) return "Matroska chapters";
     if (!probe_mkv_collect_tags(p)) return "Matroska metadata";
     uint64_t previous[64];
     for (size_t i=0;i<p->stream_count;i++) previous[i]=(uint64_t)NO_TS;
@@ -220,6 +222,7 @@ const char *probe_media(struct Probe *p)
     if (!vive_probe_format(p->bytes,p->size,&container,&p->score)) return "unknown container";
     p->format=(enum Container)container;
     const char *error=p->format==WAVE ? read_wave(p) : read_mkv(p);
+    if (!error && p->chapter_count && !probe_chapter_ends(p)) return "chapter end time";
     if (!error && !p->pipe && p->duration_us>0 &&
         !vive_av_rescale_rnd(p->size,8000000,(uint64_t)p->duration_us,0,&p->bit_rate)) return "container bitrate";
     return error;

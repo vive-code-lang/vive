@@ -34,21 +34,34 @@ static void quoted_byte(FILE *out,unsigned c)
     default: if (c<32) fprintf(out,"\\u%04x",c); else fputc((int)c,out);
     }
 }
+static void text_byte(struct Object *o,unsigned c);
+static void write_text(struct Object *o,struct Text text,bool raw)
+{
+    static const uint8_t replacement[]={0xef,0xbf,0xbd};
+    static const uint32_t minimum[]={0x80,0x800,0x10000,0x200000,0x4000000};
+    for (size_t i=0;i<text.len;) {
+        const uint8_t *p=text.data+i;
+        unsigned lead=*p;
+        size_t width=1; bool valid=lead<128;
+        if (lead>=0xc0 && lead<0xfe) {
+            width=lead<0xe0 ? 2 : lead<0xf0 ? 3 : lead<0xf8 ? 4 : lead<0xfc ? 5 : 6;
+            uint32_t cp=lead&((1u<<(7-width))-1);
+            size_t j=1;
+            while (j<width && j<text.len-i && (p[j]&0xc0)==0x80) { cp=(cp<<6)|(p[j]&63); j++; }
+            if (j!=width) width=1;
+            else valid=cp>=minimum[width-2] && cp<=0x10ffff &&
+                       (cp<0xd800 || cp>0xdfff) && cp!=0xfffe && cp!=0xffff;
+        }
+        i+=width;
+        if (!valid) { p=replacement; width=sizeof(replacement); }
+        if (raw) fwrite(p,1,width,o->out);
+        else for (size_t j=0;j<width;j++) text_byte(o,p[j]);
+    }
+}
 static void quoted_text(FILE *out,struct Text text)
 {
-    fputc('"',out);
-    for (size_t i=0;i<text.len;) {
-        unsigned c=text.data[i++];
-        if (c<128) { quoted_byte(out,c); continue; }
-        size_t length=c>=0xc2 && c<=0xdf ? 2 : c>=0xe0 && c<=0xef ? 3 : c>=0xf0 && c<=0xf4 ? 4 : 0;
-        if (!length || length-1>text.len-i) continue;
-        unsigned first=text.data[i];
-        if ((c==0xe0 && first<0xa0) || (c==0xed && first>0x9f) ||
-            (c==0xf0 && first<0x90) || (c==0xf4 && first>0x8f)) continue;
-        size_t j=0; while (j<length-1 && (text.data[i+j]&0xc0)==0x80) j++;
-        if (j==length-1) { fwrite(text.data+i-1,1,length,out); i+=j; }
-    }
-    fputc('"',out);
+    struct Object o={.out=out};
+    fputc('"',out); write_text(&o,text,false); fputc('"',out);
 }
 static void string(FILE *out,const char *s)
 { quoted_text(out,(struct Text){(const uint8_t *)s,strlen(s)}); }
@@ -75,7 +88,7 @@ static bool key(struct Object *o,struct Text k)
         if (w->writer==COMPACT_WRITER && o->comma) fputc(w->separator,o->out);
         if (!w->no_keys) {
             if (o->prefix) fputs(o->prefix,o->out);
-            fwrite(k.data,1,k.len,o->out); fputc('=',o->out);
+            write_text(o,k,true); fputc('=',o->out);
         }
     }
     o->comma=true; return true;
@@ -106,7 +119,7 @@ static void value(struct Object *o,struct Text t)
         for (size_t i=0;i<t.len;i++) if (t.data[i]=='\n' || t.data[i]=='\r' || t.data[i]=='"' || t.data[i]==(unsigned char)o->options->separator) { quote=true; break; }
     }
     if (quote) fputc('"',o->out);
-    for (size_t i=0;i<t.len;i++) text_byte(o,t.data[i]);
+    write_text(o,t,false);
     if (quote) fputc('"',o->out);
 }
 static struct Object nested(struct Object *o,const char *json_key,const char *compact_key,const char *default_key,const char *fields)
@@ -299,6 +312,17 @@ static void end_row(struct Object *o,const char *upper)
     }
     else if (!o->options->no_wrappers) fprintf(o->out,"[/%s]\n",upper);
 }
+void probe_write_error(FILE *out,const struct Options *opts,int code,const char *message)
+{
+    const bool is_json=opts->writer==JSON_WRITER;
+    if (is_json) fputc('{',out);
+    if (opts->section[ERROR_SECTION]) {
+        if (is_json) fputs("\"error\":",out);
+        struct Object o=row(out,opts,"error","ERROR",opts->entries[ERROR_SECTION]);
+        ticks(&o,"code",code); str(&o,"string",message); end_row(&o,"ERROR");
+    }
+    if (is_json) fputs("}\n",out);
+}
 bool probe_write(FILE *out,const struct Probe *p,const struct Options *opts)
 {
     const bool is_json=opts->writer==JSON_WRITER;
@@ -323,6 +347,22 @@ bool probe_write(FILE *out,const struct Probe *p,const struct Options *opts)
             if (is_json && !first) fputc(',',out); first=false;
             struct Object o=row(out,opts,"stream","STREAM",opts->section[STREAM] ? opts->entries[STREAM] : "");
             stream(&o,p,i,opts); end_row(&o,"STREAM");
+        }
+        if (is_json) fputc(']',out);
+    }
+    if (opts->section[CHAPTER] || opts->extra[3]) {
+        if (is_json) { name(&root,"chapters"); fputc('[',out); }
+        char base[32]; snprintf(base,sizeof(base),"1/%" PRIu64,p->chapter_rate);
+        for (size_t i=0;i<p->chapter_count;i++) {
+            if (is_json && i) fputc(',',out);
+            const struct Chapter *c=p->chapters+i;
+            struct Object o=row(out,opts,"chapter","CHAPTER",opts->section[CHAPTER] ? opts->entries[CHAPTER] : "");
+            if (name(&o,"id")) { fprintf(o.out,"%" PRId64,(int64_t)c->id); end_field(&o); }
+            str(&o,"time_base",base); ticks(&o,"start",c->start); timestamp(&o,"start_time",c->start,1,p->chapter_rate);
+            ticks(&o,"end",c->end); timestamp(&o,"end_time",c->end,1,p->chapter_rate);
+            if (!opts->show_entries || (opts->section[CHAPTER] && !opts->entries[CHAPTER]) || opts->extra[3])
+                tags(&o,&c->tags,opts->tag_entries[2]);
+            end_row(&o,"CHAPTER");
         }
         if (is_json) fputc(']',out);
     }

@@ -10,7 +10,7 @@
 
 enum Container { WAVE = 1, MATROSKA = 2 };
 enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC };
-enum Section { PACKET, STREAM, FORMAT, N_SECTIONS };
+enum Section { PACKET, STREAM, CHAPTER, FORMAT, ERROR_SECTION, N_SECTIONS };
 enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER };
 enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
 struct Options {
@@ -19,12 +19,13 @@ struct Options {
     char separator;
     int optional;
     bool no_keys, no_wrappers, print_section;
-    const char *path, *entries[N_SECTIONS], *selector, *tag_entries[2], *disposition_entries;
-    bool section[N_SECTIONS], extra[3], show_entries, count, data, pipe;
+    const char *path, *entries[N_SECTIONS], *selector, *tag_entries[3], *disposition_entries;
+    bool section[N_SECTIONS], extra[4], show_entries, count, data, pipe;
 };
 struct Text { const uint8_t *data; size_t len; };
 struct Tag { struct Text key, value; };
 struct Tags { struct Tag *items; size_t count, capacity; };
+struct Chapter { uint64_t id; int64_t start, end; struct Tags tags; };
 struct Stream {
     enum Codec codec;
     uint64_t track, tag, first, second, mask, bits, default_ns, private_at, private_size;
@@ -49,15 +50,22 @@ struct Probe {
     size_t stream_count;
     struct Packet *packets;
     size_t count, capacity;
-    uint64_t scale, media_start, bit_rate, score, selected[2], tracks_cursor, tracks_end, tags_start, tags_end;
+    struct Chapter *chapters;
+    size_t chapter_count, chapter_capacity;
+    uint64_t chapter_rate;
+    uint64_t scale, media_start, bit_rate, score, selected[2], tracks_cursor, tracks_end;
     struct Tags tags;
     int64_t duration_us, start_us;
-    bool pipe;
+    bool pipe, want_chapters, chapter_ids_ordered;
 };
 const char *probe_media(struct Probe *p);
 bool probe_wave_tags(struct Probe *p,uint64_t data_at,uint64_t *declared);
 bool probe_mkv_info(struct Probe *p,uint64_t media);
 bool probe_mkv_track_fields(struct Probe *p,struct Stream *s);
+bool probe_mkv_chapters(struct Probe *p);
+bool probe_wave_chapters(struct Probe *p,uint64_t data_at,uint64_t data_size);
+bool probe_chapter_ends(struct Probe *p);
 bool probe_mkv_collect_tags(struct Probe *p);
+void probe_write_error(FILE *out,const struct Options *opts,int code,const char *message);
 bool probe_write(FILE *out,const struct Probe *p,const struct Options *opts);
 #endif

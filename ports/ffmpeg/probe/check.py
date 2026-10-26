@@ -13,6 +13,9 @@ from matroska.check import laced_files, manufactured
 from matroska.codec_check import make as make_codec_tracks
 from remux.check import probe
 
+sys.path.insert(0, str(HERE))
+from sections import check_sections
+
 FORMAT = "filename,nb_streams,nb_programs,nb_stream_groups,format_name,format_long_name,start_time,duration,size,bit_rate,probe_score"
 STREAM = "index,codec_name,codec_long_name,profile,level,codec_type,codec_tag_string,codec_tag,mime_codec_string,width,height,coded_width,coded_height,has_b_frames,sample_fmt,sample_rate,channels,channel_layout,bits_per_sample,initial_padding,time_base,start_pts,start_time,duration_ts,duration,bit_rate,nb_read_packets,extradata_size"
 PACKET = "codec_type,stream_index,pts,pts_time,dts,dts_time,duration,duration_time,size,pos,flags"
@@ -146,6 +149,7 @@ def main():
     p.add_argument("--report", type=Path)
     p.add_argument("--codecs", action="store_true", help="include AVC/FLAC fixtures, reorder and crop")
     p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
+    p.add_argument("--sections", action="store_true", help="also compare chapter and error records")
     a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
     stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
     cases = [wave(ffmpeg, a.work, codec, ch, n) for codec,ch,n in (("u8",1,6190),("s16le",2,6190),("s24le",1,6190),("s32le",6,6190))]
@@ -225,6 +229,8 @@ def main():
         report["codec_field_projections"]=2*len(additional)
     if a.writers:
         report["text_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd])
+    if a.sections:
+        report["sections"]=check_sections(run,a.app,stock,ffmpeg,a.work,original,base)
     text=json.dumps(report,indent=2)+"\n"
     if a.report: a.report.write_text(text)
     print(text,end="")
