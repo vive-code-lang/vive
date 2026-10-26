@@ -98,3 +98,5 @@ Interface review at `6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e`: Reviewed 6cfe1c8
 Interface review at `81a08fc8ff42e8685a3df69457408d98a47f12b6`: Reviewed 81a08fc typed owner/sparse growth preservation, no-op/refusal and active-loan admission; mapped 3241bcf fork-outcome study separately from production behavior and ABI.
 
 Interface review at `e175bca5e48054faf07884c15918b841f8dfd3d3`: Reviewed checked call-scoped byte windows at 638a6b4, preserved with growth and paired notes in e175bca; bounds/parent-loan proofs, preflight/refusal agreement, descriptor restoration and unchanged host ABI retain separate native/foreign limits.
+
+Interface review at `73121b07bbf2f9758f909da1c0c7fe2ca1d6281c`: Reviewed named private-field read grants and call-site bounds specialization through 73121b0: per-hop visibility and loan limits, interpreter-prefix and arity premises, window invalidation and unchanged public ABI remain explicit; native and model evidence stay separate. The additive Core field modifier and internal optimization preserve draft.3/contract3; Surface syntax and richer connectors remain unchanged. Added resident-key and call-bounds fixture/suite coverage.

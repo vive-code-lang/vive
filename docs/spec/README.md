@@ -49,6 +49,8 @@ The original same-layout frame counterexample is a negative declaration fixture:
 
 The Core conformance run also exercises ordinary refusal propagation, owner transfer/disposal and source-located rejection controls. Its storage-growth suite checks 27 reference/native outcomes with forced relocation, overlapping sparse flags, allocation refusal and active-loan rejection. The call-window suites exercise nested/restored byte views, empty and overflowing ranges, refusal/fault effects, parent authority, guarded native memory and the actual PNG filter leaf on offset windows. Callable Surface word exports have their own reference/Rust gate and report; that route does not replace standalone executable admission or establish a richer host connector.
 
+Resident-key checks exercise named private-field read grants, nested loan lifetimes and rejected visibility/mutation cases. The call-bounds weave compares selected and fallback calls against an independent model, including clamping bypasses, shortened storage, owner replacement and partial writes. These are selected functional checks, not timing measurements or general native-refinement proofs.
+
 The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
 
 ## A change to either language
