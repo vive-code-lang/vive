@@ -42,7 +42,7 @@ def main(args):
                      [('CC', 'clang'), ('CXX', 'clang++'), ('RUSTC', 'rustc')])
     flags = ['-O3', '-march=x86-64-v3']
     rflags = ['--edition=2021', '--crate-type=staticlib', '-Copt-level=3', '-Ctarget-cpu=x86-64-v3', '-Cpanic=abort']
-    source = HERE / 'weave.vive'
+    source = args.source
     bridge = BRIDGE
     if args.incoming:
         source = out / 'measured.vive'
@@ -116,6 +116,8 @@ if __name__ == '__main__':
         p.add_argument('--' + name, type=Path, required=True)
     for name in ('parent', 'candidate'):
         p.add_argument('--' + name + '-revision', required=True)
-    p.add_argument('--incoming', choices=('owner', 'span'), help='measure the input length inside a nested caller')
+    sources = p.add_mutually_exclusive_group()
+    sources.add_argument('--source', type=Path, default=HERE / 'weave.vive', help='equivalent five-word weave source')
+    sources.add_argument('--incoming', choices=('owner', 'span'), help='measure the input length inside a nested caller')
     p.add_argument('--cpu', type=int, required=True)
     main(p.parse_args())

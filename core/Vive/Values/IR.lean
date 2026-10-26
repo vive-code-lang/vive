@@ -240,7 +240,7 @@ structure Program where
   deriving Repr, Inhabited
 
 inductive Arg where | lit (n : UInt64) | reg (i : Nat)
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq
 /-- A byte actual narrowed relative to its caller's view for one synchronous call. -/
 structure CallWindow where
   position : Nat
