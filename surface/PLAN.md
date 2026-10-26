@@ -17,6 +17,14 @@ The long-term workload tracks include Rust-style systems/services, C++-style nat
 
 The ultimate application gate is feature-equivalent DefraDB with a smaller complete deployment and competitive performance. Preserve independent Go/Rust integration, FFI, migration, mixed-node and recovery tests. Partial ports are useful milestones but do not establish full parity.
 
+## Roughly 2x token efficiency and bloat control
+
+The owner requires Surface to target roughly twice the token efficiency of equivalent direct Core authoring: about **0.50 Surface/Core tokens** for matched source and for successful complete agent tasks. Measure both under the [token protocol](TOKENS.md), including teaching/API context, tool output and repair. This is a target, not a measured result or an automatic claim against other languages. Preserve the existing separate established-language comparisons.
+
+Remove repeated labels, instruction temporaries, private slot partitions, routine state annotations, cleanup-edge boilerplate and capture plumbing through inference and elaboration. Retain explicit reusable contracts where they carry necessary meaning. Audit each feature's task benefit, canonical form, compiler/runtime cost and diagnostic/context burden. Do not trade away guarantees, omit independent tests, inflate the Core baseline or hide work in uncounted adapters to reach the target.
+
+The [syntax lessons](SYNTAX.md) identify boundary access modes, direct outcome alternatives, scoped task observations and compositional values as leading mechanisms to test. The [feature ledger](FEATURES.md) prevents recovered guarantees from being lost during simplification.
+
 ## Architecture and responsibilities
 
 ```text
@@ -36,6 +44,8 @@ Reuse the root numeric prototype as a control and a source of tests. Do not copy
 
 The Surface implementation language is open. The earlier Rust frontend recommendation is a candidate, not an owner-imposed requirement. Use one existing Core execution path for bring-up before paying for another backend. The C bridge, structured Rust renderer probes and other backend experiments have different evidence and trust boundaries.
 
+Use the minimum existing admission/rendering paths needed by the selected fixtures. The recovered joint handoff distinguishes ordinary System procedures, the public `nativeRust export` read-only host entry and the scoped-traversal Plan. Do not assume one entry already accepts every value/library family, or duplicate an execution semantics just to avoid agreeing a connector.
+
 ## Semantic contracts before notation
 
 Separate a value's meaning, legal-value contract and physical representation. The leading experiment is domain-directed inference: state reusable contracts at API/schema boundaries, infer routine locals and private signatures, and keep exported interfaces closed and inspectable. A shorter spelling for a machine integer is not the design experiment.
@@ -48,9 +58,13 @@ Build a canonical contract corpus covering negative values, zero, boundaries, di
 
 ## Safety and feature placement
 
-Preserve Core ownership and resource transitions through every success, failure, branch, call and task boundary. Memory reclamation and remote protocol completion are different obligations. Test partial initialization, early returns, cancellation and fallible cleanup. SSH remains a required resource case study; supported protocol outcomes and external assumptions must be explicit.
+Preserve Core ownership and resource transitions through every success, failure, branch, call and task boundary. Memory reclamation and remote protocol completion are different obligations. Test partial initialization, early returns, cancellation and fallible cleanup. The [general resource model](RESOURCES.md) defines reusable protocol admission across 24 profiles: files, sockets, SSH/TLS, HTTP bodies, database leases/transactions/cursors, guards/permits, tasks/channels/processes, callbacks, devices, arenas, foreign handles and more. SSH remains a required intact worked example, not the scope limit.
 
 Infer routine moves, borrows and effects only when unambiguous. Public ownership, escape, capability, error and layout contracts must remain auditable. Scoped exclusive lending and library-specific cleanup-error policies are research directions that require agreement with Core, not completed Surface features. Database epsilon predicates must not silently become language or key equality.
+
+Carry the recovered independent ownership, dependency/access, validity, representation, mobility and outcome/effect facts through products, selected sum arms and generic wrappers. Separate scope-owned jobs from result observations. A dropped observation must not lose an unobserved linear result; cancellation must not return memory before the relevant completion/quiescence evidence. Retain existing model guarantees and staged implementation limits from [FEATURES.md](FEATURES.md).
+
+Typed concurrent-program admission, parallel compiler checking and runtime scheduling are three separate requirements. Preserve Core's bounded channel/session progress results as well as prefix safety. The ambition of stronger static concurrency checking than Erlang must be evaluated on explicit protocol/custody/borrow/progress cases with a pinned baseline, not reported as general language superiority or arbitrary deadlock freedom.
 
 Place capabilities deliberately:
 
@@ -82,21 +96,21 @@ These are deliverable gates, not calendar promises. Preserve the existing G0-G6 
 | Surface milestone | Deliverable | Exit evidence | Existing gate/backlog |
 | --- | --- | --- | --- |
 | S0 — consolidated context | This plan, decision ledger, Core boundary, evidence map and checkpoint | Source links and status claims checked; no implementation implied | Research/context checkpoint |
-| S1 — semantic baseline | Versioned differential contract corpus and declared first subset | Independent expected values/errors; boundary and intermediate-failure cases; unsupported cases explicit | G0; B004, B005, B016 |
-| S2 — first complete path | One development syntax candidate parsed, checked and lowered to Core | Core accepts emitted source; reference/native outputs and failures match independent expectations; invalid ownership/host entries rejected | G1; B004, B016 |
-| S3 — agent authoring comparison | Familiar, compact and structured authoring experiments | Held-out paired tasks, separate parse/type/test rates, total context/repair tokens and latency; no silent repair | G2; B003, B010, B017 |
+| S1 — semantic baseline | Versioned value/resource/concurrency contract corpus and declared first subset | Independent expected outcomes; boundary/intermediate-failure, custody, SSH and other profile cases; unsupported cases explicit | G0; B002, B004, B005, B016 |
+| S2 — first complete paths | One development candidate through admitted Core entries: scalar controls, ordering host procedure and a scoped mutable traversal | Match independent outputs/errors; reject overlap, readonly mutation, escaped loans and invalid host entries; preserve callback indices and owner outcomes | G1; B004, B007, B016 |
+| S3 — agent authoring comparison | Familiar, compact and structured authoring across the delivered value/resource/concurrency subset | Target source and whole-task ratios near 0.50 against fair direct Core, with separate established-language baselines; retain success/repair/runtime costs | G2; B003, B010, B017 |
 | S4 — modules and compiler budgets | Closed interfaces, deterministic diagnostics, invalidation and bounded generics/inference | Private/public edit tests, corrupt-cache rejection, cache/worker agreement and cold/warm CPU/RSS | G3; B006, B009, B010 |
-| S5 — useful safe programs | Records/unions/results/spans, collection use and resource-aware lowering in a deliberately staged subset | Positive/negative programs plus error/cancel/partial-init outcomes; review each new Core dependency | G4-G5; B002, B004, B007 |
+| S5 — useful safe programs | Compositional records/sums/wrappers, scoped observations/linear results, admitted resource profiles and resource-aware lowering | Preserve SF/RP acceptance cases, cancellation/quiescence and partial initialization; review each Core/driver dependency | G4-G5; B002, B004, B007 |
 | S6 — representation and size trials | Storage, sharing, specialization and optional backend/memory alternatives | Matched semantics/features, full retained-code attribution, useful-work measurements and compiler cost | G3-G5; B009, B013-B016 |
 | S7 — application migration | Larger independently validated Defra components and full deployment comparisons | Pinned full/lean capability bundles, independent parity/FFI/migration/recovery tests and actual target execution | G6; B008, B011-B014 |
 
 S2's development notation may evolve after S3; an experiment is not a syntax freeze. G0 and G1 have useful numeric-prototype evidence, not a completed Surface implementation. S5 adds features incrementally rather than delaying all validation until a broad language exists.
 
-For S2, choose a small bounded scalar kernel with a loop and helper, then an explicitly fallible/owned-buffer example. Keep its independent expected behavior and generated Core source as fixtures. Reuse the numeric kernel and current Core examples as controls. The ordering pilot is an available integration target, not permission to overlap Jeff's active interop implementation.
+For S2, keep a small bounded scalar kernel and a fallible/owned-buffer fixture as controls. Follow the recovered joint handoff for the first real targets: one ordering procedure through `Vive.RustHost.compile` / `lake exe nativeRust export FILE PROCEDURE`, then one mutable traversal through the admitted Plan/callback contract. Preserve source mappings and positive/rejection fixtures. Coordinate with the Core/interop owners; this plan does not reserve their implementation paths. The general resource contract and a representative multi-family checking corpus must be evaluated before claiming syntax token wins for resource-heavy programs. Re-run the authoring gate when significant new source features change that burden.
 
 ## Acceptance and limits
 
-Use the existing [24 requirements](../docs/vive/05-requirements.md) and [full evaluation protocol](../docs/vive/11-evaluation.md). Existing provisional hurdles include median whole-task tokens at most 80% of the strongest baseline and a feature-equivalent Defra deployment at least 20% smaller with at most 5% throughput regression. These are research targets requiring calibration and independent evidence, not achieved results or promises.
+Use the existing [24 requirements](../docs/vive/05-requirements.md) and [full evaluation protocol](../docs/vive/11-evaluation.md), augmented by the owner-directed roughly 0.50 token ratios against Core. The existing 0.80 whole-task hurdle against suitable established-language baselines is a separate comparison. A feature-equivalent Defra deployment targets at least 20% smaller footprint with at most 5% throughput regression. These are unachieved research targets requiring independent evidence.
 
 Pin source, tools, workload, target, safety behavior, exports and dependencies. Count static/dynamic libraries, host runtimes, metadata and required sidecars. Keep fresh-input/first-call costs distinct from prepared-input steady state. Rust interoperability must eventually handle original host data without caller-visible repacking or cache rewrites, with checked lifetime/mutation contracts; current borrowed/renderer experiments do not establish that goal.
 

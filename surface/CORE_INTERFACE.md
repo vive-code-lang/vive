@@ -1,6 +1,6 @@
 # Surface-to-Core interface
 
-Reviewed against Core at `f2c1433`, including the ordinary admission baseline at `0938e25435db0ca7982573eacf480481ece80029` and the experimental host compiler introduced at `9e6f36f`. This is a source-inspected handoff, not a fresh build result or a permanently frozen API. Core host-view and interop work is active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+Interface sources inspected at Core `cce2aba`, including the ordinary admission baseline at `0938e25435db0ca7982573eacf480481ece80029`, host compiler introduced at `9e6f36f` and public export merged at `2a9bd21`, scoped traversal and typed owned-value follow-ups. This is a source/record-inspected handoff, not a fresh build result or a permanently frozen API. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 
@@ -11,6 +11,8 @@ The initial connector emits Core `.vive` source and invokes its existing tools. 
 Core also exposes `LowLevel.compileSource` for a list of named procedures, with optional cold-placement hints. It returns a checked Core program or a diagnostic. Raw named procedures have physical Core types but no source-level frame-visibility metadata. A later direct-IR connector must preserve and check Surface's nominal/private visibility and must agree its contract with Core; success from this API alone does not establish those higher-level rules.
 
 The main source path uses `LowLevel.compileDocument`. `LowLevel.checkExecutable` performs executable entry/exit admission. At the reviewed revision, executable certificates include host-entry admission for the exact checked program, entry procedure and visible host width. Keep those obligations attached to the program actually emitted.
+
+The recovered joint handoff now uses the public `lake exe nativeRust export FILE PROCEDURE` command, backed by `Vive.RustHost.compile`, for read-only Rust host views. The ordinary `LowLevel.compileSource` entry accepts System values; it does not already accept those host views. A common connector remains joint work. Surface must select an entry that actually admits its values and operations.
 
 ## Development connector
 
@@ -51,16 +53,23 @@ Jeff's interop work targets original Rust host data without caller-visible repac
 
 ## Experimental direct Rust host path
 
-The newer [host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data) provides an additional implemented research path. `HostLeaf.lean` uses Core's parser/shared elaborator with a read-only host type rule. It admits words, booleans, record views, slices and borrowed strings, then emits a generic inline safe-Rust module. `host.vive` makes the ordering decision while the host bindings expose original Rust fields. It needs no name-ID packing, schema cache or foreign-function call.
+The newer [host experiment](../core/bench/defradb-ordering/INTEROP.md#direct-rust-host-data) provides an additional implemented research path. [`Vive/RustHost.lean`](../core/Vive/RustHost.lean) uses Core's parser/shared elaborator with a read-only host type rule. It admits words, booleans, record views, slices and borrowed strings, then emits a generic inline safe-Rust module. `host.vive` makes the ordering decision while the host bindings expose original Rust fields. It needs no name-ID packing, schema cache or foreign-function call.
 
 ```sh
-lake env lean --run bench/defradb-ordering/HostLeaf.lean \
-  bench/defradb-ordering/host.vive ordering_host > /tmp/vive-ordering-host.rs
+lake exe nativeRust export bench/defradb-ordering/host.vive ordering_host > /tmp/vive-ordering-host.rs
 ```
 
-The host implements the generated `Host` trait and calls the generated evaluator. Inputs are scoped to the call; exports are scalar. The instruction set excludes mutation, allocation, retention, ownership conversion, unknown calls and external effects. Rust enforces the generated memory/lifetime relationships; the host projections' declared meaning and the native rendering remain trust boundaries. This is not a new native-correspondence theorem or a general Rust-layout ABI.
+This public export supersedes the earlier benchmark-only `HostLeaf` entry; it retains the custom read-only host rules rather than adding those values to ordinary `LowLevel.compileSource`. The host implements the generated `Host` trait and calls the generated evaluator. Inputs are scoped to the call; exports are scalar. The instruction set excludes mutation, allocation, retention, ownership conversion, unknown calls and external effects. Rust enforces the generated memory/lifetime relationships; the host projections' declared meaning and the native rendering remain trust boundaries. This is not a new native-correspondence theorem or a general Rust-layout ABI.
 
 The [retained actual-query integration](../core/bench/defradb-ordering/integration/direct/README.md) records the original-name corpus, string edge cases and query tests, plus a counting-allocator probe with zero Rust `GlobalAlloc` attempts in its sampled calls. That is useful evidence, not a universal allocation proof or a pinned performance win. Independent review and exact-revision validation remain required before making this a stable Surface target.
+
+## Other recovered/current integration slices
+
+`Vive.ScopedTraversal` admits mutable traversal plans; its model connects chunk splits and indexed single-cell write loans to the memory model. Completed traversals preserve original logical indices and exact visitation under stated conditions. The Rust adapter adds scoped execution, serial thresholds and spawn-refusal recovery, with separate host/panic/compiler boundaries. The ordinary `.vive` parser does not yet produce this traversal. Surface should map a high-level slice operation and callback contract into the admitted Plan rather than invent unchecked pointer splitting. See the [recovered traversal section](../docs/vive/20-vive-2-design.md#implemented-scoped-slice-traversal) and [K-means integration](../core/bench/defradb-slices/README.md).
+
+The new [owned-record vector slice](../core/std/owned-vector.md) uses typed storage, nominal records, moves and structural destruction. A failed push returns the original item; the model accounts for owned fields and the initialized prefix. Its current source/native checker path is a separate slice with limited generic arguments; borrowed element views, custom destructors and mixing it with concurrent resource programs remain outside that slice. Its model does not prove checker or C-renderer refinement. Preserve this evidence and its limits when planning compositional Surface values.
+
+The [feature ledger](FEATURES.md) records these guarantees alongside session/network progress, task observations, cancellation/quiescence and other resource contracts. An interface extension must preserve the corresponding SF acceptance cases.
 
 ## What Surface must preserve
 
