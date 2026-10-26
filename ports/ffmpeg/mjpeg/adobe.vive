@@ -92,7 +92,9 @@ rgb:
   set n 3
   jump shape
 need_four:
-  lt layout 14 -> done four
+  lt layout 14 -> done adobe_kind
+adobe_kind:
+  le layout 15 -> four done
 four:
   set n 4
 shape:

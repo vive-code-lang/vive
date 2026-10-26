@@ -142,12 +142,28 @@ color:
   eq cv check ?
   eq mh ch -> full_h half_h
 full_h:
-  eq mv cv ?
-  set layout 1  # 4:4:4
+  eq mv cv -> format444 format440
+format444:
+  set layout 1
   jump planes
+format440:
+  shl check cv 1
+  eq mv check ?
+  set layout 16
+  jump narrow_extra
 half_h:
-  mul check ch 2
+  shl check ch 1
+  eq mh check -> half_width quarter_width
+quarter_width:
+  shl check ch 2
   eq mh check ?
+  eq mv cv ?
+  set layout 17
+narrow_extra:
+  owner.load check state 11 ?
+  le check 8 ?
+  jump mode
+half_width:
   eq mv cv -> format422 format420
 format422:
   set layout 2
@@ -174,7 +190,9 @@ plane:
   owner.load ph state at ?
   add at base 2
   owner.load pv state at ?
-  le 8 layout -> packed_factors dimensions
+  lt layout 8 -> dimensions check_packed
+check_packed:
+  le layout 11 -> packed_factors dimensions
 packed_factors:
   eq ph 1 ?
   eq pv 1 ?
@@ -199,6 +217,8 @@ dimensions:
   lt i n -> plane done
 done:
   owner.load check state 11 ?
+  le 16 layout -> publish storage
+storage:
   le 10 layout -> wide_size packed_storage
 packed_storage:
   le 8 layout -> publish planar_storage
@@ -557,7 +577,9 @@ subsampled:
   # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
   eq id 82 -> named_sub done
 named_sub:
-  eq mode 2 -> rgb8 unsupported_wide
+  eq mode 2 -> rgb8 check_440
+check_440:
+  eq mode 16 -> rgb8 unsupported_wide
 unsupported_wide:
   eq mode 6 -> invalid_rgb done
 invalid_rgb:
@@ -656,6 +678,33 @@ done:
   return ok
 end
 
+# The FFmpeg encoder's CS=ITU601 comment marks limited-range component codes.
+# It does not rescale the samples. Above eight bits the native storage already
+# has one shared YUV format name, independent of color range.
+private proc jpeg_range_layout in state:owner ok = err =
+  locals flag:word mode:word
+  owner.load flag state 87 ?
+  eq flag 0 -> done color
+color:
+  owner.load mode state 3 ?
+  le 1 mode -> yuv done
+yuv:
+  le mode 3 -> common other
+common:
+  add mode mode 17
+  jump publish
+other:
+  eq mode 16 -> rare maybe_411
+maybe_411:
+  eq mode 17 -> rare done
+rare:
+  add mode mode 5
+publish:
+  owner.store state 3 mode ?
+done:
+  return ok
+end
+
 private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
   locals n:word ns:word i:word id:word index:word base:word at:word byte:word spec:word
   locals mask:word used:word bit:word tag:word ss:word se:word ah:word al:word
@@ -683,7 +732,9 @@ lossless:
   eq se 0 ?
   eq ah 0 ?
   owner.load byte state 3 ?
-  le 8 byte -> packed_scan lossless_point
+  lt byte 8 -> lossless_point packed_kind
+packed_kind:
+  le byte 11 -> packed_scan lossless_point
 packed_scan:
   eq ns n ?
 lossless_point:
@@ -760,7 +811,9 @@ lossless_adobe:
   eq byte 0 -> done lossless_transform
 lossless_transform:
   owner.load at state 3 ?
-  le 8 at -> lossless_rgb lossless_yuv
+  lt at 8 -> lossless_yuv lossless_kind
+lossless_kind:
+  le at 11 -> lossless_rgb lossless_yuv
 lossless_rgb:
   eq byte 1 ?
   jump done
@@ -770,6 +823,7 @@ lossless_yuv:
 dct_color:
   call jpeg_dct_color_layout state n ?
 done:
+  call jpeg_range_layout state ?
   return ok
 end
 
@@ -797,6 +851,36 @@ consistent:
   jump done
 record:
   owner.store state 9 value ?
+done:
+  return ok
+end
+
+private proc jpeg_comment in src:bytes state:owner pos:word end:word ok = err =
+  locals frame:word n:word at:word word:word byte:word
+  owner.load frame state 8 ?
+  eq frame 0 -> read done  # Stock chooses native color range at SOF.
+read:
+  sub n end pos
+  lt n 9 -> done prefix
+prefix:
+  bytes.read word src pos u64be ?
+  eq word 0x43533d4954553630 -> suffix done
+suffix:
+  add at pos 8
+  bytes.load byte src at ?
+  eq byte 49 -> tail done
+tail:
+  eq n 9 -> limited terminated
+terminated:
+  add at at 1
+  bytes.load byte src at ?
+  eq byte 0 -> limited newline
+newline:
+  eq n 10 -> last done
+last:
+  eq byte 10 -> limited done
+limited:
+  owner.store state 87 1 ?
 done:
   return ok
 end
@@ -855,7 +939,10 @@ adobe:
   call jpeg_adobe src state data end ?
   jump next
 comments:
-  eq tag 254 -> next application
+  eq tag 254 -> comment application
+comment:
+  call jpeg_comment src state data end ?
+  jump next
 application:
   le 224 tag ?
   le tag 239 ?

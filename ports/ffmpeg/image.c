@@ -93,7 +93,8 @@ static bool image_decoder(const char *codec, const struct Input *in, struct Imag
         static const char *const layouts[] = {"gray", "yuvj444p", "yuvj422p", "yuvj420p",
                                               "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le",
                                               "bgr24", "abgr", "bgr48le", "rgba64le",
-                                              "gbrp", "gbrp16le", "gbrap", "yuva444p"};
+                                              "gbrp", "gbrp16le", "gbrap", "yuva444p", "yuvj440p",
+                                              "yuvj411p", "yuv444p", "yuv422p", "yuv420p", "yuv440p", "yuv411p"};
         if (kind >= sizeof layouts / sizeof *layouts) return false;
         im->format = layouts[kind];
         im->decode = mjpeg_picture;

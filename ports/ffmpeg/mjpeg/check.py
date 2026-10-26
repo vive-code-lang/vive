@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 from cli_check import Cli
 from adobe_check import EXTERNAL as ADOBE_EXTERNAL, cases as adobe_cases, refusals as adobe_refusals
 from jpeg_target import jpeg_decoder_for_cc
+from sampling_check import PHOTO, cases as sampling_cases, refusals as sampling_refusals
 from lossless_check import PYDICOM, lossless_cases, lossless_refusals
 from progressive_fixtures import CODES, make_progressive
 from jpeg_fixtures import AC_CODES, DC_CODES, flush, make, segment
@@ -269,6 +270,7 @@ def corrupt(c):
     cases.update(progressive_refusals())
     cases.update(lossless_refusals())
     cases.update(adobe_refusals())
+    cases.update(sampling_refusals())
     for data, info_valid in cases.values():
         c.metadata(data, info_valid)
         c.pixels(data, 8192, False)
@@ -366,6 +368,7 @@ def main():
     p.add_argument("--compiler-revision")
     p.add_argument("--stock-build", type=Path, required=True)
     p.add_argument("--djpeg",type=Path,help="independent libjpeg-turbo decoder for the 16-bit DICOM and category 16")
+    p.add_argument("--cjpeg",type=Path,help="pinned libjpeg-turbo encoder for independent 440/411 photographs")
     p.add_argument("--cc", default=os.environ.get("CC", "cc"))
     p.add_argument("--samples", type=Path, help="directory containing the fixed external source samples")
     p.add_argument("--fetch-samples", action="store_true", help="retrieve missing pinned samples")
@@ -379,7 +382,7 @@ def main():
         if not args.samples:
             p.error("--fetch-samples requires --samples")
         args.samples.mkdir(parents=True, exist_ok=True)
-        for name,url in {**EXTERNAL, **PYDICOM, **ADOBE_EXTERNAL}.items():
+        for name,url in {**EXTERNAL, **PYDICOM, **ADOBE_EXTERNAL, **PHOTO}.items():
             if not (args.samples/name).exists():
                 urllib.request.urlretrieve(url, args.samples/name)
     compiler = args.native_c.resolve()
@@ -394,6 +397,7 @@ def main():
         lossless,standard = lossless_cases(c,stock,cli,historical,args.samples,args.djpeg)
         records.extend(lossless)
         records.extend(adobe_cases(c,stock,cli,historical,args.samples))
+        records.extend(sampling_cases(c,stock,cli,historical,args.samples,args.cjpeg))
         refusals = corrupt(c)
         report = {"native_c": os.path.relpath(compiler, ROOT), "compiler_revision": args.compiler_revision,
                   "stock_revision": UPSTREAM, "stock_banner": stock.version,
@@ -410,6 +414,10 @@ def main():
             if client:
                 report[label] = {"program": os.path.relpath(client.binary, ROOT),
                                  "refused": client.refusals(make(8,8,[(1,1)],flat=True)[0])}
+        if args.cjpeg:
+            report["independent_cjpeg"]={"program":os.path.relpath(args.cjpeg.resolve(),ROOT),
+                "version":subprocess.run([args.cjpeg,"-version"],capture_output=True,text=True,check=True).stderr.strip(),
+                "source_revision":LIBJPEG}
         if args.sanitized_cli:
             report["cli"]["asan_ubsan_program"] = os.path.relpath(args.sanitized_cli.resolve(), ROOT)
         if args.report:

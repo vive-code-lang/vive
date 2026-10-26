@@ -74,7 +74,7 @@ def independent(stock,neutral,layout,w,h):
         return data,source_fmt
     n = w*h
     if layout == 12:
-        cw,ch = {"yuvj444p":(w,h),"yuvj422p":((w+1)//2,h)}[source_fmt]
+        cw,ch = {"yuvj444p":(w,h),"yuvj422p":((w+1)//2,h),"yuvj440p":(w,(h+1)//2)}[source_fmt]
         cn = cw*ch
         green = widen(data[n:n+cn],w,h,cw,ch)
         blue = widen(data[n+cn:],w,h,cw,ch)
@@ -108,6 +108,7 @@ def cases(c,stock,cli,historical,samples):
     add("named-rgb-no-app14",b"RGB",None,full3)
     add("adobe-rgb-progressive",b"RGB",0,full3,True)
     add("adobe-rgb12",b"RGB",0,full3,precision=12)
+    add("named-rgb-440",b"RGB",None,[(1,2),(1,1),(1,1)])
     add("named-rgb-422",b"RGB",None,[(2,1),(1,1),(1,1)])
     add("adobe-rgb-420",b"RGB",0,sub)
     add("adobe-cmyk",b"CMYK",0,full4)

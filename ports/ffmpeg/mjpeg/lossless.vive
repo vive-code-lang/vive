@@ -123,7 +123,9 @@ reconstruct:
   call jpeg_lossless_address state index x y address ?
   owner.store ring address sample ?
   owner.load at state 3 ?
-  le 8 at -> done plane
+  lt at 8 -> plane packed_kind
+packed_kind:
+  le at 11 -> done plane
 plane:
   add at base 8
   owner.load width state at ?

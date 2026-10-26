@@ -4105,6 +4105,44 @@
       }
     },
     {
+      "name": "named-rgb-440",
+      "process": "DCT color",
+      "stock_stream": {
+        "width": 19,
+        "height": 23,
+        "pix_fmt": "gbrp",
+        "bits_per_raw_sample": "8"
+      },
+      "raw_bytes": 1311,
+      "sample_precision": 8,
+      "bytes_consumed": 666,
+      "detail": {
+        "restart": 2,
+        "stuffed": 0,
+        "blocks": 24
+      },
+      "neutral_component_format": "yuvj440p",
+      "independent_pixel_samples": 1311,
+      "stock_pixels": {
+        "samples": 1311,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
       "name": "named-rgb-422",
       "process": "DCT color",
       "stock_stream": {
@@ -4572,6 +4610,1091 @@
         "forced_file_exit": 1,
         "auto_pipe_exit": 1
       }
+    },
+    {
+      "name": "sampling-440-baseline-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj440p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 737,
+      "raw_bytes": 1053,
+      "detail": {
+        "restart": 7,
+        "stuffed": 0,
+        "blocks": 28
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 1,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "other_range_cli_refusal": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1,
+        "asan_ubsan": {
+          "forced_file_exit": 1,
+          "auto_pipe_exit": 1
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-440-baseline-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv440p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 751,
+      "raw_bytes": 1053,
+      "detail": {
+        "restart": 7,
+        "stuffed": 0,
+        "blocks": 28
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 1,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-440-progressive-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj440p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1010,
+      "raw_bytes": 1053,
+      "detail": {
+        "restart": 53,
+        "stuffed": 5,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 1,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-440-progressive-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv440p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1024,
+      "raw_bytes": 1053,
+      "detail": {
+        "restart": 53,
+        "stuffed": 5,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 1,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-440-lossless-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj440p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1617,
+      "raw_bytes": 1053,
+      "detail": {
+        "predictor": 7,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 9,
+        "stuffed": 3,
+        "category_16": 0,
+        "samples": 1080
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-440-lossless-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv440p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1631,
+      "raw_bytes": 1053,
+      "detail": {
+        "predictor": 7,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 9,
+        "stuffed": 3,
+        "category_16": 0,
+        "samples": 1080
+      },
+      "stock_pixels": {
+        "samples": 1053,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-baseline-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj411p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 621,
+      "raw_bytes": 779,
+      "detail": {
+        "restart": 3,
+        "stuffed": 1,
+        "blocks": 18
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-baseline-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv411p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 635,
+      "raw_bytes": 779,
+      "detail": {
+        "restart": 3,
+        "stuffed": 1,
+        "blocks": 18
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-progressive-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj411p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 845,
+      "raw_bytes": 779,
+      "detail": {
+        "restart": 31,
+        "stuffed": 4,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-progressive-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv411p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 859,
+      "raw_bytes": 779,
+      "detail": {
+        "restart": 31,
+        "stuffed": 4,
+        "scans": 15,
+        "longest_eobrun": 2,
+        "new_ac_scans": 6,
+        "ac_refinement_scans": 6,
+        "dc_refinement_scans": 2
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-lossless-full",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuvj411p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1229,
+      "raw_bytes": 779,
+      "detail": {
+        "predictor": 7,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 18,
+        "stuffed": 9,
+        "category_16": 0,
+        "samples": 798
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "sampling-411-lossless-limited",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 27,
+        "height": 19,
+        "pix_fmt": "yuv411p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1243,
+      "raw_bytes": 779,
+      "detail": {
+        "predictor": 7,
+        "point_transform": 0,
+        "coded_precision": 8,
+        "scans": 1,
+        "restarts": 18,
+        "stuffed": 9,
+        "category_16": 0,
+        "samples": 798
+      },
+      "stock_pixels": {
+        "samples": 779,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "range-comment-exact",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 19,
+        "height": 13,
+        "pix_fmt": "yuv422p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 585,
+      "raw_bytes": 507,
+      "detail": {
+        "comment_hex": "43533d495455363031",
+        "after_sof": false
+      },
+      "stock_pixels": {
+        "samples": 507,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "range-comment-LF",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 19,
+        "height": 13,
+        "pix_fmt": "yuv422p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 586,
+      "raw_bytes": 507,
+      "detail": {
+        "comment_hex": "43533d4954553630310a",
+        "after_sof": false
+      },
+      "stock_pixels": {
+        "samples": 507,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "range-comment-nul-tail",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 19,
+        "height": 13,
+        "pix_fmt": "yuv422p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 592,
+      "raw_bytes": 507,
+      "detail": {
+        "comment_hex": "43533d49545536303100737566666978",
+        "after_sof": false
+      },
+      "stock_pixels": {
+        "samples": 507,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "range-comment-suffix",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 19,
+        "height": 13,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 586,
+      "raw_bytes": 507,
+      "detail": {
+        "comment_hex": "43533d49545536303178",
+        "after_sof": false
+      },
+      "stock_pixels": {
+        "samples": 507,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "range-comment-late",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 19,
+        "height": 13,
+        "pix_fmt": "yuvj422p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 586,
+      "raw_bytes": 507,
+      "detail": {
+        "comment_hex": "43533d49545536303100",
+        "after_sof": true
+      },
+      "stock_pixels": {
+        "samples": 507,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0
+      }
+    },
+    {
+      "name": "stock-mjpeg-limited-444",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv444p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 2717,
+      "raw_bytes": 3441,
+      "detail": {
+        "encoder": "mjpeg",
+        "source_format": "yuv444p"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-limited-444",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv444p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 6636,
+      "raw_bytes": 3441,
+      "detail": {
+        "encoder": "ljpeg",
+        "source_format": "yuv444p"
+      },
+      "stock_pixels": {
+        "samples": 3441,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-mjpeg-limited-422",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv422p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 2135,
+      "raw_bytes": 2325,
+      "detail": {
+        "encoder": "mjpeg",
+        "source_format": "yuv422p"
+      },
+      "stock_pixels": {
+        "samples": 2325,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-limited-422",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv422p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 4529,
+      "raw_bytes": 2325,
+      "detail": {
+        "encoder": "ljpeg",
+        "source_format": "yuv422p"
+      },
+      "stock_pixels": {
+        "samples": 2325,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-mjpeg-limited-420",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 1640,
+      "raw_bytes": 1755,
+      "detail": {
+        "encoder": "mjpeg",
+        "source_format": "yuv420p"
+      },
+      "stock_pixels": {
+        "samples": 1755,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "stock-ljpeg-limited-420",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 37,
+        "height": 31,
+        "pix_fmt": "yuv420p",
+        "color_range": "tv",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 3453,
+      "raw_bytes": 1755,
+      "detail": {
+        "encoder": "ljpeg",
+        "source_format": "yuv420p"
+      },
+      "stock_pixels": {
+        "samples": 1755,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "equation_vs_independent_max_abs": 0,
+      "same_entropy_full_range_bytes_equal": true,
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "other_range_cli_refusal": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1,
+        "asan_ubsan": {
+          "forced_file_exit": 1,
+          "auto_pipe_exit": 1
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "libjpeg-photo-440-baseline",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj440p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 7256,
+      "raw_bytes": 67873,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.ppm",
+        "encoder": "cjpeg",
+        "sampling": "1x2,1x1,1x1",
+        "progressive": false,
+        "quality": 83
+      },
+      "stock_pixels": {
+        "samples": 67873,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "libjpeg-photo-440-progressive",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj440p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 7084,
+      "raw_bytes": 67873,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.ppm",
+        "encoder": "cjpeg",
+        "sampling": "1x2,1x1,1x1",
+        "progressive": true,
+        "quality": 83
+      },
+      "stock_pixels": {
+        "samples": 67873,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "libjpeg-photo-411-baseline",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj411p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 6717,
+      "raw_bytes": 50809,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.ppm",
+        "encoder": "cjpeg",
+        "sampling": "4x1,1x1,1x1",
+        "progressive": false,
+        "quality": 83
+      },
+      "stock_pixels": {
+        "samples": 50809,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
+    },
+    {
+      "name": "libjpeg-photo-411-progressive",
+      "process": "Native JPEG sampling and range",
+      "sample_precision": 8,
+      "stock_stream": {
+        "width": 227,
+        "height": 149,
+        "pix_fmt": "yuvj411p",
+        "color_range": "pc",
+        "bits_per_raw_sample": "8"
+      },
+      "bytes_consumed": 6484,
+      "raw_bytes": 50809,
+      "detail": {
+        "source": "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/4e151a4ad91001b3aa8c2ece2205c15f487ce320/testimages/testorig.ppm",
+        "encoder": "cjpeg",
+        "sampling": "4x1,1x1,1x1",
+        "progressive": true,
+        "quality": 83
+      },
+      "stock_pixels": {
+        "samples": 50809,
+        "different": 0,
+        "max_abs": 0,
+        "sum_abs": 0
+      },
+      "cli": {
+        "forced_file_exit": 0,
+        "auto_pipe_exit": 0,
+        "asan_ubsan": {
+          "forced_file_exit": 0,
+          "auto_pipe_exit": 0
+        }
+      },
+      "historical_cli": {
+        "forced_file_exit": 1,
+        "auto_pipe_exit": 1
+      }
     }
   ],
   "standard_stock_differences": [
@@ -4730,6 +5853,8 @@
     "undefined-adobe-transform",
     "undefined-dc-table-three",
     "undefined-sos-component",
+    "unsupported-12bit-411",
+    "unsupported-12bit-440",
     "unsupported-spectral-range",
     "wrong-rst-number",
     "zero-height",
@@ -4741,7 +5866,7 @@
     "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
   },
   "cli": {
-    "program": ".research-cache/ffmpeg/mjpeg-qa/adobe-final-cli/vive-ffmpeg",
+    "program": ".research-cache/ffmpeg/mjpeg-qa/sampling-cli/vive-ffmpeg",
     "refused": {
       "jpeg-forced-png": 1,
       "pgm-forced-mjpeg": 1,
@@ -4754,7 +5879,7 @@
         "missing-eoi": 1
       }
     },
-    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/adobe-final-cli-sanitized/vive-ffmpeg"
+    "asan_ubsan_program": ".research-cache/ffmpeg/mjpeg-qa/sampling-cli-sanitized/vive-ffmpeg"
   },
   "historical_cli": {
     "program": ".research-cache/ffmpeg/full-jpeg-client/vive-ffmpeg",
@@ -4764,5 +5889,10 @@
       "jpeg-to-rgb24": 1,
       "missing-eoi": 1
     }
+  },
+  "independent_cjpeg": {
+    "program": ".research-cache/ffmpeg/mjpeg-qa/libjpeg-build/cjpeg-static",
+    "version": "libjpeg-turbo version 3.1.2 (build 20261026)",
+    "source_revision": "4e151a4ad91001b3aa8c2ece2205c15f487ce320"
   }
 }
