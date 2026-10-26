@@ -1,0 +1,1988 @@
+{
+  "application_revision": "9e5bd7eff6890479ecba83b62c3e1c100e28e1a7",
+  "unfiltered_revision": "c2be66d2fd9df4b24655e6d41ffdbdf43d6b28b3",
+  "core_compiler": "07ba3363cd5da14675a82a273c0977d19c17fa09",
+  "comparison": "Direct byte comparison of the retained files. Original, replay and unfiltered refer to the builds documented in builds.md. Generated objects exclude separate native sources compiled directly during final linkage.",
+  "rows": {
+    "public": {
+      "generated_c": {
+        "decode_alaw.c": {
+          "original_bytes": 4541,
+          "replay_bytes": 4541,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_ima_wav_block.c": {
+          "original_bytes": 8692,
+          "replay_bytes": 8692,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_mulaw.c": {
+          "original_bytes": 4527,
+          "replay_bytes": 4527,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_s24be.c": {
+          "original_bytes": 1899,
+          "replay_bytes": 1899,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_alaw.c": {
+          "original_bytes": 64535,
+          "replay_bytes": 64535,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mpeg4.c": {
+          "original_bytes": 24584,
+          "replay_bytes": 24584,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mulaw.c": {
+          "original_bytes": 62329,
+          "replay_bytes": 62329,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_s24be.c": {
+          "original_bytes": 1897,
+          "replay_bytes": 1897,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_encode_frame.c": {
+          "original_bytes": 48330,
+          "replay_bytes": 48330,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_frame.c": {
+          "original_bytes": 61960,
+          "replay_bytes": 61960,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_output_header.c": {
+          "original_bytes": 9126,
+          "replay_bytes": 9126,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_stream_info.c": {
+          "original_bytes": 7854,
+          "replay_bytes": 7854,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_total_samples.c": {
+          "original_bytes": 2407,
+          "replay_bytes": 2407,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "hflip_row.c": {
+          "original_bytes": 3511,
+          "replay_bytes": 3511,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "ima_wav_pcm_bytes.c": {
+          "original_bytes": 1609,
+          "replay_bytes": 1609,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_final.c": {
+          "original_bytes": 14556,
+          "replay_bytes": 14556,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_init.c": {
+          "original_bytes": 5265,
+          "replay_bytes": 5265,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_update.c": {
+          "original_bytes": 14842,
+          "replay_bytes": 14842,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_decode.c": {
+          "original_bytes": 29771,
+          "replay_bytes": 29771,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_encode.c": {
+          "original_bytes": 28337,
+          "replay_bytes": 28337,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_collect.c": {
+          "original_bytes": 5666,
+          "replay_bytes": 5666,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_header.c": {
+          "original_bytes": 10906,
+          "replay_bytes": 10906,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_plan.c": {
+          "original_bytes": 24383,
+          "replay_bytes": 24383,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_render.c": {
+          "original_bytes": 27792,
+          "replay_bytes": 27792,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_decode.c": {
+          "original_bytes": 12877,
+          "replay_bytes": 12877,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode.c": {
+          "original_bytes": 13169,
+          "replay_bytes": 13169,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode_frame.c": {
+          "original_bytes": 12437,
+          "replay_bytes": 12437,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_header.c": {
+          "original_bytes": 3387,
+          "replay_bytes": 3387,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_chroma.c": {
+          "original_bytes": 1157,
+          "replay_bytes": 1157,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_luma.c": {
+          "original_bytes": 1155,
+          "replay_bytes": 1155,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "remux.c": {
+          "original_bytes": 26632,
+          "replay_bytes": 26632,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "transcode.c": {
+          "original_bytes": 22921,
+          "replay_bytes": 22921,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_demux.c": {
+          "original_bytes": 12015,
+          "replay_bytes": 12015,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_format.c": {
+          "original_bytes": 8682,
+          "replay_bytes": 8682,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_header.c": {
+          "original_bytes": 7537,
+          "replay_bytes": 7537,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_chunk.c": {
+          "original_bytes": 5818,
+          "replay_bytes": 5818,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_extent.c": {
+          "original_bytes": 1057,
+          "replay_bytes": 1057,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_frames.c": {
+          "original_bytes": 2449,
+          "replay_bytes": 2449,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_start.c": {
+          "original_bytes": 2649,
+          "replay_bytes": 2649,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_frame.c": {
+          "original_bytes": 3508,
+          "replay_bytes": 3508,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_header.c": {
+          "original_bytes": 10453,
+          "replay_bytes": 10453,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_size.c": {
+          "original_bytes": 1177,
+          "replay_bytes": 1177,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_frame.c": {
+          "original_bytes": 1612,
+          "replay_bytes": 1612,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_header.c": {
+          "original_bytes": 8450,
+          "replay_bytes": 8450,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        }
+      },
+      "generated_objects": {
+        "decode_alaw.o": {
+          "original_bytes": 1624,
+          "replay_bytes": 1624,
+          "byte_identical": true
+        },
+        "decode_ima_wav_block.o": {
+          "original_bytes": 2200,
+          "replay_bytes": 2200,
+          "byte_identical": true
+        },
+        "decode_mulaw.o": {
+          "original_bytes": 1624,
+          "replay_bytes": 1624,
+          "byte_identical": true
+        },
+        "decode_s24be.o": {
+          "original_bytes": 1720,
+          "replay_bytes": 1720,
+          "byte_identical": true
+        },
+        "encode_alaw.o": {
+          "original_bytes": 17504,
+          "replay_bytes": 17504,
+          "byte_identical": true
+        },
+        "encode_mpeg4.o": {
+          "original_bytes": 2200,
+          "replay_bytes": 2200,
+          "byte_identical": true
+        },
+        "encode_mulaw.o": {
+          "original_bytes": 17504,
+          "replay_bytes": 17504,
+          "byte_identical": true
+        },
+        "encode_s24be.o": {
+          "original_bytes": 1440,
+          "replay_bytes": 1440,
+          "byte_identical": true
+        },
+        "flac_encode_frame.o": {
+          "original_bytes": 14960,
+          "replay_bytes": 14960,
+          "byte_identical": true
+        },
+        "flac_frame.o": {
+          "original_bytes": 16336,
+          "replay_bytes": 16336,
+          "byte_identical": true
+        },
+        "flac_output_header.o": {
+          "original_bytes": 1312,
+          "replay_bytes": 1312,
+          "byte_identical": true
+        },
+        "flac_stream_info.o": {
+          "original_bytes": 1800,
+          "replay_bytes": 1800,
+          "byte_identical": true
+        },
+        "flac_total_samples.o": {
+          "original_bytes": 704,
+          "replay_bytes": 704,
+          "byte_identical": true
+        },
+        "hflip_row.o": {
+          "original_bytes": 1432,
+          "replay_bytes": 1432,
+          "byte_identical": true
+        },
+        "ima_wav_pcm_bytes.o": {
+          "original_bytes": 624,
+          "replay_bytes": 624,
+          "byte_identical": true
+        },
+        "md5_final.o": {
+          "original_bytes": 2504,
+          "replay_bytes": 2504,
+          "byte_identical": true
+        },
+        "md5_init.o": {
+          "original_bytes": 824,
+          "replay_bytes": 824,
+          "byte_identical": true
+        },
+        "md5_update.o": {
+          "original_bytes": 2872,
+          "replay_bytes": 2872,
+          "byte_identical": true
+        },
+        "parallel_decode.o": {
+          "original_bytes": 2520,
+          "replay_bytes": 2520,
+          "byte_identical": true
+        },
+        "parallel_encode.o": {
+          "original_bytes": 2384,
+          "replay_bytes": 2384,
+          "byte_identical": true
+        },
+        "png_file_collect.o": {
+          "original_bytes": 1856,
+          "replay_bytes": 1856,
+          "byte_identical": true
+        },
+        "png_file_header.o": {
+          "original_bytes": 2648,
+          "replay_bytes": 2648,
+          "byte_identical": true
+        },
+        "png_file_plan.o": {
+          "original_bytes": 5872,
+          "replay_bytes": 5872,
+          "byte_identical": true
+        },
+        "png_file_render.o": {
+          "original_bytes": 4952,
+          "replay_bytes": 4952,
+          "byte_identical": true
+        },
+        "qoi_decode.o": {
+          "original_bytes": 2192,
+          "replay_bytes": 2192,
+          "byte_identical": true
+        },
+        "qoi_encode.o": {
+          "original_bytes": 2952,
+          "replay_bytes": 2952,
+          "byte_identical": true
+        },
+        "qoi_encode_frame.o": {
+          "original_bytes": 3080,
+          "replay_bytes": 3080,
+          "byte_identical": true
+        },
+        "qoi_header.o": {
+          "original_bytes": 800,
+          "replay_bytes": 800,
+          "byte_identical": true
+        },
+        "range_chroma.o": {
+          "original_bytes": 1080,
+          "replay_bytes": 1080,
+          "byte_identical": true
+        },
+        "range_luma.o": {
+          "original_bytes": 1080,
+          "replay_bytes": 1080,
+          "byte_identical": true
+        },
+        "remux.o": {
+          "original_bytes": 3216,
+          "replay_bytes": 3216,
+          "byte_identical": true
+        },
+        "transcode.o": {
+          "original_bytes": 2376,
+          "replay_bytes": 2376,
+          "byte_identical": true
+        },
+        "wav_demux.o": {
+          "original_bytes": 2568,
+          "replay_bytes": 2568,
+          "byte_identical": true
+        },
+        "wav_format.o": {
+          "original_bytes": 2120,
+          "replay_bytes": 2120,
+          "byte_identical": true
+        },
+        "wav_header.o": {
+          "original_bytes": 1808,
+          "replay_bytes": 1808,
+          "byte_identical": true
+        },
+        "wav_stream_chunk.o": {
+          "original_bytes": 1608,
+          "replay_bytes": 1608,
+          "byte_identical": true
+        },
+        "wav_stream_extent.o": {
+          "original_bytes": 584,
+          "replay_bytes": 584,
+          "byte_identical": true
+        },
+        "wav_stream_frames.o": {
+          "original_bytes": 960,
+          "replay_bytes": 960,
+          "byte_identical": true
+        },
+        "wav_stream_start.o": {
+          "original_bytes": 736,
+          "replay_bytes": 736,
+          "byte_identical": true
+        },
+        "y4m_frame.o": {
+          "original_bytes": 808,
+          "replay_bytes": 808,
+          "byte_identical": true
+        },
+        "y4m_header.o": {
+          "original_bytes": 3296,
+          "replay_bytes": 3296,
+          "byte_identical": true
+        },
+        "y4m_size.o": {
+          "original_bytes": 616,
+          "replay_bytes": 616,
+          "byte_identical": true
+        },
+        "y4m_write_frame.o": {
+          "original_bytes": 816,
+          "replay_bytes": 816,
+          "byte_identical": true
+        },
+        "y4m_write_header.o": {
+          "original_bytes": 2768,
+          "replay_bytes": 2768,
+          "byte_identical": true
+        }
+      },
+      "linked_executable": {
+        "original_bytes": 17360552,
+        "replay_bytes": 17360552,
+        "byte_identical": true
+      }
+    },
+    "diagnostic": {
+      "generated_c": {
+        "decode_alaw.c": {
+          "original_bytes": 4541,
+          "replay_bytes": 4541,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_ima_wav_block.c": {
+          "original_bytes": 8692,
+          "replay_bytes": 8692,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_mulaw.c": {
+          "original_bytes": 4527,
+          "replay_bytes": 4527,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_s24be.c": {
+          "original_bytes": 1899,
+          "replay_bytes": 1899,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_alaw.c": {
+          "original_bytes": 64535,
+          "replay_bytes": 64535,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mpeg4.c": {
+          "original_bytes": 24584,
+          "replay_bytes": 24584,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mulaw.c": {
+          "original_bytes": 62329,
+          "replay_bytes": 62329,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_s24be.c": {
+          "original_bytes": 1897,
+          "replay_bytes": 1897,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_encode_frame.c": {
+          "original_bytes": 48330,
+          "replay_bytes": 48330,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_frame.c": {
+          "original_bytes": 61960,
+          "replay_bytes": 61960,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_output_header.c": {
+          "original_bytes": 9126,
+          "replay_bytes": 9126,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_stream_info.c": {
+          "original_bytes": 7854,
+          "replay_bytes": 7854,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_total_samples.c": {
+          "original_bytes": 2407,
+          "replay_bytes": 2407,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "hflip_row.c": {
+          "original_bytes": 3511,
+          "replay_bytes": 3511,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "ima_wav_pcm_bytes.c": {
+          "original_bytes": 1609,
+          "replay_bytes": 1609,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_final.c": {
+          "original_bytes": 14556,
+          "replay_bytes": 14556,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_init.c": {
+          "original_bytes": 5265,
+          "replay_bytes": 5265,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_update.c": {
+          "original_bytes": 14842,
+          "replay_bytes": 14842,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_decode.c": {
+          "original_bytes": 29771,
+          "replay_bytes": 29771,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_encode.c": {
+          "original_bytes": 28337,
+          "replay_bytes": 28337,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_collect.c": {
+          "original_bytes": 5666,
+          "replay_bytes": 5666,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_header.c": {
+          "original_bytes": 10906,
+          "replay_bytes": 10906,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_plan.c": {
+          "original_bytes": 24383,
+          "replay_bytes": 24383,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_render.c": {
+          "original_bytes": 27792,
+          "replay_bytes": 27792,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_decode.c": {
+          "original_bytes": 12877,
+          "replay_bytes": 12877,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode.c": {
+          "original_bytes": 13169,
+          "replay_bytes": 13169,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode_frame.c": {
+          "original_bytes": 12437,
+          "replay_bytes": 12437,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_header.c": {
+          "original_bytes": 3387,
+          "replay_bytes": 3387,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_chroma.c": {
+          "original_bytes": 1157,
+          "replay_bytes": 1157,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_luma.c": {
+          "original_bytes": 1155,
+          "replay_bytes": 1155,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "remux.c": {
+          "original_bytes": 26632,
+          "replay_bytes": 26632,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "transcode.c": {
+          "original_bytes": 22921,
+          "replay_bytes": 22921,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_demux.c": {
+          "original_bytes": 12015,
+          "replay_bytes": 12015,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_format.c": {
+          "original_bytes": 8682,
+          "replay_bytes": 8682,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_header.c": {
+          "original_bytes": 7537,
+          "replay_bytes": 7537,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_chunk.c": {
+          "original_bytes": 5818,
+          "replay_bytes": 5818,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_extent.c": {
+          "original_bytes": 1057,
+          "replay_bytes": 1057,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_frames.c": {
+          "original_bytes": 2449,
+          "replay_bytes": 2449,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_start.c": {
+          "original_bytes": 2649,
+          "replay_bytes": 2649,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_frame.c": {
+          "original_bytes": 3508,
+          "replay_bytes": 3508,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_header.c": {
+          "original_bytes": 10453,
+          "replay_bytes": 10453,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_size.c": {
+          "original_bytes": 1177,
+          "replay_bytes": 1177,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_frame.c": {
+          "original_bytes": 1612,
+          "replay_bytes": 1612,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_header.c": {
+          "original_bytes": 8450,
+          "replay_bytes": 8450,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        }
+      },
+      "generated_objects": {
+        "decode_alaw.o": {
+          "original_bytes": 1624,
+          "replay_bytes": 1624,
+          "byte_identical": true
+        },
+        "decode_ima_wav_block.o": {
+          "original_bytes": 2200,
+          "replay_bytes": 2200,
+          "byte_identical": true
+        },
+        "decode_mulaw.o": {
+          "original_bytes": 1624,
+          "replay_bytes": 1624,
+          "byte_identical": true
+        },
+        "decode_s24be.o": {
+          "original_bytes": 1720,
+          "replay_bytes": 1720,
+          "byte_identical": true
+        },
+        "encode_alaw.o": {
+          "original_bytes": 17504,
+          "replay_bytes": 17504,
+          "byte_identical": true
+        },
+        "encode_mpeg4.o": {
+          "original_bytes": 2200,
+          "replay_bytes": 2200,
+          "byte_identical": true
+        },
+        "encode_mulaw.o": {
+          "original_bytes": 17504,
+          "replay_bytes": 17504,
+          "byte_identical": true
+        },
+        "encode_s24be.o": {
+          "original_bytes": 1440,
+          "replay_bytes": 1440,
+          "byte_identical": true
+        },
+        "flac_encode_frame.o": {
+          "original_bytes": 14960,
+          "replay_bytes": 14960,
+          "byte_identical": true
+        },
+        "flac_frame.o": {
+          "original_bytes": 16336,
+          "replay_bytes": 16336,
+          "byte_identical": true
+        },
+        "flac_output_header.o": {
+          "original_bytes": 1312,
+          "replay_bytes": 1312,
+          "byte_identical": true
+        },
+        "flac_stream_info.o": {
+          "original_bytes": 1800,
+          "replay_bytes": 1800,
+          "byte_identical": true
+        },
+        "flac_total_samples.o": {
+          "original_bytes": 704,
+          "replay_bytes": 704,
+          "byte_identical": true
+        },
+        "hflip_row.o": {
+          "original_bytes": 1432,
+          "replay_bytes": 1432,
+          "byte_identical": true
+        },
+        "ima_wav_pcm_bytes.o": {
+          "original_bytes": 624,
+          "replay_bytes": 624,
+          "byte_identical": true
+        },
+        "md5_final.o": {
+          "original_bytes": 2504,
+          "replay_bytes": 2504,
+          "byte_identical": true
+        },
+        "md5_init.o": {
+          "original_bytes": 824,
+          "replay_bytes": 824,
+          "byte_identical": true
+        },
+        "md5_update.o": {
+          "original_bytes": 2872,
+          "replay_bytes": 2872,
+          "byte_identical": true
+        },
+        "parallel_decode.o": {
+          "original_bytes": 2520,
+          "replay_bytes": 2520,
+          "byte_identical": true
+        },
+        "parallel_encode.o": {
+          "original_bytes": 2384,
+          "replay_bytes": 2384,
+          "byte_identical": true
+        },
+        "png_file_collect.o": {
+          "original_bytes": 1856,
+          "replay_bytes": 1856,
+          "byte_identical": true
+        },
+        "png_file_header.o": {
+          "original_bytes": 2648,
+          "replay_bytes": 2648,
+          "byte_identical": true
+        },
+        "png_file_plan.o": {
+          "original_bytes": 5872,
+          "replay_bytes": 5872,
+          "byte_identical": true
+        },
+        "png_file_render.o": {
+          "original_bytes": 4952,
+          "replay_bytes": 4952,
+          "byte_identical": true
+        },
+        "qoi_decode.o": {
+          "original_bytes": 2192,
+          "replay_bytes": 2192,
+          "byte_identical": true
+        },
+        "qoi_encode.o": {
+          "original_bytes": 2952,
+          "replay_bytes": 2952,
+          "byte_identical": true
+        },
+        "qoi_encode_frame.o": {
+          "original_bytes": 3080,
+          "replay_bytes": 3080,
+          "byte_identical": true
+        },
+        "qoi_header.o": {
+          "original_bytes": 800,
+          "replay_bytes": 800,
+          "byte_identical": true
+        },
+        "range_chroma.o": {
+          "original_bytes": 1080,
+          "replay_bytes": 1080,
+          "byte_identical": true
+        },
+        "range_luma.o": {
+          "original_bytes": 1080,
+          "replay_bytes": 1080,
+          "byte_identical": true
+        },
+        "remux.o": {
+          "original_bytes": 3216,
+          "replay_bytes": 3216,
+          "byte_identical": true
+        },
+        "transcode.o": {
+          "original_bytes": 2376,
+          "replay_bytes": 2376,
+          "byte_identical": true
+        },
+        "wav_demux.o": {
+          "original_bytes": 2568,
+          "replay_bytes": 2568,
+          "byte_identical": true
+        },
+        "wav_format.o": {
+          "original_bytes": 2120,
+          "replay_bytes": 2120,
+          "byte_identical": true
+        },
+        "wav_header.o": {
+          "original_bytes": 1808,
+          "replay_bytes": 1808,
+          "byte_identical": true
+        },
+        "wav_stream_chunk.o": {
+          "original_bytes": 1608,
+          "replay_bytes": 1608,
+          "byte_identical": true
+        },
+        "wav_stream_extent.o": {
+          "original_bytes": 584,
+          "replay_bytes": 584,
+          "byte_identical": true
+        },
+        "wav_stream_frames.o": {
+          "original_bytes": 960,
+          "replay_bytes": 960,
+          "byte_identical": true
+        },
+        "wav_stream_start.o": {
+          "original_bytes": 736,
+          "replay_bytes": 736,
+          "byte_identical": true
+        },
+        "y4m_frame.o": {
+          "original_bytes": 808,
+          "replay_bytes": 808,
+          "byte_identical": true
+        },
+        "y4m_header.o": {
+          "original_bytes": 3296,
+          "replay_bytes": 3296,
+          "byte_identical": true
+        },
+        "y4m_size.o": {
+          "original_bytes": 616,
+          "replay_bytes": 616,
+          "byte_identical": true
+        },
+        "y4m_write_frame.o": {
+          "original_bytes": 816,
+          "replay_bytes": 816,
+          "byte_identical": true
+        },
+        "y4m_write_header.o": {
+          "original_bytes": 2768,
+          "replay_bytes": 2768,
+          "byte_identical": true
+        }
+      },
+      "linked_executable": {
+        "original_bytes": 17377560,
+        "replay_bytes": 17377560,
+        "byte_identical": true
+      }
+    },
+    "public-sanitized": {
+      "generated_c": {
+        "decode_alaw.c": {
+          "original_bytes": 4541,
+          "replay_bytes": 4541,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_ima_wav_block.c": {
+          "original_bytes": 8692,
+          "replay_bytes": 8692,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_mulaw.c": {
+          "original_bytes": 4527,
+          "replay_bytes": 4527,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_s24be.c": {
+          "original_bytes": 1899,
+          "replay_bytes": 1899,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_alaw.c": {
+          "original_bytes": 64535,
+          "replay_bytes": 64535,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mpeg4.c": {
+          "original_bytes": 24584,
+          "replay_bytes": 24584,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mulaw.c": {
+          "original_bytes": 62329,
+          "replay_bytes": 62329,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_s24be.c": {
+          "original_bytes": 1897,
+          "replay_bytes": 1897,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_encode_frame.c": {
+          "original_bytes": 48330,
+          "replay_bytes": 48330,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_frame.c": {
+          "original_bytes": 61960,
+          "replay_bytes": 61960,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_output_header.c": {
+          "original_bytes": 9126,
+          "replay_bytes": 9126,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_stream_info.c": {
+          "original_bytes": 7854,
+          "replay_bytes": 7854,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_total_samples.c": {
+          "original_bytes": 2407,
+          "replay_bytes": 2407,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "hflip_row.c": {
+          "original_bytes": 3511,
+          "replay_bytes": 3511,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "ima_wav_pcm_bytes.c": {
+          "original_bytes": 1609,
+          "replay_bytes": 1609,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_final.c": {
+          "original_bytes": 14556,
+          "replay_bytes": 14556,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_init.c": {
+          "original_bytes": 5265,
+          "replay_bytes": 5265,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_update.c": {
+          "original_bytes": 14842,
+          "replay_bytes": 14842,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_decode.c": {
+          "original_bytes": 29771,
+          "replay_bytes": 29771,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_encode.c": {
+          "original_bytes": 28337,
+          "replay_bytes": 28337,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_collect.c": {
+          "original_bytes": 5666,
+          "replay_bytes": 5666,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_header.c": {
+          "original_bytes": 10906,
+          "replay_bytes": 10906,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_plan.c": {
+          "original_bytes": 24383,
+          "replay_bytes": 24383,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_render.c": {
+          "original_bytes": 27792,
+          "replay_bytes": 27792,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_decode.c": {
+          "original_bytes": 12877,
+          "replay_bytes": 12877,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode.c": {
+          "original_bytes": 13169,
+          "replay_bytes": 13169,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode_frame.c": {
+          "original_bytes": 12437,
+          "replay_bytes": 12437,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_header.c": {
+          "original_bytes": 3387,
+          "replay_bytes": 3387,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_chroma.c": {
+          "original_bytes": 1157,
+          "replay_bytes": 1157,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_luma.c": {
+          "original_bytes": 1155,
+          "replay_bytes": 1155,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "remux.c": {
+          "original_bytes": 26632,
+          "replay_bytes": 26632,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "transcode.c": {
+          "original_bytes": 22921,
+          "replay_bytes": 22921,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_demux.c": {
+          "original_bytes": 12015,
+          "replay_bytes": 12015,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_format.c": {
+          "original_bytes": 8682,
+          "replay_bytes": 8682,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_header.c": {
+          "original_bytes": 7537,
+          "replay_bytes": 7537,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_chunk.c": {
+          "original_bytes": 5818,
+          "replay_bytes": 5818,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_extent.c": {
+          "original_bytes": 1057,
+          "replay_bytes": 1057,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_frames.c": {
+          "original_bytes": 2449,
+          "replay_bytes": 2449,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_start.c": {
+          "original_bytes": 2649,
+          "replay_bytes": 2649,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_frame.c": {
+          "original_bytes": 3508,
+          "replay_bytes": 3508,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_header.c": {
+          "original_bytes": 10453,
+          "replay_bytes": 10453,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_size.c": {
+          "original_bytes": 1177,
+          "replay_bytes": 1177,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_frame.c": {
+          "original_bytes": 1612,
+          "replay_bytes": 1612,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_header.c": {
+          "original_bytes": 8450,
+          "replay_bytes": 8450,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        }
+      },
+      "generated_objects": {
+        "decode_alaw.o": {
+          "original_bytes": 6704,
+          "replay_bytes": 6672,
+          "byte_identical": false
+        },
+        "decode_ima_wav_block.o": {
+          "original_bytes": 12504,
+          "replay_bytes": 12472,
+          "byte_identical": false
+        },
+        "decode_mulaw.o": {
+          "original_bytes": 6704,
+          "replay_bytes": 6672,
+          "byte_identical": false
+        },
+        "decode_s24be.o": {
+          "original_bytes": 5192,
+          "replay_bytes": 5160,
+          "byte_identical": false
+        },
+        "encode_alaw.o": {
+          "original_bytes": 26680,
+          "replay_bytes": 26648,
+          "byte_identical": false
+        },
+        "encode_mpeg4.o": {
+          "original_bytes": 5512,
+          "replay_bytes": 5480,
+          "byte_identical": false
+        },
+        "encode_mulaw.o": {
+          "original_bytes": 26680,
+          "replay_bytes": 26648,
+          "byte_identical": false
+        },
+        "encode_s24be.o": {
+          "original_bytes": 5176,
+          "replay_bytes": 5144,
+          "byte_identical": false
+        },
+        "flac_encode_frame.o": {
+          "original_bytes": 52168,
+          "replay_bytes": 52136,
+          "byte_identical": false
+        },
+        "flac_frame.o": {
+          "original_bytes": 73000,
+          "replay_bytes": 72968,
+          "byte_identical": false
+        },
+        "flac_output_header.o": {
+          "original_bytes": 20064,
+          "replay_bytes": 20032,
+          "byte_identical": false
+        },
+        "flac_stream_info.o": {
+          "original_bytes": 10272,
+          "replay_bytes": 10240,
+          "byte_identical": false
+        },
+        "flac_total_samples.o": {
+          "original_bytes": 2480,
+          "replay_bytes": 2464,
+          "byte_identical": false
+        },
+        "hflip_row.o": {
+          "original_bytes": 7336,
+          "replay_bytes": 7304,
+          "byte_identical": false
+        },
+        "ima_wav_pcm_bytes.o": {
+          "original_bytes": 2152,
+          "replay_bytes": 2120,
+          "byte_identical": false
+        },
+        "md5_final.o": {
+          "original_bytes": 14704,
+          "replay_bytes": 14672,
+          "byte_identical": false
+        },
+        "md5_init.o": {
+          "original_bytes": 3496,
+          "replay_bytes": 3480,
+          "byte_identical": false
+        },
+        "md5_update.o": {
+          "original_bytes": 15688,
+          "replay_bytes": 15656,
+          "byte_identical": false
+        },
+        "parallel_decode.o": {
+          "original_bytes": 11712,
+          "replay_bytes": 11680,
+          "byte_identical": false
+        },
+        "parallel_encode.o": {
+          "original_bytes": 5496,
+          "replay_bytes": 5464,
+          "byte_identical": false
+        },
+        "png_file_collect.o": {
+          "original_bytes": 7552,
+          "replay_bytes": 7520,
+          "byte_identical": false
+        },
+        "png_file_header.o": {
+          "original_bytes": 14160,
+          "replay_bytes": 14128,
+          "byte_identical": false
+        },
+        "png_file_plan.o": {
+          "original_bytes": 22208,
+          "replay_bytes": 22176,
+          "byte_identical": false
+        },
+        "png_file_render.o": {
+          "original_bytes": 20120,
+          "replay_bytes": 20120,
+          "byte_identical": false
+        },
+        "qoi_decode.o": {
+          "original_bytes": 12928,
+          "replay_bytes": 12896,
+          "byte_identical": false
+        },
+        "qoi_encode.o": {
+          "original_bytes": 19008,
+          "replay_bytes": 18976,
+          "byte_identical": false
+        },
+        "qoi_encode_frame.o": {
+          "original_bytes": 19912,
+          "replay_bytes": 19896,
+          "byte_identical": false
+        },
+        "qoi_header.o": {
+          "original_bytes": 5792,
+          "replay_bytes": 5760,
+          "byte_identical": false
+        },
+        "range_chroma.o": {
+          "original_bytes": 2432,
+          "replay_bytes": 2400,
+          "byte_identical": false
+        },
+        "range_luma.o": {
+          "original_bytes": 2424,
+          "replay_bytes": 2392,
+          "byte_identical": false
+        },
+        "remux.o": {
+          "original_bytes": 15752,
+          "replay_bytes": 15720,
+          "byte_identical": false
+        },
+        "transcode.o": {
+          "original_bytes": 7616,
+          "replay_bytes": 7584,
+          "byte_identical": false
+        },
+        "wav_demux.o": {
+          "original_bytes": 16768,
+          "replay_bytes": 16736,
+          "byte_identical": false
+        },
+        "wav_format.o": {
+          "original_bytes": 13560,
+          "replay_bytes": 13528,
+          "byte_identical": false
+        },
+        "wav_header.o": {
+          "original_bytes": 9928,
+          "replay_bytes": 9896,
+          "byte_identical": false
+        },
+        "wav_stream_chunk.o": {
+          "original_bytes": 7680,
+          "replay_bytes": 7648,
+          "byte_identical": false
+        },
+        "wav_stream_extent.o": {
+          "original_bytes": 2104,
+          "replay_bytes": 2072,
+          "byte_identical": false
+        },
+        "wav_stream_frames.o": {
+          "original_bytes": 5456,
+          "replay_bytes": 5424,
+          "byte_identical": false
+        },
+        "wav_stream_start.o": {
+          "original_bytes": 2872,
+          "replay_bytes": 2840,
+          "byte_identical": false
+        },
+        "y4m_frame.o": {
+          "original_bytes": 3400,
+          "replay_bytes": 3368,
+          "byte_identical": false
+        },
+        "y4m_header.o": {
+          "original_bytes": 13528,
+          "replay_bytes": 13496,
+          "byte_identical": false
+        },
+        "y4m_size.o": {
+          "original_bytes": 2128,
+          "replay_bytes": 2096,
+          "byte_identical": false
+        },
+        "y4m_write_frame.o": {
+          "original_bytes": 2744,
+          "replay_bytes": 2712,
+          "byte_identical": false
+        },
+        "y4m_write_header.o": {
+          "original_bytes": 7912,
+          "replay_bytes": 7880,
+          "byte_identical": false
+        }
+      },
+      "linked_executable": {
+        "original_bytes": 17792728,
+        "replay_bytes": 17792728,
+        "byte_identical": false
+      }
+    },
+    "diagnostic-sanitized": {
+      "generated_c": {
+        "decode_alaw.c": {
+          "original_bytes": 4541,
+          "replay_bytes": 4541,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_ima_wav_block.c": {
+          "original_bytes": 8692,
+          "replay_bytes": 8692,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_mulaw.c": {
+          "original_bytes": 4527,
+          "replay_bytes": 4527,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "decode_s24be.c": {
+          "original_bytes": 1899,
+          "replay_bytes": 1899,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_alaw.c": {
+          "original_bytes": 64535,
+          "replay_bytes": 64535,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mpeg4.c": {
+          "original_bytes": 24584,
+          "replay_bytes": 24584,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_mulaw.c": {
+          "original_bytes": 62329,
+          "replay_bytes": 62329,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "encode_s24be.c": {
+          "original_bytes": 1897,
+          "replay_bytes": 1897,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_encode_frame.c": {
+          "original_bytes": 48330,
+          "replay_bytes": 48330,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_frame.c": {
+          "original_bytes": 61960,
+          "replay_bytes": 61960,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_output_header.c": {
+          "original_bytes": 9126,
+          "replay_bytes": 9126,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_stream_info.c": {
+          "original_bytes": 7854,
+          "replay_bytes": 7854,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "flac_total_samples.c": {
+          "original_bytes": 2407,
+          "replay_bytes": 2407,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "hflip_row.c": {
+          "original_bytes": 3511,
+          "replay_bytes": 3511,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "ima_wav_pcm_bytes.c": {
+          "original_bytes": 1609,
+          "replay_bytes": 1609,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_final.c": {
+          "original_bytes": 14556,
+          "replay_bytes": 14556,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_init.c": {
+          "original_bytes": 5265,
+          "replay_bytes": 5265,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "md5_update.c": {
+          "original_bytes": 14842,
+          "replay_bytes": 14842,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_decode.c": {
+          "original_bytes": 29771,
+          "replay_bytes": 29771,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "parallel_encode.c": {
+          "original_bytes": 28337,
+          "replay_bytes": 28337,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_collect.c": {
+          "original_bytes": 5666,
+          "replay_bytes": 5666,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_header.c": {
+          "original_bytes": 10906,
+          "replay_bytes": 10906,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_plan.c": {
+          "original_bytes": 24383,
+          "replay_bytes": 24383,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "png_file_render.c": {
+          "original_bytes": 27792,
+          "replay_bytes": 27792,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_decode.c": {
+          "original_bytes": 12877,
+          "replay_bytes": 12877,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode.c": {
+          "original_bytes": 13169,
+          "replay_bytes": 13169,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_encode_frame.c": {
+          "original_bytes": 12437,
+          "replay_bytes": 12437,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "qoi_header.c": {
+          "original_bytes": 3387,
+          "replay_bytes": 3387,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_chroma.c": {
+          "original_bytes": 1157,
+          "replay_bytes": 1157,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "range_luma.c": {
+          "original_bytes": 1155,
+          "replay_bytes": 1155,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "remux.c": {
+          "original_bytes": 26632,
+          "replay_bytes": 26632,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "transcode.c": {
+          "original_bytes": 22921,
+          "replay_bytes": 22921,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_demux.c": {
+          "original_bytes": 12015,
+          "replay_bytes": 12015,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_format.c": {
+          "original_bytes": 8682,
+          "replay_bytes": 8682,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_header.c": {
+          "original_bytes": 7537,
+          "replay_bytes": 7537,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_chunk.c": {
+          "original_bytes": 5818,
+          "replay_bytes": 5818,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_extent.c": {
+          "original_bytes": 1057,
+          "replay_bytes": 1057,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_frames.c": {
+          "original_bytes": 2449,
+          "replay_bytes": 2449,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "wav_stream_start.c": {
+          "original_bytes": 2649,
+          "replay_bytes": 2649,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_frame.c": {
+          "original_bytes": 3508,
+          "replay_bytes": 3508,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_header.c": {
+          "original_bytes": 10453,
+          "replay_bytes": 10453,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_size.c": {
+          "original_bytes": 1177,
+          "replay_bytes": 1177,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_frame.c": {
+          "original_bytes": 1612,
+          "replay_bytes": 1612,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        },
+        "y4m_write_header.c": {
+          "original_bytes": 8450,
+          "replay_bytes": 8450,
+          "byte_identical": true,
+          "original_equals_unfiltered": true
+        }
+      },
+      "generated_objects": {
+        "decode_alaw.o": {
+          "original_bytes": 6704,
+          "replay_bytes": 6672,
+          "byte_identical": false
+        },
+        "decode_ima_wav_block.o": {
+          "original_bytes": 12504,
+          "replay_bytes": 12472,
+          "byte_identical": false
+        },
+        "decode_mulaw.o": {
+          "original_bytes": 6704,
+          "replay_bytes": 6672,
+          "byte_identical": false
+        },
+        "decode_s24be.o": {
+          "original_bytes": 5192,
+          "replay_bytes": 5160,
+          "byte_identical": false
+        },
+        "encode_alaw.o": {
+          "original_bytes": 26680,
+          "replay_bytes": 26648,
+          "byte_identical": false
+        },
+        "encode_mpeg4.o": {
+          "original_bytes": 5512,
+          "replay_bytes": 5480,
+          "byte_identical": false
+        },
+        "encode_mulaw.o": {
+          "original_bytes": 26680,
+          "replay_bytes": 26648,
+          "byte_identical": false
+        },
+        "encode_s24be.o": {
+          "original_bytes": 5176,
+          "replay_bytes": 5160,
+          "byte_identical": false
+        },
+        "flac_encode_frame.o": {
+          "original_bytes": 52168,
+          "replay_bytes": 52136,
+          "byte_identical": false
+        },
+        "flac_frame.o": {
+          "original_bytes": 73000,
+          "replay_bytes": 72968,
+          "byte_identical": false
+        },
+        "flac_output_header.o": {
+          "original_bytes": 20064,
+          "replay_bytes": 20048,
+          "byte_identical": false
+        },
+        "flac_stream_info.o": {
+          "original_bytes": 10272,
+          "replay_bytes": 10256,
+          "byte_identical": false
+        },
+        "flac_total_samples.o": {
+          "original_bytes": 2496,
+          "replay_bytes": 2464,
+          "byte_identical": false
+        },
+        "hflip_row.o": {
+          "original_bytes": 7336,
+          "replay_bytes": 7304,
+          "byte_identical": false
+        },
+        "ima_wav_pcm_bytes.o": {
+          "original_bytes": 2152,
+          "replay_bytes": 2120,
+          "byte_identical": false
+        },
+        "md5_final.o": {
+          "original_bytes": 14704,
+          "replay_bytes": 14672,
+          "byte_identical": false
+        },
+        "md5_init.o": {
+          "original_bytes": 3512,
+          "replay_bytes": 3480,
+          "byte_identical": false
+        },
+        "md5_update.o": {
+          "original_bytes": 15688,
+          "replay_bytes": 15688,
+          "byte_identical": false
+        },
+        "parallel_decode.o": {
+          "original_bytes": 11712,
+          "replay_bytes": 11696,
+          "byte_identical": false
+        },
+        "parallel_encode.o": {
+          "original_bytes": 5496,
+          "replay_bytes": 5480,
+          "byte_identical": false
+        },
+        "png_file_collect.o": {
+          "original_bytes": 7552,
+          "replay_bytes": 7536,
+          "byte_identical": false
+        },
+        "png_file_header.o": {
+          "original_bytes": 14160,
+          "replay_bytes": 14128,
+          "byte_identical": false
+        },
+        "png_file_plan.o": {
+          "original_bytes": 22208,
+          "replay_bytes": 22176,
+          "byte_identical": false
+        },
+        "png_file_render.o": {
+          "original_bytes": 20152,
+          "replay_bytes": 20120,
+          "byte_identical": false
+        },
+        "qoi_decode.o": {
+          "original_bytes": 12928,
+          "replay_bytes": 12896,
+          "byte_identical": false
+        },
+        "qoi_encode.o": {
+          "original_bytes": 19008,
+          "replay_bytes": 18976,
+          "byte_identical": false
+        },
+        "qoi_encode_frame.o": {
+          "original_bytes": 19928,
+          "replay_bytes": 19896,
+          "byte_identical": false
+        },
+        "qoi_header.o": {
+          "original_bytes": 5792,
+          "replay_bytes": 5760,
+          "byte_identical": false
+        },
+        "range_chroma.o": {
+          "original_bytes": 2432,
+          "replay_bytes": 2400,
+          "byte_identical": false
+        },
+        "range_luma.o": {
+          "original_bytes": 2424,
+          "replay_bytes": 2392,
+          "byte_identical": false
+        },
+        "remux.o": {
+          "original_bytes": 15752,
+          "replay_bytes": 15720,
+          "byte_identical": false
+        },
+        "transcode.o": {
+          "original_bytes": 7616,
+          "replay_bytes": 7584,
+          "byte_identical": false
+        },
+        "wav_demux.o": {
+          "original_bytes": 16768,
+          "replay_bytes": 16752,
+          "byte_identical": false
+        },
+        "wav_format.o": {
+          "original_bytes": 13560,
+          "replay_bytes": 13544,
+          "byte_identical": false
+        },
+        "wav_header.o": {
+          "original_bytes": 9928,
+          "replay_bytes": 9912,
+          "byte_identical": false
+        },
+        "wav_stream_chunk.o": {
+          "original_bytes": 7680,
+          "replay_bytes": 7648,
+          "byte_identical": false
+        },
+        "wav_stream_extent.o": {
+          "original_bytes": 2104,
+          "replay_bytes": 2072,
+          "byte_identical": false
+        },
+        "wav_stream_frames.o": {
+          "original_bytes": 5456,
+          "replay_bytes": 5424,
+          "byte_identical": false
+        },
+        "wav_stream_start.o": {
+          "original_bytes": 2872,
+          "replay_bytes": 2840,
+          "byte_identical": false
+        },
+        "y4m_frame.o": {
+          "original_bytes": 3416,
+          "replay_bytes": 3384,
+          "byte_identical": false
+        },
+        "y4m_header.o": {
+          "original_bytes": 13528,
+          "replay_bytes": 13496,
+          "byte_identical": false
+        },
+        "y4m_size.o": {
+          "original_bytes": 2128,
+          "replay_bytes": 2096,
+          "byte_identical": false
+        },
+        "y4m_write_frame.o": {
+          "original_bytes": 2744,
+          "replay_bytes": 2712,
+          "byte_identical": false
+        },
+        "y4m_write_header.o": {
+          "original_bytes": 7912,
+          "replay_bytes": 7880,
+          "byte_identical": false
+        }
+      },
+      "linked_executable": {
+        "original_bytes": 17856376,
+        "replay_bytes": 17856376,
+        "byte_identical": false
+      }
+    }
+  }
+}
