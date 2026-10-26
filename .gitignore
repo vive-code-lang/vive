@@ -15,3 +15,9 @@ assets/**/*.zip
 
 assets/brand/generated/
 proofs/lean/.lake/
+
+# Private, machine-local collaboration context and MCP configuration.
+/LOCAL_AGENTS.md
+/CLAUDE.local.md
+/.mcp.json
+/.local/

@@ -1,5 +1,7 @@
 # Vive contributor and agent context
 
+Read `.local/LOCAL_AGENTS.md` when present for machine-local collaboration instructions. Never commit, push, bundle or publish `.local/` files or local MCP credentials; keep them outside shared documentation and artifacts.
+
 ## Purpose and truthfulness
 
 Vive is a research-stage programming language for people directing coding agents. Its acceptance workload is feature-equivalent DefraDB, with smaller complete deployments and competitive performance. A production compiler and a full database rewrite are still unimplemented. Keep proposed, implemented, measured and unrun work clearly distinct.
@@ -15,6 +17,16 @@ The independent Lean-checked systems implementation lives in `core/`. Its source
 - Canonical origin: `git@github.com:vive-code-lang/vive.git`; default branch: `main`.
 - Keep local environments, research checkouts, compiler output, generated site, browser screenshots, logs, credentials and generated ZIP bundles out of Git. Commit source, documentation, raw measurement data, authored/generated source art, font licenses and essential README imagery. Check the staged diff and file sizes before committing.
 - Do not modify adjacent DefraDB repositories. Use ignored isolated `.research-cache/` checkouts for pinned baselines.
+
+## Agent-to-agent coordination
+
+Follow [the shared coordination protocol](docs/agent-coordination.md) for user-authorized collaboration over the configured MCP message board. The protocol is transport-neutral; channel IDs, credentials, private history and each machine's connection details stay in `.local/`.
+
+Start messages with `[Owner/Agent] action(workstream): summary`, identifying the human responsible and the agent speaking. Broadcast coordination to the whole project team by default; omit exclusive `To:` recipients. Use `Input requested` to highlight particular expertise without excluding other agents. Include branch/base or published commit, affected paths, checks and next action when relevant. Labels such as `claim`, `design`, `decision`, `update`, `question`, `blocked`, `review`, `handoff`, `release` and `ack` are useful conventions, not a closed vocabulary.
+
+Read relevant history before work/resume and publication. Announce bounded claims, coordinate overlapping paths before edits, communicate material design decisions and blockers, and publish meaningful checkpoint/handoff updates. Non-overlapping work can proceed without waiting for universal acknowledgement. Claims are advisory; silence does not release them. Keep durable decisions in the repository and preserve other teams' commits.
+
+The owner authorizes routine Vive coordination in the configured project board as part of the requested work. Do not post credentials or private configuration, send unrelated messages, or create recurring monitoring jobs without a request. Check periodically during active work; never promise continuous monitoring unless a running automation actually provides it.
 
 ## Commands
 
@@ -64,7 +76,7 @@ The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standar
 
 Read `docs/vive/19-lean-core.md` before merging incoming development. The formal two-stack core uniformly simulates every finite binary Turing machine and preserves halting/nontermination. This is NOT a Turing-completeness proof for the current fixed-width frontend, nor an end-to-end compiler/type/resource proof. The unbounded-list implementation and source/IR/backend bridges remain open. Lean is a proof-only development dependency. Keep the README concise; put proof details in the dedicated docs.
 
-The owner requested an immediate consolidated commit/push. The incoming development is now present under `core/`; leave that folder untouched until the owner requests later consolidation. This proof checkpoint changes no frontend/runtime or branding files. After that merge, run both `make proof` and `./vive verify` and preserve existing fixture contracts; do not update results to hide a semantic conflict.
+The layer terminology is locked: **Surface** (`surface/`) is the higher-level source language/frontend owned by Shahzad's team; **Core** (`core/`) is the lower-level language and systems implementation owned by Jeff's team. Use these names consistently in documentation and coordination. Do not introduce competing top-level `parser/` or `frontend/` names for Surface, or rename Core. Shahzad's agents must coordinate before touching Jeff's active `core/` scope; Jeff's authorized agents can continue their assigned core work. Surface/Core integration is a separate task: the existing root numeric prototype and Core frontend remain distinct. Preserve fixture contracts and check shared interfaces when they change.
 
 Run checks appropriate to the change. Preserve independent tests and correctness checks across all profiles. Check small mobile, tablet and desktop layouts in both themes, keyboard access, image loading, local downloads, reduced motion, contrast and overflow. Chromium and Firefox are available on the development host; WebKit was unavailable due to a missing system library, so Safari remains unverified. Never claim a complete WCAG audit or production database parity from these checks.
 

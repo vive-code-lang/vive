@@ -38,6 +38,7 @@ PAGES = [
  ('14-size-optimization','Smaller binaries: experiments'),
  ('15-defra-baselines','Defra builds & first primitive'),
  ('16-vive-identity','Vive naming'), ('design-identity','Design identity & assets'),
+ ('agent-coordination','Agent coordination'),
  ('13-roadmap','Roadmap & risks'), ('examples','Proposed program examples'), ('bibliography','Sources & provenance')]
 
 
@@ -104,7 +105,7 @@ def build():
         from compiler import build as compile_kernel
         compile_kernel(ROOT / 'examples/prototype/kernel.vive', 'wasm', 'size', SITE / 'assets/kernel.wasm')
     index = []
-    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md']
+    sources = sorted(DOCS.rglob('*.md')) + [ROOT/'docs/design-identity.md', ROOT/'docs/agent-coordination.md']
     for source in sources:
         relative = source.relative_to(DOCS) if source.is_relative_to(DOCS) else Path(source.name)
         text = source.read_text()
