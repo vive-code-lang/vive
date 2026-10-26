@@ -32,6 +32,8 @@ Values now accepts opaque `resource` declarations in ordinary package source. Th
 
 The host adapter must also attribute each completion to the operation that issued it. A late reply for a reused slot can otherwise settle the new acquisition. If the same acquisition issues several operations, its generation alone cannot distinguish their replies. Core's I/O and reactor models show how an adapter can match requests and ignore retired tags after a slot is reused. [Completion identity](../../Vive/Io.lean) · [Slot reuse](../../Vive/Reactor.lean)
 
+When two workers return, the caller may need each outcome to know which resource it holds. The existing fork gives one combined success bit. The join study proves when that bit recovers the exact return states, checks the real read-worker signatures and runs a two-bit alternative through the same native scheduler. [Fork outcomes](fork/README.md)
+
 ## Reproduce
 
 Run from `core/` with the pinned Lean toolchain. The final command diagnoses the conflicting states in `resource.vive`.

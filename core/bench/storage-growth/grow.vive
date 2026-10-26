@@ -1,0 +1,78 @@
+import storage
+
+# The same state is inspected after success and after a refused resize.
+# Occupied slots lie on either side of a hole. New slots start vacant and
+# newly exposed words start at zero. Growth never changes the resident owners.
+proc grow in requested:word result?:word ok requested result err requested
+  locals keys:slots<owner> data:owner item:owner seen:ref<owner> cap:word total:word x:word n:word
+  slots.init keys 9 else refused
+  owner.from item 42 else clean_keys
+  slots.put keys 2 item else held
+  owner.from item 77 else clean_keys
+  slots.put keys 8 item else held
+  owner.from data 19 23 else clean_keys
+  set total 0
+  slots.reserve keys requested -> count grow_owner
+count:
+  set total 1
+grow_owner:
+  owner.grow data requested -> grown inspect
+grown:
+  add total total 2
+inspect:
+  slots.capacity cap keys
+  mul total total 33
+  add total total cap
+  slots.len n keys
+  mul total total 33
+  add total total n
+  owner.len n data
+  mul total total 33
+  add total total n
+  slots.borrow seen keys 2 else broken
+  ref.load x seen 0 else broken_view
+  drop seen
+  mul total total 33
+  add total total x
+  slots.borrow seen keys 8 else broken
+  ref.load x seen 0 else broken_view
+  drop seen
+  mul total total 33
+  add total total x
+  slots.has keys 6 -> broken tail
+tail:
+  slots.has keys 9 -> broken words
+words:
+  owner.load x data 1 else broken
+  mul total total 33
+  add total total x
+  lt 2 n -> newword done
+newword:
+  sub n n 1
+  owner.load x data n else broken
+  add total total x
+done:
+  set result total
+  drop data
+  drop keys
+  return ok
+broken_view:
+  fault
+broken:
+  fault
+held:
+  drop item
+clean_keys:
+  drop keys
+refused:
+  return err
+end
+
+resource ResizePending token:owner
+
+proc reserve_pending in arr:slots<ResizePending> n:word ok = err =
+  slots.reserve arr n else retained
+  return ok
+retained:
+  return err
+end

@@ -1,0 +1,27 @@
+proc main in a x b y ok - err -
+  alloc a 1 else failed
+  alloc b 1 else one
+  set x 0
+  set y 1
+  fork work work with a x -> good bad
+good:
+  cleanup
+  return ok
+bad:
+  cleanup
+  return err
+one:
+  release a
+failed:
+  return err
+end
+
+proc work in handle:owner accepted:word ok accepted:word err accepted:word
+  eq accepted 1 -> committed refused
+committed:
+  release handle
+  return ok
+refused:
+  release handle
+  return err
+end
