@@ -60,6 +60,7 @@ def inspect(ffprobe, path):
                 assert positions[0xf7] == 1
                 cues.append((ticks, positions[0xf1], positions[0xf0]))
     assert cues == [key[:3] for key in keys]
+    seeks = []
     for ticks, _, _, body in keys:
         interval = f"{ticks//1000}.{ticks%1000:03}%+#1"
         report = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0",
@@ -69,8 +70,9 @@ def inspect(ffprobe, path):
         assert not report.stderr, report.stderr
         first, = json.loads(report.stdout)["packets"]
         assert (int(first["pts"]), int(first["pos"]), "K" in first["flags"]) == (ticks, body, True)
+        seeks.append({"interval":interval, "expected_block_body":body, "packet":first})
     return {"seek_entries": len(entries), "clusters": sum(t == CLUSTER for t, *_ in roots),
-            "resolved_cues": cues, "successful_keyframe_seeks": len(keys)}
+            "resolved_cues": cues, "successful_keyframe_seeks": len(seeks), "stock_seeks":seeks}
 
 
 if __name__ == "__main__":

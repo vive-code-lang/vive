@@ -14,6 +14,8 @@ Track encoder names are preserved in both output modes. Seekable output reserves
 
 ## Run
 
+The Linux cohort compares the complete command with stock FFmpeg and the same Vive application relinked to use FFmpeg's muxer. [Wall time and linked size](bench/)
+
 ```sh
 python3 ports/ffmpeg/build.py --parallel-recode --ffmpeg-build "$FFMPEG_BUILD" \
   --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/app"
