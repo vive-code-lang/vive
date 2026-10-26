@@ -12,7 +12,7 @@ This port runs checked Vive sample conversion inside FFmpeg 8.1.1's registered P
 
 FFmpeg stores 24-bit samples in the high three bytes of a native S32 lane. Its native 8-bit frame lanes are unsigned. The adapter chooses an endian layout and an optional sign-bit bias. Three scalar Vive procedures implement those two conventions. The same-width maps transport float bit patterns, including signed zero and NaN payloads, without floating-point arithmetic. [Checked source](linear.vive) · [Registered adapter](linear_pcm.h)
 
-The callback checks each native plane against its own backing AVBufferRef. A refused conversion releases the incomplete packet or frame without publishing it. A complete channel group followed by a truncated group follows FFmpeg's normal packet policy. Specialized wire formats in upstream `pcm.c` still use FFmpeg's DAUD, SGA, LXF, VIDC and scaled F16LE/F24LE implementations. DVD and Blu-ray PCM have separate upstream codec implementations. G.711 and the pre-existing signed S24BE experiment keep their checked callbacks when those configure options are enabled. [Pinned upstream codec](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pcm.c)
+The callback checks each native plane against its own backing AVBufferRef. A refused conversion releases the incomplete packet or frame without publishing it. A complete channel group followed by a truncated group follows FFmpeg's normal packet policy. The separate special PCM option handles DAUD, SGA, LXF, VIDC and scaled F16LE/F24LE. DVD and Blu-ray run through their own checked payload adapters. [Special PCM](special/README.md) · [Disc PCM](disc/README.md). G.711 and the pre-existing signed S24BE experiment keep their checked callbacks when those configure options are enabled. [Pinned upstream codec](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/pcm.c)
 
 ## Reproduce
 
@@ -56,3 +56,16 @@ python3 ports/ffmpeg/pcm/check.py --build "$base" --hooks "$base/hooks" \
 ```
 
 The patch retains short upstream configure and codec context under FFmpeg's LGPL terms. The adapter, Vive implementation and qualification code use the repository license. [FFmpeg patch](linear-pcm.patch) · [LGPL 2.1](../upstream/licenses/COPYING.LGPLv2.1) · [LGPL 3](../upstream/licenses/COPYING.LGPLv3)
+
+
+## Complete PCM registry
+
+One FFmpeg build enabled the G.711, previous S24BE, linear PCM, special PCM and disc PCM patches together. The public AVCodec fixture opened and exercised all 31 encoders and 35 decoders named `pcm_*` in FFmpeg 8.1.1. The unmodified stock build advertised the same names. The test checks bytes and metadata as well as registration. Disc header parsing, FFmpeg object ownership and packet boundaries remain in the upstream integration. [Combined receipt](registry.json)
+
+The combined diagnostic build takes the five patches in G.711, PCM24, linear PCM, special PCM and disc PCM order and enables both `VIVE_LINEAR_PCM_TESTS` and `VIVE_SPECIAL_PCM_TESTS`. With an uninstrumented linear-only and special-only build as controls, rerun the public tests with:
+
+```sh
+python3 ports/ffmpeg/pcm/registry_check.py --stock "$stock" --combined "$combined" \
+  --linear-control "$linear_control" --special-control "$special_control" \
+  --revision "$core_revision" --out registry.json
+```
