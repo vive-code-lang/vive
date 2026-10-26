@@ -12,9 +12,9 @@ from reference import CACHE, REVISION
 
 FAMILIES = ["decoders", "encoders", "demuxers", "muxers", "filters", "parsers", "bsfs", "protocols", "indevs", "outdevs"]
 CODECS = ["pcm_alaw", "pcm_mulaw", "qoi"]
-VIVE = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be"],
+VIVE = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be", "flac"],
         "demuxers": ["wav", "yuv4mpegpipe", "flac"], "muxers": ["wav", "yuv4mpegpipe"], "filters": ["volume"]}
-SUBSTITUTED = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be"],
+SUBSTITUTED = {"decoders": [*CODECS, "adpcm_ima_wav", "flac", "pcm_s24be"], "encoders": [*CODECS, "pcm_s24be", "flac"],
                "demuxers": ["yuv4mpegpipe"], "muxers": ["yuv4mpegpipe"], "filters": ["volume"]}
 
 
@@ -35,7 +35,8 @@ def main():
     report = {"upstream": REVISION, "rows": rows,
               "partial_components": {
                   "h264": "Checked NAL extraction in Annex B and length-prefixed streams. The 8-bit little-endian 4x4 full and DC-only inverse transform slots use Vive. Entropy decoding, prediction, grouped transforms and output frames remain upstream.",
-                  "hevc": "Checked NAL extraction in Annex B and length-prefixed streams. Picture reconstruction and output frames remain upstream."},
+                  "hevc": "Checked NAL extraction in Annex B and length-prefixed streams. Picture reconstruction and output frames remain upstream.",
+                  "png,apng": "Checked byte reconstruction for all five scanline filters on ordinary and Adam7 rows. Chunk handling, inflation, color expansion and animation compositing remain upstream."},
               "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."}
     output = json.dumps(report, indent=2) + "\n"
     if args.out: args.out.write_text(output)

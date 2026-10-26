@@ -16,10 +16,12 @@ ROOT = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import prepare
 from flac_build import library as flac_library
+from flac_encode_build import library as flac_encoder_library
 from h264_idct_build import NAMES as IDCT_NAMES, library as idct_library
 from h264_nal_build import library as nal_library
 from ima_build import library as ima_library
 from pcm24_build import library as pcm24_library
+from png_build import ENTRIES as PNG_ENTRIES, library as png_library
 from qoi_build import library as qoi_library
 from volume_build import library as volume_library
 from y4m_build import library as y4m_library
@@ -27,13 +29,15 @@ sys.path.insert(0, str(PORT))
 from reference import CACHE, REVISION, configure_args
 
 PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac": "flac",
-           "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct"}
+           "volume": "volume", "pcm24": "pcm24", "nal": "h264_nal", "h264-idct": "h264_idct",
+           "png": "png", "flac-encode": "flac_encode"}
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "encode_mulaw", "decode_s24be", "encode_s24be"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",), "libavcodec/adpcm": ("decode_ima_wav_plane",),
            "libavcodec/flacdec": ("flac_frame",), "libavcodec/h2645_parse": ("h264_nal_plan", "h264_nal_unpack", "h264_nal_next", "h264_nal_bits"),
            "libavcodec/h264dsp": IDCT_NAMES,
+           "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": ("flac_encode_frame",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
            "libavfilter/af_volume": ("volume_s16le",)}
@@ -71,9 +75,10 @@ def libraries(out, compiler, cc):
     standalone = out / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
-    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library, idct_library):
+    for library in (qoi_library, ima_library, y4m_library, pcm24_library, nal_library, idct_library, png_library):
         library(link, compiler, cc)
     flac_library(link, compiler, cc, ROOT)
+    flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
     return link
 
@@ -84,7 +89,7 @@ def symbols(target, mode):
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
-        enabled = mode == "vive" and (unit != "libavcodec/h264dsp" or sys.byteorder == "little")
+        enabled = mode == "vive" and (unit not in ("libavcodec/h264dsp", "libavcodec/flacenc") or sys.byteorder == "little")
         wanted = {"vive_" + x for x in expected} if enabled else set()
         if selected != wanted:
             raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
@@ -117,10 +122,11 @@ def build(args):
         target.mkdir(exist_ok=True)
         flags = ["--disable-autodetect", "--disable-doc", "--disable-debug", "--disable-ffplay"]
         if args.profile == "checked":
-            flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov", "--enable-muxer=mov",
-                     "--enable-decoder=h264,hevc", "--enable-parser=h264,hevc", "--enable-filter=asetnsamples,asplit,aperms",
+            flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov,image_png_pipe,apng", "--enable-muxer=mov,apng",
+                     "--enable-decoder=h264,hevc,png,apng", "--enable-encoder=png,apng", "--enable-parser=h264,hevc,png",
+                     "--enable-filter=asetnsamples,asplit,aperms",
                      "--enable-protocol=md5"]
-        flags += [f"--cc={args.cc}", "--enable-version3"]
+        flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         if mode == "vive":
             apply_patches(stock, src, out)
             link = libraries(out, args.native_c.resolve(), args.cc)
