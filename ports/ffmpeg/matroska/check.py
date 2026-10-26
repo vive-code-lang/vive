@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from fractions import Fraction
+import os
 import json
 from pathlib import Path
 import struct
@@ -38,23 +39,24 @@ def compare(app, ffmpeg, path, decode=True):
     same("track count", len(numbers), len(ref["streams"]))
     video, audio = out["selected"][0]
     for row, stream in zip(out["track"], ref["streams"]):
-        _, _, kind, a, b, extra, size, _ = row
+        _, _, kind, a, b, extra, size, _, _ = row
         same("codec", ("mpeg4", "pcm_s16le")[kind-1], stream["codec_name"])
         same("time base", Fraction(scale, 1000000000), Fraction(stream["time_base"]))
         fields = ("width", "height") if kind == 1 else ("sample_rate", "channels")
         same("track parameters", [a,b], [int(stream[k]) for k in fields])
         same("private codec bytes", src[extra:extra+size], dump_bytes(stream.get("extradata","")))
     packet_flags = json.loads(good([ffmpeg.with_name("ffprobe"), "-v", "error", "-fflags", "+noparse+nofillin",
-                                    "-show_entries", "packet=stream_index,pts,flags,pos", "-of", "json", path]).stdout)["packets"]
+                                    "-show_entries", "packet=stream_index,pts,duration,flags,pos", "-of", "json", path]).stdout)["packets"]
     same("physical/demux packet count",len(packet_flags),len(ref["packets"]))
     selected = [(p, flags) for p, flags in zip(ref["packets"], packet_flags)
                 if numbers[p["stream_index"]] in (video, audio)]
     same("packet count", len(out["packet"]), len(selected))
     payloads = {video: [], audio: []}
     for row, (pkt, physical) in zip(out["packet"], selected):
-        _, _, _, track, pts, key, block, at, size, _ = row
+        _, _, _, track, pts, key, block, at, size, _, dt, _ = row
         same("stream, stored PTS, key and block offset", (track, pts, key, block),
              (numbers[pkt["stream_index"]], pkt.get("pts", NO_TIME), int("K" in physical["flags"]), int(pkt["pos"])))
+        same("packet's demux duration", dt, physical.get("duration",0))
         chunk = src[at:at+size]
         same("borrowed packet payload", chunk, pkt["data"])
         payloads[track].append(chunk)
@@ -92,13 +94,14 @@ def uint(tag, n):
     return element(tag, n.to_bytes(max(1,(n.bit_length()+7)//8),"big"))
 
 
-def tracks(v=129, a=257, rate=48000, extra=b"", audio_end=b"", codec=b"V_MPEG4/ISO/ASP"):
+def tracks(v=129, a=257, rate=48000, extra=b"", audio_end=b"", codec=b"V_MPEG4/ISO/ASP",
+           channels=1, include_audio=True, include_video=True):
     video = (uint(0xd7,v)+uint(0x83,1)+element(0x86,codec)+
              element(0xe0,uint(0xb0,96)+uint(0xba,64))+extra)
     audio = (uint(0xd7,a)+uint(0x83,2)+element(0x86,b"A_PCM/INT/LIT")+
-             element(0xe1,uint(0x9f,1)+uint(0x6264,16)+
+             element(0xe1,uint(0x9f,channels)+uint(0x6264,16)+
                      element(0xb5,struct.pack(">f",rate)))+audio_end)
-    return element(0xae,video)+element(0xae,audio)
+    return (element(0xae,video) if include_video else b"")+(element(0xae,audio) if include_audio else b"")
 
 
 def block(t, dt, flags, data):
@@ -148,24 +151,36 @@ def bad_cases(tr, vb, ab):
         "zero_timescale": (document(tr,cluster(sb),scale=0),"header"),
         "nan_duration": (document(tr,cluster(sb),info_end=element(0x4489,struct.pack(">d",float("nan")))),"header"),
         "negative_duration": (document(tr,cluster(sb),info_end=element(0x4489,struct.pack(">f",-1.0))),"header"),
-        "missing_audio": (document(tr[:next(i for i in range(1,len(tr)) if tr[i]==0xae and tr[i+2:i+3]==b"\xd7")],cluster(sb)),"selection"),
+        "missing_tracks": (document(b"",cluster(sb)),"header"),
         "duplicate_track_number": (document(tracks(v=2,a=2),cluster(sb)),"selection"),
         "wrong_video_codec": (document(tracks(codec=b"V_MPEG4/ISO/AVC"),cluster(sb)),"selection"),
         "fractional_sample_rate": (document(tracks(rate=48000.5),cluster(sb)),"selection"),
         "content_encoding": (document(tracks(audio_end=element(0x6d80,b"")),cluster(sb)),"selection"),
-        "laced_xiph": (mk(element(0xa3,block(257,0,0x82,b"1234"))),"packet"),
-        "laced_fixed": (mk(element(0xa3,block(257,0,0x84,b"1234"))),"packet"),
-        "laced_ebml": (mk(element(0xa3,block(257,0,0x86,b"1234"))),"packet"),
+
         "undeclared_track": (mk(element(0xa3,block(3,0,0x80,b"xx"))),"packet"),
         "missing_timestamp": (document(tr,element(0x1f43b675,sb)),"packet"),
+        "empty_cluster_without_timestamp": (document(tr,element(0x1f43b675,b"")),"packet"),
+        "second_track_table_after_cluster": (document(tr,cluster(sb)+element(0x1654ae6b,tr)),"packet"),
         "duplicate_timestamp": (mk(uint(0xe7,1)+sb),"packet"),
-        "odd_pcm_payload": (mk(element(0xa3,block(257,0,0x80,b"x"))),"packet"),
+        "odd_pcm_payload": (mk(element(0xa3,block(257,0,0x80,b"x"))),"lace"),
         "double_block": (mk(element(0xa0,element(0xa1,vb)+element(0xa1,vb))),"packet"),
         "missing_block": (mk(element(0xa0,uint(0x9b,4))),"packet"),
         "unknown_block_extent": (mk(element(0xa3,ab,unknown=True)),"packet"),
         "overrun_cluster": (mk(b"\xa3\x90x"),"packet"),
         "late_bad_cluster": (document(tr,cluster(sb)+cluster(b"\xa3\x90x")),"packet"),
     }
+    bad_laces = {
+        "lace_single": (1,b"\x00aa"), "xiph_unterminated": (1,b"\x01\xff"),
+        "xiph_explicit_exceeds_data": (1,b"\x01\x06xx"),
+        "xiph_odd_pcm_lace": (1,b"\x01\x03xxxx"),
+        "fixed_remainder": (2,b"\x02xxxx"), "ebml_first_zero_marker": (3,b"\x01\x00xx"),
+        "ebml_negative_size": (3,b"\x02\x82\x80xxxx"),
+        "ebml_large_size": (3,b"\x02\x88\xfexxxxxxxx"),
+        "ebml_truncated_delta": (3,b"\x02\x84\x40")}
+    for name,(mode,data) in bad_laces.items():
+        cases[name] = (mk(element(0xa3,block(257,0,0x80 | (mode<<1),data))),"lace")
+    cases["track_forbids_lacing"] = (document(tracks(audio_end=uint(0x9c,0)),
+                                             cluster(element(0xa3,block(257,0,0x84,b"\x01xxxx")))),"lace")
     return cases
 
 
@@ -179,6 +194,59 @@ def reject(app, work, cases):
         assert r.stderr.decode().startswith(stage+" refused with all "), (name,r.stderr)
         groups[stage] += 1
     return dict(groups)
+
+
+def lace_wire(chunks, mode):
+    lengths = [len(x) for x in chunks]
+    header = bytes([len(chunks)-1])
+    if mode == 1:
+        for length in lengths[:-1]:
+            header += b"\xff"*(length//255) + bytes([length % 255])
+    elif mode == 2:
+        assert len(set(lengths)) == 1
+    else:
+        header += vint(lengths[0])
+        for prev,cur in zip(lengths,lengths[1:-1]):
+            delta = cur-prev
+            width = next(w for w in range(1,9) if 0 <= delta + (1<<(7*w-1))-1 < 1<<(7*w))
+            header += vint(delta + (1<<(7*width-1))-1,width)
+    return header + b"".join(chunks)
+
+
+def laced_files(work, original):
+    video = [p["data"] for p in original["packets"] if original["streams"][p["stream_index"]]["codec_type"]=="video"]
+    extra = element(0x63a2,dump_bytes(next(s["extradata"] for s in original["streams"] if s["codec_type"]=="video")))
+    cases = {}
+    for name, mode, sizes, dt, default in (
+            ("xiph_255_continuations",1,[254,256,510,128,64],11,0),
+            ("fixed_256_frames",2,[2]*256,1000,0),
+            ("ebml_signed_wide",3,[40000,4,200,264,200,600],15,0),
+            ("ebml_no_packet_clock",3,[32,34,30,28],None,0),
+            ("fixed_fractional_default",2,[192]*4,None,3500000),
+            ("xiph_short_duration",1,[4,6,8,10],2,0)):
+        audio = [bytes((i+j*17)&255 for j in range(n)) for i,n in enumerate(sizes)]
+        raw = block(257,-3,0x80 | (mode<<1),lace_wire(audio,mode))
+        if dt is not None:
+            raw = block(257,-3,mode<<1,lace_wire(audio,mode))
+            selected = element(0xa0, element(0xa1,raw)+uint(0x9b,dt))
+        else:
+            selected = element(0xa3,raw)
+        video_block = element(0xa3,block(129,0,0x80,video[0]))
+        tr = tracks(extra=extra,audio_end=uint(0x23e383,default) if default else b"")
+        path = work/(name+".mkv")
+        path.write_bytes(document(tr,cluster(video_block+selected,time=10),scale=1000000))
+        total = dt if dt is not None else default*len(sizes)//1000000
+        steps = [total*i//len(sizes) for i in range(len(sizes)+1)]
+        pubs = [(7+steps[i] if (i==0 or total>=len(sizes)) else NO_TIME,steps[i+1]-steps[i],size)
+                for i,size in enumerate(sizes)]
+        cases[name] = (path,257,pubs)
+    video_block = element(0xa0,uint(0x9b,166)+element(0xa1,block(129,0,2,lace_wire(video,1))))
+    pcm = element(0xa3,block(257,0,0x80,b"\x00\x01"*8))
+    path = work/"laced_mpeg4.mkv"
+    path.write_bytes(document(tracks(extra=extra),cluster(video_block+pcm,time=0),scale=1000000))
+    steps = [166*i//len(video) for i in range(len(video)+1)]
+    cases["laced_mpeg4"] = (path,129,[(steps[i],steps[i+1]-steps[i],len(v)) for i,v in enumerate(video)])
+    return cases
 
 
 def main():
@@ -210,8 +278,17 @@ def main():
     signed.write_bytes(document(tr,cluster(grp,time=0)+cluster(element(0xa3,ab),time=3)))
     cases["negative_absolute_referenced"] = compare(a.app,ffmpeg,signed,decode=False)
     same("negative absolute time and referenced group",run_probe(a.app,signed)["packet"][0][4:6],[NO_TIME,0])
+    for name,(path,number,want) in laced_files(a.work,original).items():
+        cases[name] = compare(a.app,ffmpeg,path,decode=False)
+        actual = run_probe(a.app,path)["packet"]
+        same(name+" physical frame durations, timestamps and lengths",
+             [(r[4],r[10],r[8]) for r in actual if r[3]==number],want)
     refusals = bad_cases(tr,vb,ab)
     stages = reject(a.app,a.work,refusals)
+    capacity = subprocess.run([a.app,paths["video_first_eof"]],capture_output=True,
+                              env={**os.environ,"VIVE_TEST_MKV_TABLE_BYTES":"31"})
+    assert capacity.returncode == 1 and not capacity.stdout and b"lace refused" in capacity.stderr
+    stages["short_output_table"] = 1
     result = {"ffmpeg":good([ffmpeg,"-version"]).stdout.decode().splitlines()[0],"cases":cases,
               "refusals":{k:v[1] for k,v in refusals.items()},"refusal_stages":stages}
     a.report.write_text(json.dumps(result,indent=2)+"\n")

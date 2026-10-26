@@ -156,9 +156,9 @@ end
 
 # Enumerate physical TrackEntries. kind 1 is MPEG-4 ASP, kind 2 PCM S16LE.
 # The two parameters hold width/height or sampling frequency/channels.
-proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word ok = next number kind first second privateAt privateLen defaultNs err =
+proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?:word first?:word second?:word privateAt?:word privateLen?:word defaultNs?:word allowLacing?:word ok = next number kind first second privateAt privateLen defaultNs allowLacing err =
   locals n:word tag:word a:word b:word open:word id:word zero:word num:word type:word x:word y:word value:word
-  locals width:word height:word private:word length:word ns:word subA:word subB:word last:word
+  locals width:word height:word private:word length:word ns:word subA:word subB:word last:word allowed:word
   bytes.len n src
   le cursor limit ?
   le limit n ?
@@ -178,6 +178,7 @@ proc mkv_track in src:bytes cursor:word limit:word next?:word number?:word kind?
   set subB 0
   set private 0
   set length 0
+  set allowed 0
 scan:
   eq cursor limit -> finish read
 read:
@@ -191,6 +192,10 @@ entry:
   lt 0 num ?
   set id 0x83
   call ebml_field src a b id zero type ?
+  set id 0x9c
+  set value 1
+  call ebml_field src a b id value allowed ?
+  le allowed 1 ?
   set id 0x23e383
   call ebml_field src a b id zero ns ?
   set id 0x6d80
@@ -264,6 +269,7 @@ finish:
   set privateAt private
   set privateLen length
   set defaultNs ns
+  set allowLacing allowed
   return ok
 end
 
@@ -297,7 +303,7 @@ done:
 end
 
 proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = video audio err =
-  locals cur:word nx:word num:word kind:word first:word second:word private:word size:word ns:word
+  locals cur:word nx:word num:word kind:word first:word second:word private:word size:word ns:word allowed:word
   locals v:word a:word known:word count:word old:word
   set cur start
   set v 0
@@ -306,7 +312,7 @@ proc mkv_select in src:bytes start:word end:word video?:word audio?:word ok = vi
   set known 0
 next:
   set old cur
-  call mkv_track src cur end nx num kind first second private size ns ?
+  call mkv_track src cur end nx num kind first second private size ns allowed ?
   eq num 0 -> finish entry
 entry:
   lt count 64 ?
@@ -333,10 +339,10 @@ advance:
   drop private
   drop size
   drop ns
+  drop allowed
   jump next
 finish:
-  lt 0 v ?
-  lt 0 a ?
+  lt 0 count ?
   set video v
   set audio a
   return ok

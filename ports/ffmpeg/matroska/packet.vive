@@ -1,4 +1,6 @@
 import header.vive
+import lace.vive
+import m4v.vive
 
 # A BlockGroup has one Block. Each ReferenceBlock makes it a dependent
 # picture, independently of where the reference sits in the group.
@@ -80,14 +82,12 @@ end
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadLen?:word blockDuration?:word ok = next bound base track pts key blockAt payloadAt payloadLen blockDuration err =
+proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
   locals n:word tag:word a:word b:word open:word limit:word top:word block:word stop:word simple:word dt:word keyval:word
   locals tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word
   bytes.len n src
   le segmentEnd n ?
   le cursor segmentEnd ?
-  lt 0 video ?
-  lt 0 audio ?
   eq video audio -> bad setup
 setup:
   set tag 0
@@ -112,6 +112,10 @@ root_element:
   eq tag 0x1f43b675 -> cluster other
 other:
   eq open 0 ?
+  eq tag 0x1549a966 -> bad not_info
+not_info:
+  eq tag 0x1654ae6b -> bad skip
+skip:
   set cursor b
   jump loop
 cluster:
@@ -141,6 +145,7 @@ child_element:
 sibling:
   eq clusterEnd 0xffffffffffffffff ?
 leave:
+  lt clusterTime 0xffffffffffffffff ?
   set clusterEnd 0
   jump loop
 ordinary:
@@ -170,12 +175,12 @@ parse:
   lt 0 tn ?
   add at block w
   sub room stop at
-  lt 3 room ?
+  le 3 room ?
   bytes.read raw src at u16be ?
   add at at 2
   bytes.load flags src at ?
   add at at 1
-  and room flags 0x76
+  and room flags 0x70
   eq room 0 ?
   eq simple 0 -> group_flags simple_flags
 group_flags:
@@ -187,15 +192,11 @@ simple_flags:
 selected:
   eq tn video -> timestamp not_video
 not_video:
-  eq tn audio -> even unselected
+  eq tn audio -> timestamp unselected
 unselected:
   call mkv_known src tracksStart tracksEnd tn top ?
   eq top 1 ?
   jump loop
-even:
-  sub size stop at
-  and room size 1
-  eq room 0 ?
 timestamp:
   lt clusterTime 0xffffffffffffffff ?
   lt raw 0x8000 -> positive negative
@@ -212,7 +213,6 @@ no_time:
   # Pinned Matroska demux leaves negative absolute block times unclocked.
   set ticks 0x8000000000000000
 packet:
-  sub size stop at
   set next cursor
   set bound clusterEnd
   set base clusterTime
@@ -221,8 +221,10 @@ packet:
   set key keyval
   set blockAt block
   set payloadAt at
-  set payloadLen size
+  set payloadEnd stop
   set blockDuration dt
+  shr size flags 1
+  and laceMode size 3
   return ok
 eof:
   set next segmentEnd
@@ -233,8 +235,9 @@ eof:
   set key 0
   set blockAt 0
   set payloadAt 0
-  set payloadLen 0
+  set payloadEnd 0
   set blockDuration 0xffffffffffffffff
+  set laceMode 0
   return ok
 bad:
   return err

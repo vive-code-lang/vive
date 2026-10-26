@@ -12,10 +12,29 @@ bool vive_mkv_select(const uint8_t *src, size_t bytes, uint64_t tracks_start, ui
                      uint64_t *video, uint64_t *audio);
 bool vive_mkv_track(const uint8_t *src, size_t bytes, uint64_t cursor, uint64_t tracks_end,
                     uint64_t *next, uint64_t *number, uint64_t *kind, uint64_t *first,
-                    uint64_t *second, uint64_t *private_at, uint64_t *private_len, uint64_t *default_ns);
+                    uint64_t *second, uint64_t *private_at, uint64_t *private_len, uint64_t *default_ns,
+                    uint64_t *allow_lacing);
 bool vive_mkv_packet(const uint8_t *src, size_t bytes, uint64_t segment_end, uint64_t cursor,
                      uint64_t cluster_end, uint64_t cluster_time, uint64_t video, uint64_t audio,
                      uint64_t tracks_start, uint64_t tracks_end, uint64_t *next, uint64_t *bound,
                      uint64_t *base, uint64_t *track, uint64_t *pts, uint64_t *key, uint64_t *block_at,
-                     uint64_t *payload_at, uint64_t *payload_len, uint64_t *block_duration);
+                     uint64_t *payload_at, uint64_t *payload_end, uint64_t *block_duration, uint64_t *lace_mode);
+bool vive_mkv_laces(const uint8_t *src, size_t bytes, uint64_t start, uint64_t end, uint64_t mode,
+                    uint64_t channels, uint64_t allow_lacing, uint64_t pts, uint64_t block_duration,
+                    uint64_t default_ns, uint64_t scale_ns, uint8_t *table, size_t capacity,
+                    uint64_t *count);
+
+bool vive_mkv_m4v_picture(const uint8_t *src, size_t bytes, uint64_t at, uint64_t size, uint64_t *kind);
+bool vive_mkv_m4v_copy(const uint8_t *src, size_t bytes, uint64_t at, uint64_t size,
+                       uint64_t private_at, uint64_t private_len, uint64_t key, uint64_t started,
+                       uint64_t mode, uint64_t *emit, uint64_t *prefix);
+
+struct ViveMkvVisitor {
+    bool (*header)(void *context, const uint64_t header[7], const uint64_t selected[2]);
+    bool (*track)(void *context, const uint64_t track[9]);
+    bool (*frame)(void *context, const uint64_t block[11], const uint64_t frame[4]);
+};
+/* Visit checked, borrowed spans in file order. NULL means success. */
+const char *vive_mkv_visit(const uint8_t *src, size_t size, const struct ViveMkvVisitor *visitor,
+                           void *context);
 #endif

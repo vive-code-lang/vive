@@ -1,6 +1,9 @@
 #define _POSIX_C_SOURCE 200809L
 #include "media.h"
 #include "flac_output.h"
+#ifdef VIVE_WITH_VIDEO
+#include "matroska/command.h"
+#endif
 #ifdef VIVE_WITH_ENCODE
 #include "encode/encode.h"
 #endif
@@ -349,6 +352,9 @@ static int usage(void) {
 }
 
 int main(int argc, char **argv) {
+#ifdef VIVE_WITH_VIDEO
+    if (vive_matroska_copy_requested(argc, argv)) return vive_matroska_copy_command(argc, argv);
+#endif
 #ifdef VIVE_WITH_ENCODE
     if (encode_requested(argc, argv)) return encode_command(argc, argv);
 #endif

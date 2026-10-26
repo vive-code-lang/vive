@@ -6,7 +6,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2] / "core"
-EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet")
+EXPORTS = ("mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces", "mkv_m4v_copy")
 
 
 def build(out, native_c, runtime, sanitize=False):
@@ -22,7 +22,7 @@ def build(out, native_c, runtime, sanitize=False):
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all",
              "-fno-omit-frame-pointer"] if sanitize else []
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", *flags, "-I", runtime,
-                    HERE / "probe.c", *generated, "-o", exe], check=True)
+                    "-DVIVE_MKV_REFUSAL_TEST", HERE / "probe.c", HERE / "reader.c", *generated, "-o", exe], check=True)
     return exe
 
 
