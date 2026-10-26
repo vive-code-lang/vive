@@ -34,3 +34,5 @@ The measured-input fixture passes an existing owner or a span with up to three s
 [Native, compiler and reference measurements](RESULTS.md)
 
 [Incoming owner and span measurements](MEASURED.md)
+
+[Compilation cost with repeated callers](PLANNING.md)
