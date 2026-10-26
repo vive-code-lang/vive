@@ -1,22 +1,23 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "encode.h"
+#include "../media_io.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/mem.h>
-#include <libswscale/swscale.h>
+
+extern bool vive_range_luma(uint8_t *data, size_t len, uint64_t *written);
+extern bool vive_range_chroma(uint8_t *data, size_t len, uint64_t *written);
 
 extern bool vive_encode_mpeg4(uint64_t limit, uint64_t *frames, uint64_t *packets);
 
@@ -35,8 +36,7 @@ static _Thread_local struct Command command;
 struct Input {
     AVFormatContext *ctx;
     AVPacket *raw;
-    SwsContext *scale;
-    AVFrame *full_range;
+    bool full_range;
 };
 
 #ifdef VIVE_ENCODE_TESTS
@@ -111,17 +111,13 @@ bool ve_input_open(uint64_t *out)
     av_dict_free(&opts);
     if (rc >= 0 && in->ctx->nb_streams != 1) rc = AVERROR_INVALIDDATA;
     if (rc >= 0 && !(in->raw = av_packet_alloc())) rc = AVERROR(ENOMEM);
-    if (rc >= 0 && (in->ctx->streams[0]->codecpar->color_range == AVCOL_RANGE_JPEG ||
-                     in->ctx->streams[0]->codecpar->format == AV_PIX_FMT_YUVJ420P)) {
-        in->scale = sws_alloc_context();
-        in->full_range = av_frame_alloc();
-        if (!in->scale || !in->full_range) rc = AVERROR(ENOMEM);
-    }
     if (rc < 0) {
-        sws_free_context(&in->scale); av_frame_free(&in->full_range); av_packet_free(&in->raw);
+        av_packet_free(&in->raw);
         avformat_close_input(&in->ctx); av_free(in);
         return failure("open YUV4MPEG2 input",rc);
     }
+    const AVCodecParameters *par=in->ctx->streams[0]->codecpar;
+    in->full_range=par->color_range == AVCOL_RANGE_JPEG || par->format == AV_PIX_FMT_YUVJ420P;
     *out = (uintptr_t)in;
     event("acquire","input",*out,0);
     return true;
@@ -156,7 +152,7 @@ bool ve_encoder_open(uint64_t input, uint64_t *out)
     e->color_range = AVCOL_RANGE_MPEG;
     e->colorspace = par->color_space;
     e->color_primaries = par->color_primaries; e->color_trc = par->color_trc;
-    e->chroma_sample_location = in->scale ? AVCHROMA_LOC_UNSPECIFIED : par->chroma_location;
+    e->chroma_sample_location = in->full_range ? AVCHROMA_LOC_UNSPECIFIED : par->chroma_location;
     e->field_order = AV_FIELD_PROGRESSIVE;
     e->max_b_frames = 2; e->gop_size = 12; e->thread_count = command.threads;
     e->flags |= AV_CODEC_FLAG_QSCALE | AV_CODEC_FLAG_FRAME_DURATION;
@@ -178,29 +174,19 @@ bool ve_output_new(uint64_t *out)
     return true;
 }
 
-static const char *path_for(const char *url) { return !strncmp(url,"file:",5) ? url+5 : url; }
-
-/* FFmpeg's fd protocol duplicates the admitted descriptor and keeps regular
-   files seekable. Never acquire a truncating descriptor before comparing its
-   inode to the input. Explicit stdout uses the same nonseekable pipe as FFmpeg. */
+/* FFmpeg duplicates the admitted descriptor. A pipe remains nonseekable even
+   when stdout points to a regular file, just as in the stock command. */
 static int open_output_io(AVFormatContext *o)
 {
-    bool pipe = !strcmp(command.output,"-") || !strcmp(command.output,"pipe:1");
-    const char *protocol = avio_find_protocol_name(command.output);
-    if (!pipe && (!protocol || strcmp(protocol,"file"))) return AVERROR_PROTOCOL_NOT_FOUND;
-    int fd = pipe ? STDOUT_FILENO : open(path_for(command.output),O_WRONLY | O_CREAT |
-                                         (command.overwrite ? 0 : O_EXCL),0666);
+    int fd = vive_open_media_output(command.input,command.output,command.overwrite);
     if (fd < 0) return AVERROR(errno);
-    struct stat src, dst;
-    int rc = fstat(fd,&dst) ? AVERROR(errno) : 0;
-    int src_rc = !strcmp(command.input,"pipe:0") ? fstat(STDIN_FILENO,&src) : stat(path_for(command.input),&src);
-    if (!rc && !src_rc && src.st_dev == dst.st_dev && src.st_ino == dst.st_ino) rc = AVERROR(EINVAL);
-    if (!rc && !pipe && command.overwrite && S_ISREG(dst.st_mode) && ftruncate(fd,0)) rc = AVERROR(errno);
+
+    bool pipe = vive_media_stdout(command.output);
     AVDictionary *opts = NULL;
-    if (!rc && !pipe) rc = av_dict_set_int(&opts,"fd",fd,0);
-    if (!rc) rc = avio_open2(&o->pb,pipe ? "pipe:1" : "fd:",AVIO_FLAG_WRITE,NULL,&opts);
+    int rc = av_dict_set_int(&opts,"fd",fd,0);
+    if (rc >= 0) rc = avio_open2(&o->pb,pipe ? "pipe:1" : "fd:",AVIO_FLAG_WRITE,NULL,&opts);
     av_dict_free(&opts);
-    if (!pipe && close(fd) && !rc) rc = AVERROR(errno);
+    if (close(fd) && rc >= 0) rc=AVERROR(errno);
     return rc;
 }
 
@@ -249,31 +235,30 @@ bool ve_read(uint64_t input, uint64_t frame, uint64_t *why)
         fprintf(stderr,"vive-ffmpeg: YUV4MPEG2: invalid frame marker; finishing preceding frames\n");
         rc=AVERROR_EOF;
     }
+    if (rc >= 0 && in->full_range) rc=av_packet_make_writable(p);
     if (rc >= 0) {
         f->width=s->codecpar->width; f->height=s->codecpar->height; f->format=AV_PIX_FMT_YUV420P;
         rc = av_image_fill_arrays(f->data,f->linesize,p->data,f->format,f->width,f->height,1);
         if (rc >= 0 && (rc != p->size || !p->buf || (p->flags & AV_PKT_FLAG_CORRUPT))) rc = AVERROR_INVALIDDATA;
+    }
+    if (rc >= 0 && in->full_range) {
+        /* Tight Y4M planes share one packed packet. Both chroma components
+           use the same checked byte map and may be transformed in one span. */
+        size_t luma=(size_t)(f->data[1]-f->data[0]);
+        size_t chroma=(size_t)p->size-luma;
+        uint64_t written;
+        if (!vive_range_luma(f->data[0],luma,&written) || written!=luma ||
+            !vive_range_chroma(f->data[1],chroma,&written) || written!=chroma) rc=AVERROR_INVALIDDATA;
     }
     if (rc >= 0) {
         /* The registered demuxer already owns the tightly packed image. */
         f->buf[0] = p->buf; p->buf = NULL;
         f->pts=p->pts; f->duration=p->duration; f->time_base=s->time_base;
         f->sample_aspect_ratio=s->sample_aspect_ratio;
-        f->color_range=in->scale ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+        f->color_range=AVCOL_RANGE_MPEG;
         f->color_primaries=s->codecpar->color_primaries; f->color_trc=s->codecpar->color_trc;
-        f->colorspace=s->codecpar->color_space; f->chroma_location=s->codecpar->chroma_location;
-        if (in->scale) {
-            /* The native MPEG-4 encoder accepts limited range. Match the
-               pinned scale filter's range conversion for explicitly full Y4M. */
-            AVFrame *src = in->full_range;
-            av_frame_move_ref(src,f);
-            src->chroma_location=AVCHROMA_LOC_UNSPECIFIED;
-            rc=av_frame_copy_props(f,src);
-            f->width=src->width; f->height=src->height; f->format=src->format;
-            f->color_range=AVCOL_RANGE_MPEG;
-            if (rc>=0) rc=sws_scale_frame(in->scale,f,src);
-            av_frame_unref(src);
-        }
+        f->colorspace=s->codecpar->color_space;
+        f->chroma_location=in->full_range ? AVCHROMA_LOC_UNSPECIFIED : s->codecpar->chroma_location;
     }
     if (rc>=0) event("read","frame",frame,f->pts);
     else av_frame_unref(f);
@@ -392,7 +377,6 @@ bool ve_encoder_close(uint64_t encoder)
 bool ve_input_close(uint64_t input)
 {
     struct Input *in=(struct Input *)(uintptr_t)input;
-    sws_free_context(&in->scale); av_frame_free(&in->full_range);
     av_packet_free(&in->raw); avformat_close_input(&in->ctx); av_free(in);
     event("release","input",input,0);
     return !inject("input_close",input) || failure("close YUV4MPEG2 input",AVERROR(EIO));

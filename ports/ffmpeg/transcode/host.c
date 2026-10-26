@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "host.h"
+#include "../media_io.h"
 #ifdef VIVE_WITH_QOI_PIPE
 #include "../upstream/qoi_frame.h"
 #endif
@@ -12,7 +13,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <libavcodec/avcodec.h>
@@ -207,27 +207,9 @@ bool vt_decoder_close(uint64_t decoder)
     return cleanup("decoder_close", decoder);
 }
 
-static const char *file_path(const char *url)
-{
-    return strncmp(url, "file:", 5) == 0 ? url + 5 : url;
-}
-
 static FILE *open_output(void)
 {
-    bool standard = strcmp(command.output, "-") == 0 || strcmp(command.output, "pipe:1") == 0;
-    const char *path = file_path(command.output);
-    struct stat in, out;
-    int stat_in = strcmp(command.input, "pipe:0") == 0 ? fstat(STDIN_FILENO, &in) :
-                                                        stat(file_path(command.input), &in);
-    int stat_out = standard ? fstat(STDOUT_FILENO, &out) : stat(path, &out);
-    if (!stat_in && !stat_out && S_ISREG(in.st_mode) &&
-        in.st_dev == out.st_dev && in.st_ino == out.st_ino) {
-        errno = EINVAL;
-        return NULL;
-    }
-    if (!standard)
-        return fopen(path, command.overwrite ? "wb" : "wbx");
-    int fd = dup(STDOUT_FILENO);
+    int fd = vive_open_media_output(command.input, command.output, command.overwrite);
     if (fd < 0)
         return NULL;
     FILE *file = fdopen(fd, "wb");

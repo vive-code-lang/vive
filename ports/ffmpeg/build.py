@@ -77,6 +77,7 @@ def main():
         formats += export("driver", ["transcode"], transcode, transcode / "media.vive")
         formats += export("driver", ["remux"], remux, remux / "mux.vive")
         formats += export("driver", ["encode_mpeg4"], encode, encode / "codec.vive")
+        formats += export("range", ["range_luma", "range_chroma"], encode)
         formats += export("hflip", ["hflip_row"])
         formats += export("qoi", ["qoi_encode_frame"])
         flags += ["-DVIVE_WITH_TRANSCODE", "-DVIVE_WITH_HFLIP", "-DVIVE_WITH_QOI_PIPE", "-DVIVE_WITH_REMUX", "-DVIVE_WITH_ENCODE",

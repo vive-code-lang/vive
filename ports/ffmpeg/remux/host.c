@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #define _POSIX_C_SOURCE 200809L
 #include "host.h"
+#include "../media_io.h"
 
 #include <errno.h>
-#include <fcntl.h>
 #include <inttypes.h>
 #include <signal.h>
 #include <stdio.h>
@@ -149,11 +149,6 @@ bool vm_add_stream(uint64_t input, uint64_t output, uint64_t index, uint64_t *de
     return true;
 }
 
-static const char *file_path(const char *url)
-{
-    return !strncmp(url, "file:", 5) ? url + 5 : url;
-}
-
 static int write_io(void *opaque, const uint8_t *buf, int size)
 {
     struct Output *o = opaque;
@@ -182,20 +177,11 @@ static int64_t seek_io(void *opaque, int64_t offset, int whence)
 
 static int open_io(struct Output *o)
 {
-    bool pipe = !strcmp(command.output, "-") || !strcmp(command.output, "pipe:1");
-    const char *protocol = avio_find_protocol_name(command.output);
-    if (!pipe && (!protocol || strcmp(protocol, "file"))) return AVERROR_PROTOCOL_NOT_FOUND;
-    const char *path = file_path(command.output);
-    o->fd = pipe ? dup(STDOUT_FILENO) : open(path, O_WRONLY | O_CREAT |
-                                              (command.overwrite ? 0 : O_EXCL), 0666);
+    o->fd = vive_open_media_output(command.input, command.output, command.overwrite);
     if (o->fd < 0) return AVERROR(errno);
-    struct stat dst, src;
+    struct stat dst;
     if (fstat(o->fd, &dst)) return AVERROR(errno);
-    int rc = !strcmp(command.input, "pipe:0") ? fstat(STDIN_FILENO, &src) :
-                                                stat(file_path(command.input), &src);
-    if (!rc && src.st_dev == dst.st_dev && src.st_ino == dst.st_ino) return AVERROR(EINVAL);
-    bool seekable = !pipe && S_ISREG(dst.st_mode);
-    if (seekable && command.overwrite && ftruncate(o->fd, 0)) return AVERROR(errno);
+    bool seekable = !vive_media_stdout(command.output) && S_ISREG(dst.st_mode);
     uint8_t *buf = av_malloc(32768);
     if (!buf) return AVERROR(ENOMEM);
     o->ctx->pb = avio_alloc_context(buf, 32768, 1, o, NULL, write_io, seekable ? seek_io : NULL);
