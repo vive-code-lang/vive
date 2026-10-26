@@ -343,7 +343,7 @@
     "source_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
     "core_report_revision": "e02a6e2e5f57db12b3a25adf90a5bcca79fea65e",
     "browser_report_revision": "596e6442dfaf1f6c454b0318b186ae9fb6a91004",
-    "atlas_report_revision": "5320efe7ddf770d3288165f3ae5edd430570fd2f",
+    "atlas_report_revision": "da9517f2cb44dada2e7a8b5f5eff23ca009bcf2f",
     "artifact_retention": "Per-case Core, maps, C, native outputs and nine control directories; location recorded in the publication handoff.",
     "direct_exports": {
       "report": "docs/spec/results/surface-exports.json",
