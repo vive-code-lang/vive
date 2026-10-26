@@ -1,0 +1,116 @@
+import ../../std/btree.vive
+import ../ordered/order.vive
+
+private proc pair in rank:word data?:owner ok rank data err rank
+  locals check:word
+  xor check rank 90
+  owner.from data rank check else refused
+  return ok
+refused:
+  return err
+end
+
+private proc fold_owner in data:ref<owner> h:word ok = err =
+  locals a:word b:word
+  ref.load a data 0 else invalid
+  ref.load b data 1 else invalid
+  mul h h 33
+  add h h a
+  mul h h 33
+  add h h b
+  return ok
+invalid:
+  return err
+end
+
+proc entry_work in n:word mode:word hits:word h?:word ok n mode hits h err n mode hits
+  locals tree:BTreeMap<owner,owner> occupied:BTreeOccupied<owner,owner> vacant:BTreeVacant<owner,owner> key:owner value:owner old:owner binding:KeyValue<owner,owner> ticket:ref<BTreeOccupied<owner,owner>> data:ref<owner> cap:word i:word rank:word id:word lane:word
+  set cap 0
+  call btree_init<owner,owner> tree cap else refused
+  set i 0
+  set h 0
+fill:
+  lt i n else edits
+  set rank 0
+  call ordered_index n mode i rank else bad_tree
+  call pair rank key else bad_tree
+  call btree_entry<owner,owner> tree key occupied old vacant -> bad_occupied first
+first:
+  call pair i value else bad_vacant
+  call btree_vacant_insert<owner,owner> vacant value tree else bad_insert
+  add i i 1
+  jump fill
+edits:
+  set i 0
+probe:
+  lt i n else drain
+  set rank 0
+  call ordered_index n mode i rank else bad_tree
+  and lane i 3
+  lt lane hits -> open miss
+miss:
+  add rank rank n
+open:
+  call pair rank key else bad_tree
+  call btree_entry<owner,owner> tree key occupied old vacant -> hit vacant_key
+hit:
+  ref.local ticket occupied
+  ref.field data ticket key
+  call fold_owner data h else bad_ticket_key
+  drop data
+  drop ticket
+  ref.local data old
+  call fold_owner data h else bad_old
+  drop data
+  add id n i
+  call pair id value else bad_occupied
+  call btree_occupied_close<owner,owner> occupied value tree else bad_replace
+  drop old
+  jump advance
+vacant_key:
+  call btree_vacant_close<owner,owner> vacant tree key else bad_vacant
+  ref.local data key
+  call fold_owner data h else bad_query
+  drop data
+  drop key
+advance:
+  add i i 1
+  jump probe
+drain:
+  call btree_pop_first<owner,owner> tree binding else empty
+  unpack binding key value
+  ref.local data key
+  call fold_owner data h else bad_key
+  drop data
+  ref.local data value
+  call fold_owner data h else bad_value
+  drop data
+  drop value
+  drop key
+  jump drain
+empty:
+  drop tree
+  return ok
+bad_tree:
+  fault
+bad_occupied:
+  fault
+bad_vacant:
+  fault
+bad_insert:
+  fault
+bad_replace:
+  fault
+bad_ticket_key:
+  fault
+bad_old:
+  fault
+bad_query:
+  fault
+bad_key:
+  fault
+bad_value:
+  fault
+refused:
+  return err
+end
