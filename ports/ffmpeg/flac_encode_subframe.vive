@@ -1,28 +1,57 @@
 import ../../core/std/bit_writer.vive
 
-# Modes select the left/mono sample, right sample or signed 17-bit left-minus-right.
-private proc enc_sample in src:bytes at:word mode:word value?:word ok = value err =
-  locals right:word ix:word
-  eq mode 1 -> from_right left
-from_right:
-  add ix at 2
-  bytes.read value src ix u16le else failed
+# Source samples are tightly packed signed little-endian integers. Channels
+# 0..7 select an independent plane; 8 reads the difference and 9 the mid.
+private proc enc_pcm_at in src:bytes at:word unit:word value?:word ok = value err =
+  eq unit 1 -> byte wider
+byte:
+  bytes.load value src at ?
+  sext value value 8
+  return ok
+wider:
+  eq unit 2 -> half wide
+half:
+  bytes.read value src at u16le else invalid
   sext value value 16
   return ok
-left:
-  bytes.read value src at u16le else failed
-  sext value value 16
-  eq mode 0 -> done side
-side:
-  add ix at 2
-  bytes.read right src ix u16le else undo
-  sext right right 16
+wide:
+  eq unit 3 -> triple full
+triple:
+  bytes.read value src at u24le else invalid
+  xor value value 0x800000
+  sub value value 0x800000
+  return ok
+full:
+  bytes.read value src at u32le else invalid
+  sext value value 32
+  return ok
+invalid:
+  return err
+end
+
+private proc enc_sample in src:bytes at:word mode:word unit:word value?:word ok = value err =
+  locals ix:word right:word
+  lt mode 8 -> independent stereo
+independent:
+  mul ix mode unit
+  add ix at ix
+  call enc_pcm_at src ix unit value ?
+  return ok
+stereo:
+  set ix at
+  call enc_pcm_at src ix unit value ?
+  add ix ix unit
+  call enc_pcm_at src ix unit right else undo
+  eq mode 8 -> difference mid
+difference:
   sub value value right
-done:
+  return ok
+mid:
+  add value value right
+  sar value value 1 64
   return ok
 undo:
   drop value
-failed:
   return err
 end
 
@@ -35,8 +64,10 @@ private proc enc_fold in value:word ok = err =
 end
 
 # Unsigned Rice totals for the five fixed predictors. Differences of order k
-# enter the sum only once k warm-up samples have been observed.
-private proc enc_sums in src:bytes stride:word mode:word n:word s0?:word s1?:word s2?:word s3?:word s4?:word ok = s0 s1 s2 s3 s4 err =
+# enter the sum only once k warm-up samples have been observed. A residual
+# outside FLAC's signed Rice range marks its predictor as ineligible. All
+# legal totals are below 2^48 for the 65,535-sample frame maximum.
+private proc enc_sums in src:bytes stride:word mode:word unit:word n:word s0?:word s1?:word s2?:word s3?:word s4?:word ok = s0 s1 s2 s3 s4 err =
   locals i:word at:word h0:word h1:word h2:word h3:word x:word a:word b:word c:word d:word
   locals z0:word z1:word z2:word z3:word z4:word
   set i 0
@@ -51,7 +82,7 @@ private proc enc_sums in src:bytes stride:word mode:word n:word s0?:word s1?:wor
   set z3 0
   set z4 0
 sample:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   sub a x h0
   sub b a h1
   sub c b h2
@@ -62,23 +93,28 @@ sample:
   set h3 c
   call enc_fold x else failed
   add z0 z0 x
+  select.le z0 x 0xfffffffe z0 0x8000000000000000
   drop x
   lt i 1 -> advance first
 first:
   call enc_fold a else failed
   add z1 z1 a
+  select.le z1 a 0xfffffffe z1 0x8000000000000000
   lt i 2 -> advance second
 second:
   call enc_fold b else failed
   add z2 z2 b
+  select.le z2 b 0xfffffffe z2 0x8000000000000000
   lt i 3 -> advance third
 third:
   call enc_fold c else failed
   add z3 z3 c
+  select.le z3 c 0xfffffffe z3 0x8000000000000000
   lt i 4 -> advance fourth
 fourth:
   call enc_fold d else failed
   add z4 z4 d
+  select.le z4 d 0xfffffffe z4 0x8000000000000000
 advance:
   add at at stride
   add i i 1
@@ -98,17 +134,22 @@ end
 # order and parameter with this bound. The exact count is needed only when
 # the intervals leave a stereo or capacity decision unresolved.
 private proc enc_consider in n:word width:word order:word total:word best:word kind:word rice:word ok = err =
-  locals count:word fixed:word param:word cost:word extra:word
+  locals count:word fixed:word param:word cost:word extra:word maxRice:word
+  lt total 0x8000000000000000 -> valid done
+valid:
   lt order n -> begin done
 begin:
   sub count n order
   mul fixed order width
   add fixed fixed 18
+  select.le maxRice width 17 14 30
   set param 0
 next:
   add cost param 1
   mul cost cost count
   add cost cost fixed
+  select.le extra param 14 0 1
+  add cost cost extra
   shr extra total param
   add cost cost extra
   lt cost best -> choose more
@@ -118,7 +159,7 @@ choose:
   set rice param
 more:
   add param param 1
-  le param 14 -> next done
+  le param maxRice -> next done
 done:
   return ok
 end
@@ -146,7 +187,7 @@ impossible:
   return err
 end
 
-private proc enc_exact in src:bytes stride:word mode:word n:word width:word order:word rice:word bits?:word ok = bits err =
+private proc enc_exact in src:bytes stride:word mode:word unit:word n:word width:word order:word rice:word bits?:word ok = bits err =
   locals i:word at:word h0:word h1:word h2:word h3:word x:word z:word cost:word payload:word
   sub cost n order
   add payload rice 1
@@ -154,6 +195,8 @@ private proc enc_exact in src:bytes stride:word mode:word n:word width:word orde
   mul payload order width
   add cost cost payload
   add cost cost 18
+  select.le payload rice 14 0 1
+  add cost cost payload
   set h0 0
   set h1 0
   set h2 0
@@ -161,7 +204,7 @@ private proc enc_exact in src:bytes stride:word mode:word n:word width:word orde
   set i 0
   set at 0
 sample:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   call enc_next x order h0 h1 h2 h3 z else failed
   drop x
   lt i order -> advance count
@@ -181,9 +224,9 @@ failed:
 end
 
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
-proc flac_encode_plan in src:bytes stride:word mode:word n:word width:word kind?:word rice?:word lower?:word bits?:word ok = kind rice lower bits err =
+proc flac_encode_plan in src:bytes stride:word mode:word unit:word n:word width:word kind?:word rice?:word lower?:word bits?:word ok = kind rice lower bits err =
   locals s0:word s1:word s2:word s3:word s4:word best:word choice:word k:word order:word spread:word
-  call enc_sums src stride mode n s0 s1 s2 s3 s4 else failed
+  call enc_sums src stride mode unit n s0 s1 s2 s3 s4 else failed
   eq s1 0 -> constant predictive
 constant:
   set kind 0
@@ -227,12 +270,12 @@ failed:
 end
 
 # Collapse the interval only if a capacity or stereo decision needs it.
-proc flac_encode_resolve in src:bytes stride:word mode:word n:word width:word kind:word rice:word lower:word bits:word ok = err =
+proc flac_encode_resolve in src:bytes stride:word mode:word unit:word n:word width:word kind:word rice:word lower:word bits:word ok = err =
   locals order:word actual:word
   eq lower bits -> done measure
 measure:
   sub order kind 8
-  call enc_exact src stride mode n width order rice actual else failed
+  call enc_exact src stride mode unit n width order rice actual else failed
   set lower actual
   set bits actual
 done:
@@ -241,7 +284,7 @@ failed:
   return err
 end
 
-proc flac_encode_subframe in src:bytes dst:mutbytes pos:word stride:word mode:word n:word width:word kind:word rice:word ok = err =
+proc flac_encode_subframe in src:bytes dst:mutbytes pos:word stride:word mode:word unit:word n:word width:word kind:word rice:word ok = err =
   locals field:word header:word i:word at:word order:word x:word z:word h0:word h1:word h2:word h3:word q:word
   shl header kind 1
   set field 8
@@ -250,12 +293,12 @@ proc flac_encode_subframe in src:bytes dst:mutbytes pos:word stride:word mode:wo
   set at 0
   eq kind 0 -> constant check_verbatim
 constant:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   call bits_write dst pos width x -> done failed
 check_verbatim:
   eq kind 1 -> literal fixed
 literal:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   call bits_write dst pos width x else failed
   drop x
   add i i 1
@@ -270,7 +313,7 @@ fixed:
 warmup:
   lt i order -> warm rice_header
 warm:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   call enc_next x order h0 h1 h2 h3 z else failed
   call bits_write dst pos width x else failed
   drop x
@@ -279,11 +322,19 @@ warm:
   add at at stride
   jump warmup
 rice_header:
-  # Method 0, partition order 0, four-bit Rice parameter.
+  # The Rice parameter occupies four bits for method 0 or five for method 1.
+  le rice 14 -> rice4 rice5
+rice4:
   set field 10
-  call bits_write dst pos field rice else failed
+  set header rice
+  jump emit_rice
+rice5:
+  set field 11
+  add header rice 512
+emit_rice:
+  call bits_write dst pos field header else failed
 residual:
-  call enc_sample src at mode x else failed
+  call enc_sample src at mode unit x else failed
   call enc_next x order h0 h1 h2 h3 z else failed
   drop x
   shr q z rice

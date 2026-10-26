@@ -2,11 +2,11 @@ import ../../core/std/byte_io.vive
 
 # FFmpeg's FLAC defaults for one through eight channels. Vorbis comments may
 # name another WAVE speaker mask, without changing interleaved sample order.
-private table flac_layout_default u32
+table flac_layout_default u32
   0 0x4 0x3 0x7 0x33 0x607 0x60f 0x70f 0x63f
 end
 
-private table flac_mask_tag u8
+table flac_mask_tag u8
   119 97 118 101 102 111 114 109 97 116 101 120 116 101 110 115 105 98 108 101 95 99 104 97 110 110 101 108 95 109 97 115 107 61
 end
 
