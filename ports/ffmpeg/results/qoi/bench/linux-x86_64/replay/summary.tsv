@@ -1,0 +1,9 @@
+content	width	height	direction	stock_median_ms	vive_median_ms	vive_over_stock	ratio_orderstat_3	ratio_orderstat_10
+noisy-reference	128	96	decode	0.1915	0.1065	0.5672	0.5409	0.5776
+noisy-reference	128	96	encode	0.1547	0.1568	1.0104	0.9892	1.0245
+noisy-reference	512	384	decode	3.0154	1.8727	0.6149	0.6005	0.6399
+noisy-reference	512	384	encode	2.5606	2.8196	1.1034	1.0388	1.1321
+repeating-rgba	128	96	decode	0.0461	0.0215	0.4576	0.4393	0.4831
+repeating-rgba	128	96	encode	0.0475	0.0341	0.7327	0.6935	0.749
+repeating-rgba	512	384	decode	0.7184	0.3452	0.461	0.4457	0.4937
+repeating-rgba	512	384	encode	0.7725	0.5644	0.7526	0.7092	0.7827

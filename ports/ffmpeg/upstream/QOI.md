@@ -18,7 +18,7 @@ python3 ports/ffmpeg/qoi_check.py \
   --fate-images .research-cache/ffmpeg/vive-qoi-substitution/stock/tests/data/images/qoi
 ```
 
-The two checkers take `--report PATH` to write portable JSON; generated images and binaries stay in the ignored research cache. For the companion G.711 stock/substituted builds and FATE checks, use the [G.711 instructions](README.md). Their source patches apply together; these receipts cover separate QOI and G.711 builds, not a combined executable.
+The two checkers take `--report PATH` to write portable JSON; generated images and binaries stay in the ignored research cache. For the companion G.711 stock/substituted builds and FATE checks, use the [G.711 instructions](README.md). To exercise both substituted codecs in one executable, use the [combined build and checks](COMBINED.md).
 
 ## What passed
 

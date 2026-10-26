@@ -1,0 +1,45 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_source_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "qoi_codec_source_revision": "f9ead3d9eabb7d1f815b779ac8ba84b7eef3a6ca",
+  "cpu": "Apple M5 Max",
+  "system": "Darwin",
+  "os": "26.7.1",
+  "machine": "arm64",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "stock_cflags": "   -std=c17 -Werror=partial-availability -mdynamic-no-pic -fno-common -fomit-frame-pointer -fPIC -pthread -Wall -Wdisabled-optimization -Wpointer-arith -Wredundant-decls -Wwrite-strings -Wtype-limits -Wundef -Wempty-body -Wmissing-prototypes -Wstrict-prototypes -Wunterminated-string-initialization -Wno-parentheses -Wno-switch -Wno-format-zero-length -Wno-pointer-sign -Wno-unused-const-variable -Wno-bool-operation -Wno-char-subscripts -Wno-implicit-const-int-float-conversion -Wno-microsoft-enum-forward-reference -O3 -fno-math-errno -fno-signed-zeros -mstack-alignment=16 -Qunused-arguments -Werror=implicit-function-declaration -Werror=missing-prototypes -Werror=return-type",
+  "vive_kernel_cflags": "-std=c11 -O3 -fPIC",
+  "blocks": 12,
+  "schedule_seed": 81511,
+  "cases": [
+    {
+      "width": 128,
+      "height": 96,
+      "frames_per_sample": 512
+    },
+    {
+      "width": 512,
+      "height": 384,
+      "frames_per_sample": 32
+    }
+  ],
+  "contents": [
+    "noisy-reference",
+    "repeating-rgba"
+  ],
+  "directions": [
+    "encode",
+    "decode"
+  ],
+  "output": "RGBA",
+  "clock": "CLOCK_MONOTONIC",
+  "host_affinity": "unrestricted",
+  "linked_vive_archives": [
+    "-lvive_qoi"
+  ],
+  "codec_threads": 1,
+  "warmups_per_sample": 3,
+  "compressed_bytes_match": true,
+  "preflight": "Before each sample compare full encoded packet or every decoded RGBA row",
+  "timed": "AVCodec send and receive, output packet/frame unref; excludes input preparation, initialization and byte comparison"
+}
