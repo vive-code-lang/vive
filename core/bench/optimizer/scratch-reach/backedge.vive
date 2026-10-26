@@ -1,0 +1,31 @@
+# Both restores initially fail. After the backedge either can be the first pop.
+proc main in bank x y tries tag ok x:word y:word tries:word tag:word err x:word y:word tries:word tag:word
+  set x 5
+  set y 9
+  set tries 0
+  set tag 0
+first:
+  restore x bank -> one second
+second:
+  restore x bank -> two seed
+seed:
+  eq tries 0 -> push bad
+push:
+  set tries 1
+  save bank 11
+  save bank 22
+  branch first second
+one:
+  set tag 1
+  jump pop
+two:
+  set tag 2
+pop:
+  restore y bank -> check bad
+check:
+  restore y bank -> bad done
+done:
+  return ok
+bad:
+  return err
+end

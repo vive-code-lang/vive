@@ -1,0 +1,38 @@
+# A failed left sibling still joins the right child's work. The right child
+# re-enters with a saved word and its final call leaves another on error.
+proc main in left bank value seen ok value:word seen:word err value:word seen:word
+  set value 0
+  set seen 0
+  fork fail retry with left -> bad inspect
+inspect:
+  restore value bank -> done bad
+done:
+  return ok
+bad:
+  return err
+end
+
+proc fail in left ok = err =
+  return err
+end
+
+proc retry in bank value:word seen:word ok = err =
+  restore value bank -> finish miss
+miss:
+  eq seen 0 -> seed bad
+seed:
+  set seen 1
+  save bank 77
+  tail retry
+finish:
+  call leave -> bad done
+done:
+  return ok
+bad:
+  return err
+end
+
+proc leave in bank value:word seen:word ok = err =
+  save bank value
+  return err
+end

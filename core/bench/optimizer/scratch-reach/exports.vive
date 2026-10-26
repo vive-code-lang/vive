@@ -1,0 +1,87 @@
+import channel
+
+proc main in data result scratch ok result:word err -
+  alloc data 1 else failed
+  call before_save -> done discard
+done:
+  release data
+  return ok
+discard:
+  cleanup
+failed:
+  return err
+end
+
+# The only save happens after the restore. The wrapper must still free it.
+proc before_save in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 23
+  restore result scratch -> peer later
+later:
+  save scratch 73
+  return ok
+peer:
+  channel.peer-closed -> closed open
+closed:
+  set result 1
+open:
+  return ok
+end
+
+# Failure of the first restore means the next restore cannot reach its peer.
+proc failed_restore in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 29
+  branch seed read
+seed:
+  save scratch 71
+  jump read
+read:
+  restore result scratch -> done failed
+failed:
+  restore result scratch -> peer done
+peer:
+  channel.peer-closed -> closed done
+closed:
+  add result result 1
+done:
+  return ok
+end
+
+# Neither bank has an initial saved word. Each possible push needs the other.
+proc cycle in data:owner result a b ok data:owner result:word err data:owner result:word
+  set result 17
+first:
+  restore result a -> push_b second
+push_b:
+  save b 83
+  jump second
+second:
+  restore result b -> repeat done
+repeat:
+  branch peer push_a
+push_a:
+  save a 7
+  jump first
+peer:
+  channel.peer-closed -> closed done
+closed:
+  add result result 1
+done:
+  return ok
+end
+
+# Only one incoming path carries a saved word. Both restore outcomes are live.
+proc conditional in data:owner result scratch ok data:owner result:word err data:owner result:word
+  set result 31
+  branch seed read
+seed:
+  save scratch 73
+  jump read
+read:
+  restore result scratch -> peer done
+peer:
+  channel.peer-closed -> closed done
+closed:
+  add result result 1
+done:
+  return ok
+end

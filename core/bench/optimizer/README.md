@@ -18,6 +18,8 @@ Lean checks the scalar rewrite against standard-machine dispatch, including its 
 
 The same final graph determines whether a word-buffer export needs a library. For example, proving a second load cannot fail may disconnect the only FIFO call. An alternate path to that call still makes the export ineligible. A known failing fork child fixes the continuation but the active sibling still runs, writes its result and releases its owner. Removing the last path to a `save` can make a different bank's `restore` provably empty on a later pass. [Final graph and closure proof](../../Vive/Optimize/Plan.lean) · [Export regressions](reach-memory/check.py) · [Fork regressions](reach-fork/check.py)
 
+For a single entry procedure with local control flow, the compiler tracks which rows may hold saved words at each instruction. A failed restore empties only its own row. Cleanup empties every row. This lets one flow analysis resolve a chain of 256 dependent restores in the stress program. Median compile time fell from 81.58 ms to 25.61 ms with identical emitted C. The original compiler took 20.09 ms on that input. Calls, forks and row moves still use the whole-program analysis. [Proof](../../Vive/Optimize/ScratchReach.lean) · [Measurements and controls](scratch-reach/RESULTS.md)
+
 ## Native measurements
 
 Each number is the median of 24 paired ratios of elapsed time. Smaller is faster. The baseline is `7eaff40` and the measured candidate is `03cc107`, before the later changes to procedure reachability and loop bounds. All four builds targeted x86-64-v3 on one Xeon Platinum 8573C core. The timed work includes allocation, computation and cleanup. Process startup and digest checking are outside the clock.
@@ -58,7 +60,7 @@ Run from `core/` with its pinned Lean toolchain and system C compiler. The first
 lake build nativeC
 python3 bench/optimizer/check.py
 CC=gcc python3 bench/optimizer/check.py --sanitize
-for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words reach-memory reach-scratch reach-fork; do
+for pass in bounds constants descriptors forward-loads scratch reach call-effects saved-words reach-memory reach-scratch reach-fork scratch-reach; do
     python3 bench/optimizer/$pass/check.py
 done
 python3 bench/collections/check.py

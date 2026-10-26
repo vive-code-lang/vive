@@ -1,0 +1,14 @@
+import resource.vive
+
+proc main in %Resource.empty ok %Resource.empty err %Resource.empty
+  call acquire else refused
+  branch discard finish
+discard:
+  cleanup
+  return ok
+finish:
+  call finish_ready else refused
+  return ok
+refused:
+  return err
+end
