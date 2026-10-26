@@ -1,0 +1,50 @@
+# H.264 spatial intra prediction
+
+The opt-in `--enable-libvive-h264-pred` build installs all seven 16×16 and all twelve 4×4 luma prediction modes after FFmpeg selects its architecture-specific callbacks. It installs them only for H.264 on little-endian hosts, at native sample depths 8, 9, 10, 12 and 14. The C adapter describes one bounded plane containing the destination and only the neighbors required by the mode. For down-left and vertical-left 4×4 prediction, FFmpeg can provide four additional samples from the picture or a temporary fallback. The adapter copies that fixed native value before borrowing the plane. Checked Vive performs the direction, interpolation and writes. [Ordinary source](../h264_pred.vive) · [Pinned reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+
+On both macOS arm64 and Linux x86-64, the stock, release and test-only traced decoders matched across 356 frames and 23,565,312 raw bytes. Both hosts also produced identical per-stream counts for all 84,370 public predictor calls. The 82,002 4×4 calls include every directional and neighbor-specific DC mode. The independent guard compared 13,680 exact-extent registered calls against FFmpeg's CPU-forced stock implementation, including negative strides, separate and aliased top-right inputs, and every supported depth. Twelve missing-edge, short-plane and extreme-stride refusals preserved the buffers and scalar result. ASan/UBSan instrumented the checked C and guard; complete FFmpeg binaries used their ordinary configurations. [Final per-stream records](h264_pred_results.json)
+
+## Whole-decoder timing with nineteen entries
+
+On an Intel Xeon Platinum 8573C, the checked build's median time ranged from 1.051× to 1.094× stock on ordinary streams and from 1.183× to 1.184× on the generated intra streams. These are warmed whole-decoder results with the normal FFmpeg C and SIMD dispatch, including packet submission, frame reconstruction, delayed drain and frame release. Each case ran 12 balanced pairs, 12 decodes per observation, on logical CPU 42 with sibling 43 idle. Both builds used the same flags, Clang 18 and NASM. The intervals describe same-round paired ratios. [Final raw observations and per-arm throughput](h264_pred_f89.json)
+
+| Stream | Checked/stock time | Paired IQR |
+| --- | ---: | ---: |
+| Baseline 8-bit | 1.094 | 0.997–1.189 |
+| High 8-bit | 1.051 | 0.991–1.062 |
+| High 10 | 1.058 | 1.037–1.094 |
+| Intra 16×16, 8-bit | 1.183 | 1.142–1.201 |
+| Intra 16×16, 10-bit | 1.184 | 1.135–1.201 |
+
+The compressed stream is demuxed into retained packets before each timer starts. FFmpeg handles entropy, motion compensation and all other paths outside these nineteen H.264 callbacks. The 8×8 filtered-luma and chroma predictor tables are outside this checkpoint. FFmpeg's original allocation and neighboring-pixel guarantees, the native C translation and the C compiler remain trusted. This registration can coexist with the separate residual-DSP patch. The timing isolates prediction by using the opt-out residual decoder in both arms.
+
+```sh
+python3 ports/ffmpeg/upstream/h264_idct_build.py --mode stock
+python3 ports/ffmpeg/upstream/h264_pred_build.py
+python3 ports/ffmpeg/h264_pred_check.py --stock .research-cache/ffmpeg/h264-idct-reconstruction/stock \
+  --extended .research-cache/ffmpeg/h264-idct-reconstruction/evidence --encoder "$H264_ENCODER" \
+  --evidence .research-cache/ffmpeg/h264-pred-spatial/evidence
+python3 ports/ffmpeg/h264_pred_bench.py --stock .research-cache/ffmpeg/h264-idct-reconstruction/stock \
+  --vive .research-cache/ffmpeg/h264-pred-spatial/vive --streams .research-cache/ffmpeg/h264-pred-spatial/evidence \
+  --work .research-cache/ffmpeg/h264-pred-spatial/bench --json .research-cache/ffmpeg/h264-pred-spatial/benchmark.json
+```
+
+## Earlier seven-entry registration
+
+The first opt-in slice installs all seven H.264 16×16 luma predictors after FFmpeg selects its architecture-specific functions. Its checked Core source supports vertical, horizontal, combined DC, plane, left-only DC, top-only DC and the bit-depth midpoint. It admits only the destination and the edges required by the selected mode. For example, ordinary DC can run without the top-left sample that plane prediction needs. FFmpeg supplies the native plane, signed stride and mode selection. [Pinned FFmpeg predictors](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+
+On a Mac, the stock, release and instrumented decoders matched on 356 frames and 23,565,312 raw bytes across fourteen streams. The trace recorded 1,035 vertical, 624 horizontal, 208 combined DC, 184 plane, 207 left DC, 55 top DC and 55 midpoint calls. The sanitized guard compared 5,040 exact-extent cases against FFmpeg's CPU-forced C predictor across 8-, 9-, 10-, 12- and 14-bit depths. Nine refused inputs preserved every byte and the scalar result. The same stock and release frame outputs matched in an independent Linux replay. [First-slice per-stream calls](h264_pred16_results.json)
+
+### First-slice whole-decoder timing
+
+On an Intel Xeon Platinum 8573C, the ordinary 16×16 source made little difference to the three retained 320×192 streams. The two all-intra streams, which exercise these predictors frequently, took 6.6% and 6.9% longer. The comparison changes only the H.264 predictor registration. It includes packet submission, frame reconstruction, flush and frame release on one pinned thread, using preloaded packets with the stock architecture dispatch enabled. Each case ran in 12 balanced pairs, with 12 full decodes per observation. The figures are paired checked/stock time ratios, with inclusive interquartile ranges. [Raw samples, time interval and per-arm throughput](h264_pred16_f89.json)
+
+| Stream | Checked/stock time | IQR |
+| --- | ---: | ---: |
+| Baseline 8-bit | 1.001 | 0.995–1.020 |
+| High 8-bit | 0.997 | 0.962–1.012 |
+| High 10 | 1.002 | 1.001–1.020 |
+| Intra 16×16, 8-bit | 1.066 | 1.051–1.073 |
+| Intra 16×16, 10-bit | 1.069 | 1.060–1.079 |
+
+The primary corpus comes from the checked residual-reconstruction fixture, including High 4:2:2, High 4:4:4 Predictive, lossless and three SPS depth probes with shared CAVLC slices. The predictor-specific fixtures add independent all-intra x264 streams with horizontal, vertical, uniform and sloped regions. Core commit `9791ff06a823d48a2da45a1c500b3bc279f325f6` exported the ordinary source as C. Both timed FFmpeg 8.1.1 binaries used Clang 18 and NASM on the same Linux CPU. The guard instruments the checked C and test code; complete decoder binaries run in the normal release configuration.
