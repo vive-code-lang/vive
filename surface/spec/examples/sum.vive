@@ -1,0 +1,14 @@
+module spec.triangle;
+
+domain Count = 0..20;
+domain Total = 0..210;
+
+pub sum_to(n: Count) -> Total {
+    i := 0;
+    total := 0;
+    while i < n {
+        i = i + 1;
+        total = total + Total(i);
+    }
+    return total;
+}

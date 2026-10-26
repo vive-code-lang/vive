@@ -1,0 +1,36 @@
+module spec.records;
+
+domain Count = 0..20;
+type Number = Count;
+record Pair[T] {
+    left: T;
+    right: T;
+}
+sum Selected { Found(Count), Missing }
+const Limit: Count = 20;
+
+pub choose(view pair: Pair[Count], first: Bool) -> Count {
+    if first {
+        return pair.left;
+    } else {
+        return pair.right;
+    }
+}
+
+pub selected(value: Count) -> Count {
+    selection: Selected := Selected.Found(value);
+    match selection {
+        Selected.Found(result) => { return result; }
+        Selected.Missing => { return 0; }
+    }
+}
+
+interface Reader[T] {
+    read(view value: T) -> Count;
+}
+
+impl Reader[Count] for Count {
+    read(view value: Count) -> Count {
+        return value;
+    }
+}

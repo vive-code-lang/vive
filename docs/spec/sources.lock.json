@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "reviewed_commit": "53a13955a1a7b807971545ec61e10f88496dbc81",
+  "review_scope": "Published interface/source review; model/native proof boundaries remain separate. Hashes require review, not semantic-equivalence certification.",
+  "files": [
+    {
+      "path": "core/lean-toolchain",
+      "sha256": "55e97be96000b5e9e290c9e74482e5e317861499a5540353ce845471bded8cea"
+    },
+    {
+      "path": "core/lakefile.toml",
+      "sha256": "a354c28b0095ef0377da704c1f6cf2f3cc94d2fd5cbf8e7384ce3ada5581870e"
+    },
+    {
+      "path": "core/FrontendMain.lean",
+      "sha256": "dfdd7a8cb6a35d7024f4f3a1896298276298008aa3ec97d20a9eb9c1fe383ec7"
+    },
+    {
+      "path": "core/NativeMain.lean",
+      "sha256": "1d756833ce73e4e52869c87a5114f98b6fc3d74107e9aa49d2377ed346ef23f1"
+    },
+    {
+      "path": "core/RustHostMain.lean",
+      "sha256": "918664c2d595a5afe06ba37c53583dca99e7b360872744fa6a0dcaf31a4989dd"
+    },
+    {
+      "path": "core/Vive/Frontend.lean",
+      "sha256": "784dd530a6cf3c886cf5ab9d0ff4d8a333db08c68a48675456e10dd7723d6cc4"
+    },
+    {
+      "path": "core/Vive/SourceSlots.lean",
+      "sha256": "ffe054c840b1ad10a37e1629649dc1af559037b7a0f7053840ce90e7e35eb51c"
+    },
+    {
+      "path": "core/Vive/SourceFiles.lean",
+      "sha256": "1ae81c54fec4f267db11c7654e6b68653f1be23c3df65548bdd38d8074ee5f02"
+    },
+    {
+      "path": "core/Vive/FrameSyntax.lean",
+      "sha256": "11ccdaca99c3be6a1feec8896ccf3fa1998491b7920d694f5d29e8ac79213361"
+    },
+    {
+      "path": "core/Vive/FrameCalls.lean",
+      "sha256": "ee564c24a1526a9d1940ba4b539b2ae5ae7b7ecac3b0478e3551be3d97c72391"
+    },
+    {
+      "path": "core/Vive/SystemOps.lean",
+      "sha256": "d8c611b1bb316239853225b6b38dc2de8b0b731bc10f694fe693f67f312a7f86"
+    },
+    {
+      "path": "core/Vive/Language.lean",
+      "sha256": "39dc9785936a8240a4094751d8f33aa93fe6c41d936510c49f76b6859287e631"
+    },
+    {
+      "path": "core/Vive/LowLevel.lean",
+      "sha256": "5a19665d56a2fbe88a109b635123af129fe602051bc587eabaa8ec0ac5270490"
+    },
+    {
+      "path": "core/Vive/LowLevelRun.lean",
+      "sha256": "3567836b6d6b9d41d780d4b099c5bdf8e32f943e4ffb2ba87f5cbe57f0a92d94"
+    },
+    {
+      "path": "core/Vive/BufferExport.lean",
+      "sha256": "b34fe8e650ba174183b1217ba190cdf9a20cf60975bd1f9db4a4097425f9b7aa"
+    },
+    {
+      "path": "core/Vive/Std/Manifest.lean",
+      "sha256": "823f0ae25ab023f1ec7dc9748f6a0e481d0eb90c5693035766768aeaaf94734d"
+    },
+    {
+      "path": "core/Vive/Std/Primitives.lean",
+      "sha256": "0d726967405d0e772cdf0c0e7bafa07e03cf866ea9342b524389c606d1e28000"
+    },
+    {
+      "path": "core/Vive/RustHost.lean",
+      "sha256": "85f5d327d492d343c4fa9916968a50c34dec0abda21e6406017e415d249bc21c"
+    },
+    {
+      "path": "core/Vive/ScopedTraversal.lean",
+      "sha256": "814ed9f4cf19b6047e3ccd4c2487eb19e529297734ffc78bd334c41a335bed6c"
+    },
+    {
+      "path": "core/Vive/ScopedTraversalRust.lean",
+      "sha256": "f24ed6c9da3860e91519880e34f4b33fdeb39563fff2d62d4295c1aa4de8605a"
+    },
+    {
+      "path": "core/Vive/Values/IR.lean",
+      "sha256": "e3aa1e47564647a0b75b560aaef51b1dbde06fee73d2222a2905a20c5625159a"
+    },
+    {
+      "path": "core/Vive/Values/Syntax.lean",
+      "sha256": "ed1030796dedd317df969045aa8d7f4347fe39bb22f8683a5002284cfe7c0207"
+    },
+    {
+      "path": "core/Vive/Values/Aliases.lean",
+      "sha256": "5efb1b67933939fce8c953b3b16651bb60e480680aff05b5e0e6b247b7331430"
+    },
+    {
+      "path": "core/Vive/Values/Check.lean",
+      "sha256": "49edbf3019812245c4a27c8be712213ff0023765b772ebc2a7eda7bdffd3f4ef"
+    },
+    {
+      "path": "core/Vive/Values/Instantiation.lean",
+      "sha256": "7bdb3201abbfe15317b6d2ce3d21c96b29a177981dbcce6c89f6e07e2c759945"
+    },
+    {
+      "path": "core/Vive/Values/CLI.lean",
+      "sha256": "b3dec08560176aca889754c27ff6aea86aa588dc782d593e2833b62d24aca6e0"
+    },
+    {
+      "path": "core/Vive/Values/Run.lean",
+      "sha256": "13ad57905b68e357e945479a2a15fe219933b254df38fbebe6daf7de568bc2ae"
+    },
+    {
+      "path": "core/Vive/Values/Native.lean",
+      "sha256": "6ce9c2fa15d2023ed5307a527595be07f1a48ef1a4ebd2e6ec62eaa5784667d7"
+    },
+    {
+      "path": "core/std/owned-vector.md",
+      "sha256": "f05236343d7058577f519b0ffd452f881a9c99d7966fd1caab84960f4dc4dd15"
+    },
+    {
+      "path": "core/std/owned-collections.md",
+      "sha256": "4b32e82c87379bdbd1c785c78b838f38e16c8eea188067636de059796f584833"
+    },
+    {
+      "path": "core/Vive/Values/KeyLower.lean",
+      "sha256": "de94da1875018da61cf7c7d441d73d483bace3abb12959078598665187e1f8fb"
+    },
+    {
+      "path": "core/Vive/Values/KeyProcedures.lean",
+      "sha256": "8991551e88e6e95e5e7e0699455ccdad49a946986bdb3293f733dc88081a6227"
+    },
+    {
+      "path": "core/std/structural_keys.vive",
+      "sha256": "0b48cd172791fef8cce21b486c9b76e72120200b829387e47ed5558f40bc1be6"
+    },
+    {
+      "path": "core/runtime/allocation.h",
+      "sha256": "66c51b2457d976b24dbadc9f43c2390d06c3feb0fdd657b470468a534f07c0c8"
+    },
+    {
+      "path": "core/runtime/runtime.c",
+      "sha256": "b73c04ac0c7a08c4acfca15d2d165a0cbb425e1a8040347db74cbcd26ee0a488"
+    },
+    {
+      "path": "core/runtime/values.h",
+      "sha256": "64b6b0b9e73f3c81dca287ff3d45bc810520b731a8ebca2b0618728a886d9bc0"
+    },
+    {
+      "path": "core/design/protocol-obligations/README.md",
+      "sha256": "00512438fb19b5ed9b4c58493ed8e21f2e7bf6afe77029bc7b1a6634e6eff515"
+    },
+    {
+      "path": "core/design/protocol-obligations/Custody.lean",
+      "sha256": "3bf05220f3cc7f9a2857e743ccefd0e79f294da87e54538c57bf0277052904a1"
+    },
+    {
+      "path": "core/design/protocol-obligations/Instances.lean",
+      "sha256": "a7c04b8be71e6d11cfe490dcfce7ed39540e1657f07b1575ec752079cf4f7429"
+    }
+  ],
+  "review_reason": "Reviewed derived checked key procedures and template invalidation, allocator-refusal preservation, and the generic same-shape protocol phase/instance source gap at 53a1395; both specs retain their distinct implementation/proof limits."
+}

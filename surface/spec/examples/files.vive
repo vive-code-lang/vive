@@ -1,0 +1,10 @@
+module spec.files;
+import std.files;
+
+pub copy_file(view input: files.Path, view output: files.Path)
+    -> Result[Unit, files.FileError] !{io, alloc} {
+    using source := files.open(input)?;
+    using sink := files.create(output)?;
+    files.copy(source, sink)?;
+    return Ok(());
+}

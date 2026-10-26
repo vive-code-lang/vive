@@ -1,0 +1,4 @@
+# Rejected: a host exit cannot declare the same result twice.
+proc duplicate in result:word ok result:word result:word err result:word
+  return ok
+end

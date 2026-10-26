@@ -17,6 +17,7 @@ This ledger separates owner decisions, design constraints and experimental mecha
 | SD-009 | Surface targets roughly 2x token efficiency versus equivalent direct Core authoring. | Aim for about half the matched-source and whole-task tokens; scrutinize bloat and preserve success, guarantees and execution efficiency. The [token protocol](TOKENS.md) records this as an unmeasured target. |
 | SD-010 | Resource checking is general and extensible; preserve SSH as one worked case. | Apply shared contracts across [24 resource profiles](RESOURCES.md), rather than limiting the system to SSH or adding one language mechanism per driver. |
 | SD-011 | Reconcile the recovered design's guarantees/features and useful Surface ideas explicitly. | [FEATURES.md](FEATURES.md) and [SYNTAX.md](SYNTAX.md) preserve source/status/acceptance and candidate syntax without claiming all earlier implementations are imported. |
+| SD-012 | Maintain complete paired Surface/Core references and local HTML editions. | [Surface S0](spec/SPEC.md), [Core C0](../core/spec/SPEC.md) and the [shared maintenance contract](../docs/spec/README.md) evolve together; keep candidate/implemented status and connector gaps explicit. |
 
 ## Constraints carried forward from the research
 
@@ -40,7 +41,7 @@ These guide implementation and have acceptance tests. They are not claims that t
 | --- | --- | --- |
 | SO-001 | Domain-directed numeric inference | Default for unconstrained values; widening/intermediate-failure policy; exact/modular/float families; storage choice. Compare fixed-width and exact-integer controls under G0-G2. |
 | SO-002 | Local inference with stable public contracts | Private generalization and recursion rules, inference budget, error locality and semantic interface fingerprints. The numeric prototype is monomorphic. |
-| SO-003 | Small canonical syntax and structured edits | Braces, separators, indentation, keyword spelling, authoritative source/projection policy and token budgets. No production syntax selected. |
+| SO-003 | Small canonical syntax and structured edits | Surface S0 supplies a concrete review candidate (keyword-free function declarations, `:=` bindings, braces/semicolons). Compare alternatives/structured edits and full task costs before production selection. |
 | SO-004 | Ownership baseline with optional sharing | Surface borrowing ergonomics, arenas, reuse-aware reference counting, cycle policy and fallible cleanup outcomes. Preserve the current Core boundary while evaluating extensions. |
 | SO-005 | Finite internal effects and explicit public capabilities/results | Effect composition, error alternatives, cleanup-error policy and async lowering; no mandatory dynamic effect runtime. |
 | SO-006 | Shared compatible generic bodies with bounded specialization | Dictionary/metadata costs, destructor/comparator sharing, hot-path speed and invalidation. No production automatic sharing policy exists yet. |

@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Vive Surface language reference: grammar, semantics, ownership, admission and the shared Surface/Core contract.">
+<meta name="color-scheme" content="light dark"><title>Vive Surface specification</title>
+<link rel="icon" href="../../assets/brand/icons/favicon.svg"><link rel="stylesheet" href="../../assets/spec/spec.css">
+<script>try{const t=localStorage.getItem('vive-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script src="../../assets/spec/spec.js" defer></script></head><body>
+<a class="skip" href="#content">Skip to specification</a>
+<header class="masthead"><div class="masthead-inner"><a class="brand" href="../../surface/spec/SPEC.html" aria-label="Vive language reference"><img src="../../assets/brand/logo/mark-light@2x.png" width="40" height="40" alt="">vive</a>
+<nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
+<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li></ol>
+<div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.1 / contract 1<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/53a13955a1a7b807971545ec61e10f88496dbc81">53a1395</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<article class="spec-body"><p>This document defines <strong>Surface S0</strong>, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the <a href="../../core/spec/SPEC.html">companion Core specification</a>.</p>
+<p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
+<span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
+<title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
+<style>text{font-family:sans-serif}.canvas{fill:#fffbee}.panel{fill:#e9eddf;stroke:#cbd4bd}.ink{fill:#193733}.muted{fill:#47665b}.accent{fill:#f6ad39}.edge{stroke:#47665b;fill:none;stroke-width:2}</style>
+<rect class="canvas" width="1000" height="338" rx="12"/><text class="muted" x="32" y="34" font-size="14">ONE LANGUAGE CONTRACT / DISTINCT IMPLEMENTATION OBLIGATIONS</text><rect class="panel" x="32" y="98" width="220" height="82" rx="6"/><text class="ink" x="50" y="132" font-size="23" font-weight="600">Surface</text><text class="muted" x="50" y="158" font-size="14">syntax and meaning</text><rect class="panel" x="282" y="98" width="220" height="82" rx="6"/><text class="ink" x="300" y="132" font-size="23" font-weight="600">Core admission</text><text class="muted" x="300" y="158" font-size="14">profiles and library laws</text><path class="edge" d="M252 139 L282 139"/><path class="edge" d="M275 134 L282 139 L275 144"/><path class="edge" d="M502 139 H550 V81 H592 M550 139 V199 H592"/><rect class="panel" x="592" y="40" width="365" height="82" rx="6"/><text class="ink" x="610" y="74" font-size="23" font-weight="600">Modeled execution</text><text class="muted" x="610" y="100" font-size="14">safety under stated library laws</text><rect class="panel" x="592" y="158" width="365" height="82" rx="6"/><text class="ink" x="610" y="192" font-size="23" font-weight="600">Native / host</text><text class="muted" x="610" y="218" font-size="14">rendering and adapter evidence</text><text class="muted" x="32" y="281" font-size="17">Source meaning must survive elaboration. Admission applies to the selected Core profile.</text><text class="muted" x="32" y="310" font-size="17">Native rendering and external completion keep their separate evidence boundaries.</text></svg>
+</span>
+<section class="chapter"><h2 id="reading-this-specification">Reading this specification</h2>
+<p><strong>MUST</strong>, <strong>MUST NOT</strong>, <strong>SHOULD</strong> and <strong>MAY</strong> describe requirements for an implementation claiming this edition. A rule marked <strong>candidate</strong> has no implemented Surface conformance claim. An <strong>implemented Core target</strong> supplies part of a future lowering; it is not an implemented connector. Examples explain rules unless the conformance manifest separately identifies an executable test.</p>
+<p>Stable <code>VC-</code> identifiers are shared with Core. Layer-specific <code>S-</code> identifiers name source rules. A reference links to the rule, rather than relying on its section number. Grammar defines well-formed source; typing and admission impose additional conditions. A syntactically valid program can therefore be rejected.</p>
+<p>The language reference describes observable behavior and accepted contracts. Optimization techniques, implementation plans, research rationale and performance results live in their own documents. The <a href="../../docs/spec/README.md">maintenance guide</a> defines how this pair is changed and checked.</p>
+</section><section class="chapter"><h2 id="a-complete-source-example">A complete source example</h2>
+<p>This S0 module computes the triangular number of a bounded count. It contains no machine-width choice and no low-level branch labels. <code>:=</code> introduces a binding; <code>=</code> updates an existing place. These spellings form this candidate, subject to the authoring comparison.</p>
+<pre><code class="language-vive">module spec.triangle;
+
+domain Count = 0..20;
+domain Total = 0..210;
+
+pub sum_to(n: Count) -&gt; Total {
+    i := 0;
+    total := 0;
+    while i &lt; n {
+        i = i + 1;
+        total = total + Total(i);
+    }
+    return total;
+}
+</code></pre>
+<p>The input contract bounds <code>n</code>; the comparison supplies <code>i</code>'s domain, and the return supplies <code>total</code>'s domain. <code>Total(i)</code> is an explicit domain conversion. Every intermediate value must satisfy its resolved contract. A <a href="../../core/spec/examples/sum.vive">hand-authored Core counterpart</a> supplies a concrete integration fixture. It is not the output of a Surface compiler.</p>
+</section><section class="chapter"><h2 id="source-text-and-grammar">Source text and grammar</h2>
+<p><a id="s-lex-001"></a>
+<strong>S-LEX-001 - Tokens.</strong> Source MUST be valid UTF-8. S0 identifiers use ASCII letters or underscore followed by ASCII letters, digits or underscore. Case is significant. Whitespace separates tokens; it does not create blocks. <code>//</code> comments end at newline. <code>/*</code> comments end at the next <code>*/</code> and do not nest. Comments and string contents do not contribute keywords. The lexer chooses the longest token.</p>
+<p><code>INT</code> is a decimal integer or <code>0x</code> hexadecimal integer; underscores may occur only between digits. A leading minus is a separate operator. <code>FLOAT</code> contains a decimal point with digits on both sides, or an exponent <code>e</code>/<code>E</code> with optional sign and digits. A dot followed by another dot starts a range rather than a float. <code>STRING</code> uses double quotes, valid Unicode scalars and escapes <code>\\</code>, <code>\"</code>, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\0</code>, <code>\u{hex}</code>. Invalid escapes, surrogates and values above <code>0x10FFFF</code> are errors. There is no implicit Unicode normalization.</p>
+<p>Words quoted in the grammar are reserved, except the literal boolean words, which are also reserved. Library names and built-in type names are resolved names, not additional lexical keywords. Semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.</p>
+<p>The EBNF uses quoted terminals, comma for concatenation, <code>|</code> for alternatives, <code>[ ]</code> for optional terms and <code>{ }</code> for repetition. Parentheses group grammar expressions. Uppercase lexical classes are defined above. This grammar is also maintained as <a href="grammar.ebnf">grammar.ebnf</a>.</p>
+<!-- grammar:start -->
+
+<pre><code class="language-ebnf">(* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
+program = &quot;module&quot;, path, &quot;;&quot;, { import-decl }, { declaration } ;
+import-decl = &quot;import&quot;, path, [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
+declaration = [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | constant | interface-decl | implementation ) ;
+domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, signed-integer, &quot;..&quot;, signed-integer, &quot;;&quot; ;
+alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
+signed-integer = [ &quot;-&quot; ], INT ;
+record-decl = &quot;record&quot;, IDENT, [ parameters ], &quot;{&quot;, { field }, &quot;}&quot; ;
+resource-decl = &quot;resource&quot;, IDENT, [ parameters ], &quot;;&quot; ;
+field = [ &quot;pub&quot; ], IDENT, &quot;:&quot;, type, &quot;;&quot; ;
+sum-decl = &quot;sum&quot;, IDENT, [ parameters ], &quot;{&quot;, variant, { &quot;,&quot;, variant }, [ &quot;,&quot; ], &quot;}&quot; ;
+variant = IDENT, [ &quot;(&quot;, type, { &quot;,&quot;, type }, &quot;)&quot; ] ;
+parameters = &quot;[&quot;, parameter-type, { &quot;,&quot;, parameter-type }, &quot;]&quot; ;
+parameter-type = IDENT, [ &quot;:&quot;, type, { &quot;+&quot;, type } ] ;
+type = path, [ &quot;[&quot;, type, { &quot;,&quot;, type }, &quot;]&quot; ] | &quot;(&quot;, [ type, { &quot;,&quot;, type } ], &quot;)&quot; ;
+result-type = type | variant, &quot;|&quot;, variant, { &quot;|&quot;, variant } ;
+function = IDENT, [ parameters ], &quot;(&quot;, [ arguments ], &quot;)&quot;, [ &quot;-&gt;&quot;, result-type ], [ effects ], ( block | &quot;;&quot; ) ;
+arguments = argument, { &quot;,&quot;, argument } ;
+argument = [ mode ], IDENT, &quot;:&quot;, type ;
+mode = &quot;view&quot; | &quot;edit&quot; | &quot;take&quot; ;
+effects = &quot;!&quot;, &quot;{&quot;, [ effect, { &quot;,&quot;, effect } ], &quot;}&quot; ;
+effect = path | &quot;spawn&quot; | &quot;unsafe&quot; ;
+constant = &quot;const&quot;, IDENT, &quot;:&quot;, type, &quot;=&quot;, expression, &quot;;&quot; ;
+interface-decl = &quot;interface&quot;, IDENT, [ parameters ], &quot;{&quot;, { function }, &quot;}&quot; ;
+implementation = &quot;impl&quot;, type, &quot;for&quot;, type, &quot;{&quot;, { function }, &quot;}&quot; ;
+block = &quot;{&quot;, { statement }, &quot;}&quot; ;
+statement = binding | assignment | return | conditional | loop | iteration | match | scope
+          | &quot;break&quot;, &quot;;&quot; | &quot;continue&quot;, &quot;;&quot; | &quot;unsafe&quot;, block | expression, &quot;;&quot; ;
+binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
+assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
+place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
+return = &quot;return&quot;, [ expression ], &quot;;&quot; ;
+conditional = &quot;if&quot;, expression, block, [ &quot;else&quot;, ( block | conditional ) ] ;
+loop = &quot;while&quot;, expression, block ;
+iteration = [ &quot;parallel&quot; ], &quot;for&quot;, [ mode ], IDENT, [ &quot;,&quot;, IDENT ], &quot;in&quot;, expression, block ;
+match = &quot;match&quot;, expression, &quot;{&quot;, arm, { arm }, &quot;}&quot; ;
+arm = pattern, &quot;=&gt;&quot;, block ;
+pattern = &quot;_&quot; | INT | &quot;true&quot; | &quot;false&quot; | path, [ &quot;(&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;)&quot; ] ;
+scope = &quot;scope&quot;, IDENT, block ;
+expression = prefix, { binary-op, prefix } ;
+prefix = { &quot;!&quot; | &quot;-&quot; | &quot;await&quot; }, postfix ;
+postfix = primary, { &quot;(&quot;, [ call-arguments ], &quot;)&quot; | &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; | &quot;?&quot; } ;
+call-arguments = call-argument, { &quot;,&quot;, call-argument } ;
+call-argument = [ IDENT, &quot;:&quot; ], expression ;
+primary = INT | FLOAT | STRING | &quot;true&quot; | &quot;false&quot; | path
+        | &quot;(&quot;, [ expression, { &quot;,&quot;, expression } ], &quot;)&quot;
+        | &quot;[&quot;, [ expression, { &quot;,&quot;, expression } ], &quot;]&quot;
+        | &quot;spawn&quot;, IDENT, block ;
+binary-op = &quot;||&quot; | &quot;&amp;&amp;&quot; | &quot;==&quot; | &quot;!=&quot; | &quot;&lt;&quot; | &quot;&lt;=&quot; | &quot;&gt;&quot; | &quot;&gt;=&quot;
+          | &quot;+&quot; | &quot;-&quot; | &quot;*&quot; | &quot;/&quot; | &quot;%&quot; | &quot;..&quot; ;
+path = IDENT, { &quot;.&quot;, IDENT } ;
+(* IDENT, INT, FLOAT and STRING are lexical classes defined by S-LEX-001. *)
+</code></pre>
+<!-- grammar:end -->
+
+<p><a id="s-expr-001"></a>
+<strong>S-EXPR-001 - Precedence.</strong> From tightest to loosest: postfix calls/member/index/<code>?</code>; prefix <code>!</code>, <code>-</code>, <code>await</code>; <code>* / %</code>; <code>+ -</code>; <code>..</code>; <code>&lt; &lt;= &gt; &gt;=</code>; <code>== !=</code>; <code>&amp;&amp;</code>; <code>||</code>. Arithmetic operators associate left. Comparison and range operators do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.</p>
+<p>A range <code>a..b</code> is half-open: it visits <code>a</code> through <code>b - 1</code>, or no elements if <code>b &lt;= a</code>. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; <code>()</code> is unit and <code>(x)</code> is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.</p>
+</section><section class="chapter"><h2 id="values-domains-and-representation">Values, domains and representation</h2>
+<p>The prelude supplies <code>Unit</code> (one value, <code>()</code>), <code>Bool</code> (<code>true</code>/<code>false</code>), <code>Text</code> (valid UTF-8), <code>Bytes</code> (octets), <code>Option[T]</code> (<code>Some(T)</code>/<code>None</code>) and <code>Result[T,E]</code> (<code>Ok(T)</code>/<code>Err(E)</code>). Domain declarations supply runtime integers. Text equality compares its scalar sequence without implicit normalization; database collation and approximate numeric predicates are separate operations. Bytes equality compares length and octets. There is no universal null, truthiness or implicit text/bytes conversion.</p>
+<p><code>Span[T]</code>, collections and tasks are library types with access/dependency/ownership contracts. An array literal constructs the standard homogeneous <code>Vector[T]</code>, moving non-copy elements; it carries <code>alloc</code> and traps on allocation failure. A fallible constructor is used when recovery is required. No hidden allocator is introduced merely by an unconstrained number. Standard library availability is a target capability, not a promise that all these types already lower through the present Core profiles.</p>
+<p><a id="vc-001"></a></p>
+<h3 id="vc-001-meaning-and-representation"><a class="rule-id" href="#vc-001">VC-001</a>Meaning and representation</h3>
+<p>A value has a meaning, a contract restricting legal values, and a physical representation. Surface MUST keep these distinct. <code>domain Name = lo..hi;</code> declares a nominal bounded integer domain with inclusive bounds. Its bounds are compile-time integers and MUST satisfy <code>lo &lt;= hi</code>. This declaration does not select a machine width, wire format, signed transport or allocator.</p>
+<p>Integer literals are exact compile-time values until given a numeric context; this does not link a runtime bigint implementation. An unresolved runtime number is an error in S0. The compiler MUST NOT silently choose a machine-width default or an allocating exact-integer representation. Public numeric boundaries require declared contracts.</p>
+<p>Ordinary bounded arithmetic checks intermediate results in the resolved domain. Overflow, zero division and invalid runtime domain conversion trap consistently across build profiles. A provably invalid constant is rejected before execution. Division truncates toward zero; remainder is <code>a - trunc(a/b)*b</code>. Cross-domain conversion is explicit. Literal operands can serve as operation constants without being independently stored domain values; stored, passed and returned values MUST fit.</p>
+<p>Traps stop the computation under the host policy; they are distinct from recoverable outcomes and do not promise cleanup. Resource-sensitive code SHOULD use library operations returning checked outcomes when recovery is required. Explicit modular and saturating arithmetic are different operations, with named contracts. Optimizers MUST preserve intermediate failure observability.</p>
+<p>S0's required numeric family is declared bounded integers. Exact runtime integers, decimal families, floating precision families, units and automatic compact storage remain named extensions requiring their own arithmetic, codec, layout and deployment contracts. No implementation may substitute Core's wrapping word arithmetic for checked Surface arithmetic without establishing that the checks are unnecessary or emitting the required guards.</p>
+</section><section class="chapter"><h2 id="bindings-expressions-and-control-flow">Bindings, expressions and control flow</h2>
+<p><a id="vc-002"></a></p>
+<h3 id="vc-002-evaluation-and-control"><a class="rule-id" href="#vc-002">VC-002</a>Evaluation and control</h3>
+<p><code>name := expression;</code> introduces a binding after evaluating its initializer. An optional <code>: Type</code> supplies missing context. The same scope cannot declare that name twice. Assignment requires an existing writable place and preserves its type, ownership and dependency obligations. A nested scope may shadow a name; resolution is lexical, and diagnostics SHOULD identify both declarations when this causes a conflict.</p>
+<p>Value duplication depends on its copy contract. Binding, assignment, calls and returns move non-copy values when they transfer ownership. No implicit copy may duplicate a terminal obligation. Replacing a live owning place requires an admitted disposal or an explicit move of its previous value.</p>
+<p><code>if</code> and <code>while</code> require <code>Bool</code>. There is no numeric/string truthiness. A loop's body and backedge must restore the live ownership and dependency facts required by its header. <code>break</code>, <code>continue</code>, return and error propagation each account for the obligations they leave. A non-unit function must return a value on every returning path; divergence is permitted and is not a terminal receipt.</p>
+<p><code>return</code> exits the nearest function or spawned body. Returning through an ordinary nested block or task scope still performs its required cleanup/join policy. A child cannot use <code>break</code> or <code>continue</code> to escape into its parent's loop.</p>
+<p><code>for item in values</code> visits the sequence in order. <code>view</code> requests read access; <code>edit</code> requests exclusive element access; <code>take</code> consumes elements under the sequence's contract. An optional second binding is the original logical index. Mutation cannot invalidate a live iteration witness unless the iterator contract specifically admits it.</p>
+</section><section class="chapter"><h2 id="functions-outcomes-and-failure">Functions, outcomes and failure</h2>
+<p><a id="vc-003"></a></p>
+<h3 id="vc-003-every-outcome-has-a-contract"><a class="rule-id" href="#vc-003">VC-003</a>Every outcome has a contract</h3>
+<p>Function declarations omit an introductory <code>fn</code> keyword in S0. Public parameters and results MUST be closed; private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements or declared host bindings, never as missing implementations.</p>
+<p><code>view</code> grants read access without custody; <code>edit</code> grants exclusive mutation without an implicit ownership transfer; <code>take</code> transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.</p>
+<p>Results may name a closed sum or spell a closed row of tagged alternatives:</p>
+<pre><code class="language-vive">submit(take request: Request)
+    -&gt; Applied(Receipt) | Refused(Request) | Unknown(Pending);
+</code></pre>
+<p>This bodyless sketch denotes an interface requirement. <code>Refused</code> returns the original request's custody. <code>Unknown</code> returns a recovery obligation. Tags of an anonymous result row are unique, and row compatibility requires the same tags and payload contracts. A named sum remains nominal; identical layouts do not merge its identity with another sum.</p>
+<p><code>Result[T,E]</code> is a library sum with <code>Ok(T)</code> and <code>Err(E)</code>. Postfix <code>?</code> unwraps <code>Ok</code>; on <code>Err</code> it returns the error through a compatible enclosing <code>Result</code>, after required scope cleanup. It does not catch traps, discard owners or guess an error conversion. Other outcome rows require exhaustive <code>match</code> or a declared library adapter. A wildcard may ignore only payloads that can legally be discarded.</p>
+</section><section class="chapter"><h2 id="ownership-and-finalization">Ownership and finalization</h2>
+<p><a id="vc-004"></a></p>
+<h3 id="vc-004-custody-survives-every-path"><a class="rule-id" href="#vc-004">VC-004</a>Custody survives every path</h3>
+<p>Each live non-copy obligation has one accountable owner. A move changes that owner without changing the resource's identity. A supported return must finalize through an admitted transition, transfer responsibility or return an owned retry/pending value. The checker MUST reject an abandoned obligation; losing a variable or reclaiming memory is not evidence that an external operation completed.</p>
+<p><code>using name := acquire()?;</code> installs the library's admitted lexical cleanup policy immediately after successful acquisition. Ordinary owning bindings still have terminal duties; <code>using</code> selects automatic scope handling rather than weakening those duties. Moving or consuming the resource removes that scope's obsolete cleanup action. Acquisition failure creates no fictitious owner.</p>
+<p>Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper.</p>
+</section><section class="chapter"><h2 id="access-dependencies-and-validity">Access, dependencies and validity</h2>
+<p><a id="vc-005"></a></p>
+<h3 id="vc-005-loans-refer-to-actual-backing"><a class="rule-id" href="#vc-005">VC-005</a>Loans refer to actual backing</h3>
+<p>A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.</p>
+<p>A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.</p>
+<p><a id="vc-006"></a></p>
+<h3 id="vc-006-liveness-is-not-validity"><a class="rule-id" href="#vc-006">VC-006</a>Liveness is not validity</h3>
+<p>A value may depend on another value remaining live, on a structural fact remaining true, or both. Advancing a cursor can invalidate a row view while the cursor remains open. Resizing storage, resetting an arena or renewing a generation can invalidate a witness. The checker must track the relevant invalidation, rather than treating all dependencies as one lifetime.</p>
+<p>Generation-checked keys include the issuing identity and generation required by their contract. Finite key spaces need an exhaustion policy. No rule promises unlimited finite-key reuse together with permanent rejection of every stale key.</p>
+</section><section class="chapter"><h2 id="records-sums-and-generic-code">Records, sums and generic code</h2>
+<p><a id="vc-007"></a></p>
+<h3 id="vc-007-values-compose-their-duties"><a class="rule-id" href="#vc-007">VC-007</a>Values compose their duties</h3>
+<p>Records are nominal products with private fields by default. A product owns its live fields together; a sum owns only its selected arm. A generic wrapper preserves the dependencies, mobility and terminal policies of its arguments. Partially initialized aggregates own exactly their initialized fields/elements and any staged temporary.</p>
+<p>Record construction uses its type name with named field arguments. All fields must be supplied exactly once. Destructuring or moving a field must leave a state that the surrounding type's contract admits; arbitrary partial moves from custom protocols are not implicit. <code>match</code> is exhaustive over closed alternatives and cannot inspect inaccessible private representation.</p>
+<p><code>type Alias[T] = Existing[T];</code> is a transparent alias, not a new nominal type or permission to bypass a private field. A sum constructor is resolved from its qualified type (<code>Selected.Found(value)</code>) or an unambiguous expected sum. Matching an owned non-copy sum moves the selected payload; matching a view retains its declared loans. Payload bindings must still satisfy their terminal policies. An unqualified ambiguous constructor is rejected.</p>
+<p>Rank-1 type parameters have explicit interface bounds. Calls infer their arguments from input and result context; S0 has no separate explicit type-argument expression syntax. An unresolved or inconsistent instance requires an annotation. A generic body is checked against its bounds, not against the accidental properties of one instantiation. Recursive instantiation growth and inference work have finite budgets.</p>
+<p><code>interface</code> declares callable contracts; <code>impl</code> supplies one coherent implementation for an interface/type pair. There is no implicit global instance search, user-defined operator overloading, higher-kinded inference or polymorphic recursion in S0. A backend may share compatible bodies or specialize within a budget; it must preserve all ownership and semantic contracts.</p>
+<p>Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies; general first-class closure values, user macros, generators and reflective evaluation are not part of this candidate grammar. They require explicit extensions rather than undocumented syntax.</p>
+</section><section class="chapter"><h2 id="tasks-observations-and-results">Tasks, observations and results</h2>
+<p><a id="vc-008"></a></p>
+<h3 id="vc-008-scopes-own-child-work"><a class="rule-id" href="#vc-008">VC-008</a>Scopes own child work</h3>
+<p><code>scope group { ... }</code> owns every child created by <code>spawn group { ... }</code>. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns <code>Result[Observation[T], SpawnError]</code>: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.</p>
+<p>Observations may be stored in ordinary collections whose dependencies keep their scope live. A helper's stack does not own the job merely because the helper created an observation. Dropping an observation does not cancel its scope's duty. <code>await observation</code> observes completion under the result policy.</p>
+<p>A linear result needs an explicit join/recovery or an admitted scope-owned terminal policy, including completed-but-unobserved results. Error, early return and cancellation cannot silently lose it. A discardable result has an explicit discard contract. Runtime task limits, spawn refusal and scheduling behavior are capabilities, not implied by lexical syntax.</p>
+<p>This complete candidate module uses the declared <code>std.tasks</code> scope/spawn capability. It is grammar-checked, not an executable Surface concurrency result:</p>
+<pre><code class="language-vive">module spec.tasks;
+import std.tasks;
+domain Flag = 0..1;
+
+pub pair() -&gt; Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
+    scope jobs {
+        left := (spawn jobs { return 1; })?;
+        right := (spawn jobs { return 0; })?;
+        return Ok((await left, await right));
+    }
+}
+</code></pre>
+<p>If the second spawn is refused, the first child remains scope-owned and its admitted join/result policy applies before the function returns <code>Err</code>. General spawn does not silently run a potentially blocking child inline; traversal's independently justified serial fallback is a separate contract.</p>
+</section><section class="chapter"><h2 id="cancellation-and-quiescence">Cancellation and quiescence</h2>
+<p><a id="vc-009"></a></p>
+<h3 id="vc-009-cancellation-is-a-protocol"><a class="rule-id" href="#vc-009">VC-009</a>Cancellation is a protocol</h3>
+<p>Cancellation request, cancellation acknowledgement, target completion and target quiescence are distinct events when the driver model distinguishes them. A timeout does not permit freeing backing that a kernel, device, callback or peer still accesses. Correlation tags remain reserved until the event identity can safely be retired.</p>
+<p>A cleanup shield, deadline, abort fallback or recovery transfer requires an admitted policy. A library without a valid termination path cannot manufacture one. Cooperative cancellation does not promise that blocking foreign work stops. Long-lived service owners must expose a shutdown/recovery contract; prefix safety does not prove eventual shutdown.</p>
+<span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 335" role="img" aria-labelledby="obligations-svg-title obligations-svg-desc">
+<title id="obligations-svg-title">Responsibility on every outcome</title><desc id="obligations-svg-desc">Applied returns its receipt, refused returns the request, unknown retains a pending owner.</desc>
+<style>text{font-family:sans-serif}.canvas{fill:#fffbee}.panel{fill:#e9eddf;stroke:#cbd4bd}.ink{fill:#193733}.muted{fill:#47665b}.accent{fill:#f6ad39}.edge{stroke:#47665b;fill:none;stroke-width:2}</style>
+<rect class="canvas" width="1000" height="335" rx="12"/><rect class="panel" x="32" y="100" width="190" height="82" rx="6"/><text class="ink" x="50" y="134" font-size="23" font-weight="600">Request</text><text class="muted" x="50" y="160" font-size="14">one accountable owner</text><rect class="panel" x="330" y="25" width="250" height="82" rx="6"/><text class="ink" x="348" y="59" font-size="23" font-weight="600">Applied</text><text class="muted" x="348" y="85" font-size="14">receipt / declared duty</text><rect class="panel" x="330" y="125" width="250" height="82" rx="6"/><text class="ink" x="348" y="159" font-size="23" font-weight="600">Refused</text><text class="muted" x="348" y="185" font-size="14">original request returned</text><rect class="panel" x="330" y="225" width="250" height="82" rx="6"/><text class="ink" x="348" y="259" font-size="23" font-weight="600">Unknown</text><text class="muted" x="348" y="285" font-size="14">owned pending recovery</text><path class="edge" d="M222 141 H274 V66 H330 M274 141 V166 H330 M274 141 V266 H330"/><text class="ink" x="640" y="116" font-size="24" font-weight="600">No disappearing duty.</text><text class="muted" x="640" y="151" font-size="17">Timeout is not settlement.</text><text class="muted" x="640" y="181" font-size="17">Cancel acknowledgement is not</text><text class="muted" x="640" y="207" font-size="17">automatically target quiescence.</text></svg>
+</span>
+</section><section class="chapter"><h2 id="communication-and-synchronization">Communication and synchronization</h2>
+<p><a id="vc-010"></a></p>
+<h3 id="vc-010-protocol-safety-and-progress-are-distinct"><a class="rule-id" href="#vc-010">VC-010</a>Protocol safety and progress are distinct</h3>
+<p>Channels have payload, capacity, endpoint custody and protocol contracts. Sending a non-copy value transfers its custody only on the operation's declared outcome. Publication requires the release/acquire relationship and stable payload conditions of its library. A payload fitting in a word does not imply permission to share it.</p>
+<p>Surface MUST preserve Core's admitted endpoint/network progress guarantees when selecting that profile. Core's finite straight-line reliable capacity-one SPSC network checker is a bounded result; it does not establish general actor, recursive network or distributed deadlock freedom. Broader progress analysis must declare its assumptions and checking budget.</p>
+<p>Typed concurrency checking, parallel compiler checking and runtime scheduling are separate capabilities. None may be advertised as evidence for the others.</p>
+</section><section class="chapter"><h2 id="libraries-and-resource-protocols">Libraries and resource protocols</h2>
+<p><a id="vc-011"></a></p>
+<h3 id="vc-011-libraries-declare-the-protocol-once"><a class="rule-id" href="#vc-011">VC-011</a>Libraries declare the protocol once</h3>
+<p>An admitted resource API supplies identity/backing, legal states, input access/dependencies, validity, mobility, all outcomes, terminal/recovery actions and host assumptions. New primitive protocols require the Core model and preservation/interference/partition laws appropriate to their admission path. Ordinary procedure libraries reuse those primitives.</p>
+<p>Applications use ordinary functions, records, sums, scopes and containers. They should not restate a protocol graph at every call, nor require a separate keyword for each resource family. All profiles use the same obligation model.</p>
+<p>A protocol's phase and instance identity must remain real checked facts even when its physical fields are unchanged. Current ordinary Core named-frame states alone do not provide that guarantee: they expand to live field masks. A Surface connector must not erase <code>Pending</code> and <code>Ready</code> into an identical frame and then claim lifecycle checking. It needs an admitted phase/instance-aware Core library or must reject that lowering as unsupported. The <a href="../../core/design/protocol-obligations/README.md">Core obligation study</a> and separate Lean models document this integration gap.</p>
+<p><code>resource Handle[State];</code> declares a nominal opaque non-copy family. Construction, transition and finalization are available only through its admitted library interface; client code cannot manufacture a handle from scalar bits. The package's protocol descriptor identifies the family, states, operations, per-outcome custody, terminal/recovery policy, backing/dependencies, mobility, host assumptions and the selected Core adapter/law obligations. An implementation MUST validate these against the actual admitted operations and evidence. An unchecked JSON claim or foreign annotation is not a proof. S0 defines these required descriptor fields; its serialized package-manifest schema remains an explicitly unimplemented tooling interface.</p>
+<p>The following is a complete candidate module against a declared <code>std.files</code> interface; that adapter is not implemented by this specification:</p>
+<pre><code class="language-vive">module spec.files;
+import std.files;
+
+pub copy_file(view input: files.Path, view output: files.Path)
+    -&gt; Result[Unit, files.FileError] !{io, alloc} {
+    using source := files.open(input)?;
+    using sink := files.create(output)?;
+    files.copy(source, sink)?;
+    return Ok(());
+}
+</code></pre>
+<p><code>files.FileError</code> must admit the file library's primary/cleanup error policy. The API declares read/edit modes for copy and a terminal policy for each handle. No physical file descriptor is silently copied. SSH remains an equally required <a href="../../docs/vive/07-resources-and-ssh.md#ssh-lifecycle-contract">complete worked contract</a>; its earlier notation is a separate research snapshot.</p>
+</section><section class="chapter"><h2 id="modules-effects-and-interfaces">Modules, effects and interfaces</h2>
+<p><a id="vc-012"></a></p>
+<h3 id="vc-012-public-contracts-are-closed"><a class="rule-id" href="#vc-012">VC-012</a>Public contracts are closed</h3>
+<p>A module has one declared path. Imports precede declarations; aliases are explicit. Name resolution is lexical and deterministic. Private declarations are visible within their module; <code>pub</code> exports a closed contract. Two public names cannot collide through imports. Mutual recursion requires signatures sufficient to close the inference region.</p>
+<p><code>import std.files;</code> binds the qualifier <code>files</code>; <code>import std.files as f;</code> explicitly changes it to <code>f</code>. Imported members are qualified, while prelude and local-module names are unqualified. An import does not open every public member into the local scope. Duplicate qualifiers and ambiguous names are errors.</p>
+<p>Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.</p>
+<p>Dependency and mobility facts omitted from source must be derived into a finite, closed interface summary from the typed body and admitted library contracts before callers are checked separately. Underconstrained facts are rejected. A bodyless host/interface binding supplies them through its checked adapter contract. A scope-dependent observation can therefore retain its scope identity without pretending to borrow that scope's memory. Absence of a source annotation never grants unrestricted escape or sharing.</p>
+<p>Effects are finite nominal capabilities such as <code>alloc</code>, <code>io</code>, <code>net</code>, <code>clock</code>, <code>random</code>, <code>spawn</code> and <code>unsafe</code>. Public functions declare them; omission denotes pure. Private effects may be inferred within a bound. An implementation cannot add an effect behind a public interface. An effect reports interaction/authority; it does not prove an external response or liveness. There is no mandatory dynamic effect dispatcher.</p>
+</section><section class="chapter"><h2 id="host-data-and-foreign-calls">Host data and foreign calls</h2>
+<p><a id="vc-013"></a></p>
+<h3 id="vc-013-the-selected-host-path-must-admit-the-values"><a class="rule-id" href="#vc-013">VC-013</a>The selected host path must admit the values</h3>
+<p>Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.</p>
+<p>The existing read-only Rust-host target admits call-scoped record/slice/string views and scalar exports through <code>Vive.RustHost.compile</code> / <code>nativeRust export</code>. Ordinary <code>LowLevel.compileSource</code> does not admit those host values. General host mutation, retaining views, arbitrary calls and mixing the current profiles require agreed extensions. Surface must reject an unavailable path rather than route it through unchecked native code.</p>
+</section><section class="chapter"><h2 id="traversal-and-parallel-work">Traversal and parallel work</h2>
+<p><a id="vc-014"></a></p>
+<h3 id="vc-014-structured-traversal-preserves-access-and-indices"><a class="rule-id" href="#vc-014">VC-014</a>Structured traversal preserves access and indices</h3>
+<p><code>parallel for edit item, index in values { ... }</code> requests an admitted traversal of disjoint mutable elements. It preserves original logical indices, exact visitation under the plan's normal-completion assumptions and the callback's permitted access. The parent cannot use conflicting authority while children run. Captures must satisfy access and mobility contracts.</p>
+<p>A backend may select a serial threshold or fall back after a refused spawn only under the traversal contract, without skipping or duplicating completed work. Host panic, cancellation, allocation and spawn failures retain their stated boundaries. Core's <code>Vive.ScopedTraversal</code> Plan API is the current target; its ordinary source parser does not yet produce this plan.</p>
+<pre><code class="language-vive">module spec.traversal;
+import std.slices;
+domain Value = 0..1000;
+
+pub zero(edit values: slices.Span[Value]) -&gt; Unit !{spawn, alloc} {
+    parallel for edit item, index in values {
+        item = 0;
+    }
+}
+</code></pre>
+<p>Each <code>item</code> is an exclusive single-element loan, not a copied scalar. The parent regains its full span authority after traversal completion. A callback that retains <code>item</code> beyond its admitted lifetime or captures conflicting parent access must be rejected. This is a source contract for the pending Plan connector.</p>
+</section><section class="chapter"><h2 id="elaboration-and-admission">Elaboration and admission</h2>
+<p><a id="vc-015"></a></p>
+<h3 id="vc-015-surface-must-justify-its-translation"><a class="rule-id" href="#vc-015">VC-015</a>Surface must justify its translation</h3>
+<p>A conforming implementation performs source/lexical validation, name resolution, contract inference, ownership/effect/dependency checking, and lowering into an explicitly selected Core profile. It retains source spans and required evidence. The exact generated graph and host entry then undergo Core admission. A Core acceptance result is not by itself a proof of the meaning of the originating Surface program.</p>
+<figure class="motion-figure" data-motion data-poster-light="../../assets/spec/lowering.png" data-poster-dark="../../assets/spec/lowering-dark.png" data-animation-light="../../assets/spec/lowering.gif" data-animation-dark="../../assets/spec/lowering-dark.gif"><div class="motion-viewport" tabindex="0" role="region" aria-label="Scrollable conceptual pipeline"><img src="../../assets/spec/lowering.png" alt="Conceptual pipeline: Surface, elaborate, Core, admit, execute" width="1000" height="242"></div><figcaption class="motion-controls"><button type="button" aria-pressed="false" hidden>Play animation</button><span>Conceptual pipeline, not a recorded compiler run. Static by default.</span></figcaption></figure>
+<p>Each advertised connector needs accepted and rejected source examples, retained generated Core, independent outputs/errors, resource outcomes and a declared proof/native boundary. A source feature with no valid implementation in the chosen target is rejected as unsupported. Hand-authored lowering fixtures are useful acceptance witnesses, not an implemented translator.</p>
+</section><section class="chapter"><h2 id="optimization-and-observable-behavior">Optimization and observable behavior</h2>
+<p><a id="vc-016"></a></p>
+<h3 id="vc-016-profiles-preserve-semantics"><a class="rule-id" href="#vc-016">VC-016</a>Profiles preserve semantics</h3>
+<p>Development, size and speed profiles must agree on values, effects, ordering obligations, failure behavior and terminal duties. Required safety evidence is established or compilation fails. Optional optimization evidence may time out; the fallback retains the relevant operation/check.</p>
+<p>Range/index facts, no-alias claims, initialization, storage bounds and native attributes apply to the exact subject justified by their evidence. Invalidation removes stale facts. Static ownership/scope evidence may erase when unobservable; cleanup discriminators, genuine synchronization and observable protocol state cannot be erased on that basis.</p>
+</section><section class="chapter"><h2 id="deployment-and-implementation-limits">Deployment and implementation limits</h2>
+<p><a id="vc-017"></a></p>
+<h3 id="vc-017-runtime-roots-are-explicit"><a class="rule-id" href="#vc-017">VC-017</a>Runtime roots are explicit</h3>
+<p>Pure kernels require no scheduler, dynamic type registry, garbage collector or networking runtime merely to use Surface syntax. Features with genuine runtime work declare their dependencies and costs. Deployment accounting includes required libraries, metadata, host runtimes and sidecars. A source-level token saving does not establish smaller or faster native artifacts.</p>
+<p>Each target advertises supported numeric families, layouts, foreign capabilities and resource/async features. A Wasm numeric control does not imply Wasm support for all Core profiles. Unsupported target features are diagnosed before native emission. Implementation limits are documented, deterministic and distinct from language arithmetic semantics.</p>
+</section><section class="chapter"><h2 id="diagnostics-and-tooling">Diagnostics and tooling</h2>
+<p><a id="vc-018"></a></p>
+<h3 id="vc-018-errors-retain-the-source-cause"><a class="rule-id" href="#vc-018">VC-018</a>Errors retain the source cause</h3>
+<p>Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.</p>
+<p>The eventual CLI must distinguish syntax/type/admission errors, unsupported capabilities, reference limits, runtime outcomes and host failures. This edition does not assign new commands to root <code>./vive</code>; edition/CLI routing remains an implementation decision.</p>
+</section><section class="chapter"><h2 id="compilation-budgets-and-agent-cost">Compilation budgets and agent cost</h2>
+<p><a id="vc-019"></a></p>
+<h3 id="vc-019-checking-is-bounded-and-reproducible"><a class="rule-id" href="#vc-019">VC-019</a>Checking is bounded and reproducible</h3>
+<p>Inference, generic instantiation, effects, progress analysis and optional proof/optimization search have finite documented budgets. Independent bodies may be checked in parallel, but worker/cache choices must preserve accepted programs, diagnostics and interface hashes. Public invalidation and corrupt-cache rejection are part of conformance.</p>
+<p>Surface targets roughly half the matched-source and whole-task tokens of idiomatic direct Core authoring. Both ratios remain unmeasured. <a href="../TOKENS.md">TOKENS.md</a> requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.</p>
+</section><section class="chapter"><h2 id="compatibility-and-editions">Compatibility and editions</h2>
+<p><a id="vc-020"></a></p>
+<h3 id="vc-020-both-layers-evolve-under-one-contract"><a class="rule-id" href="#vc-020">VC-020</a>Both layers evolve under one contract</h3>
+<p>This specification, its Core companion and the shared compatibility manifest form one reviewed edition. A change to meaning, outcomes, access, custody, ABI, admission or supported lowering updates both sides in the same logical change. A change affecting one side only records why the companion contract remains compatible. No implementation may claim an unavailable connector on the strength of matching document versions.</p>
+<p>Stable rule IDs are retained or explicitly superseded. Breaking changes require an edition/contract revision, migration notes and updated positive/rejection fixtures. Generated HTML is rebuilt from Markdown; it is not edited independently. Relevant Core interface source changes require review of the source lock. See the <a href="../../docs/spec/README.md">maintenance commands and change policy</a>.</p>
+<!-- compatibility:start -->
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Contract</th>
+<th>Surface</th>
+<th>Core target / current boundary</th>
+<th>Connector</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-001">VC-001</a> - Meaning and representation</td>
+<td>specified-candidate</td>
+<td>wrapping System/storage/host words; Surface range guards needed</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-002">VC-002</a> - Evaluation and control</td>
+<td>specified-candidate</td>
+<td>checked graphs, calls, loops, dispatch; structured source pending</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-003">VC-003</a> - Every outcome has a contract</td>
+<td>specified-candidate</td>
+<td>both result contexts and refusal edges checked per profile</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-004">VC-004</a> - Custody survives every path</td>
+<td>specified-candidate</td>
+<td>System receipts and separate typed-storage ownership checks</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-005">VC-005</a> - Loans refer to actual backing</td>
+<td>specified-candidate</td>
+<td>common partitions and scoped views; wider loans are named APIs</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-006">VC-006</a> - Liveness is not validity</td>
+<td>specified-candidate</td>
+<td>retained-reference, arena and generation models; integration scoped</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-007">VC-007</a> - Values compose their duties</td>
+<td>specified-candidate</td>
+<td>generic typed storage is separate from concurrent System programs</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-008">VC-008</a> - Scopes own child work</td>
+<td>specified-candidate</td>
+<td>binary fork/join implemented; general observation collections pending</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-009">VC-009</a> - Cancellation is a protocol</td>
+<td>specified-candidate</td>
+<td>transaction and named I/O/reactor models; adapters remain scoped</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-010">VC-010</a> - Protocol safety and progress are distinct</td>
+<td>specified-candidate</td>
+<td>linked resources plus separate bounded network-progress API</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-011">VC-011</a> - Libraries declare the protocol once</td>
+<td>specified-candidate</td>
+<td>primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-012">VC-012</a> - Public contracts are closed</td>
+<td>specified-candidate</td>
+<td>source private frames/names; raw IR has no source visibility</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-013">VC-013</a> - The selected host path must admit the values</td>
+<td>specified-candidate</td>
+<td>public read-only Rust-host export; separate C export admission</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-014">VC-014</a> - Structured traversal preserves access and indices</td>
+<td>specified-candidate</td>
+<td>admitted traversal Plan and Rust adapter; source connector pending</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-015">VC-015</a> - Surface must justify its translation</td>
+<td>specified-candidate</td>
+<td>common graph admission and model theorems; profile trust limits</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-016">VC-016</a> - Profiles preserve semantics</td>
+<td>specified-candidate</td>
+<td>ordinary native analyses implemented; backend boundaries retained</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-017">VC-017</a> - Runtime roots are explicit</td>
+<td>specified-candidate</td>
+<td>profile-specific native/runtime/target and interpreter limits</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-018">VC-018</a> - Errors retain the source cause</td>
+<td>specified-candidate</td>
+<td>source-aware Core diagnostics; Surface mapping pending</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-019">VC-019</a> - Checking is bounded and reproducible</td>
+<td>specified-candidate</td>
+<td>current inference/generic checks; production parallel checking pending</td>
+<td>pending</td>
+</tr>
+<tr>
+<td><a href="../../core/spec/SPEC.html#vc-020">VC-020</a> - Both layers evolve under one contract</td>
+<td>specified-candidate</td>
+<td>paired specs, source lock and versioned conformance records</td>
+<td>pending</td>
+</tr>
+</tbody>
+</table></div>
+<!-- compatibility:end -->
+
+</section><section class="chapter"><h2 id="resource-coverage-appendix">Resource coverage appendix</h2>
+<p>These profiles are acceptance obligations for an extensible resource system. They are not 24 implemented adapters. The catalogue is generated from the maintained <a href="../RESOURCES.md">resource design</a>; SSH remains included.</p>
+<!-- resources:start -->
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>ID / family</th>
+<th>Obligations and common mistakes to catch</th>
+<th>Driver or external boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RP-01 — files and buffered writers</td>
+<td>Close each handle; distinguish flush/sync from close; handle partial writes; prevent use after close and lost dirty-state errors</td>
+<td>Filesystem durability and exact close-failure semantics are platform/driver contracts</td>
+</tr>
+<tr>
+<td>RP-02 — sockets and duplex streams</td>
+<td>Own both directions and the descriptor; distinguish EOF, half-close and full close; preserve short-transfer state</td>
+<td>Peer response, delivery and connection termination require observations</td>
+</tr>
+<tr>
+<td>RP-03 — SSH/TLS sessions and child channels</td>
+<td>Enforce authentication state; close channels before parent sessions; prevent copied owners and escaping leases</td>
+<td>Real authentication, crypto and remote closure need a concrete validated adapter</td>
+</tr>
+<tr>
+<td>RP-04 — HTTP requests and response bodies</td>
+<td>Finish, consume or abort a body under the client's policy; retain upload backing until done; return connections safely</td>
+<td>Reuse, cancellation and protocol-version behavior belong to the client adapter</td>
+</tr>
+<tr>
+<td>RP-05 — database connections and pool leases</td>
+<td>Return a lease once; prevent use after return and outstanding work escaping into a reused connection</td>
+<td>Server disconnect/recovery and pool health checks remain runtime concerns</td>
+</tr>
+<tr>
+<td>RP-06 — transactions and savepoints</td>
+<td>Commit, rollback or transfer pending responsibility; distinguish refused from unknown commit; discharge nested scopes correctly</td>
+<td>Durability and exactly-once outcomes require authoritative storage/reconciliation assumptions</td>
+</tr>
+<tr>
+<td>RP-07 — cursors, iterators and row views</td>
+<td>Close the cursor; reject a row view after invalidating advance/reset; preserve transaction/snapshot dependencies</td>
+<td>Real snapshot, isolation and storage guarantees need the engine contract</td>
+</tr>
+<tr>
+<td>RP-08 — mutex/RW guards and critical sections</td>
+<td>Release ownership; enforce read/edit exclusion, thread affinity and the guard's suspension policy</td>
+<td>General deadlock freedom and scheduler fairness need separate arguments</td>
+</tr>
+<tr>
+<td>RP-09 — semaphores, quotas and reservations</td>
+<td>Return or consume each permit once; preserve accounting on refusal, timeout and cancellation</td>
+<td>Admission policy, fairness and external quota authority are not automatic type results</td>
+</tr>
+<tr>
+<td>RP-10 — scoped tasks and result observations</td>
+<td>Scope owns child work; join/recover linear results; reject escaping borrows and premature parent cleanup</td>
+<td>Blocking foreign work and panic/kill behavior require explicit support</td>
+</tr>
+<tr>
+<td>RP-11 — channels and actor endpoints</td>
+<td>Check payload/custody and protocol state; close valid ends; preserve pending messages and bounded backpressure</td>
+<td>Network delivery/supervision and general distributed liveness are separate capabilities</td>
+</tr>
+<tr>
+<td>RP-12 — subprocesses and pipes</td>
+<td>Account for process handles and pipe ends; wait/reap or transfer a supervised child; order cancel/terminate/join</td>
+<td>Signals, descendants and uninterruptible OS work need adapter policy</td>
+</tr>
+<tr>
+<td>RP-13 — callbacks, subscriptions, watchers and timers</td>
+<td>Unregister and establish the declared callback-drain condition before releasing captured data</td>
+<td>Queued/reentrant callbacks need accurate runtime dispatch and quiescence semantics</td>
+</tr>
+<tr>
+<td>RP-14 — GPU buffers, streams and events</td>
+<td>Keep buffers/parents live through device work; respect stream/event ordering; reject early reuse or free</td>
+<td>Device completion, context loss and SDK behavior need target-specific validation</td>
+</tr>
+<tr>
+<td>RP-15 — completion I/O, DMA and pinned buffers</td>
+<td>Track target completion, cancellation acknowledgement, operation tag and write grant separately; reject overlapping writes</td>
+<td>Accurate backing identity, stable addresses and correctly attributed completions are assumptions</td>
+</tr>
+<tr>
+<td>RP-16 — memory mappings and shared backing</td>
+<td>Unmap only after loans end; distinguish mapping identity from shared physical backing; preserve device/file dependencies</td>
+<td>Foreign aliases and concurrent external mutation cannot be inferred away</td>
+</tr>
+<tr>
+<td>RP-17 — arenas, pools, keys and witnesses</td>
+<td>Reject stale generations, invalidated indices and reset with live loans; handle finite-generation exhaustion</td>
+<td>No promise of endless finite-key reuse plus permanent stale-key rejection</td>
+</tr>
+<tr>
+<td>RP-18 — temporary files/directories and staged output</td>
+<td>Delete, publish or transfer ownership on the right outcomes; retain partially completed output policy</td>
+<td>Crash cleanup, atomic publication and persistence require filesystem/runtime support</td>
+</tr>
+<tr>
+<td>RP-19 — resource-bearing records, sums and containers</td>
+<td>Preserve field duties, selected-arm ownership and initialized prefixes; failed growth returns custody</td>
+<td>User-defined terminal policies and concurrent mixing need explicit admitted support</td>
+</tr>
+<tr>
+<td>RP-20 — foreign handles, plugins and exported loans</td>
+<td>Pair with the correct allocator/releaser; validate representations; reject callback/borrow escape and invalid thread/unwind use</td>
+<td>FFI wrappers and foreign implementations remain part of the trust boundary</td>
+</tr>
+<tr>
+<td>RP-21 — remote leases and distributed lock tokens</td>
+<td>Keep lease identity/epoch, renewal and release duties; reject stale local authority where modeled; expose uncertainty</td>
+<td>Clock/expiry, fencing and authority behavior need an external protocol contract</td>
+</tr>
+<tr>
+<td>RP-22 — secret-bearing contexts and key handles</td>
+<td>Restrict copying/export and allowed use states; apply the declared disposal/zeroization policy</td>
+<td>Erasure across copies, hardware, OS and side channels requires separate evidence</td>
+</tr>
+<tr>
+<td>RP-23 — async streams, generators and pipelines</td>
+<td>Finish or cancel/drain the producer; retain yielded-view dependencies; return outstanding buffers/results</td>
+<td>Non-cooperating producers and external transport require explicit termination policy</td>
+</tr>
+<tr>
+<td>RP-24 — thread-affine UI/media/device contexts</td>
+<td>Dispose on an admitted thread/context after dependents; reject invalid transfer or suspension</td>
+<td>Framework callbacks, device shutdown and platform lifetime rules need adapters</td>
+</tr>
+</tbody>
+</table></div>
+<!-- resources:end -->
+
+</section><section class="chapter"><h2 id="recovered-feature-coverage-appendix">Recovered-feature coverage appendix</h2>
+<p>The following map preserves all 42 entries of the <a href="../FEATURES.md">feature ledger</a>, including its evidence and limits. A mapping into this spec does not change an item's implementation status.</p>
+<!-- features:start -->
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Preserved feature</th>
+<th>Shared rules</th>
+<th>Evidence/status reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SF-001 - Independent ownership and terminal-duty facts</td>
+<td><a href="#vc-004">VC-004</a></td>
+<td><a href="../FEATURES.md">core-model-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-002 - Dependencies and shared-read/exclusive-edit footprints</td>
+<td><a href="#vc-005">VC-005</a></td>
+<td><a href="../FEATURES.md">core-model-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-003 - Validity distinct from liveness</td>
+<td><a href="#vc-006">VC-006</a></td>
+<td><a href="../FEATURES.md">separate-model-proofs</a></td>
+</tr>
+<tr>
+<td>SF-004 - Representation, relocation, pinning and ABI facts</td>
+<td><a href="#vc-001">VC-001</a>, <a href="#vc-013">VC-013</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-partial-evidence</a></td>
+</tr>
+<tr>
+<td>SF-005 - Transfer, sharing and suspension are separate mobility permissions</td>
+<td><a href="#vc-005">VC-005</a>, <a href="#vc-008">VC-008</a>, <a href="#vc-009">VC-009</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-partial-evidence</a></td>
+</tr>
+<tr>
+<td>SF-006 - Values, owners and effects on every outcome</td>
+<td><a href="#vc-003">VC-003</a></td>
+<td><a href="../FEATURES.md">core-model-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-007 - Compositional products, selected sum arms and generic wrappers</td>
+<td><a href="#vc-007">VC-007</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-partial-evidence</a></td>
+</tr>
+<tr>
+<td>SF-008 - Unique ownership with explicit sharing; resource completion separate from reclamation</td>
+<td><a href="#vc-004">VC-004</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-partial-evidence</a></td>
+</tr>
+<tr>
+<td>SF-009 - Applied, refused and unknown results carry different responsibility</td>
+<td><a href="#vc-003">VC-003</a></td>
+<td><a href="../FEATURES.md">core-model-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-010 - Numeric domains and arithmetic policy separate from representation</td>
+<td><a href="#vc-001">VC-001</a></td>
+<td><a href="../FEATURES.md">numeric-prototype</a></td>
+</tr>
+<tr>
+<td>SF-011 - Scoped child authority and disjoint editable captures</td>
+<td><a href="#vc-005">VC-005</a>, <a href="#vc-008">VC-008</a></td>
+<td><a href="../FEATURES.md">core-model-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-012 - Scope owns jobs; observations can live in ordinary scoped collections</td>
+<td><a href="#vc-008">VC-008</a></td>
+<td><a href="../FEATURES.md">recovered-ancestry</a></td>
+</tr>
+<tr>
+<td>SF-013 - Linear task results require explicit join or recovery</td>
+<td><a href="#vc-008">VC-008</a></td>
+<td><a href="../FEATURES.md">core-model-and-recovered-design</a></td>
+</tr>
+<tr>
+<td>SF-014 - Cancellation request, acknowledgement and target quiescence are distinct</td>
+<td><a href="#vc-009">VC-009</a></td>
+<td><a href="../FEATURES.md">separate-model-proofs</a></td>
+</tr>
+<tr>
+<td>SF-015 - Publication needs matching release/acquire and valid generations</td>
+<td><a href="#vc-010">VC-010</a></td>
+<td><a href="../FEATURES.md">core-and-separate-model-proofs</a></td>
+</tr>
+<tr>
+<td>SF-016 - Actual backing identity differs from pointer or close-token identity</td>
+<td><a href="#vc-005">VC-005</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-model-evidence</a></td>
+</tr>
+<tr>
+<td>SF-017 - Prefix safety plus explicit bounded session/network progress</td>
+<td><a href="#vc-010">VC-010</a>, <a href="#vc-015">VC-015</a></td>
+<td><a href="../FEATURES.md">core-model-proofs</a></td>
+</tr>
+<tr>
+<td>SF-018 - Admitted mutable-slice traversal with exact logical indices</td>
+<td><a href="#vc-014">VC-014</a></td>
+<td><a href="../FEATURES.md">core-model-proofs-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-019 - Scoped Rust traversal and safe serial spawn-refusal recovery</td>
+<td><a href="#vc-014">VC-014</a></td>
+<td><a href="../FEATURES.md">experimental-emitter-and-subset-tests</a></td>
+</tr>
+<tr>
+<td>SF-020 - Finite split-view source and proved serial lowering</td>
+<td><a href="#vc-014">VC-014</a></td>
+<td><a href="../FEATURES.md">core-model-and-source-evidence</a></td>
+</tr>
+<tr>
+<td>SF-021 - Idle-fork elision preserves sibling work and error outcomes</td>
+<td><a href="#vc-016">VC-016</a></td>
+<td><a href="../FEATURES.md">implemented-lowering</a></td>
+</tr>
+<tr>
+<td>SF-022 - Resolved procedures, explicit outcomes, frames, laws and source maps</td>
+<td><a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a></td>
+<td><a href="../FEATURES.md">core-model-and-interface-evidence</a></td>
+</tr>
+<tr>
+<td>SF-023 - Required admission facts versus optional optimization evidence</td>
+<td><a href="#vc-016">VC-016</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-partial-evidence</a></td>
+</tr>
+<tr>
+<td>SF-024 - Dense typed IR, index evidence, replayed lowering and bounded passes</td>
+<td><a href="#vc-019">VC-019</a></td>
+<td><a href="../FEATURES.md">recovered-ancestry</a></td>
+</tr>
+<tr>
+<td>SF-025 - Erase static brands/facts while retaining observable work</td>
+<td><a href="#vc-016">VC-016</a>, <a href="#vc-017">VC-017</a></td>
+<td><a href="../FEATURES.md">recovered-design-and-model-evidence</a></td>
+</tr>
+<tr>
+<td>SF-026 - Share generic bodies only under semantic/representation compatibility</td>
+<td><a href="#vc-007">VC-007</a>, <a href="#vc-016">VC-016</a></td>
+<td><a href="../FEATURES.md">model-and-controlled-experiment</a></td>
+</tr>
+<tr>
+<td>SF-027 - Matched useful-work, deployment and compiler-cost comparisons</td>
+<td><a href="#vc-017">VC-017</a></td>
+<td><a href="../FEATURES.md">evaluation-target</a></td>
+</tr>
+<tr>
+<td>SF-028 - First Defra slices: ordering and K-means traversal</td>
+<td><a href="#vc-013">VC-013</a>, <a href="#vc-014">VC-014</a></td>
+<td><a href="../FEATURES.md">prototype-and-integration-evidence</a></td>
+</tr>
+<tr>
+<td>SF-029 - Recursive index eligibility, scoring and order facts</td>
+<td><a href="#vc-013">VC-013</a></td>
+<td><a href="../FEATURES.md">proposed-migration</a></td>
+</tr>
+<tr>
+<td>SF-030 - Host-owned pure probe controller</td>
+<td><a href="#vc-011">VC-011</a>, <a href="#vc-015">VC-015</a></td>
+<td><a href="../FEATURES.md">proposed-migration</a></td>
+</tr>
+<tr>
+<td>SF-031 - Scan normalization, bounds and residual construction</td>
+<td><a href="#vc-011">VC-011</a>, <a href="#vc-013">VC-013</a></td>
+<td><a href="../FEATURES.md">proposed-migration</a></td>
+</tr>
+<tr>
+<td>SF-032 - Resource-bearing pull operators and worker/transaction handoffs</td>
+<td><a href="#vc-011">VC-011</a>, <a href="#vc-017">VC-017</a></td>
+<td><a href="../FEATURES.md">proposed-migration-with-model-controls</a></td>
+</tr>
+<tr>
+<td>SF-033 - Feature-equivalent product deployment gate</td>
+<td><a href="#vc-017">VC-017</a></td>
+<td><a href="../FEATURES.md">acceptance-target</a></td>
+</tr>
+<tr>
+<td>SF-034 - Public Rust-host export for direct ordering views</td>
+<td><a href="#vc-013">VC-013</a></td>
+<td><a href="../FEATURES.md">experimental-implementation-and-integration</a></td>
+</tr>
+<tr>
+<td>SF-035 - Surface connector to the admitted traversal Plan</td>
+<td><a href="#vc-014">VC-014</a></td>
+<td><a href="../FEATURES.md">joint-implementation-target</a></td>
+</tr>
+<tr>
+<td>SF-036 - Source-to-Core positive and rejection examples at real call sites</td>
+<td><a href="#vc-015">VC-015</a>, <a href="#vc-018">VC-018</a></td>
+<td><a href="../FEATURES.md">joint-acceptance-target</a></td>
+</tr>
+<tr>
+<td>SF-037 - Closed summaries contain every fact imported callers use</td>
+<td><a href="#vc-012">VC-012</a></td>
+<td><a href="../FEATURES.md">design-constraint-and-interface-controls</a></td>
+</tr>
+<tr>
+<td>SF-038 - Preserve ancestry, source pins and separate proof boundaries</td>
+<td><a href="#vc-015">VC-015</a>, <a href="#vc-020">VC-020</a></td>
+<td><a href="../FEATURES.md">source-and-record-audit</a></td>
+</tr>
+<tr>
+<td>SF-039 - Generic owned records, vectors and indexed/keyed collections</td>
+<td><a href="#vc-007">VC-007</a></td>
+<td><a href="../FEATURES.md">separate-model-and-source-native-tests</a></td>
+</tr>
+<tr>
+<td>SF-040 - Parallel deterministic type/effect/resource checking</td>
+<td><a href="#vc-019">VC-019</a></td>
+<td><a href="../FEATURES.md">planned-with-synthetic-control</a></td>
+</tr>
+<tr>
+<td>SF-041 - General extensible resource protocols with SSH retained</td>
+<td><a href="#vc-011">VC-011</a></td>
+<td><a href="../FEATURES.md">owner-requirement-and-partial-core-evidence</a></td>
+</tr>
+<tr>
+<td>SF-042 - Roughly half the tokens versus matched direct Core</td>
+<td><a href="#vc-019">VC-019</a></td>
+<td><a href="../FEATURES.md">owner-target-unrun</a></td>
+</tr>
+</tbody>
+</table></div>
+<!-- features:end -->
+
+</section><section class="chapter"><h2 id="conformance-and-open-boundaries">Conformance and open boundaries</h2>
+<p>S0 source examples have grammar and document checks. Only fixtures explicitly executed by the conformance harness claim a Core result. The Surface parser, semantic checker, automatic lowering, full resource adapters and held-out agent study remain unimplemented. The contract manifest records these gaps rather than treating paired documentation as parity evidence.</p>
+<p>Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.</p>
+<p>For the existing executable control, read <a href="../../docs/vive/18-domain-frontend.md">numeric-domain frontend 0.2</a>. For current fundamental operations and their actual admission paths, read the <a href="../../core/spec/SPEC.html">Core specification</a>. The <a href="../../docs/spec/RESEARCH.md">research and editorial notes</a> explain the reference-manual practices used here.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
+<p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
+<!-- Generated from SPEC.md and the shared contract. Source SHA-256: 71740d08326b4d42d40793d8d8b20ee2e12fb792c25c18dc7f7c1079aac85ac9 -->
+</body></html>

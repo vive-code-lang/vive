@@ -117,3 +117,7 @@ Pin source, tools, workload, target, safety behavior, exports and dependencies. 
 Stop or simplify when a candidate worsens agent success, needs weakened safety, hides dependencies, or offers no meaningful end-to-end benefit over improved tooling on an existing language. Keep the constrained-language/tooling alternative as a falsifier. Reuse optional libraries before expanding the language core.
 
 Current Surface implementation status is **not started**. The next implementation task is S1, followed by S2. Read [PROGRESS.json](PROGRESS.json) before claiming work and update it after material changes.
+
+## Maintained language reference
+
+[Surface S0](spec/SPEC.md) and [Core C0](../core/spec/SPEC.md) now supply paired rule references and local HTML editions. The shared VC contract, reviewed source lock, grammar probe and public Core fixture harness are maintained under [docs/spec](../docs/spec/README.md). S0 is one concrete authoring candidate, not a production freeze. S1 has initial grammar/oracle/Core fixtures, while independent Surface semantic checking, broad resource cases and actual S2 source translation remain pending.

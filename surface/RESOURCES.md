@@ -112,6 +112,8 @@ Current Core covers useful memory/custody, socket, transaction, channel, publica
 
 No general Surface protocol declaration/checker or complete SSH/GPU/HTTP/foreign-driver library is implemented by this plan. No type rule can by itself prove an arbitrary remote party responded, a device honored a cancellation, or a process survived power loss. Preserve the strongest supported static guarantees and make the remaining dynamic/host obligations explicit.
 
+The [Core protocol-obligation study](../core/design/protocol-obligations/README.md) identifies a specific source gap: named frame states with identical live fields do not preserve distinct protocol phases. A pending resource may be memory-cleaned without establishing its terminal action. Built-in transaction phases and separate custody/instance models have stronger facts; generic source/native integration remains pending. The Surface-to-Core contract must preserve phase and instance identity rather than equate a live-field mask with lifecycle checking.
+
 ## Primary design checks
 
 - [Rust `mem::forget`](https://doc.rust-lang.org/std/mem/fn.forget.html): ordinary memory safety does not require every destructor to run; must-finalize responsibilities need their own rules.

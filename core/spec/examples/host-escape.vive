@@ -1,0 +1,5 @@
+# Rejected: a borrowed host view cannot escape as a result.
+host Point value:word
+proc escape in point:Point ok point:Point err point:Point
+  return ok
+end
