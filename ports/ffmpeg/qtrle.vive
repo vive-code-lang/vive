@@ -1,7 +1,7 @@
 import storage
 
 # A pass returns 0 for no pixel writes, 1 for a delta, and 2 when it replaces
-# every pixel. A dry pass reads the complete packet without touching the frame.
+# every pixel. A dry pass validates the selected row commands without touching the frame.
 # The host applies an admitted immutable packet to the same dimensions.
 proc qtrle_rgb24_pass in src:bytes dst:mutbytes width:word height:word pitch:word flipped:word paint:word out?:word ok = out err =
   locals n:word stop:word field:word start:word lines:word pos:word row:word col:word at:word byte:word run:word source:word copies:word step:word

@@ -62,6 +62,8 @@ The upstream checks exercise the registered FFmpeg callback interfaces. Their re
 
 The multi-component build installs these optional substitutions in one FFmpeg executable. Its end-to-end checks compare complete files and decoded media in both writer/reader directions. [Build and reproduce](upstream/media.md)
 
+A separate `vive-ffprobe` command runs a checked packet loop over libavformat. It lists six packet fields as JSON, supports a numeric stream filter and a matching-packet limit, and reads files or stdin. Thirteen comparisons with stock and ten failure paths exercised the native handle lifetimes. [Build, commands and exact projection](packet_probe/README.md)
+
 The checked FLAC encoder and the PNG and APNG scanline decoders also have dedicated build, fault-injection and compatibility suites. [FLAC encoder](upstream/flac_encode.md) · [PNG scanlines](upstream/png.md)
 
 ## Language work
@@ -74,4 +76,4 @@ See the [language and measurement notes](language.md) for the source, performanc
 
 ## Remaining coverage
 
-The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Current work extends H.264 picture reconstruction and the fixed-point filter’s native lowering. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation.
+The source registry contains 607 decoders, 275 encoders, 366 demuxers, 184 muxers and 593 filters. Each checked profile above covers specific formats and execution paths. Full H.264 video, multiplexed containers, the general CLI, network protocols, devices and hardware acceleration still require independent porting and validation. [Porting sequence and acceptance workloads](PORTING.md)
