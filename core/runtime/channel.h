@@ -2,10 +2,12 @@
 #define VIVE_NATIVE_CHANNEL_H
 
 #include "runtime.h"
-#include <inttypes.h>
 #include <pthread.h>
+#if VIVE_OBSERVE
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
+#endif
 
 // One host-owned FIFO. The parked sender and receiver share its mutex.
 static pthread_mutex_t vive_channel_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -13,9 +15,11 @@ static pthread_cond_t vive_channel_changed = PTHREAD_COND_INITIALIZER;
 static struct {
     bool tx, rx, full;
     uint64_t pending;
+#if VIVE_OBSERVE
     // Conformance observations: receives are a prefix of successful sends.
     uint64_t *sent;
     size_t count, capacity, received;
+#endif
 } vive_queue;
 
 struct vive_channel_observation {
@@ -29,6 +33,7 @@ static void vive_channel_init(bool tx, bool rx) {
     vive_queue.rx = rx;
 }
 
+#if VIVE_OBSERVE
 static void vive_channel_record(uint64_t value) {
     if (vive_queue.count == vive_queue.capacity) {
         if (vive_queue.capacity > SIZE_MAX / sizeof *vive_queue.sent / 2) _Exit(70);
@@ -40,6 +45,7 @@ static void vive_channel_record(uint64_t value) {
     }
     vive_queue.sent[vive_queue.count++] = value;
 }
+#endif
 
 static bool vive_channel_send(bool blocking, uint64_t value) {
     pthread_mutex_lock(&vive_channel_lock);
@@ -48,7 +54,9 @@ static bool vive_channel_send(bool blocking, uint64_t value) {
     bool ok = vive_queue.rx && vive_channel_io_ok && !vive_queue.full;
     vive_channel_local.peer_closed = !vive_queue.rx;
     if (ok) {
+#if VIVE_OBSERVE
         vive_channel_record(value);
+#endif
         vive_queue.pending = value;
         vive_queue.full = true;
         pthread_cond_broadcast(&vive_channel_changed);
@@ -67,7 +75,9 @@ static bool vive_channel_recv(bool blocking, uint64_t *out) {
         vive_channel_local.has_last = true;
         vive_channel_local.last = vive_queue.pending;
         if (out) *out = vive_queue.pending;
+#if VIVE_OBSERVE
         vive_queue.received++;
+#endif
         vive_queue.full = false;
         pthread_cond_broadcast(&vive_channel_changed);
     }
@@ -130,6 +140,7 @@ static bool vive_channel_fork(vive_procedure left, vive_procedure right,
     return caller.ok && sibling.ok;
 }
 
+#if VIVE_OBSERVE
 static void vive_channel_words(size_t start, size_t end) {
     putchar('[');
     for (size_t i = start; i < end; ++i) {
@@ -149,5 +160,6 @@ static void vive_channel_report(void) {
     putchar('}');
     free(vive_queue.sent);
 }
+#endif
 
 #endif

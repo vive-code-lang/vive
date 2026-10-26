@@ -201,11 +201,12 @@
         "publication",
         "transaction"
       ],
-      "native": "C11 on Linux LP64 with Clang and pthreads; independently granted library resources and separate scalar/owner frames.",
-      "conformance": "47 native executions matched reference observations and independent oracles, and 9 invalid sources were rejected. Two host fault tests forced pthread creation failure. Collection model/native traces and the DefraDB cursor and settlement fixtures passed.",
+      "native": "C11 on Linux LP64 with Clang and pthreads. Default executables omit FIFO histories and release receipt ledgers. VIVE_OBSERVE=1 enables differential observations.",
+      "conformance": "47 observed native executions matched reference observations and independent oracles. 9 invalid sources were rejected, 2 pthread admission faults and 3 default-mode runs passed. Collection traces and the DefraDB cursor and settlement fixtures passed.",
       "limits": "One capacity-one word FIFO, one publication ticket reader and one in-process transaction adapter per executable. The C backend has differential tests rather than a compiler correctness theorem.",
       "proof_audit": "3529 public theorem declarations checked with propext, Quot.sound, and Classical.choice.",
-      "defradb": "The cursor library proves borrowed-row and settlement rules against a snapshot model. The native transaction adapter executes the settlement fixtures, including cancellation after an unacknowledged submission."
+      "defradb": "The cursor library proves borrowed-row and settlement rules against a snapshot model. The native transaction adapter executes the settlement fixtures, including cancellation after an unacknowledged submission.",
+      "size_sample": "Clang 18.1.3, Linux x86-64, -Os -pthread -s, dynamically linked: default service ELF 14712 bytes, .text 2912 bytes. Observed service ELF 18840 bytes, .text 3883 bytes."
     }
   },
   "defradb_design_study": {

@@ -5,7 +5,7 @@
 ```sh
 lake build nativeC
 .lake/build/bin/nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
+clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 .lake/build/bin/nativeC reference examples/service.vive --lost-ack
 CC=clang python3 bench/native/check.py
@@ -23,12 +23,21 @@ Each procedure receives a slice of ownership rows and a separate array of machin
 | `publication` | A writer releases a value and a reader acquires it before reading. The standalone host reads ticket zero and accepts seven publications, as in the three-bit reference instance. |
 | `transaction` | An in-process adapter supplies transaction 17, delivery, acknowledgment and a definitive reconciliation answer. Its output counts applications and records the terminal receipt. |
 
-The program’s entry declares its host grants. Output includes observations for each granted library, as well as return status, bank identity, allocations, releases, saved scalars and result words. With `--lost-ack`, the service reports one application and one finish receipt. With `--cancel`, cancellation before submission produces zero applications and one abort receipt. `--undelivered` exercises an unapplied submission and `--channel-io-error` forces transport refusal.
+The default native executable exits 0 on `ok` and 1 on `err`. It keeps one pending FIFO word and frees buffers without retaining release receipts. Build with `-DVIVE_OBSERVE=1` to retain execution histories and print JSON. Apply this flag to both the generated program and `runtime/runtime.c`. In this mode every checked return exits 0, and the JSON carries the language status.
+
+The program’s entry declares its host grants. Observation output includes histories for each granted library, as well as return status, bank identity, allocations, releases, saved scalars and result words. With `--lost-ack`, the service reports one application and one finish receipt. With `--cancel`, cancellation before submission produces zero applications and one abort receipt. `--undelivered` exercises an unapplied submission and `--channel-io-error` forces transport refusal.
 
 Unsigned word arithmetic wraps. An out-of-bounds load, store or copy takes the program’s error edge. Allocation and growth can fail on size overflow, allocator refusal, or an injected `--allocation-fails` or `--deny BANK EPOCH`. Scoped views check the extent once before the first access. The Lean theorem `static_cleanup_correct` validates the statically selected releases, and `NativeViews.schedules_refine` validates the serialized native order of disjoint scoped views.
 
 The Lean theorem covers every finite execution of the modeled machine. The differential suite runs actual generated binaries against the reference interpreter and independent expected observations. Different native thread schedules can produce different outcomes in programs that use try operations. Underlying C, the allocator and pthreads are trusted. If a blocking fork cannot start a thread, the host exits with status 70. A pure heap fork can use its serial fallback. The host also needs enough stack and bookkeeping memory.
 
-On Linux x86-64 with Clang 18.1.3, the stripped, dynamically linked `service.vive` executable measured 18,840 bytes on disk with a 3,816-byte `.text` section. The heap-only `chain.vive` executable measured 14,640 and 2,904 bytes respectively. Compile the generated C with `clang -Os -std=c11 -pthread -s -Iruntime PROGRAM.c runtime/runtime.c -o PROGRAM` and inspect `.text` with `size -A PROGRAM`. These measurements include the runtime observations used by the conformance suite.
+Linux x86-64, Clang 18.1.3, stripped dynamically linked executables:
+
+| Program | Default ELF | Default `.text` | Observed ELF | Observed `.text` |
+| --- | ---: | ---: | ---: | ---: |
+| `chain.vive` | 14,608 B | 2,440 B | 14,640 B | 2,971 B |
+| `service.vive` | 14,712 B | 2,912 B | 18,840 B | 3,883 B |
+
+Compile the generated C with `clang -Os -std=c11 -pthread -s -Iruntime PROGRAM.c runtime/runtime.c -o PROGRAM` and inspect `.text` with `size -A PROGRAM`. For the observed build add `-DVIVE_OBSERVE=1`. In a separate FIFO run, 8,194 successful sends, 8,193 receives and one discarded word made zero direct runtime allocation calls in the default build. Thread-library allocations were outside that count.
 
 [Ordinary throughput and binary measurements](../ordinary/RESULTS.md) · [Collection comparisons](../collections/RESULTS.md)

@@ -196,10 +196,11 @@ def check_rejections(backend, work):
     return len(sources)
 
 
-def compile_native(backend, compiler, source, exe, *link_args):
+def compile_native(backend, compiler, source, exe, *link_args, observe=True):
     c_file = exe.with_suffix(".c")
     c_file.write_text(run([backend, source]))
-    run([compiler, "-O2", "-std=c11", "-pthread", f"-I{RUNTIME}", c_file,
+    flags = ["-DVIVE_OBSERVE=1"] if observe else []
+    run([compiler, "-O2", "-std=c11", "-pthread", *flags, f"-I{RUNTIME}", c_file,
          RUNTIME / "runtime.c", *link_args, "-o", exe])
 
 
@@ -222,6 +223,22 @@ def check_thread_creation_failure(backend, compiler, work):
     assert result.returncode == 70, (result.returncode, result.stdout, result.stderr)
 
 
+def check_default_runtime(backend, compiler, work):
+    shim = HERE / "trace-allocation-failure.c"
+    stream = work / "production-channel"
+    compile_native(backend, compiler, HERE / "channel-stream.vive", stream,
+                   shim, "-Wl,--wrap=realloc", observe=False)
+    assert run([stream], timeout=10) == ""
+
+    service = work / "production-service"
+    # The service allocates its buffer with calloc. Releasing it needs no receipt node.
+    compile_native(backend, compiler, EXAMPLES / "service.vive", service,
+                   shim, "-Wl,--wrap=malloc", observe=False)
+    assert run([service], timeout=10) == ""
+    result = subprocess.run([service, "--cancel"], cwd=ROOT, capture_output=True, text=True, timeout=10)
+    assert (result.returncode, result.stdout) == (1, ""), (result.returncode, result.stdout, result.stderr)
+
+
 def main():
     run(["lake", "build", "nativeC"])
     backend = ROOT / ".lake/build/bin/nativeC"
@@ -240,9 +257,11 @@ def main():
             reference = json.loads(run([backend, "reference", case.source, *case.args], timeout=10))
             verify(case, native, reference)
         check_thread_creation_failure(backend, compiler, work)
+        check_default_runtime(backend, compiler, work)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
           f"{rejected} invalid sources were rejected.")
     print("2 host fault tests passed with pthread_create forced to return EAGAIN.")
+    print("Default builds sent twice with realloc denied and returned service status 0/1 on success/cancel with malloc denied.")
 
 
 if __name__ == "__main__":

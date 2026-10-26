@@ -41,7 +41,7 @@ def build(out):
     run('lake', 'build', 'nativeC')
     cc, cxx = os.getenv('CC', 'clang'), os.getenv('CXX', 'clang++')
     flags = ['-O3', '-march=x86-64-v3', '-I', RUNTIME]
-    run(cc, *flags, '-c', RUNTIME/'runtime.c', '-o', out/'runtime.o')
+    run(cc, *flags, '-DVIVE_OBSERVE=1', '-c', RUNTIME/'runtime.c', '-o', out/'runtime.o')
     run(cc, *flags, '-c', CORE/'bench/ordinary/clock.c', '-o', out/'clock.o')
     run(cxx, *flags, '-std=c++20', '-c', HERE/'containers.cpp', '-o', out/'cpp.o')
     run('rustc', '--edition=2021', '--crate-type=staticlib', '-Copt-level=3',
@@ -49,7 +49,7 @@ def build(out):
     for case in CASES:
         src = out/f'{case}.c'
         src.write_text(output(BACKEND, source(out, case)))
-        run(cc, *flags, '-std=c11', '-c', src, '-o', out/f'{case}.o')
+        run(cc, *flags, '-DVIVE_OBSERVE=1', '-std=c11', '-c', src, '-o', out/f'{case}.o')
         run(cc, *flags, '-DCASE=run_'+case, '-c', HERE/'ref_main.c', '-o', out/f'{case}-ref.o')
         objects = {'vive': [out/f'{case}.o', out/'runtime.o'],
                    'cpp': [out/f'{case}-ref.o', out/'cpp.o'],

@@ -81,13 +81,13 @@ A procedure can place `cold` after its name to keep infrequent work out of its c
 
 The host supplies only the capabilities declared by `main`. A fork can give `@tx` to the left child and leave `@rx` with the right, pass an entire publication or transaction with a `left` or `right` cut, or use `@pub:split` for the writer and reader. The checker verifies each child’s entry and both outcomes. [FIFO relay](relay.vive) · [Rejected receive into a live buffer](relay-overwrite.vive) · [Vector, FIFO and transaction together](../bench/native/vector-channel.vive)
 
-[service.vive](service.vive) imports all three libraries. Its sender publishes a cell and sends the word 713. Its receiver puts that word in an owned buffer, releases the buffer and submits a transaction. Both the interpreter and generated executable report the received word, publication value 29, heap release and settlement receipt. Cancellation before submission returns an abort receipt. Losing the acknowledgment after submission reconciles to one finish receipt.
+[service.vive](service.vive) imports all three libraries. Its sender publishes a cell and sends the word 713. Its receiver puts that word in an owned buffer, releases the buffer and submits a transaction. The interpreter and an observation-enabled native build report the received word, publication value 29, heap release and settlement receipt. Cancellation before submission returns an abort receipt. Losing the acknowledgment after submission reconciles to one finish receipt.
 
 ```sh
 lake exe vive check-exe examples/service.vive
 lake exe vive run examples/service.vive --lost-ack
 lake exe nativeC examples/service.vive > /tmp/vive-service.c
-clang -O2 -std=c11 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
+clang -O2 -std=c11 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 ```
 

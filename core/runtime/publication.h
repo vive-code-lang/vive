@@ -1,9 +1,11 @@
 #ifndef VIVE_NATIVE_PUBLICATION_H
 #define VIVE_NATIVE_PUBLICATION_H
 
+#include "runtime.h"
 #include <pthread.h>
-#include <stdbool.h>
+#if VIVE_OBSERVE
 #include <stdio.h>
+#endif
 
 /* The three-bit publication counter has seven nonzero tickets. The reader
    can observe only ticket zero, whose release is the first publication. */
@@ -45,8 +47,10 @@ static void vive_read_published(void) {
     vive_publication.observed = vive_publication.first;
 }
 
+#if VIVE_OBSERVE
 static void vive_publication_report(void) {
     printf(",\"publication\":%s", vive_publication.observed ? vive_publication.observed : "null");
 }
+#endif
 
 #endif

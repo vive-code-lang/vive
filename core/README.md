@@ -28,13 +28,13 @@ The service combines the FIFO, a published cell, an owned buffer and a transacti
 
 ```sh
 lake exe nativeC examples/service.vive > /tmp/vive-service.c
-clang -std=c11 -O2 -pthread -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
+clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime /tmp/vive-service.c runtime/runtime.c -o /tmp/vive-service
 /tmp/vive-service --lost-ack
 python3 bench/native/check.py
 python3 bench/collections/check.py
 ```
 
-The ordinary C backend lowers the checked Core program, including its resource-library operations. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. In the recorded table-walk benchmark, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)
+The ordinary C backend lowers the checked Core program, including its resource-library operations. The example enables observations to print receipts. A default build retains only the pending FIFO word and returns its success or failure in the process exit status. The benchmark's specialized host emitter lowers the checked indexer plan and its kernel. Native conformance compares return values, bank identities and release histories against the raw machine and independent oracles. In the recorded table-walk benchmark, Vive was 10% slower than Rust and C++ for 8,191 loads. At 4,194,303 loads its paired ratios were 1.001× Rust and 0.987× C++. The Vive application object used 593 instruction bytes versus 416 and 417. The Lean theorem ends at the modeled machine. The C rendering, OS adapters, compiler and hardware have their own evidence. [Ordinary lowering](Vive/Native.lean) · [Table walk](bench/ordinary/RESULTS.md) · [Generated host](Vive/HostC.lean) · [Benchmark and fault data](bench/host/RESULTS.md)
 
 The earlier Vive compiler is available at the [original design snapshot](https://flow.apps.openai.org/code/openai/openai/blob/81b6797043bb33dbe82459a21805ccd429ab61c3/DESIGN.md?mode=preview).
 

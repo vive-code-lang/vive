@@ -82,7 +82,10 @@ bool vive_allocate(struct vive_row *row, uint64_t count) {
     if (count && !cells) return false;
     row->v.owner.cells = cells;
     row->v.owner.length = count;
-    row->v.owner.epoch = row->next++;
+#if VIVE_OBSERVE
+    row->v.owner.epoch = row->next;
+#endif
+    row->next++;
     return true;
 }
 
@@ -100,7 +103,9 @@ bool vive_grow(struct vive_row *row, uint64_t count) {
 
 void vive_release(struct vive_row *row) {
     free(row->v.owner.cells);
+#if VIVE_OBSERVE
     push(&row->receipts, row->v.owner.epoch);
+#endif
     row->v.word = 0;
 }
 
@@ -119,6 +124,15 @@ bool vive_restore(struct vive_row *row, uint64_t *out) {
 
 void vive_forget_saved(struct vive_row *row) {
     discard(&row->saved);
+}
+
+void vive_dispose(struct vive_row *rows, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        vive_forget_saved(&rows[i]);
+#if VIVE_OBSERVE
+        discard(&rows[i].receipts);
+#endif
+    }
 }
 
 struct worker {
@@ -165,6 +179,7 @@ bool vive_blocking_fork(vive_procedure left, vive_procedure right,
     return fork_workers(left, right, all, words, cut, true);
 }
 
+#if VIVE_OBSERVE
 static void print_stack(const struct vive_node *node) {
     putchar('[');
     while (node) {
@@ -188,13 +203,13 @@ void vive_report_rows(bool success, struct vive_row *rows, size_t count, const u
         fputs(",\"saved\":", stdout);
         print_stack(row->saved);
         putchar('}');
-        discard(&row->receipts);
-        vive_forget_saved(row);
     }
     putchar(']');
+    vive_dispose(rows, count);
 }
 
 void vive_report(bool success, struct vive_row *rows, size_t count, const unsigned char *word_slots) {
     vive_report_rows(success, rows, count, word_slots);
     puts("}");
 }
+#endif

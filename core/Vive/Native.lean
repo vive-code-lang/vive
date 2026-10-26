@@ -162,13 +162,15 @@ def emit (p : StandardFrontend.Checked) (entry : LowLevel.Executable p) : Fronte
     "    if (!vive_config(argc, argv)) return 2;",
     s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",
     s!"    uint64_t words[{max 1 count}];",
-    "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
-    "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
     s!"    vive_init(rows, {count});"] ++ (libs.init entry.grants).map ("    " ++ ·) ++
     [s!"    bool ok = procedure_{entry.mainId}(rows, words);",
+     "#if VIVE_OBSERVE",
+     "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
+     "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
      "    const unsigned char *mask = ok ? yes : no;",
      s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++
-    report ++ ["    return 0;", "}", ""]
+    report ++ ["    return 0;", "#else", s!"    vive_dispose(rows, {count});", "    return ok ? 0 : 1;",
+      "#endif", "}", ""]
   return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ main)
 
 def compile (source : String) : Except String String := do

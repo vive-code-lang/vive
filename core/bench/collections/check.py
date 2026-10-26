@@ -246,7 +246,7 @@ def check(root, name, source, flags=(), status='ok'):
     c = root / (name + '.c')
     c.write_text(run(BACKEND, path))
     exe = root / name
-    run(os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-I', RUNTIME,
+    run(os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-DVIVE_OBSERVE=1', '-I', RUNTIME,
         c, RUNTIME / 'runtime.c', '-o', exe)
     machine = json.loads(run(BACKEND, 'reference', path, *flags))
     native = json.loads(run(exe, *flags))

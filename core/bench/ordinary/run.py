@@ -48,7 +48,8 @@ def build(out, apps):
     else:
         (out / 'vive.c').write_text(source)
     c_objects['vive'] = out / 'vive.c'
-    opts = ['-O3', '-march=x86-64-v3', '-fno-pie', '-ffunction-sections', '-fdata-sections', '-I', RUNTIME]
+    opts = ['-O3', '-march=x86-64-v3', '-fno-pie', '-ffunction-sections', '-fdata-sections',
+            '-DVIVE_OBSERVE=1', '-I', RUNTIME]
     for name, path in c_objects.items():
         run(cc, *opts, '-std=c11', '-c', path, '-o', out / f'{name}.o')
     run(cxx, *opts, '-std=c++20', '-fno-exceptions', '-fno-rtti', '-c', HERE / 'walk.cpp', '-o', out / 'cpp.o')
