@@ -17,8 +17,8 @@ STREAM = "index,codec_name,codec_long_name,profile,level,codec_type,codec_tag_st
 PACKET = "codec_type,stream_index,pts,pts_time,dts,dts_time,duration,duration_time,size,pos,flags"
 
 
-def run(app, args, path, pipe=False):
-    command=[app,"-v","error","-of","json",*args,"pipe:0" if pipe else path]
+def run(app, args, path, pipe=False, writer="json"):
+    command=[app,"-v","error","-of",writer,*args,"pipe:0" if pipe else path]
     if not pipe:
         return subprocess.run(command,capture_output=True,timeout=30)
     # Keep both sides of a real pipe independent while the JSON writer can
@@ -59,6 +59,32 @@ def match(app, stock, args, path, pipe, subset=False):
     return observed
 
 
+def text_writers(app, stock, files):
+    writers = ("default", "default=nk=1:nw=1", "compact", "compact=p=0:nk=1",
+               "compact=s=@:p=1:e=none", "csv", "csv=nk=0:s=|")
+    selections = (
+        ("packet="+PACKET, []),
+        ("stream=index,codec_name,profile,codec_type,codec_tag_string,codec_tag,width,height,has_b_frames,sample_rate,channels,start_time,duration,nb_read_packets:stream_disposition=default,comment:stream_tags=language,title", ["-count_packets"]),
+        ("format=filename,nb_streams,format_name,start_time,duration,size,bit_rate,probe_score:format_tags=title,encoder", []),
+        ("packet=stream_index,pos,size,data", ["-show_data","-select_streams","v:0"]),
+        ("stream=index,extradata,extradata_size", ["-show_data"]),
+    )
+    count=0
+    for path in files:
+        for pipe in (False,True):
+            for fields,extra in selections:
+                for writer in writers:
+                    for option in ("auto","never","always"):
+                        args=["-show_optional_fields",option,"-show_entries",fields,*extra]
+                        got=run(app,args,path,pipe,writer)
+                        expected=run(stock,args,path,pipe,writer)
+                        if got.returncode or expected.returncode or got.stdout!=expected.stdout:
+                            raise AssertionError((path.name,pipe,writer,option,fields,
+                                                  got.stderr[:160],expected.stderr[:160]))
+                        count+=1
+    return {"stock_byte_matches":count,"writers":list(writers),"fixtures":[p.name for p in files]}
+
+
 def wave(ffmpeg, work, codec, channels, samples):
     width = {"u8": 1, "s16le": 2, "s24le": 3, "s32le": 4}[codec]
     f = work / f'PCM {codec} "{channels}" \\sample.wav'
@@ -75,6 +101,7 @@ def main():
     p.add_argument("--stock", type=Path, required=True, help="directory containing ffprobe and ffmpeg")
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--report", type=Path)
+    p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
     a = p.parse_args(); a.work.mkdir(parents=True, exist_ok=True)
     stock = a.stock / "ffprobe"; ffmpeg = a.stock / "ffmpeg"
     cases = [wave(ffmpeg, a.work, codec, ch, n) for codec,ch,n in (("u8",1,6190),("s16le",2,6190),("s24le",1,6190),("s32le",6,6190))]
@@ -139,6 +166,8 @@ def main():
     report={"stock":subprocess.check_output([stock,"-version"],text=True).splitlines()[0],
             "cases":summary,"matching_projections":len(projections)*2*len(cases),
             "projections":[x[0] for x in projections],"refusals":refusals}
+    if a.writers:
+        report["text_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd])
     text=json.dumps(report,indent=2)+"\n"
     if a.report: a.report.write_text(text)
     print(text,end="")

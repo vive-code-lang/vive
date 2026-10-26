@@ -11,7 +11,14 @@
 enum Container { WAVE = 1, MATROSKA = 2 };
 enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4 };
 enum Section { PACKET, STREAM, FORMAT, N_SECTIONS };
+enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER };
+enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
 struct Options {
+    enum Writer writer;
+    enum Escape escape;
+    char separator;
+    int optional;
+    bool no_keys, no_wrappers, print_section;
     const char *path, *entries[N_SECTIONS], *selector, *tag_entries[2], *disposition_entries;
     bool section[N_SECTIONS], extra[3], show_entries, count, data, pipe;
 };

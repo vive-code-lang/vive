@@ -19,7 +19,7 @@ static const struct CodecName codecs[] = {
     [S32BE]={"pcm_s32be","PCM signed 32-bit big-endian","s32"},
     [MPEG4]={"mpeg4","MPEG-4 part 2",NULL}
 };
-struct Object { FILE *out; const char *fields; bool comma; };
+struct Object { FILE *out; const char *fields; bool comma; const struct Options *options; const char *prefix; bool emitted; };
 static void quoted_byte(FILE *out,unsigned c)
 {
     switch (c) {
@@ -60,57 +60,109 @@ static bool named(const char *fields,const uint8_t *key,size_t n)
         at=comma+1;
     }
 }
-static bool name(struct Object *o,const char *key)
+static bool json(const struct Object *o) { return !o->options || o->options->writer==JSON_WRITER; }
+static bool key(struct Object *o,struct Text k)
 {
-    if (!named(o->fields,(const uint8_t *)key,strlen(key))) return false;
-    if (o->comma) fputc(',',o->out);
-    o->comma=true; string(o->out,key); fputc(':',o->out); return true;
+    if ((o->options && o->options->optional==0) || !named(o->fields,k.data,k.len)) return false;
+    o->emitted=true;
+    if (json(o)) {
+        if (o->comma) fputc(',',o->out);
+        quoted_text(o->out,k); fputc(':',o->out);
+    } else {
+        const struct Options *w=o->options;
+        if (w->writer==COMPACT_WRITER && o->comma) fputc(w->separator,o->out);
+        if (!w->no_keys) {
+            if (o->prefix) fputs(o->prefix,o->out);
+            fwrite(k.data,1,k.len,o->out); fputc('=',o->out);
+        }
+    }
+    o->comma=true; return true;
 }
-static void nested(struct Object *o,const char *key)
+static bool name(struct Object *o,const char *k)
+{ return key(o,(struct Text){(const uint8_t *)k,strlen(k)}); }
+static void end_field(struct Object *o)
+{ if (!json(o) && o->options->writer==DEFAULT_WRITER) fputc('\n',o->out); }
+static void text_byte(struct Object *o,unsigned c)
 {
-    if (o->comma) fputc(',',o->out);
-    o->comma=true; string(o->out,key); fputs(":{",o->out);
+    if (json(o)) { quoted_byte(o->out,c); return; }
+    if (o->options->writer==COMPACT_WRITER) {
+        enum Escape mode=o->options->escape;
+        if (mode==CSV_ESCAPE && c=='"') fputc('"',o->out);
+        if (mode==C_ESCAPE) {
+            const char *special="\b\f\n\r\\"; const char *esc=strchr(special,(char)c);
+            if (c && esc) { fputc('\\',o->out); fputc("bfnr\\"[esc-special],o->out); return; }
+            if (c==(unsigned char)o->options->separator) fputc('\\',o->out);
+        }
+    }
+    fputc((int)c,o->out);
 }
+static void value(struct Object *o,struct Text t)
+{
+    if (json(o)) { quoted_text(o->out,t); return; }
+    bool quote=false;
+    if (o->options->writer==COMPACT_WRITER && o->options->escape==CSV_ESCAPE) {
+        for (size_t i=0;i<t.len;i++) if (t.data[i]=='\n' || t.data[i]=='\r' || t.data[i]=='"' || t.data[i]==(unsigned char)o->options->separator) { quote=true; break; }
+    }
+    if (quote) fputc('"',o->out);
+    for (size_t i=0;i<t.len;i++) text_byte(o,t.data[i]);
+    if (quote) fputc('"',o->out);
+}
+static struct Object nested(struct Object *o,const char *json_key,const char *compact_key,const char *default_key,const char *fields)
+{
+    struct Object child=*o; child.fields=fields;
+    if (json(o)) {
+        if (o->comma) fputc(',',o->out);
+        o->comma=true; string(o->out,json_key); fputs(":{",o->out); child.comma=false;
+    } else child.prefix=o->options->writer==DEFAULT_WRITER ? default_key : compact_key;
+    return child;
+}
+static void end_nested(struct Object *o,struct Object *child)
+{ if (json(o)) fputc('}',o->out); else { o->comma=child->comma; o->emitted=child->emitted; } }
 static void tags(struct Object *o,const struct Tags *tags,const char *fields)
 {
     if (!tags->count) return;
-    nested(o,"tags"); bool first=true;
-    for (size_t i=0;i<tags->count;i++) {
-        struct Tag t=tags->items[i];
-        if (!named(fields,t.key.data,t.key.len)) continue;
-        if (!first) fputc(',',o->out);
-        first=false; quoted_text(o->out,t.key); fputc(':',o->out); quoted_text(o->out,t.value);
+    struct Object t=nested(o,"tags","tag:","TAG:",fields);
+    for (size_t i=0;i<tags->count;i++) if (key(&t,tags->items[i].key)) {
+        value(&t,tags->items[i].value); end_field(&t);
     }
-    fputc('}',o->out);
+    end_nested(o,&t);
 }
-static void str(struct Object *o,const char *key,const char *s)
-{ if (name(o,key)) string(o->out,s); }
-static void num(struct Object *o,const char *key,uint64_t value)
-{ if (name(o,key)) fprintf(o->out,"%" PRIu64,value); }
-static void number_string(struct Object *o,const char *key,uint64_t value)
-{ if (name(o,key)) fprintf(o->out,"\"%" PRIu64 "\"",value); }
-static void timestamp(struct Object *o,const char *key,int64_t value,uint64_t num,uint64_t den)
+static void str(struct Object *o,const char *k,const char *s)
+{ if (name(o,k)) { value(o,(struct Text){(const uint8_t *)s,strlen(s)}); end_field(o); } }
+static void num(struct Object *o,const char *k,uint64_t v)
+{ if (name(o,k)) { fprintf(o->out,"%" PRIu64,v); end_field(o); } }
+static void number_string(struct Object *o,const char *k,uint64_t v)
+{ char buf[32]; snprintf(buf,sizeof(buf),"%" PRIu64,v); str(o,k,buf); }
+static void missing(struct Object *o,const char *k)
+{ if (o->options->optional==1 || (o->options->optional==-1 && !json(o))) str(o,k,"N/A"); }
+static void timestamp(struct Object *o,const char *k,int64_t v,uint64_t num,uint64_t den)
 {
-    if (value!=NO_TS && name(o,key)) fprintf(o->out,"\"%.6f\"",(double)value*((double)num/(double)den));
+    if (v==NO_TS) { missing(o,k); return; }
+    char buf[64]; snprintf(buf,sizeof(buf),"%.6f",(double)v*((double)num/(double)den)); str(o,k,buf);
 }
-static void ticks(struct Object *o,const char *key,int64_t value)
-{ if (value!=NO_TS && name(o,key)) fprintf(o->out,"%" PRId64,value); }
-static void dump(struct Object *o,const char *key,const uint8_t *p,size_t n)
+static void ticks(struct Object *o,const char *k,int64_t v)
+{ if (v==NO_TS) missing(o,k); else if (name(o,k)) { fprintf(o->out,"%" PRId64,v); end_field(o); } }
+static void dump(struct Object *o,const char *k,const uint8_t *p,size_t n)
 {
-    if (!name(o,key)) return;
-    fputs("\"\\n",o->out);
+    if (!name(o,k)) return;
+    bool quote=json(o) || (o->options->writer==COMPACT_WRITER && o->options->escape==CSV_ESCAPE);
+    if (quote) fputc('"',o->out);
+    text_byte(o,'\n');
     for (size_t i=0;i<n;i+=16) {
-        size_t bytes=n-i<16 ? n-i : 16;
-        fprintf(o->out,"%08zx: ",i);
+        size_t count=n-i<16 ? n-i : 16;
+        char at[32]; int length=snprintf(at,sizeof(at),"%08zx: ",i);
+        for (int j=0;j<length;j++) text_byte(o,(unsigned char)at[j]);
         for (size_t j=0;j<16;j++) {
-            if (j<bytes) fprintf(o->out,"%02x",p[i+j]); else fputs("  ",o->out);
-            if (j%2==1) fputc(' ',o->out);
+            if (j<count) { unsigned b=p[i+j]; text_byte(o,"0123456789abcdef"[b>>4]); text_byte(o,"0123456789abcdef"[b&15]); }
+            else { text_byte(o,' '); text_byte(o,' '); }
+            if (j%2==1) text_byte(o,' ');
         }
-        fputc(' ',o->out);
-        for (size_t j=0;j<bytes;j++) { unsigned c=p[i+j]; quoted_byte(o->out,c>=32 && c<=126 ? c : '.'); }
-        fputs("\\n",o->out);
+        text_byte(o,' ');
+        for (size_t j=0;j<count;j++) { unsigned c=p[i+j]; text_byte(o,c>=32 && c<=126 ? c : '.'); }
+        text_byte(o,'\n');
     }
-    fputc('"',o->out);
+    if (quote) fputc('"',o->out);
+    end_field(o);
 }
 static const char *type(const struct Stream *s) { return s->codec==MPEG4 ? "video" : "audio"; }
 static const char *layout(uint64_t mask)
@@ -140,7 +192,8 @@ static void packet(struct Object *o,const struct Probe *p,const struct Packet *q
     str(o,"codec_type",type(s)); num(o,"stream_index",q->stream);
     ticks(o,"pts",q->pts); timestamp(o,"pts_time",q->pts,s->time_num,s->time_den);
     ticks(o,"dts",q->dts); timestamp(o,"dts_time",q->dts,s->time_num,s->time_den);
-    if (q->duration) { ticks(o,"duration",q->duration); timestamp(o,"duration_time",q->duration,s->time_num,s->time_den); }
+    int64_t dt=q->duration ? q->duration : NO_TS;
+    ticks(o,"duration",dt); timestamp(o,"duration_time",dt,s->time_num,s->time_den);
     number_string(o,"size",q->size); number_string(o,"pos",q->pos); str(o,"flags",q->key ? "K__" : "___");
     if (opts->data) dump(o,"data",p->bytes+q->at,q->size);
 }
@@ -149,9 +202,9 @@ static void disposition(struct Object *o,uint64_t flags,const char *fields)
     const char *names[]={"default","dub","original","comment","lyrics","karaoke","forced",
         "hearing_impaired","visual_impaired","clean_effects","attached_pic","timed_thumbnails",
         "non_diegetic","captions","descriptions","metadata","dependent","still_image","multilayer"};
-    nested(o,"disposition"); struct Object d={o->out,fields,false};
+    struct Object d=nested(o,"disposition","disposition:","DISPOSITION:",fields);
     for (size_t i=0;i<sizeof(names)/sizeof(*names);i++) num(&d,names[i],(flags>>i)&1);
-    fputc('}',o->out);
+    end_nested(o,&d);
 }
 static const char *profiles[]={"Simple Profile","Simple Scalable Profile","Core Profile","Main Profile",
     "N-bit Profile","Scalable Texture Profile","Simple Face Animation Profile","Basic Animated Texture Profile",
@@ -160,18 +213,22 @@ static const char *profiles[]={"Simple Profile","Simple Scalable Profile","Core 
 static void stream(struct Object *o,const struct Probe *p,size_t i,const struct Options *opts)
 {
     const struct Stream *s=&p->streams[i]; const struct CodecName *c=&codecs[s->codec]; char buf[100];
-    num(o,"index",i); str(o,"codec_name",c->name); str(o,"codec_long_name",c->long_name); str(o,"codec_type",type(s));
+    num(o,"index",i); str(o,"codec_name",c->name); str(o,"codec_long_name",c->long_name);
+    if (s->codec==MPEG4 && s->profile<16) str(o,"profile",profiles[s->profile]);
+    else if (opts->optional==1 || (opts->optional==-1 && !json(o))) str(o,"profile","unknown");
+    str(o,"codec_type",type(s));
     snprintf(buf,sizeof(buf),"[%" PRIu64 "][0][0][0]",s->tag); str(o,"codec_tag_string",buf);
     snprintf(buf,sizeof(buf),"0x%04" PRIx64,s->tag); str(o,"codec_tag",buf);
     if (s->codec==MPEG4) {
-        if (s->profile<16) { str(o,"profile",profiles[s->profile]); num(o,"level",s->level); }
         str(o,"mime_codec_string","mp4v.20"); num(o,"width",s->first); num(o,"height",s->second);
         num(o,"coded_width",s->first); num(o,"coded_height",s->second); num(o,"has_b_frames",s->reordered);
+        if (s->profile<16) num(o,"level",s->level);
         if (s->fps_den || s->packet_count==1) {
             snprintf(buf,sizeof(buf),"%" PRIu64 "/%" PRIu64,s->fps_num,s->fps_den);
+            char nominal[100];
+            snprintf(nominal,sizeof(nominal),"%" PRIu64 "/%" PRIu64,s->time_den,s->time_num);
+            str(o,"r_frame_rate",s->fps_den ? buf : nominal);
             str(o,"avg_frame_rate",buf);
-            if (!s->fps_den) snprintf(buf,sizeof(buf),"%" PRIu64 "/%" PRIu64,s->time_den,s->time_num);
-            str(o,"r_frame_rate",buf);
         }
     } else {
         str(o,"sample_fmt",c->sample_fmt); number_string(o,"sample_rate",s->first); num(o,"channels",s->second);
@@ -184,6 +241,7 @@ static void stream(struct Object *o,const struct Probe *p,size_t i,const struct 
     ticks(o,"duration_ts",s->duration); timestamp(o,"duration",s->duration,s->time_num,s->time_den);
     if (s->bits) number_string(o,"bit_rate",s->first*s->second*s->bits);
     if ((opts->count || opts->section[PACKET]) && s->packet_count) number_string(o,"nb_read_packets",s->packet_count);
+    else missing(o,"nb_read_packets");
     if (opts->data) dump(o,"extradata",p->bytes+s->private_at,s->private_size);
     if (s->private_size) num(o,"extradata_size",s->private_size);
     bool all=(!opts->show_entries || (opts->section[STREAM] && !opts->entries[STREAM]));
@@ -196,33 +254,60 @@ static void format(struct Object *o,const struct Probe *p,const struct Options *
     num(o,"nb_programs",0); num(o,"nb_stream_groups",0); str(o,"format_name",p->format==WAVE ? "wav" : "matroska,webm");
     str(o,"format_long_name",p->format==WAVE ? "WAV / WAVE (Waveform Audio)" : "Matroska / WebM");
     timestamp(o,"start_time",p->start_us,1,1000000); timestamp(o,"duration",p->duration_us,1,1000000);
-    if (!p->pipe) number_string(o,"size",p->size);
-    if (p->bit_rate) number_string(o,"bit_rate",p->bit_rate);
+    if (!p->pipe) number_string(o,"size",p->size); else missing(o,"size");
+    if (p->bit_rate) number_string(o,"bit_rate",p->bit_rate); else missing(o,"bit_rate");
     num(o,"probe_score",p->score);
     if (!opts->show_entries || (opts->section[FORMAT] && !opts->entries[FORMAT]) || opts->extra[1]) tags(o,&p->tags,opts->tag_entries[1]);
 }
+static struct Object row(FILE *out,const struct Options *w,const char *section,const char *upper,const char *fields)
+{
+    struct Object o={.out=out,.fields=fields,.options=w};
+    if (w->writer==JSON_WRITER) fputc('{',out);
+    else if (w->writer==DEFAULT_WRITER && !w->no_wrappers) fprintf(out,"[%s]\n",upper);
+    else if (w->writer==COMPACT_WRITER && w->print_section) { fputs(section,out); o.comma=true; }
+    return o;
+}
+static void end_row(struct Object *o,const char *upper)
+{
+    if (json(o)) fputc('}',o->out);
+    else if (o->options->writer==COMPACT_WRITER) {
+        if (o->options->print_section && !o->emitted) fputc(o->options->separator,o->out);
+        fputc('\n',o->out);
+    }
+    else if (!o->options->no_wrappers) fprintf(o->out,"[/%s]\n",upper);
+}
 bool probe_write(FILE *out,const struct Probe *p,const struct Options *opts)
 {
-    struct Object root={.out=out}; fputc('{',out);
+    const bool is_json=opts->writer==JSON_WRITER;
+    struct Object root={.out=out}; if (is_json) fputc('{',out);
     if (opts->section[PACKET]) {
-        name(&root,"packets"); fputc('[',out); bool first=true;
+        if (is_json) { name(&root,"packets"); fputc('[',out); }
+        bool first=true;
         for (size_t i=0;i<p->count;i++) if (selected(p,p->packets[i].stream,opts->selector)) {
-            if (!first) fputc(',',out); first=false; fputc('{',out);
-            struct Object o={out,opts->entries[PACKET],false}; packet(&o,p,p->packets+i,opts); fputc('}',out);
+            if (is_json && !first) fputc(',',out); first=false;
+            struct Object o=row(out,opts,"packet","PACKET",opts->entries[PACKET]);
+            packet(&o,p,p->packets+i,opts); end_row(&o,"PACKET");
         }
-        fputc(']',out);
+        if (is_json) fputc(']',out);
     }
     if (opts->section[STREAM] || opts->extra[0] || opts->extra[2]) {
-        if (opts->show_entries && opts->section[STREAM]) { name(&root,"programs"); fputs("[]",out); name(&root,"stream_groups"); fputs("[]",out); }
-        name(&root,"streams"); fputc('[',out); bool first=true;
-        for (size_t i=0;i<p->stream_count;i++) if (selected(p,i,opts->selector)) {
-            if (!first) fputc(',',out); first=false; fputc('{',out);
-            struct Object o={out,opts->section[STREAM] ? opts->entries[STREAM] : "",false}; stream(&o,p,i,opts); fputc('}',out);
+        if (is_json) {
+            if (opts->show_entries && opts->section[STREAM]) { name(&root,"programs"); fputs("[]",out); name(&root,"stream_groups"); fputs("[]",out); }
+            name(&root,"streams"); fputc('[',out);
         }
-        fputc(']',out);
+        bool first=true;
+        for (size_t i=0;i<p->stream_count;i++) if (selected(p,i,opts->selector)) {
+            if (is_json && !first) fputc(',',out); first=false;
+            struct Object o=row(out,opts,"stream","STREAM",opts->section[STREAM] ? opts->entries[STREAM] : "");
+            stream(&o,p,i,opts); end_row(&o,"STREAM");
+        }
+        if (is_json) fputc(']',out);
     }
     if (opts->section[FORMAT] || opts->extra[1]) {
-        name(&root,"format"); fputc('{',out); struct Object o={out,opts->section[FORMAT] ? opts->entries[FORMAT] : "",false}; format(&o,p,opts); fputc('}',out);
+        if (is_json) name(&root,"format");
+        struct Object o=row(out,opts,"format","FORMAT",opts->section[FORMAT] ? opts->entries[FORMAT] : "");
+        format(&o,p,opts); end_row(&o,"FORMAT");
     }
-    fputs("}\n",out); return !ferror(out);
+    if (is_json) fputs("}\n",out);
+    return !ferror(out);
 }
