@@ -44,11 +44,15 @@ def main():
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c"]
+    libraries = [library]
     if not args.audio_only:
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
+        formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
+        host.append(PORT / "png_file.c")
+        libraries.append("-lz")
         formats += export("y4m", ["y4m_header", "y4m_frame", "y4m_size", "y4m_write_header", "y4m_write_frame"])
         host += [PORT / "image.c", PORT / "video_stream.c", "-DVIVE_WITH_VIDEO"]
-    subprocess.run([args.cc, *flags, *host, *formats, library, "-o", out / "vive-ffmpeg"], check=True)
+    subprocess.run([args.cc, *flags, *host, *formats, *libraries, "-o", out / "vive-ffmpeg"], check=True)
     print(out / "vive-ffmpeg")
 
 

@@ -1,0 +1,187 @@
+import png.vive
+
+# The hex digits give x0, y0, log2(dx), log2(dy). Entry 0 is the ordinary image;
+# entries 1 through 7 are the Adam7 passes in PNG stream order.
+private table png_file_grid u16
+  0x0000 0x0033 0x4033 0x0423 0x2022 0x0212 0x1011 0x0101
+end
+
+private proc png_file_pass in w:word h:word pass:word x?:word y?:word dx?:word dy?:word cols?:word rows?:word ok = x y dx dy cols rows err =
+  locals grid:word span:word sx:word sy:word
+  set grid pass
+  call png_file_grid grid else refused
+  shr x grid 12
+  shr y grid 8
+  and y y 15
+  shr sx grid 4
+  and sx sx 15
+  and sy grid 15
+  shl dx 1 sx
+  shl dy 1 sy
+  # The grid always has origin < stride. Ceiling division therefore also
+  # gives zero when a narrow image has no samples along this pass axis.
+  add span w dx
+  sub span span 1
+  sub span span x
+  shr cols span sx
+  add span h dy
+  sub span span 1
+  sub span span y
+  shr rows span sy
+  return ok
+refused:
+  return err
+end
+
+# All passes together cover w*h pixels once. Add one filter byte per
+# participating row, including rows whose only pixel is at the boundary.
+private proc png_file_filter_bytes in w:word h:word pass:word size:word ok = err =
+  locals x:word y:word dx:word dy:word cols:word rows:word
+  call png_file_pass w h pass x y dx dy cols rows else refused
+  eq cols 0 -> done nonempty
+nonempty:
+  add size size rows
+done:
+  return ok
+refused:
+  return err
+end
+
+proc png_file_extent in w:word h:word ch:word interlace:word filtered?:word ok = filtered err =
+  locals size:word pass:word last:word
+  lt 0 w else refused
+  lt 0 h else refused
+  le w 0x4000000 else refused
+  le h 0x4000000 else refused
+  le 3 ch else refused
+  le ch 4 else refused
+  le interlace 1 else refused
+  mul size w h
+  le size 0x4000000 else refused
+  mul size size ch
+  set pass interlace
+  mul last interlace 7
+next_pass:
+  call png_file_filter_bytes w h pass size else refused
+  add pass pass 1
+  le pass last -> next_pass done
+done:
+  set filtered size
+  return ok
+refused:
+  return err
+end
+
+# Copy this pass row into the full-width residual view. Reconstruction runs
+# left to right in each lane, so padding to its right cannot affect a pixel.
+private proc png_file_residual in filtered:bytes residual:mutbytes pos:word n:word ok = err =
+  locals i:word bulk:word v:word
+  set i 0
+  and bulk n 0xfffffffffffffff8
+next_word:
+  lt i bulk -> word tail
+word:
+  bytes.read v filtered pos u64le else refused
+  bytes.write residual i u64le v else refused
+  add pos pos 8
+  add i i 8
+  jump next_word
+tail:
+  lt i n -> octet done
+octet:
+  bytes.load v filtered pos else refused
+  bytes.store residual i v else refused
+  add pos pos 1
+  add i i 1
+  jump tail
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc png_file_scatter in row:bytes out:mutbytes n:word ch:word key:word at:word stride:word ok = err =
+  locals i:word pixel:word alpha:word
+  set i 0
+next:
+  eq ch 4 -> rgba rgb
+rgb:
+  bytes.read pixel row i u24be else refused
+  select.eq alpha pixel key 0 255
+  shl pixel pixel 8
+  add pixel pixel alpha
+  jump emit
+rgba:
+  bytes.read pixel row i u32be else refused
+emit:
+  bytes.write out at u32be pixel else refused
+  add i i ch
+  add at at stride
+  lt i n -> next done
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc png_file_render_pass in filtered:bytes residual:mutbytes row:mutbytes out:mutbytes w:word h:word ch:word key:word pass:word pos:word ok = err =
+  locals x:word y:word dx:word dy:word cols:word rows:word n:word i:word cap:word kind:word count:word at:word stride:word
+  call png_file_pass w h pass x y dx dy cols rows else refused
+  eq cols 0 -> done height
+height:
+  eq rows 0 -> done start
+start:
+  mul n cols ch
+  shl stride dx 2
+  bytes.len cap row
+  set i 0
+clear_prior:
+  bytes.store row i 0 else refused
+  add i i 1
+  lt i cap -> clear_prior scanline
+scanline:
+  bytes.load kind filtered pos else refused
+  add pos pos 1
+  call png_file_residual filtered residual pos n else refused
+  call png_unfilter_inplace residual row kind ch count else refused
+  drop count
+  mul at y w
+  add at at x
+  shl at at 2
+  call png_file_scatter row out n ch key at stride else refused
+  add y y dy
+  sub rows rows 1
+  lt 0 rows -> scanline done
+done:
+  return ok
+refused:
+  return err
+end
+
+proc png_file_render in filtered:bytes residual:mutbytes row:mutbytes out:mutbytes w:word h:word ch:word interlace:word key:word written?:word ok = written err =
+  locals size:word bytes:word scratch:word total:word pass:word last:word pos:word
+  call png_file_extent w h ch interlace size else refused
+  bytes.len bytes filtered
+  eq bytes size else refused
+  mul scratch w ch
+  bytes.len bytes residual
+  eq bytes scratch else refused
+  bytes.len bytes row
+  eq bytes scratch else refused
+  mul total w h
+  shl total total 2
+  bytes.len bytes out
+  le total bytes else refused
+  set pos 0
+  set pass interlace
+  mul last interlace 7
+next_pass:
+  call png_file_render_pass filtered residual row out w h ch key pass pos else refused
+  add pass pass 1
+  le pass last -> next_pass done
+done:
+  set written total
+  return ok
+refused:
+  return err
+end

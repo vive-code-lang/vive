@@ -1,0 +1,280 @@
+import png_file_raster.vive
+
+# PNG CRC32 is reflected, including the four-byte type and all chunk data.
+private proc png_file_crc_entry in value:word ok = err =
+  tabulate u32 256
+  locals bit:word count:word
+  set count 8
+bit_loop:
+  and bit value 1
+  shr value value 1
+  eq bit 0 -> next polynomial
+polynomial:
+  xor value value 0xedb88320
+next:
+  sub count count 1
+  eq count 0 -> done bit_loop
+done:
+  return ok
+end
+
+private proc png_file_crc in src:bytes start:word end:word ok = err =
+  locals pos:word crc:word ch:word table:word stored:word
+  set pos start
+  set crc 0xffffffff
+next:
+  lt pos end -> byte done
+byte:
+  bytes.load ch src pos ?
+  xor table ch crc
+  and table table 255
+  call png_file_crc_entry table ?
+  shr crc crc 8
+  xor crc crc table
+  add pos pos 1
+  jump next
+done:
+  xor crc crc 0xffffffff
+  bytes.read stored src end u32be ?
+  eq stored crc ?
+  return ok
+end
+
+private proc png_file_ihdr in src:bytes width?:word height?:word channels?:word interlace?:word ok = width height channels interlace err =
+  locals x:word w:word h:word ch:word inter:word start:word stop:word
+  bytes.read x src 0 u64be ?
+  eq x 0x89504e470d0a1a0a ?
+  bytes.read x src 8 u32be ?
+  eq x 13 ?
+  bytes.read x src 12 u32be ?
+  eq x 0x49484452 ?
+  set start 12
+  set stop 29
+  call png_file_crc src start stop ?
+  bytes.read w src 16 u32be ?
+  bytes.read h src 20 u32be ?
+  lt 0 w ?
+  lt 0 h ?
+  le w 0x7fffffff ?
+  le h 0x7fffffff ?
+  mul x w h
+  le x 0x4000000 ?
+  bytes.load x src 24 ?
+  eq x 8 ?
+  bytes.load x src 25 ?
+  eq x 2 -> rgb rgba
+rgb:
+  set ch 3
+  jump methods
+rgba:
+  eq x 6 ?
+  set ch 4
+methods:
+  bytes.read x src 26 u16be ?
+  eq x 0 ?
+  bytes.load inter src 28 ?
+  le inter 1 ?
+  set width w
+  set height h
+  set channels ch
+  set interlace inter
+  return ok
+end
+
+# Read just the first IHDR, so a caller may determine allocation size.
+proc png_file_header in src:bytes width?:word height?:word ok = width height err =
+  locals ch:word inter:word
+  call png_file_ihdr src width height ch inter ?
+  return ok
+end
+
+# Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
+# of a byte view. Both the data and the four-byte CRC must fit.
+private proc png_file_chunk in src:bytes pos:word kind?:word count?:word data?:word next?:word ok = kind count data next err =
+  locals size:word avail:word n:word t:word p:word end:word
+  bytes.len size src
+  le pos size ?
+  sub avail size pos
+  le 12 avail ?
+  sub avail avail 12
+  bytes.read n src pos u32be ?
+  le n 0x7fffffff ?
+  le n avail ?
+  add p pos 4
+  bytes.read t src p u32be ?
+  add p p 4
+  add end p n
+  set kind t
+  set count n
+  set data p
+  add next end 4
+  return ok
+end
+
+private proc png_file_name in kind:word ok = err =
+  locals t:word letter:word i:word
+  set t kind
+  set i 4
+next:
+  and letter t 0xdf
+  le 65 letter ?
+  le letter 90 ?
+  shr t t 8
+  sub i i 1
+  eq i 0 -> done next
+done:
+  return ok
+end
+
+# An 8-bit truecolor decoder compares only the low byte of each 16-bit
+# tRNS value, including when a writer left the high byte nonzero.
+private proc png_file_key in src:bytes data:word value?:word ok = value err =
+  locals p:word r:word g:word b:word
+  add p data 1
+  bytes.load r src p ?
+  add p p 2
+  bytes.load g src p ?
+  add p p 2
+  bytes.load b src p ?
+  shl r r 16
+  shl g g 8
+  xor r r g
+  xor value r b
+  return ok
+end
+
+# Validate every chunk before granting sizes for compression or a result.
+# phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
+proc png_file_plan in src:bytes width?:word height?:word channels?:word interlace?:word key?:word compressed?:word filtered?:word lastIDAT?:word ok = width height channels interlace key compressed filtered lastIDAT err =
+  locals w:word h:word ch:word inter:word limit:word color_key:word total:word last:word palette:word phase:word pos:word
+  locals kind:word n:word data:word next:word p:word end:word v:word color:word remainder:word size:word
+  call png_file_ihdr src w h ch inter ?
+  call png_file_extent w h ch inter limit ?
+  bytes.len size src
+  set color_key 0xffffffff
+  set total 0
+  set last 0
+  set palette 0
+  set phase 0
+  set pos 33
+chunk:
+  call png_file_chunk src pos kind n data next ?
+  call png_file_name kind ?
+  add p pos 4
+  sub end next 4
+  call png_file_crc src p end ?
+  eq kind 0x49444154 -> idat other
+idat:
+  le phase 1 ?
+  set phase 1
+  set last total
+  add total total n
+  le total 0x20000000 ?
+  jump advance
+other:
+  eq phase 1 -> close dispatch
+close:
+  set phase 2
+dispatch:
+  eq kind 0x49454e44 -> iend nonend
+nonend:
+  eq kind 0x504c5445 -> plte nonpalette
+nonpalette:
+  eq kind 0x74524e53 -> trns ancillary
+plte:
+  eq phase 0 ?
+  eq palette 0 ?
+  eq color_key 0xffffffff ?
+  lt 0 n ?
+  le n 768 ?
+  divmod v remainder n 3 ?
+  eq remainder 0 ?
+  set palette 1
+  jump advance
+trns:
+  eq phase 0 ?
+  eq ch 3 ?
+  eq n 6 ?
+  eq color_key 0xffffffff ?
+  call png_file_key src data color ?
+  set color_key color
+  drop color
+  jump advance
+ancillary:
+  # Unknown critical chunks and APNG controls are outside this static profile.
+  and v kind 0x20000000
+  eq v 0x20000000 ?
+  eq kind 0x6163544c -> invalid ac_ok
+ac_ok:
+  eq kind 0x6663544c -> invalid fc_ok
+fc_ok:
+  eq kind 0x66644154 -> invalid advance
+advance:
+  set pos next
+  drop kind
+  drop n
+  drop data
+  drop next
+  jump chunk
+iend:
+  eq n 0 ?
+  eq next size ?
+  lt 0 total ?
+  set width w
+  set height h
+  set channels ch
+  set interlace inter
+  set key color_key
+  set compressed total
+  set filtered limit
+  set lastIDAT last
+  return ok
+invalid:
+  return err
+end
+
+# Collect the consecutive IDAT ranges after plan accepted this same immutable
+# file. The destination is private scratch and has exactly the granted length.
+proc png_file_collect in src:bytes dst:mutbytes written?:word ok = written err =
+  locals pos:word kind:word n:word data:word next:word offset:word at:word left:word v:word cap:word
+  bytes.len cap dst
+  set pos 33
+  set offset 0
+chunk:
+  call png_file_chunk src pos kind n data next ?
+  eq kind 0x49454e44 -> done not_end
+not_end:
+  eq kind 0x49444154 -> copy advance
+copy:
+  set at data
+  set left n
+group:
+  le 8 left -> wide tail
+wide:
+  bytes.read v src at u64le ?
+  bytes.write dst offset u64le v ?
+  add at at 8
+  add offset offset 8
+  sub left left 8
+  jump group
+tail:
+  eq left 0 -> advance byte
+byte:
+  bytes.load v src at ?
+  bytes.store dst offset v ?
+  add at at 1
+  add offset offset 1
+  sub left left 1
+  jump tail
+advance:
+  set pos next
+  drop kind
+  drop n
+  drop data
+  drop next
+  jump chunk
+done:
+  eq offset cap ?
+  set written offset
+  return ok
+end
