@@ -18,6 +18,8 @@ FFmpeg 8.1.1 can encode a first residual partition whose size equals the predict
 
 The regression generates 32,768 mono S16 samples using `(i * 33 % 20000) - 10000`, then encodes eight 4,096-sample frames with Levinson LPC order 32. At compression level 8, FFmpeg’s default partition order is 7 for every frame, leaving zero first-partition residuals. Setting `-max_partition_order 6` yields 32 first-partition residuals on the same signal. Stock FFmpeg and Vive each reproduce all 65,536 PCM bytes from both encodes. In the first default packet, the empty Rice parameter starts at bit 1063 and the next partition starts at bit 1067. Replacing it with an escaped parameter moves that next partition to bit 1072 without changing any decoded sample.
 
+On Linux x86-64, the registered decoder at `fba61b1` and its stock control each passed all 13 FATE targets and matched all expected samples from the two 65,536-byte files and an independently constructed 8,192-byte escaped frame. The ASan/UBSan client exercised 16 layouts, eight corrupt packets and two LPC32 partition cases. On supported checked paths it put the first output guard directly after the logical samples. For stock and unsupported shapes it guarded beyond FFmpeg's permitted aligned frame payload. [Linux registered decoder run](upstream-linux-fba61b1.json) · [Independently reconstructed packets](heldout-linux-fba61b1.json)
+
 From the repository root, reproduce with the pinned Lean toolchain and a C compiler with ASan and UBSan support.
 
 ```sh

@@ -59,7 +59,7 @@ def compile_clients(root, cc, temp, vive_root=REPO):
             syms[name] = "vive_flac_frame" in undefined
             assert syms[name] == (name == "vive")
         clients[name] = temp / ("api-" + name)
-        cmd = [cc, "-std=c11", "-O3", "-I", build, "-I", (build / "src").resolve(),
+        cmd = [cc, "-std=c11", "-O3", *(["-DSTOCK_PADDING=1"] if name in ("stock", "probe") else []), "-I", build, "-I", (build / "src").resolve(),
                HERE / "flac_api.c", build / "libavcodec/libavcodec.a", build / "libavutil/libavutil.a",
                "-L" + str(root / "link")]
         for lib in ("avcodec", "avutil"):
@@ -325,8 +325,9 @@ def fallback(root, clients, temp):
     target = temp / "fallback.raw"
     def check(label, frames, info, fmt, expected, **env):
         args = (frames, info, fmt, target)
-        for kind in ("stock", "probe"):
-            result = api(clients[kind], *args, VIVE_FLAC_PROBE="refuse", **env)
+        for kind in ("stock", "probe", "vive"):
+            result = api(clients[kind], *args, VIVE_FLAC_PROBE="refuse",
+                         VIVE_FLAC_FALLBACK_PADDING="1", **env)
             observed(result)
             assert target.read_bytes() == expected and b"Vive FLAC" not in result.stderr, (label, result.stderr)
         results.append(label)
@@ -338,6 +339,11 @@ def fallback(root, clients, temp):
         assert success(cli) == item.pcm and b"Vive FLAC" not in cli.stderr
         expected = item.pcm if bits == 16 else b"".join(b"\0" + item.pcm[i:i+3] for i in range(0, len(item.pcm), 3))
         check(f"{bits}-bit/{channels}-channel", item.batch, item.info, "s16" if bits == 16 else "s32", expected)
+    six, _ = raw_frame(5, 1, [[value] for value in (1, -2, 3, -4, 5, -6)])
+    sixinfo = temp / "six.streaminfo"
+    sixinfo.write_bytes(stream_for(six, 256, 6)[8:42])
+    check("16-bit/6-channel short packed S32", batch(temp / "six.frames", [six]), sixinfo, "s32",
+          b"".join(struct.pack("<i", value << 16) for value in (1, -2, 3, -4, 5, -6)))
     raw, _ = raw_frame(0, 128, [[-37]])
     # Explicit rate (44.1 kHz) is required without stream metadata.
     head = bytearray(raw[:6])

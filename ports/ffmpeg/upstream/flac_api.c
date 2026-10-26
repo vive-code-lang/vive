@@ -10,6 +10,10 @@
 #include <libavutil/intreadwrite.h>
 #include <libavutil/opt.h>
 
+#ifndef STOCK_PADDING
+#define STOCK_PADDING 0
+#endif
+
 static int guarded_buffer(AVCodecContext *ctx, AVFrame *frame, int flags)
 {
     if (getenv("VIVE_FLAC_DENY_HOST")) {
@@ -20,7 +24,11 @@ static int guarded_buffer(AVCodecContext *ctx, AVFrame *frame, int flags)
     int planes = av_sample_fmt_is_planar(frame->format) ? channels : 1;
     int width = av_get_bytes_per_sample(frame->format);
     int bytes = width * frame->nb_samples * channels / planes;
-    int stride = (bytes + 63) & ~31;
+    /* Stock SIMD may write the default aligned payload; guard beyond it. */
+    int payload = (STOCK_PADDING || getenv("VIVE_FLAC_FALLBACK_PADDING"))
+        ? av_samples_get_buffer_size(NULL, channels, frame->nb_samples, frame->format, 0) / planes
+        : (bytes + 31) & ~31;
+    int stride = payload + 32;
     frame->linesize[0] = stride;
     for (int plane = 0; plane < planes; ++plane) {
         frame->buf[plane] = av_buffer_alloc(stride);
@@ -67,7 +75,7 @@ static void write_pcm(const AVFrame *frame, FILE *file)
     int logical = frame->nb_samples * width * channels / planes;
     for (int p = 0; p < planes; ++p) {
         assert(frame->extended_data[p] == frame->buf[p]->data && frame->linesize[0] > logical);
-        for (int i = logical; i < frame->linesize[0]; ++i)
+        for (int i = (STOCK_PADDING || getenv("VIVE_FLAC_FALLBACK_PADDING")) ? frame->linesize[0] - 32 : logical; i < frame->linesize[0]; ++i)
             assert(frame->extended_data[p][i] == 0xa5);
     }
     for (int i = 0; i < frame->nb_samples; ++i) {

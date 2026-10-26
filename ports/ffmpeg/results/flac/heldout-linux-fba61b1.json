@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "case": "order7",
+      "mode": "stock",
+      "pcm_bytes": 65536,
+      "status": 0
+    },
+    {
+      "case": "order7",
+      "mode": "vive",
+      "pcm_bytes": 65536,
+      "status": 0
+    },
+    {
+      "case": "order6",
+      "mode": "stock",
+      "pcm_bytes": 65536,
+      "status": 0
+    },
+    {
+      "case": "order6",
+      "mode": "vive",
+      "pcm_bytes": 65536,
+      "status": 0
+    },
+    {
+      "case": "empty-escaped",
+      "mode": "stock",
+      "pcm_bytes": 8192,
+      "status": 0
+    },
+    {
+      "case": "empty-escaped",
+      "mode": "vive",
+      "pcm_bytes": 8192,
+      "status": 0
+    }
+  ],
+  "escaped_first_partition": {
+    "packet_bytes": 4168,
+    "subframe_bit": 48,
+    "predictor_order": 32,
+    "coefficient_precision": 15,
+    "prediction_shift": 14,
+    "residual_method": 0,
+    "partition_order_bit": 1059,
+    "partition_order": 7,
+    "first_parameter_bit": 1063,
+    "first_parameter": 15,
+    "first_residual_count": 0,
+    "second_parameter_bit": 1072,
+    "subframe_end_bit": 33327
+  }
+}
