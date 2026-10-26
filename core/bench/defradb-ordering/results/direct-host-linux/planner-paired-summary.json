@@ -1,0 +1,1088 @@
+{
+  "method": "Each paired ratio uses Vive/control within the same repeat. Median of paired ratios is distinct from ratio of separate medians; both are explicitly named. Ranges are observed min/max, not confidence intervals. Values below 1 favor Vive.",
+  "scope": "Actual root/child plan construction and drop; fresh mode also clones schemas and constructs/drops Planner. Input Select construction, verification, document fetch and execution excluded from timing.",
+  "repeats": 7,
+  "all_shortcircuit_paired_ranges_cross_one": true,
+  "cells": [
+    {
+      "workload": "child-02-forward",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 13797.0802,
+        "rust-shortcircuit": 14027.7446,
+        "vive-host": 14116.791
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0095798144150596,
+          "range_of_paired_ratios": [
+            0.9641657499794218,
+            1.0810365767911514
+          ],
+          "ratio_of_separate_medians": 1.0231723520748977
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9461791851360367,
+          "range_of_paired_ratios": [
+            0.9019005321894272,
+            1.1353632107149918
+          ],
+          "ratio_of_separate_medians": 1.0063478771918901
+        }
+      }
+    },
+    {
+      "workload": "child-02-forward",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10822.7864,
+        "rust-shortcircuit": 10634.1986,
+        "vive-host": 10800.94
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9967638712820006,
+          "range_of_paired_ratios": [
+            0.8767699104180658,
+            1.1367835115459988
+          ],
+          "ratio_of_separate_medians": 0.9979814440392171
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0254559850551326,
+          "range_of_paired_ratios": [
+            0.9537124123297829,
+            1.0815332612026782
+          ],
+          "ratio_of_separate_medians": 1.015679733496796
+        }
+      }
+    },
+    {
+      "workload": "child-02-later-candidate",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 14816.2026,
+        "rust-shortcircuit": 15280.8952,
+        "vive-host": 15591.3156
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0328055749165188,
+          "range_of_paired_ratios": [
+            0.9716908957252318,
+            1.0645098959279526
+          ],
+          "ratio_of_separate_medians": 1.0523152268449676
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9975701554448196,
+          "range_of_paired_ratios": [
+            0.9618348938658299,
+            1.0420048912759217
+          ],
+          "ratio_of_separate_medians": 1.0203142810638475
+        }
+      }
+    },
+    {
+      "workload": "child-02-later-candidate",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 12056.7694,
+        "rust-shortcircuit": 11553.6622,
+        "vive-host": 11578.5486
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9815518160786827,
+          "range_of_paired_ratios": [
+            0.882345129371031,
+            1.1569521820438744
+          ],
+          "ratio_of_separate_medians": 0.960335908887832
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9956220493376825,
+          "range_of_paired_ratios": [
+            0.9429034591109231,
+            1.1171628923081467
+          ],
+          "ratio_of_separate_medians": 1.0021539836953168
+        }
+      }
+    },
+    {
+      "workload": "child-02-reject-direction",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 14325.7252,
+        "rust-shortcircuit": 14035.964,
+        "vive-host": 14417.6974
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0190770880778581,
+          "range_of_paired_ratios": [
+            0.955056850613439,
+            1.0529857839911296
+          ],
+          "ratio_of_separate_medians": 1.0064200728909696
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.03381043425056,
+          "range_of_paired_ratios": [
+            0.9031665119364203,
+            1.1367704104871879
+          ],
+          "ratio_of_separate_medians": 1.0271968067173725
+        }
+      }
+    },
+    {
+      "workload": "child-02-reject-direction",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10395.587,
+        "rust-shortcircuit": 10834.9374,
+        "vive-host": 10875.5806
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.046172823141204,
+          "range_of_paired_ratios": [
+            0.8444581409655664,
+            1.1181391464137962
+          ],
+          "ratio_of_separate_medians": 1.046172823141204
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9695443119341529,
+          "range_of_paired_ratios": [
+            0.9166307534653185,
+            1.0670041342370837
+          ],
+          "ratio_of_separate_medians": 1.0037511245796398
+        }
+      }
+    },
+    {
+      "workload": "child-02-reject-field",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 13630.169,
+        "rust-shortcircuit": 13759.7374,
+        "vive-host": 14219.6756
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9868722251727665,
+          "range_of_paired_ratios": [
+            0.9260034591804182,
+            1.088179020248378
+          ],
+          "ratio_of_separate_medians": 1.0432501313813498
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.005636508596323,
+          "range_of_paired_ratios": [
+            0.9686825551306032,
+            1.0639282028923387
+          ],
+          "ratio_of_separate_medians": 1.0334263791981961
+        }
+      }
+    },
+    {
+      "workload": "child-02-reject-field",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10388.5874,
+        "rust-shortcircuit": 11014.2338,
+        "vive-host": 10920.7764
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.054147921960761,
+          "range_of_paired_ratios": [
+            0.9374155391599126,
+            1.089510640439061
+          ],
+          "ratio_of_separate_medians": 1.0512282353229276
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9800028764627101,
+          "range_of_paired_ratios": [
+            0.9518261745777014,
+            1.0783036660392795
+          ],
+          "ratio_of_separate_medians": 0.9915148523540512
+        }
+      }
+    },
+    {
+      "workload": "child-02-reverse",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 14227.925,
+        "rust-shortcircuit": 13951.4998,
+        "vive-host": 14254.655
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0078531918330005,
+          "range_of_paired_ratios": [
+            0.9257462059111446,
+            1.0525071785381153
+          ],
+          "ratio_of_separate_medians": 1.0018786998104081
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0082451929173357,
+          "range_of_paired_ratios": [
+            0.8988105303783123,
+            1.1847979455537176
+          ],
+          "ratio_of_separate_medians": 1.0217292193918823
+        }
+      }
+    },
+    {
+      "workload": "child-02-reverse",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10793.537,
+        "rust-shortcircuit": 11131.9776,
+        "vive-host": 10969.0432
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0039908685792938,
+          "range_of_paired_ratios": [
+            0.9415859924128301,
+            1.072754543447744
+          ],
+          "ratio_of_separate_medians": 1.0162603046619472
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0205383777510308,
+          "range_of_paired_ratios": [
+            0.8637798319270671,
+            1.0718623141058965
+          ],
+          "ratio_of_separate_medians": 0.9853633913169211
+        }
+      }
+    },
+    {
+      "workload": "child-16-forward",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 38194.8744,
+        "rust-shortcircuit": 38172.5534,
+        "vive-host": 37210.7984
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9964829360321839,
+          "range_of_paired_ratios": [
+            0.9273894049835589,
+            1.0199382381853614
+          ],
+          "ratio_of_separate_medians": 0.9742353911235796
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9791117614984374,
+          "range_of_paired_ratios": [
+            0.9052215200391714,
+            1.0175974901470455
+          ],
+          "ratio_of_separate_medians": 0.9748050650444569
+        }
+      }
+    },
+    {
+      "workload": "child-16-forward",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 34519.816,
+        "rust-shortcircuit": 33920.2628,
+        "vive-host": 33463.4162
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9721504213191295,
+          "range_of_paired_ratios": [
+            0.9223136130208831,
+            1.0423524886556965
+          ],
+          "ratio_of_separate_medians": 0.9693972934270565
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9818009092804885,
+          "range_of_paired_ratios": [
+            0.8714028045461467,
+            1.0886330899339436
+          ],
+          "ratio_of_separate_medians": 0.9865317493943474
+        }
+      }
+    },
+    {
+      "workload": "child-16-later-candidate",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 41706.071,
+        "rust-shortcircuit": 40904.3266,
+        "vive-host": 41850.319
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9972121592384093,
+          "range_of_paired_ratios": [
+            0.914687955981311,
+            1.0946490722053
+          ],
+          "ratio_of_separate_medians": 1.003458681111438
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0259444999469303,
+          "range_of_paired_ratios": [
+            0.9735458937979437,
+            1.115165819767492
+          ],
+          "ratio_of_separate_medians": 1.02312695205206
+        }
+      }
+    },
+    {
+      "workload": "child-16-later-candidate",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 36140.7712,
+        "rust-shortcircuit": 37461.147,
+        "vive-host": 36832.603
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9961205934210743,
+          "range_of_paired_ratios": [
+            0.9831591694519506,
+            1.1175272371887432
+          ],
+          "ratio_of_separate_medians": 1.0191426961027328
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9832214427390599,
+          "range_of_paired_ratios": [
+            0.9261097343607192,
+            1.1627653073092563
+          ],
+          "ratio_of_separate_medians": 0.9832214427390599
+        }
+      }
+    },
+    {
+      "workload": "child-16-reject-direction",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 37530.0086,
+        "rust-shortcircuit": 37051.0308,
+        "vive-host": 37030.8328
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0107694889580323,
+          "range_of_paired_ratios": [
+            0.9589787011041988,
+            1.1804365375803438
+          ],
+          "ratio_of_separate_medians": 0.9866992889524676
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9994548599711293,
+          "range_of_paired_ratios": [
+            0.9376739804079584,
+            1.167074012315349
+          ],
+          "ratio_of_separate_medians": 0.9994548599711293
+        }
+      }
+    },
+    {
+      "workload": "child-16-reject-direction",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 33260.0478,
+        "rust-shortcircuit": 33640.6408,
+        "vive-host": 35180.1006
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0143838506508025,
+          "range_of_paired_ratios": [
+            0.9971338423850572,
+            1.132342575887699
+          ],
+          "ratio_of_separate_medians": 1.0577285039259625
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0363565180758811,
+          "range_of_paired_ratios": [
+            0.9783699287078904,
+            1.1144749742130706
+          ],
+          "ratio_of_separate_medians": 1.0457619047494482
+        }
+      }
+    },
+    {
+      "workload": "child-16-reject-field",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 37454.1502,
+        "rust-shortcircuit": 38060.0528,
+        "vive-host": 36972.3118
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9892855812021526,
+          "range_of_paired_ratios": [
+            0.9272768055124982,
+            1.0691170746616154
+          ],
+          "ratio_of_separate_medians": 0.9871352467636553
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9763472112638819,
+          "range_of_paired_ratios": [
+            0.9230833639752999,
+            1.0622933712798213
+          ],
+          "ratio_of_separate_medians": 0.9714204022333885
+        }
+      }
+    },
+    {
+      "workload": "child-16-reject-field",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 33827.464,
+        "rust-shortcircuit": 34602.956,
+        "vive-host": 34449.2766
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0013225234038838,
+          "range_of_paired_ratios": [
+            0.9684496802353263,
+            1.061988342050051
+          ],
+          "ratio_of_separate_medians": 1.0183818863867535
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0075128907526214,
+          "range_of_paired_ratios": [
+            0.9147102629703335,
+            1.0607208265938006
+          ],
+          "ratio_of_separate_medians": 0.9955587782731625
+        }
+      }
+    },
+    {
+      "workload": "child-16-reverse",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 37203.829,
+        "rust-shortcircuit": 37354.757,
+        "vive-host": 36949.3876
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9975263151128413,
+          "range_of_paired_ratios": [
+            0.9305364431111839,
+            1.135378491862317
+          ],
+          "ratio_of_separate_medians": 0.9931608813705709
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.989148118404304,
+          "range_of_paired_ratios": [
+            0.939169164818375,
+            1.1343549086474825
+          ],
+          "ratio_of_separate_medians": 0.989148118404304
+        }
+      }
+    },
+    {
+      "workload": "child-16-reverse",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 34044.7814,
+        "rust-shortcircuit": 33586.766,
+        "vive-host": 33435.8358
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0010248189439914,
+          "range_of_paired_ratios": [
+            0.967944612534473,
+            1.0200008016888582
+          ],
+          "ratio_of_separate_medians": 0.9821133937432185
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9921302784683823,
+          "range_of_paired_ratios": [
+            0.741872168029007,
+            1.0593407470219134
+          ],
+          "ratio_of_separate_medians": 0.9955062598167385
+        }
+      }
+    },
+    {
+      "workload": "root-02-forward",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 2743.1484,
+        "rust-shortcircuit": 2750.889,
+        "vive-host": 2699.7444
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0620790983376183,
+          "range_of_paired_ratios": [
+            0.8950347208095248,
+            1.1764040853641828
+          ],
+          "ratio_of_separate_medians": 0.984177305172407
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.043601387239907,
+          "range_of_paired_ratios": [
+            0.8371903025298172,
+            1.1306514366810148
+          ],
+          "ratio_of_separate_medians": 0.9814079739313364
+        }
+      }
+    },
+    {
+      "workload": "root-02-forward",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 1927.002,
+        "rust-shortcircuit": 1862.2132,
+        "vive-host": 1972.5088
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0443450948829154,
+          "range_of_paired_ratios": [
+            0.9176471529618169,
+            1.1417409011511146
+          ],
+          "ratio_of_separate_medians": 1.0236153361542957
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0334973252217587,
+          "range_of_paired_ratios": [
+            0.9593583100972681,
+            1.212321600076702
+          ],
+          "ratio_of_separate_medians": 1.0592282344470547
+        }
+      }
+    },
+    {
+      "workload": "root-02-later-candidate",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 3043.597,
+        "rust-shortcircuit": 3001.8414,
+        "vive-host": 3112.9288
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9598835003691346,
+          "range_of_paired_ratios": [
+            0.9213622372178186,
+            1.0810128279138136
+          ],
+          "ratio_of_separate_medians": 1.0227795598431724
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0744753020007376,
+          "range_of_paired_ratios": [
+            0.8730414821477722,
+            1.1335934591235897
+          ],
+          "ratio_of_separate_medians": 1.037006418793478
+        }
+      }
+    },
+    {
+      "workload": "root-02-later-candidate",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 2022.149,
+        "rust-shortcircuit": 1892.945,
+        "vive-host": 2161.9824
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0651334679690612,
+          "range_of_paired_ratios": [
+            0.8178978086862531,
+            1.1524958194517374
+          ],
+          "ratio_of_separate_medians": 1.0691508884854677
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0585564366519085,
+          "range_of_paired_ratios": [
+            0.8768002154848478,
+            1.2347088912766229
+          ],
+          "ratio_of_separate_medians": 1.1421263692288999
+        }
+      }
+    },
+    {
+      "workload": "root-02-reject-direction",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 3051.4742,
+        "rust-shortcircuit": 3005.122,
+        "vive-host": 3048.941
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9969868989880366,
+          "range_of_paired_ratios": [
+            0.9296255105765878,
+            1.2430770355386285
+          ],
+          "ratio_of_separate_medians": 0.999169843874151
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0264499627994466,
+          "range_of_paired_ratios": [
+            0.9832333902221008,
+            1.140849954548689
+          ],
+          "ratio_of_separate_medians": 1.0145814379582592
+        }
+      }
+    },
+    {
+      "workload": "root-02-reject-direction",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 2287.567,
+        "rust-shortcircuit": 2269.637,
+        "vive-host": 2297.2054
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0042133847882924,
+          "range_of_paired_ratios": [
+            0.9048707079989243,
+            1.1136437802503387
+          ],
+          "ratio_of_separate_medians": 1.0042133847882924
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.996257551145778,
+          "range_of_paired_ratios": [
+            0.838270144198094,
+            1.178111298080177
+          ],
+          "ratio_of_separate_medians": 1.0121466119912566
+        }
+      }
+    },
+    {
+      "workload": "root-02-reject-field",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 3014.4432,
+        "rust-shortcircuit": 3115.0986,
+        "vive-host": 3035.365
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0233672562666036,
+          "range_of_paired_ratios": [
+            0.837214684054616,
+            1.1064008769513387
+          ],
+          "ratio_of_separate_medians": 1.0069405188991452
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9629587968740381,
+          "range_of_paired_ratios": [
+            0.8850470131063698,
+            1.1315570906644152
+          ],
+          "ratio_of_separate_medians": 0.9744041488767001
+        }
+      }
+    },
+    {
+      "workload": "root-02-reject-field",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 2265.3422,
+        "rust-shortcircuit": 2524.4612,
+        "vive-host": 2311.0014
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9992988965652894,
+          "range_of_paired_ratios": [
+            0.9367914841481535,
+            1.201855367377918
+          ],
+          "ratio_of_separate_medians": 1.0201555420633581
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9391308570527281,
+          "range_of_paired_ratios": [
+            0.8754678608494898,
+            1.1270657937835264
+          ],
+          "ratio_of_separate_medians": 0.9154434221448917
+        }
+      }
+    },
+    {
+      "workload": "root-02-reverse",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 2578.8594,
+        "rust-shortcircuit": 2962.4406,
+        "vive-host": 2785.9198
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0548577408037687,
+          "range_of_paired_ratios": [
+            0.9063703832577433,
+            1.2364191058666032
+          ],
+          "ratio_of_separate_medians": 1.0802914652888793
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.940952919794364,
+          "range_of_paired_ratios": [
+            0.8379982516019187,
+            1.1257490437735285
+          ],
+          "ratio_of_separate_medians": 0.9404137250886989
+        }
+      }
+    },
+    {
+      "workload": "root-02-reverse",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 1833.6886,
+        "rust-shortcircuit": 2020.9132,
+        "vive-host": 2052.3394
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.085583953801802,
+          "range_of_paired_ratios": [
+            0.9027508306033838,
+            1.1862444910220853
+          ],
+          "ratio_of_separate_medians": 1.1192409659960803
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0430253860039809,
+          "range_of_paired_ratios": [
+            0.8709428829319102,
+            1.1062204028311926
+          ],
+          "ratio_of_separate_medians": 1.0155504946971496
+        }
+      }
+    },
+    {
+      "workload": "root-16-forward",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 14565.7208,
+        "rust-shortcircuit": 14430.122,
+        "vive-host": 13858.2784
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9796934182618687,
+          "range_of_paired_ratios": [
+            0.8761789379714283,
+            1.059914247093395
+          ],
+          "ratio_of_separate_medians": 0.9514310064215977
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9876691083891832,
+          "range_of_paired_ratios": [
+            0.8653588589680563,
+            1.1047592700024673
+          ],
+          "ratio_of_separate_medians": 0.9603715339343631
+        }
+      }
+    },
+    {
+      "workload": "root-16-forward",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10006.1542,
+        "rust-shortcircuit": 10385.8668,
+        "vive-host": 10539.551
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.038703840661396,
+          "range_of_paired_ratios": [
+            0.8901785247206981,
+            1.1176691496412503
+          ],
+          "ratio_of_separate_medians": 1.0533068738836744
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0111798844221749,
+          "range_of_paired_ratios": [
+            0.9136361273726082,
+            1.0637410447050986
+          ],
+          "ratio_of_separate_medians": 1.0147974360695633
+        }
+      }
+    },
+    {
+      "workload": "root-16-later-candidate",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 17060.571,
+        "rust-shortcircuit": 16718.4534,
+        "vive-host": 16328.4054
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9792465879841274,
+          "range_of_paired_ratios": [
+            0.9010530492410577,
+            1.0431961151122793
+          ],
+          "ratio_of_separate_medians": 0.9570843437772393
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9930240572476561,
+          "range_of_paired_ratios": [
+            0.9092737310485163,
+            1.0459149812080213
+          ],
+          "ratio_of_separate_medians": 0.9766696122740637
+        }
+      }
+    },
+    {
+      "workload": "root-16-later-candidate",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 11421.7172,
+        "rust-shortcircuit": 11106.4734,
+        "vive-host": 11245.3674
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0378383383542364,
+          "range_of_paired_ratios": [
+            0.9054231420531891,
+            1.0940242996950609
+          ],
+          "ratio_of_separate_medians": 0.9845601325166762
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0110486593404675,
+          "range_of_paired_ratios": [
+            0.8699294860828578,
+            1.0979691024300786
+          ],
+          "ratio_of_separate_medians": 1.0125056797957126
+        }
+      }
+    },
+    {
+      "workload": "root-16-reject-direction",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 16642.5192,
+        "rust-shortcircuit": 16486.7848,
+        "vive-host": 16333.822
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9777419240564116,
+          "range_of_paired_ratios": [
+            0.9603622946408291,
+            1.0838193620556853
+          ],
+          "ratio_of_separate_medians": 0.9814512937440385
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.0192088061389386,
+          "range_of_paired_ratios": [
+            0.8515240253079571,
+            1.0846874158265232
+          ],
+          "ratio_of_separate_medians": 0.9907220964029323
+        }
+      }
+    },
+    {
+      "workload": "root-16-reject-direction",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 13114.6786,
+        "rust-shortcircuit": 13322.7458,
+        "vive-host": 12952.624
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0169584730504306,
+          "range_of_paired_ratios": [
+            0.9489181578896273,
+            1.0592839789452306
+          ],
+          "ratio_of_separate_medians": 0.9876432656153694
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9759447185429297,
+          "range_of_paired_ratios": [
+            0.872317745423179,
+            1.081029974200484
+          ],
+          "ratio_of_separate_medians": 0.972218804925333
+        }
+      }
+    },
+    {
+      "workload": "root-16-reject-field",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 16747.9348,
+        "rust-shortcircuit": 16667.1864,
+        "vive-host": 16405.855
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9816190221216935,
+          "range_of_paired_ratios": [
+            0.964334376669922,
+            1.0569278639514479
+          ],
+          "ratio_of_separate_medians": 0.9795748070382982
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9731767924549042,
+          "range_of_paired_ratios": [
+            0.8725673100544018,
+            1.0585347854714477
+          ],
+          "ratio_of_separate_medians": 0.9843206049462554
+        }
+      }
+    },
+    {
+      "workload": "root-16-reject-field",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 13400.9078,
+        "rust-shortcircuit": 12756.9276,
+        "vive-host": 13300.9008
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 1.0192306432122773,
+          "range_of_paired_ratios": [
+            0.8804472575545232,
+            1.0781798858327143
+          ],
+          "ratio_of_separate_medians": 0.9925372966150844
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.97175778318441,
+          "range_of_paired_ratios": [
+            0.9083180330807784,
+            1.1115888977207316
+          ],
+          "ratio_of_separate_medians": 1.0426413958796785
+        }
+      }
+    },
+    {
+      "workload": "root-16-reverse",
+      "mode": "fresh-planner",
+      "median_ns_per_plan": {
+        "rust-original": 14502.3154,
+        "rust-shortcircuit": 13899.314,
+        "vive-host": 14003.8906
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9858336880959793,
+          "range_of_paired_ratios": [
+            0.9533716375554887,
+            1.0669580405780463
+          ],
+          "ratio_of_separate_medians": 0.965631363940685
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 0.9947960309408076,
+          "range_of_paired_ratios": [
+            0.8893888178455741,
+            1.0981287445787506
+          ],
+          "ratio_of_separate_medians": 1.007523867724695
+        }
+      }
+    },
+    {
+      "workload": "root-16-reverse",
+      "mode": "retained-planner",
+      "median_ns_per_plan": {
+        "rust-original": 10269.423,
+        "rust-shortcircuit": 10294.0074,
+        "vive-host": 10181.197
+      },
+      "comparisons": {
+        "rust-original": {
+          "median_of_paired_ratios": 0.9790318426948829,
+          "range_of_paired_ratios": [
+            0.930387676113838,
+            1.0526676632127512
+          ],
+          "ratio_of_separate_medians": 0.9914088649381761
+        },
+        "rust-shortcircuit": {
+          "median_of_paired_ratios": 1.006814722126584,
+          "range_of_paired_ratios": [
+            0.862370908808527,
+            1.062337712308023
+          ],
+          "ratio_of_separate_medians": 0.9890411580625054
+        }
+      }
+    }
+  ]
+}

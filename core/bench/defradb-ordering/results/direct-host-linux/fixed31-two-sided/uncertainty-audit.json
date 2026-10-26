@@ -1,0 +1,7 @@
+{
+  "raw_comparator_cells_recomputed": 88,
+  "target_assessments_recomputed": 16,
+  "all_agreed": true,
+  "independent_coverage_calculation": "sum(C(31,j),j=10..21)/2^31 = 32566275/33554432",
+  "no_additional_timings": true
+}

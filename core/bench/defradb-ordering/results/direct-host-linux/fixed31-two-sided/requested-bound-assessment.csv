@@ -1,0 +1,17 @@
+dataset,cell,mode,control,n,median_ratio,lower,upper,two_sided_coverage,assessment
+planner-inline-extended-results.json,child-16-forward,fresh-planner,rust-original,31,1.0059369251511907,0.9896691885016591,1.029827806782064,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-results.json,child-16-forward,fresh-planner,rust-shortcircuit,31,0.9991681413918689,0.9780933338752131,1.0636896668511702,0.9705506265163422,unresolved
+planner-inline-extended-results.json,child-16-forward,retained-planner,rust-original,31,1.003454247708041,0.983782548250697,1.0323466360092473,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-results.json,child-16-forward,retained-planner,rust-shortcircuit,31,1.0064017851477074,0.9947111087685429,1.0431068053342232,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-results.json,root-16-forward,fresh-planner,rust-original,31,1.012831343208473,0.9565135241454289,1.0709146063078023,0.9705506265163422,unresolved
+planner-inline-extended-results.json,root-16-forward,fresh-planner,rust-shortcircuit,31,1.0196855524570931,0.9720815849802256,1.0442045840689755,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-results.json,root-16-forward,retained-planner,rust-original,31,1.0079547736918557,0.9460830814495395,1.0504806979291827,0.9705506265163422,unresolved
+planner-inline-extended-results.json,root-16-forward,retained-planner,rust-shortcircuit,31,1.0167334141489868,0.973403667399956,1.0486373478673368,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,child-16-forward,fresh-planner,rust-original,31,1.0208605362944083,0.9868161372083472,1.041767883398325,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,child-16-forward,fresh-planner,rust-shortcircuit,31,0.9941882891454727,0.957075896698691,1.0348959871724546,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,child-16-forward,retained-planner,rust-original,31,0.9958876914350538,0.9538671830504614,1.0313116396269866,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,child-16-forward,retained-planner,rust-shortcircuit,31,0.9720185063962454,0.9239256357919127,0.9937536698455122,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,root-16-forward,fresh-planner,rust-original,31,1.0132352694801388,0.9684946964567818,1.0382428601858071,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,root-16-forward,fresh-planner,rust-shortcircuit,31,0.9799320253360111,0.9490324706446202,1.0350676022591134,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,root-16-forward,retained-planner,rust-original,31,0.9868098326701913,0.9523333687679387,1.0361012413914112,0.9705506265163422,supports_pointwise_conditional_bound
+planner-inline-extended-first-results.json,root-16-forward,retained-planner,rust-shortcircuit,31,0.9979074428952179,0.9622382874847433,1.0491293391150363,0.9705506265163422,supports_pointwise_conditional_bound

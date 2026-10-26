@@ -1,0 +1,12 @@
+{
+  "status": "built_and_verified",
+  "revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
+  "source_git_dir": "/root/code/vive-code-lang-bridge.git",
+  "archive_scope": "core",
+  "lean_toolchain": "/tmp/colang-toolchain/lean-4.19.0-linux",
+  "build_target": "nativeRust",
+  "tested_generated_source": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/typed-host-board310/codegen-probe/ordering_host_generated.rs",
+  "dependency_reuse": "none; build into archive-local .lake, no shared .lake writes",
+  "timing_window": "parent released before isolated build",
+  "build_exit_code": 0
+}

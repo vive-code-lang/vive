@@ -13,12 +13,14 @@ index bb9d62c..d996cb3 100644
  use std::sync::Arc;
  
 diff --git a/crates/query/src/planner/index_selection/conditions.rs b/crates/query/src/planner/index_selection/conditions.rs
-index 6257b89..6212323 100644
+index 6257b89..ea5e9c5 100644
 --- a/crates/query/src/planner/index_selection/conditions.rs
 +++ b/crates/query/src/planner/index_selection/conditions.rs
-@@ -225,46 +225,7 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
+@@ -224,47 +224,9 @@ pub fn can_use_index(filter: &Filter, index: &IndexDescription) -> bool {
+ /// - Either all field directions match, OR all field directions are opposite
  ///
  /// This matches Go DefraDB's `CanBeOrderedByIndex` behavior.
++#[inline(always)]
  pub fn can_be_ordered_by_index(order_by: &OrderBy, index: &IndexDescription) -> (bool, bool) {
 -    if order_by.is_empty() || order_by.conditions.len() > index.fields.len() {
 -        return (false, false);
@@ -78,10 +80,10 @@ index 8b25e1b..ff68d5c 100644
  mod types;
 diff --git a/crates/query/src/planner/index_selection/ordering_pilot.rs b/crates/query/src/planner/index_selection/ordering_pilot.rs
 new file mode 100644
-index 0000000..27b7d90
+index 0000000..96741f1
 --- /dev/null
 +++ b/crates/query/src/planner/index_selection/ordering_pilot.rs
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,32 @@
 +//! Direct borrowed-host integration for the isolated Vive ordering experiment.
 +use crate::mapper::OrderBy;
 +use schema::IndexDescription;
@@ -101,6 +103,7 @@ index 0000000..27b7d90
 +    CALLS.with(|calls| calls.get())
 +}
 +
++#[inline(always)]
 +pub(super) fn evaluate(order: &OrderBy, index: &IndexDescription) -> (bool, bool) {
 +    let (succeeded, result) = generated::evaluate::<binding::DefraHost>(order, index);
 +    assert!(succeeded, "Vive ordering export failed for valid host data");
@@ -165,10 +168,10 @@ index 0000000..ef139b4
 +}
 diff --git a/crates/query/src/planner/builder/ordering_pilot_tests.rs b/crates/query/src/planner/builder/ordering_pilot_tests.rs
 new file mode 100644
-index 0000000..89454b6
+index 0000000..0f1cb0c
 --- /dev/null
 +++ b/crates/query/src/planner/builder/ordering_pilot_tests.rs
-@@ -0,0 +1,420 @@
+@@ -0,0 +1,555 @@
 +use super::*;
 +use async_trait::async_trait;
 +use document::{DocID, Document};
@@ -336,6 +339,7 @@ index 0000000..89454b6
 +struct RecordingFetcher {
 +    base: MockFetcher,
 +    scans: Mutex<Vec<(String, IndexScanParams)>>,
++    scan_ids: Mutex<Vec<Vec<String>>>,
 +    index_order: fn(&Document, &Document) -> std::cmp::Ordering,
 +}
 +
@@ -398,6 +402,9 @@ index 0000000..89454b6
 +        if *reverse {
 +            docs.reverse();
 +        }
++        self.scan_ids.lock().unwrap().push(
++            docs.iter().map(|doc| doc.id().unwrap().to_string()).collect(),
++        );
 +        Ok(Some(Box::new(VecStream::new(
 +            docs.into_iter().map(|doc| (doc, false)).collect(),
 +        ))))
@@ -411,7 +418,7 @@ index 0000000..89454b6
 +        for (requested_order, expected_reverse, expected_rows) in [
 +            (
 +                order(&[("a", Asc), ("b", Desc)]),
-+                false,
++                Some(false),
 +                json!([
 +                    {"a": 1, "b": 9}, {"a": 1, "b": 3},
 +                    {"a": 2, "b": 8}, {"a": 2, "b": 5},
@@ -419,10 +426,18 @@ index 0000000..89454b6
 +            ),
 +            (
 +                order(&[("a", Desc), ("b", Asc)]),
-+                true,
++                Some(true),
 +                json!([
 +                    {"a": 2, "b": 5}, {"a": 2, "b": 8},
 +                    {"a": 1, "b": 3}, {"a": 1, "b": 9},
++                ]),
++            ),
++            (
++                order(&[("a", Asc), ("b", Asc)]),
++                None,
++                json!([
++                    {"a": 1, "b": 3}, {"a": 1, "b": 9},
++                    {"a": 2, "b": 5}, {"a": 2, "b": 8},
 +                ]),
 +            ),
 +        ] {
@@ -438,6 +453,7 @@ index 0000000..89454b6
 +            let fetcher = Arc::new(RecordingFetcher {
 +                base,
 +                scans: Mutex::new(Vec::new()),
++                scan_ids: Mutex::new(Vec::new()),
 +                // The physical index is always a ASC, b DESC. Only the scan's
 +                // reverse flag changes its traversal direction.
 +                index_order: |left, right| {
@@ -449,18 +465,24 @@ index 0000000..89454b6
 +                        })
 +                },
 +            });
-+            let planner = Planner::new(vec![collection(vec![index(
-+                "ab_idx", &[("a", false), ("b", true)],
-+            )])]).with_fetcher(fetcher.clone());
++            let planner = Planner::new(vec![collection(vec![
++                index("wrong_first", &[("b", false), ("a", true)]),
++                index("ab_idx", &[("a", false), ("b", true)]),
++            ])]).with_fetcher(fetcher.clone());
 +            let result = planner.plan_with_index_info(&select(requested_order)).unwrap();
-+            assert_prefix(result.index_scan.as_ref().unwrap(), "ab_idx", expected_reverse);
-+            let mut node = result.plan.as_ref();
-+            loop {
-+                assert_ne!(node.kind(), "orderNode");
-+                match node.source() {
-+                    Some(source) => node = source,
-+                    None => break,
++            if let Some(reverse) = expected_reverse {
++                assert_prefix(result.index_scan.as_ref().unwrap(), "ab_idx", reverse);
++                let mut node = result.plan.as_ref();
++                loop {
++                    assert_ne!(node.kind(), "orderNode");
++                    match node.source() {
++                        Some(source) => node = source,
++                        None => break,
++                    }
 +                }
++            } else {
++                assert!(result.index_scan.is_none());
++                assert_eq!(result.plan.kind(), "orderNode");
 +            }
 +
 +            let mut plan = result.plan;
@@ -473,9 +495,13 @@ index 0000000..89454b6
 +            plan.close().await.unwrap();
 +            assert_eq!(serde_json::Value::Array(rows), expected_rows);
 +            let scans = fetcher.scans.lock().unwrap();
-+            assert_eq!(scans.len(), 1);
-+            assert_eq!(scans[0].0, "Items");
-+            assert_prefix(&scans[0].1, "ab_idx", expected_reverse);
++            if let Some(reverse) = expected_reverse {
++                assert_eq!(scans.len(), 1);
++                assert_eq!(scans[0].0, "Items");
++                assert_prefix(&scans[0].1, "ab_idx", reverse);
++            } else {
++                assert!(scans.is_empty());
++            }
 +        }
 +    }).unwrap();
 +}
@@ -539,6 +565,7 @@ index 0000000..89454b6
 +            let fetcher = Arc::new(RecordingFetcher {
 +                base,
 +                scans: Mutex::new(Vec::new()),
++                scan_ids: Mutex::new(Vec::new()),
 +                index_order: |a, b| {
 +                    a.get("title").unwrap().as_str().unwrap()
 +                        .cmp(b.get("title").unwrap().as_str().unwrap())
@@ -572,6 +599,117 @@ index 0000000..89454b6
 +            assert_eq!(scans.len(), 1);
 +            assert_eq!(scans[0].0, "posts");
 +            assert_prefix(&scans[0].1, "title_idx", expected_reverse);
++        }
++    }).unwrap();
++}
++
++#[test]
++fn ordering_pilot_child_tied_keys_preserve_scan_order_and_fallback() {
++    workers::block_on(async {
++        use OrderDirection::{Asc, Desc};
++        for (requested_order, expected_reverse, expected_rows, scan_names) in [
++            (
++                order(&[("a", Asc), ("b", Desc)]),
++                Some(false),
++                json!([
++                    {"a": 1, "b": 9}, {"a": 1, "b": 3},
++                    {"a": 2, "b": 8}, {"a": 2, "b": 5},
++                ]),
++                vec!["p19", "other17", "p13", "p28", "p25"],
++            ),
++            (
++                order(&[("a", Desc), ("b", Asc)]),
++                Some(true),
++                json!([
++                    {"a": 2, "b": 5}, {"a": 2, "b": 8},
++                    {"a": 1, "b": 3}, {"a": 1, "b": 9},
++                ]),
++                vec!["p25", "p28", "p13", "other17", "p19"],
++            ),
++            (
++                order(&[("a", Asc), ("b", Asc)]),
++                None,
++                json!([
++                    {"a": 1, "b": 3}, {"a": 1, "b": 9},
++                    {"a": 2, "b": 5}, {"a": 2, "b": 8},
++                ]),
++                vec![],
++            ),
++        ] {
++            let base = MockFetcher::new();
++            let parent_id = DocID::new_v0_from_seed("ordering-pilot-tied-parent").to_string();
++            let other_id = DocID::new_v0_from_seed("ordering-pilot-tied-other").to_string();
++            base.add_doc("users", Document::from_json_str(&json!({
++                "_docID": parent_id, "name": "parent",
++            }).to_string()).unwrap());
++            for (name, a, b, author) in [
++                ("p25", 2, 5, &parent_id),
++                ("p13", 1, 3, &parent_id),
++                ("p19", 1, 9, &parent_id),
++                ("p28", 2, 8, &parent_id),
++                ("other17", 1, 7, &other_id),
++            ] {
++                base.add_doc("posts", Document::from_json_str(&json!({
++                    "_docID": DocID::new_v0_from_seed(&format!("ordering-pilot-tied-{name}")).to_string(),
++                    "a": a, "b": b, "_authorID": author,
++                }).to_string()).unwrap());
++            }
++            let fetcher = Arc::new(RecordingFetcher {
++                base,
++                scans: Mutex::new(Vec::new()),
++                scan_ids: Mutex::new(Vec::new()),
++                index_order: |left, right| {
++                    left.get("a").unwrap().as_int().unwrap()
++                        .cmp(&right.get("a").unwrap().as_int().unwrap())
++                        .then_with(|| {
++                            right.get("b").unwrap().as_int().unwrap()
++                                .cmp(&left.get("b").unwrap().as_int().unwrap())
++                        })
++                },
++            });
++            let mut collections = relation_collections();
++            collections[1].fields.extend([
++                FieldDescription::new("5", "a", FieldKind::int()),
++                FieldDescription::new("6", "b", FieldKind::int()),
++            ]);
++            collections[1].indexes = vec![
++                index("wrong_first", &[("b", false), ("a", true)]),
++                index("ab_idx", &[("a", false), ("b", true)]),
++            ];
++            let planner = Planner::new(collections).with_fetcher(fetcher.clone());
++            let child = Select::new("posts")
++                .with_field_name("posts")
++                .with_field(Field::new("a"))
++                .with_field(Field::new("b"))
++                .with_order(requested_order);
++            let select = Select::new("users")
++                .with_field(Field::new("name"))
++                .with_select(child);
++            let result = planner.plan_with_index_info(&select).unwrap();
++            assert!(result.index_scan.is_none());
++            let mut plan = result.plan;
++            plan.init().await.unwrap();
++            plan.start().await.unwrap();
++            assert!(plan.next().await.unwrap());
++            let row = plan.document_map().render_doc_to_json(plan.value());
++            assert_eq!(row, json!({"name": "parent", "posts": expected_rows}));
++            assert!(!plan.next().await.unwrap());
++            plan.close().await.unwrap();
++
++            let scans = fetcher.scans.lock().unwrap();
++            if let Some(reverse) = expected_reverse {
++                assert_eq!(scans.len(), 1);
++                assert_eq!(scans[0].0, "posts");
++                assert_prefix(&scans[0].1, "ab_idx", reverse);
++                let expected_ids: Vec<_> = scan_names.iter().map(|name| {
++                    DocID::new_v0_from_seed(&format!("ordering-pilot-tied-{name}")).to_string()
++                }).collect();
++                // Inspect the stream before the child join can reorder it.
++                assert_eq!(*fetcher.scan_ids.lock().unwrap(), vec![expected_ids]);
++            } else {
++                assert!(scans.is_empty());
++                assert!(fetcher.scan_ids.lock().unwrap().is_empty());
++            }
 +        }
 +    }).unwrap();
 +}
@@ -799,4 +937,457 @@ index 0000000..e353d86
 +            "attempts": attempts,
 +        },
 +    }));
++}
+diff --git a/crates/query/examples/ordering_planner_bench.rs b/crates/query/examples/ordering_planner_bench.rs
+new file mode 100644
+index 0000000..dd8ac94
+--- /dev/null
++++ b/crates/query/examples/ordering_planner_bench.rs
+@@ -0,0 +1,447 @@
++//! Plan construction benchmark; verification executes a tiny in-memory fixture.
++//! Each binary has one compiled ordering helper. The implementation label is metadata only.
++//! Retained mode counts plan construction/drop; fresh mode also counts schema clone and
++//! Planner construction/drop. Select construction, verification, fetching and sorting
++//! documents are outside the timed loops. This is not a database/storage benchmark.
++//! --first-call measures one process-first plan before any verification or warmup.
++//! It retains the result for verification afterward, so plan-result drop is excluded.
++
++use async_trait::async_trait;
++use document::{DocID, Document};
++use query::doc_stream::{DocStream, VecStream};
++use query::error::Result;
++use query::fetcher::{DocFetcher, FetchByIdsResult};
++use query::mapper::{Field, OrderBy, OrderCondition, OrderDirection, Select};
++use query::planner::index_selection::{IndexScanParams, IndexScanType};
++use query::planner::PlanResult;
++use query::{PlanNode, Planner};
++use schema::{CollectionVersion, FieldDescription, FieldKind, IndexDescription, IndexedFieldDescription};
++use serde_json::{json, Value};
++use std::cmp::Ordering;
++use std::hint::black_box;
++use std::sync::{Arc, Mutex};
++use std::time::Instant;
++
++struct IndexedFetcher {
++    docs: Vec<(String, Document)>,
++    keys: Vec<(String, bool)>,
++    scans: Mutex<Vec<(String, IndexScanParams)>>,
++}
++
++#[async_trait]
++impl DocFetcher for IndexedFetcher {
++    async fn get_all(&self, collection: &str) -> Result<Vec<Document>> {
++        Ok(self.docs.iter().filter(|(name, _)| name == collection).map(|(_, doc)| doc.clone()).collect())
++    }
++
++    async fn get_by_ids(&self, collection: &str, ids: &[String]) -> Result<FetchByIdsResult> {
++        let all = self.get_all(collection).await?;
++        let mut found = Vec::new();
++        let mut missing = Vec::new();
++        for id in ids {
++            match all.iter().find(|doc| doc.id().map(|key| key.to_string() == *id).unwrap_or(false)) {
++                Some(doc) => found.push(doc.clone()),
++                None => missing.push(id.clone()),
++            }
++        }
++        Ok(FetchByIdsResult::partial(found, missing))
++    }
++
++    async fn get_by_field_value(&self, collection: &str, field: &str, value: &str) -> Result<Vec<Document>> {
++        Ok(self.get_all(collection).await?.into_iter().filter(|doc| {
++            doc.get(field).and_then(|value| value.as_str()).map(|found| found == value).unwrap_or(false)
++        }).collect())
++    }
++
++    async fn stream_all_with_deleted(&self, collection: &str, _show_deleted: bool) -> Result<Box<dyn DocStream>> {
++        Ok(Box::new(VecStream::new(self.get_all(collection).await?.into_iter().map(|doc| (doc, false)).collect())))
++    }
++
++    async fn stream_by_doc_short_ids(&self, collection: &str, ids: &[u64], _show_deleted: bool) -> Result<Box<dyn DocStream>> {
++        let all = self.get_all(collection).await?;
++        let picked = ids.iter().filter_map(|id| all.get(id.checked_sub(1)? as usize).cloned()).map(|doc| (doc, false)).collect();
++        Ok(Box::new(VecStream::new(picked)))
++    }
++
++    fn supports_index_queries(&self) -> bool {
++        true
++    }
++
++    async fn stream_index_scan(&self, collection: &str, params: &IndexScanParams, _show_deleted: bool) -> Result<Option<Box<dyn DocStream>>> {
++        let IndexScanType::PrefixScan { prefix_values, reverse } = &params.scan_type else {
++            panic!("expected an order-only index scan");
++        };
++        assert!(prefix_values.is_empty());
++        self.scans.lock().unwrap().push((collection.to_string(), params.clone()));
++        let mut docs = self.get_all(collection).await?;
++        docs.sort_by(|left, right| {
++            for (name, descending) in &self.keys {
++                let order = left.get(name).unwrap().as_int().unwrap()
++                    .cmp(&right.get(name).unwrap().as_int().unwrap());
++                let order = if *descending { order.reverse() } else { order };
++                if order != Ordering::Equal {
++                    return order;
++                }
++            }
++            Ordering::Equal
++        });
++        if *reverse {
++            docs.reverse();
++        }
++        Ok(Some(Box::new(VecStream::new(docs.into_iter().map(|doc| (doc, false)).collect()))))
++    }
++}
++
++#[derive(Clone, Copy, PartialEq)]
++enum Site { Root, Child }
++
++impl Site {
++    fn name(self) -> &'static str {
++        match self { Self::Root => "root", Self::Child => "child" }
++    }
++}
++
++#[derive(Clone, Copy, PartialEq)]
++enum Shape { Forward, Reverse, RejectField, RejectDirection, LaterCandidate }
++
++impl Shape {
++    fn name(self) -> &'static str {
++        match self {
++            Self::Forward => "forward",
++            Self::Reverse => "reverse",
++            Self::RejectField => "reject-field",
++            Self::RejectDirection => "reject-direction",
++            Self::LaterCandidate => "later-candidate",
++        }
++    }
++
++    fn reverse(self) -> Option<bool> {
++        match self {
++            Self::Forward | Self::LaterCandidate => Some(false),
++            Self::Reverse => Some(true),
++            Self::RejectField | Self::RejectDirection => None,
++        }
++    }
++}
++
++fn index(id: u32, name: &str, keys: &[(String, bool)]) -> IndexDescription {
++    IndexDescription {
++        id,
++        name: name.to_string(),
++        unique: false,
++        kind: None,
++        auto_generated: false,
++        fields: keys.iter().map(|(name, descending)| IndexedFieldDescription {
++            name: name.clone(), descending: *descending,
++        }).collect(),
++    }
++}
++
++fn fields(keys: &[(String, bool)]) -> Vec<FieldDescription> {
++    let mut fields = vec![FieldDescription::new("1", "_docID", FieldKind::doc_id())];
++    fields.extend(keys.iter().enumerate().map(|(i, (name, _))| {
++        FieldDescription::new((i + 2).to_string(), name, FieldKind::int())
++    }));
++    fields.push(FieldDescription::new("100", "other", FieldKind::int()));
++    fields
++}
++
++fn row(seed: &str, value: i64, keys: &[(String, bool)], author: Option<&str>) -> Document {
++    let mut row = serde_json::Map::new();
++    row.insert("_docID".to_string(), json!(DocID::new_v0_from_seed(seed).to_string()));
++    row.insert("other".to_string(), json!(value));
++    for (i, (name, _)) in keys.iter().enumerate() {
++        row.insert(name.clone(), json!(value + i as i64));
++    }
++    if let Some(author) = author {
++        row.insert("_authorID".to_string(), json!(author));
++    }
++    Document::from_json_str(&Value::Object(row).to_string()).unwrap()
++}
++
++struct Workload {
++    name: String,
++    site: Site,
++    shape: Shape,
++    width: usize,
++    schemas: Vec<CollectionVersion>,
++    select: Select,
++    fetcher: Arc<IndexedFetcher>,
++    planner: Option<Planner>,
++}
++
++impl Workload {
++    fn fresh_planner(&self) -> Planner {
++        Planner::new(self.schemas.clone()).with_fetcher(self.fetcher.clone())
++    }
++}
++
++fn workload(site: Site, width: usize, shape: Shape, retain_planner: bool) -> Workload {
++    let keys: Vec<(String, bool)> = (0..width).map(|i| (format!("f{i:02}"), i % 2 == 1)).collect();
++    let mut indexes = Vec::new();
++    if shape == Shape::LaterCandidate {
++        let mut first = keys.clone();
++        first[0].0 = "other".to_string();
++        let mut second = keys.clone();
++        second[width - 1].0 = "other".to_string();
++        indexes.push(index(1, "miss_first", &first));
++        indexes.push(index(2, "miss_last", &second));
++    }
++    indexes.push(index(3, "target", &keys));
++    let mut order: Vec<OrderCondition> = keys.iter().map(|(name, descending)| {
++        let descending = *descending ^ (shape == Shape::Reverse);
++        OrderCondition::new(name, if descending { OrderDirection::Desc } else { OrderDirection::Asc })
++    }).collect();
++    if shape == Shape::RejectField {
++        order[0].fields[0] = "other".to_string();
++    }
++    if shape == Shape::RejectDirection {
++        let last = &mut order[width - 1].direction;
++        *last = if *last == OrderDirection::Asc { OrderDirection::Desc } else { OrderDirection::Asc };
++    }
++    let target = if site == Site::Root { "Items" } else { "posts" };
++    let mut selected = Select::new(target).with_order(OrderBy { conditions: order });
++    for (name, _) in &keys {
++        selected = selected.with_field(Field::new(name));
++    }
++    selected = selected.with_field(Field::new("other"));
++
++    let mut docs = Vec::new();
++    let mut target_fields = fields(&keys);
++    let (schemas, select) = if site == Site::Root {
++        for value in [2, 1] {
++            docs.push(("Items".to_string(), row(&format!("planner-item-{value}"), value, &keys, None)));
++        }
++        let mut items = CollectionVersion::new("Items", "items-v1", "items", target_fields);
++        items.indexes = indexes;
++        (vec![items], selected)
++    } else {
++        let parent_id = DocID::new_v0_from_seed("planner-parent").to_string();
++        docs.push(("users".to_string(), Document::from_json_str(&json!({"_docID": parent_id, "name": "parent"}).to_string()).unwrap()));
++        for value in [2, 1] {
++            docs.push(("posts".to_string(), row(&format!("planner-post-{value}"), value, &keys, Some(&parent_id))));
++        }
++        let users = CollectionVersion::new("users", "users-v1", "users", vec![
++            FieldDescription::new("1", "_docID", FieldKind::doc_id()),
++            FieldDescription::new("2", "name", FieldKind::string()),
++            FieldDescription::new("3", "posts", FieldKind::relation("posts", true)).with_relation_name("author_posts"),
++        ]);
++        target_fields.push(FieldDescription::new("101", "author", FieldKind::relation("users", false))
++            .with_relation_name("author_posts").as_primary());
++        target_fields.push(FieldDescription::new("102", "_authorID", FieldKind::doc_id())
++            .with_relation_name("author_posts").as_primary());
++        let mut posts = CollectionVersion::new("posts", "posts-v1", "posts", target_fields);
++        posts.indexes = indexes;
++        let select = Select::new("users").with_field(Field::new("name"))
++            .with_select(selected.with_field_name("posts"));
++        (vec![users, posts], select)
++    };
++    let fetcher = Arc::new(IndexedFetcher { docs, keys, scans: Mutex::new(Vec::new()) });
++    let planner = retain_planner.then(|| Planner::new(schemas.clone()).with_fetcher(fetcher.clone()));
++    Workload { name: format!("{}-{width:02}-{}", site.name(), shape.name()), site, shape, width,
++               schemas, select, fetcher, planner }
++}
++
++fn assert_scan(params: &IndexScanParams, reverse: bool) {
++    assert_eq!(params.index_name, "target");
++    match &params.scan_type {
++        IndexScanType::PrefixScan { prefix_values, reverse: actual } => {
++            assert!(prefix_values.is_empty());
++            assert_eq!(*actual, reverse);
++        }
++        other => panic!("unexpected index scan: {other:?}"),
++    }
++    assert_eq!(params.limit, None);
++    assert_eq!(params.offset, 0);
++    assert!(params.value_filter.is_none() && params.cursor_seek.is_none());
++}
++
++fn has_order(mut plan: &dyn PlanNode) -> bool {
++    loop {
++        if plan.kind() == "orderNode" { return true; }
++        match plan.source() { Some(source) => plan = source, None => return false }
++    }
++}
++
++fn verify(workload: &Workload, planner: &Planner) {
++    verify_result(workload, planner.plan_with_index_info(&workload.select).unwrap());
++}
++
++fn verify_result(workload: &Workload, result: PlanResult) {
++    if workload.site == Site::Root {
++        match workload.shape.reverse() {
++            Some(reverse) => {
++                assert_scan(result.index_scan.as_ref().unwrap(), reverse);
++                assert!(!has_order(result.plan.as_ref()));
++            }
++            None => {
++                assert!(result.index_scan.is_none());
++                assert!(has_order(result.plan.as_ref()));
++            }
++        }
++    } else {
++        assert!(result.index_scan.is_none());
++    }
++    workload.fetcher.scans.lock().unwrap().clear();
++    let values = workers::block_on(async {
++        let mut plan = result.plan;
++        plan.init().await.unwrap();
++        plan.start().await.unwrap();
++        let mut values = Vec::new();
++        while plan.next().await.unwrap() {
++            let row = plan.document_map().render_doc_to_json(plan.value());
++            if workload.site == Site::Root {
++                values.push(row["f00"].as_i64().unwrap());
++            } else {
++                assert_eq!(row["name"], "parent");
++                values.extend(row["posts"].as_array().unwrap().iter().map(|post| post["f00"].as_i64().unwrap()));
++            }
++        }
++        plan.close().await.unwrap();
++        values
++    }).unwrap();
++    assert_eq!(values, if workload.shape == Shape::Reverse { vec![2, 1] } else { vec![1, 2] });
++    let scans = workload.fetcher.scans.lock().unwrap();
++    match workload.shape.reverse() {
++        Some(reverse) => {
++            assert_eq!(scans.len(), 1);
++            assert_eq!(scans[0].0, if workload.site == Site::Root { "Items" } else { "posts" });
++            assert_scan(&scans[0].1, reverse);
++        }
++        None => assert!(scans.is_empty()),
++    }
++}
++
++#[derive(Clone, Copy)]
++enum Mode { Retained, Fresh }
++
++impl Mode {
++    fn name(self) -> &'static str {
++        match self { Self::Retained => "retained-planner", Self::Fresh => "fresh-planner" }
++    }
++}
++
++fn sample(workload: &Workload, mode: Mode, iterations: usize) -> u128 {
++    match mode {
++        Mode::Retained => {
++            let planner = workload.planner.as_ref().expect("retained planner");
++            let start = Instant::now();
++            for _ in 0..iterations {
++                drop(black_box(black_box(planner).plan_with_index_info(black_box(&workload.select)).unwrap()));
++            }
++            start.elapsed().as_nanos()
++        }
++        Mode::Fresh => {
++            let start = Instant::now();
++            for _ in 0..iterations {
++                let planner = Planner::new(black_box(workload.schemas.clone())).with_fetcher(workload.fetcher.clone());
++                drop(black_box(planner.plan_with_index_info(black_box(&workload.select)).unwrap()));
++            }
++            start.elapsed().as_nanos()
++        }
++    }
++}
++
++fn first_sample(workload: &Workload, mode: Mode) -> (PlanResult, u128) {
++    match mode {
++        Mode::Retained => {
++            let planner = workload.planner.as_ref().expect("retained planner");
++            let start = Instant::now();
++            let result = black_box(black_box(planner).plan_with_index_info(black_box(&workload.select)).unwrap());
++            (result, start.elapsed().as_nanos())
++        }
++        Mode::Fresh => {
++            let start = Instant::now();
++            let result = {
++                let planner = Planner::new(black_box(workload.schemas.clone())).with_fetcher(workload.fetcher.clone());
++                black_box(planner.plan_with_index_info(black_box(&workload.select)).unwrap())
++            };
++            // Planner construction and drop are inside this interval; the returned
++            // plan stays alive for verification outside it.
++            (result, start.elapsed().as_nanos())
++        }
++    }
++}
++
++fn main() {
++    let mut implementation = "unspecified".to_string();
++    let mut iterations = 5000usize;
++    let mut repeats = 7usize;
++    let mut repeat_start = 0usize;
++    let mut first_call = false;
++    let mut selected_workload = None;
++    let mut selected_mode = None;
++    let mut args = std::env::args().skip(1);
++    while let Some(arg) = args.next() {
++        match arg.as_str() {
++            "--implementation" => implementation = args.next().expect("implementation label"),
++            "--first-call" => first_call = true,
++            "--workload" => selected_workload = Some(args.next().expect("workload name")),
++            "--mode" => selected_mode = Some(match args.next().expect("planner mode").as_str() {
++                "retained-planner" => Mode::Retained,
++                "fresh-planner" => Mode::Fresh,
++                other => panic!("unknown planner mode: {other}"),
++            }),
++            "--iterations" => iterations = args.next().expect("iterations").parse().unwrap(),
++            "--repeats" => repeats = args.next().expect("repeats").parse().unwrap(),
++            "--repeat-start" => repeat_start = args.next().expect("repeat start").parse().unwrap(),
++            "--help" => {
++                println!("ordering_planner_bench --implementation LABEL [--iterations 5000] [--repeats 7] [--repeat-start 0] [--first-call --workload NAME --mode retained-planner|fresh-planner]");
++                return;
++            }
++            _ => panic!("unknown argument: {arg}"),
++        }
++    }
++    if first_call {
++        let name = selected_workload.expect("--first-call requires --workload");
++        let mode = selected_mode.expect("--first-call requires --mode");
++        let specification = [Site::Root, Site::Child].into_iter().flat_map(|site| {
++            [2, 16].into_iter().flat_map(move |width| {
++                [Shape::Forward, Shape::Reverse, Shape::RejectField, Shape::RejectDirection, Shape::LaterCandidate]
++                    .into_iter().map(move |shape| (site, width, shape))
++            })
++        }).find(|(site, width, shape)| format!("{}-{width:02}-{}", site.name(), shape.name()) == name)
++          .expect("unknown workload");
++        let workload = workload(specification.0, specification.1, specification.2, matches!(mode, Mode::Retained));
++        let (result, elapsed_ns) = first_sample(&workload, mode);
++        verify_result(&workload, result);
++        eprintln!("verified process-first plan after timing; one sample per process");
++        println!("{}", json!({
++            "implementation": implementation, "workload": workload.name,
++            "site": workload.site.name(), "case": workload.shape.name(), "order_fields": workload.width,
++            "mode": mode.name(), "repeat": repeat_start, "iterations": 1, "elapsed_ns": elapsed_ns,
++            "sample_kind": "process-first-plan", "plan_drop_included": false,
++            "planner_construction_and_drop_included": matches!(mode, Mode::Fresh),
++        }));
++        return;
++    }
++    let mut workloads = Vec::new();
++    for site in [Site::Root, Site::Child] {
++        for width in [2, 16] {
++            for shape in [Shape::Forward, Shape::Reverse, Shape::RejectField, Shape::RejectDirection, Shape::LaterCandidate] {
++                workloads.push(workload(site, width, shape, true));
++            }
++        }
++    }
++    for workload in &workloads {
++        verify(workload, workload.planner.as_ref().unwrap());
++        verify(workload, &workload.fresh_planner());
++        black_box(sample(workload, Mode::Retained, 8));
++        black_box(sample(workload, Mode::Fresh, 8));
++    }
++    eprintln!("verified {} root/child workloads in both planner modes; timing plan construction/drop only", workloads.len());
++    for repeat in repeat_start..repeat_start + repeats {
++        for offset in 0..workloads.len() {
++            let workload = &workloads[(offset + repeat) % workloads.len()];
++            for mode_offset in 0..2 {
++                let mode = if (mode_offset + repeat) % 2 == 0 { Mode::Retained } else { Mode::Fresh };
++                let elapsed_ns = sample(workload, mode, iterations);
++                println!("{}", json!({
++                    "implementation": implementation, "workload": workload.name,
++                    "site": workload.site.name(), "case": workload.shape.name(), "order_fields": workload.width,
++                    "mode": mode.name(), "repeat": repeat, "iterations": iterations, "elapsed_ns": elapsed_ns,
++                }));
++            }
++        }
++    }
 +}

@@ -1,0 +1,27 @@
+{
+  "scope": "Actual query-crate helper with explicit public and adapter inlining; original strings and independently retained expected results.",
+  "results": [
+    {
+      "corpus": "/tmp/vive-ordering-cases.jsonl",
+      "binary": "/root/code/vive-code-lang/.research-cache/defradb-order-target/super-dev/examples/ordering_pilot",
+      "cases": 251199,
+      "mismatches": 0,
+      "outcomes": {
+        "rejected": 250727,
+        "forward": 240,
+        "reverse": 232
+      }
+    },
+    {
+      "corpus": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/host_string_supplement.jsonl",
+      "binary": "/root/code/vive-code-lang/.research-cache/defradb-order-target/super-dev/examples/ordering_pilot",
+      "cases": 18,
+      "mismatches": 0,
+      "outcomes": {
+        "rejected": 10,
+        "forward": 5,
+        "reverse": 3
+      }
+    }
+  ]
+}

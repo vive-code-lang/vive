@@ -1,0 +1,403 @@
+{
+  "started_at": "2026-10-26T01:36:05.467084+00:00",
+  "complete": true,
+  "repository": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+  "runner_command": [
+    "/root/.pyenv/versions/3.12.13/bin/python3",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-validation/build_inlined_planner_variants.py"
+  ],
+  "runner_working_directory": "/root/code",
+  "build_working_directory": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+  "host": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95
+  ],
+  "original_rust_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "inherited_environment": {
+    "AR": null,
+    "CARGO_BUILD_JOBS": null,
+    "CARGO_BUILD_RUSTC": null,
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": null,
+    "CARGO_BUILD_RUSTC_WRAPPER": null,
+    "CARGO_BUILD_RUSTDOCFLAGS": null,
+    "CARGO_BUILD_RUSTFLAGS": null,
+    "CARGO_BUILD_TARGET": null,
+    "CARGO_ENCODED_RUSTDOCFLAGS": null,
+    "CARGO_ENCODED_RUSTFLAGS": null,
+    "CARGO_HOME": "/root/.cargo",
+    "CARGO_INCREMENTAL": null,
+    "CARGO_NET_OFFLINE": null,
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": null,
+    "CARGO_PROFILE_RELEASE_DEBUG": null,
+    "CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS": null,
+    "CARGO_PROFILE_RELEASE_INCREMENTAL": null,
+    "CARGO_PROFILE_RELEASE_LTO": null,
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": null,
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": null,
+    "CARGO_PROFILE_RELEASE_PANIC": null,
+    "CARGO_PROFILE_RELEASE_RPATH": null,
+    "CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO": null,
+    "CARGO_PROFILE_RELEASE_STRIP": null,
+    "CARGO_TARGET_DIR": null,
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": null,
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER": null,
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS": null,
+    "CC": null,
+    "CFLAGS": null,
+    "CPATH": null,
+    "CPLUS_INCLUDE_PATH": null,
+    "CPPFLAGS": null,
+    "CXX": null,
+    "CXXFLAGS": null,
+    "C_INCLUDE_PATH": null,
+    "HOST_CC": null,
+    "HOST_CFLAGS": null,
+    "HOST_CXX": null,
+    "HOST_CXXFLAGS": null,
+    "LD": null,
+    "LDFLAGS": null,
+    "LD_LIBRARY_PATH": "/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64",
+    "LIBRARY_PATH": "/usr/local/cuda/lib64/stubs:/usr/local/cuda/lib64/stubs",
+    "NM": null,
+    "OBJCOPY": null,
+    "OBJDUMP": null,
+    "PATH": "/root/.cache/codex/packages/v0.165.0-alpha.1/x86_64-unknown-linux-musl/codex-path:/root/.openai/bin:/root/.local/share/niu-pr-tools/bin:/usr/local/node/bin:/usr/local/go/bin:/root/.cargo/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/root/.pyenv/versions/3.12.13/bin:/root/.brix/bin:/opt/brix/bin:/usr/local/node/bin:/usr/local/go/bin:/root/.cargo/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/root/.pyenv/versions/3.12.13/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/code/openai/project/dotslash-gen/bin:/root/code/openai/project/dotslash-gen/bin",
+    "PKG_CONFIG": null,
+    "PKG_CONFIG_LIBDIR": null,
+    "PKG_CONFIG_PATH": null,
+    "PKG_CONFIG_SYSROOT_DIR": null,
+    "RUSTC": null,
+    "RUSTC_BOOTSTRAP": null,
+    "RUSTC_WORKSPACE_WRAPPER": null,
+    "RUSTC_WRAPPER": null,
+    "RUSTDOC": null,
+    "RUSTDOCFLAGS": null,
+    "RUSTFLAGS": null,
+    "RUSTUP_HOME": "/root/.rustup",
+    "RUSTUP_TOOLCHAIN": null
+  },
+  "effective_process_environment": {
+    "AR": null,
+    "CARGO_BUILD_JOBS": "24",
+    "CARGO_BUILD_RUSTC": null,
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER": null,
+    "CARGO_BUILD_RUSTC_WRAPPER": null,
+    "CARGO_BUILD_RUSTDOCFLAGS": null,
+    "CARGO_BUILD_RUSTFLAGS": null,
+    "CARGO_BUILD_TARGET": null,
+    "CARGO_ENCODED_RUSTDOCFLAGS": null,
+    "CARGO_ENCODED_RUSTFLAGS": null,
+    "CARGO_HOME": "/root/code/vive-code-lang/.research-cache/defradb-order-cargo",
+    "CARGO_INCREMENTAL": null,
+    "CARGO_NET_OFFLINE": null,
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": null,
+    "CARGO_PROFILE_RELEASE_DEBUG": null,
+    "CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS": null,
+    "CARGO_PROFILE_RELEASE_INCREMENTAL": null,
+    "CARGO_PROFILE_RELEASE_LTO": null,
+    "CARGO_PROFILE_RELEASE_OPT_LEVEL": null,
+    "CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS": null,
+    "CARGO_PROFILE_RELEASE_PANIC": null,
+    "CARGO_PROFILE_RELEASE_RPATH": null,
+    "CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO": null,
+    "CARGO_PROFILE_RELEASE_STRIP": null,
+    "CARGO_TARGET_DIR": "/root/code/vive-code-lang/.research-cache/defradb-order-target",
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": null,
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER": null,
+    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS": null,
+    "CC": null,
+    "CFLAGS": null,
+    "CPATH": null,
+    "CPLUS_INCLUDE_PATH": null,
+    "CPPFLAGS": null,
+    "CXX": null,
+    "CXXFLAGS": null,
+    "C_INCLUDE_PATH": null,
+    "HOST_CC": null,
+    "HOST_CFLAGS": null,
+    "HOST_CXX": null,
+    "HOST_CXXFLAGS": null,
+    "LD": null,
+    "LDFLAGS": null,
+    "LD_LIBRARY_PATH": "/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64",
+    "LIBRARY_PATH": "/usr/local/cuda/lib64/stubs:/usr/local/cuda/lib64/stubs",
+    "NM": null,
+    "OBJCOPY": null,
+    "OBJDUMP": null,
+    "PATH": "/root/.cache/codex/packages/v0.165.0-alpha.1/x86_64-unknown-linux-musl/codex-path:/root/.openai/bin:/root/.local/share/niu-pr-tools/bin:/usr/local/node/bin:/usr/local/go/bin:/root/.cargo/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/root/.pyenv/versions/3.12.13/bin:/root/.brix/bin:/opt/brix/bin:/usr/local/node/bin:/usr/local/go/bin:/root/.cargo/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/root/.pyenv/versions/3.12.13/bin:/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/root/code/openai/project/dotslash-gen/bin:/root/code/openai/project/dotslash-gen/bin",
+    "PKG_CONFIG": null,
+    "PKG_CONFIG_LIBDIR": null,
+    "PKG_CONFIG_PATH": null,
+    "PKG_CONFIG_SYSROOT_DIR": null,
+    "RUSTC": null,
+    "RUSTC_BOOTSTRAP": null,
+    "RUSTC_WORKSPACE_WRAPPER": null,
+    "RUSTC_WRAPPER": null,
+    "RUSTDOC": null,
+    "RUSTDOCFLAGS": null,
+    "RUSTFLAGS": "-L native=/root/code/vive-code-lang/.research-cache/defradb-order-validation -C link-arg=-Wl,-rpath,/root/code/vive-code-lang/.research-cache/defradb-order-validation",
+    "RUSTUP_HOME": "/root/.rustup",
+    "RUSTUP_TOOLCHAIN": null
+  },
+  "script_environment_overrides": {
+    "CARGO_HOME": "/root/code/vive-code-lang/.research-cache/defradb-order-cargo",
+    "CARGO_TARGET_DIR": "/root/code/vive-code-lang/.research-cache/defradb-order-target",
+    "CARGO_BUILD_JOBS": "24",
+    "RUSTFLAGS": "-L native=/root/code/vive-code-lang/.research-cache/defradb-order-validation -C link-arg=-Wl,-rpath,/root/code/vive-code-lang/.research-cache/defradb-order-validation"
+  },
+  "unset_representation": "JSON null means the variable was absent; empty string remains empty.",
+  "cargo_profile_tables": {
+    "dev": {
+      "opt-level": 0,
+      "debug": true,
+      "package": {
+        "*": {
+          "opt-level": 2
+        }
+      }
+    },
+    "super-dev": {
+      "inherits": "dev",
+      "debug": "line-tables-only",
+      "package": {
+        "*": {
+          "opt-level": 2,
+          "debug": false
+        }
+      }
+    },
+    "release": {
+      "opt-level": 3,
+      "lto": true,
+      "codegen-units": 1,
+      "strip": true,
+      "overflow-checks": true,
+      "package": {
+        "cranelift-assembler-x64": {
+          "opt-level": "z"
+        },
+        "cranelift-bforest": {
+          "opt-level": "z"
+        },
+        "cranelift-bitset": {
+          "opt-level": "z"
+        },
+        "cranelift-codegen": {
+          "opt-level": "z"
+        },
+        "cranelift-codegen-shared": {
+          "opt-level": "z"
+        },
+        "cranelift-control": {
+          "opt-level": "z"
+        },
+        "cranelift-entity": {
+          "opt-level": "z"
+        },
+        "cranelift-frontend": {
+          "opt-level": "z"
+        },
+        "cranelift-isle": {
+          "opt-level": "z"
+        },
+        "cranelift-native": {
+          "opt-level": "z"
+        },
+        "regalloc2": {
+          "opt-level": "z"
+        },
+        "pulley-interpreter": {
+          "opt-level": "z"
+        },
+        "wasmtime": {
+          "opt-level": "z"
+        },
+        "wasmtime-environ": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-core": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-cranelift": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-fiber": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-jit-debug": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-jit-icache-coherence": {
+          "opt-level": "z"
+        },
+        "wasmtime-internal-unwinder": {
+          "opt-level": "z"
+        },
+        "wasmparser": {
+          "opt-level": "z"
+        },
+        "wasm-encoder": {
+          "opt-level": "z"
+        },
+        "clap": {
+          "opt-level": "z"
+        },
+        "clap_builder": {
+          "opt-level": "z"
+        },
+        "clap_lex": {
+          "opt-level": "z"
+        },
+        "serde_yaml": {
+          "opt-level": "z"
+        },
+        "unsafe-libyaml": {
+          "opt-level": "z"
+        },
+        "tracing-subscriber": {
+          "opt-level": "z"
+        },
+        "hickory-proto": {
+          "opt-level": "z"
+        },
+        "hickory-resolver": {
+          "opt-level": "z"
+        },
+        "hickory-net": {
+          "opt-level": "z"
+        }
+      }
+    },
+    "profile": {
+      "inherits": "release",
+      "strip": false,
+      "debug": "line-tables-only",
+      "lto": "thin"
+    },
+    "release-fast": {
+      "inherits": "release",
+      "lto": "thin",
+      "codegen-units": 16
+    }
+  },
+  "applicable_cargo_config_settings": [
+    {
+      "path": "/root/.cargo/config.toml",
+      "profile": {},
+      "build": {},
+      "target": {},
+      "relevant_env": {}
+    }
+  ],
+  "profile_scope": "Manifest/config profile tables and inherited/process overrides are retained. Verbose Cargo logs retain actual rustc commands when compilation occurs.",
+  "rustflags_precedence": "Cargo may prefer inherited CARGO_ENCODED_RUSTFLAGS over the script-set RUSTFLAGS; both effective values are recorded without silently clearing either.",
+  "shared_source_copies": {
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_pilot.rs": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/ordering_pilot.rs",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_host_binding.rs": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/ordering_host_binding.rs",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_host_generated.rs": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/ordering_host_generated.rs",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/examples/ordering_planner_bench.rs": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/ordering_planner_bench.rs",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/Cargo.toml": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/Cargo.toml",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/Cargo.toml": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/query-Cargo.toml",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-integration/Cargo.lock": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/Cargo.lock",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-validation/rust_host_shortcircuit.rs": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/rust_host_shortcircuit.rs",
+    "/root/code/vive-code-lang/.research-cache/defradb-order-validation/build_inlined_planner_variants.py": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared/build_inlined_planner_variants.py"
+  },
+  "controls": "The current source prefix, including #[inline(always)] on the public helper, is shared by all three variants. The shared adapter snapshot retains its own inline attribute.",
+  "restored_starting_conditions": true,
+  "finished_at": "2026-10-26T01:38:46.618470+00:00"
+}

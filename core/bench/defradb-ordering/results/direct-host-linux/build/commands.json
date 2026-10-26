@@ -1,0 +1,235 @@
+[
+  {
+    "command": [
+      "cargo",
+      "+stable",
+      "--version",
+      "--verbose"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:05.471726+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/cargo-version.stdout",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/cargo-version.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:05.494683+00:00"
+  },
+  {
+    "command": [
+      "rustc",
+      "+stable",
+      "--version",
+      "--verbose"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:05.495233+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rustc-version.stdout",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rustc-version.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:05.511948+00:00"
+  },
+  {
+    "command": [
+      "git",
+      "show",
+      "76e33a06a85d4e5108a59f2aac92070df70e51de:crates/query/src/planner/index_selection/conditions.rs"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:05.512468+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/pinned-original-conditions.rs",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/pinned-original.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:05.521840+00:00"
+  },
+  {
+    "command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:05.524487+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host-build.log",
+    "stderr": "merged into stdout",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:59.324752+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host",
+      "--implementation",
+      "vive-host",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:59.327215+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:59.337983+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host",
+      "--implementation",
+      "vive-host",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:59.338504+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host-first-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host-first-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:36:59.342322+00:00"
+  },
+  {
+    "command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:36:59.348048+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original-build.log",
+    "stderr": "merged into stdout",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:37:53.164051+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original",
+      "--implementation",
+      "rust-original",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:37:53.167158+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:37:53.178803+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original",
+      "--implementation",
+      "rust-original",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:37:53.179405+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original-first-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original-first-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:37:53.183604+00:00"
+  },
+  {
+    "command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:37:53.190550+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit-build.log",
+    "stderr": "merged into stdout",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:38:46.594708+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit",
+      "--implementation",
+      "rust-shortcircuit",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:38:46.597486+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:38:46.607785+00:00"
+  },
+  {
+    "command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit",
+      "--implementation",
+      "rust-shortcircuit",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "cwd": "/root/code/vive-code-lang/.research-cache/defradb-order-integration",
+    "started_at": "2026-10-26T01:38:46.608344+00:00",
+    "stdout": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit-first-verification.jsonl",
+    "stderr": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit-first-verification.stderr",
+    "environment": "launch.json:effective_process_environment",
+    "exit_code": 0,
+    "finished_at": "2026-10-26T01:38:46.611848+00:00"
+  }
+]

@@ -1,0 +1,25 @@
+{
+  "revision": "2a9bd21d8715cb4523086bd3f50c03bc857d261c",
+  "entry": "core/.lake/build/bin/nativeRust export FILE PROCEDURE",
+  "duplicate_exit": {
+    "exit_code": 1,
+    "stdout_empty": true,
+    "diagnostic": "duplicate host result slot"
+  },
+  "ordering_export": {
+    "body_matches_tested_module_exactly": true,
+    "only_difference": "First generated comment changes HostLeaf to Vive host.",
+    "body_lines": 179,
+    "full_corpus_rerun": false
+  },
+  "cell_accessor": {
+    "compile_exit": 0,
+    "run_exit": 0,
+    "asserted_result": [
+      true,
+      21
+    ],
+    "asserted_final_cell": 12,
+    "scope": "Existing safe-Rust getter purity trust boundary, not a memory-safety failure."
+  }
+}

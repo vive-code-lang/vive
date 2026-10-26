@@ -1,0 +1,11 @@
+{
+  "profile": "super-dev",
+  "tests_filter": "ordering_pilot",
+  "passed": 7,
+  "failed": 0,
+  "ignored": 0,
+  "measured": 0,
+  "unit_tests_filtered": 646,
+  "log": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/inline-binding/focused-tests.log",
+  "change": "Explicit inline(always) on actual public helper and adapter; prior tied-key and source-scan checks retained."
+}

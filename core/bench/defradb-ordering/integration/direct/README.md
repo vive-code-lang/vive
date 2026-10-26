@@ -6,6 +6,10 @@ helper with the Rust module compiled from `../../host.vive`. Existing root and
 child planner calls remain intact. There is no fallback, caller-side packing,
 name-ID map, schema cache or foreign-function call.
 
+Both the public Rust helper and the adapter carry `#[inline(always)]`; the
+generic generated evaluator already has it. This preserves visibility across
+the binding chain and avoids an out-of-line adapter in hot callers.
+
 The patch includes the host field bindings, existing planner/fetch fixtures,
 an original-string corpus driver and a counting-allocator probe. It intentionally
 omits generated Rust. From the Vive `core/` directory, generate that source into
@@ -35,3 +39,8 @@ The correctness snapshot used the generated module supplied in MsgBoard 310.
 The later compiler fixes reject oversized index literals and undeclared host
 types; they do not change this valid program's operations. Performance evidence
 is separate and must name the generated candidate and exact workload measured.
+
+The updated patch adds tied-key and source-traversal checks and the actual
+planner benchmark driver. [Measured results](../../results/direct-host-linux/RESULTS.md)
+retain baseline and explicitly inlined controls, first-plan scope, raw paired
+samples and unresolved performance limits.

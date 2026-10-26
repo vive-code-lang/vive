@@ -1,0 +1,134 @@
+[
+  {
+    "implementation": "vive-host",
+    "build_command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "full_conditions_source": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/vive-host/conditions.rs",
+    "shared_sources": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared",
+    "build_complete": true,
+    "verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host",
+      "--implementation",
+      "vive-host",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "verified_rows": 40,
+    "first_verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/vive-host",
+      "--implementation",
+      "vive-host",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "first_verified_rows": 1
+  },
+  {
+    "implementation": "rust-original",
+    "build_command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "full_conditions_source": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/rust-original/conditions.rs",
+    "shared_sources": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared",
+    "build_complete": true,
+    "verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original",
+      "--implementation",
+      "rust-original",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "verified_rows": 40,
+    "first_verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-original",
+      "--implementation",
+      "rust-original",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "first_verified_rows": 1
+  },
+  {
+    "implementation": "rust-shortcircuit",
+    "build_command": [
+      "cargo",
+      "+stable",
+      "--config",
+      "source.crates-io.replace-with=\"validation-registry\"",
+      "--config",
+      "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+      "build",
+      "--locked",
+      "--offline",
+      "--release",
+      "--verbose",
+      "-p",
+      "query",
+      "--example",
+      "ordering_planner_bench"
+    ],
+    "full_conditions_source": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/rust-shortcircuit/conditions.rs",
+    "shared_sources": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/sources/shared",
+    "build_complete": true,
+    "verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit",
+      "--implementation",
+      "rust-shortcircuit",
+      "--iterations",
+      "1",
+      "--repeats",
+      "1"
+    ],
+    "verified_rows": 40,
+    "first_verification_command": [
+      "/root/code/vive-code-lang/.research-cache/defradb-order-validation/planner-inline-binaries/rust-shortcircuit",
+      "--implementation",
+      "rust-shortcircuit",
+      "--first-call",
+      "--workload",
+      "child-16-forward",
+      "--mode",
+      "fresh-planner"
+    ],
+    "first_verified_rows": 1
+  }
+]

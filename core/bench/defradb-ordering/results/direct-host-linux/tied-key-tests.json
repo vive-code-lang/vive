@@ -1,0 +1,43 @@
+{
+  "scope": "Only ordering_pilot_tests.rs changed; benchmark sources and recorded timings preserved.",
+  "baseline": "Exact added-file contents from existing typed-host-board310/query-direct-host.patch, 420 lines.",
+  "profile": "super-dev",
+  "rustc": "1.99.1",
+  "command": [
+    "cargo",
+    "+stable",
+    "--config",
+    "source.crates-io.replace-with=\"validation-registry\"",
+    "--config",
+    "source.validation-registry.registry=\"sparse+http://127.0.0.1:37987/\"",
+    "test",
+    "--locked",
+    "--offline",
+    "--profile",
+    "super-dev",
+    "-p",
+    "query",
+    "ordering_pilot",
+    "--",
+    "--nocapture"
+  ],
+  "environment": {
+    "CARGO_HOME": "/root/code/vive-code-lang/.research-cache/defradb-order-cargo",
+    "CARGO_TARGET_DIR": "/root/code/vive-code-lang/.research-cache/defradb-order-target",
+    "CARGO_BUILD_JOBS": "24",
+    "RUSTFLAGS": "-L native=/root/code/vive-code-lang/.research-cache/defradb-order-validation -C link-arg=-Wl,-rpath,/root/code/vive-code-lang/.research-cache/defradb-order-validation"
+  },
+  "observed_result": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0,
+    "measured": 0,
+    "unit_tests_filtered": 646
+  },
+  "changed_behavior": [
+    "Existing root tied-a/varied-b forward/reverse test now includes a preceding incompatible index and a mixed-direction full-sort fallback.",
+    "New child fixture uses tied first keys, varied second keys, mixed index directions, and an interleaved foreign-parent row.",
+    "Child forward/reverse assert final rows, selected index/direction, and exact source document traversal before child reordering; fallback asserts sorted final rows and no index scan."
+  ],
+  "warnings": "Preexisting unused_mut warnings in generated host source; no formatter or linter run."
+}

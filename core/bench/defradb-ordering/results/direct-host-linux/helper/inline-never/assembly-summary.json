@@ -1,0 +1,33 @@
+{
+  "ordering_probe_early_reject": {
+    "text_bytes": 257,
+    "control_transfer_sites": [
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "jmp\t.LBB15_13",
+      "jmp\t.LBB15_13"
+    ]
+  },
+  "ordering_probe_generated": {
+    "text_bytes": 403,
+    "control_transfer_sites": [
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "jmp\t.LBB16_22",
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "jmp\t.LBB16_22"
+    ]
+  },
+  "ordering_probe_original": {
+    "text_bytes": 233,
+    "control_transfer_sites": [
+      "jmp\t.LBB17_4",
+      "callq\t*bcmp@GOTPCREL(%rip)",
+      "jmp\t.LBB17_11",
+      "jmp\t.LBB17_13",
+      "callq\t_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check",
+      "callq\t_RNvNtNtCskADBYZwJmSU_4core9panicking11panic_const24panic_const_add_overflow"
+    ]
+  }
+}

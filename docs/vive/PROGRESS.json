@@ -64,9 +64,9 @@
     "direct_rust_host": {
       "implementation": "core/Vive/RustHost.lean; core/RustHostMain.lean; lake exe nativeRust export FILE PROCEDURE",
       "scope": "Read-only records, slices and strings borrowed for one call; scalar results. Host-specific type rules use the shared parser and elaborator. Safe Rust code uses monomorphized Host projections, without packing, allocation or runtime callbacks.",
-      "checks": "251199 original-string cases plus 18 additional string cases and 652 actual DefraDB query tests. First and 40000 repeated helper calls made zero GlobalAlloc attempts. Eight negative admission tests and executable name-collision cases pass. A separate interpreter agrees on 2736 inputs across 76 accepted control-flow programs.",
-      "measurements": "Pinned actual root/child plan construction has no stable ranking across current warm cells. Default helper measurements found a manual-adapter inlining regression; matched actual-binding and first-plan reruns are in progress. No universal Rust performance win is claimed.",
-      "remaining": "Complete actual-binding performance comparison and retain its raw evidence. Host projections and Rust lowering remain trusted; no host-value operational preservation proof or System/Values connector is claimed."
+      "checks": "251199 original-string cases plus 18 additional string cases and 652 actual DefraDB query tests. First and 40000 repeated helper calls made zero GlobalAlloc attempts. Ten negative admission tests and executable name-collision cases pass. A separate interpreter agrees on 2736 inputs across 76 accepted control-flow programs.",
+      "measurements": "Actual binding now explicitly inlines the public helper and adapter. Published raw 7- and fixed31-round actual root/child planner captures include both Rust controls and process-first plans. Fixed31 pointwise one-sided bounds meet a 5% slowdown margin in 7/8 selected warm and 8/8 selected first-plan comparisons; root/fresh against original Rust remains unresolved. A final independent fixed61 warm cohort is running on unchanged binaries. No universal Rust performance win is claimed.",
+      "remaining": "Finish the separate fixed61 assessment. Host projections and Rust lowering remain trusted; no host-value operational preservation proof or System/Values connector is claimed. docs/vive/21-defradb-compute-port.md scopes complete K-means training and its PQ consumer behind a separately compiled boundary; float operations and typed owned/mutable numeric buffers remain prerequisites."
     }
   },
   "validation": {

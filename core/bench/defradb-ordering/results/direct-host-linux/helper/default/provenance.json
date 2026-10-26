@@ -1,0 +1,50 @@
+{
+  "status": "compiled_verified",
+  "rustc": "/root/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+  "rustc_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "original_source_commit": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "original_source_path": "crates/query/src/planner/index_selection/conditions.rs",
+  "early_reject_source": "/root/code/vive-code-lang/.research-cache/defradb-order-validation/rust_host_shortcircuit.rs",
+  "generated_source": "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_host_generated.rs",
+  "binding_source": "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_host_binding.rs",
+  "adapter_source": "/root/code/vive-code-lang/.research-cache/defradb-order-integration/crates/query/src/planner/index_selection/ordering_pilot.rs",
+  "query_rlib": "/root/code/vive-code-lang/.research-cache/defradb-order-target/release/deps/libquery-5ed04f73f493b87f.rlib",
+  "schema_rlib": "/root/code/vive-code-lang/.research-cache/defradb-order-target/release/deps/libschema-c018be13a859167b.rlib",
+  "rlib_pairing": "Selected by the query Cargo fingerprint schema dependency matching this schema Cargo fingerprint; no source hashes computed.",
+  "initial_unavailable_query_rlib": "/root/code/vive-code-lang/.research-cache/defradb-order-target/release/deps/libquery-75fcc622f7fda382.rlib",
+  "compiler_flags": [
+    "--edition=2024",
+    "--crate-type=bin",
+    "-O",
+    "-C overflow-checks=true",
+    "-C codegen-units=1",
+    "-C lto=fat",
+    "-C embed-bitcode=yes",
+    "-C strip=none",
+    "--emit=asm,obj,link"
+  ],
+  "verification": {
+    "cases": 10,
+    "algorithms": 3,
+    "timed": false
+  },
+  "type_inputs": "All three receive original OrderBy and IndexDescription references; no prepacked lengths, IDs, or booleans.",
+  "timing_status": "complete",
+  "timing_command": [
+    "taskset",
+    "-c",
+    "95",
+    "./ordering_codegen_probe",
+    "--time",
+    "--iterations",
+    "1000000",
+    "--repeats",
+    "9"
+  ],
+  "timing_receipts": [
+    "helper-timings.jsonl",
+    "helper-timings.stderr",
+    "helper-timings-paired.csv",
+    "helper-timings-summary.json"
+  ]
+}
