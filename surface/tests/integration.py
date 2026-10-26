@@ -153,7 +153,8 @@ def main():
     parser.add_argument('--lake', default=shutil.which('lake'))
     parser.add_argument('--jobs', type=int, default=4, choices=range(1, 9))
     parser.add_argument('--report', type=Path, required=True)
-    parser.add_argument('--artifacts', type=Path, help='retain generated witnesses in a new directory')
+    parser.add_argument('--artifacts', type=lambda value: Path(value).resolve(),
+                        help='retain generated witnesses in a new directory')
     args = parser.parse_args()
     started = time.monotonic()
     report = {'schema_version': 1, 'profile': 'scalar-0', 'status': 'running', 'passed': False,
