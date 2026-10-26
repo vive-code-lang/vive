@@ -69,6 +69,8 @@ Use cold-start and repeated-use conditions. Include long edits, unfamiliar APIs,
 
 The [PCM24 authoring pilot](../ports/ffmpeg/authoring/README.md) is a reusable development workload with retained first submissions and independent packet checks. It records one C11 and one direct-Core submission before test feedback, plus a later Core version using newly added packed layouts. The later version measures that representation change with results available; it is not another blind submission. This pilot has no Surface implementation or complete agent-token accounting and does not establish S3 acceptance. Use fresh tasks for the held-out Surface study rather than treating these published checks as unseen tests.
 
+The [PNG Paeth pilot](../ports/ffmpeg/authoring/paeth/README.md) adds a second frozen, one-operation comparison. Both first submissions compiled and passed the row and predictor checks without repairs. C11 used 275 `o200k_base` source tokens and Core used 358; the corresponding `cl100k_base` counts were 272 and 352. These are source counts and two authors' reported experience, not complete model-token costs or a Surface result. The frozen submissions and published tests are development evidence for designing fresh held-out tasks.
+
 ## Runtime and compile-time guardrails
 
 Pair token measurements with Core acceptance, independent behavior tests, source-to-Core traceability, cold/incremental compile CPU/RSS, required runtime roots and complete-call performance. Match algorithms, safety checks and actual host data. Infer or synthesize ceremony; do not remove work, checks, failures or capabilities needed by the comparison.

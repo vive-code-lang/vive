@@ -18,6 +18,8 @@ The `20ea3c0` review documents multiple named C word results, captured and in-pl
 
 The `893b6bc` review adds private host-authorized synchronous word-only foreign leaves, packed byte reads and explicit-width sign extension/arithmetic shifts. It also records the `90b92d2` common-limit fallback placement. Existing operations and shared outcome/loan contracts retain their meaning, so the edition and contract revision remain unchanged. Surface's target descriptions are updated; its grammar, numeric semantics and automatic connector remain unchanged and unimplemented. Conformance reuses the packed-read and signed-word suites and adds declaring-module admission, C object compilation and reference-rejection controls. Foreign provider behavior remains separately validated.
 
+The `8b17054` review adds packed byte writes with complete-field and unsigned-value preflight, retaining earlier writes if a later operation refuses. The shared element encoder and public little-endian byte-I/O helpers preserve their existing outcomes. Conformance now exercises the packed-write reference/native suite. The second frozen authoring pilot is recorded as development evidence, without a Surface implementation or whole-task token claim. Existing contracts and the paired edition remain unchanged.
+
 ## 0.1-draft.1 - contract revision 1
 
 Initial paired Surface S0 and Core C0 reference, reviewed against published Core `890b83c3fca094e27f3a068ed9e2498235c3391a`.
@@ -47,3 +49,5 @@ Interface review at `20ea3c0f0de6dcbbef9d59783f8d16520565b515`: Reviewed 20ea3c0
 Interface review at `4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7`: Reviewed 4026d0c bounded word-range selection, ordered call restoration, conditional reference load/store theorems and outlined checked fallback. Added four proof/analysis source paths. No source syntax, host ABI or Surface semantic change; native rendering and pointer validity remain separate.
 
 Interface review at `893b6bce08020fab51b496c7eb940a475c671154`: Reviewed 893b6bc host-authorized foreign leaves and origin-only export theorem, 90e packed reads and explicit signed widths, and 90b common-limit fallback placement. Existing System and shared outcome/loan contracts remain unchanged; Surface syntax and automatic lowering remain pending.
+
+Interface review at `8b17054568884c59327fb4783a243229bf1a2937`: Reviewed 8b17054 packed-write full-field/value preflight, unchanged map prefix and host publication rules, and the public byte-I/O substitutions. Added the frozen PNG authoring pilot as development evidence. Existing contracts and Surface grammar/lowering status remain unchanged.
