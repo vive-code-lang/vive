@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.4 / contract 3.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `11856142f2e19ec2d7a5d629bc727082545fe40a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.5 / contract 4.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6ce35bb5c2fc510c49438710ac50897a11f8e7c4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -303,6 +303,8 @@ Key operations derive ordinary checked Vive procedures before interpretation/nat
 
 The source libraries provide `Vector<T>`, `Deque<T>`, `HashMap<K,V>` and `HashSet<K>`. A map/deque open operation moves an item out while a private ticket owns the temporarily inaccessible container state. Close restores it without a raw borrowed reference. Failed growth preserves custody. The [vector](../std/owned-vector.md) and [collection](../std/owned-collections.md) APIs define their concrete signatures and outcome policies. The owned-storage/slots Lean models prove ownership properties separately; checker/native refinement is not proved by those models.
 
+Ordered vector insertion and removal are library algorithms over checked element transfers. `vector_insert` checks its index before growth; `vector_insert_reserved` refuses a full buffer without allocating. `vector_remove` preserves the remaining order and returns the original resident. Refusal preserves the vector and the incoming/vacant item slot. The former `buffer.insert` and `buffer.remove` primitive spellings are not accepted; import `std/owned_vector.vive` and call these procedures instead. The library has no C insertion/removal helper. Normal generic-call rules require distinct actual slots even when an index and incoming word have equal values.
+
 The library also provides word-span search, checked vector reversal/rotation, a full-key maximum heap and `vector_stable_sort_by_key<K:key,V>` over `KeyValue<K,V>`. Stable sorting compares only `K`, preserves the input order of equal keys and moves complete entries without requiring a key or disposer for `V`. Empty, singleton and already sorted vectors allocate no scratch. Otherwise both scratch allocations precede payload rearrangement; refusal of either preserves original order and ownership. A private index permutation is applied with checked resident swaps. This is not recovery from arbitrary corrupted internal state.
 
 The heap stores residents in a dense buffer and ends read loans before swaps or backing growth. Failed growth retains the heap and incoming item; equal-key extraction order is unspecified. Its full-key and fault/disposal requirements remain, so it does not admit arbitrary nondisposable payloads merely because stable sorting does. These APIs retain separate source, runtime and performance evidence.
@@ -471,6 +473,8 @@ Maps read unsigned elements in the declared byte order and write the mapped valu
 Without `reverse`, source elements are visited in increasing order. With `reverse`, element `i` of the destination is mapped from source element `count - 1 - i`; the destination cursor still increases. Reversal changes element visitation, not byte order within an element. Captured words, mapper effects, refusal and fault follow this visitation order. Reverse in-place declarations and repeated mutable actuals are rejected, including two windows of the same mutable view; the existing host-entry overlap checks remain in force. `reverseElementBounds` proves the mirrored index identity and that its element lies within the input, assuming `i < count` and `count * width ≤ length`. This arithmetic result does not establish interpreter/native correspondence or C-renderer correctness. The [reverse-map replay](../bench/byte-map/README.md) separately exercises reference and native behavior.
 
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
+
+The typed native emitter may recognize an exact contiguous loop of adjacent exchanges or swaps. Distinct counter, bound and element slots are required. A runtime check must establish the whole live range before replacing those transfers with a bulk move, and the resulting element order and live loop words must agree with the ordinary loop. If the range check fails, the original instructions remain responsible for partial effects and refusal. This introduces no source primitive and is not a native-refinement theorem.
 
 The language does not promise a particular optimization, instruction count or benchmark ratio. A missing optional analysis retains the operation/check. `cold` changes placement advice without changing type checking or interpretation. Theorems for an analysis/model do not automatically prove its C rendering, compiler flags, runtime adapter or hardware implementation.
 
@@ -645,4 +649,6 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/ReferenceHistory.lean](../Vive/Values/ReferenceHistory.lean) |
 | [core/Vive/Native.lean](../Vive/Native.lean) |
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
+| [core/Vive/Values/ElementLoop.lean](../Vive/Values/ElementLoop.lean) |
+| [core/std/owned_vector.vive](../std/owned_vector.vive) |
 <!-- sources:end -->

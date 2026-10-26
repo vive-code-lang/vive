@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.5 - contract revision 4
+
+Core removes the `buffer.insert` and `buffer.remove` primitives and their C runtime helpers. Ordered insertion and removal now compose the ordinary checked transfers in `std/owned_vector.vive`. Import that module and replace `buffer.insert vec i item` with `call vector_insert_reserved<T> vec i item`, or use `vector_insert<T>` when growth is desired. Replace `buffer.remove vec i item` with `call vector_remove<T> vec i item`. Call actuals must be distinct slots; copy an index word when it also supplies the inserted value. The public vector procedures preserve order, resource custody and refusal behavior.
+
+This narrows accepted Core source and therefore advances the paired edition and contract revision. Surface syntax, scalar lowering and shared outcome/loan obligations are unchanged: the scalar connector emits none of the removed operations. The independent array model remains a specification, separate from execution of the Vive library. Native checks exercise the library's original-pointer, refused-growth and active-loan behavior.
+
 ## 0.1-draft.4 - contract revision 3
 
 Surface adds optional private scalar parameter annotations under bounded monomorphic inference. Public parameters and all scalar results remain explicit; conflicting callers, unresolved parameters and ambiguous conversion contexts reject. Conversion constraints resolve after call/body constraints so declaration order does not choose a type. Existing explicitly typed source retains its meaning. The grammar change is additive; Core admission, callable ABI and the 20 shared runtime contracts remain unchanged, so contract revision 3 is retained.
@@ -110,3 +116,5 @@ Interface review at `73121b07bbf2f9758f909da1c0c7fe2ca1d6281c`: Reviewed named p
 Editorial study link: the later `JoinPlan` prototype at `08ad40e` is described separately from the recorded `73121b0` production interface. Its common-world, ordinary-return premises and open fault/progress/C-refinement boundaries do not change the paired contract or the retained conformance checkpoint.
 
 Interface review at `11856142f2e19ec2d7a5d629bc727082545fe40a` joins the accepted `31769c3` reverse-map source and the separately scoped `08ad40e` JoinPlan study. Separate-output maps may visit source elements in reverse order while writing forward; element byte order, captured-word copying, whole-range preflight, completed-prefix effects and existing alias rules are explicit. The mirrored-index theorem has bounds premises and is distinct from reference/native replay. The mandatory conformance suite adds the reverse-map fixture, reference checks, source rejections and native/portable-endian sanitizer runs. Surface syntax and its scalar connector are unchanged; draft.3/contract3 is retained. The reviewed source inventory now includes the study and its open-heap emitter without treating the study as production fork syntax.
+
+Interface review at `6ce35bb5c2fc510c49438710ac50897a11f8e7c4`: Reviewed 6ce35bb5 removal of buffer insert/remove primitives in favor of ordinary Vive vector procedures, exact adjacent-element loop recognition and guarded native bulk movement. Existing outcome, ownership, loan and host ABI obligations remain; Surface scalar syntax and lowering are unchanged. Full focused and paired conformance run recorded separately.

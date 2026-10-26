@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "11856142f2e19ec2d7a5d629bc727082545fe40a",
+  "reviewed_commit": "6ce35bb5c2fc510c49438710ac50897a11f8e7c4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -233,7 +233,13 @@
     },
     {
       "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/ElementLoop.lean"
+    },
+    {
+      "path": "core/std/owned_vector.vive"
     }
   ],
-  "review_reason": "Reviewed merge 1185614: reverse packed-byte maps from 31769c3 retain whole-range preflight, element-local byte order, ordered mapper effects and disjoint views. The separate 08ad40e JoinPlan study retains its ordinary-return/common-world premises and open fault, progress and C-refinement boundaries. All prior read-grant and call-bounds interfaces remain unchanged."
+  "review_reason": "Reviewed 6ce35bb5 removal of buffer insert/remove primitives in favor of ordinary Vive vector procedures, exact adjacent-element loop recognition and guarded native bulk movement. Existing outcome, ownership, loan and host ABI obligations remain; Surface scalar syntax and lowering are unchanged. Full focused and paired conformance run recorded separately."
 }

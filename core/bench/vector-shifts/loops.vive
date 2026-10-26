@@ -1,0 +1,84 @@
+import storage
+
+# Standalone permutations exercise full, short, empty and noncanonical loops.
+# The digest includes all live loop words as well as the final element order.
+proc loops in n:word start:word stop:word kind:word result?:word ok = result err =
+  locals vec:buffer<word> i:word value:word cursor:word limit:word item:word next:word status:word
+  buffer.init vec n else refused
+  set i 0
+fill:
+  lt i n else ready
+  add value i 1
+  buffer.put vec value else clear
+  add i i 1
+  jump fill
+ready:
+  set cursor start
+  set limit stop
+  set item 90
+  set next 77
+  eq kind 0 -> exchanges choose
+choose:
+  eq kind 1 -> swaps choose_alias
+choose_alias:
+  eq kind 2 -> aliased choose_middle
+choose_middle:
+  eq kind 4 -> exchange_one choose_limit
+choose_limit:
+  eq kind 5 -> limit_alias strided
+exchanges:
+  lt cursor limit else done
+exchange_one:
+  buffer.exchange vec cursor item else failed
+  add cursor cursor 1
+  jump exchanges
+swaps:
+  lt cursor limit else done
+  add next cursor 1
+  buffer.swap vec cursor next else failed
+  set cursor next
+  jump swaps
+aliased:
+  lt cursor limit else done
+  buffer.exchange vec cursor cursor else failed
+  add cursor cursor 1
+  jump aliased
+limit_alias:
+  lt cursor limit else done
+  buffer.exchange vec cursor limit else failed
+  add cursor cursor 1
+  jump limit_alias
+strided:
+  lt cursor limit else done
+  buffer.exchange vec cursor item else failed
+  add next next 1
+  add cursor cursor 2
+  jump strided
+done:
+  set status 1
+  jump observe
+failed:
+  set status 2
+observe:
+  mul result cursor 257
+  add result result next
+  mul result result 257
+  add result result limit
+  mul result result 257
+  add result result item
+  mul result result 257
+  add result result status
+drain:
+  buffer.take vec value else released
+  mul result result 257
+  add result result value
+  drop value
+  jump drain
+released:
+  drop vec
+  return ok
+clear:
+  drop vec
+refused:
+  return err
+end

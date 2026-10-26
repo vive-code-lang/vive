@@ -303,8 +303,6 @@ inductive Op where
   | reserve (buf : Nat) (capacity : Arg)
   | len (dst buf : Nat) | capacity (dst buf : Nat)
   | put (buf elem : Nat) | take (buf elem : Nat)
-  | insert (buf : Nat) (index : Arg) (elem : Nat)
-  | remove (buf : Nat) (index : Arg) (elem : Nat)
   | exchange (buf : Nat) (index : Arg) (elem : Nat)
   | swap (buf : Nat) (left right : Arg)
   | compactOpen (dst buf : Nat) | compactFinish (dst cursor : Nat)
@@ -325,7 +323,7 @@ inductive Op where
 def Op.mayFail : Op → Bool
   | .cmp .. | .divmod .. | .lookup .. | .alloc .. | .fromWords .. | .store .. | .load .. | .byteLoad .. | .byteStore ..
   | .openSpan .. | .openSlice .. | .borrowCell .. | .init .. | .reserve ..
-  | .put .. | .take .. | .insert .. | .remove .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .reserveGap .. | .shas .. | .sput .. | .stake ..
+  | .put .. | .take .. | .exchange .. | .swap .. | .releaseEmpty .. | .sinit .. | .reserveGap .. | .shas .. | .sput .. | .stake ..
   | .compactNext .. | .compactKeep .. | .compactLast .. | .smove .. | .equal .. | .call .. => true
   | _ => false
 

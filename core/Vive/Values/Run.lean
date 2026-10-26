@@ -300,16 +300,6 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
-  | .insert buf index elem => do
-    let (cap, cells) ← readBuffer slots buf
-    let i := (← readArg slots index).toNat
-    let some updated := IndexedBuffer.insert cells cap i (← liveAt slots elem) | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem none, mem⟩
-  | .remove buf index elem => do
-    let (cap, cells) ← readBuffer slots buf
-    let i := (← readArg slots index).toNat
-    let some (updated, old) := IndexedBuffer.remove cells i | return ⟨false, slots, mem⟩
-    return ⟨true, (slots.set! buf (some (.buffer cap updated))).set! elem (some old), mem⟩
   | .exchange buf index elem => do
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots index).toNat

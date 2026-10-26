@@ -178,26 +178,6 @@ static inline bool vv_buffer_init(vv_buffer *out, uint64_t count, size_t elem_si
     return true;
 }
 
-/* Indexed transfers shift complete typed values. Only the live prefix owns
-   elements; bytes past its new end are neither inspected nor destroyed. */
-static inline bool vv_buffer_insert(vv_buffer *buf, uint64_t index, const void *item, size_t stride) {
-    if (index > buf->len || buf->len == buf->cap) return false;
-    unsigned char *cell = (unsigned char *)buf->data + (size_t)index * stride;
-    if (index < buf->len) memmove(cell + stride, cell, (buf->len - (size_t)index) * stride);
-    memcpy(cell, item, stride);
-    ++buf->len;
-    return true;
-}
-
-static inline bool vv_buffer_remove(vv_buffer *buf, uint64_t index, void *out, size_t stride) {
-    if (index >= buf->len) return false;
-    unsigned char *cell = (unsigned char *)buf->data + (size_t)index * stride;
-    memcpy(out, cell, stride);
-    --buf->len;
-    if (index < buf->len) memmove(cell, cell + stride, (buf->len - (size_t)index) * stride);
-    return true;
-}
-
 /* [0, kept) and [read, len) own the live elements. Open, step and finish
    transfer custody of the same backing allocation without growing it. */
 typedef struct {
