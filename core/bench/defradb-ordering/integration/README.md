@@ -26,8 +26,8 @@ The test fetcher simulates physical index ordering. Root execution verifies
 ordering without an order node; child execution verifies actual fetch
 parameters but does not establish child sort elision. This is a real planner
 substitution experiment, not a storage-engine or database-server benchmark.
-The workstream subsequently reported all 652 query-crate unit tests passing;
-the compact retained planner record covers the 97-test run.
+The final workstream receipt also records all 652 query-crate unit tests
+passing, including these 97 planner tests.
 
 ## Reproduce on Linux
 

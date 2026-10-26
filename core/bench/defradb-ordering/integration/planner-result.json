@@ -5,5 +5,7 @@
   "tests_failed": 0,
   "scope": "query crate planner module including six added integration tests",
   "native_boundary_check": "thread-local calls increase during root and child planning; no explain call",
-  "core_export_revision": "686030fe99247086547a1313311142c062f7f9bc"
+  "core_export_revision": "686030fe99247086547a1313311142c062f7f9bc",
+  "all_query_unit_tests_passed": 652,
+  "all_query_unit_tests_failed": 0
 }
