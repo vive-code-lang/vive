@@ -237,6 +237,7 @@ access = &quot;read&quot; | &quot;write&quot; ;
 <p><a id="vc-007"></a></p>
 <h3 id="vc-007-values-compose-their-duties"><a class="rule-id" href="#vc-007">VC-007</a>Values compose their duties</h3>
 <p>An exact <code>import storage</code> in a root file or linked dependency selects the typed-storage route. Its grammar/checker is separate. It supports public/private nominal records, opaque resources, transparent type aliases, generics, initialized-prefix <code>buffer&lt;T&gt;</code>, sparse <code>slots&lt;T&gt;</code> and the scoped views/references in VC-005. Mutable or escaping references, custom destructors and mixing this route with the common concurrent-resource program remain unsupported.</p>
+<p>Procedure names must be unique within their defining module. Public procedure names must also be unique across the linked program. A call or byte-map mapper first resolves to a declaration in the calling module and otherwise to a public declaration. Independent modules may reuse the same private procedure name, including for generic helpers, tables and trusted foreign leaves. Native export of a foreign leaf requires authorization for its declaring module and uses its declared C symbol. <a href="../bench/foreign/private_names.py">Cross-module checks</a></p>
 <pre><code class="language-vive">import storage
 
 record Reading sensor:word samples:owner

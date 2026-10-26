@@ -261,11 +261,10 @@ private def callActual (d : Proc) (token : String) (position : Nat) : Result (Na
   unless (slotAt d i).ty.isByteView do throw s!"'{base}' is not a byte view"
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
-private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
+private def resolveCall (p : Program) (scope : ProcedureScope) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec
-  let callee ← findProc p name
-  if callee.isPrivate && callee.origin != d.origin then throw s!"procedure '{name}' is private to its module"
+  let callee ← scope.resolve d.origin name
   -- Keep nominal identities chosen inside aliases; a caller may bind the very
   -- same spelling as a type parameter. Hand-built lines have only raw syntax.
   let types ← match resolved with
@@ -280,7 +279,7 @@ private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List S
   let actuals ← names.zipIdx.mapM fun (token, i) => callActual d token i
   let indices := actuals.map Prod.fst
   checkCallArgs d indices (callArguments indices callee.args bindings)
-  return .call name types indices (actuals.filterMap Prod.snd)
+  return .call callee.name types indices (actuals.filterMap Prod.snd)
 
 private def wordBin : String → Option Bin
   | "add" => some .add | "sub" => some .sub | "mul" => some .mul
@@ -289,7 +288,7 @@ private def wordBin : String → Option Bin
 private def wordCmp : String → Option Cmp
   | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
 
-private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
+private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words : List String) (callTypes : Option (List Ty)) : Result Op := do
   let i := slotIndex d
   let w := wordArg d
   let dst := fun n => typedSlot d n .word
@@ -319,7 +318,7 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     return .drop src
   | "pack" :: name :: names => let r ← i name; return .pack r (← fieldsFor p d r names)
   | "unpack" :: name :: names => let r ← i name; return .unpack r (← fieldsFor p d r names)
-  | "call" :: spec :: names => resolveCall p d spec names callTypes
+  | "call" :: spec :: names => resolveCall p scope d spec names callTypes
   | ["owner.new", a, b] => return .alloc (← typedSlot d a .owner) (← w b)
   | ["owner.grow", a, b] => return .reserve (← typedSlot d a .owner) (← w b)
   | "owner.from" :: target :: values => return .fromWords (← typedSlot d target .owner) (← values.mapM w)
@@ -444,7 +443,7 @@ private def expandRefusals (d : Proc) : Proc := Id.run do
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
     body := if target.isSome then body else body.push { location := first.location, words := ["return", "err"] } }
 
-private def resolveLine (p : Program) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
+private def resolveLine (p : Program) (scope : ProcedureScope) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
     (d.labels.lookup s).elim (.error s!"unknown label '{s}'") (pure : Nat → Result Nat)
   let next : Result Nat := if pc+1 < sourceSize then pure (pc+1) else throw "control falls off the end of the procedure"
@@ -460,7 +459,7 @@ private def resolveLine (p : Program) (d : Proc) (sourceSize pc : Nat) (line : L
         let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
         table.check
         pure (.lookup (← typedSlot d index .word) table)
-      | none => resolveOp p d words line.resolvedCall
+      | none => resolveOp p scope d words line.resolvedCall
     match suffix with
     | [] =>
       if op.mayFail then throw "a fallible operation requires a failure edge"
@@ -622,9 +621,16 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     are trusted; foreign declarations do not have a checked implementation. -/
 def check (p : Program) : Result Checked := do
   -- A map's definition is its canonical loop, even for programmatic clients.
-  let p := { p with procs := p.procs.map fun d => match d.byteMap with
+  let p : Program := { p with procs := p.procs.map fun d => match d.byteMap with
     | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
     | none => d }
+  checkProcedureNames p.procs
+  let scope := ProcedureScope.bind p.procs
+  let procs : List Proc ← scope.mapM fun (_, d) => do
+    let some spec := d.byteMap | return d
+    let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
+    return { d with byteMap := some { spec with mapper := mapper.name } }
+  let p : Program := { p with procs }
   let records ← checkRecords p
   unique "procedure name" (p.procs.map (·.name))
   for d in p.procs do
@@ -643,7 +649,7 @@ def check (p : Program) : Result Checked := do
     let d := expandRefusals d
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
-      code := code.push (← atSource line.location (resolveLine p d sourceSize pc line))
+      code := code.push (← atSource line.location (resolveLine p scope d sourceSize pc line))
     let unwind ← checkFlow p d code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
