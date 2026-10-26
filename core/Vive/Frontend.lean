@@ -425,6 +425,7 @@ def elaborate [DecidableEq T] (rules : Language.Rules T Op Cut) (resolve : List 
   let frames := doc.frames.toList
   let mut owners := []
   for f in frames do
+    f.checkLayouts.mapError fun e => if f.origin.isEmpty then e else s!"{f.origin}: {e}"
     if (owners.lookup f.name).isSome then throw s!"duplicate frame '{f.name}'"
     owners := (f.name, f.origin) :: owners
   let names := doc.procs.toList.map Procedure.name

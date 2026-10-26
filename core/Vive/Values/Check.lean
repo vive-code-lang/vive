@@ -219,6 +219,32 @@ def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (S
 def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty)) : Result Unit :=
   args.forM fun (i, formal) => checkCallArg d indices i formal
 
+/-- Every argument in a checked call satisfied the actual slot check. -/
+theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
+    (ok : checkCallArgs d indices args = .ok ()) :
+    ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
+  induction args with
+  | nil => simp
+  | cons a rest ih =>
+    change (checkCallArg d indices a.1 a.2 >>= fun _ => checkCallArgs d indices rest) = .ok () at ok
+    cases h : checkCallArg d indices a.1 a.2 with
+    | error e => rw [h] at ok; cases ok
+    | ok u =>
+      cases u
+      rw [h] at ok
+      exact List.forall_mem_cons.mpr ⟨h, ih ok⟩
+
+/-- An admitted nominal argument has the declared name and all its type arguments,
+    and the argument list uses its slot exactly once. Its field layout is irrelevant. -/
+theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
+    {i : Nat} {name : String} {params : List Ty} (slots : args.map Prod.fst = indices)
+    (ok : checkCallArgs d indices args = .ok ()) (member : (i, .named name params) ∈ args) :
+    d.slots[i]!.ty = .named name params ∧ indices.count i = 1 := by
+  obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
+  have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
+  have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
+  exact ⟨eq_of_beq matchesTy, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+
 private def resolveCall (p : Program) (d : Proc) (spec : String) (names : List String)
     (resolved : Option (List Ty)) : Result Op := do
   let (name, spellings) ← nameArg spec

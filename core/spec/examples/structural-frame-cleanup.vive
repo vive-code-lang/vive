@@ -1,0 +1,11 @@
+import structural-frame.vive
+
+proc main in %Resource.empty ok %Resource.empty err %Resource.empty
+  call acquire else refused
+  cleanup
+  call acquire else refused
+  call finish else refused
+  return ok
+refused:
+  return err
+end

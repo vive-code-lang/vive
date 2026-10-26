@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.2",
+  "edition": "0.1-draft.3",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 2,
-  "core_reviewed_commit": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
+  "contract_revision": 3,
+  "core_reviewed_commit": "6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-only",
   "contracts": [
@@ -146,7 +146,7 @@
       "id": "VC-011",
       "title": "Libraries declare the protocol once",
       "surface_status": "specified-candidate",
-      "core_status": "primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap",
+      "core_status": "unique explicit frame layouts; typed nominal phases; general protocol/instance integration pending",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -598,18 +598,35 @@
       ]
     },
     {
-      "id": "same-shape-protocol-gap",
+      "id": "duplicate-frame-state-layout",
       "path": "core/design/protocol-obligations/client.vive",
       "profile": "system",
-      "kind": "known-gap",
+      "kind": "negative",
       "check": "check-exe",
-      "run": true,
       "contracts": [
         "VC-004",
         "VC-011",
         "VC-012"
       ],
-      "note": "Current Core accepts live-field-equivalent phases without proving the required terminal protocol action; this records the gap, not a lifecycle guarantee."
+      "note": "Duplicate explicit state layouts are refused at declaration, including reordered live fields; this is not nominal custody.",
+      "diagnostic": "frame Resource states 'pending' and 'ready' have the same live fields."
+    },
+    {
+      "id": "structural-frame-cleanup",
+      "path": "core/spec/examples/structural-frame-cleanup.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_saved": [
+        73
+      ],
+      "contracts": [
+        "VC-004",
+        "VC-011",
+        "VC-012"
+      ],
+      "note": "A single structural state permits cleanup and an implicit-full finalizer without a phase transition; marker 73 confirms the finalizer ran."
     },
     {
       "id": "derived-key-library",
@@ -803,6 +820,33 @@
         "VC-016"
       ],
       "note": "Native conformance also checks caller-visible words, both call returns and partial writes with the independent interleave model."
+    },
+    {
+      "id": "nominal-phases",
+      "path": "core/spec/examples/nominal-phases.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-011",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "nominal-phases-mismatch",
+      "path": "core/spec/examples/nominal-phases-mismatch.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-004",
+        "VC-007",
+        "VC-011",
+        "VC-012"
+      ],
+      "diagnostic": "expected Envelope<Job<Active>>, found Envelope<Job<Cancelled>>"
     }
   ],
   "surface_development_profile": {

@@ -92,8 +92,8 @@ def main():
         pending = EXAMPLE / "pending-read.vive"
         shutil.copyfile(pending, temp / pending.name)
         invalid = temp / "invalid.vive"
-        for action, diagnostic in (("drop cancelling", "'Cancelling' has no implicit disposer"),
-                                   ("call read_cancel cancelling again else refused", "expected Reading, found Cancelling")):
+        for action, diagnostic in (("drop cancelling", "'ReadJob<CancelRequested>' has no implicit disposer"),
+                                   ("call read_cancel cancelling again else refused", "expected ReadJob<ActiveRead>, found ReadJob<CancelRequested>")):
             invalid.write_text(CANCEL.format(action=action))
             r = subprocess.run([CORE / ".lake/build/bin/vive", "check", invalid], capture_output=True, text=True)
             assert r.returncode == 1 and diagnostic in r.stderr, r

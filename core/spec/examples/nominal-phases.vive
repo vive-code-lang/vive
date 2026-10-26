@@ -1,0 +1,17 @@
+import storage
+
+record Active
+record Cancelled
+resource Job<Phase> handle:word
+record Envelope<T> item:T
+
+proc phase_keep in value:Envelope<Job<Active>> ok value err value
+  return ok
+end
+
+proc same_phase in value:Envelope<Job<Active>> ok value err value
+  call phase_keep value else refused
+  return ok
+refused:
+  return err
+end

@@ -4,8 +4,11 @@ private foreign trusted nounwind proc worker_start c vw_start in job:word handle
 private foreign trusted nounwind proc worker_cancel c vw_cancel in handle:word ok handle err handle
 private foreign trusted nounwind proc worker_join c vw_join in handle:word kind?:word value?:word ok kind value err -
 
-resource Reading handle:word
-resource Cancelling handle:word
+record ActiveRead
+record CancelRequested
+resource ReadJob<Phase> handle:word
+type Reading = ReadJob<ActiveRead>
+type Cancelling = ReadJob<CancelRequested>
 
 proc read_start in job:word reading?:Reading ok job reading err job
   locals handle:word

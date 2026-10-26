@@ -36,19 +36,6 @@ private theorem repeated_reader {mode : Mode} {indices : List Nat} {i : Nat}
     change (true && decide (indices.count i > 1)) = false at ok
     simp [show indices.count i > 1 by omega] at ok
 
-private theorem forM_member {xs : List α} {check : α → Result Unit} (ok : xs.forM check = .ok ()) :
-    ∀ x ∈ xs, check x = .ok () := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    change (check x >>= fun _ => xs.forM check) = .ok () at ok
-    cases hx : check x with
-    | error e => rw [hx] at ok; cases ok
-    | ok u =>
-      cases u
-      rw [hx] at ok
-      exact List.forall_mem_cons.mpr ⟨hx, ih ok⟩
-
 private theorem actual_isByte {ty : Ty} {mode : Mode}
     (ok : (byteTy mode).acceptsCallArg ty = true) : ty.isByteView = true := by
   cases mode <;> cases ty <;> first | rfl | cases ok
@@ -81,8 +68,7 @@ theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × 
     args.Pairwise fun a b => ∀ x y, a.2 = byteTy x → b.2 = byteTy y →
       (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
   have admit (a : Nat × Ty) (member : a ∈ args) (m : Mode) (formal : a.2 = byteTy m) :=
-    checkCallArg_admitted (formal ▸ forM_member (check := fun a : Nat × Ty =>
-      checkCallArg d indices a.1 a.2) checked a member)
+    checkCallArg_admitted (formal ▸ checkCallArgs_member checked a member)
   have inheritLoan (a) (member : a ∈ args) (m) (formal : a.2 = byteTy m) :
       (callLoan frame a.1 m).reborrow (frame a.1).loan := by
     have ok := (admit a member m formal).2

@@ -10,7 +10,37 @@ inductive Ty where
   | word | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty)
   | ref (elem : Ty)
-  deriving BEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+namespace Ty
+
+mutual
+  /-- Nominal arguments participate in equality even when absent from the record fields. -/
+  def beq : Ty → Ty → Bool
+    | .word, .word | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
+    | .var x, .var y => x == y
+    | .named x xs, .named y ys => x == y && beqArgs xs ys
+    | .buf x, .buf y | .slots x, .slots y | .ref x, .ref y => beq x y
+    | _, _ => false
+  def beqArgs : List Ty → List Ty → Bool
+    | [], [] => true
+    | x :: xs, y :: ys => beq x y && beqArgs xs ys
+    | _, _ => false
+end
+
+theorem beq_iff (a b : Ty) : beq a b = true ↔ a = b := by
+  induction a using Ty.rec (motive_2 := fun xs => ∀ ys, beqArgs xs ys = true ↔ xs = ys) generalizing b
+  case nil ys => cases ys <;> simp [beqArgs]
+  case cons _ _ _ _ ys => cases ys <;> simp_all [beqArgs]
+  all_goals cases b <;> simp_all [beq]
+
+instance : BEq Ty := ⟨beq⟩
+
+instance : LawfulBEq Ty where
+  eq_of_beq h := (beq_iff _ _).mp h
+  rfl := (beq_iff _ _).mpr rfl
+
+end Ty
 
 /-- Substitute parameter names simultaneously; a caller's arguments are already
     in its own scope. Do not substitute into an inserted argument again. -/

@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.3 - contract revision 3
+
+Core source admission now rejects two explicit states of one frame that select the same live fields, including reordered fields and unused declarations. This narrows previously accepted source, so the paired edition and contract revision advance. Migration requires removing a redundant structural alias or using an admitted nominal resource family for distinct protocol phases. One explicit full/empty alias, implicit layouts and raw cleanup remain legal; the rule does not enforce terminal actions or dynamic instance identity. Surface grammar and implemented connectors are unchanged, and all VC/SF/RP identifiers remain.
+
+The former `same-shape-protocol-gap` fixture is superseded by `duplicate-frame-state-layout`, an exact-diagnostic negative using the original library. `structural-frame-cleanup` is a positive control that performs raw cleanup, reacquires a value and calls an implicit-full finalizer without a transition; its saved marker must be 73. Historical accepted runs remain evidence for their recorded revisions. The separate `051e391` nominal equality/admission proofs retain their original scope.
+
 ## 0.1-draft.2 - contract revision 2
 
 The Core target now documents typed word and byte views, explicit resources and recursive disposal requirements, scoped read references, indexed moves, structural ordering, stable sorting by a key with an independent payload, and bounded pure-word native tabulation. Typed hexadecimal operands and additive exit lists remain separate from the ordinary System grammar. The byte-view C entry has explicit interval admission, partial-write and host-lifetime boundaries; typed references do not cross that ABI.
@@ -38,6 +44,8 @@ The `7124ab6` Surface change adds `emit-core-export`, which lowers the existing 
 The `6ca1966` Core refactor shares exit occupancy between checking and emission and proves which initially vacant formal indices are written, in declaration order without duplicate indices. The emitter uses that list; provider initialization and physical pointer aliasing remain outside the proof. Existing source behavior, host ABI, Surface connector coverage and contract revision 2 are unchanged. The mixed true/false provider fixture is included in shared native conformance.
 
 The `2d2beff` review records private checked-fallback word copies and the shared per-exit write-footprint proof. Selected live words retain their exact reference-machine value and occupancy; passed call arguments and unknown operations stay by reference. Public signatures, source semantics, refusal and cleanup obligations, Surface connector coverage and contract revision 2 are unchanged. Conformance adds the caller-observing interleave fixture; native refinement and performance remain separate.
+
+The `051e391` review adds exact recursive type-equality and named-argument admission proofs, with the resolver slot-list premise and exactly one actual occurrence. The pending-read library uses two phantom `ReadJob` phases. Existing typed admission behavior, family-wide disposal, native ABI, Surface connector coverage and contract revision 2 are unchanged. Matching and mismatched nested-phase fixtures exercise the public checker; the separate ordinary System frame gap remains observed.
 
 ## 0.1-draft.1 - contract revision 1
 
@@ -78,3 +86,7 @@ Interface review at `1aba5507d04a2a4c6fb9ecc942bb5b6199386a90`: Reviewed f9e378b
 Interface review at `2f0c2e781b2e74c36832da5cae25713644d934a9`: Reviewed6ca1966 shared exit occupancy and proved foreign write indices; original formal positions/order, provider initialization, physical aliasing and Surface connector boundaries remain distinct.
 
 Interface review at `f290abc1ce047d1541a5772fc5ab05ec6c35dcdc`: Reviewed 2d2beff shared per-exit write footprints and immutable-word private fallback selection; exact reference slot value/occupancy, caller-visible effects, public ABI and native-renderer boundaries remain distinct.
+
+Interface review at `051e391b4098a276e6cff090e777c8c8b8c4e9ea`: Reviewed 051e391 recursive nominal equality, resolver-list correspondence and exact-one named argument theorem; typed phantom phases, family-wide disposal, provider behavior and the ordinary System frame gap remain distinct.
+
+Interface review at `6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e`: Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct.

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f290abc1ce047d1541a5772fc5ab05ec6c35dcdc",
+  "reviewed_commit": "6cfe1c8ec2e8cc26e7b5e790e1710c023db8292e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -193,5 +193,5 @@
       "path": "core/Vive/Values/WordInputs.lean"
     }
   ],
-  "review_reason": "Reviewed 2d2beff shared per-exit write footprints and immutable-word private fallback selection; exact reference slot value/occupancy, caller-visible effects, public ABI and native-renderer boundaries remain distinct."
+  "review_reason": "Reviewed 6cfe1c8 duplicate explicit frame-layout admission and its exact Nodup theorem; implicit layouts, structural cleanup, typed nominal resources and general lifecycle duties remain distinct."
 }
