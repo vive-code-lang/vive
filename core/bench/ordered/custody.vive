@@ -119,3 +119,82 @@ clear:
 refused:
   return err
 end
+
+private proc settle_value in payload:OrderedPending h:word ok h err h
+  locals data:owner id:word check:word
+  unpack payload data
+  owner.load id data 0 else release
+  owner.load check data 1 else release
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h check
+release:
+  drop data
+  return ok
+end
+
+# Modes select occupied replacement, vacant cancellation, retry, direct
+# insertion into an already located leaf, or cancellation on refused growth.
+proc entry_custody in mode:word result?:word ok mode result err mode
+  locals tree:BTreeMap<owner,OrderedPending> occupied:BTreeOccupied<owner,OrderedPending> vacant:BTreeVacant<owner,OrderedPending> key:owner value:OrderedPending old:OrderedPending pair:KeyValue<owner,OrderedPending> i:word cap:word rank:word id:word h:word observed:word occ:ref<BTreeOccupied<owner,OrderedPending>> vac:ref<BTreeVacant<owner,OrderedPending>> resident:ref<owner>
+  select.eq cap mode 3 8 4
+  call btree_init<owner,OrderedPending> tree cap else refused
+  set i 0
+  set h 0
+fill:
+  lt i 4 else open
+  add id i 10
+  call make_pending i id key value else clear
+  call btree_try_insert<owner,OrderedPending> tree key value else held_pair
+  add i i 1
+  jump fill
+open:
+  select.eq rank mode 0 2 4
+  set id 90
+  call make_pending rank id key value else clear
+  set observed 0
+  call btree_entry<owner,OrderedPending> tree key occupied old vacant -> replace missing
+replace:
+  ref.local occ occupied
+  ref.field resident occ key
+  ref.load observed resident 0 -> occupied_close occupied_close
+occupied_close:
+  drop resident
+  drop occ
+  add h observed 1
+restore:
+  call btree_occupied_close<owner,OrderedPending> occupied value tree else restore
+  call settle_value old h else finish
+  jump finish
+missing:
+  ref.local vac vacant
+  ref.field resident vac key
+  ref.load observed resident 0 -> vac_read vac_read
+vac_read:
+  drop resident
+  drop vac
+  add h observed 1
+  eq mode 1 -> cancel insert
+insert:
+  call btree_vacant_insert<owner,OrderedPending> vacant value tree -> finish retained
+retained:
+  mul h h 33
+  add h h 7
+  eq mode 4 -> cancel insert
+cancel:
+  call btree_vacant_close<owner,OrderedPending> vacant tree key else cancel
+  pack pair key value
+  call settle_pair pair h else finish
+finish:
+  call empty_tree tree h else refused
+  set result h
+  return ok
+held_pair:
+  pack pair key value
+  call settle_pair pair h else clear
+clear:
+  call empty_tree tree h else refused
+refused:
+  return err
+end
