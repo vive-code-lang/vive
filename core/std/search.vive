@@ -1,0 +1,63 @@
+import storage
+
+# First position whose value is >= key (or > key when upper is set).
+# Indices are relative to this sorted span, including when it is a subspan.
+private proc search_bound in data:span key:word upper:word pos?:word ok data key upper pos err data key upper
+  locals end:word mid:word value:word
+  set pos 0
+  span.len end data
+again:
+  lt pos end -> probe done
+probe:
+  sub mid end pos
+  shr mid mid 1
+  add mid pos mid
+  span.load value data mid else broken
+  lt value key -> after decide
+decide:
+  eq upper 0 -> before equal
+equal:
+  eq value key -> after before
+after:
+  add pos mid 1
+  jump again
+before:
+  set end mid
+  jump again
+done:
+  return ok
+broken:
+  fault
+end
+
+proc lower_bound in data:span key:word pos?:word ok data key pos err data key
+  locals upper:word
+  set upper 0
+  call search_bound data key upper pos else broken
+  return ok
+broken:
+  fault
+end
+
+proc upper_bound in data:span key:word pos?:word ok data key pos err data key
+  locals upper:word
+  set upper 1
+  call search_bound data key upper pos else broken
+  return ok
+broken:
+  fault
+end
+
+# Success returns the first equal index. A miss returns the insertion index.
+proc binary_search in data:span key:word pos?:word ok data key pos err data key pos
+  locals value:word
+  call lower_bound data key pos else broken
+  span.load value data pos else missing
+  eq value key -> found missing
+found:
+  return ok
+missing:
+  return err
+broken:
+  fault
+end

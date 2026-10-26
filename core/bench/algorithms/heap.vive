@@ -1,0 +1,91 @@
+import storage
+import ../../std/binary_heap.vive
+
+record Ticket rank:word payload:owner
+
+private proc add_ticket in heap:BinaryHeap<Ticket> id:word ok = err =
+  locals item:Ticket data:owner rank:word second:word
+  xor second id 90
+  owner.from data id second else refused
+  mul rank id 2654435761
+  shr rank rank 8
+  and rank rank 63
+  pack item rank data
+  call heap_push<Ticket> heap item else incoming
+  return ok
+incoming:
+  drop item
+refused:
+  return err
+end
+
+private proc pop_ticket in heap:BinaryHeap<Ticket> digest:word ok = err =
+  locals item:Ticket rank:word data:owner first:word second:word
+  call heap_pop<Ticket> heap item else empty
+  unpack item rank data
+  owner.load first data 0 else broken
+  owner.load second data 1 else broken
+  drop data
+  mul digest digest 33
+  add digest digest rank
+  mul digest digest 33
+  add digest digest first
+  mul digest digest 33
+  add digest digest second
+  return ok
+broken:
+  fault
+empty:
+  return err
+end
+
+proc heap_run in n:word reserved:word result?:word ok n reserved result err n reserved
+  locals heap:BinaryHeap<Ticket> cap:word i:word half:word end:word size:word
+  set cap 0
+  eq reserved 0 -> init reserve
+reserve:
+  set cap n
+init:
+  call heap_init<Ticket> heap cap else refused
+  set result 0
+  set i 0
+fill:
+  lt i n -> one first_pop
+one:
+  call add_ticket heap i else failed
+  add i i 1
+  jump fill
+first_pop:
+  shr half n 1
+  set i 0
+remove:
+  lt i half -> pop refill
+pop:
+  call pop_ticket heap result else broken
+  add i i 1
+  jump remove
+refill:
+  set i n
+  add end n half
+more:
+  lt i end -> add drain
+add:
+  call add_ticket heap i else failed
+  add i i 1
+  jump more
+drain:
+  call heap_len<Ticket> heap size else broken
+  eq size n -> remaining broken
+remaining:
+  call pop_ticket heap result -> remaining done
+done:
+  drop heap
+  return ok
+failed:
+  drop result
+  drop heap
+refused:
+  return err
+broken:
+  fault
+end

@@ -1,0 +1,69 @@
+import storage
+import ../../std/binary_heap.vive
+
+private record Entry priority:word data:owner
+
+private proc make_entry in out?:Entry priority:word ok out priority err priority
+  locals data:owner word:word
+  owner.from data priority else refused
+  set word priority
+  pack out word data
+  return ok
+refused:
+  return err
+end
+
+private proc verify_entry in item:Entry expected:word ok expected err expected
+  locals priority:word data:owner value:word
+  unpack item priority data
+  eq priority expected else held
+  owner.load value data 0 else held
+  drop data
+  eq value expected else failed
+  return ok
+held:
+  drop data
+failed:
+  return err
+end
+
+# If the second backing allocation refuses, retry the same incoming owner
+# against the original heap, then extract both original payloads in order.
+proc retry in result?:word ok result err -
+  locals heap:BinaryHeap<Entry> item:Entry cap:word hi:word lo:word n:word
+  set cap 1
+  set hi 9
+  set lo 4
+  call heap_init<Entry> heap cap else refused
+  call make_entry item hi else finished
+  call heap_push<Entry> heap item else incoming
+  call make_entry item lo else finished
+  set result 0
+  call heap_push<Entry> heap item -> drain retry
+retry:
+  call heap_len<Entry> heap n else pending
+  eq n 1 else pending
+  set result 1
+  call heap_push<Entry> heap item else pending
+drain:
+  call heap_pop<Entry> heap item else broken
+  call verify_entry item hi else broken
+  call heap_pop<Entry> heap item else broken
+  call verify_entry item lo else broken
+  call heap_pop<Entry> heap item -> unexpected empty
+empty:
+  drop heap
+  return ok
+unexpected:
+  fault
+pending:
+  fault
+broken:
+  fault
+incoming:
+  drop item
+finished:
+  drop heap
+refused:
+  return err
+end
