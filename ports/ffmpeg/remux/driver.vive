@@ -64,12 +64,16 @@ failed:
 end
 
 private proc copy_packets in input:RemuxInput writer:RemuxWriter video:word audio:word video_out:word audio_out:word copyinkf:word count?:word ok = count err =
-  locals shell:RemuxShell pending:RemuxPending mapped:RemuxMapped index:word key:word why:word dest:word n:word video_started:word audio_started:word
+  locals shell:RemuxShell pending:RemuxPending mapped:RemuxMapped index:word key:word why:word dest:word n:word video_started:word audio_started:word video_next:word audio_next:word video_last:word audio_last:word
   call remux_packet shell ?
   set n 0
   # Each output stream independently waits for a key packet unless -copyinkf allows startup.
   set video_started copyinkf
   set audio_started copyinkf
+  set video_next 0x8000000000000000
+  set audio_next 0x8000000000000000
+  set video_last 0x8000000000000000
+  set audio_last 0x8000000000000000
 read:
   call remux_read input shell pending index key why -> packet stopped
 packet:
@@ -79,6 +83,8 @@ other:
 choose_audio:
   eq index audio -> audio_packet skip
 video_packet:
+  # Demux clocks advance even for leading packets that stream-copy discards.
+  call remux_clock_packet pending video_next else timing_failed
   eq video_started 1 -> map_video first_video
 first_video:
   set video_started key
@@ -87,6 +93,7 @@ map_video:
   set dest video_out
   jump map
 audio_packet:
+  call remux_clock_packet pending audio_next else timing_failed
   eq audio_started 1 -> map_audio first_audio
 first_audio:
   set audio_started key
@@ -94,17 +101,26 @@ first_audio:
 map_audio:
   set dest audio_out
 map:
-  drop index
   drop key
   call remux_map pending writer dest mapped else abandon
-  call remux_write mapped input writer shell else failed
+  eq index video -> write_video write_audio
+write_video:
+  call remux_write mapped input writer shell video_last else failed
+  jump written
+write_audio:
+  call remux_write mapped input writer shell audio_last else failed
+written:
+  drop index
   add n n 1
   jump read
 skip:
   drop index
   drop key
   call remux_discard pending input shell -> read failed
+timing_failed:
+  drop key
 abandon:
+  drop index
   call remux_discard pending input shell -> failed failed
 stopped:
   eq why 1 -> retry terminal

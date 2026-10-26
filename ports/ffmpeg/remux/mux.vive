@@ -8,7 +8,7 @@ resource RemuxWriter h:word
 resource RemuxEnded h:word
 resource RemuxShell h:word
 resource RemuxPending input:word packet:word
-resource RemuxMapped input:word writer:word packet:word
+resource RemuxMapped input:word writer:word packet:word pts:word dts:word nonstrict:word
 
 private foreign trusted nounwind proc raw_input c vm_input_open in h?:word ok h err -
 private foreign trusted nounwind proc raw_count c vm_input_streams in h:word n?:word ok = n err =
@@ -18,9 +18,11 @@ private foreign trusted nounwind proc raw_add c vm_add_stream in input:word outp
 private foreign trusted nounwind proc raw_header c vm_header in h:word ok = err =
 private foreign trusted nounwind proc raw_shell c vm_packet_new in h?:word ok h err -
 private foreign trusted nounwind proc raw_read c vm_read in input:word packet:word index?:word key?:word why?:word ok = index key err = why
-private foreign trusted nounwind proc raw_map c vm_map in input:word writer:word packet:word dest:word ok = err =
+private foreign trusted nounwind proc raw_clock_inputs c vm_clock_inputs in input:word packet:word pts?:word dts?:word lead?:word duration?:word audio_frame?:word field?:word ok = pts dts lead duration audio_frame field err =
+private foreign trusted nounwind proc raw_set_dts c vm_set_dts in input:word packet:word estimated:word ok = err =
+private foreign trusted nounwind proc raw_map c vm_map in input:word writer:word packet:word dest:word pts?:word dts?:word nonstrict?:word ok = pts dts nonstrict err =
 private foreign trusted nounwind proc raw_drop c vm_drop in packet:word ok = err =
-private foreign trusted nounwind proc raw_write c vm_write in writer:word packet:word ok = err =
+private foreign trusted nounwind proc raw_write c vm_write in writer:word packet:word pts:word dts:word ok = err =
 private foreign trusted nounwind proc raw_trailer c vm_trailer in writer:word ok = err =
 private foreign trusted nounwind proc raw_free c vm_packet_free in h:word ok - err -
 private foreign trusted nounwind proc raw_close_output c vm_output_close in h:word ok - err -
@@ -109,6 +111,69 @@ failed:
   return err
 end
 
+# Input clock in microseconds. AV_NOPTS_VALUE is the vacant clock and timestamp.
+# Known DTS resets the estimate; missing DTS continues from the preceding packet.
+proc remux_dts_step in next:word pts:word dts:word lead:word duration:word audio_frame:word field:word estimate?:word ok = estimate err =
+  locals current:word step:word biased:word room:word
+  eq dts 0x8000000000000000 -> missing observed
+observed:
+  set current dts
+  jump increment
+missing:
+  eq next 0x8000000000000000 -> first continuing
+continuing:
+  set current next
+  jump increment
+first:
+  set current 0
+  eq pts 0x8000000000000000 -> initial have_pts
+have_pts:
+  set current pts
+initial:
+  # Sign-bit bias orders signed times as unsigned and reserves INT64_MIN.
+  xor biased current 0x8000000000000000
+  lt lead biased ?
+  sub current current lead
+increment:
+  eq audio_frame 0x8000000000000000 -> packet audio
+audio:
+  set step audio_frame
+  jump advance
+packet:
+  eq duration 0x8000000000000000 -> fields timed
+fields:
+  set step field
+  jump advance
+timed:
+  set step duration
+advance:
+  le step 0x7fffffffffffffff ?
+  xor biased current 0x8000000000000000
+  sub room 0xffffffffffffffff biased
+  le step room ?
+  add next current step
+  set estimate current
+  return ok
+end
+
+proc remux_clock_packet in pending:RemuxPending next:word ok = err =
+  locals i:word p:word pts:word dts:word lead:word duration:word audio_frame:word field:word following:word estimate:word
+  unpack pending i p
+  call raw_clock_inputs i p pts dts lead duration audio_frame field else retained
+  set following next
+  call remux_dts_step following pts dts lead duration audio_frame field estimate else retained
+  eq dts 0x8000000000000000 -> stamp done
+stamp:
+  call raw_set_dts i p estimate else retained
+done:
+  set next following
+  pack pending i p
+  return ok
+retained:
+  pack pending i p
+  return err
+end
+
 proc remux_discard in pending:RemuxPending input?:RemuxInput shell?:RemuxShell ok input shell err input shell
   locals i:word p:word
   unpack pending i p
@@ -123,11 +188,11 @@ failed:
 end
 
 proc remux_map in pending:RemuxPending writer:RemuxWriter dest:word mapped?:RemuxMapped ok dest mapped err pending writer dest
-  locals i:word o:word p:word
+  locals i:word o:word p:word pts:word dts:word nonstrict:word
   unpack pending i p
   unpack writer o
-  call raw_map i o p dest else retained
-  pack mapped i o p
+  call raw_map i o p dest pts dts nonstrict else retained
+  pack mapped i o p pts dts nonstrict
   return ok
 retained:
   pack pending i p
@@ -135,16 +200,76 @@ retained:
   return err
 end
 
+# Apply the output muxer's signed DTS rules after rescaling to the output time
+# base. For an inverted pair, clamp previous+1 between PTS and DTS (the median).
+proc remux_mux_times in previous:word pts:word dts:word nonstrict:word ok = err =
+  locals p:word d:word floor:word bound:word
+  eq dts 0x8000000000000000 -> done timestamps
+timestamps:
+  eq pts 0x8000000000000000 -> monotonic ordered
+ordered:
+  xor p pts 0x8000000000000000
+  xor d dts 0x8000000000000000
+  le d p -> monotonic median
+median:
+  eq previous 0x7fffffffffffffff -> refused pivot
+pivot:
+  add floor previous 1
+  xor bound floor 0x8000000000000000
+  lt bound p -> below upper
+upper:
+  lt d bound -> above middle
+below:
+  set dts pts
+  jump monotonic
+above:
+  set pts dts
+  jump monotonic
+middle:
+  set pts floor
+  set dts floor
+monotonic:
+  eq previous 0x8000000000000000 -> done known_previous
+known_previous:
+  set floor previous
+  eq nonstrict 0 -> strict compare
+strict:
+  eq previous 0x7fffffffffffffff -> refused increment
+increment:
+  add floor previous 1
+compare:
+  xor d dts 0x8000000000000000
+  xor bound floor 0x8000000000000000
+  lt d bound -> clamp done
+clamp:
+  xor p pts 0x8000000000000000
+  lt p d -> set_dts compare_pts
+compare_pts:
+  lt p bound -> set_pts set_dts
+set_pts:
+  set pts floor
+set_dts:
+  set dts floor
+done:
+  set previous dts
+  return ok
+refused:
+  return err
+end
+
 # av_interleaved_write_frame blanks the packet even on error. Only the empty
 # shell comes back; there is no remaining payload for a caller to retry or drop.
-proc remux_write in mapped:RemuxMapped input?:RemuxInput writer?:RemuxWriter shell?:RemuxShell ok input writer shell err input writer shell
-  locals i:word o:word p:word
-  unpack mapped i o p
-  call raw_write o p else failed
+proc remux_write in mapped:RemuxMapped input?:RemuxInput writer?:RemuxWriter shell?:RemuxShell previous:word ok input writer shell previous err input writer shell previous
+  locals i:word o:word p:word pts:word dts:word nonstrict:word
+  unpack mapped i o p pts dts nonstrict
+  call remux_mux_times previous pts dts nonstrict else discard
+  call raw_write o p pts dts else failed
   pack input i
   pack writer o
   pack shell p
   return ok
+discard:
+  call raw_drop p -> failed failed
 failed:
   pack input i
   pack writer o
