@@ -1,0 +1,34 @@
+import storage
+private proc acquire in mode:word out?:owner ok = out err =
+  locals temp:owner
+  lt 0 mode ?
+  owner.from temp 17 ?
+  eq mode 2 -> explode success
+success:
+  move temp out
+  return ok
+explode:
+  fault
+end
+private proc retain in item:owner mode:word ok = err =
+  lt mode 3 ?
+  return ok
+end
+proc work in mode:word result?:word ok = result err =
+  locals owned:owner
+  call acquire mode owned ?
+  call retain owned mode else cleanup
+  owner.load result owned 0 else cleanup
+  drop owned
+  return ok
+cleanup:
+  drop owned
+  return err
+end
+proc host in mode:word result?:word ok = result err =
+  call work mode result else report
+  return ok
+report:
+  set result 99
+  return ok
+end

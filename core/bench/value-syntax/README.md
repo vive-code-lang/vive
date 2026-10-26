@@ -1,0 +1,14 @@
+# Propagating an ordinary refusal
+
+On a fallible Core Values instruction, a trailing standalone `?` continues on success and returns the procedure’s declared error state on refusal.
+
+```vive
+proc read_header in src:bytes value?:word ok = value err =
+  bytes.read value src 0 u32be ?
+  return ok
+end
+```
+
+The elaborator uses the same ordinary failure edge and `return err` as a hand-written block. An owned local must be transferred or discharged before that edge. An argument listed on the error exit must still be live. Use an explicit failure label when a caller must clean up, retain a local for recovery, or choose another result. A native fault still takes the normal fault path. A successful final instruction still needs a valid successor.
+
+Run `python3 bench/value-syntax/propagate.py` from `core/` with the pinned Core tools built. The fixture covers clean refusal, retained and consumed owners, invalid propagated exits and a callee fault.

@@ -364,10 +364,25 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     return .cmp op (← w a) (← w b)
   | _ => malformed
 
-private def resolveLine (p : Program) (d : Proc) (pc : Nat) (line : Line) : Result Instr := do
+/-- This label contains whitespace and cannot be spelled as a source token. -/
+private def refusalLabel := "return err"
+
+/-- A standalone final `?` branches to an ordinary refusal. Share one return
+    block, including an existing source `return err` when one is present. -/
+private def expandRefusals (d : Proc) : Proc := Id.run do
+  let propagates := fun (line : Line) => line.words.getLast? == some "?"
+  let some first := d.body.find? propagates | return d
+  let target := d.body.findIdx? (·.words == ["return", "err"])
+  let body := d.body.map fun line => if propagates line then
+    { line with words := line.words.dropLast ++ ["else", refusalLabel] } else line
+  return { d with
+    labels := (refusalLabel, target.getD d.body.size) :: d.labels
+    body := if target.isSome then body else body.push { location := first.location, words := ["return", "err"] } }
+
+private def resolveLine (p : Program) (d : Proc) (sourceSize pc : Nat) (line : Line) : Result Instr := do
   let label := fun (s : String) =>
     (d.labels.lookup s).elim (.error s!"unknown label '{s}'") (pure : Nat → Result Nat)
-  let next : Result Nat := if pc+1 < d.body.size then pure (pc+1) else throw "control falls off the end of the procedure"
+  let next : Result Nat := if pc+1 < sourceSize then pure (pc+1) else throw "control falls off the end of the procedure"
   match line.words with
   | ["return", "ok"] => return .ret true
   | ["return", "err"] => return .ret false
@@ -517,7 +532,10 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
     | .step op yes no =>
       let (onYes, onNo) ← atSource loc (effect p d s op)
       work := (yes, onYes) :: work
-      if op.canTakeFailure then work := (no, onNo) :: work
+      if op.canTakeFailure then
+        -- Report an illegal propagated exit at its operation, not another site's shared return.
+        if d.body[pc]!.words.getLast? == some refusalLabel then atSource loc (checkReturn d onNo false)
+        work := (no, onNo) :: work
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
@@ -548,9 +566,11 @@ def check (p : Program) : Result Checked := do
   let procs ← p.procs.mapM fun d => do
     if d.foreignSymbol.isSome then
       return { decl := d, code := #[], unwind := #[] : CheckedProc }
+    let sourceSize := d.body.size -- success cannot fall through into an appended refusal
+    let d := expandRefusals d
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
-      code := code.push (← atSource line.location (resolveLine p d pc line))
+      code := code.push (← atSource line.location (resolveLine p d sourceSize pc line))
     let unwind ← checkFlow p d code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }

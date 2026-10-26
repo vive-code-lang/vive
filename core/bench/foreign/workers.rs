@@ -5,6 +5,8 @@ use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
+mod fd_probe;
+use fd_probe::fd_open;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Stage { Waiting, Selected, Finished }
@@ -49,8 +51,6 @@ fn read_worker(mut file: File, gate: Gate) -> ReadResult {
     wake.notify_all();
     result
 }
-
-fn fd_open(fd: RawFd) -> bool { std::fs::metadata(format!("/proc/self/fd/{fd}")).is_ok() }
 
 fn open_input(key: u64, input: Input) -> io::Result<(File, Option<UnixStream>)> {
     if matches!(input, Input::Socket) {

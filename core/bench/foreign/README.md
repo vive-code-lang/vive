@@ -1,6 +1,6 @@
 # Native resource adapters
 
-From `core/`, run `CC=gcc python3 bench/foreign/check.py` or set `CC=clang-18`. The driver compiles real Core clients to C, links them with Rust, and checks the resulting file, socket and thread effects on Linux.
+From `core/`, run `python3 bench/foreign/check.py`, optionally setting `CC`. The driver compiles Core clients to C, links them with Rust, and checks file, socket and thread effects on Linux and macOS. It probes live descriptors with POSIX `dup` and verifies that released descriptors fail with the same error as an invalid descriptor.
 
 The cursor cases distinguish consuming and retaining close errors. The two-job client exercises cancellation before selection, selection before cancellation and cancellation after completion. It also attempts two submissions with the same request key and handles failures while a sibling is still live. The socket case holds the peer open without bytes until join. Rust owns the worker and its descriptor, and Core owns the obligation to join. [Library](../../examples/resource/pending-read.vive) · [Client](../../examples/resource/read-jobs.vive) · [Worker and schedule controls](workers.rs)
 
