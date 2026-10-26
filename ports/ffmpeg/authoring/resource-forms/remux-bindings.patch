@@ -1,0 +1,82 @@
+--- a/ports/ffmpeg/remux/mux.vive
++++ b/ports/ffmpeg/remux/mux.vive
+@@ -28,12 +28,7 @@
+ private foreign trusted nounwind proc raw_close_output c vm_output_close in h:word ok - err -
+ private foreign trusted nounwind proc raw_close_input c vm_input_close in h:word ok - err -
+ 
+-proc remux_open in input?:RemuxInput ok input err -
+-  locals h:word
+-  call raw_input h ?
+-  pack input h
+-  return ok
+-end
++acquire remux_open input?:RemuxInput via raw_input
+ 
+ proc remux_count in input:RemuxInput n?:word ok = n err =
+   locals h:word
+@@ -57,12 +52,7 @@
+   return err
+ end
+ 
+-proc remux_new in config?:RemuxConfig ok config err -
+-  locals h:word
+-  call raw_output h ?
+-  pack config h
+-  return ok
+-end
++acquire remux_new config?:RemuxConfig via raw_output
+ 
+ proc remux_add in input:RemuxInput config:RemuxConfig index:word dest?:word ok = dest err =
+   locals i:word o:word
+@@ -89,12 +79,7 @@
+   return err
+ end
+ 
+-proc remux_packet in shell?:RemuxShell ok shell err -
+-  locals h:word
+-  call raw_shell h ?
+-  pack shell h
+-  return ok
+-end
++acquire remux_packet shell?:RemuxShell via raw_shell
+ 
+ # av_read_frame holds a reference on success and leaves the shell blank on
+ # any negative return. why is 0 at EOF, 1 on EAGAIN and 2 on a hard error.
+@@ -288,30 +273,10 @@
+   return err
+ end
+ 
+-proc remux_free in shell:RemuxShell ok - err -
+-  locals h:word
+-  unpack shell h
+-  call raw_free h ?
+-  return ok
+-end
+-
+-proc remux_abort_setup in config:RemuxConfig ok - err -
+-  locals h:word
+-  unpack config h
+-  call raw_close_output h ?
+-  return ok
+-end
+-
+-proc remux_close_output in ended:RemuxEnded ok - err -
+-  locals h:word
+-  unpack ended h
+-  call raw_close_output h ?
+-  return ok
+-end
+-
+-proc remux_close_input in input:RemuxInput ok - err -
+-  locals h:word
+-  unpack input h
+-  call raw_close_input h ?
+-  return ok
+-end
++consume remux_free shell:RemuxShell via raw_free
++
++consume remux_abort_setup config:RemuxConfig via raw_close_output
++
++consume remux_close_output ended:RemuxEnded via raw_close_output
++
++consume remux_close_input input:RemuxInput via raw_close_input

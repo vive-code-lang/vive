@@ -1,0 +1,14 @@
+{
+  "remux/bindings": "byte-identical ordinary checked source produced by the published sketch and the data-defined library",
+  "transcode/bindings": "byte-identical ordinary checked source produced by the published sketch and the data-defined library",
+  "current-source/remux/bindings": "byte-identical ordinary checked source produced by the published sketch and the data-defined library",
+  "current-source/transcode/bindings": "byte-identical ordinary checked source produced by the published sketch and the data-defined library",
+  "retaining_refusal_cannot_match_consume": "private local nounwind leaf and both return shapes must match",
+  "imported_resource_has_no_local_construction_authority": "resource must have the declared field types in this module",
+  "imported_leaf_is_not_a_local_host_declaration": "private local nounwind leaf and both return shapes must match",
+  "multi_owner_cannot_match_unary_resource": "resource must have the declared field types in this module",
+  "constructor_cannot_abandon_failure_result": "private local nounwind leaf and both return shapes must match",
+  "independent_retaining_policy": "checked 2 typed procedures",
+  "retry_on_refusal_uses_the_restored_owner": "checked 3 typed procedures",
+  "retry_after_consumption_rejected": "retaining-template.vive:16: 'f' is not definitely live (possibly moved, dropped, or uninitialized)"
+}

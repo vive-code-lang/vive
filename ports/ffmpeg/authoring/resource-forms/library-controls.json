@@ -1,0 +1,114 @@
+{
+  "ordinary_generic_moves_resource": {
+    "status": "accepted",
+    "diagnostic": "checked 33 typed procedures"
+  },
+  "abstract_resource_constructor": {
+    "status": "refused",
+    "diagnostic": "abstract_resource_constructor.vive:3: 'out' is not a record"
+  },
+  "abstract_resource_destructor": {
+    "status": "refused",
+    "diagnostic": "abstract_resource_destructor.vive:3: 'r' is not a record"
+  },
+  "callee_as_type_parameter": {
+    "status": "refused",
+    "diagnostic": "callee_as_type_parameter.vive:3: unknown procedure 'Leaf'"
+  },
+  "callee_constrained_formal": {
+    "status": "refused",
+    "diagnostic": "callee_constrained_formal.vive:2: expected a type parameter name or 'name:key', got 'Leaf:proc'"
+  },
+  "key_protocol_cannot_supply_foreign_leaf": {
+    "status": "refused",
+    "diagnostic": "key_protocol_cannot_supply_foreign_leaf.vive:7: 'RemuxInput' does not satisfy the key bound"
+  },
+  "matching_key_operation_is_a_legal_control": {
+    "status": "accepted",
+    "diagnostic": "checked 2 typed procedures"
+  },
+  "derive_the_fixed_key_operation": {
+    "status": "accepted",
+    "native_leaves": 0
+  },
+  "local_known_resource_and_fixed_leaf": {
+    "status": "accepted",
+    "diagnostic": "checked 5 typed procedures"
+  },
+  "module_local_generic_native_export": {
+    "status": "accepted",
+    "native_leaves": 2
+  },
+  "foreign_module_constructor": {
+    "status": "refused",
+    "diagnostic": "foreign_module_constructor.vive:3: record 'RemuxInput' is private to its module"
+  },
+  "foreign_module_destructor": {
+    "status": "refused",
+    "diagnostic": "foreign_module_destructor.vive:3: record 'RemuxInput' is private to its module"
+  },
+  "foreign_module_projected_word": {
+    "status": "refused",
+    "diagnostic": "foreign_module_projected_word.vive:5: record 'RemuxInput' is private to its module"
+  },
+  "cannot_import_private_native_leaf": {
+    "status": "refused",
+    "diagnostic": "cannot_import_private_native_leaf.vive:3: procedure 'raw_input' is private to its module"
+  },
+  "unacceptable_public_bits_constructor_allows_forgery": {
+    "status": "accepted",
+    "diagnostic": "checked 2 typed procedures"
+  },
+  "rogue_local_type_still_requires_its_own_host_grant": {
+    "status": "accepted",
+    "diagnostic": "checked 5 typed procedures"
+  },
+  "grant_for_mux_cannot_authorize_redeclared_C_symbol": {
+    "status": "refused",
+    "diagnostic": "foreign symbol 'vm_input_open' requires host trust for declaring module 'rogue_local_type_still_requires_its_own_host_grant.vive'"
+  },
+  "no_grant": {
+    "status": "refused",
+    "diagnostic": "foreign symbol 'vm_input_open' requires host trust for declaring module 'rogue_local_type_still_requires_its_own_host_grant.vive'"
+  },
+  "constructor_live_on_error": {
+    "status": "template_refused",
+    "diagnostic": "foreign ownership outcomes do not fit the selected template"
+  },
+  "destructor_retains_owner_on_error": {
+    "status": "template_refused",
+    "diagnostic": "foreign ownership outcomes do not fit the selected template"
+  },
+  "leaf_preserves_on_both_edges": {
+    "status": "template_refused",
+    "diagnostic": "foreign ownership outcomes do not fit the selected template"
+  },
+  "cannot_consume_a_multiowner_mapping": {
+    "status": "template_refused",
+    "diagnostic": "template needs one word field and one foreign word operand"
+  },
+  "cannot_use_dynamic_word_as_callback": {
+    "status": "template_refused",
+    "diagnostic": "template needs one word field and one foreign word operand"
+  },
+  "retaining_close_needs_explicit_edge": {
+    "status": "accepted",
+    "diagnostic": "checked 2 typed procedures"
+  },
+  "unconstrained_expansion_can_discard_a_retained_raw_handle": {
+    "status": "accepted",
+    "diagnostic": "checked 2 typed procedures"
+  },
+  "explicitly_readable_foreign_field": {
+    "status": "accepted",
+    "diagnostic": "checked 1 typed procedures"
+  },
+  "same_resource_private_handle_stays_private": {
+    "status": "refused",
+    "diagnostic": "same_resource_private_handle_stays_private.vive:5: record 'Device' is private to its module"
+  },
+  "readability_never_transfers_construction": {
+    "status": "refused",
+    "diagnostic": "readability_never_transfers_construction.vive:3: record 'Device' is private to its module"
+  }
+}
