@@ -59,10 +59,12 @@ def check_profile(stock, ffprobe, app, work):
     streams = probe(ffprobe, invalid)["streams"]
     same("wrong first audio and supported second", [s["sample_rate"] for s in streams[1:]], ["32000", "48000"])
     for source in (invalid, work / "audio_first_eof-video.mkv"):
-        out.write_bytes(b"previous destination")
-        refused = subprocess.run(command(app, source, out), capture_output=True, timeout=10)
+        dest = work / (source.stem + "-refused.mkv")
+        dest.write_bytes(b"previous destination")
+        refused = subprocess.run(command(app, source, dest), capture_output=True, timeout=10)
+        (work / (source.stem + "-refused.log")).write_bytes(refused.stderr)
         same("missing or unsupported first audio refuses", refused.returncode, 1)
-        same("refused before destination acquisition", out.read_bytes(), b"previous destination")
+        same("refused before destination acquisition", dest.read_bytes(), b"previous destination")
 
 
 def run(stock, ffprobe, app, work):
