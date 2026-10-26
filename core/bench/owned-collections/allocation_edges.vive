@@ -1,0 +1,60 @@
+import storage
+
+# The first owner is dropped without being read. Failure still matters. Each
+# subsequent refusal has its own result; failed growth must leave x in buf.
+proc allocation_edges in x:word result?:word ok x result err x
+  locals data:owner buf:buffer<word> table:slots<word> item:word
+  owner.from data else broken
+  drop data
+  owner.new data 0 else broken
+  drop data
+  buffer.init buf 0 else broken
+  buffer.reserve buf 0 else broken_buffer
+  drop buf
+  slots.init table 0 else broken
+  drop table
+
+  owner.from data x 42 else no_literal
+  drop data
+  owner.new data 2 else no_zeroed
+  drop data
+  buffer.init buf 1 else no_buffer
+  set item x
+  buffer.put buf item else broken_item
+  buffer.reserve buf 4 else no_growth
+  drop buf
+  slots.init table 2 else no_slots
+  drop table
+  owner.from data x 42 else no_key
+  value.hash result data
+  drop data
+  return ok
+
+no_literal:
+  set result 1
+  return ok
+no_zeroed:
+  set result 2
+  return ok
+no_buffer:
+  set result 3
+  return ok
+no_growth:
+  buffer.take buf item else broken_buffer
+  eq item x else broken_item
+  drop buf
+  set result 4
+  return ok
+no_slots:
+  set result 5
+  return ok
+no_key:
+  set result 6
+  return ok
+broken:
+  fault
+broken_buffer:
+  fault
+broken_item:
+  fault
+end

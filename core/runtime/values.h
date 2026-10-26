@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "allocation.h"
 
 /* Untimed tests can supply allocators with the same signatures as libc. */
 #ifndef VV_MALLOC
@@ -34,7 +35,8 @@ typedef struct vv_buffer {
 /* New owners have zeroed words. A successful empty owner needs no storage. */
 static inline bool vv_owner_new(vv_owner *out, uint64_t words) {
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;
-    uint64_t *data = words ? (uint64_t *)VV_CALLOC((size_t)words, sizeof(*data)) : NULL;
+    uint64_t *data = words
+        ? (uint64_t *)vv_allocation_result(VV_CALLOC((size_t)words, sizeof(*data))) : NULL;
     if (words && !data) return false;
     out->data = data;
     out->len = (size_t)words;
@@ -47,7 +49,7 @@ static inline bool vv_owner_from(vv_owner *out, const uint64_t *words, size_t co
     if (count) {
         if (count > SIZE_MAX / sizeof(*data)) return false;
         size_t bytes = count * sizeof(*data);
-        data = (uint64_t *)VV_MALLOC(bytes);
+        data = (uint64_t *)vv_allocation_result(VV_MALLOC(bytes));
         if (!data) return false;
         memcpy(data, words, bytes);
     }
@@ -67,7 +69,7 @@ static inline void vv_owner_drop(vv_owner *owner) {
 static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem_size) {
     if (count <= buf->cap) return true;
     if (count > SIZE_MAX / elem_size) return false;
-    void *data = VV_REALLOC(buf->data, (size_t)count * elem_size);
+    void *data = vv_allocation_result(VV_REALLOC(buf->data, (size_t)count * elem_size));
     if (!data) return false;
     buf->data = data;
     buf->cap = (size_t)count;
@@ -101,7 +103,7 @@ static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size
     if (count) {
         if (elem_size == SIZE_MAX || count > SIZE_MAX / (elem_size + 1)) return false;
         size_t n = (size_t)count;
-        slots.data = VV_REALLOC(NULL, n * (elem_size + 1));
+        slots.data = vv_allocation_result(VV_REALLOC(NULL, n * (elem_size + 1)));
         if (!slots.data) return false;
         slots.used = (unsigned char *)slots.data + n * elem_size;
         memset(slots.used, 0, n);
