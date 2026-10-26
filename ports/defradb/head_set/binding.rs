@@ -41,19 +41,14 @@ impl Operand {
     }
 }
 
-pub(super) fn compose(first: Func, next: Func) -> Func {
-    let select = |slot: u8, image: Image| {
+impl Image {
+    pub(super) fn then_at(self, slot: u8, next: Func) -> Self {
         let (true, source) = composition::evaluate::<Host>(
-            slot.into(), image.tag().into(), next.absent.tag().into(),
+            slot.into(), self.tag().into(), next.absent.tag().into(),
             next.ahead.tag().into(), next.live.tag().into(),
         ) else {
             unreachable!("all head-set images have a composition source")
         };
-        [image, next.absent, next.ahead, next.live][source as usize]
-    };
-    Func {
-        absent: select(TO_ABSENT, first.absent),
-        ahead: select(TO_AHEAD, first.ahead),
-        live: select(TO_LIVE, first.live),
+        [self, next.absent, next.ahead, next.live][source as usize]
     }
 }
