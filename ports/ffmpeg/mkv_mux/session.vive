@@ -1,4 +1,5 @@
 import policy.vive
+import position.vive
 
 # Only the native entry guard can mint a writer. Once a packet is dequeued,
 # it owns that exact writer until emission or discard restores it.
@@ -61,10 +62,7 @@ end
 
 private proc mkv_patch_extent in job:word pos:word endpos:word ok = err =
   locals size:word
-  le pos endpos ?
-  sub size endpos pos
-  le 8 size ?
-  sub size size 8
+  call ebml_payload_offset pos endpos size ?
   call io_patch_size job pos size ?
   return ok
 end
