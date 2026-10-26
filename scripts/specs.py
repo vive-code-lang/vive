@@ -333,6 +333,8 @@ def conformance(lake=None):
         run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
         compaction = run([sys.executable, core / 'bench/vector-compact/check.py', '--sanitize']).strip()
+        cursor_vacancies = run([sys.executable, core / 'bench/cursor-vacancy/check.py',
+                                '--sanitize', '--out', temporary / 'cursor-vacancy']).strip()
         byte_windows_reference = run([lake or shutil.which('lake') or 'lake', 'env', 'lean', '--run',
                                       'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive']).strip()
         byte_windows_native = run([sys.executable, core / 'bench/byte-windows/native.py', '--sanitize']).strip()
@@ -376,6 +378,7 @@ def conformance(lake=None):
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'storage_growth': storage_growth,
               'compaction': compaction,
+              'cursor_vacancies': cursor_vacancies,
               'byte_windows_reference': byte_windows_reference,
               'byte_windows_native': byte_windows_native,
               'resident_key_reads': resident_key_reads,

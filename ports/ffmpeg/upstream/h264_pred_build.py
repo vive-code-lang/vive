@@ -10,20 +10,11 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 from h264_idct_build import FLAGS
 OUT = CACHE / "h264-pred-spatial"
-ENTRIES = ("h264_pred_square", "h264_pred_direction4")
+ENTRIES = ("h264_pred_square", "h264_pred_direction4", "h264_pred_chroma")
 
 
-def build(out, archive, native, cc, jobs):
-    out.mkdir(parents=True, exist_ok=True)
-    src, target, link = out / "src-vive", out / "vive", out / "link"
-    prepare(src, archive)
-    target.mkdir(exist_ok=True)
-    link.mkdir(exist_ok=True)
-    patch = HERE / "h264_pred.patch"
-    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(out))
-    if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
-                      env=env, capture_output=True).returncode:
-        subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
+def library(link, native, cc):
+    link.mkdir(parents=True, exist_ok=True)
     objects = []
     for name in ENTRIES:
         source = link / (name + ".c")
@@ -34,7 +25,22 @@ def build(out, archive, native, cc, jobs):
         subprocess.run([cc, "-O3", "-std=c11", "-fPIC", "-I", REPO / "core/runtime",
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
-    subprocess.run(["ar", "rcs", link / "libvive_h264_pred.a", *objects], check=True)
+    archive = link / "libvive_h264_pred.a"
+    subprocess.run(["ar", "rcs", archive, *objects], check=True)
+    return archive
+
+
+def build(out, archive, native, cc, jobs):
+    out.mkdir(parents=True, exist_ok=True)
+    src, target, link = out / "src-vive", out / "vive", out / "link"
+    prepare(src, archive)
+    target.mkdir(exist_ok=True)
+    patch = HERE / "h264_pred.patch"
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(out))
+    if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
+                      env=env, capture_output=True).returncode:
+        subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
+    library(link, native, cc)
     (src / "libavcodec/h264pred.c").touch()
     subprocess.run([src / "configure", *FLAGS, "--cc=" + cc, "--enable-version3",
                     "--enable-libvive-h264-pred", f"--extra-cflags=-I{HERE}", f"--extra-ldflags=-L{link}"],

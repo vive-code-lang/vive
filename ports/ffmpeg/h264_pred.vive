@@ -102,7 +102,7 @@ done:
   return ok
 end
 
-private proc pred_gradient in plane:bytes center:word step:word unit:word slope?:word ok = slope err =
+private proc pred_gradient in plane:bytes center:word step:word unit:word radius:word slope?:word ok = slope err =
   locals k:word delta:word above:word below:word hi:word lo:word total:word
   set total 0
   set k 1
@@ -118,34 +118,48 @@ pair:
   drop hi
   drop lo
   add k k 1
-  lt k 9 -> pair scale
+  le k radius -> pair scale
 scale:
+  eq radius 4 -> small large
+small:
+  mul slope total 17
+  add slope slope 16
+  sar slope slope 5 32
+  return ok
+large:
   mul slope total 5
   add slope slope 32
   sar slope slope 6 32
   return ok
 end
 
-private proc pred_plane16 in plane:mutbytes origin:word top:word left:word stride:word unit:word depth:word ok = err =
-  locals at:word h:word v:word a:word b:word sample:word hi:word lo:word cap:word row:word col:word start:word pixel_step:word
+private proc pred_plane in plane:mutbytes origin:word top:word left:word stride:word unit:word depth:word cols:word rows:word ok = err =
+  locals at:word h:word v:word a:word b:word sample:word hi:word lo:word cap:word row:word col:word start:word pixel_step:word hx:word vy:word rx:word ry:word
   set pixel_step unit
-  mul at unit 7
+  shr rx cols 1
+  shr ry rows 1
+  sub hx rx 1
+  sub vy ry 1
+  mul at unit hx
   add at at top
-  call pred_gradient plane at pixel_step unit h ?
-  mul at stride 7
+  call pred_gradient plane at pixel_step unit rx h ?
+  mul at stride vy
   add at at left
-  call pred_gradient plane at stride unit v ?
-  mul at unit 15
+  call pred_gradient plane at stride unit ry v ?
+  sub at cols 1
+  mul at unit at
   add at at top
   call pred_read plane at unit hi ?
-  mul at stride 15
+  sub at rows 1
+  mul at stride at
   add at at left
   call pred_read plane at unit lo ?
   add a hi lo
   add a a 1
   mul a a 16
-  add b h v
-  mul b b 7
+  mul b hx h
+  sub a a b
+  mul b vy v
   sub a a b
   shl cap 1 depth
   sub cap cap 1
@@ -163,12 +177,12 @@ pixel:
   add at at unit
   add b b h
   add col col 1
-  lt col 16 -> pixel advance
+  lt col cols -> pixel advance
 advance:
   add a a v
   add start start stride
   add row row 1
-  lt row 16 -> line done
+  lt row rows -> line done
 done:
   return ok
 end
@@ -178,7 +192,7 @@ private table pred_edges u8
   1 2 3 7 2 1 0   1 7 7 7 1 2
 end
 
-private proc pred_layout in plane:bytes origin:word stride:word depth:word side:word edges:word u?:word t?:word l?:word ok = u t l err =
+private proc pred_layout_grid in plane:bytes origin:word stride:word depth:word cols:word rows:word edges:word u?:word t?:word l?:word ok = u t l err =
   locals unit:word width:word bit:word need:word pitch:word n:word top:word left:word limit:word
   lt 14 depth -> failed depth_mask
 depth_mask:
@@ -187,7 +201,7 @@ depth_mask:
   eq bit 0 -> failed dimensions
 dimensions:
   select.eq unit depth 8 1 2
-  mul width side unit
+  mul width cols unit
   sub pitch 0 stride
   select.lt pitch stride 0x8000000000000000 stride pitch
   lt pitch width -> failed alignment
@@ -196,7 +210,7 @@ alignment:
   and bit bit pitch
   eq bit 0 -> output failed
 output:
-  call pred_rows plane origin stride side width ?
+  call pred_rows plane origin stride rows width ?
   set top origin
   set left origin
   and need edges 1
@@ -227,7 +241,7 @@ check_left:
   lt origin unit -> failed left_rows
 left_rows:
   sub left origin unit
-  call pred_rows plane left stride side unit ?
+  call pred_rows plane left stride rows unit ?
 admitted:
   set u unit
   set t top
@@ -237,10 +251,17 @@ failed:
   return err
 end
 
+private proc pred_layout in plane:bytes origin:word stride:word depth:word side:word edges:word u?:word t?:word l?:word ok = u t l err =
+  locals rows:word
+  set rows side
+  call pred_layout_grid plane origin stride depth side rows edges u t l ?
+  return ok
+end
+
 # Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
 # origin is the offset of the first destination sample in the admitted plane.
 proc h264_pred_square in plane:mutbytes origin:word stride:word depth:word side:word mode:word out?:word ok = out err =
-  locals unit:word width:word bit:word top:word left:word value:word a:word b:word shift:word pattern:word repeat:word at:word row:word copy:word pixel_step:word
+  locals unit:word width:word bit:word top:word left:word value:word a:word b:word shift:word pattern:word repeat:word at:word row:word copy:word pixel_step:word plane_rows:word
   eq side 16 -> mode_check four
 four:
   eq side 4 -> small_mode failed
@@ -255,7 +276,8 @@ dimensions:
   mul width side unit
   eq mode 3 -> planar basic
 planar:
-  call pred_plane16 plane origin top left stride unit depth ?
+  set plane_rows side
+  call pred_plane plane origin top left stride unit depth side plane_rows ?
   jump done
 basic:
   set a 0
@@ -495,6 +517,249 @@ next:
   lt row side -> line done
 done:
   set out 16
+  return ok
+failed:
+  return err
+end
+
+# Chroma uses eight columns and two or four bands of four rows. Special
+# MBAFF DC modes have different left-neighbor availability in each band.
+private table chroma_edge_flags u8
+  1 2 1 7 0 1 0 1 1 0 0
+end
+
+private table chroma_left_bands u8
+  # Bits 0..3 select each group of four left samples.
+  0 15 15 15 15 0 0 1 14 13 14
+end
+
+private proc chroma_band_sum in plane:bytes origin:word stride:word unit:word band:word flags:word result?:word ok = result err =
+  locals bit:word pos:word rows:word
+  shl bit 1 band
+  and bit bit flags
+  eq bit 0 -> zero inspect
+zero:
+  set result 0
+  return ok
+inspect:
+  mul pos band 4
+  mul pos pos stride
+  add pos pos origin
+  lt pos unit -> failed admit
+admit:
+  sub pos pos unit
+  set rows 4
+  call pred_rows plane pos stride rows unit ?
+  call pred_sum plane pos stride rows unit result ?
+  return ok
+failed:
+  return err
+end
+
+private proc chroma_dc_values in band:word mode:word midpoint:word left:word top0:word top1:word a?:word b?:word ok = a b err =
+  locals t0:word t1:word l:word
+  add t0 top0 2
+  shr t0 t0 2
+  add t1 top1 2
+  shr t1 t1 2
+  add l left 2
+  shr l l 2
+  eq mode 6 -> neutral top
+top:
+  eq mode 5 -> top_only special_top
+special_top:
+  eq mode 7 -> top_only left_only
+top_only:
+  set a t0
+  set b t1
+  return ok
+left_only:
+  eq mode 4 -> left_dc skip1
+skip1:
+  eq mode 9 -> left_or_neutral1 skip0
+left_or_neutral1:
+  eq band 1 -> neutral left_dc
+skip0:
+  eq mode 10 -> left_or_neutral0 mixed
+left_or_neutral0:
+  eq band 0 -> neutral left_dc
+left_dc:
+  set a l
+  set b l
+  return ok
+neutral:
+  set a midpoint
+  set b midpoint
+  return ok
+mixed:
+  eq band 0 -> first lower
+first:
+  set b t1
+  eq mode 8 -> first_top first_both
+first_top:
+  set a t0
+  return ok
+first_both:
+  add a top0 left
+  add a a 4
+  shr a a 3
+  return ok
+lower:
+  set a l
+  add b top1 left
+  add b b 4
+  shr b b 3
+  return ok
+end
+
+proc h264_pred_chroma in plane:mutbytes origin:word stride:word depth:word height:word mode:word out?:word ok = out err =
+  locals cols:word edges:word unit:word top:word left:word width:word flags:word l0:word l1:word l2:word l3:word band:word top0:word top1:word four:word half:word offset:word row:word dest:word next:word pattern:word repeat:word copy:word mid:word a:word b:word stripe:word sum:word which:word effective:word tight:word count:word
+  eq height 8 -> mode_check tall
+tall:
+  eq height 16 -> mode_check failed
+mode_check:
+  lt 10 mode -> failed layout
+layout:
+  set cols 8
+  set edges mode
+  call chroma_edge_flags edges ?
+  call pred_layout_grid plane origin stride depth cols height edges unit top left ?
+  mul width cols unit
+  select.eq repeat unit 1 0x0101010101010101 0x0001000100010001
+  eq mode 3 -> planar simple
+planar:
+  call pred_plane plane origin top left stride unit depth cols height ?
+  jump done
+simple:
+  lt mode 2 -> basic dc
+basic:
+  set row 0
+  set dest origin
+  set pattern 0
+  select.eq copy mode 0 1 0
+each_row:
+  eq mode 0 -> write_line horizontal
+horizontal:
+  call pred_read plane left unit a ?
+  mul pattern a repeat
+  drop a
+  add left left stride
+write_line:
+  call pred_row plane dest top width pattern copy ?
+  add dest dest stride
+  add row row 1
+  lt row height -> each_row done
+dc:
+  set four 4
+  mul half four unit
+  set flags mode
+  call chroma_left_bands flags ?
+  set effective mode
+  set tight 0
+  eq height 16 -> overlap_geometry initial_band
+overlap_geometry:
+  eq width stride -> left_family initial_band
+left_family:
+  eq mode 4 -> split_halves partial_family
+partial_family:
+  eq mode 10 -> split_halves missing_lower
+missing_lower:
+  eq mode 9 -> deferred_mid initial_band
+deferred_mid:
+  # The reference writes the upper two left-DC bands, reads the lower
+  # two, then paints over band 1. With pitch == width, row 8's left
+  # sample aliases row 7's last destination. Band 1's input addresses
+  # are inside the destination rows even when it is logically unavailable.
+  set effective 4
+  set flags 15
+split_halves:
+  set tight 1
+initial_band:
+  set band 0
+  call chroma_band_sum plane origin stride unit band flags l0 ?
+  set band 1
+  call chroma_band_sum plane origin stride unit band flags l1 ?
+  set l2 0
+  set l3 0
+  eq height 8 -> top_sums lower_sums
+lower_sums:
+  drop l2
+  drop l3
+  set band 2
+  call chroma_band_sum plane origin stride unit band flags l2 ?
+  set band 3
+  call chroma_band_sum plane origin stride unit band flags l3 ?
+top_sums:
+  set top0 0
+  set top1 0
+  and which edges 1
+  eq which 0 -> bands top_in
+top_in:
+  drop top0
+  drop top1
+  set next unit
+  call pred_sum plane top next four unit top0 ?
+  add offset top half
+  call pred_sum plane offset next four unit top1 ?
+bands:
+  sub which depth 1
+  shl mid 1 which
+  set band 0
+  set dest origin
+  set copy 0
+stripe_start:
+  select.eq sum band 0 l0 l1
+  select.eq sum band 2 l2 sum
+  select.eq sum band 3 l3 sum
+  call chroma_dc_values band effective mid sum top0 top1 a b ?
+  mul a a repeat
+  mul b b repeat
+  set stripe 0
+stripe_row:
+  call pred_row plane dest top half a copy ?
+  add next dest half
+  call pred_row plane next top half b copy ?
+  add dest dest stride
+  add stripe stripe 1
+  lt stripe four -> stripe_row end_band
+end_band:
+  drop a
+  drop b
+  add band band 1
+  mul row band four
+  lt row height -> another override
+another:
+  eq tight 1 -> split_test stripe_start
+split_test:
+  eq band 2 -> reload stripe_start
+reload:
+  drop l2
+  drop l3
+  call chroma_band_sum plane origin stride unit band flags l2 ?
+  set which 3
+  call chroma_band_sum plane origin stride unit which flags l3 ?
+  jump stripe_start
+override:
+  eq mode effective -> mixed_test restore_mid
+restore_mid:
+  mul dest stride four
+  add dest origin dest
+  mul a mid repeat
+  set stripe 0
+restore_row:
+  call pred_row plane dest top width a copy ?
+  add dest dest stride
+  add stripe stripe 1
+  lt stripe four -> restore_row done
+mixed_test:
+  # L0T fills from top first, then recomputes the top-left 4x4 using
+  # both neighbors. This preserves FFmpeg's order for touching row edges.
+  eq mode 7 -> mixed_corner done
+mixed_corner:
+  set which 2
+  call h264_pred_square plane origin stride depth four which count ?
+done:
+  mul out cols height
   return ok
 failed:
   return err

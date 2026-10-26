@@ -32,9 +32,9 @@ end
 
 # DURATION is the optional physical Segment Info float, returned as width and
 # raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
-proc mkv_open in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+private proc mkv_header in src:bytes prefix:word segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
   locals n:word cursor:word tag:word a:word b:word open:word limit:word ta:word tb:word tick:word width:word bits:word
-  locals id:word fallback:word x:word y:word
+  locals id:word fallback:word x:word y:word amount:word publishedEnd:word
   bytes.len n src
   set cursor 0
   set tag 0
@@ -46,11 +46,29 @@ proc mkv_open in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word sc
   eq open 0 ?
   call mkv_document src a b ?
   set cursor b
-  call ebml_element src cursor n tag a b open ?
+  set amount 0
+  call ebml_head src cursor n tag a amount open ?
   eq tag 0x18538067 ?
-  eq b n ?
+  set limit n
+  eq open 0 -> finite_segment open_segment
+finite_segment:
+  add publishedEnd a amount
+  eq prefix 0 -> full partial
+full:
+  eq publishedEnd n ?
+  jump metadata
+partial:
+  le n publishedEnd ?
+  jump metadata
+open_segment:
+  eq prefix 0 -> measured unbounded
+measured:
+  set publishedEnd n
+  jump metadata
+unbounded:
+  set publishedEnd 0xffffffffffffffff
+metadata:
   set cursor a
-  set limit b
   set ta 0
   set tb 0
   set tick 0
@@ -104,13 +122,28 @@ advance:
 publish:
   lt 0 ta ?
   lt 0 tick ?
-  set segmentEnd limit
+  set segmentEnd publishedEnd
   set tracksStart ta
   set tracksEnd tb
   set scale tick
   set mediaStart cursor
   set durationWidth width
   set durationBits bits
+  return ok
+end
+
+proc mkv_open in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+  locals prefix:word
+  set prefix 0
+  call mkv_header src prefix segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits ?
+  return ok
+end
+
+# The reader retains complete metadata up to (but excluding) the first Cluster.
+proc mkv_open_prefix in src:bytes segmentEnd?:word tracksStart?:word tracksEnd?:word scale?:word mediaStart?:word durationWidth?:word durationBits?:word ok = segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits err =
+  locals prefix:word
+  set prefix 1
+  call mkv_header src prefix segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits ?
   return ok
 end
 

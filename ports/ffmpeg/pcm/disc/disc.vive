@@ -1,0 +1,338 @@
+import storage
+
+# Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
+private proc frame_load in src:bytes at:word bits:word big:word x?:word ok = x err =
+  eq bits 16 -> small large
+small:
+  eq big 0 -> small_le small_be
+small_le:
+  bytes.read x src at u16le ?
+  return ok
+small_be:
+  bytes.read x src at u16be ?
+  return ok
+large:
+  eq big 0 -> large_le large_be
+large_le:
+  bytes.read x src at u32le ?
+  return ok
+large_be:
+  bytes.read x src at u32be ?
+  return ok
+end
+
+private proc frame_store in dst:mutbytes at:word bits:word big:word x:word ok = err =
+  eq bits 16 -> small large
+small:
+  eq big 0 -> small_le small_be
+small_le:
+  bytes.write dst at u16le x ?
+  return ok
+small_be:
+  bytes.write dst at u16be x ?
+  return ok
+large:
+  eq big 0 -> large_le large_be
+large_le:
+  bytes.write dst at u32le x ?
+  return ok
+large_be:
+  bytes.write dst at u32be x ?
+  return ok
+end
+
+private proc dvd_s16 in src:bytes dst:mutbytes big:word encode:word size?:word ok = size err =
+  locals room:word tail:word at:word sample:word bits:word n:word
+  set bits 16
+  bytes.len n src
+  bytes.len room dst
+  le n room ?
+  and tail n 1
+  eq tail 0 ?
+  set at 0
+next:
+  eq at n -> done lane
+lane:
+  eq encode 1 -> write_packet read_packet
+write_packet:
+  call frame_load src at bits big sample ?
+  bytes.write dst at u16be sample ?
+  jump advance
+read_packet:
+  bytes.read sample src at u16be ?
+  call frame_store dst at bits big sample ?
+advance:
+  drop sample
+  add at at 2
+  jump next
+done:
+  set size n
+  return ok
+end
+
+# Mono stores pairs of high words followed by their low bits. Multichannel
+# groups have four lanes in interleaved frame order.
+private proc dvd_group in channels:word bits:word lanes?:word wire?:word native?:word ok = lanes wire native err =
+  le 1 channels ?
+  le channels 8 ?
+  eq channels 1 -> pair four
+pair:
+  set lanes 2
+  jump sizes
+four:
+  set lanes 4
+sizes:
+  mul wire lanes bits
+  shr wire wire 3
+  shl native lanes 2
+  return ok
+end
+
+proc dvd_decode in src:bytes dst:mutbytes bits:word channels:word big:word written?:word ok = written err =
+  locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word high:word low:word lane:word to:word sample:word extra:word
+  eq bits 16 -> small wide
+small:
+  set tail 0
+  call dvd_s16 src dst big tail written ?
+  return ok
+wide:
+  eq bits 20 -> geometry full
+full:
+  eq bits 24 ?
+geometry:
+  call dvd_group channels bits lanes wire native ?
+  bytes.len n src
+  bytes.len room dst
+  divmod groups tail n wire ?
+  eq tail 0 ?
+  divmod slots tail room native ?
+  le groups slots ?
+  set from 0
+  set to 0
+group:
+  eq from n -> done start
+start:
+  set high from
+  shl low lanes 1
+  add low low from
+  set lane 0
+next:
+  eq lane lanes -> advance load
+load:
+  bytes.read sample src high u16be ?
+  shl sample sample 16
+  bytes.load extra src low ?
+  eq bits 24 -> full_low nibble
+full_low:
+  shl extra extra 8
+  add low low 1
+  jump store
+nibble:
+  and tail lane 1
+  eq tail 0 -> first second
+first:
+  and extra extra 240
+  shl extra extra 8
+  jump store
+second:
+  and extra extra 15
+  shl extra extra 12
+  add low low 1
+store:
+  add sample sample extra
+  call frame_store dst to bits big sample ?
+  add high high 2
+  add to to 4
+  add lane lane 1
+  jump next
+advance:
+  add from from wire
+  jump group
+done:
+  set written to
+  return ok
+end
+
+proc dvd_encode in src:bytes dst:mutbytes bits:word channels:word big:word written?:word ok = written err =
+  locals n:word room:word lanes:word wire:word native:word groups:word slots:word tail:word from:word pos:word high:word low:word lane:word sample:word x:word
+  eq bits 16 -> small wide
+small:
+  set tail 1
+  call dvd_s16 src dst big tail written ?
+  return ok
+wide:
+  eq bits 24 ?
+  call dvd_group channels bits lanes wire native ?
+  bytes.len n src
+  bytes.len room dst
+  divmod groups tail n native ?
+  eq tail 0 ?
+  divmod slots tail room wire ?
+  le groups slots ?
+  set from 0
+  set pos 0
+group:
+  eq from n -> done start
+start:
+  set high pos
+  shl low lanes 1
+  add low low pos
+  set lane 0
+next:
+  eq lane lanes -> advance write
+write:
+  call frame_load src from bits big sample ?
+  shr x sample 16
+  bytes.write dst high u16be x ?
+  shr x sample 8
+  and x x 255
+  bytes.store dst low x ?
+  drop sample
+  add from from 4
+  add low low 1
+  add high high 2
+  add lane lane 1
+  jump next
+advance:
+  add pos pos wire
+  jump group
+done:
+  set written pos
+  return ok
+end
+
+# The Blu-ray header's channel assignment selects the frame lane for a
+# physical wire channel. In all odd layouts the final wire channel is padding.
+private proc bluray_lane in layout:word slot:word lane?:word ok = lane err =
+  lt slot 3 -> same surround
+surround:
+  eq layout 9 -> five_one seven
+five_one:
+  select.eq lane slot 5 3 slot
+  select.eq lane slot 3 4 lane
+  select.eq lane slot 4 5 lane
+  return ok
+seven:
+  eq layout 10 -> seven_zero check_eight
+seven_zero:
+  select.eq lane slot 3 5 slot
+  select.eq lane slot 4 3 lane
+  select.eq lane slot 5 4 lane
+  return ok
+check_eight:
+  eq layout 11 -> seven_one same
+seven_one:
+  select.eq lane slot 3 6 slot
+  select.eq lane slot 6 7 lane
+  select.eq lane slot 7 3 lane
+  return ok
+same:
+  set lane slot
+  return ok
+end
+
+private proc bluray_transfer in src:bytes dst:mutbytes bits:word channels:word layout:word big:word encode:word written?:word ok = written err =
+  locals n:word room:word wireWidth:word frameWidth:word wireStride:word frameStride:word srcStride:word dstStride:word physical:word frames:word slots:word tail:word wire:word base:word slot:word lane:word at:word sample:word
+  le 1 channels ?
+  le channels 8 ?
+  eq bits 16 -> s16 s24
+s16:
+  set wireWidth 2
+  set frameWidth 2
+  jump sizes
+s24:
+  eq bits 24 ?
+  set wireWidth 3
+  set frameWidth 4
+sizes:
+  and tail channels 1
+  add physical channels tail
+  mul wireStride physical wireWidth
+  mul frameStride channels frameWidth
+  select.eq srcStride encode 1 frameStride wireStride
+  select.eq dstStride encode 1 wireStride frameStride
+  bytes.len n src
+  bytes.len room dst
+  divmod frames tail n srcStride ?
+  eq tail 0 ?
+  divmod slots tail room dstStride ?
+  le frames slots ?
+  set base 0
+  set wire 0
+frame:
+  eq frames 0 -> done start
+start:
+  set slot 0
+channel:
+  eq slot physical -> advance choose
+choose:
+  lt slot channels -> map_lane padding
+padding:
+  eq encode 0 -> next zero
+zero:
+  set sample 0
+  jump put
+map_lane:
+  call bluray_lane layout slot lane ?
+  mul at lane frameWidth
+  add at at base
+  drop lane
+  eq encode 1 -> load read
+load:
+  call frame_load src at bits big sample ?
+  eq bits 16 -> put wide_encode
+wide_encode:
+  # FFmpeg 8.1.1 writes the low 24 bits for 7.1 only. Its decoder still
+  # presents 24-bit samples in the high three bytes of each frame word.
+  eq layout 11 -> low24 shift
+low24:
+  and sample sample 0xffffff
+  jump put
+shift:
+  shr sample sample 8
+put:
+  eq bits 16 -> put16 put24
+put16:
+  bytes.write dst wire u16be sample ?
+  jump released
+put24:
+  bytes.write dst wire u24be sample ?
+  jump released
+read:
+  eq bits 16 -> read16 read24
+read16:
+  bytes.read sample src wire u16be ?
+  jump store
+read24:
+  bytes.read sample src wire u24be ?
+  shl sample sample 8
+store:
+  call frame_store dst at bits big sample ?
+released:
+  drop sample
+next:
+  add slot slot 1
+  add wire wire wireWidth
+  jump channel
+advance:
+  add base base frameStride
+  sub frames frames 1
+  jump frame
+done:
+  select.eq written encode 1 wire base
+  return ok
+end
+
+proc bluray_decode in src:bytes dst:mutbytes bits:word channels:word layout:word big:word written?:word ok = written err =
+  locals encode:word
+  set encode 0
+  call bluray_transfer src dst bits channels layout big encode written ?
+  return ok
+end
+
+proc bluray_encode in src:bytes dst:mutbytes bits:word channels:word layout:word big:word written?:word ok = written err =
+  locals encode:word
+  set encode 1
+  call bluray_transfer src dst bits channels layout big encode written ?
+  return ok
+end

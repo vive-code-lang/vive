@@ -406,8 +406,8 @@ def check_cli(cli,work,stock):
     require('mixed pixel families to same-size RGBA',(r.returncode,r.stdout),(0,ref.stdout))
     small=b'P5\n1 1\n255\n\x7f'
     rr=run(cli_argv(cli,'pgm','gray'),a.wire+small)
-    assert rr.returncode and rr.stdout==a.pixels
     ref=stock.decode('dimension-change','pgm','gray',a.wire+small,'pipe',2)
+    require('auto-scale later image',(rr.returncode,rr.stdout),(ref.returncode,ref.stdout))
     require('stock auto-scales later image',(ref.returncode,ref.stdout),(0,a.pixels+b'\x7f'*(a.width*a.height)))
     # A single named image2 input has one demuxed packet. image2pipe parses
     # concatenated images, whether its descriptor is a pipe or a regular file.
@@ -454,7 +454,7 @@ def workspace(cc, units, work):
                     '-Dfree=pnm_measured_free','-c',HERE/'stream.c','-o',stream],check=True)
     subprocess.run([*flags,'-Dmain=embedded_media_cli','-c',PORT/'main.c','-o',io],check=True)
     names=['pnm_packet','pnm_packet_decode','pnm_packet_tail','pnm_packet_recover','pnm_packet_cadence',
-           'pam_info','pam_decode','sws_image','sws_row_bytes']
+           'pam_info','pam_decode','sws_image','sws_row_bytes','sws_resize']
     strip='-Wl,-dead_strip' if sys.platform=='darwin' else '-Wl,--gc-sections'
     subprocess.run([*flags,strip,HERE/'packet_workspace.c',stream,io,PORT/'swscale/image_buffer.c',
                     *(units/(n+'.o') for n in names),'-o',binary],check=True)

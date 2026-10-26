@@ -72,7 +72,7 @@ proc wav_header_bits in dst:mutbytes format:word channels:word rate:word bits:wo
 end
 
 # The data size excludes padding. The enclosing RIFF size includes it.
-# UINT64_MAX requests an open-ended PCM header for a nonseekable stream.
+# UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
 proc wav_header_layout in dst:mutbytes format:word channels:word rate:word bits:word mask:word size:word out?:word ok = out err =
   locals block:word width:word tag:word fmt_size:word header:word rate_bytes:word frames:word pad:word riff_size:word limit:word tail:word space:word cursor:word field:word payload:word work:word count:word
   le 1 channels ?
@@ -100,6 +100,11 @@ maybe_mulaw:
 g711:
   le channels 2 ?
   eq bits 8 ?
+  eq size 0xffffffffffffffff -> streaming_law finite_law
+streaming_law:
+  set header 28
+  jump layout
+finite_law:
   set header 40
   jump layout
 pcm:
@@ -124,7 +129,6 @@ size_header:
   le header space ?
   eq size 0xffffffffffffffff -> open sized
 open:
-  eq format 1 ?
   set riff_size 0xffffffff
   set payload 0xffffffff
   set frames 0
@@ -166,6 +170,8 @@ cb_size:
   set field 0
   call wav_append16 dst cursor field else refused
 fact:
+  eq size 0xffffffffffffffff -> data write_fact
+write_fact:
   set field 0x74636166  # fact
   call wav_append32 dst cursor field else refused
   set field 4

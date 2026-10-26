@@ -98,7 +98,8 @@ static bool repeat(FILE *out, const uint8_t *pixels, size_t bytes, uint64_t copi
 }
 
 int pnm_stream_decode(FILE *input, const char *dest, bool overwrite, const char *decoder,
-                      const char *pixel_format, uint64_t frames, bool exit_on_error) {
+                      const char *pixel_format, uint64_t frames, bool exit_on_error,
+                      struct ViveImageTarget target) {
     if (decoder && strcmp(decoder,"pbm") && strcmp(decoder,"pgm") &&
         strcmp(decoder,"ppm") && strcmp(decoder,"pam")) return PNM_STREAM_OTHER;
     struct Buffer b = {0};
@@ -164,8 +165,13 @@ int pnm_stream_decode(FILE *input, const char *dest, bool overwrite, const char 
             if (!fill(input,&b)) break;
             continue;
         }
-        if (!count) initial = current;
-        else if (initial.width != current.width || initial.height != current.height) break;
+        if (!count) {
+            initial = current;
+            if (!target.width) {
+                target.width = initial.width;
+                target.height = initial.height;
+            }
+        }
         uint64_t gap = errors - last_errors;
         if (count && gap) {
             previous = pixels;
@@ -185,8 +191,8 @@ int pnm_stream_decode(FILE *input, const char *dest, bool overwrite, const char 
         } else if (!vive_pnm_packet_decode(src,size,pixels,(size_t)current.bytes,b.eof,&written,&consumed) ||
                    consumed != current.consumed) break;
         if (written != current.bytes ||
-            !vive_reformat_image(&pixels,&written,current.width,current.height,current.format,
-                                 pixel_format ? pixel_format : initial.format)) break;
+            !vive_render_image(&pixels,&written,current.width,current.height,current.format,
+                               pixel_format ? pixel_format : initial.format,target)) break;
         capacity = written;
         if (!out) {
             out = open_output(input,!strcmp(dest,"pipe:1") ? "-" : dest,overwrite);

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include "matroska.h"
+#include "reader_internal.h"
 #include <string.h>
 
 #ifdef VIVE_MKV_REFUSAL_TEST
@@ -28,69 +28,107 @@ static uint64_t le64(const uint8_t *p)
     return value;
 }
 
-struct Track {
-    uint64_t number, pcm_channels, default_ns, lacing;
-};
-
-static const char *visit(const uint8_t *src, size_t len, const struct ViveMkvVisitor *v,
-                         void *ctx, bool all)
+const char *mkv_read_metadata(struct MkvReader *r, const uint8_t *src, size_t len, bool prefix)
 {
-    uint64_t h[7], selected[2], t[13], b[11];
-    /* mkv_select admits at most 64 distinct track numbers. */
-    struct Track tracks[64];
-    size_t count_tracks = 0;
-    PREPARE(h);
-    if (!vive_mkv_open(src,len,h,h+1,h+2,h+3,h+4,h+5,h+6)) { CHECK(h); return "header"; }
-    PREPARE(selected);
-    if (!vive_mkv_select(src,len,h[1],h[2],selected,selected+1)) { CHECK(selected); return "selection"; }
-    if (!v->header(ctx,h,selected)) return "output";
-    uint64_t cursor = h[1];
+    uint64_t *h=r->header, *selected=r->selected, t[13];
+    PREPARE(r->header);
+    if (!(prefix ? vive_mkv_open_prefix : vive_mkv_open)(src,len,h,h+1,h+2,h+3,h+4,h+5,h+6)) {
+        CHECK(r->header); return "header";
+    }
+    PREPARE(r->selected);
+    if (!vive_mkv_select(src,len,h[1],h[2],selected,selected+1)) { CHECK(r->selected); return "selection"; }
+    if (!r->visitor->header(r->ctx,src,(size_t)h[4],h,selected)) return "output";
+    uint64_t cursor=h[1];
     for (;;) {
         PREPARE(t);
         if (!vive_mkv_track(src,len,cursor,h[2],t,t+1,t+2,t+3,t+4,t+5,t+6,t+7,t+8,t+9,t+10,t+11,t+12)) {
             CHECK(t); return "track";
         }
-        if (!t[1]) break;
-        if (all || t[1] == selected[t[2]-1])
-            tracks[count_tracks++] = (struct Track){t[1], t[9] == VIVE_MKV_PCM_S16LE ? t[4] : 0, t[7], t[8]};
-        if (!v->track(ctx,t)) return "output";
-        cursor = t[0];
+        if (!t[1]) return NULL;
+        /* mkv_select already checked the at-most-64 unique track numbers. */
+        if (r->all || t[1] == selected[t[2]-1])
+            r->tracks[r->track_count++] = (struct MkvTrack){t[1], t[9] == VIVE_MKV_PCM_S16LE ? t[4] : 0, t[7], t[8]};
+        if (!r->visitor->track(r->ctx,t)) return "output";
+        cursor=t[0];
     }
-    cursor = h[4];
-    uint64_t bound = 0, base = 0;
-    uint8_t table[256 * 32];
+}
+
+const char *mkv_deliver_block(struct MkvReader *r, const uint8_t *src, size_t size,
+                              uint64_t origin, const uint64_t b[11])
+{
+    uint8_t table[256*32];
+    uint64_t count;
+    size_t i=0;
+    while (i<r->track_count && r->tracks[i].number!=b[3]) ++i;
+    if (i==r->track_count) return "track";
+    const struct MkvTrack *t=&r->tracks[i];
+    PREPARE(table); PREPARE(count);
+    size_t capacity=sizeof(table);
+#ifdef VIVE_MKV_REFUSAL_TEST
+    const char *short_table=getenv("VIVE_TEST_MKV_TABLE_BYTES");
+    if (short_table) { size_t n=strtoul(short_table,NULL,10); if (n<capacity) capacity=n; }
+#endif
+    if (!vive_mkv_laces(src,size,b[7],b[8],b[10],t->pcm_channels,t->lacing,b[4],
+                        b[9],t->default_ns,r->header[3],table,capacity,&count)) {
+        CHECK(table); CHECK(count); return "lace";
+    }
+    uint64_t block[11];
+    memcpy(block,b,sizeof(block));
+    for (unsigned j=6;j<=8;j++) block[j]+=origin;
+    for (i=0;i<count;i++) {
+        uint64_t f[4];
+        for (unsigned j=0;j<4;j++) f[j]=le64(table+i*32+j*8);
+        const uint8_t *payload=src+f[0];
+        f[0]+=origin;
+        if (!r->visitor->frame(r->ctx,payload,(size_t)f[1],block,f)) return "output";
+    }
+    return NULL;
+}
+
+const char *vive_mkv_visit_borrowed(const uint8_t *src, size_t len, bool all,
+                                    const struct ViveMkvBorrowVisitor *v, void *ctx)
+{
+    struct MkvReader r={.visitor=v,.ctx=ctx,.all=all};
+    const char *error=mkv_read_metadata(&r,src,len,false);
+    if (error) return error;
+    uint64_t *h=r.header, cursor=h[4], bound=0, base=0, b[11];
     for (;;) {
         PREPARE(b);
-        if (!vive_mkv_packet(src,len,h[0],cursor,bound,base,selected[0],selected[1],h[1],h[2],all,
+        if (!vive_mkv_packet(src,len,h[0],cursor,bound,base,r.selected[0],r.selected[1],h[1],h[2],all,
                              b,b+1,b+2,b+3,b+4,b+5,b+6,b+7,b+8,b+9,b+10)) {
             CHECK(b); return "packet";
         }
         if (!b[3]) return NULL;
-        size_t index = 0;
-        while (index < count_tracks && tracks[index].number != b[3]) ++index;
-        if (index == count_tracks) return "track";
-        const struct Track *track = &tracks[index];
-        uint64_t count;
-        PREPARE(table); PREPARE(count);
-        size_t capacity = sizeof(table);
-#ifdef VIVE_MKV_REFUSAL_TEST
-        const char *short_table = getenv("VIVE_TEST_MKV_TABLE_BYTES");
-        if (short_table) { size_t n = strtoul(short_table,NULL,10); if (n < capacity) capacity = n; }
-#endif
-        if (!vive_mkv_laces(src,len,b[7],b[8],b[10],track->pcm_channels,track->lacing,b[4],
-                            b[9],track->default_ns,h[3],table,capacity,&count)) {
-            CHECK(table); CHECK(count); return "lace";
-        }
-        for (uint64_t i = 0; i < count; i++) {
-            uint64_t frame[4];
-            for (unsigned j = 0; j < 4; j++) frame[j] = le64(table + i*32 + j*8);
-            if (!v->frame(ctx,b,frame)) return "output";
-        }
-        cursor = b[0]; bound = b[1]; base = b[2];
+        error=mkv_deliver_block(&r,src,len,0,b);
+        if (error) return error;
+        cursor=b[0]; bound=b[1]; base=b[2];
     }
 }
 
-
+struct OffsetVisitor { const struct ViveMkvVisitor *v; void *ctx; };
+static bool offset_header(void *opaque,const uint8_t *src,size_t len,const uint64_t h[7],const uint64_t s[2])
+{
+    (void)src; (void)len;
+    struct OffsetVisitor *o=opaque;
+    return o->v->header(o->ctx,h,s);
+}
+static bool offset_track(void *opaque,const uint64_t t[13])
+{
+    struct OffsetVisitor *o=opaque;
+    return o->v->track(o->ctx,t);
+}
+static bool offset_frame(void *opaque,const uint8_t *src,size_t len,const uint64_t b[11],const uint64_t f[4])
+{
+    (void)src; (void)len;
+    struct OffsetVisitor *o=opaque;
+    return o->v->frame(o->ctx,b,f);
+}
+static const char *visit(const uint8_t *src,size_t len,const struct ViveMkvVisitor *v,void *ctx,bool all)
+{
+    const struct ViveMkvBorrowVisitor callbacks={offset_header,offset_track,offset_frame};
+    struct OffsetVisitor o={v,ctx};
+    return vive_mkv_visit_borrowed(src,len,all,&callbacks,&o);
+}
 const char *vive_mkv_visit(const uint8_t *src, size_t len, const struct ViveMkvVisitor *v, void *ctx)
 {
     return visit(src,len,v,ctx,false);

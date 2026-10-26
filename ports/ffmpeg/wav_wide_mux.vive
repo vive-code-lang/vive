@@ -4,23 +4,35 @@ import wav_layout.vive
 # The strict writer uses RF64/BW64 data sizes excluding the even-byte pad.
 # kind is 1 (RF64) or 2 (BW64). BW64's third ds64 word is reserved.
 proc wav_rf64_header in dst:mutbytes kind:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals tag:word
   le 1 kind ?
   le kind 2 ?
-  call wav_wide_header dst kind channels rate bits mask size written ?
+  set tag 1
+  call wav_wide_header dst kind tag channels rate bits mask size written ?
   return ok
 end
 
 # FFmpeg '-rf64': 0 never, 1 always, 2 auto. Auto reserves ds64 space in
 # JUNK if a seekable file still fits the regular 32-bit RIFF size.
 proc wav_ffmpeg_header in dst:mutbytes mode:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
-  locals format:word style:word fmt:word base:word pad:word limit:word width:word frame:word count:word tail:word sentinel:word h:word at:word
+  locals format:word
   set format 1
+  call wav_ffmpeg_tag_header dst mode format channels rate bits mask size written ?
+  return ok
+end
+
+proc wav_ffmpeg_tag_header in dst:mutbytes mode:word format:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals style:word fmt:word base:word pad:word limit:word width:word frame:word count:word tail:word data32:word empty:word h:word at:word
   eq mode 0 -> riff flag
 riff:
   eq size 0xffffffffffffffff -> ordinary known
 known:
   call wav_fmt_size format rate bits mask fmt ?
   add base fmt 20
+  eq format 1 -> pad_size fact_size
+fact_size:
+  add base base 12
+pad_size:
   call wav_ffmpeg_pad size pad ?
   sub limit 0xffffffff base
   sub limit limit pad
@@ -36,27 +48,41 @@ overflow:
   mul frame width channels
   divmod count tail size frame ?
   eq tail 0 ?
-  set sentinel 0xffffffffffffffff
-  call wav_header_layout dst format channels rate bits mask sentinel h ?
-  lt size 0xffffffff -> data32 full
-data32:
-  sub at h 4
-  bytes.write dst at u32le size ?
+  set empty 0
+  call wav_header_layout dst format channels rate bits mask empty h ?
+  bytes.write dst 4 u32le 0xffffffff ?
+  set data32 0xffffffff
+  lt size data32 -> short_data full
+short_data:
+  set data32 size
 full:
+  sub at h 4
+  bytes.write dst at u32le data32 ?
+  eq format 1 -> done update_fact
+update_fact:
+  sub at h 12
+  bytes.write dst at u32le count ?
+done:
   set written h
   return ok
 flag:
   le mode 2 ?
   add style mode 2
-  call wav_wide_header dst style channels rate bits mask size written ?
+  call wav_wide_header dst style format channels rate bits mask size written ?
   return ok
 end
 
-private proc wav_wide_header in dst:mutbytes style:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
-  locals tag:word fmt:word total:word base:word body:word limit:word bytes:word frames:word width:word align:word tail:word pad:word rf:word data:word count:word head32:word data32:word chunk:word cap:word subcap:word empty:word template_size:word at:word
-  set tag 1
+private proc wav_wide_header in dst:mutbytes style:word tag:word channels:word rate:word bits:word mask:word size:word written?:word ok = written err =
+  locals fmt:word total:word base:word body:word limit:word bytes:word frames:word width:word align:word tail:word pad:word rf:word data:word count:word head32:word data32:word chunk:word cap:word subcap:word empty:word template_size:word at:word fact:word
+  set frames 0
   call wav_fmt_size tag rate bits mask fmt ?
   add total fmt 64
+  eq tag 1 -> capacity law
+law:
+  eq size 0xffffffffffffffff -> capacity finite_law
+finite_law:
+  add total total 12
+capacity:
   bytes.len cap dst
   le total cap ?
   sub base total 8
@@ -133,6 +159,10 @@ junk:
   set count 0
 draft:
   set empty 0
+  eq size 0xffffffffffffffff -> open_template template
+open_template:
+  set empty size
+template:
   sub subcap total 36
   call wav_header_layout dst[36,subcap] tag channels rate bits mask empty template_size ?
   bytes.write dst 0 u32le rf ?
@@ -146,6 +176,23 @@ draft:
   bytes.write dst 44 u32le 0 ?
   sub at total 4
   bytes.write dst at u32le data32 ?
+  eq tag 1 -> done law_fact
+law_fact:
+  eq size 0xffffffffffffffff -> done choose_fact
+choose_fact:
+  eq rf 0x46464952 -> regular_fact wide_fact
+regular_fact:
+  set fact frames
+  eq fact 0 -> empty_fact put_fact
+empty_fact:
+  set fact 1
+  jump put_fact
+wide_fact:
+  set fact 0xffffffff
+put_fact:
+  sub at total 12
+  bytes.write dst at u32le fact ?
+done:
   set written total
   return ok
 end

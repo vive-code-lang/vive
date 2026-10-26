@@ -163,37 +163,42 @@ bool audio_block(FILE *output, unsigned from, unsigned to, const uint8_t *src, s
     return true;
 }
 
-static bool open_wave(FILE *file, struct Audio spec, unsigned to) {
-    // G.711 needs a finite fact count; legacy mono/stereo S16 pipes are sized too.
-    if (companded(to)) return false;
-    if (spec.channels <= 2 && to == PCM &&
-        (spec.tag == PCM || companded(spec.tag) || spec.tag == IMA_WAV)) return false;
+enum { RF64_DEFAULT = -1, RF64_NEVER, RF64_ALWAYS, RF64_AUTO };
+
+static bool open_wave(FILE *file, struct Audio spec, unsigned to, int rf64) {
+    // The original finite S16/G.711 command profile also accepts sized stdout.
+    if (rf64 == RF64_DEFAULT && (companded(to) || (spec.channels <= 2 && to == PCM &&
+        (spec.tag == PCM || companded(spec.tag) || spec.tag == IMA_WAV)))) return false;
     struct stat st;
-    return !fstat(fileno(file), &st) && !S_ISREG(st.st_mode);
+    return file == stdout || (!fstat(fileno(file), &st) && !S_ISREG(st.st_mode));
 }
 
-static bool wav_header(FILE *out, struct Audio spec, unsigned to, uint64_t bytes) {
+static bool wav_header(FILE *out, struct Audio spec, unsigned to, uint64_t bytes, int rf64) {
     const unsigned tag = companded(to) ? to : PCM;
     uint64_t n;
-    uint8_t header[80];
-    bool ok = spec.channel_mask < 0
-        ? vive_wav_header_bits(header, sizeof header, tag, spec.channels, spec.rate, width(to) * 8, bytes, &n)
-        : vive_wav_header_layout(header, sizeof header, tag, spec.channels, spec.rate, width(to) * 8,
-                                 (uint64_t)spec.channel_mask, bytes, &n);
-    return ok && write_bytes(out, header, (size_t)n);
+    uint8_t header[116];
+    return vive_wav_cli_header(header, sizeof header, rf64 < 0 ? RF64_NEVER : rf64, tag,
+                               spec.channels, spec.rate, width(to) * 8,
+                               (uint64_t)spec.channel_mask, bytes, &n) &&
+           write_bytes(out, header, (size_t)n);
+}
+
+static bool wav_padding(FILE *out, uint64_t bytes) {
+    uint64_t pad;
+    return vive_wav_ffmpeg_pad(bytes, &pad) && (!pad || fputc(0, out) != EOF);
 }
 
 // Deferred WAVE output publishes only after decoding has supplied the actual byte count.
-static bool finish_wave(FILE *output, FILE *payload, struct Audio spec, unsigned to) {
+static bool finish_wave(FILE *output, FILE *payload, struct Audio spec, unsigned to, int rf64) {
     off_t size = ftello(payload);
-    bool streamed = open_wave(output, spec, to);
+    bool streamed = open_wave(output, spec, to, rf64);
     if (size < 0 || fseeko(payload, 0, SEEK_SET) ||
-        !wav_header(output, spec, to, streamed ? UINT64_MAX : (uint64_t)size)) return false;
+        !wav_header(output, spec, to, streamed ? UINT64_MAX : (uint64_t)size, rf64)) return false;
     uint8_t buf[BLOCK];
     size_t n;
     while ((n = fread(buf, 1, sizeof buf, payload)))
         if (!write_bytes(output, buf, n)) return false;
-    return !ferror(payload) && (streamed || !(size & 1) || fputc(0, output) != EOF);
+    return !ferror(payload) && (streamed || wav_padding(output, (uint64_t)size));
 }
 
 // RIFF supplies packet boundaries. The Vive codec owns predictor state and sample counts.
@@ -216,7 +221,7 @@ bool audio_ima_packets(FILE *output, unsigned to, const uint8_t *src, size_t len
     return ok;
 }
 
-static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned to) {
+static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned to, int rf64) {
     struct FlacReader reader;
     if (!flac_reader_open(&reader, in->file)) return false;
     struct Audio spec = {reader.bps <= 16 ? PCM : S32LE, (unsigned)reader.channels,
@@ -234,7 +239,7 @@ static bool flac_audio(struct Input *in, FILE *output, unsigned outfmt, unsigned
     }
     flac_reader_close(&reader);
     if (outfmt == WAV && payload) {
-        if (ok) ok = finish_wave(output, payload, spec, to);
+        if (ok) ok = finish_wave(output, payload, spec, to, rf64);
         if (fclose(payload)) ok = false;
     }
     return ok;
@@ -256,7 +261,7 @@ static bool raw_audio(FILE *input, FILE *output, struct Audio spec, unsigned to)
     }
 }
 
-static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to) {
+static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned outfmt, unsigned to, int rf64) {
     if (spec.tag == WAV && wav_stream_needed(in->file)) {
         if (outfmt != WAV) return wav_stream_audio(in->file, output, to, NULL);
         FILE *payload = tmpfile();
@@ -267,7 +272,7 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             spec = (struct Audio){wav_source_format(info.tag, info.channels, info.align),
                                   (unsigned)info.channels, (unsigned)info.rate,
                                   info.mask ? (int64_t)info.mask : -1};
-            ok = finish_wave(output, payload, spec, to);
+            ok = finish_wave(output, payload, spec, to, rf64);
         }
         if (fclose(payload)) ok = false;
         return ok;
@@ -275,9 +280,10 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
     if (outfmt == FLAC && spec.tag != WAV)
         return flac_output(in->file, output, spec.tag, spec.channels, spec.rate,
                            spec.channel_mask < 0 ? 0 : (uint64_t)spec.channel_mask, NULL);
-    if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to);
-    if (outfmt == WAV && spec.tag != WAV && open_wave(output, spec, to))
-        return wav_header(output, spec, to, UINT64_MAX) && !fflush(output) && raw_audio(in->file, output, spec, to);
+    if (spec.tag == FLAC) return flac_audio(in, output, outfmt, to, rf64);
+    if (outfmt == WAV && spec.tag != WAV && open_wave(output, spec, to, rf64))
+        return wav_header(output, spec, to, UINT64_MAX, rf64) && !fflush(output) &&
+               raw_audio(in->file, output, spec, to);
     size_t len = 0, start = 0;
     bool mapped = spec.tag == WAV || outfmt == WAV;
     if (mapped) {
@@ -285,18 +291,16 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
         len = in->size;
         unsigned align = 0;
         if (spec.tag == WAV) {
-            uint8_t info[28];
-            uint64_t wrote;
-            if (!vive_wav_demux(in->base, len, info, sizeof info, &wrote) || wrote != sizeof info) return false;
-            spec.channels = info_u32(info + 4); spec.rate = info_u32(info + 8);
-            align = info_u32(info + 12);
-            spec.tag = wav_source_format(info_u32(info), spec.channels, align);
-            uint32_t mask = info_u32(info + 24);
+            uint64_t tag, channels, rate, block, mask, offset, bytes, big;
+            if (!vive_wav_ffmpeg_audio_info(in->base, len, &tag, &channels, &rate, &block,
+                                            &mask, &offset, &bytes, &big)) return false;
+            spec.channels = (unsigned)channels; spec.rate = (unsigned)rate;
+            align = (unsigned)block;
+            spec.tag = wav_source_format((unsigned)tag, spec.channels, align);
             spec.channel_mask = mask ? (int64_t)mask : -1;
             if (!spec.tag) return false;
-            start = info_u32(info + 16); len = info_u32(info + 20);
+            start = (size_t)offset; len = (size_t)bytes;
             if (outfmt == FLAC) {
-                uint64_t bytes = len;
                 return !fseeko(in->file, (off_t)start, SEEK_SET) &&
                        flac_output(in->file, output, spec.tag, spec.channels, spec.rate, mask, &bytes);
             }
@@ -310,18 +314,17 @@ static bool audio(struct Input *in, FILE *output, struct Audio spec, unsigned ou
             if (len % (width(spec.tag) * spec.channels)) return false;
             samples = len / width(spec.tag);
         }
-        bool streamed = outfmt == WAV && open_wave(output, spec, to);
+        bool streamed = outfmt == WAV && open_wave(output, spec, to, rf64);
         if (outfmt == WAV) {
-            if (!streamed && samples > UINT32_MAX / width(to)) return false;
-            if (!wav_header(output, spec, to, streamed ? UINT64_MAX : samples * width(to))) return false;
+            if (samples > UINT64_MAX / width(to)) return false;
+            if (!wav_header(output, spec, to, streamed ? UINT64_MAX : samples * width(to), rf64)) return false;
         }
         if (spec.tag == IMA_WAV) {
             if (!audio_ima_packets(output, to, in->base + start, len, align, spec.channels)) return false;
         } else if (len && !audio_block(output, spec.tag, to, in->base + start, len)) {
             return false;
         }
-        if (outfmt == WAV && !streamed && ((samples * width(to)) & 1)) return fputc(0, output) != EOF;
-        return true;
+        return outfmt != WAV || streamed || wav_padding(output, samples * width(to));
     }
     return raw_audio(in->file, output, spec, to);
 }
@@ -335,7 +338,7 @@ static unsigned number(const char *s) {
 
 static int usage(void) {
     fprintf(stderr, "usage: vive-ffmpeg [-y] -f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-ar RATE] [-ac CHANNELS] -i INPUT "
-                    "-f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-c:a CODEC] OUTPUT\n");
+                    "-f wav|flac|u8|s16le|s24le|s24be|s32le|alaw|mulaw [-c:a CODEC] [-rf64 never|auto|always] OUTPUT\n");
     return 2;
 }
 
@@ -362,10 +365,12 @@ int main(int argc, char **argv) {
     struct Audio in = {WAV, 1, 44100, -1};
     const char *source = NULL, *dest = NULL;
     unsigned outfmt = 0, codec = 0;
+    int rf64 = RF64_DEFAULT;
     bool overwrite = false;
     for (int i = 1; i < argc; ++i) {
         const char *s = argv[i];
         if (!strcmp(s, "-y")) { overwrite = true; continue; }
+        if (!strcmp(s, "-bitexact")) continue;
         if (!strcmp(s, "-f") && i + 1 < argc) {
             unsigned f = format(argv[++i]);
             if (!f) return usage();
@@ -376,13 +381,19 @@ int main(int argc, char **argv) {
         else if (!strcmp(s, "-c:a") && source && i + 1 < argc) {
             codec = format(argv[++i]);
             if (!codec || codec == WAV) return usage();
+        } else if (!strcmp(s, "-rf64") && source && i + 1 < argc) {
+            const char *mode = argv[++i];
+            if (!strcmp(mode, "never") || !strcmp(mode, "0")) rf64 = RF64_NEVER;
+            else if (!strcmp(mode, "always") || !strcmp(mode, "1")) rf64 = RF64_ALWAYS;
+            else if (!strcmp(mode, "auto") || !strcmp(mode, "-1")) rf64 = RF64_AUTO;
+            else return usage();
         } else if ((!strcmp(s, "-v") || !strcmp(s, "-loglevel")) && i + 1 < argc && !strcmp(argv[i+1], "error")) ++i;
         else if (source && !dest && (s[0] != '-' || !strcmp(s, "-"))) dest = s;
         else return usage();
     }
     if (!source || !dest || !outfmt || !in.rate || !in.channels || in.channels > 8) return usage();
     unsigned to = codec ? codec : outfmt == WAV ? PCM : outfmt;
-    if (outfmt != WAV && to != outfmt) return usage();
+    if (outfmt != WAV && (to != outfmt || rf64 != RF64_DEFAULT)) return usage();
     if (outfmt == FLAC && in.tag != WAV && (in.tag == ALAW || in.tag == MULAW || !width(in.tag))) return usage();
     if (outfmt == WAV && to == S24BE) return usage();
     struct Input input = { .file = !strcmp(source, "-") ? stdin : fopen(source, "rb") };
@@ -393,7 +404,7 @@ int main(int argc, char **argv) {
         if (input.file != stdin) fclose(input.file);
         return 1;
     }
-    bool ok = audio(&input, output, in, outfmt, to);
+    bool ok = audio(&input, output, in, outfmt, to, rf64);
     if (input.base) munmap((void *)input.base, input.size);
     if (input.file != stdin) fclose(input.file);
     if (fclose(output)) ok = false;

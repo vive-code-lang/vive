@@ -1,0 +1,356 @@
+{
+  "ffmpeg": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "compiler_and_runtime": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "host": {
+    "system": "Darwin",
+    "arch": "arm64",
+    "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)"
+  },
+  "kernel": {
+    "seed": 189621,
+    "kernel_cases": 512,
+    "kernel_samples": 6305,
+    "byte_orders": [
+      "little",
+      "big"
+    ]
+  },
+  "cases": [
+    {
+      "name": "automatic-u8",
+      "input_hz": 32000,
+      "output_hz": 48000,
+      "channels": 1,
+      "source_bytes_per_sample": 1,
+      "options": "",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 18557,
+      "packets": 8,
+      "pcm_bytes": 37114,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 166.983,
+      "trace": {
+        "file": {
+          "calls": 15,
+          "common": 15,
+          "linear": 0,
+          "plane_frames": 18557
+        },
+        "pipe": {
+          "calls": 15,
+          "common": 15,
+          "linear": 0,
+          "plane_frames": 18557
+        }
+      }
+    },
+    {
+      "name": "automatic-u8-surround",
+      "input_hz": 48000,
+      "output_hz": 32000,
+      "channels": 6,
+      "source_bytes_per_sample": 1,
+      "options": "",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 8248,
+      "packets": 5,
+      "pcm_bytes": 98976,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 180.275,
+      "trace": {
+        "file": {
+          "calls": 54,
+          "common": 54,
+          "linear": 0,
+          "plane_frames": 8248
+        },
+        "pipe": {
+          "calls": 54,
+          "common": 54,
+          "linear": 0,
+          "plane_frames": 8248
+        }
+      }
+    },
+    {
+      "name": "exact-stereo",
+      "input_hz": 44100,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 13466,
+      "packets": 5,
+      "pcm_bytes": 53864,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 2.285,
+      "trace": {
+        "file": {
+          "calls": 18,
+          "common": 18,
+          "linear": 0,
+          "plane_frames": 13466
+        },
+        "pipe": {
+          "calls": 18,
+          "common": 18,
+          "linear": 0,
+          "plane_frames": 13466
+        }
+      }
+    },
+    {
+      "name": "fractional-stereo",
+      "input_hz": 48000,
+      "output_hz": 44100,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p:phase_shift=2:exact_rational=0",
+      "branch": "linear",
+      "input_frames": 12371,
+      "output_frames": 11366,
+      "packets": 5,
+      "pcm_bytes": 45464,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 1.587,
+      "trace": {
+        "file": {
+          "calls": 18,
+          "common": 0,
+          "linear": 18,
+          "plane_frames": 11366
+        },
+        "pipe": {
+          "calls": 18,
+          "common": 0,
+          "linear": 18,
+          "plane_frames": 11366
+        }
+      }
+    },
+    {
+      "name": "discrete-six-channel",
+      "input_hz": 44100,
+      "output_hz": 32000,
+      "channels": 6,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p:phase_shift=3:linear_interp=0",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 8977,
+      "packets": 5,
+      "pcm_bytes": 107724,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 45.815,
+      "trace": {
+        "file": {
+          "calls": 54,
+          "common": 54,
+          "linear": 0,
+          "plane_frames": 8977
+        },
+        "pipe": {
+          "calls": 54,
+          "common": 54,
+          "linear": 0,
+          "plane_frames": 8977
+        }
+      }
+    },
+    {
+      "name": "blackman-down",
+      "input_hz": 88200,
+      "output_hz": 44100,
+      "channels": 1,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p:filter_type=blackman_nuttall",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 6186,
+      "packets": 3,
+      "pcm_bytes": 12372,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 1.493,
+      "trace": {
+        "file": {
+          "calls": 5,
+          "common": 5,
+          "linear": 0,
+          "plane_frames": 6186
+        },
+        "pipe": {
+          "calls": 5,
+          "common": 5,
+          "linear": 0,
+          "plane_frames": 6186
+        }
+      }
+    },
+    {
+      "name": "cubic-up",
+      "input_hz": 24000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p:filter_type=cubic:filter_size=4",
+      "branch": "common",
+      "input_frames": 12371,
+      "output_frames": 24742,
+      "packets": 8,
+      "pcm_bytes": 98968,
+      "exact_cubic_samples": 49472,
+      "max_interior_tone_error_s16": 1.066,
+      "trace": {
+        "file": {
+          "calls": 30,
+          "common": 30,
+          "linear": 0,
+          "plane_frames": 24742
+        },
+        "pipe": {
+          "calls": 30,
+          "common": 30,
+          "linear": 0,
+          "plane_frames": 24742
+        }
+      }
+    },
+    {
+      "name": "stock-float",
+      "input_hz": 48000,
+      "output_hz": 44100,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "",
+      "branch": "stock",
+      "input_frames": 12371,
+      "output_frames": 11366,
+      "packets": 5,
+      "pcm_bytes": 45464,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 1.706,
+      "trace": {
+        "file": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        },
+        "pipe": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        }
+      }
+    },
+    {
+      "name": "stock-point",
+      "input_hz": 24000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "tsf=s16p:filter_size=0:phase_shift=0",
+      "branch": "stock",
+      "input_frames": 12371,
+      "output_frames": 24742,
+      "packets": 7,
+      "pcm_bytes": 98968,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 162.19,
+      "trace": {
+        "file": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        },
+        "pipe": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        }
+      }
+    },
+    {
+      "name": "stock-same-rate",
+      "input_hz": 48000,
+      "output_hz": 48000,
+      "channels": 2,
+      "source_bytes_per_sample": 2,
+      "options": "",
+      "branch": "stock",
+      "input_frames": 12371,
+      "output_frames": 12371,
+      "packets": 4,
+      "pcm_bytes": 49484,
+      "exact_cubic_samples": 0,
+      "max_interior_tone_error_s16": 0.5,
+      "trace": {
+        "file": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        },
+        "pipe": {
+          "calls": 0,
+          "common": 0,
+          "linear": 0,
+          "plane_frames": 0
+        }
+      }
+    }
+  ],
+  "one_tap_control": {
+    "input_hz": 48000,
+    "output_hz": 11025,
+    "options": "tsf=s16p:filter_size=0:phase_shift=2:exact_rational=0",
+    "stock_output_bytes": 1920,
+    "checked_calls": 0
+  },
+  "public_api": {
+    "input_samples_per_channel": 8193,
+    "output_samples_per_channel": 7535,
+    "convert_calls_per_layout": 177,
+    "layouts": [
+      "planar to packed",
+      "packed to planar"
+    ],
+    "compensation": {
+      "delta": 7,
+      "distance": 109
+    },
+    "allocation_failure": "all three av_max_alloc(128) runs returned AVERROR(ENOMEM), preserved output, retried same context successfully",
+    "observed": {
+      "0": {
+        "calls": 460,
+        "common": 0,
+        "linear": 460,
+        "plane_frames": 11282
+      },
+      "1": {
+        "calls": 460,
+        "common": 0,
+        "linear": 460,
+        "plane_frames": 11282
+      }
+    }
+  },
+  "refusal": {
+    "case": "fractional-stereo",
+    "shortened_call": 10,
+    "returncode": 187,
+    "output_prefix_bytes": 30040,
+    "complete_bytes": 45464,
+    "diagnostic": [
+      "Error while filtering: Generic error in an external library",
+      "Task finished with error code: -542398533 (Generic error in an external library)"
+    ]
+  }
+}

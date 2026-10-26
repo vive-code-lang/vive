@@ -1,16 +1,24 @@
 import entropy.vive
+import lossless.vive
 
 # Frame state. 0..8: width, height, component count, layout, output bytes,
 # maximum H/V sampling, restart interval, SOF marker. 9 is Adobe transform+1,
 # 10 is the IDCT profile, and 11 is the JPEG sample precision.
 # At 16/20/24 are four source offsets per quantization/DC/AC table.
 # Component i uses 32+10*i: ID, H, V, quantization ID, selected DC and AC
-# offsets, DC predictor, plane offset, width and height. 64..66 give SOS order.
+# offsets, DC predictor, plane offset, width and height.
 # 67 is scan count, 68 its component mask, 69 the finished component mask.
 # SOF2 uses 70..72 for component coefficient offsets, 73..75 for block strides,
 # 76 for total coefficient words and 77..81 for Ss, Se, Ah, Al and EOBRUN.
 # 82..84 retain initial quantization offsets. 88+64*i+k records Al+1 or zero.
+# Lossless restart MCU row is 85. Component four, used only by packed SOF3,
+# starts at 280; SOS order uses 290..293. Lossless row buffers start at 296.
 proc jpeg_component in index:word base:word ok = err =
+  eq index 3 -> fourth common
+fourth:
+  set base 280
+  return ok
+common:
   mul base index 10
   add base base 32
   return ok
@@ -99,7 +107,25 @@ private proc jpeg_geometry in state:owner ok = err =
   owner.load mh state 33 ?
   owner.load mv state 34 ?
   set layout 0
-  eq n 1 -> planes color
+  eq n 1 -> planes process
+process:
+  owner.load check state 8 ?
+  eq check 195 -> lossless_shape color
+lossless_shape:
+  eq mh 1 -> lossless_vertical planar_check
+lossless_vertical:
+  eq mv 1 -> packed planar_check
+planar_check:
+  eq n 3 ?
+  jump color
+packed:
+  owner.load check state 11 ?
+  sub layout n 3
+  add layout layout 8
+  le check 9 -> mode wide_packed
+wide_packed:
+  add layout layout 2
+  jump mode
 color:
   owner.load ch state 43 ?
   owner.load cv state 44 ?
@@ -125,7 +151,7 @@ format420:
   set layout 3
 planes:
   owner.load check state 11 ?
-  eq check 8 -> mode wide_mode
+  le check 8 -> mode wide_mode
 wide_mode:
   add layout layout 4
 mode:
@@ -141,6 +167,11 @@ plane:
   owner.load ph state at ?
   add at base 2
   owner.load pv state at ?
+  le 8 layout -> packed_factors dimensions
+packed_factors:
+  eq ph 1 ?
+  eq pv 1 ?
+dimensions:
   mul tmp w ph
   add tmp tmp mh
   sub tmp tmp 1
@@ -161,11 +192,51 @@ plane:
   lt i n -> plane done
 done:
   owner.load check state 11 ?
-  eq check 8 -> publish wide_size
+  le 10 layout -> wide_size packed_storage
+packed_storage:
+  le 8 layout -> publish planar_storage
+planar_storage:
+  le check 8 -> publish wide_size
 wide_size:
   shl offset offset 1
 publish:
   owner.store state 4 offset ?
+  return ok
+end
+
+# A lossless data unit is one sample. Preserve only the MCU's component
+# rows and their previous row, including right-edge coded padding.
+private proc jpeg_lossless_sizes in state:owner ok = err =
+  locals w:word mh:word nx:word rem:word i:word n:word base:word at:word hf:word vf:word cols:word ring_rows:word total:word amount:word
+  owner.load w state 0 ?
+  owner.load mh state 5 ?
+  add w w mh
+  sub w w 1
+  divmod nx rem w mh ?
+  owner.load n state 2 ?
+  set total 0
+  set base 0
+  set i 0
+plane:
+  call jpeg_component i base ?
+  add at base 1
+  owner.load hf state at ?
+  add at base 2
+  owner.load vf state at ?
+  mul cols nx hf
+  add ring_rows vf 1
+  add at i 296
+  owner.store state at total ?
+  add at i 300
+  owner.store state at cols ?
+  add at i 304
+  owner.store state at ring_rows ?
+  mul amount ring_rows cols
+  add total total amount
+  add i i 1
+  lt i n -> plane done
+done:
+  owner.store state 76 total ?
   return ok
 end
 
@@ -214,6 +285,12 @@ private proc jpeg_sof in src:bytes state:owner pos:word end:word tag:word ok = e
   owner.load value state 8 ?
   eq value 0 ?
   bytes.load value src pos ?
+  eq tag 195 -> lossless_precision dct_precision
+lossless_precision:
+  le 2 value ?
+  le value 16 ?
+  jump precision
+dct_precision:
   eq value 8 -> precision extended
 extended:
   eq value 12 ?
@@ -233,6 +310,11 @@ precision:
   le value 268435455 ?
   # Each luma block needs at least one entropy bit in a progressive DC scan,
   # or two in sequential DC+AC. Reject impossible large shapes before allocation.
+  eq tag 195 -> lossless_minimum block_minimum
+lossless_minimum:
+  mul value w h
+  jump dc_minimum
+block_minimum:
   add x w 7
   shr x x 3
   add y h 7
@@ -253,7 +335,10 @@ packet_extent:
   add pos pos 1
   eq n 1 -> shape color
 color:
-  eq n 3 ?
+  eq n 3 -> shape fourth
+fourth:
+  eq tag 195 ?
+  eq n 4 ?
 shape:
   mul expected n 3
   add expected expected pos
@@ -298,6 +383,10 @@ store:
   add units units value
   bytes.load value src pos ?
   le value 3 ?
+  eq tag 195 -> lossless_quant quant_ok
+lossless_quant:
+  eq value 0 ?
+quant_ok:
   add at base 3
   owner.store state at value ?
   add pos pos 1
@@ -306,7 +395,12 @@ store:
 geometry:
   le units 10 ?
   call jpeg_geometry state ?
-  eq tag 194 -> progressive done
+  eq tag 194 -> progressive is_lossless
+is_lossless:
+  eq tag 195 -> lossless done
+lossless:
+  call jpeg_lossless_sizes state ?
+  return ok
 progressive:
   call jpeg_progressive_sizes state ?
 done:
@@ -358,6 +452,9 @@ end
 
 private proc jpeg_select in src:bytes state:owner profile:word index:word base:word spec:word ss:word ah:word ok = err =
   locals at:word id:word quant:word byte:word offset:word dc:word ac:word
+  set offset 0
+  eq profile 195 -> selectors quantizers
+quantizers:
   add at base 3
   owner.load id state at ?
   add at id 16
@@ -379,6 +476,11 @@ selectors:
   and ac spec 15
   le dc 3 ?
   le ac 3 ?
+  eq profile 195 -> lossless dct_tables
+lossless:
+  eq ac 0 ?
+  jump dc_table
+dct_tables:
   eq profile 194 -> progressive dc_table
 progressive:
   eq ss 0 -> dc_scan ac_scan
@@ -393,6 +495,8 @@ dc_table:
   call jpeg_huffman_offset state at offset ?
   add at base 4
   owner.store state at offset ?
+  eq profile 195 -> done next_table
+next_table:
   eq profile 194 -> done ac_table
 ac_table:
   add at ac 24
@@ -423,6 +527,21 @@ private proc jpeg_sos in src:bytes state:owner pos:word end:word ok = err =
   bytes.load byte src at ?
   shr ah byte 4
   and al byte 15
+  eq tag 195 -> lossless dct
+lossless:
+  le 1 ss ?
+  le ss 7 ?
+  eq se 0 ?
+  eq ah 0 ?
+  owner.load byte state 3 ?
+  le 8 byte -> packed_scan lossless_point
+packed_scan:
+  eq ns n ?
+lossless_point:
+  owner.load byte state 11 ?
+  lt al byte ?
+  jump fields
+dct:
   eq tag 194 -> progressive sequential
 sequential:
   eq ss 0 ?
@@ -472,7 +591,7 @@ progression:
   call jpeg_progression state index ss se ah al ?
 select:
   add mask mask bit
-  add at i 64
+  add at i 290
   owner.store state at index ?
   call jpeg_component index base ?
   add at base 6
@@ -491,6 +610,12 @@ finish:
 adobe:
   eq byte 0 -> done transform
 transform:
+  owner.load at state 3 ?
+  le 8 at -> adobe_rgb adobe_yuv
+adobe_rgb:
+  eq byte 1 ?
+  jump done
+adobe_yuv:
   eq byte 2 ?
 done:
   return ok
@@ -546,7 +671,9 @@ check_sof0:
 check_sof1:
   eq tag 193 -> sof check_sof2
 check_sof2:
-  eq tag 194 -> sof check_dri
+  eq tag 194 -> sof check_sof3
+check_sof3:
+  eq tag 195 -> sof check_dri
 sof:
   call jpeg_sof src state data end tag ?
   jump next

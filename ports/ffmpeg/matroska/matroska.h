@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 bool vive_mkv_open(const uint8_t *src, size_t bytes, uint64_t *segment_end,
                    uint64_t *tracks_start, uint64_t *tracks_end, uint64_t *scale_ns,
@@ -34,6 +35,13 @@ bool vive_mkv_data_copy(const uint8_t *src, size_t bytes, uint64_t pos, uint64_t
                         uint64_t private_at, uint64_t private_len, uint64_t key, uint64_t started,
                         uint64_t codec, uint64_t *emit);
 
+bool vive_mkv_m4v_views(const uint8_t *, size_t, const uint8_t *, size_t,
+                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                        uint64_t *, uint64_t *);
+bool vive_mkv_data_views(const uint8_t *, size_t, const uint8_t *, size_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                         uint64_t *);
+
 enum ViveMkvCodec {
     VIVE_MKV_MPEG4 = 1, VIVE_MKV_PCM_S16LE = 2, VIVE_MKV_H264 = 3, VIVE_MKV_FLAC = 4
 };
@@ -48,4 +56,18 @@ const char *vive_mkv_visit(const uint8_t *src, size_t size, const struct ViveMkv
                            void *context);
 const char *vive_mkv_visit_all(const uint8_t *src, size_t size, const struct ViveMkvVisitor *visitor,
                                void *context);
+
+struct ViveMkvBorrowVisitor {
+    bool (*header)(void *ctx, const uint8_t *metadata, size_t bytes, const uint64_t header[7],
+                   const uint64_t selected[2]);
+    bool (*track)(void *ctx, const uint64_t track[13]);
+    bool (*frame)(void *ctx, const uint8_t *payload, size_t size, const uint64_t block[11],
+                  const uint64_t frame[4]);
+};
+/* Header metadata remains valid until the visitor returns. A frame borrow ends with its callback.
+   Offsets in callback records always refer to the physical input stream. */
+const char *vive_mkv_visit_borrowed(const uint8_t *src, size_t size, bool all,
+                                    const struct ViveMkvBorrowVisitor *visitor, void *ctx);
+const char *vive_mkv_visit_stream(FILE *source, bool all, const struct ViveMkvBorrowVisitor *visitor,
+                                  void *ctx);
 #endif

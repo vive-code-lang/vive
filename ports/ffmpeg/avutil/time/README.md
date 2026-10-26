@@ -71,3 +71,5 @@ python3 ports/ffmpeg/avutil/time/clients.py --app "$VIVE_FFPROBE" --stock "$STOC
 ```
 
 The independent Linux run covers the original five-function release with a separately identified compiler and stock archive. [Linux inputs and outcomes](linux/README.md)
+
+At `b997a201`, ordinary and ASan/UBSan `vive-ffprobe` builds matched stock for all selected fields in eight file/pipe cases (346 packet rows per build). The long-start file reported `4398059705.243533` for its integer start and `4398059705.299533` for its floating Segment Info duration. The latter follows FFmpeg’s binary64 expression and truncation. [Consumer results](clients.json)

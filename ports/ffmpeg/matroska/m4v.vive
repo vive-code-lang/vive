@@ -33,12 +33,13 @@ end
 
 # Mode 0 is a raw MPEG-4 copy. dump_extra mode 1 runs on key frames, mode 2 on
 # all frames. If a packet already begins with CodecPrivate, never duplicate it.
-proc mkv_m4v_copy in src:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
+proc mkv_m4v_views in src:bytes private:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
   locals n:word room:word pos:word p:word left:word a:word b:word kind:word
   bytes.len n src
   le at n ?
   sub room n at
   le size room ?
+  bytes.len n private
   le privateAt n ?
   sub room n privateAt
   le privateLen room ?
@@ -79,7 +80,7 @@ next:
   eq left 0 -> raw octet
 octet:
   bytes.load a src pos ?
-  bytes.load b src p ?
+  bytes.load b private p ?
   eq a b -> advance prepend
 advance:
   add pos pos 1
@@ -100,5 +101,10 @@ raw:
 skip:
   set emit 0
   set prefix 0
+  return ok
+end
+
+proc mkv_m4v_copy in src:bytes at:word size:word privateAt:word privateLen:word key:word started:word mode:word emit?:word prefix?:word ok = emit prefix err =
+  call mkv_m4v_views src src at size privateAt privateLen key started mode emit prefix ?
   return ok
 end

@@ -90,7 +90,7 @@ private proc jpeg_mcu in src:bytes state:owner block:owner coeff:owner dst:mutby
   set i 0
   set base 0
 component:
-  add slot i 64
+  add slot i 290
   owner.load index state slot ?
   call jpeg_component index base ?
   eq ns 1 -> single interleaved
@@ -112,6 +112,11 @@ unit:
   add bx bx x
   mul by my vf
   add by by y
+  eq profile 195 -> lossless dct
+lossless:
+  call jpeg_lossless_unit src state coeff dst index base bx by pos byte left ?
+  jump advance
+dct:
   eq profile 194 -> progressive sequential
 progressive:
   call jpeg_progress_unit src state coeff index base bx by pos byte left ?
@@ -126,7 +131,14 @@ next_row:
   lt y vf -> row next_component
 next_component:
   add i i 1
-  lt i ns -> component done
+  lt i ns -> component finished
+finished:
+  eq profile 195 -> color_mode done
+color_mode:
+  owner.load at state 3 ?
+  le 8 at -> packed done
+packed:
+  call jpeg_lossless_color state coeff dst mx my ?
 done:
   return ok
 end
@@ -136,7 +148,7 @@ private proc jpeg_grid in state:owner cols:word rows:word ok = err =
   owner.load ns state 67 ?
   eq ns 1 -> plane frame
 plane:
-  owner.load index state 64 ?
+  owner.load index state 290 ?
   set base 0
   call jpeg_component index base ?
   add at base 8
@@ -152,8 +164,12 @@ frame:
   owner.load mh state 5 ?
   owner.load mv state 6 ?
 grid:
+  owner.load at state 8 ?
+  eq at 195 -> divisions dct
+dct:
   shl mh mh 3
   shl mv mv 3
+divisions:
   add width width mh
   sub width width 1
   divmod cols rem width mh ?
@@ -168,7 +184,14 @@ private proc jpeg_scan in src:bytes state:owner block:owner coeff:owner dst:mutb
   set cols 0
   set rows 0
   call jpeg_grid state cols rows ?
+  owner.store state 85 0 ?
   owner.load ri state 7 ?
+  owner.load profile state 8 ?
+  eq profile 195 -> lossless_interval start
+lossless_interval:
+  divmod count x ri cols ?
+  eq x 0 ?  # T.81 H.1.1 requires an integral number of MCU rows per interval.
+start:
   set rst 0
   set count 0
   set byte 0
@@ -191,6 +214,7 @@ restart:
   add rst rst 1
   and rst rst 7
   set count 0
+  owner.store state 85 y ?
   owner.store state 38 0 ?
   owner.store state 48 0 ?
   owner.store state 58 0 ?
@@ -278,7 +302,7 @@ proc mjpeg_info in src:bytes width?:word height?:word layout?:word pixel_bytes?:
   locals state:owner pos:word tag:word w:word h:word mode:word size:word
   bytes.read tag src 0 u16be ?
   eq tag 0xffd8 ?
-  owner.new state 280 ?
+  owner.new state 308 ?
   call jpeg_defaults state else cleanup
   set pos 2
   call jpeg_headers src state pos tag else cleanup
@@ -302,7 +326,7 @@ private proc jpeg_decode_method in src:bytes dst:mutbytes method:word written?:w
   locals state:owner block:owner coeff:owner pos:word tag:word count:word done:word mask:word size:word cap:word amount:word profile:word
   bytes.read tag src 0 u16be ?
   eq tag 0xffd8 ?
-  owner.new state 280 ?
+  owner.new state 308 ?
   call jpeg_defaults state else release_state
   owner.store state 10 method else release_state
   owner.new block 128 else release_state
@@ -366,6 +390,15 @@ end
 proc mjpeg_decode_scalar in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
   locals method:word
   set method 2
+  call jpeg_decode_method src dst method written consumed ?
+  return ok
+end
+
+
+# FFmpeg's x86_64 auto mode uses a separate 12-bit SIMD integer transform.
+proc mjpeg_decode_x86 in src:bytes dst:mutbytes written?:word consumed?:word ok = written consumed err =
+  locals method:word
+  set method 3
   call jpeg_decode_method src dst method written consumed ?
   return ok
 end

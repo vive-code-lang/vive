@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.7 / contract 6.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `bd01da5f38a3a80228766e9cd4baabfb79b5a61e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.7 / contract 6.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `941042fba85e33f7236c38ab817157e5b30e6892`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -493,7 +493,7 @@ Without `reverse`, source elements are visited in increasing order. With `revers
 
 Allocation refusal is observable even if a value is immediately dropped. The current shared allocation boundary preserves the actual allocator result under optimization, including LTO, without requiring unused payload stores to survive. A result-only optimization cannot silently remove a declared failure path. Placement and preservation of this boundary are native-adapter obligations.
 
-Vector shifts, sparse gap growth, packed-byte maps and compaction finalization compile their ordinary Vive bodies. General compiler analyses may simplify their instructions when they preserve the observable effects. The native `compact.close` checks the cursor indices and transfers its descriptor on success. Allocation, growth, occupancy bookkeeping and compiler-derived structural disposal use native support. The [runtime boundary](../runtime/README.md) identifies those operations and the scope of historical benchmarks.
+Vector shifts, sparse gap growth, packed-byte maps and compaction finalization compile their ordinary Vive bodies. General compiler analyses may simplify their instructions when they preserve the observable effects. Native compaction operations retain their index and vacancy checks unless a closed control-flow certificate proves the corresponding refusal impossible on actual interpreter histories. A certified exhausted `compact.close` transfers the existing backing and kept length; other closes check the cursor indices. These internal analyses change no dynamic contract or Surface capability. Allocation, growth, occupancy bookkeeping and compiler-derived structural disposal use native support. The [runtime boundary](../runtime/README.md) identifies those operations and the scope of historical benchmarks.
 
 The language does not promise a particular optimization, instruction count or benchmark ratio. A missing optional analysis retains the operation/check. `cold` changes placement advice without changing type checking or interpretation. Theorems for an analysis/model do not automatically prove its C rendering, compiler flags, runtime adapter or hardware implementation.
 
@@ -667,6 +667,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Values/OwnerHeaders.lean](../Vive/Values/OwnerHeaders.lean) |
 | [core/Vive/Values/OwnerReturns.lean](../Vive/Values/OwnerReturns.lean) |
 | [core/Vive/Values/ReferenceHistory.lean](../Vive/Values/ReferenceHistory.lean) |
+| [core/Vive/Values/CursorFacts.lean](../Vive/Values/CursorFacts.lean) |
+| [core/Vive/Values/CursorBounds.lean](../Vive/Values/CursorBounds.lean) |
+| [core/Vive/Values/CursorReference.lean](../Vive/Values/CursorReference.lean) |
+| [core/Vive/Values/CursorVacancy.lean](../Vive/Values/CursorVacancy.lean) |
+| [core/Vive/Values/CursorClose.lean](../Vive/Values/CursorClose.lean) |
 | [core/Vive/Native.lean](../Vive/Native.lean) |
 | [core/design/protocol-obligations/fork/JoinPlan.lean](../design/protocol-obligations/fork/JoinPlan.lean) |
 | [core/std/owned_vector.vive](../std/owned_vector.vive) |

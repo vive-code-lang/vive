@@ -1,0 +1,1385 @@
+{
+  "cases": [
+    {
+      "name": "monow-shape-None",
+      "codec": "pbm",
+      "pixel_format": "monow",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 66
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 66
+        }
+      ]
+    },
+    {
+      "name": "monow-shape-neighbor",
+      "codec": "pbm",
+      "pixel_format": "monow",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 66
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 66
+        }
+      ]
+    },
+    {
+      "name": "monow-shape-bilinear",
+      "codec": "pbm",
+      "pixel_format": "monow",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 66
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 66
+        }
+      ]
+    },
+    {
+      "name": "gray-shape-None",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 528
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 528
+        }
+      ]
+    },
+    {
+      "name": "gray-shape-neighbor",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 528
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 528
+        }
+      ]
+    },
+    {
+      "name": "gray-shape-bilinear",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 528
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 528
+        }
+      ]
+    },
+    {
+      "name": "gray16be-shape-None",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "gray16be-shape-neighbor",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "gray16be-shape-bilinear",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "rgb24-shape-None",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1584
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1584
+        }
+      ]
+    },
+    {
+      "name": "rgb24-shape-neighbor",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1584
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1584
+        }
+      ]
+    },
+    {
+      "name": "rgb24-shape-bilinear",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1584
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1584
+        }
+      ]
+    },
+    {
+      "name": "rgb48be-shape-None",
+      "codec": "ppm",
+      "pixel_format": "rgb48be",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 3168
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 3168
+        }
+      ]
+    },
+    {
+      "name": "rgb48be-shape-neighbor",
+      "codec": "ppm",
+      "pixel_format": "rgb48be",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 3168
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 3168
+        }
+      ]
+    },
+    {
+      "name": "rgb48be-shape-bilinear",
+      "codec": "ppm",
+      "pixel_format": "rgb48be",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 3168
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 3168
+        }
+      ]
+    },
+    {
+      "name": "rgba-shape-None",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "rgba-shape-neighbor",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "rgba-shape-bilinear",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "ya8-shape-None",
+      "codec": "pam",
+      "pixel_format": "ya8",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "ya8-shape-neighbor",
+      "codec": "pam",
+      "pixel_format": "ya8",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "ya8-shape-bilinear",
+      "codec": "pam",
+      "pixel_format": "ya8",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1056
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1056
+        }
+      ]
+    },
+    {
+      "name": "ya16be-shape-None",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "ya16be-shape-neighbor",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "neighbor",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "ya16be-shape-bilinear",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "bilinear",
+      "target_size": null,
+      "expected_output_frames": [
+        16,
+        11,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 2112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 2112
+        }
+      ]
+    },
+    {
+      "name": "pam-mono-named",
+      "codec": "pam",
+      "pixel_format": "monob",
+      "filter": "default",
+      "target_size": [
+        24,
+        7
+      ],
+      "expected_output_frames": [
+        24,
+        7,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 21
+        },
+        {
+          "transport": "named-file/stdout",
+          "status": 0,
+          "bytes": 21
+        }
+      ]
+    },
+    {
+      "name": "gray-gray-size-neighbor",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 154
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 154
+        }
+      ]
+    },
+    {
+      "name": "gray-gray-size-bilinear",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 154
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 154
+        }
+      ]
+    },
+    {
+      "name": "gray-gray-size-bicubic",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 154
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 154
+        }
+      ]
+    },
+    {
+      "name": "gray16be-gray16be-size-neighbor",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 308
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 308
+        }
+      ]
+    },
+    {
+      "name": "gray16be-gray16be-size-bilinear",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 308
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 308
+        }
+      ]
+    },
+    {
+      "name": "gray16be-gray16be-size-bicubic",
+      "codec": "pgm",
+      "pixel_format": "gray16be",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 308
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 308
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgb24-size-neighbor",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgb24-size-bilinear",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgb24-size-bicubic",
+      "codec": "ppm",
+      "pixel_format": "rgb24",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgba-size-neighbor",
+      "codec": "ppm",
+      "pixel_format": "rgba",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgba-size-bilinear",
+      "codec": "ppm",
+      "pixel_format": "rgba",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "rgb24-rgba-size-bicubic",
+      "codec": "ppm",
+      "pixel_format": "rgba",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgb24-size-neighbor",
+      "codec": "pam",
+      "pixel_format": "rgb24",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgb24-size-bilinear",
+      "codec": "pam",
+      "pixel_format": "rgb24",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgb24-size-bicubic",
+      "codec": "pam",
+      "pixel_format": "rgb24",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 462
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 462
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgba-size-neighbor",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgba-size-bilinear",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "rgba-rgba-size-bicubic",
+      "codec": "pam",
+      "pixel_format": "rgba",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "ya16be-ya16be-size-neighbor",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "neighbor",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "ya16be-ya16be-size-bilinear",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "bilinear",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "ya16be-ya16be-size-bicubic",
+      "codec": "pam",
+      "pixel_format": "ya16be",
+      "filter": "bicubic",
+      "target_size": [
+        11,
+        7
+      ],
+      "expected_output_frames": [
+        11,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 616
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 616
+        }
+      ]
+    },
+    {
+      "name": "size-frame-cap",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        8,
+        7,
+        2
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 112
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 112
+        }
+      ]
+    },
+    {
+      "name": "size-cfr-gap",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        8,
+        7,
+        3
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 168
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 168
+        }
+      ]
+    },
+    {
+      "name": "size-xerror",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "default",
+      "target_size": null,
+      "expected_output_frames": [
+        8,
+        7,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 183,
+          "bytes": 56
+        },
+        {
+          "transport": "pipe",
+          "status": 183,
+          "bytes": 56
+        }
+      ]
+    },
+    {
+      "name": "single-file",
+      "codec": "pgm",
+      "pixel_format": "gray",
+      "filter": "default",
+      "target_size": [
+        11,
+        6
+      ],
+      "expected_output_frames": [
+        11,
+        6,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 66
+        },
+        {
+          "transport": "named-file/stdout",
+          "status": 0,
+          "bytes": 66
+        }
+      ]
+    },
+    {
+      "name": "png-resize-None",
+      "codec": "png",
+      "pixel_format": "rgba",
+      "filter": "default",
+      "target_size": [
+        23,
+        13
+      ],
+      "expected_output_frames": [
+        23,
+        13,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1196
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1196
+        }
+      ]
+    },
+    {
+      "name": "png-resize-neighbor",
+      "codec": "png",
+      "pixel_format": "rgba",
+      "filter": "neighbor",
+      "target_size": [
+        23,
+        13
+      ],
+      "expected_output_frames": [
+        23,
+        13,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1196
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1196
+        }
+      ]
+    },
+    {
+      "name": "qoi-resize-None",
+      "codec": "qoi",
+      "pixel_format": "rgba",
+      "filter": "default",
+      "target_size": [
+        23,
+        13
+      ],
+      "expected_output_frames": [
+        23,
+        13,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1196
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1196
+        }
+      ]
+    },
+    {
+      "name": "qoi-resize-neighbor",
+      "codec": "qoi",
+      "pixel_format": "rgba",
+      "filter": "neighbor",
+      "target_size": [
+        23,
+        13
+      ],
+      "expected_output_frames": [
+        23,
+        13,
+        1
+      ],
+      "checks": [
+        {
+          "transport": "file",
+          "status": 0,
+          "bytes": 1196
+        },
+        {
+          "transport": "pipe",
+          "status": 0,
+          "bytes": 1196
+        }
+      ]
+    }
+  ],
+  "live_pipe_bytes_before_close": 112,
+  "unsupported_mixed_prefix_bytes": 224,
+  "sanitized_cli_replay": true,
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers"
+}

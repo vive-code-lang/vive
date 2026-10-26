@@ -1,12 +1,36 @@
 # H.264 spatial intra prediction
 
+The opt-in decoder installs all 30 ordinary H.264 spatial prediction callbacks for 4×4 luma, 16×16 luma and chroma on little-endian hosts. High-profile 8×8 filtered luma, lossless predictor-add callbacks and inter prediction still run in FFmpeg. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+
+## Chroma prediction
+
+The eleven chroma callback entries operate on either an 8×8 or an 8×16 block according to the chroma format. They implement horizontal, vertical, plane, combined and one-edge DC, midpoint, and the four partial-left DC cases for macroblock-adaptive frame/field decoding. The checked source admits only the available edges. With a tightly packed 8×16 destination, the first left sample in the lower half can alias the last destination in the upper half. The checked program computes and writes the two halves in FFmpeg's order in those cases. The host adapter supplies one plane and a signed stride.
+
+On arm64 macOS and x86-64 Linux, stock FFmpeg, the checked release and instrumented checked release produced identical full output for all 368 frames and 24,241,152 native-plane bytes across 18 streams. The two hosts recorded the same 110,108 checked predictor calls, including 18,900 chroma calls. Every one of the 41 tested block shapes and modes ran in these decoders. Four independently decodable field-coded fixtures exercised all four partial-left modes at both chroma sizes. A sanitizer-instrumented guard compared 21,600 callback outputs to FFmpeg's selected portable functions across five depths and both stride signs. Its 15 refusals preserved the destination and scalar result. The full FFmpeg decoders used their ordinary configurations. [Per-stream counts](h264_pred_chroma_results.json) · [Fixture sources](../h264_pred_streams/README.md)
+
+The original publisher used a clean Core compiler at `9791ff06a823d48a2da45a1c500b3bc279f325f6`. One three-arm run compared stock, the nineteen previously published luma entries at `a3450f28` and all thirty entries. All three builds used Clang 18.1.3, NASM and normal runtime CPU dispatch. Each of the seven inputs ran through 12 rounds with all six arm orders represented twice. Each observation timed 12 warmed, complete single-thread decodes on Xeon Platinum 8573C CPU 42 with sibling 43 idle. The decoder consumed preloaded packets, reconstructed and released every frame, and flushed before returning. Ratios are medians of same-round elapsed times. [Raw observations, IQRs and throughput](h264_pred_chroma_f89.json)
+
+| Stream | All thirty / stock | All thirty / previous nineteen |
+| --- | ---: | ---: |
+| Baseline 8-bit | 1.108 | 1.027 |
+| High 8-bit | 1.074 | 1.024 |
+| High 10 | 1.047 | 1.016 |
+| Intra 16×16, 8-bit | 1.216 | 1.055 |
+| Intra 16×16, 10-bit | 1.232 | 1.057 |
+| High 4:2:2, 8-bit | 1.038 | 1.018 |
+| High 4:2:2, 10-bit field | 1.032 | 1.009 |
+
+To reproduce the three-arm campaign, use `--previous <published-19-build>` as well as `--stock` and `--vive` in the benchmark command below, with `--cpu 42 --pairs 12 --repeats 12 --cases baseline high high10 intra16-8 intra16-10 yuv422p yuv422p10le-field`. The four partial-left clips run in the default correctness check and require no encoder. The 8/10-bit generated intra clips and reconstruction corpus provide the wider 18-stream replay.
+
+## Earlier nineteen-entry registration
+
 The opt-in `--enable-libvive-h264-pred` build installs all seven 16×16 and all twelve 4×4 luma prediction modes after FFmpeg selects its architecture-specific callbacks. It installs them only for H.264 on little-endian hosts, at native sample depths 8, 9, 10, 12 and 14. The C adapter describes one bounded plane containing the destination and only the neighbors required by the mode. For down-left and vertical-left 4×4 prediction, FFmpeg can provide four additional samples from the picture or a temporary fallback. The adapter copies that fixed native value before borrowing the plane. Checked Vive performs the direction, interpolation and writes. [Ordinary source](../h264_pred.vive) · [Pinned reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
 
-On both macOS arm64 and Linux x86-64, the stock, release and test-only traced decoders matched across 356 frames and 23,565,312 raw bytes. Both hosts also produced identical per-stream counts for all 84,370 public predictor calls. The 82,002 4×4 calls include every directional and neighbor-specific DC mode. The independent guard compared 13,680 exact-extent registered calls against FFmpeg's CPU-forced stock implementation, including negative strides, separate and aliased top-right inputs, and every supported depth. Twelve missing-edge, short-plane and extreme-stride refusals preserved the buffers and scalar result. ASan/UBSan instrumented the checked C and guard; complete FFmpeg binaries used their ordinary configurations. [Final per-stream records](h264_pred_results.json)
+On both macOS arm64 and Linux x86-64, the stock, release and test-only traced decoders matched across 356 frames and 23,565,312 raw bytes. Both hosts also produced identical per-stream counts for all 84,370 public predictor calls. The 82,002 4×4 calls include every directional and neighbor-specific DC mode. The independent guard compared 13,680 exact-extent registered calls against FFmpeg's CPU-forced stock implementation, including negative strides, separate and aliased top-right inputs, and every supported depth. Twelve missing-edge, short-plane and extreme-stride refusals preserved the buffers and scalar result. ASan/UBSan instrumented the checked C and guard; complete FFmpeg binaries used their ordinary configurations. [Nineteen-entry per-stream records](h264_pred_results.json)
 
 ## Whole-decoder timing with nineteen entries
 
-On an Intel Xeon Platinum 8573C, the checked build's median time ranged from 1.051× to 1.094× stock on ordinary streams and from 1.183× to 1.184× on the generated intra streams. These are warmed whole-decoder results with the normal FFmpeg C and SIMD dispatch, including packet submission, frame reconstruction, delayed drain and frame release. Each case ran 12 balanced pairs, 12 decodes per observation, on logical CPU 42 with sibling 43 idle. Both builds used the same flags, Clang 18 and NASM. The intervals describe same-round paired ratios. [Final raw observations and per-arm throughput](h264_pred_f89.json)
+On an Intel Xeon Platinum 8573C, the checked build's median time ranged from 1.051× to 1.094× stock on ordinary streams and from 1.183× to 1.184× on the generated intra streams. These are warmed whole-decoder results with the normal FFmpeg C and SIMD dispatch, including packet submission, frame reconstruction, delayed drain and frame release. Each case ran 12 balanced pairs, 12 decodes per observation, on logical CPU 42 with sibling 43 idle. Both builds used the same flags, Clang 18 and NASM. The intervals describe same-round paired ratios. [Nineteen-entry raw observations and per-arm throughput](h264_pred_f89.json)
 
 | Stream | Checked/stock time | Paired IQR |
 | --- | ---: | ---: |

@@ -203,14 +203,16 @@
       "disk_blocks_512": 40,
       "data_offset": 4294967428,
       "stock_exit": 0,
-      "stock_pcm_bytes": 6
+      "stock_pcm_bytes": 6,
+      "public_cli_pcm_bytes": 6
     },
     "BW64": {
       "logical_bytes": 4294967434,
       "disk_blocks_512": 40,
       "data_offset": 4294967428,
       "stock_exit": 0,
-      "stock_pcm_bytes": 6
+      "stock_pcm_bytes": 6,
+      "public_cli_pcm_bytes": 6
     }
   },
   "rifx_cases": 12,
@@ -310,9 +312,17 @@
       0
     ]
   },
-  "public_cli": false,
+  "public_cli": true,
   "checked_compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
   "reference_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "public_cli_mux_matches": 48,
+  "public_large_output": {
+    "mode": "auto",
+    "format": "u8",
+    "input_bytes": 4294967297,
+    "output_bytes": 4294967377,
+    "identical_bytes": 4294967377
+  },
   "large_registered_mux": [
     {
       "mode": "never",

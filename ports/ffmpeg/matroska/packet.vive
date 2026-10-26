@@ -57,7 +57,7 @@ done:
 end
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
-private proc mkv_level_one in tag:word out:word ok = err =
+proc mkv_level_one in tag:word out:word ok = err =
   set out 1
   eq tag 0x1f43b675 -> done seek
 seek:
@@ -80,11 +80,95 @@ done:
   return ok
 end
 
+# All returned offsets index this immutable element body. A missing Cluster
+# timestamp is checked after track selection, as in the full source reader.
+proc mkv_block in src:bytes start:word end:word simple:word clusterTime:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
+  locals block:word stop:word tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word keyval:word dt:word
+  set block start
+  set stop end
+  set keyval 0
+  set dt 0xffffffffffffffff
+  set tn 0
+  set w 0
+  set ones 0
+  set max 8
+  eq simple 1 -> parse group
+group:
+  eq simple 0 ?
+  call mkv_group src start end block stop keyval dt ?
+parse:
+  call ebml_vint src block stop max tn w ones ?
+  lt 0 tn ?
+  add at block w
+  sub room stop at
+  le 3 room ?
+  bytes.read raw src at u16be ?
+  add at at 2
+  bytes.load flags src at ?
+  add at at 1
+  and room flags 0x70
+  eq room 0 ?
+  eq simple 0 -> group_flags simple_flags
+group_flags:
+  and room flags 0x81
+  eq room 0 ?
+  jump time
+simple_flags:
+  shr keyval flags 7
+time:
+  eq clusterTime 0xffffffffffffffff -> no_time signed
+signed:
+  lt raw 0x8000 -> positive negative
+positive:
+  add ticks clusterTime raw
+  jump packet
+negative:
+  sub raw 0x10000 raw
+  le raw clusterTime -> subtract no_time
+subtract:
+  sub ticks clusterTime raw
+  jump packet
+no_time:
+  # Pinned Matroska demux leaves negative absolute block times unclocked.
+  set ticks 0x8000000000000000
+packet:
+  set track tn
+  set pts ticks
+  set key keyval
+  set blockAt block
+  set payloadAt at
+  set payloadEnd stop
+  set blockDuration dt
+  shr size flags 1
+  and laceMode size 3
+  return ok
+end
+
+# Skip a valid unselected track; malformed track references always refuse.
+proc mkv_pick in src:bytes start:word end:word track:word video:word audio:word allTracks:word stamp:word emit?:word ok = emit err =
+  locals found:word
+  eq track video -> selected not_video
+not_video:
+  eq track audio -> selected other
+other:
+  set found 0
+  call mkv_known src start end track found ?
+  eq found 1 ?
+  eq allTracks 1 -> selected skip
+selected:
+  lt stamp 0xffffffffffffffff ?
+  set emit 1
+  return ok
+skip:
+  set emit 0
+  return ok
+end
+
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
 proc mkv_packet in src:bytes segmentEnd:word cursor:word clusterEnd:word clusterTime:word video:word audio:word tracksStart:word tracksEnd:word allTracks:word next?:word bound?:word base?:word track?:word pts?:word key?:word blockAt?:word payloadAt?:word payloadEnd?:word blockDuration?:word laceMode?:word ok = next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode err =
-  locals n:word tag:word a:word b:word open:word limit:word top:word block:word stop:word simple:word dt:word keyval:word
-  locals tn:word w:word ones:word max:word at:word room:word raw:word flags:word ticks:word size:word
+  locals n:word tag:word a:word b:word open:word limit:word top:word simple:word
+  locals tn:word stamp:word keyval:word blk:word at:word stop:word dt:word mode:word selected:word
   bytes.len n src
   le segmentEnd n ?
   le cursor segmentEnd ?
@@ -96,14 +180,6 @@ setup:
   set b 0
   set open 0
   set top 0
-  set block 0
-  set stop 0
-  set keyval 0
-  set dt 0xffffffffffffffff
-  set tn 0
-  set w 0
-  set ones 0
-  set max 8
 loop:
   eq clusterEnd 0 -> outer inner
 outer:
@@ -161,71 +237,39 @@ stamp:
 not_stamp:
   eq tag 0xa3 -> simple_block group_tag
 simple_block:
-  set block a
-  set stop b
   set simple 1
-  set dt 0xffffffffffffffff
   jump parse
 group_tag:
   eq tag 0xa0 -> group loop
 group:
   set simple 0
-  call mkv_group src a b block stop keyval dt ?
 parse:
-  call ebml_vint src block stop max tn w ones ?
-  lt 0 tn ?
-  add at block w
-  sub room stop at
-  le 3 room ?
-  bytes.read raw src at u16be ?
-  add at at 2
-  bytes.load flags src at ?
-  add at at 1
-  and room flags 0x70
-  eq room 0 ?
-  eq simple 0 -> group_flags simple_flags
-group_flags:
-  and room flags 0x81
-  eq room 0 ?
-  jump selected
-simple_flags:
-  shr keyval flags 7
-selected:
-  eq tn video -> timestamp not_video
-not_video:
-  eq tn audio -> timestamp unselected
-unselected:
-  call mkv_known src tracksStart tracksEnd tn top ?
-  eq top 1 ?
-  eq allTracks 0 -> loop timestamp
-timestamp:
-  lt clusterTime 0xffffffffffffffff ?
-  lt raw 0x8000 -> positive negative
-positive:
-  add ticks clusterTime raw
-  jump packet
-negative:
-  sub raw 0x10000 raw
-  le raw clusterTime -> subtract no_time
-subtract:
-  sub ticks clusterTime raw
-  jump packet
-no_time:
-  # Pinned Matroska demux leaves negative absolute block times unclocked.
-  set ticks 0x8000000000000000
+  call mkv_block src a b simple clusterTime tn stamp keyval blk at stop dt mode ?
+  call mkv_pick src tracksStart tracksEnd tn video audio allTracks clusterTime selected ?
+  eq selected 1 -> packet ignore
+ignore:
+  drop selected
+  drop tn
+  drop stamp
+  drop keyval
+  drop blk
+  drop at
+  drop stop
+  drop dt
+  drop mode
+  jump loop
 packet:
-  set next cursor
-  set bound clusterEnd
-  set base clusterTime
   set track tn
-  set pts ticks
+  set pts stamp
   set key keyval
-  set blockAt block
+  set blockAt blk
   set payloadAt at
   set payloadEnd stop
   set blockDuration dt
-  shr size flags 1
-  and laceMode size 3
+  set laceMode mode
+  set next cursor
+  set bound clusterEnd
+  set base clusterTime
   return ok
 eof:
   set next segmentEnd

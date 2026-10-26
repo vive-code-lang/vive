@@ -8,6 +8,9 @@ import sys
 
 
 PORT = Path(__file__).resolve().parent
+sys.path.insert(0, str(PORT))
+from mjpeg.jpeg_target import jpeg_decoder_for_cc
+
 CORE = PORT.parents[1] / "core"
 DEFAULT_OUT = CORE.parent / ".research-cache/ffmpeg/vive"
 G711 = ("decode_mulaw", "decode_alaw", "encode_mulaw", "encode_alaw")
@@ -64,6 +67,7 @@ def main():
                                        "wav_container_start", "wav_ds64_size", "wav_ds64", "wav_validate_table",
                                        "wav_table_done", "wav_stream_step", "wav_wire_audio", "wav_rifx_format", "wav_swap_pcm"])
     formats += export("wav_wide_mux", ["wav_rf64_header", "wav_ffmpeg_header", "wav_rifx_header", "wav_ffmpeg_pad"])
+    formats += export("output", ["wav_cli_header"], PORT / "wave")
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -75,18 +79,20 @@ def main():
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c"]
     libraries = [library]
     if not args.audio_only:
-        formats += export("packet", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
-                                     "mkv_m4v_copy", "mkv_data_copy"], PORT / "matroska")
-        host += [PORT / "matroska/command.c", PORT / "matroska/reader.c"]
+        formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",
+                                     "mkv_m4v_copy", "mkv_data_copy", "mkv_head_need", "mkv_open_prefix", "mkv_block",
+                                     "mkv_pick", "mkv_stream_plan", "mkv_stream_time", "mkv_stream_end",
+                                     "mkv_m4v_views", "mkv_data_views"], PORT / "matroska")
+        host += [PORT / "matroska/command.c", PORT / "matroska/reader.c", PORT / "matroska/stream_reader.c"]
         formats += export("pnm", ["pnm_info", "pnm_decode", "pnm_encode"], PORT / "pnm")
         formats += export("packet", ["pnm_packet", "pnm_packet_decode", "pnm_packet_tail",
                                      "pnm_packet_recover", "pnm_packet_cadence"], PORT / "pnm")
         host.append(PORT / "pnm/stream.c")
         formats += export("pam", ["pam_info", "pam_decode", "pam_encode"], PORT / "pam")
-        from mjpeg.jpeg_target import jpeg_decoder_for_cc
         _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
         formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
         formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
+        formats += export("resize", ["sws_resize"], PORT / "swscale")
         host.append(PORT / "swscale/image_buffer.c")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])

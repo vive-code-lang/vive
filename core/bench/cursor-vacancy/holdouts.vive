@@ -1,0 +1,363 @@
+import storage
+import ../../std/compaction.vive
+
+resource Pending data:owner
+
+private proc make in id:word item?:Pending ok id item err id
+  locals data:owner tail:word
+  xor tail id 90
+  owner.from data id tail else invariant_0
+  pack item data
+  return ok
+invariant_0:
+  jump invariant_0
+end
+
+private proc settle in item:Pending h:word ok h err h
+  locals data:owner id:word tail:word
+  unpack item data
+  owner.load id data 0 else invariant_0
+  owner.load tail data 1 else invariant_1
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+  drop data
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+end
+
+private proc drain in vec:buffer<Pending> h:word ok h err h
+  locals item:Pending
+next:
+  buffer.take vec item else empty
+  call settle item h -> next invariant_0
+empty:
+  buffer.release_empty vec -> done invariant_1
+done:
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+end
+
+private proc settle_owner in data:owner h:word ok h err h
+  locals id:word tail:word
+  owner.load id data 0 else invariant_0
+  owner.load tail data 1 else invariant_1
+  mul h h 33
+  add h h id
+  mul h h 33
+  add h h tail
+  drop data
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+end
+
+private proc drain_owners in vec:buffer<owner> h:word ok h err h
+  locals item:owner
+next:
+  buffer.take vec item else empty
+  call settle_owner item h -> next invariant_0
+empty:
+  buffer.release_empty vec -> done invariant_1
+done:
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+end
+
+# Four successful reads pay for four keeps. The fifth is an independent
+# nondisposable resource and must remain with the caller on refusal.
+private proc four_then_extra in seed:word branch:word result?:word ok = result err =
+  locals vec:buffer<Pending> cur:compact<Pending> item:Pending extra:Pending a:Pending b:Pending c:Pending d:Pending i:word id:word h:word flag:word
+  set h 1
+  buffer.init vec 4 else invariant_0
+  set i 0
+fill:
+  lt i 4 else opened
+  add id seed i
+  add id id 11
+  call make id item else invariant_1
+  buffer.put vec item else invariant_2
+  add i i 1
+  jump fill
+opened:
+  add id seed 99
+  call make id extra else invariant_3
+  compact.open cur vec
+  compact.next cur a else invariant_4
+  compact.next cur b else invariant_5
+  compact.next cur c else invariant_6
+  compact.next cur d else invariant_7
+keep_a:
+  compact.keep cur a -> keep_b keep_a
+keep_b:
+  compact.keep cur b -> keep_c keep_b
+keep_c:
+  compact.keep cur c -> keep_d keep_c
+keep_d:
+  compact.keep cur d -> extra_keep keep_d
+extra_keep:
+  compact.keep cur extra -> unexpected retained
+unexpected:
+  set flag 10
+  jump finish
+retained:
+  set flag 11
+  call settle extra h else invariant_8
+finish:
+  mul h h 33
+  add h h flag
+  call compact_finish<Pending> cur vec else invariant_9
+  call drain vec h else invariant_10
+  set result h
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+invariant_2:
+  jump invariant_2
+invariant_3:
+  jump invariant_3
+invariant_4:
+  jump invariant_4
+invariant_5:
+  jump invariant_5
+invariant_6:
+  jump invariant_6
+invariant_7:
+  jump invariant_7
+invariant_8:
+  jump invariant_8
+invariant_9:
+  jump invariant_9
+invariant_10:
+  jump invariant_10
+end
+
+# The branch has one or two holes. Discarding the second owning token keeps
+# slot liveness equal at the join while leaving its vacancy available.
+private proc joined_holes in seed:word branch:word result?:word ok = result err =
+  locals vec:buffer<owner> cur:compact<owner> item:owner extra:owner a:owner b:owner i:word id:word tail:word h:word flag:word
+  set h 2
+  buffer.init vec 4 else invariant_0
+  set i 0
+fill:
+  lt i 4 else opened
+  add id seed i
+  add id id 11
+  xor tail id 90
+  owner.from item id tail else invariant_1
+  buffer.put vec item else invariant_2
+  add i i 1
+  jump fill
+opened:
+  add id seed 99
+  xor tail id 90
+  owner.from extra id tail else invariant_3
+  compact.open cur vec
+  compact.next cur a else invariant_4
+  eq branch 0 -> joined second
+second:
+  compact.next cur b else invariant_5
+  drop b
+joined:
+  compact.keep cur a else invariant_6
+  compact.keep cur extra -> accepted retained
+accepted:
+  set flag 22
+  jump finish
+retained:
+  set flag 21
+  call settle_owner extra h else invariant_7
+finish:
+  mul h h 33
+  add h h flag
+  call compact_finish<owner> cur vec else invariant_8
+  call drain_owners vec h else invariant_9
+  set result h
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+invariant_2:
+  jump invariant_2
+invariant_3:
+  jump invariant_3
+invariant_4:
+  jump invariant_4
+invariant_5:
+  jump invariant_5
+invariant_6:
+  jump invariant_6
+invariant_7:
+  jump invariant_7
+invariant_8:
+  jump invariant_8
+invariant_9:
+  jump invariant_9
+end
+
+# Reading the second cursor cannot provide a vacancy in the first.
+private proc other_cursor in seed:word branch:word result?:word ok = result err =
+  locals va:buffer<Pending> vb:buffer<Pending> ca:compact<Pending> cb:compact<Pending> a:Pending b:Pending extra:Pending id:word h:word flag:word
+  set h 3
+  buffer.init va 1 else invariant_0
+  add id seed 11
+  call make id a else invariant_1
+  buffer.put va a else invariant_2
+  buffer.init vb 1 else invariant_3
+  add id seed 51
+  call make id b else invariant_4
+  buffer.put vb b else invariant_5
+  add id seed 99
+  call make id extra else invariant_6
+  compact.open ca va
+  compact.open cb vb
+  compact.next ca a else invariant_7
+  compact.keep ca a else invariant_8
+  compact.next cb b else invariant_9
+  compact.keep ca extra -> unexpected retained
+unexpected:
+  set flag 30
+  jump finish
+retained:
+  set flag 31
+  call settle extra h else invariant_10
+finish:
+  mul h h 33
+  add h h flag
+  compact.keep cb b else invariant_11
+  call compact_finish<Pending> ca va else invariant_12
+  call compact_finish<Pending> cb vb else invariant_13
+  call drain va h else invariant_14
+  call drain vb h else invariant_15
+  set result h
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+invariant_2:
+  jump invariant_2
+invariant_3:
+  jump invariant_3
+invariant_4:
+  jump invariant_4
+invariant_5:
+  jump invariant_5
+invariant_6:
+  jump invariant_6
+invariant_7:
+  jump invariant_7
+invariant_8:
+  jump invariant_8
+invariant_9:
+  jump invariant_9
+invariant_10:
+  jump invariant_10
+invariant_11:
+  jump invariant_11
+invariant_12:
+  jump invariant_12
+invariant_13:
+  jump invariant_13
+invariant_14:
+  jump invariant_14
+invariant_15:
+  jump invariant_15
+end
+
+# A passed cursor returns with its last hole filled. Its caller must observe
+# ordinary refusal rather than using the fact from before this call.
+private proc fill_passed_cursor in cur:compact<Pending> item:Pending ok cur err cur item
+  compact.keep cur item -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+private proc passed_cursor in seed:word branch:word result?:word ok = result err =
+  locals vec:buffer<Pending> cur:compact<Pending> item:Pending extra:Pending id:word h:word flag:word
+  set h 4
+  buffer.init vec 1 else invariant_0
+  add id seed 11
+  call make id item else invariant_1
+  buffer.put vec item else invariant_2
+  add id seed 99
+  call make id extra else invariant_3
+  compact.open cur vec
+  compact.next cur item else invariant_4
+  call fill_passed_cursor cur item else invariant_5
+  compact.keep cur extra -> unexpected retained
+unexpected:
+  set flag 40
+  jump finish
+retained:
+  set flag 41
+  call settle extra h else invariant_6
+finish:
+  mul h h 33
+  add h h flag
+  call compact_finish<Pending> cur vec else invariant_7
+  call drain vec h else invariant_8
+  set result h
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+invariant_2:
+  jump invariant_2
+invariant_3:
+  jump invariant_3
+invariant_4:
+  jump invariant_4
+invariant_5:
+  jump invariant_5
+invariant_6:
+  jump invariant_6
+invariant_7:
+  jump invariant_7
+invariant_8:
+  jump invariant_8
+end
+
+proc vacancy_probe in mode:word seed:word branch:word result?:word ok = result err =
+  eq mode 0 -> chain choose_join
+choose_join:
+  eq mode 1 -> joined choose_other
+choose_other:
+  eq mode 2 -> other passed
+chain:
+  call four_then_extra seed branch result -> done invariant_0
+joined:
+  call joined_holes seed branch result -> done invariant_1
+other:
+  call other_cursor seed branch result -> done invariant_2
+passed:
+  call passed_cursor seed branch result -> done invariant_3
+done:
+  return ok
+invariant_0:
+  jump invariant_0
+invariant_1:
+  jump invariant_1
+invariant_2:
+  jump invariant_2
+invariant_3:
+  jump invariant_3
+end

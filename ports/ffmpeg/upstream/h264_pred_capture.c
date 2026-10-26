@@ -34,3 +34,13 @@ bool vive_h264_pred_direction4(uint8_t *p, size_t n, uint64_t origin, uint64_t s
     record(depth, 4, mode);
     return true;
 }
+
+ViveH264Pred vive_traced_h264_pred_chroma;
+bool vive_h264_pred_chroma(uint8_t *p, size_t n, uint64_t origin, uint64_t stride,
+                           uint64_t depth, uint64_t height, uint64_t mode, uint64_t *out)
+{
+    if (!vive_traced_h264_pred_chroma(p, n, origin, stride, depth, height, mode, out) || *out != 8 * height)
+        abort();
+    record(depth, 32 + height, mode);
+    return true;
+}

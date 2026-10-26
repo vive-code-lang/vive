@@ -1,0 +1,362 @@
+import storage
+
+# FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
+# of nine fixed-point units builds an unscaled filter.
+proc sws_resize_step in src:word dst:word step?:word ok = step err =
+  locals half:word rem:word value:word
+  shr half dst 1
+  shl value src 16
+  add value value half
+  divmod value rem value dst ?
+  le 10 value ?
+  le value 0x7fffffff ?
+  le 65527 value else done
+  le value 65545 else done
+  set value 65536
+done: set step value
+  return ok
+end
+
+
+private proc weight_abs in v:word ok = err =
+  locals sign:word
+  sar sign v 63 64
+  xor v v sign
+  sub v v sign
+  return ok
+end
+
+private proc weight_div in v:word den:word result?:word ok = result err =
+  locals n:word d:word sign:word unused:word q:word
+  xor sign v den
+  sar sign sign 63 64
+  set n v
+  set d den
+  call weight_abs n ?
+  call weight_abs d ?
+  divmod q unused n d ?
+  xor q q sign
+  sub result q sign
+  return ok
+end
+
+# Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
+private proc weight_kernel in distance:word mode:word fone:word scale:word out?:word ok = out err =
+  locals dd:word ddd:word a:word b:word tmp:word result:word
+  eq mode 1 else cubic
+  lt distance 0x40000000 else zero
+  sub a 0x40000000 distance
+  shr tmp fone 30
+  mul out a tmp
+  return ok
+cubic:
+  lt distance 0x80000000 else zero
+  mul dd distance distance
+  shr dd dd 30
+  mul ddd dd distance
+  shr ddd ddd 30
+  lt distance 0x40000000 else outer
+  mul a 140928618 ddd
+  mul b 241591914 dd
+  sub a a b
+  add a a 0x180000000000000
+  jump rescale
+outer:
+  mul a 301989870 dd
+  mul b 60397974 ddd
+  sub a a b
+  mul b 483183792 distance
+  sub a a b
+  shl b 241591896 30
+  add a a b
+rescale:
+  call weight_div a scale result ?
+  set out result
+  return ok
+zero: set out 0
+  return ok
+end
+
+# The table stores a source position and up to a four-word-aligned support per destination.
+private proc sws_weight_shape in src:word dst:word step:word mode:word fs?:word pitch?:word ok = fs pitch err =
+  locals factor:word size:word rem:word limit:word align:word
+  eq mode 0 else filtered
+  set fs 1
+  set pitch 5
+  return ok
+filtered:
+  eq mode 1 -> linear cubic
+linear: set factor 2
+  jump size
+cubic: eq mode 2 ?
+  set factor 4
+size:
+  mul size factor src
+  add size size dst
+  sub size size 1
+  divmod size rem size dst ?
+  select.le size step 65536 factor size
+  add size size 1
+  select.lt limit src 3 3 src
+  sub limit limit 2
+  select.le size size limit size limit
+  add align size 3
+  shr align align 2
+  shl align align 2
+  # The pinned context requests a multi-pass cascade once a filter reaches 256 taps.
+  lt align 256 ?
+  add pitch align 1
+  set fs size
+  return ok
+end
+
+# Build and trim one raw set of high-precision coefficients. Rows are prepared
+# from right to left because the next row limits how far a position may move.
+private proc weight_raw in table:owner src:word dst:word step:word mode:word fs:word pitch:word i:word fone:word scale:word cutoff:word used?:word ok = used err =
+  locals base:word first:word center:word last:word j:word cell:word v:word diff:word coef:word lo:word tail:word alt:word accumulated:word unused:word maxpos:word
+  mul base i pitch
+  mul center i step
+  shl center center 1
+  add center center step
+  sub center center 65536
+  sub v fs 2
+  shl v v 16
+  sub first center v
+  sar v first 63 64
+  and v v 131071
+  add first first v
+  sar first first 17 64
+  set j 0
+coefficients:
+  lt j fs else first_trim
+  add v first j
+  shl v v 17
+  sub diff v center
+  call weight_abs diff ?
+  shl diff diff 13
+  le step 65536 -> kernel shrink
+shrink:
+  mul diff diff dst
+  divmod diff unused diff src ?
+kernel:
+  call weight_kernel diff mode fone scale coef ?
+  add cell base j
+  add cell cell 1
+  owner.store table cell coef ?
+  drop coef
+  add j j 1
+  jump coefficients
+first_trim:
+  add v i 1
+  lt v dst else no_limit
+  mul cell v pitch
+  owner.load maxpos table cell ?
+  jump trim
+no_limit: set maxpos 0x7fffffffffffffff
+trim:
+  set lo 0
+  set accumulated 0
+trim_left:
+  lt lo fs else left_done
+  add cell base lo
+  add cell cell 1
+  owner.load v table cell ?
+  call weight_abs v ?
+  add accumulated accumulated v
+  le accumulated cutoff else left_done
+  # Signed comparison for the candidate and successor source positions.
+  add v first lo
+  xor v v 0x8000000000000000
+  xor alt maxpos 0x8000000000000000
+  lt v alt else left_done
+  add lo lo 1
+  jump trim_left
+left_done:
+  add first first lo
+  owner.store table base first ?
+  sub last fs lo
+  set j 0
+shift:
+  add v j 1
+  lt v pitch else trim_right
+  lt j last else pad
+  add cell base lo
+  add cell cell j
+  add cell cell 1
+  owner.load v table cell ?
+  jump store
+pad: set v 0
+store:
+  add cell base j
+  add cell cell 1
+  owner.store table cell v ?
+  add j j 1
+  jump shift
+trim_right:
+  set tail fs
+  set accumulated 0
+count:
+  lt 1 tail else done
+  add cell base tail
+  owner.load v table cell ?
+  call weight_abs v ?
+  add accumulated accumulated v
+  le accumulated cutoff else done
+  sub tail tail 1
+  jump count
+done: set used tail
+  return ok
+end
+
+# Collapse coefficients that select a sample beyond either image border before
+# quantization. Carry quantization error to the next tap as libswscale does.
+private proc weight_normalize in table:owner work:owner src:word taps:word base:word one:word ok = err =
+  locals orig:word start:word maxpos:word j:word cell:word pos:word idx:word v:word prev:word sum:word half:word den:word error:word q:word tmp:word rounded:word
+  owner.load orig table base ?
+  sub maxpos src taps
+  select.lt maxpos src taps 0 maxpos
+  select.lt start orig 0x8000000000000000 orig 0
+  select.le start start maxpos start maxpos
+  set j 0
+clear:
+  lt j taps else merge
+  owner.store work j 0 ?
+  add j j 1
+  jump clear
+merge:
+  set j 0
+  set sum 0
+bounds:
+  lt j taps else normalize
+  add pos orig j
+  select.lt pos pos 0x8000000000000000 pos 0
+  sub tmp src 1
+  select.le pos pos tmp pos tmp
+  sub idx pos start
+  add cell base j
+  add cell cell 1
+  owner.load v table cell ?
+  owner.load prev work idx ?
+  add prev prev v
+  owner.store work idx prev ?
+  add sum sum v
+  add j j 1
+  jump bounds
+normalize:
+  shr half one 1
+  add sum sum half
+  call weight_div sum one den ?
+  select.eq den den 0 1 den
+  owner.store table base start ?
+  set j 0
+  set error 0
+  sar half den 1 64
+quantize:
+  lt j taps else done
+  owner.load v work j ?
+  add v v error
+  add rounded v half
+  sub tmp v half
+  select.lt rounded v 0x8000000000000000 rounded tmp
+  call weight_div rounded den q ?
+  mul tmp q den
+  sub error v tmp
+  add cell base j
+  add cell cell 1
+  owner.store table cell q ?
+  drop q
+  add j j 1
+  jump quantize
+done: return ok
+end
+
+private proc sws_weights in table:owner src:word dst:word step:word mode:word fs:word pitch:word one:word taps?:word ok = taps err =
+  locals i:word j:word ratio:word rem:word scale:word fone:word cutoff:word count:word largest:word base:word cell:word tmp:word work:owner
+  eq step 65536 -> point choose
+choose: eq mode 0 else filtered
+point: set i 0
+unit:
+  lt i dst else unit_done
+  mul base i pitch
+  sub tmp src 1
+  shr j step 1
+  mul cell i step
+  add cell cell j
+  shr cell cell 16
+  select.le tmp cell tmp cell tmp
+  owner.store table base tmp ?
+  add cell base 1
+  owner.store table cell one ?
+  add i i 1
+  jump unit
+unit_done: set taps 1
+  return ok
+filtered:
+  divmod ratio rem src dst ?
+  set scale 1
+scale_loop:
+  shl tmp scale 1
+  le tmp ratio else scaled
+  le tmp 256 else scaled
+  set scale tmp
+  jump scale_loop
+scaled:
+  set tmp 0x40000000000000
+  divmod fone rem tmp scale ?
+  divmod cutoff rem fone 500 ?
+  set largest 1
+  set i dst
+raw:
+  eq i 0 -> align previous
+previous:
+  sub i i 1
+  call weight_raw table src dst step mode fs pitch i fone scale cutoff count ?
+  select.lt largest largest count count largest
+  drop count
+  jump raw
+align:
+  eq one 16384 -> four vertical
+four:
+  add largest largest 3
+  shr largest largest 2
+  shl largest largest 2
+  jump work
+vertical:
+  eq largest 1 -> work two
+two:
+  add largest largest 1
+  shr largest largest 1
+  shl largest largest 1
+work:
+  owner.new work largest ?
+  set i 0
+normalize:
+  lt i dst else done
+  mul base i pitch
+  call weight_normalize table work src largest base one else release
+  add i i 1
+  jump normalize
+done:
+  drop work
+  set taps largest
+  return ok
+release:
+  drop work
+  return err
+end
+
+# An axis owns its coefficient table. Allocation or construction refuses
+# before publishing either the table or its dimensions.
+proc sws_axis in src:word dst:word step:word mode:word unit:word plan?:owner pitch?:word taps?:word ok = plan pitch taps err =
+  locals fs:word row:word count:word n:word working:owner
+  call sws_weight_shape src dst step mode fs row ?
+  mul n dst row
+  owner.new working n ?
+  call sws_weights working src dst step mode fs row unit count else release
+  move working plan
+  set pitch row
+  set taps count
+  return ok
+release: drop working
+  return err
+end

@@ -90,7 +90,8 @@ static bool image_decoder(const char *codec, const struct Input *in, struct Imag
     } else if ((!codec || !strcmp(codec, "mjpeg")) &&
                vive_mjpeg_info(in->base, in->size, &im->width, &im->height, &kind, &im->size)) {
         static const char *const layouts[] = {"gray", "yuvj444p", "yuvj422p", "yuvj420p",
-                                              "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le"};
+                                              "gray16le", "yuv444p16le", "yuv422p16le", "yuv420p16le",
+                                              "bgr24", "abgr", "bgr48le", "rgba64le"};
         if (kind >= sizeof layouts / sizeof *layouts) return false;
         im->format = layouts[kind];
         im->decode = mjpeg_picture;
@@ -114,7 +115,7 @@ static bool dimensions(const char *s, uint64_t *w, uint64_t *h) {
 
 static int usage(void) {
     fputs("usage: vive-ffmpeg -f rawvideo -pix_fmt FORMAT -video_size WxH -i RAW -c:v png|qoi|pbm|pgm|ppm|pam -f image2pipe IMAGE\n"
-          "       vive-ffmpeg -f image2pipe [-c:v png|qoi|pbm|pgm|ppm|pam|mjpeg] -i IMAGE -pix_fmt FORMAT -f rawvideo RAW\n", stderr);
+          "       vive-ffmpeg -f image2pipe [-c:v png|qoi|pbm|pgm|ppm|pam|mjpeg] -i IMAGE [-s WxH] [-sws_flags neighbor|bilinear|bicubic] -pix_fmt FORMAT -f rawvideo RAW\n", stderr);
     return 2;
 }
 
@@ -122,6 +123,7 @@ int image_command(int argc, char **argv) {
     const char *source = NULL, *dest = NULL, *from = NULL, *to = NULL, *decoder = NULL, *encoder = NULL;
     const char *raw = NULL;
     struct Image im = {0};
+    struct ViveImageTarget target = { .filter=VIVE_SWS_BICUBIC };
     uint64_t n = 0, frames = UINT64_MAX;
     bool overwrite = false, adam7 = false, explicit_pred = false, exit_on_error = false;
     unsigned pred = 4;
@@ -134,6 +136,14 @@ int image_command(int argc, char **argv) {
         } else if (!strcmp(s, "-i") && !source && i + 1 < argc) source = argv[++i];
         else if ((!strcmp(s, "-video_size") || !strcmp(s, "-s")) && !source && i + 1 < argc) {
             if (!dimensions(argv[++i], &im.width, &im.height)) return usage();
+        } else if (!strcmp(s, "-s") && source && i + 1 < argc) {
+            if (!dimensions(argv[++i], &target.width, &target.height)) return usage();
+        } else if (!strcmp(s, "-sws_flags") && i + 1 < argc) {
+            const char *mode = argv[++i];
+            if (!strcmp(mode, "neighbor")) target.filter = VIVE_SWS_POINT;
+            else if (!strcmp(mode, "bilinear")) target.filter = VIVE_SWS_BILINEAR;
+            else if (!strcmp(mode, "bicubic")) target.filter = VIVE_SWS_BICUBIC;
+            else return usage();
         } else if ((!strcmp(s, "-pixel_format") || !strcmp(s, "-pix_fmt")) && i + 1 < argc) {
             raw = argv[++i];
             if (!strcmp(raw, "gray8")) raw = "gray";
@@ -169,6 +179,7 @@ int image_command(int argc, char **argv) {
     const struct PamFormat *pam = NULL;
     bool png = encode && encoder && !strcmp(encoder, "png");
     if ((explicit_pred || adam7) && !png) return usage();
+    if (encode && (target.width || target.filter != VIVE_SWS_BICUBIC)) return usage();
     uint64_t bits = 0, layout = 0, row_bytes = 0;
     if (encode) {
         if (!im.width || !im.height || (decoder && strcmp(decoder, "rawvideo"))) return usage();
@@ -188,7 +199,7 @@ int image_command(int argc, char **argv) {
     if (!in.file) { perror(source); return 1; }
     if (!encode) {
         uint64_t count = !strcmp(from, "image2") && frames > 1 ? 1 : frames;
-        int stream = pnm_stream_decode(in.file, dest, overwrite, decoder, raw, count, exit_on_error);
+        int stream = pnm_stream_decode(in.file, dest, overwrite, decoder, raw, count, exit_on_error, target);
         if (stream != PNM_STREAM_OTHER) {
             if (in.file != stdin) fclose(in.file);
             return stream;
@@ -218,7 +229,7 @@ int image_command(int argc, char **argv) {
         if (!data) ok = false;
         else if (!encode)
             ok = im.decode(in.base, in.size, data, im.size, &n) && n == im.size &&
-                 vive_reformat_image(&data, &n, im.width, im.height, im.format, raw);
+                 vive_render_image(&data, &n, im.width, im.height, im.format, raw, target);
         else if (pnm) ok = vive_pnm_encode(in.base, in.size, data, im.size, pnm->kind, im.width, im.height, bits, &n);
         else if (pam) ok = vive_pam_encode(in.base, in.size, data, im.size, im.width, im.height,
                                             pam->depth, pam->maxval, &n);

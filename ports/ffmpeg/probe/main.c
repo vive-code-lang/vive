@@ -6,7 +6,7 @@
 static void usage(FILE *out)
 {
     fputs("vive-ffprobe [-show_format] [-show_streams] [-show_packets] [-show_entries sections]\n"
-          "             [-select_streams stream] [-count_packets] [-show_data] -of json input\n",out);
+          "             [-select_streams stream] [-count_packets] [-show_data] [-of default|json|compact|csv] input\n",out);
 }
 static bool entries(struct Options *o,char *list)
 {
@@ -31,6 +31,46 @@ static bool entries(struct Options *o,char *list)
 }
 static bool numeric(const char *s)
 { return *s && strspn(s,"0123456789")==strlen(s); }
+static bool onoff(const char *value,bool *out)
+{
+    if (!strcmp(value,"0")) *out=false;
+    else if (!strcmp(value,"1")) *out=true;
+    else return false;
+    return true;
+}
+static bool writer(struct Options *o,char *spec)
+{
+    char *list=strchr(spec,'='); if (list) *list++=0;
+    o->no_keys=o->no_wrappers=false; o->print_section=true;
+    if (!strcmp(spec,"json")) {
+        o->writer=JSON_WRITER;
+        return !list || !strcmp(list,"compact=1") || !strcmp(list,"compact=0");
+    }
+    if (!strcmp(spec,"default")) o->writer=DEFAULT_WRITER;
+    else if (!strcmp(spec,"compact") || !strcmp(spec,"csv")) {
+        bool csv=!strcmp(spec,"csv"); o->writer=COMPACT_WRITER;
+        o->escape=csv ? CSV_ESCAPE : C_ESCAPE; o->separator=csv ? ',' : '|'; o->no_keys=csv;
+    } else return false;
+    while (list) {
+        char *next=strchr(list,':'); if (next) *next++=0;
+        char *v=strchr(list,'='); if (!v) return false; *v++=0;
+        if (!strcmp(list,"nk") || !strcmp(list,"nokey")) { if (!onoff(v,&o->no_keys)) return false; }
+        else if (o->writer==DEFAULT_WRITER && (!strcmp(list,"nw") || !strcmp(list,"noprint_wrappers"))) {
+            if (!onoff(v,&o->no_wrappers)) return false;
+        } else if (o->writer==COMPACT_WRITER && (!strcmp(list,"p") || !strcmp(list,"print_section"))) {
+            if (!onoff(v,&o->print_section)) return false;
+        } else if (o->writer==COMPACT_WRITER && (!strcmp(list,"s") || !strcmp(list,"item_sep"))) {
+            if (!*v || v[1]) return false; o->separator=*v;
+        } else if (o->writer==COMPACT_WRITER && (!strcmp(list,"e") || !strcmp(list,"escape"))) {
+            if (!strcmp(v,"c")) o->escape=C_ESCAPE;
+            else if (!strcmp(v,"csv")) o->escape=CSV_ESCAPE;
+            else if (!strcmp(v,"none")) o->escape=RAW_ESCAPE;
+            else return false;
+        } else return false;
+        list=next;
+    }
+    return true;
+}
 static bool parse(struct Options *o,int argc,char **argv)
 {
     for (int i=1;i<argc;i++) {
@@ -42,7 +82,13 @@ static bool parse(struct Options *o,int argc,char **argv)
         else if (!strcmp(a,"-count_packets")) o->count=true;
         else if (!strcmp(a,"-show_entries")) { if (++i==argc || !entries(o,argv[i])) return false; }
         else if (!strcmp(a,"-of") || !strcmp(a,"-output_format") || !strcmp(a,"-print_format")) {
-            if (++i==argc || (strcmp(argv[i],"json") && strcmp(argv[i],"json=compact=1"))) return false;
+            if (++i==argc || !writer(o,argv[i])) return false;
+        } else if (!strcmp(a,"-show_optional_fields")) {
+            if (++i==argc) return false;
+            if (!strcmp(argv[i],"auto") || !strcmp(argv[i],"-1")) o->optional=-1;
+            else if (!strcmp(argv[i],"never") || !strcmp(argv[i],"0")) o->optional=0;
+            else if (!strcmp(argv[i],"always") || !strcmp(argv[i],"1")) o->optional=1;
+            else return false;
         } else if (!strcmp(a,"-v") || !strcmp(a,"-loglevel")) { if (++i==argc) return false; }
         else if (!strcmp(a,"-hide_banner")) continue;
         else if (!strcmp(a,"-select_streams")) {
@@ -78,7 +124,7 @@ static uint8_t *read_all(FILE *file,size_t *size)
 }
 int main(int argc,char **argv)
 {
-    struct Options o={0};
+    struct Options o={.optional=-1};
     if (argc==2 && (!strcmp(argv[1],"-h") || !strcmp(argv[1],"-help"))) { usage(stdout); return 0; }
     if (!parse(&o,argc,argv)) { usage(stderr); return 1; }
     FILE *f=o.pipe ? stdin : fopen(o.path,"rb");
@@ -91,7 +137,7 @@ int main(int argc,char **argv)
         else { p.bytes=bytes; error=probe_media(&p); }
     }
     bool ok;
-    if (error) { fprintf(stderr,"%s: %s\n",o.path,error); fputs("{}\n",stdout); ok=false; }
+    if (error) { fprintf(stderr,"%s: %s\n",o.path,error); if (o.writer==JSON_WRITER) fputs("{}\n",stdout); ok=false; }
     else ok=probe_write(stdout,&p,&o) && !fflush(stdout);
     for (size_t i=0;i<p.stream_count;i++) free(p.streams[i].tags.items);
     free(p.tags.items); free(p.packets); free(bytes);

@@ -1,0 +1,720 @@
+{
+  "compiler_archive": "png-samples-fc5d5d53",
+  "stock": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "machine": "Apple M5 Max",
+  "start_utc": "2026-10-26T21:09:49.348717+00:00",
+  "finish_utc": "2026-10-26T21:09:53.021174+00:00",
+  "load_average_before": [
+    11.630859375,
+    13.8447265625,
+    13.2158203125
+  ],
+  "load_average_after": [
+    11.630859375,
+    13.8447265625,
+    13.2158203125
+  ],
+  "clock": "CLOCK_MONOTONIC",
+  "blocks": 12,
+  "raw_rows": 864,
+  "boundary": "same input/output AVFrames. Stock reused times sws_scale_frame; stock fresh includes context allocation, setup, scaling and free; Vive uses its public entry, including all checked temporary planes. No allocation hooks or sanitizers during timing.",
+  "order": "all six permutations, twice per condition",
+  "cases": [
+    {
+      "fmt": "gray",
+      "filter": "neighbor",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 2950.0,
+        "stock_fresh": 9350.0,
+        "vive": 3375.0
+      },
+      "vive_over_stock_reused": {
+        "median": 1.1341145833333335,
+        "iqr": [
+          1.1254656501775968,
+          1.1440677966101696
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 0.36665676371558725,
+        "iqr": [
+          0.3609625668449198,
+          0.36916150938784775
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bilinear",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 2762.5,
+        "stock_fresh": 10125.0,
+        "vive": 24162.5
+      },
+      "vive_over_stock_reused": {
+        "median": 8.938095238095238,
+        "iqr": [
+          8.523230088495575,
+          9.229910714285714
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 2.4155523255813955,
+        "iqr": [
+          2.3192242030270203,
+          2.4644559287970145
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bicubic",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 2775.0,
+        "stock_fresh": 12175.0,
+        "vive": 29850.0
+      },
+      "vive_over_stock_reused": {
+        "median": 10.833824975417896,
+        "iqr": [
+          10.659430309734514,
+          10.993437818552497
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 2.463456904305327,
+        "iqr": [
+          2.4301020408163265,
+          2.4915357432787353
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "neighbor",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 10300.0,
+        "stock_fresh": 18325.0,
+        "vive": 5925.0
+      },
+      "vive_over_stock_reused": {
+        "median": 0.5776674148565772,
+        "iqr": [
+          0.5707403293487076,
+          0.5855582524271844
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 0.32463858613381774,
+        "iqr": [
+          0.3214698198046669,
+          0.3297558758849167
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bilinear",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 12062.5,
+        "stock_fresh": 21587.5,
+        "vive": 81950.0
+      },
+      "vive_over_stock_reused": {
+        "median": 6.781070643021618,
+        "iqr": [
+          6.708526898003183,
+          6.834213701626764
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 3.7822272173731113,
+        "iqr": [
+          3.751340971619261,
+          3.8495125944810997
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bicubic",
+      "geometry": [
+        63,
+        47,
+        93,
+        67
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 36775.0,
+        "stock_fresh": 49262.5,
+        "vive": 105525.0
+      },
+      "vive_over_stock_reused": {
+        "median": 2.8762558543718457,
+        "iqr": [
+          2.773151742553641,
+          2.8923125753779844
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 2.1344341916228298,
+        "iqr": [
+          2.1294704935886393,
+          2.1516861065618205
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "neighbor",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 36000.0,
+        "stock_fresh": 53500.0,
+        "vive": 105000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 2.9166666666666665,
+        "iqr": [
+          2.8969594594594597,
+          3.0
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 1.9811320754716981,
+        "iqr": [
+          1.940151515151515,
+          1.9811320754716981
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bilinear",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 40500.0,
+        "stock_fresh": 69500.0,
+        "vive": 586000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 14.58173076923077,
+        "iqr": [
+          14.2625,
+          14.681250000000002
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 8.59692513368984,
+        "iqr": [
+          7.976713615023475,
+          8.798168249660787
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bicubic",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 47000.0,
+        "stock_fresh": 93500.0,
+        "vive": 767500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 16.372340425531917,
+        "iqr": [
+          16.31748670212766,
+          16.61413043478261
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 8.226988899167438,
+        "iqr": [
+          8.00805412371134,
+          8.445071684587813
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "neighbor",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 271000.0,
+        "stock_fresh": 293000.0,
+        "vive": 223000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 0.822550225502255,
+        "iqr": [
+          0.8216299019607843,
+          0.8228782287822878
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 0.7589765767450558,
+        "iqr": [
+          0.7540369683226826,
+          0.7617437701622329
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bilinear",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 332500.0,
+        "stock_fresh": 365000.0,
+        "vive": 2140000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 6.438397301781978,
+        "iqr": [
+          6.405776838698076,
+          6.614526874435412
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 5.895855600885183,
+        "iqr": [
+          5.849958454352187,
+          5.940209529232521
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bicubic",
+      "geometry": [
+        320,
+        180,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 1240000.0,
+        "stock_fresh": 1286500.0,
+        "vive": 2883000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 2.3264616641381726,
+        "iqr": [
+          2.23984796765159,
+          2.3380350604615314
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 2.23999830219042,
+        "iqr": [
+          2.170295678608018,
+          2.2497530314212293
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "neighbor",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 17000.0,
+        "stock_fresh": 28000.0,
+        "vive": 27000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 1.588235294117647,
+        "iqr": [
+          1.5661764705882353,
+          1.6470588235294117
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 0.9642857142857143,
+        "iqr": [
+          0.9559729064039408,
+          1.0
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bilinear",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 32000.0,
+        "stock_fresh": 52000.0,
+        "vive": 433000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 13.874877810361681,
+        "iqr": [
+          13.5625,
+          13.943548387096774
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 8.470588235294118,
+        "iqr": [
+          8.244375907111756,
+          8.488562091503267
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bicubic",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 48000.0,
+        "stock_fresh": 91500.0,
+        "vive": 849500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 16.43969298245614,
+        "iqr": [
+          15.702019105514545,
+          19.233202687569985
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 8.41990909090909,
+        "iqr": [
+          7.317575757575758,
+          10.445402298850576
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "neighbor",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 127500.0,
+        "stock_fresh": 147500.0,
+        "vive": 1370000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 10.588543567815613,
+        "iqr": [
+          10.483023255813954,
+          10.737590551181103
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 9.409715284715285,
+        "iqr": [
+          9.257464730858787,
+          9.553347015303537
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bilinear",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 477500.0,
+        "stock_fresh": 512000.0,
+        "vive": 2019000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 4.160478910849914,
+        "iqr": [
+          4.0940546218487395,
+          4.2590293379000475
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 3.904521506549336,
+        "iqr": [
+          3.836094674556213,
+          4.071572936660269
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bicubic",
+      "geometry": [
+        640,
+        360,
+        320,
+        180
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 704500.0,
+        "stock_fresh": 749000.0,
+        "vive": 2574500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 3.683129349160868,
+        "iqr": [
+          3.633328087294093,
+          3.7931423786270635
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 3.4463779053574477,
+        "iqr": [
+          3.4079345990170955,
+          3.499430496971663
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "neighbor",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 63000.0,
+        "stock_fresh": 83500.0,
+        "vive": 106000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 1.6825396825396826,
+        "iqr": [
+          1.6245920745920746,
+          1.7012288786482335
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 1.2771084337349397,
+        "iqr": [
+          1.2545681063122922,
+          1.2926829268292683
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bilinear",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 269000.0,
+        "stock_fresh": 329500.0,
+        "vive": 3479000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 12.983318186825294,
+        "iqr": [
+          12.540265627375375,
+          13.509037916264479
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 10.527271145781832,
+        "iqr": [
+          10.191866969996457,
+          10.82298761609907
+        ]
+      }
+    },
+    {
+      "fmt": "gray",
+      "filter": "bicubic",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 387500.0,
+        "stock_fresh": 518500.0,
+        "vive": 5404500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 13.919944341372913,
+        "iqr": [
+          13.536744530590823,
+          14.317594028307887
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 10.252618878909168,
+        "iqr": [
+          10.00354020979021,
+          10.543873072010278
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "neighbor",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 604000.0,
+        "stock_fresh": 648000.0,
+        "vive": 9790500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 16.34560162517221,
+        "iqr": [
+          15.71667003741531,
+          16.97376167649951
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 15.676288329812433,
+        "iqr": [
+          15.03148827435133,
+          16.18498697568795
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bilinear",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 2980500.0,
+        "stock_fresh": 3040500.0,
+        "vive": 16254500.0
+      },
+      "vive_over_stock_reused": {
+        "median": 5.393787297430716,
+        "iqr": [
+          5.277138489609511,
+          5.4682336931385205
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 5.295202925491185,
+        "iqr": [
+          5.200151673553681,
+          5.394939989350169
+        ]
+      }
+    },
+    {
+      "fmt": "rgba",
+      "filter": "bicubic",
+      "geometry": [
+        1920,
+        1080,
+        640,
+        360
+      ],
+      "median_ns_per_frame": {
+        "stock_reused": 4960000.0,
+        "stock_fresh": 5048500.0,
+        "vive": 22017000.0
+      },
+      "vive_over_stock_reused": {
+        "median": 4.489510402143615,
+        "iqr": [
+          4.375549861528423,
+          4.675505923623351
+        ]
+      },
+      "vive_over_stock_fresh": {
+        "median": 4.378897307551746,
+        "iqr": [
+          4.335866576564751,
+          4.465446367725228
+        ]
+      }
+    }
+  ]
+}

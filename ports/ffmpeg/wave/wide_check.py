@@ -217,22 +217,25 @@ def strict_headers(lib,stock):
 
 def cli_mux_modes(cli,stock,tmp):
     checks=0
-    for bits in (8,24,32):
-        n=NAMES[bits];raw=pcm(bits,1,3)
+    cases=[(name,name,bits,1,8000,3) for bits,name in NAMES.items()]
+    cases.extend((("s24le","s24le",24,6,96000,3),("s16le","alaw",16,1,8000,3),
+                  ("s16le","mulaw",16,2,96000,0),("s16le","mulaw",16,2,96000,3)))
+    for source,codec,bits,channels,rate,frames in cases:
+        raw=pcm(bits,channels,frames)
         for flag in ("never","auto","always"):
             for pipe in (False,True):
                 target=tmp/"cli-mode.wav"; target.unlink(missing_ok=True)
                 stock_dest="-" if pipe else tmp/"stock-mode.wav"
-                expected=success(source_cmd(stock,bits,1,8000,flag,stock_dest),raw)
+                args=["-y","-v","error","-f",source,"-ar",str(rate),"-ac",str(channels),
+                      "-i","-","-c:a","pcm_"+codec,"-bitexact","-rf64",flag,"-f","wav"]
+                expected=success([stock,*args,stock_dest],raw)
                 if not pipe:expected=stock_dest.read_bytes()
-                args=[cli,"-y","-f",n,"-ar","8000","-ac","1","-i","-","-c:a","pcm_"+n,"-rf64",flag,
-                      "-f","wav","-" if pipe else target]
-                actual=success(args,raw)
-                assert (actual if pipe else target.read_bytes())==expected,(bits,flag,pipe)
+                actual=success([cli,*args,"-" if pipe else target],raw)
+                assert (actual if pipe else target.read_bytes())==expected,(source,codec,channels,flag,pipe)
                 checks+=1
     return checks
 
-def tables(lib,stock,tap,tmp):
+def tables(lib,stock,tap,tmp,cli):
     data=pcm(16,1,3)
     fmt_chunk=chunk(b"fmt ",fmt(1,16))
     aux=chunk(b"axml",b"abc",0xffffffff)+chunk(b"JUNK",b"four",0xffffffff)+chunk(b"axml",b"seven",0xffffffff)
@@ -274,6 +277,10 @@ def tables(lib,stock,tap,tmp):
         sparse_notes[tag.decode()]={"logical_bytes":total,"disk_blocks_512":path.stat().st_blocks,
                                     "data_offset":off,"stock_exit":observed.returncode,"stock_pcm_bytes":len(observed.stdout)}
         assert observed.returncode==0 and observed.stdout==data
+        if cli:
+            decoded=success([cli,"-f","wav","-i",path,"-f","s16le","-"])
+            assert decoded==observed.stdout
+            sparse_notes[tag.decode()]["public_cli_pcm_bytes"]=len(decoded)
         assert path.stat().st_blocks*512 < 1024*1024
     # Cross a complete 64-bit seen bitmap and revisit the same tag.
     rows=[(b"axml",i%5+1) for i in range(70)]
@@ -451,6 +458,32 @@ def guards(lib):
     return 5
 
 
+def large_cli(cli,stock,tmp):
+    # Exercise the real named-file writers past both 32-bit size fields.
+    n=2**32+1
+    source=tmp/"wide.u8"
+    with source.open("wb") as f:
+        f.write(b"\x37")
+        f.seek(n//2);f.write(b"\xca")
+        f.seek(n-1);f.write(b"\x79")
+    ours,reference=tmp/"large-vive.wav",tmp/"large-stock.wav"
+    args=["-y","-v","error","-f","u8","-ar","8000","-ac","1","-i",source,
+          "-c:a","pcm_u8","-bitexact","-rf64","auto","-f","wav"]
+    success([cli,*args,ours])
+    success([stock,*args,reference])
+    assert reference.stat().st_size==ours.stat().st_size==80+n
+    with ours.open("rb") as f,reference.open("rb") as g:
+        header=f.read(80)
+        assert header==g.read(80) and header[:4]==b"RF64"
+        assert struct.unpack_from("<QQQ",header,20)==(n+72,n,n)
+        while True:
+            a=f.read(4*1024*1024)
+            assert a==g.read(4*1024*1024)
+            if not a:break
+    return {"mode":"auto","format":"u8","input_bytes":n,"output_bytes":ours.stat().st_size,
+            "identical_bytes":ours.stat().st_size}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",type=Path,default=ROOT,help="repository root for Core runtime/host headers")
@@ -458,12 +491,14 @@ def main():
     p.add_argument("--native-c",type=Path,required=True)
     p.add_argument("--reference",type=Path,required=True)
     p.add_argument("--cli",type=Path)
+    p.add_argument("--large-cli",action="store_true",help="compare complete 4-GiB+ named WAV outputs (9 GB temporary disk)")
     p.add_argument("--compiler-revision",help="source revision of the supplied nativeC build, when known")
     p.add_argument("--reference-revision",help="source revision of the supplied FFmpeg build, when known")
     p.add_argument("--stock-build",type=Path,help="link a seekable counting sink to this pinned libavformat build")
     p.add_argument("--cc",default=os.environ.get("CC","cc"))
     p.add_argument("--report",type=Path)
     a=p.parse_args();stock=a.reference.resolve();banner=success([stock,"-version"]).decode().splitlines()[0]
+    if a.large_cli and not a.cli:p.error("--large-cli requires --cli")
     assert banner.startswith("ffmpeg version 8.1.1 ")
     with tempfile.TemporaryDirectory(prefix="vive-wide-wave-") as d:
         tmp=Path(d);lib,tap=build(a.native_c.resolve(),a.source.resolve(),a.root.resolve(),a.cc,tmp)
@@ -471,7 +506,7 @@ def main():
         report={"host":f"{platform.system()} {platform.machine()}","stock":banner,
                 "whole_rf64_mux_matches":mux_matrix(lib,stock,tmp),"strict_rf64_bw64_headers":strict_headers(lib,stock),
                 "stock_rf64":decoding(lib,stock,tap,tmp,cli),
-                "sparse_table":tables(lib,stock,tap,tmp),"rifx_cases":rifx(lib,stock,tap,tmp,cli),
+                "sparse_table":tables(lib,stock,tap,tmp,cli),"rifx_cases":rifx(lib,stock,tap,tmp,cli),
                 "strict_refusals":malformed(lib,tap),"guarded_writes":guards(lib),
                 "stock_malformed":compatibility(lib,stock,tap,tmp,cli),
                 "live":live(lib,stock,tap),"public_cli":bool(cli)}
@@ -479,6 +514,8 @@ def main():
         if a.reference_revision: report["reference_revision"]=a.reference_revision
         if cli:
             report["public_cli_mux_matches"]=cli_mux_modes(cli,stock,tmp)
+        if a.large_cli:
+            report["public_large_output"]=large_cli(cli,stock,tmp)
         if a.stock_build:
             report["large_registered_mux"]=large_mux(lib,a.root.resolve(),a.stock_build.resolve(),a.cc,tmp)
     if a.report:a.report.write_text(json.dumps(report,indent=2)+"\n")

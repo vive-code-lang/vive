@@ -1,0 +1,203 @@
+{
+  "arithmetic_revision": "9f042a44311ed940436730e73c0890881e511426",
+  "app_revision": "b997a201b1f584d401b8d514468b698a13d7944b",
+  "stock": "ffprobe version 8.1.1 Copyright (c) 2007-2026 the FFmpeg developers",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "fields": "format=start_time,duration:stream=index,time_base,start_pts,start_time,duration_ts,duration:packet=pts,dts,duration,pos",
+  "observations": [
+    {
+      "file": "long-start.mkv",
+      "input": "file",
+      "packet_count": 3,
+      "stream": {
+        "index": 0,
+        "time_base": "1000003/1000000000",
+        "start_pts": 4398046511104,
+        "start_time": "4398059705.243533"
+      },
+      "format": {
+        "start_time": "4398059705.243533",
+        "duration": "4398059705.299533"
+      },
+      "first_packet": {
+        "pts": 4398046511104,
+        "dts": 4398046511104,
+        "duration": 3,
+        "pos": "105"
+      },
+      "last_packet": {
+        "pts": 4398046511157,
+        "dts": 4398046511157,
+        "duration": 3,
+        "pos": "699"
+      }
+    },
+    {
+      "file": "long-start.mkv",
+      "input": "pipe",
+      "packet_count": 3,
+      "stream": {
+        "index": 0,
+        "time_base": "1000003/1000000000",
+        "start_pts": 4398046511104,
+        "start_time": "4398059705.243533"
+      },
+      "format": {
+        "start_time": "4398059705.243533",
+        "duration": "4398059705.299533"
+      },
+      "first_packet": {
+        "pts": 4398046511104,
+        "dts": 4398046511104,
+        "duration": 3,
+        "pos": "105"
+      },
+      "last_packet": {
+        "pts": 4398046511157,
+        "dts": 4398046511157,
+        "duration": 3,
+        "pos": "699"
+      }
+    },
+    {
+      "file": "distant-packets.mkv",
+      "input": "file",
+      "packet_count": 3,
+      "stream": {
+        "index": 0,
+        "time_base": "1000003/1000000000",
+        "start_pts": 3,
+        "start_time": "0.003000"
+      },
+      "format": {
+        "start_time": "0.003000",
+        "duration": "10000030.020000"
+      },
+      "first_packet": {
+        "pts": 3,
+        "dts": 3,
+        "duration": 3,
+        "pos": "100"
+      },
+      "last_packet": {
+        "pts": 10000000017,
+        "dts": 10000000017,
+        "duration": 3,
+        "pos": "688"
+      }
+    },
+    {
+      "file": "distant-packets.mkv",
+      "input": "pipe",
+      "packet_count": 3,
+      "stream": {
+        "index": 0,
+        "time_base": "1000003/1000000000",
+        "start_pts": 3,
+        "start_time": "0.003000"
+      },
+      "format": {
+        "start_time": "0.003000",
+        "duration": "10000030.020000"
+      },
+      "first_packet": {
+        "pts": 3,
+        "dts": 3,
+        "duration": 3,
+        "pos": "100"
+      },
+      "last_packet": {
+        "pts": 10000000017,
+        "dts": 10000000017,
+        "duration": 3,
+        "pos": "688"
+      }
+    },
+    {
+      "file": "awkward.wav",
+      "input": "file",
+      "packet_count": 167,
+      "stream": {
+        "index": 0,
+        "time_base": "1/11027",
+        "duration_ts": 170003,
+        "duration": "15.416977"
+      },
+      "format": {
+        "duration": "15.416977"
+      },
+      "first_packet": {
+        "pts": 0,
+        "dts": 0,
+        "duration": 1024,
+        "pos": "44"
+      },
+      "last_packet": {
+        "pts": 169984,
+        "dts": 169984,
+        "duration": 19,
+        "pos": "340012"
+      }
+    },
+    {
+      "file": "awkward.wav",
+      "input": "pipe",
+      "packet_count": 167,
+      "stream": {
+        "index": 0,
+        "time_base": "1/11027"
+      },
+      "format": {},
+      "first_packet": {
+        "pts": 0,
+        "dts": 0,
+        "duration": 1024,
+        "pos": "44"
+      },
+      "last_packet": {
+        "pts": 169984,
+        "dts": 169984,
+        "duration": 19,
+        "pos": "340012"
+      }
+    },
+    {
+      "file": "rf64-empty.wav",
+      "input": "file",
+      "packet_count": 0,
+      "stream": {
+        "index": 0,
+        "time_base": "1/44117",
+        "duration_ts": 281474976710663,
+        "duration": "6380193048.273069"
+      },
+      "format": {
+        "duration": "6380193048.273068"
+      },
+      "first_packet": null,
+      "last_packet": null
+    },
+    {
+      "file": "rf64-empty.wav",
+      "input": "pipe",
+      "packet_count": 0,
+      "stream": {
+        "index": 0,
+        "time_base": "1/44117",
+        "duration_ts": 281474976710663,
+        "duration": "6380193048.273069"
+      },
+      "format": {
+        "duration": "6380193048.273068"
+      },
+      "first_packet": null,
+      "last_packet": null
+    }
+  ],
+  "verified_builds": [
+    "ordinary",
+    "ASan and UBSan generated/host client"
+  ],
+  "core_compiler_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "packet_rows_across_file_and_pipe": 346
+}
