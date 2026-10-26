@@ -85,8 +85,11 @@ symbol projection. It is not a Vive execution or full-crate integration result.
 The independent corpus also covers empty/nested paths, duplicate fields, long
 suffixes and distinct Unicode spellings.
 
-The next checks are the same corpus through generated native Core code, then
-actual root and child planner calls with the replacement enabled. Observe
+The generated native Core export now passes the same corpus on macOS arm64.
+The local harness also passes four truncated-buffer/error-sentinel cases and
+128 concurrent calls. See the [pilot measurement](../../../core/bench/defradb-ordering/README.md#first-native-measurement)
+for raw timing data and its limitations. Actual root and child planner calls
+with the replacement enabled are the next integration gate. Observe
 typed `IndexScanParams`, reverse flags and fetched row order. An explain-only
 call counter is insufficient: `TypeJoinMany` explain code calls the helper too.
 
@@ -102,16 +105,16 @@ comparison against direct Rust. Record cold compilation, final retained
 code size, and planner-level latency once integrated. Include forward, reverse,
 early-rejected and late-rejected inputs. A tiny helper can lose to FFI or packing
 overhead; that is a useful compiler/interface result, not a reason to hide the
-cost. No speedup, complete database substitution or new deployment-size result
-has been established by this document.
+cost. The first shared-Mac samples show that repeated packing dominates this
+small helper. Reuse field identities and packed schema data, then test a larger
+decision across the boundary. No speedup, complete database substitution or
+new deployment-size result has been established by this document.
 
-The initial Core port is written and the Core workstream has checked its exact
-source attachment successfully. The Rust reference and packed Rust controls
-also pass the 251,199-case corpus locally. Native Core execution and replacement
-inside the Rust query crate remain separate gates; neither is implied by these
-checks. The DefraDB workstream reports that the unchanged pinned Rust crate
-passes its corpus and 96 planner tests, including five focused integration
-cases. That baseline still needs to be rerun with the replacement enabled.
+The initial Core port is written, checked and executed natively. The DefraDB
+workstream separately reports that the unchanged pinned Rust crate passes its
+corpus and 96 planner tests, including five focused integration cases. It is
+now testing the replacement inside that crate; this native helper measurement
+does not establish the result of that independent integration run.
 
 ## Work split
 

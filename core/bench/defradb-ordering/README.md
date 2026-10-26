@@ -20,16 +20,32 @@ simple path. The procedure preserves its input owner and returns a word:
 `0` rejects index ordering, `1` selects forward and `2` selects reverse.
 A structural access failure takes the separate error exit.
 
-The planned host interface is synchronous:
+The host interface is synchronous:
 
 ```c
 bool vive_ordering(const uint64_t *words, size_t word_count, uint64_t *result);
 ```
 
-The Rust caller retains ownership. Core's export must enforce the read-only
-boundary or copy into Core-owned storage. The procedure's current use of an
-ordinary owner is not permission to alias and mutate a Rust shared borrow.
-Export generation belongs to the Core workstream.
+The Rust caller retains ownership. The first Core export copies the input into
+Core-owned storage and releases that copy before returning. Export generation
+belongs to the Core workstream. The callable command is
+`lake exe nativeC export ordering.vive can_be_ordered_by_index vive_ordering`;
+it requires the callable-export compiler change, beyond the initial pilot
+commit. See the retained result for the exact source state used.
+
+From `core/`, the source/check/compiler entry points for this pilot are:
+
+```sh
+lake build
+lake exe vive check bench/defradb-ordering/ordering.vive
+lake exe nativeC export bench/defradb-ordering/ordering.vive can_be_ordered_by_index vive_ordering > /tmp/ordering.c
+clang -O3 -std=c11 -fPIC -shared -pthread -Iruntime /tmp/ordering.c runtime/runtime.c -o /tmp/ordering.so
+```
+
+The final command is for Linux; use `-dynamiclib` in place of `-fPIC -shared`
+on macOS. This procedure is a library entry with arguments, so `vive run` is
+not its host adapter. Surface can start by emitting the same Core source and
+calling this export from the existing Rust planner.
 
 ## Checks and timings
 
@@ -66,7 +82,39 @@ and results belong outside Git until a reviewed measurement is intentionally
 retained. Record the Core source revision, export build command/compiler and
 flags alongside the result; the runner only records its own Rust build.
 
-Real integration still needs the isolated Rust adapter and root/child planner
-tests. Verify typed scan parameters and fetched ordering, not merely an
-explain string or helper call counter. A microbenchmark or independent oracle
-does not establish that the database executed the replacement.
+Real integration needs the isolated Rust adapter and root/child planner tests.
+Verify typed scan parameters and fetched ordering, not merely an explain string
+or helper call counter. A microbenchmark or independent oracle does not
+establish that the database executed the replacement.
+
+## First native measurement
+
+The [Mac result](results/native-macos.json) passes all 251,199 corpus cases,
+four truncated-buffer/error-sentinel cases and 128 concurrent calls. The 500
+timing rows contain five repeats of each method for 20 synthetic workloads.
+Both compilers use optimization level 3. The generated C uses the ordinary
+unobserved runtime; its input allocation and copy are included in each call.
+
+Median nanoseconds per invocation for the forward workloads:
+
+| Fields | Direct Rust | Prepacked Rust | Prepacked Vive | Packing alone | Packing + Vive |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 7.8 | 5.9 | 80 | 340 | 509 |
+| 4 | 23 | 12 | 92 | 915 | 1,049 |
+| 16 | 71 | 38 | 131 | 2,914 | 3,475 |
+| 64 | 246 | 131 | 369 | 8,432 | 9,616 |
+
+Each median is `median(elapsed_ns / iterations)` over five rows with identical
+field count, workload kind and method. All repeats and rejection cases remain
+in the JSON. This was a shared Mac, without CPU affinity or frequency control;
+some five-sample max/min ratios exceed 2. These are exploratory timings, not
+stable performance ratios. Do not subtract independently sampled medians to
+estimate allocation or FFI cost. The packed Rust control can inline, while
+Vive is called through a dynamically loaded function pointer.
+
+The useful first finding is that rebuilding the symbol map on every call is
+expensive relative to this tiny helper. Reusing packed schema identities and
+moving a larger eligibility/scoring decision across the interface are the
+next experiments. These measurements establish neither a database speedup nor
+a deployment-size result. Cold compiler timing and retained code-size
+comparison remain unmeasured for this native pilot.
