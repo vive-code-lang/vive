@@ -49,7 +49,7 @@
     },
     "owned_collections": {
       "source": "core/std/owned-collections.md; core/std/owned_deque.vive; core/std/owned_hash_map.vive; core/std/owned_hash_set.vive; core/examples/owned-collections.vive",
-      "scope": "Ordinary Vive procedures implement a ring deque, an open-addressed map, and a set sharing the map. Private generic records, multiple type parameters, independently occupied slots, structural key comparison, and ownership transfer support them. Entry tickets allow indexed/keyed edits without escaping a reference.",
+      "scope": "Ordinary Vive procedures implement a ring deque, a map that keeps cached hashes, keys and values in one bucket array, and a set sharing the map. Private generic records, multiple type parameters, independently occupied slots, structural key comparison, and ownership transfer support them. Entry tickets allow indexed/keyed edits without escaping a reference.",
       "checks": "Public interpreter/native sanitizer tests exercise full-hash collisions, wrapped ring growth, duplicate disposal, replacement and extraction of original allocations, refused growth at every backing allocation, invalid moves, and unwinding faults across callers. The Lean sparse-storage model proves conservation independently of the native compiler.",
       "measurements": "core/bench/owned-collections/README.md, timings.tsv, allocations.tsv and environment.json: matched full record lifetimes in Vive and standard C++/Rust collections, on one pinned Linux CPU.",
       "remaining": "The model does not prove the full ring or hash-table algorithms or native lowering. Key hashing is deterministic for trusted inputs; user-defined hash/equality and raw borrowed references are outside this slice."

@@ -293,6 +293,82 @@ failed:
   return err
 end
 
+# The seventh insert grows a map holding six owned key/value pairs. If growth
+# is refused, read both incoming owners, then drain and verify all six old pairs.
+proc map_growth in result?:word ok result err -
+  locals map:HashMap<Ticket,Parcel> key:Ticket value:Parcel resident:Ticket cap:word i:word
+  locals expected:word count:word added:word a:word b:word digest:word size:word
+  set cap 0
+  set i 1
+  set digest 0
+  call map_init<Ticket,Parcel> map cap else failed
+fill:
+  call ticket key i else discard
+  add expected 1000 i
+  call parcel value expected else with_key
+  eq i 7 -> seventh insert
+insert:
+  call map_insert<Ticket,Parcel> map key value added else with_pair
+  eq added 1 else discard
+  drop added
+  add i i 1
+  jump fill
+seventh:
+  call map_insert<Ticket,Parcel> map key value added -> grown refused
+grown:
+  eq added 1 else discard
+  set count 7
+  jump verify
+refused:
+  call read_ticket key a else with_value
+  call read_parcel value b else discard
+  eq a 7 else discard
+  eq b 1007 else discard
+  drop a
+  drop b
+  set count 6
+verify:
+  call map_len<Ticket,Parcel> map size else discard
+  eq size count else discard
+  set i 1
+drain:
+  le i count -> take last
+take:
+  call ticket key i else discard
+  call map_take_entry<Ticket,Parcel> map key resident value else with_key
+  call read_ticket resident a else with_pair
+  call read_parcel value b else with_key
+  drop key
+  add expected 1000 i
+  eq a i else discard
+  eq b expected else discard
+  add digest digest a
+  add digest digest b
+  drop a
+  drop b
+  add i i 1
+  jump drain
+last:
+  drop size
+  call map_len<Ticket,Parcel> map size else discard
+  eq size 0 else discard
+  call map_drop<Ticket,Parcel> map -> done failed
+done:
+  set result digest
+  return ok
+with_pair:
+  drop value
+with_key:
+  drop key
+  jump discard
+with_value:
+  drop value
+discard:
+  call map_drop<Ticket,Parcel> map -> failed failed
+failed:
+  return err
+end
+
 private proc push_back in q:Deque<Ticket> id:word ok q id err q id
   locals item:Ticket
   call ticket item id else refused
@@ -358,10 +434,11 @@ failed:
 end
 
 # Opening a missing entry leaves the container available. Dropping a live
-# ticket destroys the remainder, but the removed value stays with this caller.
+# ticket destroys its stored key and the remainder; the caller keeps its own
+# equal query and the extracted value.
 proc abandon in result?:word ok result err -
-  locals q:Deque<Ticket> qt:DequeEntry<Ticket> map:HashMap<word,Ticket> mt:MapEntry<word,Ticket>
-  locals item:Ticket cap:word id:word
+  locals q:Deque<Ticket> qt:DequeEntry<Ticket> map:HashMap<Ticket,Ticket> mt:MapEntry<Ticket,Ticket>
+  locals item:Ticket key:Ticket cap:word id:word key_read:word
   set cap 2
   call deque_init<Ticket> q cap else failed
   set id 31
@@ -378,30 +455,43 @@ queue_miss:
   set id 1
   call deque_open<Ticket> q id qt item else drop_queue
   drop qt
-  call map_init<word,Ticket> map cap else drop_item
-  call map_put<word,Ticket> map id item else map_and_item
+  call map_init<Ticket,Ticket> map cap else drop_item
+  call ticket key id else map_and_item
+  call map_put<Ticket,Ticket> map key item else map_pair
   set id 83
   call ticket item id else drop_map
   set id 2
-  call map_put<word,Ticket> map id item else map_and_item
+  call ticket key id else map_and_item
+  call map_put<Ticket,Ticket> map key item else map_pair
   set id 8
-  call map_open<word,Ticket> map id mt item -> unexpected_map map_miss
+  call ticket key id else drop_map
+  call map_open<Ticket,Ticket> map key mt item -> unexpected_map map_miss
 unexpected_map:
   drop mt
   drop item
+  drop key
   return err
 map_miss:
+  drop key
   set id 2
-  call map_open<word,Ticket> map id mt item else drop_map
+  call ticket key id else drop_map
+  call map_open<Ticket,Ticket> map key mt item else map_and_key
   drop mt
+  call read_ticket key key_read else drop_item
+  eq key_read id else drop_item
   call read_ticket item result -> done failed
 done:
   return ok
 drop_queue:
   drop q
   return err
+map_pair:
+  drop key
 map_and_item:
   drop item
+  jump drop_map
+map_and_key:
+  drop key
 drop_map:
   drop map
   return err

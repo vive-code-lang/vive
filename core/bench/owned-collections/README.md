@@ -8,7 +8,7 @@ These workloads time the complete collection lifecycle, including the destructio
 
 Each [key and value](records.vive) owns a separate two-word heap array. For index `i`, the key is `{group: i >> 3, payload: [i & 1, (i >> 1) & 3]}`. Different keys share the same scalar tag and can also share their first payload word. Every comparison checks structural equality and every query constructs a fresh owner. All three implementations use the same deterministic hash: begin at 14695981039346656037, append group, payload length and all payload words using `h = (h ^ word) * 1099511628211`, then apply the SplitMix64 final avalanche. All arithmetic wraps at 64 bits. Map and set are each tested with ordinary growth and with capacity reserved for `n` logical entries; the underlying table implementations choose their own allocation sizes.
 
-Vive uses an empty record as the set's private map value. On this target its value slots need two bytes per bucket (one byte of data and one occupancy flag), versus nine with a 64-bit dummy value. At 131,072 buckets, the value array requests 917,504 fewer bytes; this is an allocation-size difference, not a measured change in RSS. In a separate [12-block comparison](set-marker.tsv), changing just that marker reduced median paired set time to 0.908× when growing and 0.942× when reserved. Each sample covered four complete 65,536-record invocations; both versions returned the same digest.
+Vive stores each key, value and cached hash in a single bucket array. The set uses an empty record as its value. In a [controlled layout comparison](bucket-layout.tsv), changing only the earlier [three-array table](https://github.com/vive-code-lang/vive/blob/b7632b3d4ef5d95e5c6777ad762a89913355015d/core/std/owned_hash_map.vive) reduced median map time by 20% with growth and 16% when reserved. Set time fell by 17% and 24%, respectively. Each case had 12 paired blocks on CPU 34, with both execution orders equally represented and four complete 65,536-record runs per sample. Both versions used the same workload and release compiler. A separate [set-marker trial](set-marker.tsv) measured the empty value against a word on the earlier three-array layout; it does not measure the size of the current table.
 
 Run from `core/` with the pinned Lean toolchain, Clang, Clang++ and Rust. Choose a Linux CPU in the machine's affinity mask:
 
@@ -20,7 +20,9 @@ The [runner](run.py) checks nine counts, including zero, odd counts and the two 
 
 The same [C clock](../owned-vector/driver.c) measures eight whole invocations per sample, excluding process startup and I/O. For each of 24 paired blocks the order of the ten workloads is shuffled; every possible C++/Rust/Vive order occurs once per group of six blocks for each workload. Every timed digest is checked. Ratios below one favor Vive; the tables report medians and interquartile ranges of paired ratios, rather than ratios of aggregate medians.
 
-## Results
+## Results for the three-array baseline
+
+The following run was taken at [b7632b3](https://github.com/vive-code-lang/vive/tree/b7632b3d4ef5d95e5c6777ad762a89913355015d/core/bench/owned-collections). The layout comparison above measures the new table separately.
 
 Measured on one pinned logical CPU (30) of an Intel Xeon Platinum 8573C running Linux with glibc 2.39. Vive's generated C and C++20 used Clang 18.1.3; C++ used libstdc++ 14. Rust used rustc 1.88.0 with LLVM 20.1.5. All three used optimization level 3 and targeted x86-64-v3. See the [720 timed samples](timings.tsv), [30 separate allocation audits](allocations.tsv) and [machine and build settings](environment.json).
 
