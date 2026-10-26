@@ -425,6 +425,7 @@ private def resolveOp (p : Program) (scope : ProcedureScope) (d : Proc) (words :
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
+  | ["slots.reserve_gap", a, b, cut] => return .reserveGap (← indexed a) (← w b) (← w cut)
   | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
   | ["slots.capacity", a, b] => return .scap (← dst a) (← indexed b)
   | ["slots.has", a, b] => return .shas (← indexed a) (← w b)
@@ -582,6 +583,7 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .readRef dst src => unchanged do fresh dst; read src; pure (mark s dst true)
   | .relateRefs _ dst a b => unchanged do fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n => unchanged do need buf; word n; pure s
+  | .reserveGap cells n cut => unchanged do need cells; word n; word cut; pure s
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)

@@ -7,6 +7,40 @@ namespace Vive.OwnedSlots
 
 abbrev Slots (α : Type) := List (Option α)
 
+/-- Insert vacant slots at a cut, preserving all old slots in physical order. -/
+def openGap (s : Slots α) (cut width : Nat) : Slots α :=
+  s.take cut ++ List.replicate width none ++ s.drop cut
+
+theorem openGap_size (s : Slots α) (cut width : Nat) :
+    (openGap s cut width).length = s.length + width := by
+  simp [openGap]
+  omega
+
+theorem openGap_at_cut (before after : Slots α) (width : Nat) :
+    openGap (before ++ after) before.length width = before ++ List.replicate width none ++ after := by
+  simp [openGap]
+
+private theorem filter_holes (width : Nat) :
+    (List.replicate width (none : Option α)).filterMap id = [] := by
+  induction width with
+  | zero => rfl
+  | succ n ih => simp [List.replicate_succ, ih]
+
+/-- Every resident, including a resource with no implicit disposer, stays in order. -/
+theorem openGap_residents (s : Slots α) (cut width : Nat) :
+    (openGap s cut width).filterMap id = s.filterMap id := by
+  calc
+    _ = (s.take cut).filterMap id ++ (s.drop cut).filterMap id := by
+      simp [openGap, List.filterMap_append, filter_holes]
+    _ = _ := by rw [← List.filterMap_append, List.take_append_drop]
+
+/-- When a full ring grows at its head, its suffix and prefix still give the
+    original logical sequence. The new vacant range lies between them. -/
+theorem openGap_ring_order (before after : Slots α) (width : Nat) :
+    let grown := openGap (before ++ after) before.length width
+    grown.drop (before.length + width) ++ grown.take before.length = after ++ before := by
+  simp [openGap_at_cut, List.append_assoc]
+
 /-- Return the input on refusal, whether the slot is occupied or out of bounds. -/
 def put (s : Slots α) (i : Nat) (x : α) : Slots α × Option α :=
   match s[i]? with
