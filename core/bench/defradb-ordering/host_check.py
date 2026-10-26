@@ -1,0 +1,52 @@
+"""Compile the typed host leaf and validate original strings without packing."""
+import argparse
+import csv
+import json
+from pathlib import Path
+import platform
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[1]
+PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
+SOURCE = "crates/query/src/planner/index_selection/conditions.rs"
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--rust-repo', type=Path, required=True)
+    p.add_argument('--corpus', type=Path, required=True)
+    p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--bench', action='store_true')
+    args = p.parse_args()
+    source = subprocess.check_output(['git','show',f'{PIN}:{SOURCE}'], cwd=args.rust_repo,text=True)
+    helper = source[source.index('pub fn can_be_ordered_by_index('):source.index('/// Equality-fixed scalar fields')]
+    support = (HERE/'borrowed_harness.rs').read_text().split('fn main() {')[0].replace('__RUST_HELPER__',helper)
+    generated = subprocess.check_output(['lake','env','lean','--run',str(HERE/'HostLeaf.lean'),str(HERE/'host.vive'),'ordering_host'],cwd=CORE,text=True)
+    flags = ['--edition=2021','-Awarnings','-Copt-level=3','-Ccodegen-units=1']
+    with tempfile.TemporaryDirectory(prefix='vive-direct-host-') as tmp:
+        root = Path(tmp)
+        program,binary,cases = root/'main.rs',root/'run',root/'cases.txt'
+        program.write_text(support+generated+(HERE/'host_harness.rs').read_text())
+        subprocess.run(['rustc',*flags,str(program),'-o',str(binary)],check=True)
+        with args.corpus.open() as incoming,cases.open('w') as output:
+            count=0
+            for line in incoming:
+                case=json.loads(line); usable,reverse=case['expected']
+                fields=[str(1+int(reverse) if usable else 0),str(len(case['order'])),str(len(case['index']))]
+                for path,desc in case['order']:
+                    fields.extend([str(len(path)),str(int(desc)),*('x'+s.encode().hex() for s in path)])
+                for name,desc in case['index']: fields.extend([str(int(desc)),'x'+name.encode().hex()])
+                output.write(' '.join(fields)+'\n');count+=1
+        with cases.open() as incoming:
+            checked=subprocess.check_output([str(binary),'check'],stdin=incoming,text=True)
+        rows=[]
+        if args.bench:
+            raw=subprocess.check_output([str(binary),'bench'],text=True)
+            methods=['rust-original','rust-early-reject','vive-direct-host']
+            rows=[dict(fields=int(n),kind=k,method=methods[int(m)],repeat=int(r),iterations=2000000,elapsed_ns=int(ns)) for n,k,m,r,ns in csv.reader(raw.splitlines())]
+    report=dict(rust_revision=PIN,checks=checked.strip(),cases=count,rustc=subprocess.check_output(['rustc','--version'],text=True).strip(),flags=flags,host=platform.platform(),scope='Original String/Vec host data; no name IDs, token packing, schema cache, or FFI. Local structural fixtures, not actual query crate integration.',timings=rows)
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(report,indent=2)+'\n')
+    print(checked.strip());print(f'{len(rows)} timing rows')
+if __name__=='__main__': main()

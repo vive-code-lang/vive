@@ -119,3 +119,41 @@ the other two paths use precomputed tokens, so those columns cannot establish
 a language speedup. Against the matched compact Rust control, the generated
 module remains slower on these forward cases. Direct host-data correctness,
 first-call cost and pinned Linux timing remain required.
+
+## Direct Rust host data
+
+`HostLeaf.lean` is the experimental direct-host compiler entry point. It uses
+Core's existing source parser, control-flow elaborator and checked instruction
+table with a read-only host type rule. `host.vive` declares record projections,
+then performs the ordering decision in Vive. Its input stays in the original
+Rust `OrderBy` and `IndexDescription`; accessors lend slices and strings without
+building IDs, token arrays or a schema cache. The generated function is generic
+and inline, allowing Rust to specialize the accessors in the caller's crate.
+
+The supported types are words, booleans, record views, slices and borrowed
+strings. Every reference belongs to the current call. `get` has an explicit
+bounds-failure edge; field projection checks its receiver type; string equality
+compares content. The instruction set exposes no mutation, allocation,
+retention, ownership conversion, unknown call or external effect. Exported
+results must be scalar. The generated module uses safe Rust and explicit
+associated-type lifetime bounds. Host accessors are trusted to implement their
+declared read-only projections; Rust checks their memory safety and lifetimes.
+There is no new Lean proof of native correspondence or general Rust ABI layout.
+
+From `core/`, generate an embeddable Rust module:
+
+```sh
+lake env lean --run bench/defradb-ordering/HostLeaf.lean \
+  bench/defradb-ordering/host.vive ordering_host > generated.rs
+```
+
+Implement its `Host` trait for the existing Rust types and call
+`evaluate::<YourHost>(order, index)`. The returned pair is execution success
+and the existing decision code: 0 rejects, 1 is forward, 2 is reverse. The host
+implementation only exposes fields; it does not compute that decision.
+
+`host_check.py` compares original-name cases using local structural fixtures;
+`host_admission_check.py` exercises type, bounds-edge, write and borrow-escape
+rejections. Actual query-crate integration and root/child planner measurements
+are maintained separately by the DefraDB workstream. Prepared-input timing
+above does not measure this direct-host path.
