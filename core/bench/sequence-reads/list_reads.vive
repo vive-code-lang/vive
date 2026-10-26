@@ -1,0 +1,68 @@
+import ../../std/linked_list.vive
+import ../borrowed_lookup/inputs.vive
+
+proc list_reads_run in n:word mode:word result?:word ok n mode result err n mode
+  locals list:LinkedList<owner> view:ref<LinkedList<owner>> cur:ListCursor<owner> cv:ref<ListCursor<owner>> first:ref<owner> last:ref<owner> here:ref<owner> item:owner i:word steps:word
+  call list_init<owner> list n else refused
+  set i 0
+fill:
+  lt i n else spin
+  call borrow_pair i item else bad
+  call list_push_back<owner> list item else bad_item
+  add i i 1
+  jump fill
+spin:
+  shr steps n 2
+rotate:
+  eq steps 0 -> read one
+one:
+  call list_pop_front<owner> list item else bad
+  call list_push_back<owner> list item else bad_item
+  sub steps steps 1
+  jump rotate
+read:
+  ref.local view list
+  call list_len_ref<owner> view result else bad_view
+  call list_front<owner> view first else empty
+  call list_back<owner> view last else broken
+  call borrow_fold first result else broken_ends
+  call borrow_fold last result else broken_ends
+  drop last
+  drop first
+empty:
+  drop view
+  call list_cursor<owner> list mode cur else bad_result
+scan:
+  ref.local cv cur
+  call list_cursor_current<owner> cv here else exhausted
+  call borrow_fold here result else broken_here
+  drop here
+  drop cv
+  call list_cursor_step<owner> cur mode -> scan close
+exhausted:
+  drop cv
+close:
+  call list_cursor_close<owner> cur list else broken_cursor
+  drop list
+  return ok
+broken_here:
+  fault
+broken_cursor:
+  fault
+broken_ends:
+  fault
+broken:
+  fault
+bad_view:
+  drop view
+  jump bad
+bad_result:
+  drop result
+bad:
+  drop list
+refused:
+  return err
+bad_item:
+  drop item
+  jump bad
+end

@@ -1,0 +1,55 @@
+import ../deque-gap/wrap.vive
+import ../borrowed_lookup/inputs.vive
+
+proc deque_reads_run in n:word mode:word result?:word ok n mode result err n mode
+  locals q:Deque<owner> view:ref<Deque<owner>> item:owner first:ref<owner> last:ref<owner> here:ref<owner> i:word index:word rotate:word
+  call deque_init<owner> q n else refused
+  set i 0
+fill:
+  lt i n else wrap
+  call borrow_pair i item else bad
+  call deque_push_back<owner> q item else bad_item
+  add i i 1
+  jump fill
+wrap:
+  set rotate 1
+  call wrap_rotate<owner> q n rotate else bad
+  ref.local view q
+  call deque_len_ref<owner> view result else bad_view
+  call deque_front<owner> view first else done
+  call deque_back<owner> view last else broken
+  call borrow_fold first result else broken_ends
+  call borrow_fold last result else broken_ends
+  set i 0
+  set index 0
+probe:
+  lt i n else ends
+  call ordered_index n mode i index else broken_ends
+  call deque_get<owner> view index here else broken_ends
+  call borrow_fold here result else broken_here
+  drop here
+  add i i 1
+  jump probe
+ends:
+  drop last
+  drop first
+done:
+  drop view
+  drop q
+  return ok
+broken_here:
+  fault
+broken_ends:
+  fault
+broken:
+  fault
+bad_view:
+  drop view
+bad:
+  drop q
+refused:
+  return err
+bad_item:
+  drop item
+  jump bad
+end
