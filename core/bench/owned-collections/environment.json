@@ -25,5 +25,9 @@
   ],
   "histories": false,
   "clock": "CLOCK_MONOTONIC",
-  "seed": 20261026
+  "seed": 20261026,
+  "source_commit": "e998b767c431889cec33480f92a94cfbbdbe18d1",
+  "logical_cpu": 30,
+  "paired_blocks": 24,
+  "invocations_per_sample": 8
 }

@@ -20,29 +20,27 @@ The [runner](run.py) checks nine counts, including zero, odd counts and the two 
 
 The same [C clock](../owned-vector/driver.c) measures eight whole invocations per sample, excluding process startup and I/O. For each of 24 paired blocks the order of the ten workloads is shuffled; every possible C++/Rust/Vive order occurs once per group of six blocks for each workload. Every timed digest is checked. Ratios below one favor Vive; the tables report medians and interquartile ranges of paired ratios, rather than ratios of aggregate medians.
 
-## Results for the three-array baseline
+## Results
 
-The following run was taken at [b7632b3](https://github.com/vive-code-lang/vive/tree/b7632b3d4ef5d95e5c6777ad762a89913355015d/core/bench/owned-collections). The layout comparison above measures the new table separately.
-
-Measured on one pinned logical CPU (30) of an Intel Xeon Platinum 8573C running Linux with glibc 2.39. Vive's generated C and C++20 used Clang 18.1.3; C++ used libstdc++ 14. Rust used rustc 1.88.0 with LLVM 20.1.5. All three used optimization level 3 and targeted x86-64-v3. See the [720 timed samples](timings.tsv), [30 separate allocation audits](allocations.tsv) and [machine and build settings](environment.json).
+Measured at [e998b76](https://github.com/vive-code-lang/vive/tree/e998b767c431889cec33480f92a94cfbbdbe18d1/core) on one pinned logical CPU (30) of an Intel Xeon Platinum 8573C running Linux with glibc 2.39. Vive's generated C and C++20 used Clang 18.1.3; C++ used libstdc++ 14. Rust used rustc 1.88.0 with LLVM 20.1.5. All three used optimization level 3 and targeted x86-64-v3. See the [720 timed samples](timings.tsv), [30 separate allocation audits](allocations.tsv) and [machine and build settings](environment.json). The [earlier three-array results](https://github.com/vive-code-lang/vive/tree/b7632b3d4ef5d95e5c6777ad762a89913355015d/core/bench/owned-collections) are retained separately.
 
 Times are median milliseconds per complete invocation. Each ratio is the median paired Vive/control time, with its 25th–75th percentile range in brackets.
 
 | Collection | Records | Capacity | Vive ms | C++ ms | Rust ms | Vive/C++ | Vive/Rust |
 |---|---:|---|---:|---:|---:|---:|---:|
-| Deque | 4,096 | Grow | 0.295 | 0.268 | 0.237 | 1.071 [1.060–1.100] | 1.249 [1.241–1.275] |
-| Deque | 65,536 | Grow | 4.374 | 4.241 | 4.016 | 1.030 [1.011–1.057] | 1.101 [1.059–1.120] |
-| Map | 4,096 | Grow | 0.845 | 0.926 | 0.591 | 0.928 [0.921–0.933] | 1.426 [1.417–1.437] |
-| Map | 65,536 | Grow | 19.848 | 26.158 | 15.317 | 0.761 [0.743–0.787] | 1.315 [1.275–1.344] |
-| Map | 4,096 | Reserve | 0.668 | 0.866 | 0.500 | 0.765 [0.761–0.775] | 1.331 [1.324–1.349] |
-| Map | 65,536 | Reserve | 15.451 | 22.762 | 12.689 | 0.686 [0.681–0.694] | 1.214 [1.195–1.230] |
-| Set | 4,096 | Grow | 0.664 | 0.743 | 0.417 | 0.888 [0.877–0.899] | 1.609 [1.596–1.623] |
-| Set | 65,536 | Grow | 15.063 | 19.204 | 8.847 | 0.778 [0.751–0.806] | 1.701 [1.669–1.760] |
-| Set | 4,096 | Reserve | 0.513 | 0.677 | 0.300 | 0.745 [0.729–0.753] | 1.693 [1.673–1.714] |
-| Set | 65,536 | Reserve | 11.973 | 16.721 | 7.107 | 0.709 [0.700–0.727] | 1.668 [1.634–1.700] |
+| Deque | 4,096 | Grow | 0.277 | 0.237 | 0.210 | 1.088 [1.056–1.117] | 1.256 [1.237–1.300] |
+| Deque | 65,536 | Grow | 3.990 | 3.970 | 3.699 | 1.009 [0.980–1.035] | 1.095 [1.045–1.115] |
+| Map | 4,096 | Grow | 0.703 | 0.872 | 0.593 | 0.789 [0.756–0.826] | 1.214 [1.189–1.220] |
+| Map | 65,536 | Grow | 14.315 | 24.736 | 14.320 | 0.580 [0.572–0.589] | 1.002 [0.981–1.025] |
+| Map | 4,096 | Reserve | 0.564 | 0.799 | 0.468 | 0.694 [0.674–0.750] | 1.197 [1.146–1.249] |
+| Map | 65,536 | Reserve | 12.028 | 21.487 | 11.951 | 0.555 [0.547–0.568] | 1.006 [0.983–1.027] |
+| Set | 4,096 | Grow | 0.592 | 0.714 | 0.402 | 0.859 [0.809–0.888] | 1.545 [1.481–1.572] |
+| Set | 65,536 | Grow | 10.549 | 18.377 | 8.053 | 0.565 [0.559–0.578] | 1.288 [1.233–1.319] |
+| Set | 4,096 | Reserve | 0.392 | 0.652 | 0.283 | 0.637 [0.593–0.653] | 1.448 [1.377–1.473] |
+| Set | 65,536 | Reserve | 8.435 | 15.870 | 6.681 | 0.530 [0.524–0.543] | 1.259 [1.241–1.284] |
 
-At 65,536 records, Vive's deque took 3% longer than C++ and 10% longer than Rust. Vive's map and set took 22–31% less time than C++ across both capacity policies; against Rust, the map took 21–32% longer and the set took 67–70% longer. These results cover the traces above on this host.
+At 65,536 records, Vive's map was within 1% of Rust under both capacity policies and took 42–45% less time than C++. The deque was within 1% of C++ and took about 10% longer than Rust. The set took 26–29% longer than Rust and 44–47% less time than C++. At 4,096 records, Rust led all five cases: Vive took about 20% longer for the map and 45–55% longer for the set. These comparisons apply to the stated traces and host.
 
-All 30 allocation audits balanced allocations and frees. For the large case each implementation created 131,072 deque payloads, 294,913 map key/value payloads, or 196,609 set key payloads. Reserving the large map or set cost Vive three table allocations and Rust one in addition to those payloads. A language's native table chooses its own storage strategy, so total allocations need not match.
+All 30 allocation audits balanced allocations and frees. For the large case each implementation created 131,072 deque payloads, 294,913 map key/value payloads, or 196,609 set key payloads. For either map or set, Vive allocated 15 tables with growth and one with reserve, in addition to the payloads. Rust allocated 16 tables with growth and one with reserve.
 
-The [Callgrind profile](profile.tsv) measured one 4,096-record invocation inside each exported entry, separately from timing. In the reserved set, Vive executed 5.19 million instructions versus Rust's 4.10 million, with 1.29 million versus 0.89 million reads and 0.92 million versus 0.53 million writes. Callgrind simulated 34,663 versus 21,290 L1 data read misses and 13,396 versus 3,044 conditional branch misses. This identifies table access and branching as places to investigate; simulated counts cannot apportion the wall-clock gap. Reproduce with `python3 bench/owned-collections/profile.py --bin-dir /tmp/vive-owned-collections --out /tmp/owned-collections-profile.tsv` after building the binaries above.
+The [Callgrind profile](profile.tsv) measured one 4,096-record invocation inside each exported entry, separately from timing. In the reserved set Vive executed slightly fewer instructions than Rust (4.00 versus 4.10 million), but did more writes (657,352 versus 529,733). Callgrind simulated 29,368 versus 21,309 L1 data read misses and 13,059 versus 3,043 conditional branch misses. These identify places to investigate; the simulated counts do not establish how much time each cost. Reproduce with `python3 bench/owned-collections/profile.py --bin-dir /tmp/vive-owned-collections --out /tmp/owned-collections-profile.tsv` after building the binaries above.
