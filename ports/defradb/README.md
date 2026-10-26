@@ -57,6 +57,13 @@ python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-views --g
 python3 ports/defradb/tests/view_truncate.py /path/to/new/defradb-views/target/super-dev/defra
 ```
 
+Add `--guard-ffi-delete` to make the singular C `delete_collection` export use the same active-version deletion operation as `delete_collections(..., true)`. It refuses a populated active collection even when another local version exists. For an ordinary collection, truncate its documents before removing the active version. To clear a populated materialized view first, also enable `--go-view-truncate`. The upstream Rust helper used by the original export removes schema metadata and leaves document bodies on disk, so installing the same schema again can expose the old documents.
+
+```sh
+python3 ports/defradb/port.py /path/to/defradb.rs /path/to/new/defradb-ffi --guard-ffi-delete
+(cd /path/to/new/defradb-ffi && cargo test --locked --profile super-dev -p ffi --lib collection::write::tests::test_delete_collection)
+```
+
 Build the C emitter and run the two standalone ABI probes with Clang. This also works with the whole-port plan's Vive revision `0009ef0cde2ac11d1a592d683b34b492edc88784`.
 
 ```sh
