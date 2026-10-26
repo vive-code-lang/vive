@@ -7,7 +7,7 @@ busy: call db_defer db -> failed failed
 failed: return err
 end
 
-private proc start_query in tag:word q?:Queries<Bottom> ok tag q err tag
+private proc start_query in tag:word q?:Queries<Statement> ok tag q err tag
   locals db:Database mode:word
   call db_open tag db ?
   set mode 0
@@ -17,7 +17,7 @@ failed: call close_db db -> done done
 done: return err
 end
 
-private proc close_query in q:Queries<Bottom> ok - err -
+private proc close_query in q:Queries<Statement> ok - err -
   locals db:Database
   call query_finish q db else failed
   call close_db db ?
@@ -27,25 +27,25 @@ done: return err
 end
 
 # The inner statement and the other database are live at the same time.
-private proc three_rows in a:Queries<Bottom> b:Queries<Bottom> mode:word x?:word y?:word z?:word ok a b mode x y z err a b mode
-  locals both:Queries<Queries<Bottom>> child:word other:word
-  call query_push<Bottom> a mode both ?
+private proc three_rows in a:Queries<Statement> b:Queries<Statement> mode:word x?:word y?:word z?:word ok a b mode x y z err a b mode
+  locals both:Queries<More<Statement>> child:word other:word
+  call query_push<Statement> a mode both ?
   eq mode 3 -> swap read
-swap: call query_swap<Bottom> both else pop
+swap: call query_swap_pair both else pop
 read:
-  call query_row<Bottom> b other else pop
-  call query_row<Queries<Bottom>> both child else pop
-  call query_pop<Bottom> both a ?
-  call query_row<Bottom> a x ?
+  call query_first_row b other else pop
+  call query_row<Statement> both child else pop
+  call query_pop<Statement> both a ?
+  call query_first_row a x ?
   set y other
   set z child
   return ok
-pop: call query_pop<Bottom> both a -> failed failed
+pop: call query_pop<Statement> both a -> failed failed
 failed: return err
 end
 
 proc pair in first:word second:word mode:word x?:word y?:word z?:word ok first second mode x y z err first second mode
-  locals a:Queries<Bottom> b:Queries<Bottom> left:word right:word nested:word
+  locals a:Queries<Statement> b:Queries<Statement> left:word right:word nested:word
   call start_query first a ?
   call start_query second b else close_a
   call three_rows a b mode left right nested else close_both
@@ -63,18 +63,44 @@ end
 
 # Use the recovered connection after either a preparation or a finalize error.
 proc recover in tag:word mode:word value?:word ok tag mode value err tag mode
-  locals db:Database q:Queries<Bottom> zero:word ignored:word n:word
+  locals db:Database q:Queries<Statement> zero:word ignored:word n:word
   call db_open tag db ?
   call query_first db mode q else recovered
-  call query_row<Bottom> q ignored -> finish finish
+  call query_first_row q ignored -> finish finish
 finish: call query_finish q db -> recovered recovered
 recovered: set zero 0
   call query_first db zero q else close_db_error
-  call query_row<Bottom> q n else close_q_error
+  call query_first_row q n else close_q_error
   call close_query q ?
   set value n
   return ok
 close_q_error: call close_query q -> failed failed
 close_db_error: call close_db db -> failed failed
+failed: return err
+end
+
+# All three statements share the retained connection. Swap and finish the
+# middle statement first, then read the newer and older ones in that order.
+proc deeper in tag:word x?:word y?:word z?:word ok tag x y z err tag
+  locals q:Queries<Statement> pair:Queries<More<Statement>> three:Queries<More<More<Statement>>> zero:word plus:word a:word b:word c:word
+  set zero 0
+  set plus 3
+  call start_query tag q ?
+  call query_push<Statement> q zero pair else drop_q
+  call query_push<More<Statement>> pair plus three else drop_pair
+  call query_swap<Statement> three else drop_three
+  call query_row<More<Statement>> three a else drop_three
+  call query_pop<More<Statement>> three pair else drop_pair
+  call query_row<Statement> pair b else drop_pair
+  call query_pop<Statement> pair q else drop_q
+  call query_first_row q c else drop_q
+  call close_query q ?
+  set x a
+  set y b
+  set z c
+  return ok
+drop_three: call query_pop<More<Statement>> three pair -> drop_pair drop_pair
+drop_pair: call query_pop<Statement> pair q -> drop_q drop_q
+drop_q: call close_query q -> failed failed
 failed: return err
 end
