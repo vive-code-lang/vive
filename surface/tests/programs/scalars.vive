@@ -1,0 +1,48 @@
+module tests.scalars;
+domain Tiny = 0..10;
+domain Total = 0..210;
+domain Wide = 0..4294967295;
+domain Positive = 10..20;
+
+pub difference(a: Tiny, b: Tiny) -> Tiny { return a - b; }
+pub product(a: Wide, b: Wide) -> Wide { return a * b; }
+pub intermediate(n: Tiny) -> Tiny { return (n + 1) - 1; }
+pub narrow(n: Total) -> Tiny { return Tiny(n); }
+pub branch(n: Tiny) -> Tiny {
+    if n == 0 { return 0; } else { return n - 1; }
+}
+pub short_and(n: Tiny) -> Bool { return n < 10 && n + 1 > n; }
+pub short_or(n: Tiny) -> Bool { return n == 10 || n + 1 > n; }
+pub shadow(n: Tiny) -> Tiny {
+    x := n;
+    if n < 5 {
+        x: Tiny := 9;
+        if x == 9 { return x; }
+    }
+    return x;
+}
+bump(n: Tiny) -> Tiny { return n + 1; }
+pub compose(n: Tiny) -> Tiny { return bump(bump(n)); }
+pub inferred(n: Tiny) -> Tiny {
+    i := 0;
+    while i < n { i = i + 1; }
+    return i;
+}
+pub control(n: Tiny) -> Tiny {
+    i := 0;
+    while i < n {
+        i = i + 1;
+        if i == 3 { continue; }
+        if i == 5 { break; }
+    }
+    return i;
+}
+pub lower_bound(n: Positive) -> Positive { return n - 1; }
+pub boolean(a: Bool, b: Bool) -> Bool { return !a || a == b; }
+pub precedence(n: Tiny) -> Tiny { return n + 2 * 3; }
+pub associativity(n: Tiny) -> Tiny { return n - 2 - 1; }
+pub parentheses(n: Tiny) -> Tiny { return n * (2 + 1); }
+stall(n: Tiny) -> Tiny { while n == 10 { n = n; } return n; }
+first(a: Tiny, b: Tiny) -> Tiny { return a; }
+pub evaluation_order(n: Tiny) -> Tiny { return first(bump(n), stall(n)); }
+pub constant_conversion(n: Tiny) -> Tiny { return Tiny(1 + 2) + n; }

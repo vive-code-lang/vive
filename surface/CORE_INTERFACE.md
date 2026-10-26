@@ -1,6 +1,6 @@
 # Surface-to-Core interface
 
-Interface sources inspected through Core `8b17054`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
+Interface sources inspected through Core `22ab1d4`, including the ordinary admission baseline, public Rust-host export, scoped traversal, and the typed storage/view/reference follow-ups described in the paired specification. This guide records interface source/record review. The conformance report separately records selected checker/interpreter/native fixtures; neither freezes the API or extends a model theorem. Core/interop work remains active; confirm the revision and current claims before implementing a dependency. See [Core design](../core/DESIGN.md), [recovered handoff](../docs/vive/20-vive-2-design.md), [source examples](../core/examples/README.md) and the [decision ledger](DECISIONS.md).
 
 ## Boundary and entry paths
 
@@ -15,6 +15,8 @@ The main source path uses `LowLevel.compileDocument`. `LowLevel.checkExecutable`
 The recovered joint handoff now uses the public `lake exe nativeRust export FILE PROCEDURE` command, backed by `Vive.RustHost.compile`, for read-only Rust host views. The ordinary `LowLevel.compileSource` entry accepts System values; it does not already accept those host views. A common connector remains joint work. Surface must select an entry that actually admits its values and operations.
 
 ## Development connector
+
+The scalar-0 Surface development compiler now emits ordinary System Core source and invokes the existing public admission/reference/native-C tools for bounded nonnegative domains and booleans. It binds inputs in a generated standalone `main`, uses explicit range guards and transports scalar traps through a private terminal failure exit. This does not integrate the root numeric prototype, ordinary resource programs, typed storage, Rust-host views or traversal. See the [profile limits](spec/SPEC.md#implemented-scalar-development-profile) and [independent integration report](../docs/spec/results/surface-scalar.json).
 
 These existing commands are run from `core/`, using its pinned Lean 4.19.0 toolchain:
 

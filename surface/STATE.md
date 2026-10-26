@@ -1,0 +1,21 @@
+# Resume Surface development
+
+`surface/PROGRESS.json` is the authoritative durable status. This short file gives the recovery procedure; successful commands and evidence are recorded there after each logical checkpoint.
+
+1. Read the root/Surface agent instructions and private local collaboration context. Inspect `git status`, the current branch and recent commits before touching files. Everyone works on `main`; preserve unfinished work and incoming commits.
+2. Read `surface/PROGRESS.json`, especially `active_work` and `next_checkpoint`. A crash does not turn an in-progress step into a pass.
+3. Review `surface/TESTING.md`, the relevant Surface/Core VC contracts, and any retained test failure before resuming implementation. The initial compiler is a bounded development profile, not all of S0.
+4. Re-run the checkpoint's listed checks after edits. Keep native tools, reports and build products in ignored locations. Never claim generated Surface integration from handwritten Core fixtures.
+5. Update the checkpoint with implemented scope, verification commands/results and exact remaining work, commit a verified logical step, fetch/reconcile and push. Record any unavailable collaboration notification privately.
+
+Current checkpoint: scalar-0 is implemented and has independent Core/reference/native integration evidence. A Python standard-library frontend is the development implementation choice; this does not settle the production compiler language or add a Python runtime dependency to generated programs. The root numeric prototype remains separate. Broader S1/S2 work and the agent study remain open.
+
+```sh
+python3 -m unittest discover -s surface/tests -p 'test_*.py' -v
+python3 surface/tests/integration.py --report /tmp/vive-surface-tests.json
+.venv/bin/python scripts/specs.py --check
+```
+
+The integration command requires Core's pinned Lake on `PATH`, or `--lake /path/to/pinned/lake`, plus a system C compiler. The runner builds Core tools and atomically records `running`, `failed` or `passed` progress; a crashed `running` report is incomplete and must be rerun. The committed successful report is `docs/spec/results/surface-scalar.json`. Update it only after running the actual gate against the current compiler/oracle inputs.
+
+Start by inspecting `git status --short`, `surface/PROGRESS.json`, `surface/TESTING.md` and any files already present under `surface/compiler/` or `surface/tests/`. Follow the exact resume commands recorded in `active_work`; do not discard partially implemented files or assume an absent report means success.

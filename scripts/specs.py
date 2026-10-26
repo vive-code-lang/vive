@@ -44,7 +44,7 @@ def generated_markdown(layer):
     lock = read_json(SHARED / 'sources.lock.json')
     base = ROOT / layer / 'spec'
     text = (base / 'SPEC.md').read_text()
-    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `{lock['reviewed_commit']}`; automatic Surface lowering remains pending."
+    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `{lock['reviewed_commit']}`; broader Surface connectors remain pending."
     text = block(text, 'edition', meta)
     rows = ['| Contract | Surface | Core target / current boundary | Connector |', '| --- | --- | --- | --- |']
     for rule in manifest['contracts']:
@@ -175,14 +175,28 @@ def check():
     ids = {r['id'] for r in manifest['contracts']}
     assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
     assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
-    assert manifest['automatic_surface_lowering'] == 'not-implemented', 'a real connector needs its own conformance evidence before changing this status'
+    assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-only', 'unreviewed connector claim'
     profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
-        assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'connector status needs actual Surface conformance evidence'
+        scalar_rules = {'VC-001', 'VC-002', 'VC-012', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
+        if rule['id'] in scalar_rules:
+            assert rule['connector_status'] == 'scalar-0-only' and rule['surface_status'] == 'scalar-0-subset'
+            assert rule['evidence'] == manifest['surface_development_profile']['evidence']
+        else:
+            assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
         for layer in LAYERS:
             assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
+    evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
+    assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'
+    assert evidence['controls']['source_edit_changes_behavior'] and evidence['controls']['cosmetic_edit_preserves_behavior']
+    assert evidence['controls']['public_cli_run_build_rejection_trap'] == 'passed'
+    assert len(evidence['controls']['mutation_controls']) == 2
+    assert len(evidence['cases']) == evidence['expected_cases'] and evidence['cases'], 'incomplete Surface gate'
+    for case in evidence['cases']:
+        assert case['status'] == 'passed' and set(case['outcomes']) == {'reference', 'native-O0', 'native-O2'}
+        assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface behavior mismatch'
     assert checkpoint['specifications']['edition'] == manifest['edition']
     assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
@@ -228,7 +242,7 @@ def check():
         assert fixture['kind'] in ('positive', 'negative', 'known-gap'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
     print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
-    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'not-implemented'}
+    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'scalar-0-only'}
 
 
 def conformance(lake=None):
@@ -287,7 +301,7 @@ def conformance(lake=None):
                 words = [row['word'] for row in data['rows'] if row['word'] is not None]
                 assert words == [n*(n+1)//2], (n, words)
             oracle_cases.append(n)
-        compiler = shutil.which('clang') or shutil.which('cc')
+        compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
         rustc = shutil.which('rustc')
         assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
         for example in ('owned-records.vive', 'owned-collections.vive'):
@@ -332,11 +346,11 @@ def conformance(lake=None):
               'packed_byte_writes': '328 inputs through reference, native and forced portable byte order; read-only writer rejected',
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
-              'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
+              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} fixtures including {len(report["known_gaps_observed"])} explicitly observed known gap, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface connector pending.')
+    print(f'Core checks pass: {len(results)} fixtures including {len(report["known_gaps_observed"])} explicitly observed known gap, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
 
 

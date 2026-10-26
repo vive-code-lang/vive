@@ -3,10 +3,10 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `8b17054568884c59327fb4783a243229bf1a2937`; automatic Surface lowering remains pending.
+> **Paired edition 0.1-draft.2 / contract 2.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `22ab1d4e7fcbca6657689faf010846a3a2f2398c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
-This document defines **Surface S0**, a complete candidate for discussion and conformance work. Its grammar and rules describe the intended language; they do not announce an implemented Surface compiler or a production syntax freeze. The root numeric frontend is an executable research control with a different entrypoint. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
+This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
 
@@ -19,6 +19,18 @@ Surface raises the level of expression while preserving the work and guarantees 
 Stable `VC-` identifiers are shared with Core. Layer-specific `S-` identifiers name source rules. A reference links to the rule, rather than relying on its section number. Grammar defines well-formed source; typing and admission impose additional conditions. A syntactically valid program can therefore be rejected.
 
 The language reference describes observable behavior and accepted contracts. Optimization techniques, implementation plans, research rationale and performance results live in their own documents. The [maintenance guide](../../docs/spec/README.md) defines how this pair is changed and checked.
+
+## Implemented scalar development profile
+
+**scalar-0** uses `./surface/vive` from the repository root. It supports modules, nonnegative nominal integer domains within `0..4294967295`, `Bool`, explicit scalar function signatures, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Multiplication fits the unsigned Core transport before the declared result guard because both numeric operands are limited to the admitted range. Numeric operation literals beyond that limit are unsupported.
+
+Calls are bounded inline expansions, not recursive native exports. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
+
+`check` performs Surface semantic checks only; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The compiler is Python development tooling; generated programs do not execute a Python runtime.
+
+Signed/wider domains, division/remainder, general generics, private-signature inference, recursion, resource/concurrency constructs, host views, traversal, Wasm and modules/import linking are unsupported in this profile. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+
+The [test plan](../TESTING.md) requires independent source/oracle expectations and actual Surface → Core admission/reference → C → native output. [Scalar integration evidence](../../docs/spec/results/surface-scalar.json) records the exact compiler, oracle, Core, toolchain, inputs and results. It is finite differential/mutation evidence, not a Surface/Core correspondence theorem. The existing five S0 examples remain grammar fixtures; only the bounded sum and named scalar corpus are supported by this profile.
 
 ## A complete source example
 
@@ -112,7 +124,7 @@ path = IDENT, { ".", IDENT } ;
 <!-- grammar:end -->
 
 <a id="s-expr-001"></a>
-**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `await`; `* / %`; `+ -`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic operators associate left. Comparison and range operators do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
+**S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `await`; `* / %`; `+ -`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
 A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b <= a`. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; `()` is unit and `(x)` is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.
 
@@ -403,8 +415,8 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | specified-candidate | wrapping System/storage/host words; typed width-specific sign extension and shifts; Surface range guards needed | pending |
-| [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | specified-candidate | checked graphs, calls, loops, dispatch; structured source pending | pending |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping System/storage/host words; typed width-specific sign extension and shifts; scalar-0 emits range guards | scalar-0-only |
+| [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | checked graphs, calls, loops and dispatch; bounded structured scalar lowering | scalar-0-only |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | specified-candidate | both result contexts and refusal edges checked per profile | pending |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | specified-candidate | System receipts and separate typed-storage ownership checks | pending |
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | specified-candidate | common partitions, typed word/byte views and scoped read references; wider loans remain separate APIs | pending |
@@ -414,15 +426,15 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | transaction and named I/O/reactor models; adapters remain scoped | pending |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | linked resources plus separate bounded network-progress API | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap | pending |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | specified-candidate | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | pending |
+| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | scalar-0-subset | module/frame privacy; derived keys observe eligible private records; raw IR has no source visibility | scalar-0-only |
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | specified-candidate | read-only Rust-host export; typed C named results, byte views and host-authorized word-only foreign leaves | pending |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; source connector pending | pending |
-| [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | specified-candidate | common graph admission and model theorems; profile trust limits | pending |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | specified-candidate | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | pending |
+| [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits | scalar-0-only |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, literal/pure-word tables and captured/in-place byte maps; backend trust boundaries retained | scalar-0-only |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits | pending |
-| [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | specified-candidate | source-aware Core diagnostics; Surface mapping pending | pending |
-| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | specified-candidate | bounded inference, generic checks and table evaluation; production parallel checking pending | pending |
-| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | specified-candidate | paired specs, reviewed Git source inventory and executable conformance records | pending |
+| [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending | scalar-0-only |
+| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation; production parallel checking pending | scalar-0-only |
+| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | scalar-0-subset | paired specs, reviewed Git source inventory and executable conformance records | scalar-0-only |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix
@@ -511,7 +523,7 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 
 ## Conformance and open boundaries
 
-S0 source examples have grammar and document checks. Only fixtures explicitly executed by the conformance harness claim a Core result. The Surface parser, semantic checker, automatic lowering, full resource adapters and held-out agent study remain unimplemented. The contract manifest records these gaps rather than treating paired documentation as parity evidence.
+S0 source examples have grammar and document checks. The scalar-0 compiler has independent source/rejection tests and full-flow reference/native tests; broader S0 lowering, resource adapters and the held-out agent study remain open. Hand-authored Core fixtures still establish only their separate declared profile evidence. The contract manifest records these boundaries rather than treating paired documentation as general parity evidence.
 
 Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.
 

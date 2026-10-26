@@ -1,6 +1,6 @@
 # Surface token-efficiency target
 
-Owner requirement: Surface must target **at least 2x token efficiency versus equivalent direct Core authoring**, while preserving guarantees and useful execution performance. This is the minimum acceptance gate, not a stopping point: continue reducing total agent work beyond it. No achieved ratio or universal per-task saving is claimed. A Surface compiler and the authoring study are not implemented yet.
+Owner requirement: Surface must target **at least 2x token efficiency versus equivalent direct Core authoring**, while preserving guarantees and useful execution performance. This is the minimum acceptance gate, not a stopping point: continue reducing total agent work beyond it. No achieved ratio or universal per-task saving is claimed. The scalar-0 development compiler implements a bounded subset; the Surface authoring study remains unrun.
 
 ## Two measurements, both required
 

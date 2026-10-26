@@ -1,20 +1,22 @@
 # Surface development plan
 
-This is the active Surface plan consolidated from the original brief, later owner decisions, the first-principles review, numeric experiments and the current Core handoff. It plans implementation; it does not claim a Surface compiler already exists. [Decision status](DECISIONS.md), [research provenance](RESEARCH.md) and [machine-readable checkpoint](PROGRESS.json) accompany it.
+This is the active Surface plan consolidated from the original brief, later owner decisions, the first-principles review, numeric experiments and the current Core handoff. The scalar-0 development compiler implements the first bounded path; the broader language remains planned. [Decision status](DECISIONS.md), [research provenance](RESEARCH.md) and [machine-readable checkpoint](PROGRESS.json) accompany it.
 
 ## Current checkpoint and immediate priority
 
-As reviewed after `6f5600e`, Surface has a maintained candidate reference and initial acceptance infrastructure. Implementation has not begun. Keep this distinction visible:
+The first scalar implementation checkpoint now has independent behavior and native integration evidence. Keep implemented scope and remaining work distinct:
 
 | Area | State | What that means |
 | --- | --- | --- |
 | Plan, candidate grammar and paired browser specifications | Published | Concrete rules/examples can be reviewed; syntax remains experimental |
-| Semantic baseline, S1 | In progress | Grammar recognition and selected hand-authored Core/oracle fixtures exist; an independent Surface semantic corpus is incomplete |
-| Surface checker and automatic lowering, S2 | Not started | No Surface program is automatically translated into checked Core yet |
+| Semantic baseline, S1 | Scalar corpus verified; broader coverage in progress | Independent literal/formula expectations and source rejections exercise scalar-0; resource/concurrency corpora remain incomplete |
+| Surface checker and automatic lowering, S2 | First scalar path implemented | Actual Surface source emits admitted Core and native output; host/traversal and broader language paths remain open |
 | Agent efficiency, S3 | Unmeasured | At least 2x is the minimum gate, including failures and tool/context costs |
 | Broad resources, concurrency and application parity | Staged future work | Existing Core profiles/models are useful foundations, not completed Surface integration |
 
-The next checkpoint is one real scalar source-to-Core path with independent behavior and rejection tests. Complete the S1 contracts needed by that slice, then implement it while the broader S1 resource/concurrency corpus develops. Do not wait for all 24 resource profiles, a final grammar, a new backend or a global synthesis engine. This overlap does not mark all of S1 or S2 complete.
+The first path is executable through `./surface/vive`, with 341 independent input cases passing Core admission/reference and native `-O0`/`-O2`, plus source-edit, public-CLI and deliberately broken guard/comparison controls. The [report](../docs/spec/results/surface-scalar.json) retains exact inputs, Git provenance, toolchains and timings. Continue broader S1 coverage and prepare the host/traversal and richer-value S2 slices; neither all of S1 nor all of S2 is complete. No token-efficiency or deployment-size win is claimed.
+
+The owner approved this sequence and explicitly requires [independent behavior and full-flow integration tests](TESTING.md). Every supported slice must run real Surface source through generated, admitted Core and native output against independent expectations. [STATE.md](STATE.md) documents crash recovery; `PROGRESS.json` retains the resumable implementation checkpoint.
 
 ### First executable checkpoint
 
@@ -32,7 +34,7 @@ The first path does not need signed, exact or floating lowering, generic resourc
 
 | Candidate | Priority and prerequisite | Keep it only if |
 | --- | --- | --- |
-| Domain/local inference, compact contracts and useful diagnostics | Build with the first path; these enable meaningful authoring measurement | They preserve observable arithmetic and give deterministic, bounded feedback |
+| Domain/local inference, compact contracts and useful diagnostics | Scalar-0 implemented; expand through independent cases | They preserve observable arithmetic and give deterministic, bounded feedback |
 | Revision-checked typed edits, experiment A | Pilot after ordinary source works; reuse the same checker | Full task tokens or repair cost improve without reduced acceptance; schemas, handles and tool calls are counted |
 | Outcome forwarding and admitted cleanup, experiment B | Test when matching outcomes/custody are executable | Repeated plumbing shrinks while every refusal, cancellation and pending owner remains explicit in the contract |
 | Inferred dependency edges, experiment C | Defer until simpler source/edits have measured costs | Ambiguity rejects cleanly and savings survive teaching/context/diagnostics; otherwise retain ordinary bindings |
@@ -75,7 +77,7 @@ Our strongest candidate is a language and compiler interface that lets an agent 
 
 | Delivery opportunity | Master findings carried forward | Realistic capability and remaining boundary |
 | --- | --- | --- |
-| Compact statically checked values | PRO-002, PRO-003, PRO-016, PRO-017, PRO-022, PRO-027, PRO-035, PRO-038; CON-006, CON-013, CON-015, CON-018, CON-034, CON-043 | Local domain/type inference, records, closed outcomes, exhaustive matching and explicit absence are credible engineering goals. Keep public facts closed and arithmetic consistent. Unbounded inference, implicit coercion and arbitrary runtime numeric defaults are not needed. The Surface checker remains unimplemented. |
+| Compact statically checked values | PRO-002, PRO-003, PRO-016, PRO-017, PRO-022, PRO-027, PRO-035, PRO-038; CON-006, CON-013, CON-015, CON-018, CON-034, CON-043 | Local domain/type inference, records, closed outcomes, exhaustive matching and explicit absence are credible engineering goals. Keep public facts closed and arithmetic consistent. Unbounded inference, implicit coercion and arbitrary runtime numeric defaults are not needed. The scalar-0 checker covers bounded numeric domains and Bool; richer values remain unimplemented. |
 | Small agent context and reliable edits | PRO-018, PRO-024, PRO-043, PRO-047; CON-003, CON-007, CON-011, CON-024, CON-025, CON-026, CON-044 | Retrieve dependency-scoped API summaries; use stable symbols, versioned edits, compact diagnostics and targeted rechecking. Compare canonical source edits with typed semantic edits. Dense punctuation and structured output are experiments, not automatic token wins. |
 | General resource responsibility | PRO-005, PRO-006, PRO-012, PRO-014, PRO-029, PRO-034, PRO-037, PRO-041; CON-004, CON-005, CON-009, CON-020, CON-030, CON-032, CON-038, CON-042 | Infer moves and cleanup while checking identity, phase, dependencies and every recoverable outcome. Cover files, sockets, SSH, transactions, cursors, locks, tasks, callbacks and device/foreign handles through reusable contracts. Generic Core phase/instance admission must be connected before claiming this coverage; process death and remote cooperation remain external. |
 | Safe concurrent composition | PRO-009, PRO-020, PRO-030, PRO-044, PRO-045; CON-010, CON-020, CON-022, CON-029, CON-030, CON-041 | Scoped jobs, recovered linear results, disjoint edits, bounded channels, cancellation/quiescence and explicit recovery are attainable in admitted subsets. Preserve named progress theorems under their assumptions. General distributed liveness and arbitrary deadlock freedom are not implied. |
@@ -106,7 +108,7 @@ Grammar-constrained generation can restrict syntax where the model interface sup
 
 ### Execution order and proof of leadership
 
-Finish the S1 semantic and rejection cases for the initial scalar slice, then make that S2 source-to-Core path executable with source mappings. Continue the broader S1 corpus alongside implementation. Add compact contract retrieval/diagnostics at that point so agent-cost measurement can begin on real programs. Run the six-task development pilot before broad grammar growth; keep the held-out S3 evaluation separate.
+The initial scalar S1 cases, S2 source-to-Core path, source mappings and compact contract retrieval are implemented. Continue the broader S1 corpus alongside the next admitted integration slice. Prepare the six-task development pilot on implemented capabilities before broad grammar growth; keep the held-out S3 evaluation separate.
 
 Next exercise the real Rust-host ordering and scoped traversal handoffs. Bring general resource families through their admission gates with the Core owners; the known phase/instance gap is a concrete integration prerequisite. Extend libraries and modules only with independent behavior and misuse tests. Measure compiler cost and binary attribution continuously; application-scale sharing/representation conclusions still belong to S6/S7 evidence.
 
@@ -205,8 +207,8 @@ Pin source, tools, workload, target, safety behavior, exports and dependencies. 
 
 Stop or simplify when a candidate worsens agent success, needs weakened safety, hides dependencies, or offers no meaningful end-to-end benefit over improved tooling on an existing language. Keep the constrained-language/tooling alternative as a falsifier. Reuse optional libraries before expanding the language core.
 
-Current Surface implementation status is **not started**. The next implementation checkpoint completes the initial S1 scalar contracts and an S2 executable slice; broader S1 coverage continues alongside it. Read [PROGRESS.json](PROGRESS.json) before claiming work and update it after material changes.
+Current Surface implementation status is **scalar-0 development subset implemented**. The first S1/S2 scalar checkpoint passes independent full-flow tests; broader S1/S2 work remains in progress. Read [PROGRESS.json](PROGRESS.json) before claiming work and update it after material changes.
 
 ## Maintained language reference
 
-[Surface S0](spec/SPEC.md) and [Core C0](../core/spec/SPEC.md) now supply paired rule references and local HTML editions. The shared VC contract, reviewed source lock, grammar probe and public Core fixture harness are maintained under [docs/spec](../docs/spec/README.md). S0 is one concrete authoring candidate, not a production freeze. S1 has initial grammar/oracle/Core fixtures, while independent Surface semantic checking, broad resource cases and actual S2 source translation remain pending.
+[Surface S0](spec/SPEC.md) and [Core C0](../core/spec/SPEC.md) supply paired rule references and local HTML editions. The shared VC contract, reviewed source lock and separate Core/Surface conformance reports are maintained under [docs/spec](../docs/spec/README.md). S0 remains a candidate beyond scalar-0. Broad resource cases, host/traversal connectors and the held-out authoring study remain pending.
