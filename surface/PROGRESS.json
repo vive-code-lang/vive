@@ -20,7 +20,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "reviewed_core_revision": "fcd03b2592fad1efa7be52eaed414321a0296f8d",
   "core_boundary_status": "Reviewed Core source at the recorded Git revision; scalar-0 uses System standalone and typed direct-word exports. Richer typed-storage values, Rust-host views and traversal connectors remain pending; no general native-refinement claim.",
   "next_milestone": "S1",
   "milestones": [
@@ -198,7 +198,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 standalone and callable words implemented; full S0/resource/host-view/traversal connectors pending",
-    "reviewed_core_revision": "fc5d5d5307b5efda65744ae73528238c06740a34",
+    "reviewed_core_revision": "fcd03b2592fad1efa7be52eaed414321a0296f8d",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending."
   },
   "syntax_probe": {

@@ -4,6 +4,13 @@ Library algorithms belong in ordinary checked Vive. The native backend lowers
 those instructions to C, derives concrete layouts and calls the remaining host
 support. The C compiler, allocator and OS adapters remain trusted.
 
+The allocation-result boundary uses an empty volatile assembly input on GNU
+compatible compilers. This keeps the real request observable without replacing
+the allocator's pointer identity. The portable volatile fallback is unchanged.
+Independent refusal tests cover Clang/GCC, optimization and LTO, including real
+libc failures under a memory limit. The vector timing cohort found no measurable
+speedup from this change; it preserves information for general optimization.
+
 | Responsibility | Source |
 | --- | --- |
 | Vector, map, set, deque and other collection algorithms | [`../std/`](../std/) |

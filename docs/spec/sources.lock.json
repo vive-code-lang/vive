@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fc5d5d5307b5efda65744ae73528238c06740a34",
+  "reviewed_commit": "fcd03b2592fad1efa7be52eaed414321a0296f8d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -262,5 +262,5 @@
       "path": "core/std/owned_hash_set.vive"
     }
   ],
-  "review_reason": "Reviewed generic field-wise exchange lowering and ordinary vector/deque source, including complete descriptor custody and unchanged bounds guards; reviewed general BytePrefix refusal proofs. Core and Surface syntax, ABI and contract revision remain unchanged."
+  "review_reason": "Reviewed allocation-result input-only assembly against the prior boundary, preserving pointer identity and observable requests/refusals. Independent Clang/GCC O2/O3/LTO, sanitizer and real-libc memory-limit checks pass; Core/Surface semantics and ABI are unchanged. Prior full conformance remains attributed to its recorded source."
 }

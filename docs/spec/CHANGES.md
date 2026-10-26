@@ -2,6 +2,8 @@
 
 ## 0.1-draft.6 - contract revision 5
 
+The allocator observation boundary now preserves the returned pointer's identity while retaining real allocation requests and refusals. This is an internal native change, with unchanged Core/Surface semantics and ABI. Focused optimized/LTO, sanitizer and real allocation-limit checks are separate from the retained full conformance run; no new vector speedup is claimed.
+
 The ordinary vector library now removes an element by taking the tail and carrying it backward through checked exchanges. Generic exchange/swap lowering transfers scalar record and descriptor fields individually, avoiding a large temporary aggregate. It preserves all original bounds guards and does not recognize or replace an algorithm. Wrapped deque growth moves the shorter ring segment into newly reserved slots using ordinary checked transfers; separate array-model lemmas establish the two resulting ring orders. The general fixed-byte-field optimization uses a proved refusal prefix while preserving original body checks and caller-visible effects. These internal changes preserve Core source meaning, ABI and Surface contracts; the paired edition and contract revision are unchanged. Native performance evidence remains separate from the model proofs.
 
 Correction: the earlier vector and sparse helper removals relocated algorithms
@@ -145,3 +147,5 @@ Interface review at `9cb3d395b4194e9e315d4c346cbbea9584df09b9`: Reviewed ordinar
 Interface review at `fc13a806f2e139e56b1dc24483f4a70fee47eedb`: Removed dense-vector and sparse-gap algorithm replacement and whole-map C emission; all now compile checked source bodies through ordinary lowering. Renamed primitive byte IO module, retained general analyses, and documented remaining native runtime algorithms explicitly. Historical C-substitution performance does not establish current performance; Surface scalar syntax and contracts are unchanged.
 
 Interface review at `fc5d5d5307b5efda65744ae73528238c06740a34`: Reviewed generic field-wise exchange lowering and ordinary vector/deque source, including complete descriptor custody and unchanged bounds guards; reviewed general BytePrefix refusal proofs. Core and Surface syntax, ABI and contract revision remain unchanged.
+
+Interface review at `fcd03b2592fad1efa7be52eaed414321a0296f8d`: Reviewed allocation-result input-only assembly against the prior boundary, preserving pointer identity and observable requests/refusals. Independent Clang/GCC O2/O3/LTO, sanitizer and real-libc memory-limit checks pass; Core/Surface semantics and ABI are unchanged. Prior full conformance remains attributed to its recorded source.
