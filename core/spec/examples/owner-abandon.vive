@@ -1,0 +1,7 @@
+# Rejected: main cannot return a live allocation owner.
+proc main in buffer ok buffer:owner err -
+  alloc buffer 1 else failed
+  return ok
+failed:
+  return err
+end

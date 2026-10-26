@@ -33,7 +33,15 @@ The owner authorizes routine Vive coordination in the configured project board a
 
 After **every successful push**, immediately broadcast a `push(workstream)` update on the configured MCP message board. Include the remote branch/ref, published commit or range, a short change summary and relevant checks or limitations. One message may also serve as the handoff. Confirm delivery before considering the coordination complete. If the board is unavailable, record a pending notification locally, report the delivery failure, and retry when access returns; the next active agent must reconcile pending notifications. See the shared protocol for details.
 
-## Commands
+## Maintained language specifications
+
+The paired references are `surface/spec/SPEC.md` and `core/spec/SPEC.md`, with committed generated `SPEC.html` editions beside them. Read `docs/spec/README.md` before language/interface changes. Surface S0 is a concrete candidate, not a production syntax freeze or an implemented compiler. Keep Core's System, typed-storage, read-only Rust-host and traversal/model profiles distinct.
+
+Any semantic, grammar, custody, access, outcome, capability, visibility, ABI or admission change must review both specs and the shared `docs/spec/compatibility.json` contracts. Update both where affected; record why the companion remains compatible when only one side changes. Preserve stable VC/SF/RP IDs, feature guarantees and the SSH example. Never equate editorial parity with a working connector or a proof of native correctness.
+
+Run `.venv/bin/python scripts/specs.py --write`, then `--check` and the affected `--conformance` cases. Relevant Core interface changes require deliberate review before `--refresh-lock --reason ...`. Rebuild both HTML editions rather than editing them directly. Run `scripts/spec_browser_check.cjs` for reader changes and normal atlas checks for navigation. The CI spec gate rejects stale generated documents, unreviewed interface drift and missing compatibility mappings. Preserve independent correctness fixtures; do not weaken them to accept a new implementation.
+
+## Development commands
 
 ```sh
 python3 -m venv .venv

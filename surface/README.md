@@ -4,7 +4,7 @@
 
 Surface work covers source syntax, parsing, names, elaboration/inference, diagnostics and lowering through an agreed Core interface. `parser` and `frontend` may describe compiler components; they are not alternative names for this top-level layer.
 
-This directory holds the consolidated Surface development plan and decision record. It does not yet contain a Surface implementation. The root `./vive` numeric research frontend and the independent Core frontend remain available at their existing entrypoints.
+This directory holds the [Surface S0 specification](spec/SPEC.md), its [local HTML edition](spec/SPEC.html), the consolidated development plan and decision record. S0 has a concrete candidate grammar and a syntax-only probe; no production Surface compiler or automatic Core lowering is implemented. The root `./vive` numeric research frontend and the independent Core frontend remain available at their existing entrypoints.
 
 Surface targets **roughly half the tokens of equivalent direct Core authoring**, preserving guarantees and execution efficiency. This is an unmeasured acceptance target. Routine instruction/cleanup/capture details should be inferred or lowered, with necessary boundary contracts kept explicit.
 
@@ -12,6 +12,8 @@ Surface targets **roughly half the tokens of equivalent direct Core authoring**,
 
 | Document | Purpose |
 | --- | --- |
+| [Language specification](spec/SPEC.md) | Candidate grammar, full rule reference and shared Core compatibility contracts |
+| [Paired-spec maintenance](../docs/spec/README.md) | How both references, generated HTML, source review and conformance stay aligned |
 | [Plan](PLAN.md) | Goals, architecture, implementation order and acceptance gates |
 | [Decisions](DECISIONS.md) | Settled choices, candidate mechanisms and open questions |
 | [Core interface](CORE_INTERFACE.md) | Current checked target, bring-up commands and ownership boundary |

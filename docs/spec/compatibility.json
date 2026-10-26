@@ -1,0 +1,632 @@
+{
+  "schema_version": 1,
+  "edition": "0.1-draft.1",
+  "surface_profile": "S0",
+  "core_profile": "C0",
+  "contract_revision": 1,
+  "core_reviewed_commit": "53a13955a1a7b807971545ec61e10f88496dbc81",
+  "surface_implementation": "not-started",
+  "automatic_surface_lowering": "not-implemented",
+  "contracts": [
+    {
+      "id": "VC-001",
+      "title": "Meaning and representation",
+      "surface_status": "specified-candidate",
+      "core_status": "wrapping System/storage/host words; Surface range guards needed",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-001",
+      "core": "core/spec/SPEC.md#vc-001"
+    },
+    {
+      "id": "VC-002",
+      "title": "Evaluation and control",
+      "surface_status": "specified-candidate",
+      "core_status": "checked graphs, calls, loops, dispatch; structured source pending",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-002",
+      "core": "core/spec/SPEC.md#vc-002"
+    },
+    {
+      "id": "VC-003",
+      "title": "Every outcome has a contract",
+      "surface_status": "specified-candidate",
+      "core_status": "both result contexts and refusal edges checked per profile",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-003",
+      "core": "core/spec/SPEC.md#vc-003"
+    },
+    {
+      "id": "VC-004",
+      "title": "Custody survives every path",
+      "surface_status": "specified-candidate",
+      "core_status": "System receipts and separate typed-storage ownership checks",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-004",
+      "core": "core/spec/SPEC.md#vc-004"
+    },
+    {
+      "id": "VC-005",
+      "title": "Loans refer to actual backing",
+      "surface_status": "specified-candidate",
+      "core_status": "common partitions and scoped views; wider loans are named APIs",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "traversal"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-005",
+      "core": "core/spec/SPEC.md#vc-005"
+    },
+    {
+      "id": "VC-006",
+      "title": "Liveness is not validity",
+      "surface_status": "specified-candidate",
+      "core_status": "retained-reference, arena and generation models; integration scoped",
+      "connector_status": "pending",
+      "profiles": [
+        "models"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-006",
+      "core": "core/spec/SPEC.md#vc-006"
+    },
+    {
+      "id": "VC-007",
+      "title": "Values compose their duties",
+      "surface_status": "specified-candidate",
+      "core_status": "generic typed storage is separate from concurrent System programs",
+      "connector_status": "pending",
+      "profiles": [
+        "storage"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-007",
+      "core": "core/spec/SPEC.md#vc-007"
+    },
+    {
+      "id": "VC-008",
+      "title": "Scopes own child work",
+      "surface_status": "specified-candidate",
+      "core_status": "binary fork/join implemented; general observation collections pending",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "models"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-008",
+      "core": "core/spec/SPEC.md#vc-008"
+    },
+    {
+      "id": "VC-009",
+      "title": "Cancellation is a protocol",
+      "surface_status": "specified-candidate",
+      "core_status": "transaction and named I/O/reactor models; adapters remain scoped",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "models"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-009",
+      "core": "core/spec/SPEC.md#vc-009"
+    },
+    {
+      "id": "VC-010",
+      "title": "Protocol safety and progress are distinct",
+      "surface_status": "specified-candidate",
+      "core_status": "linked resources plus separate bounded network-progress API",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "models"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-010",
+      "core": "core/spec/SPEC.md#vc-010"
+    },
+    {
+      "id": "VC-011",
+      "title": "Libraries declare the protocol once",
+      "surface_status": "specified-candidate",
+      "core_status": "primitive-library laws and separate phase/instance models; generic same-shape source phases remain a known gap",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "models"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-011",
+      "core": "core/spec/SPEC.md#vc-011"
+    },
+    {
+      "id": "VC-012",
+      "title": "Public contracts are closed",
+      "surface_status": "specified-candidate",
+      "core_status": "source private frames/names; raw IR has no source visibility",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-012",
+      "core": "core/spec/SPEC.md#vc-012"
+    },
+    {
+      "id": "VC-013",
+      "title": "The selected host path must admit the values",
+      "surface_status": "specified-candidate",
+      "core_status": "public read-only Rust-host export; separate C export admission",
+      "connector_status": "pending",
+      "profiles": [
+        "rust-host",
+        "system",
+        "storage"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-013",
+      "core": "core/spec/SPEC.md#vc-013"
+    },
+    {
+      "id": "VC-014",
+      "title": "Structured traversal preserves access and indices",
+      "surface_status": "specified-candidate",
+      "core_status": "admitted traversal Plan and Rust adapter; source connector pending",
+      "connector_status": "pending",
+      "profiles": [
+        "traversal"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-014",
+      "core": "core/spec/SPEC.md#vc-014"
+    },
+    {
+      "id": "VC-015",
+      "title": "Surface must justify its translation",
+      "surface_status": "specified-candidate",
+      "core_status": "common graph admission and model theorems; profile trust limits",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host",
+        "traversal"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-015",
+      "core": "core/spec/SPEC.md#vc-015"
+    },
+    {
+      "id": "VC-016",
+      "title": "Profiles preserve semantics",
+      "surface_status": "specified-candidate",
+      "core_status": "ordinary native analyses implemented; backend boundaries retained",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-016",
+      "core": "core/spec/SPEC.md#vc-016"
+    },
+    {
+      "id": "VC-017",
+      "title": "Runtime roots are explicit",
+      "surface_status": "specified-candidate",
+      "core_status": "profile-specific native/runtime/target and interpreter limits",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-017",
+      "core": "core/spec/SPEC.md#vc-017"
+    },
+    {
+      "id": "VC-018",
+      "title": "Errors retain the source cause",
+      "surface_status": "specified-candidate",
+      "core_status": "source-aware Core diagnostics; Surface mapping pending",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage",
+        "rust-host"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-018",
+      "core": "core/spec/SPEC.md#vc-018"
+    },
+    {
+      "id": "VC-019",
+      "title": "Checking is bounded and reproducible",
+      "surface_status": "specified-candidate",
+      "core_status": "current inference/generic checks; production parallel checking pending",
+      "connector_status": "pending",
+      "profiles": [
+        "system",
+        "storage"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-019",
+      "core": "core/spec/SPEC.md#vc-019"
+    },
+    {
+      "id": "VC-020",
+      "title": "Both layers evolve under one contract",
+      "surface_status": "specified-candidate",
+      "core_status": "paired specs, source lock and versioned conformance records",
+      "connector_status": "pending",
+      "profiles": [
+        "all"
+      ],
+      "surface": "surface/spec/SPEC.md#vc-020",
+      "core": "core/spec/SPEC.md#vc-020"
+    }
+  ],
+  "feature_rules": {
+    "SF-001": [
+      "VC-004"
+    ],
+    "SF-002": [
+      "VC-005"
+    ],
+    "SF-003": [
+      "VC-006"
+    ],
+    "SF-004": [
+      "VC-001",
+      "VC-013"
+    ],
+    "SF-005": [
+      "VC-005",
+      "VC-008",
+      "VC-009"
+    ],
+    "SF-006": [
+      "VC-003"
+    ],
+    "SF-007": [
+      "VC-007"
+    ],
+    "SF-008": [
+      "VC-004"
+    ],
+    "SF-009": [
+      "VC-003"
+    ],
+    "SF-010": [
+      "VC-001"
+    ],
+    "SF-011": [
+      "VC-005",
+      "VC-008"
+    ],
+    "SF-012": [
+      "VC-008"
+    ],
+    "SF-013": [
+      "VC-008"
+    ],
+    "SF-014": [
+      "VC-009"
+    ],
+    "SF-015": [
+      "VC-010"
+    ],
+    "SF-016": [
+      "VC-005"
+    ],
+    "SF-017": [
+      "VC-010",
+      "VC-015"
+    ],
+    "SF-018": [
+      "VC-014"
+    ],
+    "SF-019": [
+      "VC-014"
+    ],
+    "SF-020": [
+      "VC-014"
+    ],
+    "SF-021": [
+      "VC-016"
+    ],
+    "SF-022": [
+      "VC-012",
+      "VC-015"
+    ],
+    "SF-023": [
+      "VC-016"
+    ],
+    "SF-024": [
+      "VC-019"
+    ],
+    "SF-025": [
+      "VC-016",
+      "VC-017"
+    ],
+    "SF-026": [
+      "VC-007",
+      "VC-016"
+    ],
+    "SF-027": [
+      "VC-017"
+    ],
+    "SF-028": [
+      "VC-013",
+      "VC-014"
+    ],
+    "SF-029": [
+      "VC-013"
+    ],
+    "SF-030": [
+      "VC-011",
+      "VC-015"
+    ],
+    "SF-031": [
+      "VC-011",
+      "VC-013"
+    ],
+    "SF-032": [
+      "VC-011",
+      "VC-017"
+    ],
+    "SF-033": [
+      "VC-017"
+    ],
+    "SF-034": [
+      "VC-013"
+    ],
+    "SF-035": [
+      "VC-014"
+    ],
+    "SF-036": [
+      "VC-015",
+      "VC-018"
+    ],
+    "SF-037": [
+      "VC-012"
+    ],
+    "SF-038": [
+      "VC-015",
+      "VC-020"
+    ],
+    "SF-039": [
+      "VC-007"
+    ],
+    "SF-040": [
+      "VC-019"
+    ],
+    "SF-041": [
+      "VC-011"
+    ],
+    "SF-042": [
+      "VC-019"
+    ]
+  },
+  "profiles": [
+    {
+      "id": "system",
+      "entry": "LowLevel.compileDocument / LowLevel.compileSource",
+      "status": "implemented",
+      "excludes": "Surface semantics, typed storage, borrowed host views"
+    },
+    {
+      "id": "storage",
+      "entry": "Vive.Values / import storage",
+      "status": "implemented-separate-slice",
+      "excludes": "common concurrent-resource mixing, raw borrowed elements, custom destructors"
+    },
+    {
+      "id": "rust-host",
+      "entry": "Vive.RustHost.compile / nativeRust export",
+      "status": "implemented-readonly",
+      "excludes": "mutation, allocation, calls, fork, retained/borrowed results; host-preservation theorem open"
+    },
+    {
+      "id": "traversal",
+      "entry": "Vive.ScopedTraversal Plan API",
+      "status": "implemented-api",
+      "excludes": "ordinary parser production and automatic Surface connector"
+    },
+    {
+      "id": "models",
+      "entry": "Named Lean APIs/models",
+      "status": "per-model",
+      "excludes": "automatic universal source/native conformance"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "sum",
+      "path": "core/spec/examples/sum.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_word": 210,
+      "note": "Hand-authored lowering witness; no Surface compiler",
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-003",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "owner-abandon",
+      "path": "core/spec/examples/owner-abandon.vive",
+      "profile": "system",
+      "kind": "negative",
+      "check": "check-exe",
+      "contracts": [
+        "VC-004",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "wide-word",
+      "path": "core/spec/examples/wide-word.vive",
+      "profile": "system",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-001",
+        "VC-018"
+      ]
+    },
+    {
+      "id": "disjoint-view",
+      "path": "core/examples/split-view.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_word": 11,
+      "contracts": [
+        "VC-005",
+        "VC-008",
+        "VC-014"
+      ]
+    },
+    {
+      "id": "duplicate-release",
+      "path": "core/examples/double-release.vive",
+      "profile": "system",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-004"
+      ]
+    },
+    {
+      "id": "service",
+      "path": "core/examples/service.vive",
+      "profile": "system",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-008",
+        "VC-010",
+        "VC-011",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "owned-record",
+      "path": "core/examples/owned-records.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-004",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "owned-collections",
+      "path": "core/examples/owned-collections.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check-exe",
+      "run": true,
+      "expected_result": 42,
+      "contracts": [
+        "VC-004",
+        "VC-007"
+      ]
+    },
+    {
+      "id": "rust-host",
+      "path": "core/spec/examples/host.vive",
+      "profile": "rust-host",
+      "kind": "positive",
+      "procedure": "read_point",
+      "contracts": [
+        "VC-013",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "host-escape",
+      "path": "core/spec/examples/host-escape.vive",
+      "profile": "rust-host",
+      "kind": "negative",
+      "procedure": "escape",
+      "contracts": [
+        "VC-005",
+        "VC-013"
+      ]
+    },
+    {
+      "id": "host-duplicate-exit",
+      "path": "core/spec/examples/host-duplicate-exit.vive",
+      "profile": "rust-host",
+      "kind": "negative",
+      "procedure": "duplicate",
+      "contracts": [
+        "VC-013",
+        "VC-018"
+      ]
+    },
+    {
+      "id": "same-shape-protocol-gap",
+      "path": "core/design/protocol-obligations/client.vive",
+      "profile": "system",
+      "kind": "known-gap",
+      "check": "check-exe",
+      "run": true,
+      "contracts": [
+        "VC-004",
+        "VC-011",
+        "VC-012"
+      ],
+      "note": "Current Core accepts live-field-equivalent phases without proving the required terminal protocol action; this records the gap, not a lifecycle guarantee."
+    },
+    {
+      "id": "derived-key-library",
+      "path": "core/std/structural_keys.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-007",
+        "VC-012",
+        "VC-016"
+      ]
+    },
+    {
+      "id": "uncertain-transaction-retry",
+      "path": "core/examples/service-retry.vive",
+      "profile": "system",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-003",
+        "VC-004",
+        "VC-009",
+        "VC-010",
+        "VC-011"
+      ]
+    }
+  ],
+  "ssh_example_sha256": "f4d52478f935915b4ff8cafff47659a6b5abf532af8e449e3aa4691b5814a97a"
+}

@@ -1,0 +1,9 @@
+module spec.traversal;
+import std.slices;
+domain Value = 0..1000;
+
+pub zero(edit values: slices.Span[Value]) -> Unit !{spawn, alloc} {
+    parallel for edit item, index in values {
+        item = 0;
+    }
+}

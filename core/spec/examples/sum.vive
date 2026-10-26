@@ -1,0 +1,29 @@
+# Hand-authored Core counterpart of Surface S0 sum_to, not compiler output.
+proc main in n i total ok total:word err -
+  set n 20
+  call sum_to with n i total -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc sum_to in n:word i total ok total:word err -
+  le n 20 -> start rejected
+start:
+  set i 0
+  set total 0
+loop:
+  lt i n -> body done
+body:
+  add i i 1
+  add total total i
+  jump loop
+done:
+  clear n
+  clear i
+  return ok
+rejected:
+  cleanup
+  return err
+end

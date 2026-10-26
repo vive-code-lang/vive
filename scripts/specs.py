@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Maintain the paired Vive references and check named Core conformance fixtures."""
+import argparse
+import hashlib
+import html
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.parse import unquote, urlsplit, urlunsplit
+
+import markdown
+from spec_grammar import Grammar
+
+ROOT = Path(__file__).resolve().parents[1]
+SHARED = ROOT / 'docs/spec'
+LAYERS = ('surface', 'core')
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def relative(path, base):
+    return Path(os.path.relpath(path, base)).as_posix()
+
+
+def cell(value):
+    return str(value).replace('|', '\\|').replace('\n', ' ')
+
+
+def block(text, name, value):
+    pattern = rf'(<!-- {name}:start -->)\n[\s\S]*?(<!-- {name}:end -->)'
+    assert len(re.findall(pattern, text)) == 1, f'need exactly one {name} block'
+    return re.sub(pattern, lambda m: m[1] + '\n' + value.strip() + '\n' + m[2], text)
+
+
+def generated_markdown(layer):
+    manifest = read_json(SHARED / 'compatibility.json')
+    lock = read_json(SHARED / 'sources.lock.json')
+    base = ROOT / layer / 'spec'
+    text = (base / 'SPEC.md').read_text()
+    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** Surface S0 is specified, not implemented. Core C0 describes the recorded profiles. Interface source reviewed at `{lock['reviewed_commit']}`; automatic Surface lowering remains pending."
+    text = block(text, 'edition', meta)
+    rows = ['| Contract | Surface | Core target / current boundary | Connector |', '| --- | --- | --- | --- |']
+    for rule in manifest['contracts']:
+        partner = ROOT / rule['core' if layer == 'surface' else 'surface'].split('#')[0]
+        link = relative(partner, base) + '#' + rule['id'].lower()
+        rows.append(f"| [{rule['id']}]({link}) - {cell(rule['title'])} | {rule['surface_status']} | {cell(rule['core_status'])} | {rule['connector_status']} |")
+    text = block(text, 'compatibility', '\n'.join(rows))
+    if layer == 'surface':
+        text = block(text, 'grammar', '```ebnf\n' + (base / 'grammar.ebnf').read_text().strip() + '\n```')
+        resources = (ROOT / 'surface/RESOURCES.md').read_text()
+        table = resources.split('| ID / family |', 1)[1].split('\n\n', 1)[0]
+        text = block(text, 'resources', '| ID / family |' + table)
+        features = read_json(ROOT / 'surface/features.json')['features']
+        rows = ['| Preserved feature | Shared rules | Evidence/status reference |', '| --- | --- | --- |']
+        for feature in features:
+            rules = ', '.join(f"[{r}](#{r.lower()})" for r in manifest['feature_rules'][feature['id']])
+            rows.append(f"| {feature['id']} - {cell(feature['feature'])} | {rules} | [{cell(feature['evidence_status'])}](../FEATURES.md) |")
+        text = block(text, 'features', '\n'.join(rows))
+    else:
+        rows = ['| Reviewed interface source | SHA-256 |', '| --- | --- |']
+        for entry in lock['files']:
+            rows.append(f"| [{entry['path']}]({relative(ROOT / entry['path'], base)}) | `{entry['sha256']}` |")
+        text = block(text, 'sources', '\n'.join(rows))
+    return text
+
+
+def render(layer, *, atlas=False):
+    manifest = read_json(SHARED / 'compatibility.json')
+    lock = read_json(SHARED / 'sources.lock.json')
+    base = ROOT / layer / 'spec'
+    text = generated_markdown(layer)
+    heading = re.match(r'^# [^\n]+\n\n([^\n]+)\n\n', text)
+    assert heading, f'{layer}: missing title and lead'
+    lead = heading[1]
+    body = text[heading.end():]
+    body = re.sub(r'<!-- edition:start -->[\s\S]*?<!-- edition:end -->', '', body)
+    md = markdown.Markdown(extensions=['fenced_code', 'tables', 'toc', 'sane_lists'])
+    content = md.convert(body)
+
+    def link_target(url):
+        parsed = urlsplit(html.unescape(url))
+        if parsed.scheme or parsed.netloc or not parsed.path:
+            return url
+        target = (base / unquote(parsed.path)).resolve()
+        if not target.is_relative_to(ROOT):
+            raise ValueError(f'nonportable spec link: {url}')
+        rel = target.relative_to(ROOT)
+        if rel.as_posix() in [f'{name}/spec/SPEC.md' for name in LAYERS]:
+            target = target.with_suffix('.html')
+        elif atlas and target.suffix == '.md':
+            if target.is_relative_to(ROOT / 'docs/vive'):
+                target = ROOT / 'docs' / target.relative_to(ROOT / 'docs/vive').with_suffix('.html')
+            elif target.is_relative_to(ROOT / 'docs/spec'):
+                target = target.with_suffix('.html')
+            elif target.is_relative_to(ROOT / 'surface') and target.parent == ROOT / 'surface':
+                target = ROOT / 'docs/surface' / target.relative_to(ROOT / 'surface').with_suffix('.html')
+            else:
+                return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
+        elif atlas and rel.parts[0] == 'core' and not target.is_relative_to(ROOT / 'core/spec'):
+            return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
+        return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
+
+    content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
+    content = content.replace('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>').replace('</table>', '</table></div>')
+    content = re.sub(r'<h3([^>]*)>VC-(\d{3}) - ([\s\S]*?)</h3>', lambda m: f'<h3{m[1]}><a class="rule-id" href="#vc-{m[2]}">VC-{m[2]}</a>{m[3]}</h3>', content)
+
+    def diagram(match):
+        attributes = dict(re.findall(r'([\w-]+)="([^"]*)"', match[0]))
+        src = html.unescape(attributes.get('src', ''))
+        filename = Path(src).name
+        if filename not in ('layers.svg', 'obligations.svg', 'admission.svg'):
+            return match[0]
+        value = (ROOT / 'assets/spec' / filename).read_text()
+        prefix = filename.replace('.', '-')
+        value = value.replace('id="title"', f'id="{prefix}-title"').replace('id="desc"', f'id="{prefix}-desc"').replace('aria-labelledby="title desc"', f'aria-labelledby="{prefix}-title {prefix}-desc"')
+        value = value.replace('<svg ', '<svg class="diagram" ', 1)
+        return '<span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram">' + value + '</span>'
+
+    content = re.sub(r'<img\b[^>]*>', diagram, content)
+    content = re.sub(r'<p>(<span class="diagram-scroll"[\s\S]*?</span>)</p>', r'\1', content)
+    motion = '''<figure class="motion-figure" data-motion data-poster-light="../../assets/spec/lowering.png" data-poster-dark="../../assets/spec/lowering-dark.png" data-animation-light="../../assets/spec/lowering.gif" data-animation-dark="../../assets/spec/lowering-dark.gif"><div class="motion-viewport" tabindex="0" role="region" aria-label="Scrollable conceptual pipeline"><img src="../../assets/spec/lowering.png" alt="Conceptual pipeline: Surface, elaborate, Core, admit, execute" width="1000" height="242"></div><figcaption class="motion-controls"><button type="button" aria-pressed="false" hidden>Play animation</button><span>Conceptual pipeline, not a recorded compiler run. Static by default.</span></figcaption></figure>'''
+    content = re.sub(r'<p><img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?></p>', lambda _: motion, content)
+    content = re.sub(r'<img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?>', lambda _: motion, content)
+    parts = re.split(r'(?=<h2\b)', content)
+    content = parts[0] + ''.join('<section class="chapter">' + part + '</section>' for part in parts[1:])
+    toc = ''.join(f'<li><a href="#{item["id"]}">{html.escape(item["name"])}</a></li>' for item in md.toc_tokens if item['level'] == 2)
+    counterpart = 'core' if layer == 'surface' else 'surface'
+    label = layer.title()
+    selected = lambda name: ' aria-current="page"' if name == layer else ''
+    return f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Vive {label} language reference: grammar, semantics, ownership, admission and the shared Surface/Core contract.">
+<meta name="color-scheme" content="light dark"><title>Vive {label} specification</title>
+<link rel="icon" href="../../assets/brand/icons/favicon.svg"><link rel="stylesheet" href="../../assets/spec/spec.css">
+<script>try{{const t=localStorage.getItem('vive-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}}catch(e){{}}</script>
+<script src="../../assets/spec/spec.js" defer></script></head><body>
+<a class="skip" href="#content">Skip to specification</a>
+<header class="masthead"><div class="masthead-inner"><a class="brand" href="../../surface/spec/SPEC.html" aria-label="Vive language reference"><img src="../../assets/brand/logo/mark-light@2x.png" width="40" height="40" alt="">vive</a>
+<nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html"{selected('surface')}>Surface</a><a class="layer-link" href="../../core/spec/SPEC.html"{selected('core')}>Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
+<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters">{toc}</ol>
+<div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../{counterpart}/spec/SPEC.html">Companion {counterpart.title()} spec</a><a href="{link_target('../../docs/spec/README.md')}">Maintenance and checks</a></div></div></details></aside>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>{label}</h1><p class="lead">{html.escape(lead)}</p><p class="edition">{manifest['surface_profile'] if layer == 'surface' else manifest['core_profile']} / {manifest['edition']} / contract {manifest['contract_revision']}<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/{lock['reviewed_commit']}">{lock['reviewed_commit'][:7]}</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<article class="spec-body">{content}</article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../{counterpart}/spec/SPEC.html">Read the {counterpart.title()} specification</a></footer></main></div>
+<p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
+<!-- Generated from SPEC.md and the shared contract. Source SHA-256: {hashlib.sha256(text.encode()).hexdigest()} -->
+</body></html>\n'''
+
+
+class References(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.ids = []
+        self.links = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if 'id' in values:
+            self.ids.append(values['id'])
+        for field in ('href', 'src'):
+            if values.get(field):
+                self.links.append(values[field])
+
+
+def check():
+    manifest = read_json(SHARED / 'compatibility.json')
+    lock = read_json(SHARED / 'sources.lock.json')
+    ids = {r['id'] for r in manifest['contracts']}
+    assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
+    assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
+    assert manifest['automatic_surface_lowering'] == 'not-implemented', 'a real connector needs its own conformance evidence before changing this status'
+    profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
+    for rule in manifest['contracts']:
+        assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'connector status needs actual Surface conformance evidence'
+        assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
+        for layer in LAYERS:
+            assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
+    checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
+    assert checkpoint['specifications']['edition'] == manifest['edition']
+    assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision']
+    assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
+    for entry in lock['files']:
+        assert digest(ROOT / entry['path']) == entry['sha256'], f"unreviewed interface drift: {entry['path']}"
+    features = read_json(ROOT / 'surface/features.json')['features']
+    assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
+    assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
+    grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    syntax = {}
+    for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
+        syntax[example.name] = grammar.accepts(example.read_text())
+    for bad in ['module broken', 'module broken; pub f() { value = ; }', 'module broken; pub f() { return "\\q"; }']:
+        try:
+            grammar.accepts(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('grammar probe accepted a malformed source control')
+    for layer in LAYERS:
+        base = ROOT / layer / 'spec'
+        expected = generated_markdown(layer)
+        assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
+        assert (base / 'SPEC.html').read_text() == render(layer), f'{layer}: stale HTML; run --write'
+        found = re.findall(r'<a id="(vc-\d{3})"></a>', expected)
+        assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
+        page = References(render(layer))
+        assert len(page.ids) == len(set(page.ids)), f'{layer}: duplicate HTML IDs'
+        for url in page.links:
+            parsed = urlsplit(unquote(url))
+            if parsed.scheme or parsed.netloc:
+                continue
+            target = (base / parsed.path).resolve() if parsed.path else base / 'SPEC.html'
+            assert target.is_relative_to(ROOT) and target.exists(), (layer, url)
+            if parsed.fragment and target.suffix == '.html':
+                assert parsed.fragment in References(target.read_text()).ids, (layer, url)
+        for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
+            if source.startswith('module '):
+                grammar.accepts(source)
+        assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
+    resources = (ROOT / 'surface/spec/SPEC.md').read_text()
+    assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
+    ssh = (ROOT / 'docs/vive/07-resources-and-ssh.md').read_text().split('## SSH lifecycle contract', 1)[1]
+    assert hashlib.sha256(ssh.encode()).hexdigest() == manifest['ssh_example_sha256'], 'SSH worked example changed; review preservation explicitly'
+    for fixture in manifest['fixtures']:
+        assert (ROOT / fixture['path']).is_file(), fixture['id']
+        assert fixture['kind'] in ('positive', 'negative', 'known-gap'), fixture['id']
+        assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
+    print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
+    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'not-implemented'}
+
+
+def conformance(lake=None):
+    manifest = read_json(SHARED / 'compatibility.json')
+    core = ROOT / 'core'
+    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeRust')}
+    env = os.environ.copy()
+    if lake:
+        lake = str(Path(lake).resolve())
+        env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
+    command = [lake or shutil.which('lake') or 'lake', 'build', 'vive', 'nativeC', 'nativeRust']
+    lean_version = subprocess.check_output([command[0], 'env', 'lean', '--version'], cwd=core, env=env, text=True).strip()
+    expected_lean = (core / 'lean-toolchain').read_text().strip().split(':v')[-1]
+    assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
+    subprocess.run(command, cwd=core, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    results = []
+
+    def run(args, expected=0):
+        p = subprocess.run([str(a) for a in args], cwd=core, env=env, capture_output=True, text=True, timeout=90)
+        assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        return p.stdout
+
+    for fixture in manifest['fixtures']:
+        path = relative(ROOT / fixture['path'], core)
+        status = 1 if fixture['kind'] == 'negative' else 0
+        if fixture['profile'] == 'rust-host':
+            out = run([binaries['nativeRust'], 'export', path, fixture['procedure']], status)
+            if status == 0:
+                assert 'pub trait Host' in out and 'pub fn evaluate' in out
+        else:
+            run([binaries['vive'], fixture['check'], path], status)
+            if fixture.get('run'):
+                data = json.loads(run([binaries['vive'], 'run', path]))
+                assert data['status'] == 'ok', fixture['id']
+                if 'expected_word' in fixture:
+                    assert [row['word'] for row in data['rows'] if row['word'] is not None] == [fixture['expected_word']], fixture['id']
+                if 'expected_result' in fixture:
+                    assert data['result'] == fixture['expected_result'], fixture['id']
+                if fixture['kind'] == 'known-gap':
+                    assert not any(row['saved'] for row in data['rows']), 'default gap path unexpectedly ran its finalizer marker'
+                    alternate = json.loads(run([binaries['vive'], 'run', path, '--branch-false']))
+                    assert alternate['status'] == 'ok' and 73 in [n for row in alternate['rows'] for n in row['saved']], 'ready-only finalizer control changed'
+        results.append({'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'known-gap-observed' if fixture['kind'] == 'known-gap' else 'passed', 'expected': fixture['kind']})
+    with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary:
+        temporary = Path(temporary)
+        template = (core / 'spec/examples/sum.vive').read_text()
+        oracle_cases = []
+        for n in [*range(21), 21, 2**64-1]:
+            source = temporary / 'sum.vive'
+            source.write_text(template.replace('set n 20', f'set n {n}'))
+            data = json.loads(run([binaries['vive'], 'run', source]))
+            assert data['status'] == ('ok' if n <= 20 else 'err'), n
+            if n <= 20:
+                words = [row['word'] for row in data['rows'] if row['word'] is not None]
+                assert words == [n*(n+1)//2], (n, words)
+            oracle_cases.append(n)
+        compiler = shutil.which('clang') or shutil.which('cc')
+        rustc = shutil.which('rustc')
+        assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
+        for example in ('owned-records.vive', 'owned-collections.vive'):
+            c = temporary / (example + '.c')
+            c.write_text(run([binaries['nativeC'], 'examples/' + example]))
+            exe = temporary / (example + '.exe')
+            run([compiler, '-std=c11', '-O2', '-pthread', '-Iruntime', c, 'runtime/runtime.c', '-o', exe])
+            assert run([exe]).strip() == '42', example
+        host = run([binaries['nativeRust'], 'export', 'spec/examples/host.vive', 'read_point'])
+        rust = temporary / 'host.rs'
+        rust.write_text(host + '\nstruct Point { value: u64 }\nstruct Binding;\nimpl Host for Binding { type Point = Point; fn point_value<\'call>(p: &\'call Point) -> u64 { p.value } }\nfn main() { for n in [0, 1, 42, u64::MAX] { let p=Point{value:n}; assert_eq!(evaluate::<Binding>(&p),(true,n)); } }\n')
+        exe = temporary / 'host'
+        run([rustc, '--edition=2021', '-O', rust, '-o', exe])
+        run([exe])
+        versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
+    report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
+              'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'spec_hashes': {layer: digest(ROOT / layer / 'spec/SPEC.md') for layer in LAYERS},
+              'compatibility_sha256': digest(SHARED / 'compatibility.json'), 'source_lock_sha256': digest(SHARED / 'sources.lock.json'),
+              'harness_sha256': {name: digest(ROOT / 'scripts' / name) for name in ('specs.py', 'spec_grammar.py')},
+              'fixture_sha256': {fixture['path']: digest(ROOT / fixture['path']) for fixture in manifest['fixtures']},
+              'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases, 'native_storage_examples': ['owned-records', 'owned-collections'],
+              'known_gaps_observed': [r['id'] for r in results if r['expected'] == 'known-gap'],
+              'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
+              'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and all resource adapters are not exercised by this harness.']}
+    output = SHARED / 'results/conformance.json'
+    output.parent.mkdir(exist_ok=True)
+    output.write_text(json.dumps(report, indent=2) + '\n')
+    print(f'Core checks pass: {len(results)} fixtures including {len(report["known_gaps_observed"])} explicitly observed known gap, {len(oracle_cases)} bounded oracle inputs, two native storage programs and four native Rust-host inputs. Surface connector pending.')
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--write', action='store_true')
+    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--conformance', action='store_true')
+    parser.add_argument('--lake')
+    parser.add_argument('--refresh-lock', action='store_true')
+    parser.add_argument('--reason')
+    args = parser.parse_args()
+    if args.refresh_lock:
+        if not args.reason or not args.reason.strip():
+            parser.error('--refresh-lock requires a review --reason')
+        lock = read_json(SHARED / 'sources.lock.json')
+        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        for entry in lock['files']:
+            entry['sha256'] = digest(ROOT / entry['path'])
+        lock['reviewed_commit'] = revision
+        lock['review_reason'] = args.reason.strip()
+        (SHARED / 'sources.lock.json').write_text(json.dumps(lock, indent=2) + '\n')
+        manifest = read_json(SHARED / 'compatibility.json')
+        manifest['core_reviewed_commit'] = revision
+        (SHARED / 'compatibility.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        changes = SHARED / 'CHANGES.md'
+        changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
+        print('Recorded explicit interface review. Rebuild both specs and run checks.')
+    if args.write:
+        for layer in LAYERS:
+            (ROOT / layer / 'spec/SPEC.md').write_text(generated_markdown(layer))
+        for layer in LAYERS:
+            (ROOT / layer / 'spec/SPEC.html').write_text(render(layer))
+        print('Built both Markdown appendices and canonical HTML editions.')
+    if args.check or args.write or args.conformance or not args.refresh_lock:
+        check()
+    if args.conformance:
+        conformance(args.lake)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (AssertionError, ValueError, FileNotFoundError, subprocess.SubprocessError) as error:
+        print(f'Spec check failed: {error}', file=sys.stderr)
+        sys.exit(1)

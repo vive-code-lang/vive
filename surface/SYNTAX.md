@@ -1,5 +1,7 @@
 # Surface lessons from the recovered design
 
+The [Surface S0 specification](spec/SPEC.md) now supplies one complete candidate grammar and complete examples; [SPEC.html](spec/SPEC.html) is its browser edition. S0 uses keyword-free function declarations and `:=` bindings as a reviewable experiment. This note preserves the alternatives and recovered mechanisms; production selection still requires the token/authoring gate.
+
 The [recovered design](../docs/vive/20-vive-2-design.md) supplies useful semantic and syntax precedents. Carry its contracts into Surface without inheriting every spelling or implementation choice. Its interface sketches are proposed notation; the earlier Rust/LLVM implementation is reported ancestry, not a rebuilt or imported Surface compiler. The [feature ledger](FEATURES.md) preserves both achievements and remaining work.
 
 ## Principles carried forward

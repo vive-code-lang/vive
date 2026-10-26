@@ -1,0 +1,11 @@
+module spec.tasks;
+import std.tasks;
+domain Flag = 0..1;
+
+pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
+    scope jobs {
+        left := (spawn jobs { return 1; })?;
+        right := (spawn jobs { return 0; })?;
+        return Ok((await left, await right));
+    }
+}

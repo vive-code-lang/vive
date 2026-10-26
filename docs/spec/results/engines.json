@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "engine": "firefox",
+      "version": "151.0",
+      "passed": true,
+      "matrix": [
+        {
+          "layer": "surface",
+          "theme": "light",
+          "width": 1440,
+          "data": {
+            "width": 1440,
+            "scroll": 1440,
+            "h1": "Surface",
+            "fonts": true,
+            "theme": "light",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "core",
+          "theme": "light",
+          "width": 1440,
+          "data": {
+            "width": 1440,
+            "scroll": 1440,
+            "h1": "Core",
+            "fonts": true,
+            "theme": "light",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "surface",
+          "theme": "light",
+          "width": 375,
+          "data": {
+            "width": 375,
+            "scroll": 375,
+            "h1": "Surface",
+            "fonts": true,
+            "theme": "light",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "core",
+          "theme": "light",
+          "width": 375,
+          "data": {
+            "width": 375,
+            "scroll": 375,
+            "h1": "Core",
+            "fonts": true,
+            "theme": "light",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "surface",
+          "theme": "dark",
+          "width": 1440,
+          "data": {
+            "width": 1440,
+            "scroll": 1440,
+            "h1": "Surface",
+            "fonts": true,
+            "theme": "dark",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "core",
+          "theme": "dark",
+          "width": 1440,
+          "data": {
+            "width": 1440,
+            "scroll": 1440,
+            "h1": "Core",
+            "fonts": true,
+            "theme": "dark",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "surface",
+          "theme": "dark",
+          "width": 375,
+          "data": {
+            "width": 375,
+            "scroll": 375,
+            "h1": "Surface",
+            "fonts": true,
+            "theme": "dark",
+            "svg": 2
+          }
+        },
+        {
+          "layer": "core",
+          "theme": "dark",
+          "width": 375,
+          "data": {
+            "width": 375,
+            "scroll": 375,
+            "h1": "Core",
+            "fonts": true,
+            "theme": "dark",
+            "svg": 2
+          }
+        }
+      ]
+    },
+    {
+      "engine": "webkit",
+      "passed": false,
+      "unverified": true,
+      "reason": "WebKit could not launch on this host: missing shared library libicudata.so.74."
+    }
+  ],
+  "limitation": "Additional engine smoke checks; not equivalent to the full Chromium CDP flow or a complete accessibility audit.",
+  "reader_asset_sha256": {
+    "spec.css": "ae6499bfb6c553f3bf973ea8a48a6055e9ff92e6a5e4aab03d97539d6be7552a",
+    "spec.js": "711880668b14cfd09079bcf85d2454d47b02d7e2335b41d0500f53054c7ca2e1"
+  }
+}
