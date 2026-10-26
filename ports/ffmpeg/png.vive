@@ -1,0 +1,154 @@
+import storage
+
+# W3C PNG §9. Byte lanes are independent within each scanline. A lane starts
+# with a zero left byte and a zero upper-left byte. Arithmetic wraps at 8 bits.
+private proc png_row_shape in n:word capacity:word kind:word bpp:word ok = err =
+  le kind 4 else invalid
+  le bpp n else invalid
+  le n capacity else invalid
+  eq bpp 6 -> valid other
+other:
+  eq bpp 8 -> valid small
+small:
+  le 1 bpp else invalid
+  le bpp 4 else invalid
+valid:
+  return ok
+invalid:
+  return err
+end
+
+# Paeth distances are |b-c|, |a-c| and |a+b-2c|. Ties choose left, up,
+# then upper-left. Each unsigned difference is selected before it is used.
+private proc png_paeth in a:word b:word c:word prediction?:word ok = prediction err =
+  locals pa:word pb:word pc:word ab:word cc:word positive:word negative:word nearest:word
+  sub positive b c
+  sub negative c b
+  select.le pa c b positive negative
+  sub positive a c
+  sub negative c a
+  select.le pb c a positive negative
+  add ab a b
+  add cc c c
+  sub positive ab cc
+  sub negative cc ab
+  select.le pc cc ab positive negative
+  select.le nearest pb pc pb pc
+  select.le prediction pb pc b c
+  select.le prediction pa nearest a prediction
+  return ok
+end
+
+private proc png_pixel in kind:word left:word above:word corner:word value:word ok = err =
+  locals prediction:word
+  eq kind 0 -> done sub_filter
+sub_filter:
+  eq kind 1 -> sub_filter_value up_filter
+sub_filter_value:
+  set prediction left
+  jump reconstruct
+up_filter:
+  eq kind 2 -> up_filter_value other_filter
+up_filter_value:
+  set prediction above
+  jump reconstruct
+other_filter:
+  eq kind 3 -> average paeth
+average:
+  add prediction left above
+  shr prediction prediction 1
+  jump reconstruct
+paeth:
+  call png_paeth left above corner prediction else invalid
+reconstruct:
+  add value value prediction
+  and value value 255
+done:
+  return ok
+invalid:
+  return err
+end
+
+# An empty previous view denotes the first row. For all other rows the
+# filtered source, prior reconstructed row and output are disjoint loans.
+proc png_unfilter in src:bytes previous:bytes dst:mutbytes kind:word bpp:word written?:word ok = written err =
+  locals n:word cap:word previous_n:word limit:word lane:word i:word left:word above:word corner:word value:word
+  bytes.len n src
+  bytes.len cap dst
+  call png_row_shape n cap kind bpp else invalid
+  bytes.len previous_n previous
+  eq previous_n 0 -> start has_previous
+has_previous:
+  le n previous_n else invalid
+start:
+  sub limit n bpp
+  set lane 0
+lane_start:
+  set i lane
+  set left 0
+  set corner 0
+pixel:
+  eq previous_n 0 -> first_row prior
+first_row:
+  set above 0
+  jump residual
+prior:
+  bytes.load above previous i else invalid
+residual:
+  bytes.load value src i else invalid
+  call png_pixel kind left above corner value else invalid
+  bytes.store dst i value else invalid
+  set left value
+  set corner above
+  drop value
+  drop above
+  lt i limit -> step next_lane
+step:
+  add i i bpp
+  jump pixel
+next_lane:
+  add lane lane 1
+  lt lane bpp -> lane_start done
+done:
+  set written n
+  return ok
+invalid:
+  return err
+end
+
+# row initially contains the previous reconstructed row. Consume each upper
+# byte before replacing it; the saved corner is used by the next pixel in
+# that lane. The source residuals never overlap the mutable row.
+proc png_unfilter_inplace in src:bytes row:mutbytes kind:word bpp:word written?:word ok = written err =
+  locals n:word cap:word limit:word lane:word i:word left:word above:word corner:word value:word
+  bytes.len n src
+  bytes.len cap row
+  call png_row_shape n cap kind bpp else invalid
+  sub limit n bpp
+  set lane 0
+lane_start:
+  set i lane
+  set left 0
+  set corner 0
+pixel:
+  bytes.load above row i else invalid
+  bytes.load value src i else invalid
+  call png_pixel kind left above corner value else invalid
+  bytes.store row i value else invalid
+  set left value
+  set corner above
+  drop value
+  drop above
+  lt i limit -> step next_lane
+step:
+  add i i bpp
+  jump pixel
+next_lane:
+  add lane lane 1
+  lt lane bpp -> lane_start done
+done:
+  set written n
+  return ok
+invalid:
+  return err
+end
