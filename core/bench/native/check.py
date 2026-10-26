@@ -196,27 +196,53 @@ def check_rejections(backend, work):
     return len(sources)
 
 
+def compile_native(backend, compiler, source, exe, *link_args):
+    c_file = exe.with_suffix(".c")
+    c_file.write_text(run([backend, source]))
+    run([compiler, "-O2", "-std=c11", "-pthread", f"-I{RUNTIME}", c_file,
+         RUNTIME / "runtime.c", *link_args, "-o", exe])
+
+
+def check_thread_creation_failure(backend, compiler, work):
+    helper = work / "helper.vive"
+    helper.write_text("import channel\nproc close_end in @tx ok - err -\n"
+                      "  channel.close-tx\n  return ok\nend\n")
+    pure = work / "pure.vive"
+    pure.write_text("import helper.vive\n" + (EXAMPLES / "handoff.vive").read_text())
+    shim = (HERE / "pthread-create-failure.c", "-Wl,--wrap=pthread_create")
+    pure_exe = work / "pure"
+    compile_native(backend, compiler, pure, pure_exe, *shim)
+    native = json.loads(run([pure_exe], timeout=10))
+    reference = json.loads(run([backend, "reference", pure], timeout=10))
+    verify(Case(pure, (), "ok", {}, {0: 1, 1: 1}), native, reference)
+
+    blocking_exe = work / "blocking"
+    compile_native(backend, compiler, HERE / "channel-stream.vive", blocking_exe, *shim)
+    result = subprocess.run([blocking_exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 70, (result.returncode, result.stdout, result.stderr)
+
+
 def main():
     run(["lake", "build", "nativeC"])
     backend = ROOT / ".lake/build/bin/nativeC"
     compiler = os.environ.get("CC") or shutil.which("clang", path=os.defpath) or "clang"
     corpus = cases() + library_cases()
     with tempfile.TemporaryDirectory(prefix="vive-native-") as tmp:
-        rejected = check_rejections(backend, Path(tmp))
+        work = Path(tmp)
+        rejected = check_rejections(backend, work)
         programs = {}
         for index, source in enumerate(sorted({case.source for case in corpus})):
-            c_file = Path(tmp) / f"{index}-{source.stem}.c"
-            exe = c_file.with_suffix("")
-            c_file.write_text(run([backend, source]))
-            run([compiler, "-O2", "-std=c11", "-pthread",
-                 f"-I{RUNTIME}", c_file, RUNTIME / "runtime.c", "-o", exe])
+            exe = work / f"{index}-{source.stem}"
+            compile_native(backend, compiler, source, exe)
             programs[source] = exe
         for case in corpus:
             native = json.loads(run([programs[case.source], *case.args], timeout=10))
             reference = json.loads(run([backend, "reference", case.source, *case.args], timeout=10))
             verify(case, native, reference)
+        check_thread_creation_failure(backend, compiler, work)
     print(f"{len(corpus)} native runs matched the raw machine, independent results and receipts; "
           f"{rejected} invalid sources were rejected.")
+    print("2 host fault tests passed with pthread_create forced to return EAGAIN.")
 
 
 if __name__ == "__main__":

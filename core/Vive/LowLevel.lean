@@ -5,6 +5,8 @@ namespace Vive.LowLevel
 open Language
 open Standard (Ctx Op Cut Local Shared Event)
 
+abbrev Instruction := Language.Instr Op Cut
+abbrev Procedure := Elaborate.SourceProc Ctx Op Cut
 abbrev Source := Elaborate.Source Ctx Op Cut
 abbrev Checked := StandardFrontend.Checked
 
@@ -13,7 +15,7 @@ def compileDocument := StandardFrontend.compileDocument
 
 /-- A frontend can resolve procedure and block numbers itself, then submit its
 named procedure table directly. Cold hints affect native code placement only. -/
-def compileSource (procs : List (String × Elaborate.SourceProc Ctx Op Cut))
+def compileSource (procs : List (String × Procedure))
     (isCold : String → Bool := fun _ => false) :
     Frontend.Result Checked := do
   if procs.isEmpty then throw "no procedures"

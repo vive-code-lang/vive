@@ -4,10 +4,9 @@ import Vive.LowLevel
 labels. Run `lake env lean examples/check-low-level.lean` from `core/`. -/
 open Vive
 
-private abbrev Procedure := Elaborate.SourceProc Standard.Ctx Standard.Op Standard.Cut
-private abbrev Instr := Language.Instr Standard.Op Standard.Cut
+open LowLevel (Procedure Instruction)
 
-private def heap (op : System.Op) (yes no : Nat) : Instr := .prim (.inl (.system op)) yes no
+private def heap (op : System.Op) (yes no : Nat) : Instruction := .prim (.inl (.system op)) yes no
 private def slot : Standard.Ctx := (([.vacant], {}), none, none)
 
 private def buffer : Procedure := ⟨slot, (slot, slot), [
