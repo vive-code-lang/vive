@@ -1,4 +1,5 @@
 import Vive.Values.CLayout
+import Vive.Values.ByteRanges
 import Vive.Values.Run
 
 /-! Emit a reachable specialization of checked Core values. There is no
@@ -217,16 +218,15 @@ private def hostParam (s : Slot) (i : Nat) : List String :=
     are rejected; the scalar result is itself a writable range. -/
 private def guardViews (views : List (Slot × Nat)) : List String := Id.run do
   if views.isEmpty then return []
-  let mut guards := ["  if (!vv_byte_range_valid(result, sizeof *result)) return false;"]
-  for (s,i) in views do
-    let range := "p" ++ toString i ++ ", n" ++ toString i
-    guards := guards ++ ["  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
-      range ++ ", result, sizeof *result)) return false;"]
-    for (t,j) in views do
-      if i < j && (s.ty == .mutbytes || t.ty == .mutbytes) then
-        guards := guards ++ ["  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
-          ", n" ++ toString j ++ ")) return false;"]
-  return guards
+  let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
+  return "  if (!vv_byte_range_valid(result, sizeof *result)) return false;" ::
+    rows.flatMap fun ((_, i), partners) =>
+      let range := "p" ++ toString i ++ ", n" ++ toString i
+      let check := "  if (!vv_byte_range_valid(" ++ range ++ ") || vv_byte_ranges_overlap(" ++
+        range ++ ", result, sizeof *result)) return false;"
+      check :: partners.map fun (_, j) =>
+        "  if (vv_byte_ranges_overlap(" ++ range ++ ", p" ++ toString j ++
+        ", n" ++ toString j ++ ")) return false;"
 
 private def exportWrapper (entry : Proc) (symbol target : String) (mayFault : Bool) : Result String := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
