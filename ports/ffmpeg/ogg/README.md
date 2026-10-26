@@ -31,4 +31,25 @@ python3 ports/ffmpeg/ogg/check.py --native-c core/.lake/build/bin/nativeC \
 /tmp/vive-ogg-release/ogg-flac decode output.ogg - 0 strict > output.pcm
 ```
 
-Use FFmpeg and ffprobe 8.1.1 with FLAC, Ogg and the native Opus encoder enabled. The checker generates independent PCM, compares stock packet timestamps, durations and sizes over files and real OS pipes, and compares complete muxed bytes. It includes a split eight-channel frame, two rates in the same physical stream, sequential links, a mixed Opus/FLAC file, damaged pages and native frames, and publication before input EOF. Direct FFI guards cover maximal lacing, zero terminators, checksum refusal and undersized output. The sanitizer run instruments the checked code and the complete FILE adapter. The test executable is separate from the top-level media command. [Build exports](modules.py) · [Test runner](check.py) · [Release observations](results.json) · [Sanitizer observations](sanitized.json)
+Use FFmpeg and ffprobe 8.1.1 with FLAC, Ogg and the native Opus encoder enabled. The checker generates independent PCM, compares stock packet timestamps, durations and sizes over files and real OS pipes, and compares complete muxed bytes. It includes a split eight-channel frame, two rates in the same physical stream, sequential links, a mixed Opus/FLAC file, damaged pages and native frames, and publication before input EOF. Direct FFI guards cover maximal lacing, zero terminators, checksum refusal and undersized output. The sanitizer run instruments the checked code and the complete FILE adapter. [Build exports](modules.py) · [Component runner](check.py) · [Component release observations](results.json) · [Component sanitizer observations](sanitized.json)
+
+## Public command
+
+```sh
+vive-ffmpeg -f ogg -i pipe:0 -map 0:a:1 -f s16le pipe:1
+vive-ffmpeg -i mixed.ogg -map 0:2 -c:a copy -f flac selected.flac
+vive-ffmpeg -i left.flac -i right.flac -map 0:a:0 -map 1:a:0 -c:a copy \
+    -bitexact -serial_offset 411 -page_duration 1000000 output.ogg
+```
+
+`0:a:N` counts registered audio streams, including Opus and Vorbis. `0:N` counts physical streams, including Skeleton data. With one input and no map, the command selects the audio stream with the most declared channels, preferring the earlier stream on a tie. Choosing an unsupported codec or a nonexistent index fails before creating or truncating the destination. The decoder handles FLAC. The supported raw outputs are U8, S16LE, S24LE, S24BE, S32LE, A-law and µ-law. Stream copy to `-f data` writes the encoded audio packets. Copy to `-f flac` writes a decodable native stream with its original frames. [Checked stream selection](selection.vive) · [Shared Opus grammar](../opus/packet.vive)
+
+Native FLAC inputs can stream into one multiplexed Ogg output. Multiple input files require explicit maps. Ogg-to-Ogg copy stages each selected native FLAC stream in a temporary file before writing the output. The current mux accepts one selection per input. `-bitexact` uses consecutive serial numbers starting at `-serial_offset`; the normal mux obtains an independent random serial per stream and writes the pinned FFmpeg 8.1.1 vendor and encoder fields. Native FLAC `encoder` tags are replaced, leaving the other admitted user comments in order. The adapter checks the actual output descriptor against every input before truncation, including hard links. [Command adapter](command.c)
+
+The public runner compared 42 mapped or automatic choices over real files and pipes. A stock-generated Opus/FLAC group with a Skeleton header distinguishes audio index 1 from physical index 2. Registered packet traces check FFprobe PTS, duration and size against each physical page's last-completion granule. Two-input bitexact outputs matched stock byte for byte. Normal outputs matched after replacing random serials and their dependent CRCs. The complete audio command and observer were also built with ASan and UBSan. Both runs used the ordinary Core compiler from `fc5d5d5307b5efda65744ae73528238c06740a34` and FFmpeg 8.1.1 from `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. [Public runner](cli_check.py) · [Public CLI observations](cli-results.json) · [Whole-CLI sanitizer observations](cli-sanitized.json)
+
+```sh
+python3 ports/ffmpeg/build.py --audio-only --out /tmp/vive-ogg-cli
+python3 ports/ffmpeg/ogg/cli_check.py --app /tmp/vive-ogg-cli/vive-ffmpeg \
+    --tool /tmp/vive-ogg-release/ogg-flac --stock /path/to/pinned/ffmpeg
+```

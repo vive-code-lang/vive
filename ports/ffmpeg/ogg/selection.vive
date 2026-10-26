@@ -1,0 +1,197 @@
+import flac.vive
+import ../opus/packet.vive
+
+# Admission uses the initial complete packet. Opus and other registered audio
+# codecs occupy audio indexes even though this adapter decodes only FLAC.
+# Kind 0 is non-audio/unknown, 1 FLAC, 2 Opus, 3 Vorbis, 4 Speex, 5 legacy.
+private proc ogg_registered_codec in src:bytes kind?:word channels?:word rate?:word bits?:word ok = kind channels rate bits err =
+  locals type:word n:word tag:word v:word ch:word hz:word bps:word bound:word count:word zero:word skip:word gain:word
+  bytes.len n src
+  set ch 0
+  set hz 0
+  set bps 0
+  set type 0
+  le 4 n -> magic output
+magic:
+  bytes.read tag src 0 u32be ?
+  eq tag 0x7f464c41 -> flac_id old
+old:
+  eq tag 0x664c6143 -> legacy opus
+opus:
+  eq tag 0x4f707573 -> opus_id vorbis
+vorbis:
+  eq tag 0x01766f72 -> vorbis_id speex
+speex:
+  eq tag 0x53706565 -> speex_id ogm
+ogm:
+  eq tag 0x01617564 -> ogm_audio output
+flac_id:
+  le 5 n -> flac_last output
+flac_last:
+  bytes.load v src 4 ?
+  eq v 0x43 -> flac output
+flac:
+  set zero 0
+  drop ch
+  drop hz
+  drop bps
+  call ogg_flac_ident src zero ch hz bps bound count ?
+  set type 1
+  jump output
+legacy:
+  set type 5
+  jump output
+opus_id:
+  le 8 n -> opus_magic output
+opus_magic:
+  bytes.read tag src 0 u64be ?
+  eq tag 0x4f70757348656164 -> opus_header output
+opus_header:
+  set zero 0
+  drop ch
+  drop hz
+  call opus_head src zero n ch skip hz gain -> opus_ok unknown_opus
+unknown_opus:
+  # The Ogg demuxer registers all minor versions/mapping families. Its
+  # declared channel count still determines automatic stream selection.
+  le 19 n ?
+  bytes.load v src 8 ?
+  lt v 16 ?
+  bytes.load ch src 9 ?
+opus_ok:
+  set type 2
+  set hz 48000
+  jump output
+vorbis_id:
+  le 7 n -> vorbis_magic output
+vorbis_magic:
+  bytes.read tag src 3 u32be ?
+  eq tag 0x72626973 -> vorbis_header output
+vorbis_header:
+  le 30 n ?
+  bytes.read v src 7 u32le ?
+  eq v 0 ?
+  bytes.load ch src 11 ?
+  lt 0 ch ?
+  bytes.read hz src 12 u32le ?
+  lt 0 hz ?
+  set type 3
+  jump output
+speex_id:
+  le 8 n -> speex_magic output
+speex_magic:
+  bytes.read tag src 0 u64be ?
+  eq tag 0x5370656578202020 -> speex_header output
+speex_header:
+  le 68 n ?
+  bytes.read hz src 36 u32le ?
+  lt 0 hz ?
+  bytes.read ch src 48 u32le ?
+  le 1 ch ?
+  le ch 2 ?
+  set type 4
+  jump output
+ogm_audio:
+  le 6 n -> ogm_magic output
+ogm_magic:
+  bytes.read v src 4 u16be ?
+  eq v 0x696f -> ogm_header output
+ogm_header:
+  bytes.read ch src 45 u16le ?
+  set type 5
+output:
+  set kind type
+  set channels ch
+  set rate hz
+  set bits bps
+  return ok
+end
+
+# table stores a serial and codec-kind word for each registered physical
+# stream, including unsupported video/data. Repeated BOS does not increment
+# either index. Modes are automatic (0), 0:a:N (1), or absolute 0:N (2).
+proc ogg_register in page:bytes table:mutbytes rows:word serial:word mode:word wanted:word best:word next_rows?:word choose?:word score?:word codec?:word audio_index?:word channels?:word rate?:word bits?:word ok = next_rows choose score codec audio_index channels rate bits err =
+  locals cap:word slots:word tail:word i:word at:word seen:word prior:word index:word head:word n:word idx:word last:word gp:word next:word len:word complete:word stamp:word kind:word ch:word hz:word bps:word take:word new_score:word candidate:word new_rows:word
+  bytes.len cap table
+  divmod slots tail cap 16 ?
+  le rows slots ?
+  le mode 2 ?
+  set i 0
+  set index 0
+  set take 0
+  set new_score best
+scan:
+  eq i rows -> header row
+row:
+  shl at i 4
+  bytes.read seen table at u64le ?
+  eq seen serial -> duplicate prior_codec
+prior_codec:
+  add at at 8
+  bytes.read prior table at u64le ?
+  eq prior 0 -> more count_audio
+count_audio:
+  add index index 1
+more:
+  add i i 1
+  jump scan
+duplicate:
+  set kind 0
+  set ch 0
+  set hz 0
+  set bps 0
+  set new_rows rows
+  jump output
+header:
+  lt rows slots ?
+  bytes.load n page 26 ?
+  eq n 0 -> unidentified first
+first:
+  add head n 27
+  set idx 0
+  set last 0
+  set gp 0
+  call ogg_piece page idx head last gp next len complete stamp ?
+  eq complete 0 -> unidentified identify
+identify:
+  call ogg_registered_codec page[head,len] kind ch hz bps ?
+  jump select
+unidentified:
+  set kind 0
+  set ch 0
+  set hz 0
+  set bps 0
+select:
+  eq mode 2 -> absolute audio
+absolute:
+  eq wanted rows -> selected store
+audio:
+  eq kind 0 -> store eligible
+eligible:
+  eq mode 1 -> ordinal automatic
+ordinal:
+  eq wanted index -> selected store
+automatic:
+  add candidate ch 1
+  lt best candidate -> promote store
+promote:
+  set new_score candidate
+selected:
+  set take 1
+store:
+  shl at rows 4
+  bytes.write table at u64le serial ?
+  add at at 8
+  bytes.write table at u64le kind ?
+  add new_rows rows 1
+output:
+  set next_rows new_rows
+  set choose take
+  set score new_score
+  set codec kind
+  set audio_index index
+  set channels ch
+  set rate hz
+  set bits bps
+  return ok
+end

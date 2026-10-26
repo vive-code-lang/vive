@@ -80,6 +80,9 @@ def main():
     formats += export("output", ["wav_cli_header"], PORT / "wave")
     from aiff.build import EXPORTS as AIFF_EXPORTS
     formats += export("mux", AIFF_EXPORTS, PORT / "aiff")
+    from ogg.modules import MODULES as OGG_MODULES
+    for module, entries in OGG_MODULES.items():
+        formats += export(module, entries, PORT / "ogg")
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
@@ -89,7 +92,7 @@ def main():
     formats += export("md5", ["md5_init", "md5_update", "md5_final"], CORE / "std")
     formats += export("pcm24", ["decode_s24be", "encode_s24be"])
     host = [PORT / "main.c", PORT / "flac_output.c", PORT / "flac_stream.c", PORT / "wav_stream.c",
-            PORT / "aiff/command.c", PORT / "aiff/stream.c"]
+            PORT / "aiff/command.c", PORT / "aiff/stream.c", PORT / "ogg/command.c", PORT / "ogg/stream.c"]
     libraries = [library]
     if not args.audio_only:
         formats += export("stream", ["mkv_open", "mkv_select", "mkv_track", "mkv_packet", "mkv_laces",

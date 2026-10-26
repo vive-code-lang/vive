@@ -13,7 +13,7 @@ static bool report(void *unused,uint32_t serial,uint64_t pts,uint64_t duration,u
 
 int main(int argc,char **argv) {
     if (argc!=6) {
-        fputs("usage: ogg-flac mux|mux1|mux0|demux|decode|packets input output stream-or-serial strict|default\n",stderr);
+        fputs("usage: ogg-flac mux|mux1|mux0|demux|decode|packets|audio-packets|stream-packets input output stream-or-serial strict|default\n",stderr);
         fputs("       ogg-flac mux2 first-input second-input output first-serial\n",stderr);
         return 2;
     }
@@ -39,14 +39,21 @@ int main(int argc,char **argv) {
     if (!*argv[4] || *end || track>UINT32_MAX) return 2;
     FILE *in=!strcmp(argv[2],"-")?stdin:fopen(argv[2],"rb");
     if (!in) return 1;
-    bool trace=!strcmp(argv[1],"packets");
+    bool audio=!strcmp(argv[1],"audio-packets"), absolute=!strcmp(argv[1],"stream-packets");
+    bool trace=audio || absolute || !strcmp(argv[1],"packets");
     FILE *out=trace?NULL:!strcmp(argv[3],"-")?stdout:fopen(argv[3],"wb");
     bool ok=false;
     if (!out && !trace) goto done;
     if (!strcmp(argv[1],"mux")) ok=ogg_flac_mux(in,out,(uint32_t)track);
     else if (!strcmp(argv[1],"mux1") || !strcmp(argv[1],"mux0"))
         ok=ogg_flac_mux_duration(&in,1,out,(uint32_t)track,argv[1][3]=='1');
-    else if (trace || !strcmp(argv[1],"demux") || !strcmp(argv[1],"decode"))
+    else if (audio || absolute) {
+        struct OggReader *r=NULL;
+        struct OggSelected selected;
+        ok=ogg_flac_open(in,audio ? OGG_AUDIO_INDEX : OGG_STREAM_INDEX,track,strict,&r,&selected)==OGG_ADMITTED &&
+           ogg_flac_read(r,NULL,OGG_NATIVE_FLAC,report,NULL,NULL);
+        ogg_flac_close(r);
+    } else if (trace || !strcmp(argv[1],"demux") || !strcmp(argv[1],"decode"))
         ok=ogg_flac_demux(in,out,track,strict,
                          !strcmp(argv[1],"decode")?OGG_PCM:OGG_NATIVE_FLAC,trace?report:NULL,NULL);
 done:
