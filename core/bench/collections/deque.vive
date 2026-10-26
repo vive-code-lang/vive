@@ -1,0 +1,68 @@
+import ../../std/sequence.vive
+
+proc main in data value index length mask head slot cursor digest i n state limit_n ok digest:word err -
+  call seq_init else init_failed
+  set digest 0
+  set i 0
+  set state 17
+  set limit_n 0
+  branch small large
+small:
+  set n 32
+  jump start
+large:
+  set n 65536
+start:
+fill:
+  mul state state 1664525
+  add state state 1013904223
+  set value state
+  call seq_push_back else failed
+  add i i 1
+  lt i n -> fill pop_init
+pop_init:
+  set i 0
+  shr limit_n n 1
+pop:
+  call seq_pop_front else failed
+  mul digest digest 33
+  add digest digest value
+  add i i 1
+  lt i limit_n -> pop push_init
+push_init:
+  set i 0
+push:
+  mul state state 1664525
+  add state state 1013904223
+  set value state
+  call seq_push_front else failed
+  add i i 1
+  lt i n -> push drain_init
+drain_init:
+  add limit_n limit_n n
+  set i 0
+drain:
+  call seq_pop_back else failed
+  mul digest digest 33
+  add digest digest value
+  add i i 1
+  lt i limit_n -> drain finish
+finish:
+  release data
+  clear value
+  clear index
+  clear length
+  clear mask
+  clear head
+  clear slot
+  clear cursor
+  clear i
+  clear n
+  clear state
+  clear limit_n
+  return ok
+failed:
+  cleanup
+init_failed:
+  return err
+end

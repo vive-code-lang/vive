@@ -1,0 +1,16 @@
+proc main in a b value ok - err -
+  set a 73
+  save a 49
+  move a b
+  eq b 73 else before
+  restore value b else before
+  eq value 49 else after
+  cleanup
+  return ok
+before:
+  cleanup
+  return err
+after:
+  cleanup
+  return err
+end

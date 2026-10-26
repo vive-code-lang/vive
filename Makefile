@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets
+.PHONY: setup docs site research experiments size-research verify brand mascot-motion yuzu-assets proof
 
 setup:
 	python3 -m venv .venv
@@ -31,6 +31,9 @@ size-research:
 
 verify:
 	./vive verify
+
+proof:
+	$(PYTHON) scripts/check_lean.py
 
 brand:
 	$(PYTHON) -m pip install -r requirements-brand.txt

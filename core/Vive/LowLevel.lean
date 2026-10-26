@@ -9,17 +9,19 @@ abbrev Source := Elaborate.Source Ctx Op Cut
 abbrev Checked := StandardFrontend.Checked
 
 def compile := StandardFrontend.compile
+def compileDocument := StandardFrontend.compileDocument
 
 /-- A frontend can resolve procedure and block numbers itself, then submit its
-named procedure table directly. The names retain entry lookup and diagnostics. -/
-def compileSource (procs : List (String × Elaborate.SourceProc Ctx Op Cut)) :
+named procedure table directly. Cold hints affect native code placement only. -/
+def compileSource (procs : List (String × Elaborate.SourceProc Ctx Op Cut))
+    (isCold : String → Bool := fun _ => false) :
     Frontend.Result Checked := do
   if procs.isEmpty then throw "no procedures"
   let names := procs.map Prod.fst
   unless names.Nodup do throw "duplicate procedure name"
   let source : Source := procs.map Prod.snd
   match accepted : Elaborate.infer Standard.rules source with
-  | .ok core => return ⟨names, source.map Elaborate.SourceProc.blocks, core,
+  | .ok core => return ⟨names, (names.map isCold).toArray, source.map Elaborate.SourceProc.blocks, core,
       Elaborate.infer_checked _ _ accepted, Elaborate.infer_erases _ _ accepted⟩
   | .error err =>
     let name := names[err.proc]?.getD s!"procedure {err.proc}"
@@ -201,15 +203,17 @@ private theorem returned {a : Grants} {id : Nat} {t : Ctx}
       cases fit with | held valid => exact valid.2.2
 
 /-- The actual image resolved by the frontend is safe on every finite schedule.
-The allocation history counts successful raw allocation events even under calls
-and forks. Any completed execution accounts for each event exactly once. -/
+Synchronous heap unwind at any prefix releases each observed allocation once,
+including allocations held by suspended callers and forked children. External
+transactions settle according to their protocol on a program return. -/
 theorem executable_safe {p : Checked} (e : Executable p) (id : Nat)
     (turns : List (Turn Event)) :
     let start : Machine Local Cut := .active e.mainId 0 (e.initial id)
     let issued := StandardHistory.history 1 Standard.ticket p.image start e.shared turns
     let model := Standard.model 1 Standard.ticket id
     ∃ s g, run (Standard.runtime 1 Standard.ticket) p.image start e.shared turns = some (s,g) ∧
-      model.world g ∧ StandardHistory.HeapPrefix s issued ∧ ∀ b x, s.result? = some (b,x) →
+      model.world g ∧ StandardHistory.HeapPrefix s issued ∧ StandardHistory.HeapUnwind s issued ∧
+      ∀ b x, s.result? = some (b,x) →
         model.rep e.grants.territory (pick e.decl.exits b) x g ∧ Returned e.grants id issued x g := by
   obtain ⟨s,g,ran,typed,good,fin⟩ := checked_run (Standard.laws 1 Standard.ticket id)
     p.admitted e.lookup (e.fresh ▸ e.grants.initialized id) (e.grants.world id) turns
@@ -219,8 +223,9 @@ theorem executable_safe {p : Checked} (e : Executable p) (id : Nat)
   have actual := StandardHistory.run_births ran
   simp only [StandardHistory.rows, StandardHistory.heapTree, System.allRows, Grants.initial,
     System.initial_born, List.nil_append] at actual
-  refine ⟨s, g, ran, good, ⟨(System.global_accounted custody.good).trans actual,
-    System.global_nodup custody.good unique, System.forkSafe_of_banks _ unique⟩, ?_⟩
+  have hp : StandardHistory.HeapPrefix s _ := ⟨(System.global_accounted custody.good).trans actual,
+    System.global_nodup custody.good unique, System.forkSafe_of_banks _ unique⟩
+  refine ⟨s, g, ran, good, hp, hp.unwind, ?_⟩
   intro b x out
   have rep := fin b x out
   exact ⟨rep, returned rep good (e.terminal b) (StandardHistory.result_rows out ▸ actual)⟩

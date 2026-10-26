@@ -98,16 +98,17 @@ static bool vive_channel_matches(uint64_t word) {
 
 // Channel.runtime.join keeps the right local observation. In a call the
 // right part is the suspended frame; in a fork it is the returning sibling.
-static bool vive_channel_call(bool (*fn)(struct vive_row *), struct vive_row *rows) {
+static bool vive_channel_call(vive_procedure fn, struct vive_row *rows, uint64_t *words) {
     struct vive_channel_observation saved = vive_channel_local;
-    bool ok = fn(rows);
+    bool ok = fn(rows, words);
     vive_channel_local = saved;
     return ok;
 }
 
 struct vive_channel_worker {
-    bool (*fn)(struct vive_row *);
+    vive_procedure fn;
     struct vive_row *rows;
+    uint64_t *words;
     struct vive_channel_observation observation;
     bool ok;
 };
@@ -115,16 +116,16 @@ struct vive_channel_worker {
 static void *vive_channel_work(void *arg) {
     struct vive_channel_worker *w = arg;
     vive_channel_local = w->observation;
-    w->ok = w->fn(w->rows);
+    w->ok = w->fn(w->rows, w->words);
     w->observation = vive_channel_local;
     return NULL;
 }
 
-static bool vive_channel_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
-                              struct vive_row *rows, size_t cut) {
-    struct vive_channel_worker caller = {left, rows, vive_channel_local, false};
-    struct vive_channel_worker sibling = {right, cut ? rows + cut : rows, vive_channel_local, false};
-    vive_parallel(vive_channel_work, &caller, &sibling);
+static bool vive_channel_fork(vive_procedure left, vive_procedure right,
+                              struct vive_row *rows, uint64_t *words, size_t cut) {
+    struct vive_channel_worker caller = {left, rows, words, vive_channel_local, false};
+    struct vive_channel_worker sibling = {right, rows + cut, words + cut, vive_channel_local, false};
+    vive_parallel(vive_channel_work, &caller, &sibling, true);
     vive_channel_local = sibling.observation;
     return caller.ok && sibling.ok;
 }

@@ -87,6 +87,10 @@ theorem exec_issuers (hr : exec op x env = some (b,y)) :
     cases hd : x[d]? <;> cases ha : a.eval x <;> simp [exec, hd, ha] at hr
     obtain ⟨rfl, rfl⟩ := hr
     simp [afterIssue, word_issuers]
+  | ctz d a =>
+    cases hd : x[d]? <;> cases ha : a.eval x <;> simp [exec, hd, ha] at hr
+    obtain ⟨rfl, rfl⟩ := hr
+    simp [afterIssue, word_issuers]
   | bin f d a c =>
     cases hd : x[d]? <;> cases ha : a.eval x <;> cases hc : c.eval x <;> simp [exec, hd, ha, hc] at hr
     obtain ⟨rfl, rfl⟩ := hr
@@ -101,6 +105,15 @@ theorem exec_issuers (hr : exec op x env = some (b,y)) :
     cases env <;> simp [Row.alloc?] at hr <;> obtain ⟨rfl,rfl⟩ := hr
     · exact .refl _
     · simp [afterIssue, modify_eq_set_of_slot hd, issuers, issuer]
+  | grow s n =>
+    cases hn : n.eval x <;> cases hs : x[s]? <;> simp [exec, hn, hs] at hr
+    rename_i len r
+    cases tag : r.val <;> simp [tag, Val.kind] at hr
+    rename_i e cells
+    cases env <;> simp [Row.grow?, tag] at hr <;> obtain ⟨rfl,rfl⟩ := hr
+    · exact .refl _
+    · exact (set_issuer (out := {r with val := .owner e (cells ++ Array.replicate (len.toNat - cells.size) 0)})
+        hs rfl) ▸ List.Perm.refl _
   | load d s idx =>
     cases ha : idx.eval x <;> cases hs : x[s]? <;> simp [exec, ha, hs] at hr
     rename_i i r
@@ -119,6 +132,20 @@ theorem exec_issuers (hr : exec op x env = some (b,y)) :
         obtain ⟨rfl,rfl⟩ := hr
         simp [afterIssue, set_issuer hs (write_issuer hw')]
     · simp [tag] at hr
+  | copy d off s start count =>
+    cases hd : x[d]? <;> cases hs : x[s]? <;> cases hi : off.eval x <;>
+      cases hj : start.eval x <;> cases hn : count.eval x <;> simp [exec, hd, hs, hi, hj, hn] at hr
+    rename_i dst src i j n
+    by_cases tags : dst.val.kind = .owner ∧ src.val.kind = .owner
+    · cases hc : dst.copy? src i.toNat j.toNat n.toNat with
+      | none => simp [tags.1, tags.2, hc] at hr; obtain ⟨rfl,rfl⟩ := hr; exact .refl _
+      | some out =>
+        simp [tags.1, tags.2, hc] at hr
+        obtain ⟨rfl,rfl⟩ := hr
+        obtain ⟨_, _, _, _, ho⟩ := copy_owner hc
+        have same : issuer out = issuer dst := by rw [ho]; rfl
+        simp [afterIssue, set_issuer hd same]
+    · simp [tags] at hr
   | move s d =>
     cases hs : x[s]? <;> cases hd : x[d]? <;> simp [exec, hs, hd] at hr
     obtain ⟨rfl,rfl⟩ := hr

@@ -1,5 +1,5 @@
 import Vive.LowLevel
-import Lean.Data.Json
+import Lean.Data.Json.FromToJson
 
 /-! One reference interpreter and observation format for the low-level CLI and
 the native differential runner. The source checker does not depend on these
@@ -48,10 +48,14 @@ private def turn (p : StandardFrontend.Checked) (cfg : RunOptions)
   let path := LinkFrontend.choose tick m
   let denied := do
     let (f, pc, x) ← activeAt m path
-    let .prim (.inl (.system (.allocate dst length))) _ _ ← fetch p.image f pc | none
+    let .prim (.inl (.system op)) _ _ ← fetch p.image f pc | none
+    let (dst, length, issue) ← match op with
+      | .allocate dst length => some (dst, length, true)
+      | .grow dst length => some (dst, length, false)
+      | _ => none
     let row ← x.1.1[dst]?
     let count ← length.eval x.1.1
-    return count.toNat > (2^64 - 1) / 8 || row.next ≥ 2^64 - 1 ||
+    return count.toNat > (2^64 - 1) / 8 || (issue && row.next ≥ 2^64 - 1) ||
       cfg.deny == some (row.bank, row.next)
   return ⟨path, cfg.branch, (cfg.allocation && !denied.getD false, cfg.channelIO), 1,
     ⟨some ⟨cfg.deliver, cfg.ack⟩, cfg.cancel⟩⟩

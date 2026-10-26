@@ -32,6 +32,9 @@ private def bufferResult (acquire : Bool) := (runMain buffer acquire).toOption.m
 #guard bufferResult false == some (false, [])
 #guard !(LowLevel.compileSource [("main", buffer), ("main", buffer)]).isOk
 
+private def coldTable := LowLevel.compileSource [("main", buffer), ("slow", buffer)] (· == "slow")
+#guard (coldTable.toOption.map (·.cold)) == some #[false, true]
+
 -- Only the send end starts open. A direct send must take its failure edge
 -- because the standalone host supplies no receiving peer.
 private def sender : Procedure :=

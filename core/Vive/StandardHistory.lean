@@ -300,6 +300,16 @@ structure HeapPrefix (s : Machine Standard.Local Standard.Cut) (issued : List Sy
 theorem HeapPrefix.issued_once (hp : HeapPrefix s issued) : issued.Nodup :=
   hp.tracked.nodup_iff.mp hp.once
 
+/-- Release the heap rows on the whole control tree at this prefix. -/
+def HeapUnwind (s : Machine Standard.Local Standard.Cut) (issued : List System.Identity) : Prop :=
+  let receipts := (System.unwind (heapTree s)).flatMap System.Row.terminalIds
+  receipts.Perm issued ∧ receipts.Nodup
+
+theorem HeapPrefix.unwind (hp : HeapPrefix s issued) : HeapUnwind s issued := by
+  unfold HeapUnwind
+  rw [System.unwind_rows, List.flatMap_map]
+  exact ⟨hp.tracked, hp.once⟩
+
 /-- Both exit labels must close every service capability. Every completed heap
 release matches one successful allocation in the raw schedule, including those
 made under nested calls and forks. -/

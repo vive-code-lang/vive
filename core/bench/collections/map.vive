@@ -1,0 +1,76 @@
+import ../../std/hash_map.vive
+
+proc main in data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old digest i n state limit_n ok digest:word err -
+  branch small large
+small:
+  set n 32
+  jump start
+large:
+  set n 65536
+start:
+  call map_init else init_failed
+  set digest 0
+  set i 0
+  set state 17
+  set limit_n 0
+fill:
+  mul key i 11400714819323198485
+  add value key 11
+  call map_put else failed
+  add i i 1
+  lt i n -> fill hit_init
+hit_init:
+  set i 0
+  sub limit_n n 1
+  set state 0
+hit:
+  mul state state 5
+  add state state 1
+  and state state limit_n
+  mul key state 11400714819323198485
+  call map_get else failed
+  mul digest digest 33
+  add digest digest value
+  xor value value 255
+  call map_put else failed
+  add i i 1
+  lt i n -> hit erase_init
+erase_init:
+  set i 0
+erase:
+  mul key i 11400714819323198485
+  call map_erase else failed
+  mul digest digest 33
+  add digest digest value
+  add i i 1
+  lt i n -> erase finish
+finish:
+  release data
+  clear key
+  clear value
+  clear mask
+  clear hash
+  clear group
+  clear pos
+  clear shift
+  clear tag
+  clear bits
+  clear tmp
+  clear ctrl
+  clear count
+  clear scan
+  clear lanes
+  clear saved_hash
+  clear saved_value
+  clear i
+  clear n
+  clear state
+  clear limit_n
+  return ok
+failed:
+  cleanup
+  return err
+init_failed:
+  cleanup
+  return err
+end

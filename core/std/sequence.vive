@@ -1,0 +1,135 @@
+# Growable ring. The owner carries the allocation, and length, mask and head
+# are its descriptor. Pass the frame returned by init between calls. Logical
+# element i lives at (head+i)&mask. Only value and index are caller inputs.
+
+proc seq_init in data value index length mask head slot cursor ok data:owner value:word index:word length:word mask:word head:word slot:word cursor:word err -
+  set index 0
+  call seq_with_capacity -> ready refused
+ready:
+  return ok
+refused:
+  clear index
+  return err
+end
+
+# index is the minimum number of elements; the result is an empty ring.
+proc seq_with_capacity in data value index:word length mask head slot cursor ok data:owner value:word index:word length:word mask:word head:word slot:word cursor:word err index:word
+  set slot 8
+size:
+  le index slot -> allocate grow
+grow:
+  lt slot 1152921504606846976 else refused
+  mul slot slot 2
+  jump size
+allocate:
+  alloc data slot else refused
+  sub mask slot 1
+  set value 0
+  set index 0
+  set length 0
+  set head 0
+  set slot 0
+  set cursor 0
+  return ok
+refused:
+  clear slot
+  return err
+end
+
+proc seq_grow in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  # Extend the same owner, then move only the wrapped prefix to the new half.
+  lt mask 1152921504606846975 else failed
+  add slot mask 1
+  mul cursor slot 2
+  grow data cursor else failed
+  copy data slot data 0 head else failed
+  sub mask cursor 1
+  return ok
+failed:
+  return err
+end
+
+proc seq_push_back in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  le length mask -> push grow
+grow:
+  call seq_grow else failed
+push:
+  add slot head length
+  and slot slot mask
+  store data slot value else failed
+  add length length 1
+  return ok
+failed:
+  return err
+end
+
+proc seq_push_front in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  le length mask -> push grow
+grow:
+  call seq_grow else failed
+push:
+  sub head head 1
+  and head head mask
+  set slot head
+  store data slot value else failed
+  add length length 1
+  return ok
+failed:
+  return err
+end
+
+proc seq_position in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  lt index length -> address failed
+address:
+  add slot head index
+  and slot slot mask
+  return ok
+failed:
+  return err
+end
+
+proc seq_get in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  call seq_position else failed
+  load value data slot else failed
+  return ok
+failed:
+  return err
+end
+
+proc seq_set in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  call seq_position else failed
+  store data slot value else failed
+  return ok
+failed:
+  return err
+end
+
+proc seq_len in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  set value length
+  return ok
+end
+
+proc seq_pop_back in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  eq length 0 -> failed pop
+pop:
+  sub length length 1
+  add slot head length
+  and slot slot mask
+  load value data slot else failed
+  return ok
+failed:
+  return err
+end
+
+proc seq_pop_front in data:owner value:word index:word length:word mask:word head:word slot:word cursor:word ok = err =
+  eq length 0 -> failed pop
+pop:
+  sub length length 1
+  set slot head
+  load value data slot else failed
+  add head head 1
+  and head head mask
+  return ok
+failed:
+  return err
+end

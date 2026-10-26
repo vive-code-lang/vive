@@ -60,6 +60,12 @@ Use the Claude `/makeover` workflow and relevant skills without runtime dependen
 
 ## Verification and reporting
 
+The Lean checkpoint is in `proofs/lean/`, pinned to Lean 4.35.0 with the standard library only. Run `make proof` with Lean/Lake available; `scripts/check_lean.py` also recognizes the ignored local toolchain cache. The checker builds all proofs, audits 13 transitive axiom reports and hashes the source into `docs/vive/results/lean-core.json`. The checked footprint currently uses only `propext`; do not add proof holes, custom axioms or compiler-trusting decision shortcuts.
+
+Read `docs/vive/19-lean-core.md` before merging incoming development. The formal two-stack core uniformly simulates every finite binary Turing machine and preserves halting/nontermination. This is NOT a Turing-completeness proof for the current fixed-width frontend, nor an end-to-end compiler/type/resource proof. The unbounded-list implementation and source/IR/backend bridges remain open. Lean is a proof-only development dependency. Keep the README concise; put proof details in the dedicated docs.
+
+The owner requested an immediate consolidated commit/push. The incoming development is now present under `core/`; leave that folder untouched until the owner requests later consolidation. This proof checkpoint changes no frontend/runtime or branding files. After that merge, run both `make proof` and `./vive verify` and preserve existing fixture contracts; do not update results to hide a semantic conflict.
+
 Run checks appropriate to the change. Preserve independent tests and correctness checks across all profiles. Check small mobile, tablet and desktop layouts in both themes, keyboard access, image loading, local downloads, reduced motion, contrast and overflow. Chromium and Firefox are available on the development host; WebKit was unavailable due to a missing system library, so Safari remains unverified. Never claim a complete WCAG audit or production database parity from these checks.
 
 Update the checkpoint after material work, report what changed and how it was verified, and name any real remaining blocker. Keep working autonomously within the authorized scope.

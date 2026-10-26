@@ -71,15 +71,30 @@ static void discard(struct vive_node **head) {
     }
 }
 
+static bool allocation_allowed(const struct vive_row *row, uint64_t count) {
+    return !fail_allocations && !(deny_enabled && row->bank == deny_bank && row->next == deny_epoch)
+        && count <= SIZE_MAX / sizeof(uint64_t);
+}
+
 bool vive_allocate(struct vive_row *row, uint64_t count) {
-    if (fail_allocations || (deny_enabled && row->bank == deny_bank && row->next == deny_epoch))
-        return false;
-    if (row->next == UINT64_MAX || count > SIZE_MAX / sizeof(uint64_t)) return false;
+    if (!allocation_allowed(row, count) || row->next == UINT64_MAX) return false;
     uint64_t *cells = count ? calloc((size_t)count, sizeof *cells) : NULL;
     if (count && !cells) return false;
     row->v.owner.cells = cells;
     row->v.owner.length = count;
     row->v.owner.epoch = row->next++;
+    return true;
+}
+
+bool vive_grow(struct vive_row *row, uint64_t count) {
+    if (!allocation_allowed(row, count)) return false;
+    uint64_t old = row->v.owner.length;
+    if (count <= old) return true;
+    uint64_t *cells = realloc(row->v.owner.cells, count * sizeof *cells);
+    if (!cells) return false;
+    memset(cells + old, 0, (count - old) * sizeof *cells);
+    row->v.owner.cells = cells;
+    row->v.owner.length = count;
     return true;
 }
 
@@ -107,31 +122,47 @@ void vive_forget_saved(struct vive_row *row) {
 }
 
 struct worker {
-    bool (*run)(struct vive_row *);
+    vive_procedure run;
     struct vive_row *rows;
+    uint64_t *words;
     bool result;
 };
 
 static void *work(void *arg) {
     struct worker *worker = arg;
-    worker->result = worker->run(worker->rows);
+    worker->result = worker->run(worker->rows, worker->words);
     return NULL;
 }
 
-void vive_parallel(void *(*run)(void *), void *left, void *right) {
+void vive_parallel(void *(*run)(void *), void *left, void *right, bool may_wait) {
     pthread_t thread;
-    // A sibling can be the only thread able to complete a blocked library call.
-    if (pthread_create(&thread, NULL, run, right)) _Exit(70);
+    if (pthread_create(&thread, NULL, run, right)) {
+        // A sibling can be the only thread able to complete a blocked library call.
+        if (may_wait) _Exit(70);
+        run(left);
+        run(right);
+        return;
+    }
     run(left);
     if (pthread_join(thread, NULL)) _Exit(70);
 }
 
-bool vive_fork(bool (*left)(struct vive_row *), bool (*right)(struct vive_row *),
-             struct vive_row *all, size_t cut) {
-    struct worker caller = {left, all, false};
-    struct worker sibling = {right, cut ? all + cut : all, false};
-    vive_parallel(work, &caller, &sibling);
+static bool fork_workers(vive_procedure left, vive_procedure right,
+                         struct vive_row *all, uint64_t *words, size_t cut, bool may_wait) {
+    struct worker caller = {left, all, words, false};
+    struct worker sibling = {right, all + cut, words + cut, false};
+    vive_parallel(work, &caller, &sibling, may_wait);
     return caller.result && sibling.result;
+}
+
+bool vive_fork(vive_procedure left, vive_procedure right,
+               struct vive_row *all, uint64_t *words, size_t cut) {
+    return fork_workers(left, right, all, words, cut, false);
+}
+
+bool vive_blocking_fork(vive_procedure left, vive_procedure right,
+                        struct vive_row *all, uint64_t *words, size_t cut) {
+    return fork_workers(left, right, all, words, cut, true);
 }
 
 static void print_stack(const struct vive_node *node) {

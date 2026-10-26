@@ -10,25 +10,20 @@ abbrev Result := Except String
 structure Line where
   number : Nat
   words : List String
+  file : Option String := none
   deriving Inhabited, Repr
 
-private def problem (ln : Line) (message : String) : Result α :=
-  .error s!"line {ln.number}: {message}"
+private def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"
 
-private def lines (source : String) : List Line :=
+private def problem (ln : Line) (message : String) : Result α :=
+  .error s!"{ln.location}: {message}"
+
+private def lines (source : String) (file : Option String) : List Line :=
   ((source.splitOn "\n").zipIdx 1).filterMap fun (text, n) =>
     let code := (text.splitOn "#").head!
     let tokens := (code.replace "(" " ( ").replace ")" " ) "
     let ws := (tokens.split Char.isWhitespace).filter (· != "")
-    if ws.isEmpty then none else some ⟨n, ws⟩
-
-structure Procedure where
-  header : Line
-  name : String
-  signature : List String
-  labels : List (String × Nat) := []
-  body : Array Line := #[]
-  deriving Inhabited, Repr
+    if ws.isEmpty then none else some ⟨n, ws, file⟩
 
 inductive Library where
   | channel | publication | transaction
@@ -45,15 +40,25 @@ def Library.resolve (name : String) : Result Library :=
 def Library.requireImport (lib : Library) (imports : List Library) : Result Unit :=
   if imports.contains lib then .ok () else .error s!"'{lib.name}' requires 'import {lib.name}'"
 
-structure Document where
+structure Procedure where
+  header : Line
+  name : String
+  signature : List String
+  cold : Bool := false
   imports : List Library := []
+  labels : List (String × Nat) := []
+  body : Array Line := #[]
+  deriving Inhabited, Repr
+
+structure Document where
+  dependencies : Array String := #[]
   procs : Array Procedure := #[]
   deriving Inhabited, Repr
 
 private def inProc (p : Procedure) (ln : Line) (atPC : Nat) : String :=
   let scope := p.labels.reverse.find? (fun (_, pc) => pc ≤ atPC)
   let block := scope.map Prod.fst |>.getD "entry"
-  s!"line {ln.number}: {p.name}/{block}: {String.intercalate " " ln.words}"
+  s!"{ln.location}: {p.name}/{block}: {String.intercalate " " ln.words}"
 
 private def identifier (name : String) : Result String := do
   let first :: rest := name.toList | throw "expected a name"
@@ -65,7 +70,7 @@ private def identifier (name : String) : Result String := do
 private def addStatement (p : Procedure) (ln : Line) : Result Procedure := do
   let first := ln.words.head!
   if first.endsWith ":" then
-    let name ← (identifier (first.dropRight 1)).mapError (fun e => s!"line {ln.number}: {e}")
+    let name ← (identifier (first.dropRight 1)).mapError (fun e => s!"{ln.location}: {e}")
     if p.labels.any (fun l => l.1 == name) then
       problem ln s!"duplicate label '{name}' in {p.name}"
     let p := { p with labels := p.labels ++ [(name, p.body.size)] }
@@ -74,10 +79,11 @@ private def addStatement (p : Procedure) (ln : Line) : Result Procedure := do
     return { p with body := p.body.push { ln with words := rest } }
   return { p with body := p.body.push ln }
 
-def parse (source : String) : Result Document := do
+def parse (source : String) (file : Option String := none) : Result Document := do
   let mut program : Document := {}
+  let mut imports : List Library := []
   let mut current : Option Procedure := none
-  for ln in lines source do
+  for ln in lines source file do
     if let some p := current then
       if ln.words == ["end"] then
         if p.body.isEmpty then problem ln s!"empty procedure {p.name}"
@@ -90,15 +96,20 @@ def parse (source : String) : Result Document := do
     else
       match ln.words with
       | ["import", name] =>
-        let lib ← (Library.resolve name).mapError (fun e => s!"line {ln.number}: {e}")
-        program := { program with imports := lib :: program.imports }
+        unless program.procs.isEmpty do problem ln "imports must precede procedures"
+        if name.endsWith ".vive" || name.contains '/' then
+          program := { program with dependencies := program.dependencies.push name }
+        else
+          let lib ← (Library.resolve name).mapError (fun e => s!"{ln.location}: {e}")
+          imports := lib :: imports
       | "proc" :: rawName :: sig =>
-        let name ← (identifier rawName).mapError (fun e => s!"line {ln.number}: {e}")
-        if program.procs.any (·.name == name) then problem ln s!"duplicate procedure '{name}'"
-        current := some { header := ln, name, signature := sig }
-      | _ => problem ln "expected 'import <library>' or a procedure declaration"
+        let name ← (identifier rawName).mapError (fun e => s!"{ln.location}: {e}")
+        let (cold, signature) := match sig with
+          | "cold" :: rest => (true, rest)
+          | _ => (false, sig)
+        current := some { header := ln, name, signature, imports, cold }
+      | _ => problem ln "expected an import or a procedure declaration"
   if let some p := current then problem p.header s!"procedure '{p.name}' has no 'end'"
-  if program.procs.isEmpty then throw "no procedures"
   return program
 
 def nameIndex (kind name : String) (names : List String) : Result Nat :=
@@ -128,7 +139,9 @@ private def signatureNames (p : Procedure) : Result SignatureNames := do
   let "in" :: words := p.signature | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (entry, rest) ← splitAtWord "ok" words
   let (success, failure) ← splitAtWord "err" rest
-  return ⟨← wordList entry, ← wordList success, ← wordList failure⟩
+  let entry ← wordList entry
+  let exit := fun ws => if ws == ["="] then pure entry else wordList ws
+  return ⟨entry, ← exit success, ← exit failure⟩
 
 private def nextPC (p : Procedure) (pc : Nat) : Result Nat :=
   if pc + 1 < p.body.size then .ok (pc + 1)
@@ -221,11 +234,19 @@ def systemPrimitive (locals : List String) (words : List String) : Result System
   | ["add", dst, a, b] => return .bin .add (← slot dst) (← value a) (← value b)
   | ["sub", dst, a, b] => return .bin .sub (← slot dst) (← value a) (← value b)
   | ["mul", dst, a, b] => return .bin .mul (← slot dst) (← value a) (← value b)
+  | ["and", dst, a, b] => return .bin .band (← slot dst) (← value a) (← value b)
+  | ["xor", dst, a, b] => return .bin .bxor (← slot dst) (← value a) (← value b)
+  | ["ctz", dst, a] => return .ctz (← slot dst) (← value a)
+  | ["shl", dst, a, b] => return .bin .shl (← slot dst) (← value a) (← value b)
+  | ["shr", dst, a, b] => return .bin .shr (← slot dst) (← value a) (← value b)
   | ["eq", a, b] => return .test .eq (← value a) (← value b)
   | ["lt", a, b] => return .test .lt (← value a) (← value b)
   | ["le", a, b] => return .test .le (← value a) (← value b)
+  | ["grow", owner, n] => return .grow (← slot owner) (← value n)
   | ["alloc", dst, n] => return .allocate (← slot dst) (← value n)
   | ["load", dst, owner, idx] => return .load (← slot dst) (← slot owner) (← value idx)
+  | ["copy", dst, d, src, s, n] =>
+    return .copy (← slot dst) (← value d) (← slot src) (← value s) (← value n)
   | ["store", owner, idx, v] => return .store (← slot owner) (← value idx) (← value v)
   | ["move", src, dst] => return .move (← slot src) (← slot dst)
   | ["release", owner] => return .release (← slot owner)
@@ -253,20 +274,18 @@ structure Signature (T : Type) where
 def systemSignature (names : SignatureNames) : Result (Signature System.Ctx) := do
   let inputs ← bindings names.entry
   let locals := inputs.map Prod.fst
-  let ok ← exitContext locals names.success
-  let err ← exitContext locals names.failure
-  return ⟨locals, inputs.map Prod.snd, (ok, err)⟩
+  return ⟨locals, inputs.map Prod.snd, (← exitContext locals names.success, ← exitContext locals names.failure)⟩
 
 /-- The resolver supplies primitive names and frame syntax to the shared
     procedure elaborator. -/
 structure Resolver (T Op Cut : Type) where
-  rules : Language.Rules T Op Cut
   signature : SignatureNames → Result (Signature T)
   primitive : List String → List String → Result Op
   cut : List String → List String → Result Cut
+  callCut : T → Cut
 
 private def instruction (d : Resolver T Op Cut) (procs locals : List String)
-    (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
+    (signatures : Array (Signature T)) (p : Procedure) (pc : Nat) (ln : Line) : Result (Language.Instr Op Cut) := do
   let callee := fun n => nameIndex "procedure" n procs
   match ln.words with
   | ["return", "ok"] => return .ret true
@@ -277,6 +296,10 @@ private def instruction (d : Resolver T Op Cut) (procs locals : List String)
   | ws =>
     let t ← transfer p pc ws
     match t.args with
+    | ["call", name] =>
+      let id ← callee name
+      let some target := signatures[id]? | throw "missing call signature"
+      return .call (d.callCut target.entry) id t.yes t.no
     | "call" :: name :: "with" :: args =>
       return .call (← d.cut locals args) (← callee name) t.yes t.no
     | "fork" :: left :: right :: "with" :: args =>
@@ -284,7 +307,7 @@ private def instruction (d : Resolver T Op Cut) (procs locals : List String)
     | _ => return .prim (← d.primitive locals t.args) t.yes t.no
 
 private def header (d : Resolver T Op Cut) (p : Procedure) : Result (Signature T) :=
-  ((signatureNames p).bind d.signature).mapError fun e => s!"line {p.header.number}: {p.name}: {e}"
+  ((signatureNames p).bind d.signature).mapError fun e => s!"{p.header.location}: {p.name}: {e}"
 
 private def dispatchTable [DecidableEq T] (d : Resolver T Op Cut) (names : List String)
     (signatures : Array (Signature T)) (locals : List String) (p : Procedure)
@@ -336,7 +359,7 @@ private def lowerProc [DecidableEq T] (d : Resolver T Op Cut) (names : List Stri
       tables := tables ++ table.toArray
       extraOrigins := extraOrigins ++ Array.replicate table.length pc
     else
-      code := code.push (← (instruction d names sig.locals p pc ln).mapError atLine)
+      code := code.push (← (instruction d names sig.locals signatures p pc ln).mapError atLine)
   return ⟨⟨sig.entry, sig.exits, (code ++ tables).toList⟩, (Array.range p.body.size) ++ extraOrigins⟩
 
 private def diagnostic (doc : Document) (sites : Array (Array Nat)) (err : Elaborate.Error) : String := Id.run do
@@ -351,7 +374,7 @@ private def diagnostic (doc : Document) (sites : Array (Array Nat)) (err : Elabo
           | _ => err.reason
         else err.reason
         return s!"{inProc p ln pc}: {reason}"
-  return s!"line {p.header.number}: {p.name}: {err.reason}"
+  return s!"{p.header.location}: {p.name}: {err.reason}"
 
 /-- Omitting the failure edge is sugar for an infallible instruction. The
     primitive rule determines which outcomes are possible in this block. -/
@@ -369,6 +392,7 @@ private def requireEdges (rules : Language.Rules T Op Cut) (doc : Document)
 
 structure Compiled (rules : Language.Rules T Op Cut) where
   names : List String
+  cold : Array Bool
   image : Language.Image Op Cut
   core : Language.Program T Op Cut
   admitted : Language.check rules core = true
@@ -376,17 +400,24 @@ structure Compiled (rules : Language.Rules T Op Cut) where
 
 /-- The parser resolves names and selects instructions. Inference returns an
     annotated graph only after the authoritative language checker accepts it. -/
-def elaborate [DecidableEq T] (d : Resolver T Op Cut) (doc : Document) : Result (Compiled d.rules) := do
+def elaborate [DecidableEq T] (rules : Language.Rules T Op Cut) (resolve : List Library → Resolver T Op Cut)
+    (doc : Document) : Result (Compiled rules) := do
+  if let some path := doc.dependencies[0]? then throw s!"unresolved file import '{path}'; use the file loader"
+  if doc.procs.isEmpty then throw "no procedures"
+  let mut seen : Std.HashSet String := {}
+  for p in doc.procs do
+    if seen.contains p.name then problem p.header s!"duplicate procedure '{p.name}'"
+    seen := seen.insert p.name
   let names := doc.procs.toList.map Procedure.name
-  let signatures ← doc.procs.mapM (header d)
-  let located ← (doc.procs.zip signatures).mapM fun (p, sig) => lowerProc d names signatures sig p
+  let signatures ← doc.procs.mapM fun p => header (resolve p.imports) p
+  let located ← (doc.procs.zip signatures).mapM fun (p, sig) => lowerProc (resolve p.imports) names signatures sig p
   let sourceProcs := located.toList.map Located.proc
   let sites := located.map Located.origins
-  match found : Elaborate.infer d.rules sourceProcs with
+  match found : Elaborate.infer rules sourceProcs with
   | .error e => throw (diagnostic doc sites e)
   | .ok core =>
-    requireEdges d.rules doc sites core
-    return ⟨names, sourceProcs.map Elaborate.SourceProc.blocks, core,
+    requireEdges rules doc sites core
+    return ⟨names, doc.procs.map Procedure.cold, sourceProcs.map Elaborate.SourceProc.blocks, core,
       Elaborate.infer_checked _ _ found, Elaborate.infer_erases _ _ found⟩
 
 abbrev Checked := Compiled System.rules
@@ -399,19 +430,5 @@ structure Executable (p : Checked) where
   lookup : p.core[mainId]? = some decl
   startsVacant : ∀ k ∈ decl.entry, k = .vacant
   closesOwners : ∀ b, System.Kind.owner ∉ Language.pick decl.exits b
-
-def checkExecutable (p : Checked) : Result (Executable p) := do
-  let some mainId := p.names.findIdx? (· == "main") | throw "an executable requires a 'main' procedure"
-  match lookup : p.core[mainId]? with
-  | none => throw "missing entry procedure"
-  | some decl =>
-    if empty : ∀ k ∈ decl.entry, k = .vacant then
-      if closed : System.Kind.owner ∉ decl.exits.1 ∧ System.Kind.owner ∉ decl.exits.2 then
-        return ⟨mainId, decl, lookup, empty, by
-          intro b; cases b
-          · exact closed.2
-          · exact closed.1⟩
-      else throw "main must discharge every owner on both exits; a library caller can receive an owner"
-    else throw "an executable requires main to start with vacant slots"
 
 end Vive.Frontend

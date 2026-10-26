@@ -1,0 +1,36 @@
+{
+  "status": "kernel-checked",
+  "toolchain": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+  "theorems": [
+    "check_accepts_iff",
+    "check_rejects_iff",
+    "checked_add_sound",
+    "checked_sub_sound",
+    "checked_mul_sound",
+    "intermediate_trap_preserved",
+    "action_correct",
+    "dispatch_correct",
+    "compile_step_correct",
+    "run_correct",
+    "compiled_halts_iff",
+    "compiled_diverges_iff",
+    "idealized_core_turing_complete"
+  ],
+  "transitive_axioms": [
+    "propext"
+  ],
+  "axiom_audit": "'ViveProofs.check_accepts_iff' depends on axioms: [propext]\n'ViveProofs.check_rejects_iff' depends on axioms: [propext]\n'ViveProofs.checked_add_sound' depends on axioms: [propext]\n'ViveProofs.checked_sub_sound' depends on axioms: [propext]\n'ViveProofs.checked_mul_sound' depends on axioms: [propext]\n'ViveProofs.intermediate_trap_preserved' depends on axioms: [propext]\n'ViveProofs.action_correct' does not depend on any axioms\n'ViveProofs.dispatch_correct' depends on axioms: [propext]\n'ViveProofs.compile_step_correct' depends on axioms: [propext]\n'ViveProofs.run_correct' depends on axioms: [propext]\n'ViveProofs.compiled_halts_iff' depends on axioms: [propext]\n'ViveProofs.compiled_diverges_iff' depends on axioms: [propext]\n'ViveProofs.idealized_core_turing_complete' depends on axioms: [propext]\n",
+  "source_sha256": {
+    "proofs/lean/AxiomAudit.lean": "92052c2271cb7c6af24d1ba3643dc389cb2497a64d63e160a44c8017788b707a",
+    "proofs/lean/ViveProofs/Domains.lean": "540f089af5c55a4df316e2c24ad76d85b065e0db7a78251ecce31bdbc2a027ef",
+    "proofs/lean/ViveProofs/Turing.lean": "2b1f6dd551833c939b5598c9ae4825cc7fe5b3416361e04d4b7deecd14c24c23",
+    "proofs/lean/ViveProofs.lean": "2e25632fef6792acea2af8503d4ecd21138dd34786ac9a7f9a078ab543baf169"
+  },
+  "scope": "Mathematical domain checks and uniform finite binary-TM simulation by an idealized two-stack while core",
+  "not_proved": [
+    "Current Python frontend accepts this core",
+    "Current fixed-width frontend is Turing complete",
+    "Parser, inference, C/Clang or Wasm compiler correctness",
+    "Full language type/resource/effect soundness"
+  ]
+}

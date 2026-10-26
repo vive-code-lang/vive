@@ -1,4 +1,5 @@
-import Vive.StandardFrontend
+import Vive.LowLevel
+import Vive.SourceFiles
 
 /-! Run `lake env lean examples/check-service.lean` to compare the current
 editable pilot with its Lean witness, including every opcode and edge. -/
@@ -18,7 +19,7 @@ private def matchesPilot (src : String) : Bool :=
     let expected := Standard.source 713
     decide (p.image = expected.map Elaborate.SourceProc.blocks ∧
       p.core.map (fun f => (f.entry,f.exits)) = expected.map (fun f => (f.entry,f.exits))) &&
-      (StandardFrontend.checkExecutable p).isOk
+      (LowLevel.checkExecutable p).isOk
 
 #guard matchesPilot (include_str "service.vive")
 
@@ -26,3 +27,27 @@ private def retry := include_str "service-retry.vive"
 #guard ! (StandardFrontend.compile retry).isOk
 #guard (StandardFrontend.compile (retry.replace "transaction.submit -> finish_applied abandon_attempt"
   "transaction.reconcile -> finish_applied abandon_attempt")).isOk
+
+-- A module can call a word-only helper while retaining its FIFO, publication
+-- and transaction. Neither file can use the other's builtin imports.
+private def checkModuleCalls : IO Unit := IO.FS.withTempDir fun dir => do
+  let root := dir / "caller.vive"
+  let lib := dir / "helper.vive"
+  let caller := "import helper.vive\nimport channel\nimport publication\n" ++
+    "proc hold in n:word @tx @pub:writer @txn:fresh ok = err =\n" ++
+    "  call word -> done failed\ndone: return ok\nfailed: return err\nend"
+  let helper := "proc word cold in n:word ok = err =\nreturn ok\nend\n" ++
+    "proc hold_txn in @txn:fresh ok = err =\nreturn ok\nend"
+  let withTxn := fun source => "import transaction\n" ++ source
+  let checkFiles := fun (a b : String) => do
+    IO.FS.writeFile root a
+    IO.FS.writeFile lib b
+    return StandardFrontend.compileDocument (← readSource root)
+  let p ← IO.ofExcept (← checkFiles (withTxn caller) (withTxn helper))
+  unless p.cold == #[false, true, false] do throw (IO.userError "lost cold procedure annotation")
+  for (a, b) in [(caller, withTxn helper), (withTxn caller, helper)] do
+    match ← checkFiles a b with
+    | .ok _ => throw (IO.userError "builtin import leaked across files")
+    | .error msg => unless msg.endsWith "requires 'import transaction'" do throw (IO.userError msg)
+
+#eval checkModuleCalls

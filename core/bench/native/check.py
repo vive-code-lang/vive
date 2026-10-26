@@ -115,6 +115,7 @@ def library_cases():
     txn = HERE / "transaction.vive"
     relay = EXAMPLES / "relay.vive"
     service = EXAMPLES / "service.vive"
+    vector_channel = HERE / "vector-channel.vive"
     return [
         Case(HERE / "channel-query.vive", (), "ok", {}, {}),
         Case(HERE / "channel-status.vive", (), "ok", {0: 91}, {}, libraries={"channel": channel}),
@@ -122,6 +123,9 @@ def library_cases():
             "channel": {"sent": [19], "received": [], "discarded": [19]}}),
         Case(HERE / "channel-stream.vive", (), "ok", {0: 22, 1: 22}, {}, libraries={
             "channel": {"sent": [11, 22], "received": [11, 22], "discarded": []}}),
+        Case(vector_channel, (), "ok", {}, {0: 1}, libraries={"channel": delivered, "transaction": applied}),
+        Case(vector_channel, ("--allocation-fails",), "err", {}, {}, libraries={
+            "channel": channel, "transaction": aborted}),
         Case(relay, (), "ok", {0: 713, 2: 713}, {1: 1}, libraries={"channel": delivered}),
         Case(relay, ("--channel-io-error",), "err", {0: 713, 2: 0}, {1: 1},
              libraries={"channel": channel}),

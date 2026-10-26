@@ -45,8 +45,6 @@ abbrev Checked := Compiled LinkProgram.rules
 
 private def closed (t : Ctx) : Prop := System.Kind.owner ∉ t.1 ∧ t.2 = {}
 
-private instance (t : Ctx) : Decidable (closed t) := by unfold closed; infer_instance
-
 structure Executable (p : Checked) where
   mainId : Nat
   decl : Language.Proc Ctx Op Cut
@@ -54,19 +52,6 @@ structure Executable (p : Checked) where
   vacant : decl.entry.1 = List.replicate decl.entry.1.length .vacant
   granted : decl.entry.2 = .both
   terminal : ∀ b, closed (Language.pick decl.exits b)
-
-def checkExecutable (p : Checked) : Result (Executable p) := do
-  let some id := p.names.findIdx? (· == "main") | throw "an executable requires a 'main' procedure"
-  match found : p.core[id]? with
-  | none => throw "missing entry procedure"
-  | some decl =>
-    if empty : decl.entry.1 = List.replicate decl.entry.1.length .vacant then
-      if granted : decl.entry.2 = .both then
-        if exit : closed decl.exits.1 ∧ closed decl.exits.2 then
-          return ⟨id, decl, found, empty, granted, fun b => by cases b <;> simp [Language.pick, exit]⟩
-        else throw "main must release heap owners and close @tx and @rx on both exits"
-      else throw "a channel executable receives @tx and @rx at main entry"
-    else throw "main must start with vacant heap slots"
 
 private def init (n : Nat) : Local := (System.initial n, {owned := .both})
 private def emptyQueue : Shared := ((), {})
@@ -131,28 +116,5 @@ def choose (tick : Nat) : Language.Machine X C → List Bool
   | .joining _ _ _ _ l r =>
     if tick % 2 == 0 then true :: choose (tick / 2) l else false :: choose (tick / 2) r
   | _ => []
-
-private def summarize (steps : Nat) (b : Bool) (x : Local) (q : Channel.Queue) : String :=
-  let vals := x.1.zipIdx.filterMap fun (r,i) => match r.val with
-    | .word w => some s!"slot {i} = {w}" | _ => none
-  let n := x.1.foldl (fun a r => a + r.receipts.length) 0
-  let packets := fun (vs : List Protocol.Value) => reprStr (vs.map Protocol.Value.bits)
-  String.intercalate ", " ([s!"returned {if b then "ok" else "err"} after {steps} steps",
-    s!"release receipts = {n}", s!"sent {packets q.sent}", s!"received {packets q.received}",
-    s!"discarded {packets q.discarded}"] ++ vals)
-
-private def execute (image : Language.Image Op Cut) (allocate branch : Bool) :
-    Nat → Nat → Language.Machine Local Cut → Shared → Result String
-  | _, tick, .returned b x, g => return summarize tick b x g.2
-  | 0, tick, _, _ => throw s!"execution has not returned after {tick} steps"
-  | n+1, tick, m, g => do
-    let turn := ⟨choose tick m, branch, (allocate,true)⟩
-    let some (next,h) := Language.step (LinkProgram.runtime 1) image turn m g
-      | throw "runtime fault"
-    execute image allocate branch n (tick + 1) next h
-
-def runMain (p : Checked) (allocate : Bool) (branch : Bool := true) : Result String := do
-  let e ← checkExecutable p
-  execute p.image allocate branch 100000 0 (.active e.mainId 0 (init e.decl.entry.1.length)) emptyQueue
 
 end Vive.LinkFrontend

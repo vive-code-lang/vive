@@ -1,22 +1,30 @@
-# Ordinary procedure lowering
+# Native Core programs
 
-`nativeC` reads System source, resolves names, infers block types, checks the core program, and checks that both exits from `main` discharge every owner. It emits C11 for Linux LP64 and Clang. Run these commands from the project root.
+`nativeC` checks the same Core program as `vive check-exe` and emits C11 for Linux LP64 and Clang. Programs can use ordinary procedures, owned buffers, channels, publication and transaction settlement together. Run from `core/`.
 
 ```sh
 lake build nativeC
-.lake/build/bin/nativeC examples/chain.vive > /tmp/vive-chain.c
-clang -O2 -std=c11 -pthread -Ibench/native /tmp/vive-chain.c bench/native/runtime.c -o /tmp/vive-chain
-/tmp/vive-chain
-.lake/build/bin/nativeC reference examples/chain.vive
-CC=clang python bench/native/check.py
+.lake/build/bin/nativeC examples/service.vive > /tmp/vive-service.c
+clang -std=c11 -O2 -pthread -Ibench/native /tmp/vive-service.c bench/native/runtime.c -o /tmp/vive-service
+/tmp/vive-service --lost-ack
+.lake/build/bin/nativeC reference examples/service.vive --lost-ack
+CC=clang python3 bench/native/check.py
 ```
 
-Each procedure becomes a C function over a contiguous slice of rows. Direct calls pass a prefix and preserve the caller's suffix. Self tails use a jump, and mutually recursive tails use Clang's `musttail`. The frontend lowers a finite closure's tag and environment to word comparisons and direct calls. Both fork children run, and the parent resumes after they join. A refused pthread start runs the two bank slices sequentially.
+Each procedure receives a slice of ownership rows and a separate array of machine words. A call passes a prefix and preserves the caller’s suffix. A fork splits both arrays at the same index and joins both children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`. Finite closure dispatch lowers to word comparisons and direct calls. The native program carries no runtime type tag for an owner or protocol state.
 
-Unsigned 64-bit arithmetic wraps. Loads and stores take the program's error edge on an out-of-bounds index. Buffer allocation can take the same edge on size overflow, epoch exhaustion, native allocation failure, or a requested test refusal. Block types select which rows to release during cleanup. The Lean theorem `static_cleanup_correct` checks that release plan against the raw machine.
+## Resource libraries
 
-A scoped view checks its required extent against the actual owner once before any effects. Its finite body emits ordinary accesses at constant offsets, serializing sibling view operations in source order. The checker rejects conflicting child loans during compilation. The theorem `NativeViews.schedules_refine` proves that every admitted interleaving gives the same final word at each offset as this order. An extent that exceeds the owner's length takes the view's error edge with the buffer intact.
+| Import | Native host |
+| --- | --- |
+| `channel` | One capacity-one word FIFO. Blocking sends and receives park on a condition variable. Try operations and peer closure take checked return edges. The host records sent, received and discarded words. |
+| `publication` | A writer releases a value and a reader acquires it before reading. The standalone host reads ticket zero and accepts seven publications, as in the three-bit reference instance. |
+| `transaction` | An in-process adapter supplies transaction 17, delivery, acknowledgment and a definitive reconciliation answer. Its output counts applications and records the terminal receipt. |
 
-Both executables print the return status and each physical row's bank, word, issued count, actual release receipts, and saved scalars. Pass `--branch-false` to select the second external branch, `--allocation-fails` to refuse every buffer allocation, or `--deny BANK EPOCH` to refuse a particular acquisition. The reference runs the raw System step function with a 100,000-step budget and selects the same LP64 refusal edge for unrepresentable allocations. The C runtime retains the observation ledger until the result has been printed. A dependent table walk measures throughput, application instruction bytes and linked size for this backend. [Matched C++ and Rust results](../ordinary/RESULTS.md)
+The program’s entry declares its host grants. Output includes observations for each granted library, as well as return status, bank identity, allocations, releases, saved scalars and result words. With `--lost-ack`, the service reports one application and one finish receipt. With `--cancel`, cancellation before submission produces zero applications and one abort receipt. `--undelivered` exercises an unapplied submission and `--channel-io-error` forces transport refusal.
 
-The execution assumes adequate C stack for ordinary recursive calls and storage for the saved-scalar and receipt lists. The runtime exits with status 70 if it cannot allocate that bookkeeping or establish a child join. C rendering, the C compiler, and the allocator and pthread ABI remain trusted. A linked library dialect receives an explicit diagnostic at the native entry point.
+Unsigned word arithmetic wraps. An out-of-bounds load, store or copy takes the program’s error edge. Allocation and growth can fail on size overflow, allocator refusal, or an injected `--allocation-fails` or `--deny BANK EPOCH`. Scoped views check the extent once before the first access. The Lean theorem `static_cleanup_correct` validates the statically selected releases, and `NativeViews.schedules_refine` validates the serialized native order of disjoint scoped views.
+
+The Lean theorem covers every finite execution of the modeled machine. The differential suite runs actual generated binaries against the reference interpreter and independent expected observations. Different native thread schedules can produce different outcomes in programs that use try operations. Underlying C, the allocator and pthreads are trusted. If a blocking fork cannot start a thread, the host exits with status 70. A pure heap fork can use its serial fallback. The host also needs enough stack and bookkeeping memory.
+
+[Ordinary throughput and binary measurements](../ordinary/RESULTS.md) · [Collection comparisons](../collections/RESULTS.md)

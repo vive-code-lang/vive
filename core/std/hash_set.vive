@@ -1,0 +1,27 @@
+import hash_map.vive
+# A set uses membership value 1, and a missing key takes the error edge.
+
+proc set_init in data key value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err -
+  tail map_init
+end
+
+proc set_with_capacity in data key:word value mask hash group pos shift tag bits tmp ctrl count scan lanes saved_hash saved_value old ok data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word err key:word
+  tail map_with_capacity
+end
+
+proc set_insert in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  set value 1
+  tail map_put
+end
+
+proc set_contains in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  tail map_get
+end
+
+proc set_erase in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  tail map_erase
+end
+
+proc set_len in data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old ok = err =
+  tail map_len
+end

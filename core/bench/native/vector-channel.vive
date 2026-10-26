@@ -1,0 +1,32 @@
+import ../../std/vector.vive
+import channel
+import transaction
+
+# Vector calls take the slot prefix. The caller keeps the endpoints and transaction.
+proc main in data value index length mask head slot cursor @tx @rx @txn:fresh ok @txn:settled err @txn:settled
+  call vec_init else close_on_error
+  set value 713
+  call vec_push else release_on_error
+  set value 0
+  call vec_pop else release_on_error
+  channel.send value else release_on_error
+  channel.recv value else release_on_error
+  cleanup
+  channel.close-tx
+  channel.close-rx
+  transaction.submit -> applied recover
+recover:
+  transaction.reconcile -> applied abandon
+applied:
+  transaction.finish-applied
+  return ok
+release_on_error:
+  cleanup
+close_on_error:
+  channel.close-tx
+  channel.close-rx
+abandon:
+  transaction.abandon
+  transaction.finish-unapplied
+  return err
+end
