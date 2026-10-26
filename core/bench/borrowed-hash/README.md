@@ -16,3 +16,11 @@ CC=gcc python3 bench/borrowed-hash/check_collections.py --sanitize
 CC=clang CXX=clang++ RUSTC=rustc python3 bench/borrowed-hash/measure.py \
   --out /tmp/vive-borrowed-hash --source-revision "$(git rev-parse HEAD)" --cpu 30
 ```
+
+To compare a probe change, give `compare_probes.py` the previous revision's built `core/` directory. It exports both Vive variants, checks four allocation arms, and times the borrowed map alongside the existing insert, replace and take workloads in grow and reserve modes. Both runs use the same native clock and target flags.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/borrowed-hash/compare_probes.py \
+  --previous-core /tmp/previous-vive/core --previous-revision "$previous_revision" \
+  --source-revision "$(git rev-parse HEAD)" --out /tmp/vive-map-probes --cpu 30
+```

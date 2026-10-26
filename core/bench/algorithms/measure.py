@@ -55,14 +55,14 @@ def digest(kind, n, mode):
     return d
 
 
-def build(out, bins, here=HERE, kinds=KINDS):
+def build(out, bins, here=HERE, kinds=KINDS, *, controls="controls"):
     cc, cxx, rust = (os.environ.get(key, default) for key, default in
                      (("CC", "clang"), ("CXX", "clang++"), ("RUSTC", "rustc")))
     cflags = ["-O3", "-march=x86-64-v3"]
     rustflags = ["--edition=2021", "--crate-type=staticlib", "-Copt-level=3", "-Cpanic=abort",
                  "-Ctarget-cpu=x86-64-v3"]
-    run(cxx, *cflags, "-std=c++20", "-c", here/"controls.cpp", "-o", out/"cpp.o")
-    run(rust, *rustflags, here/"controls.rs", "-o", out/"rust.a")
+    run(cxx, *cflags, "-std=c++20", "-c", here/f"{controls}.cpp", "-o", out/"cpp.o")
+    run(rust, *rustflags, here/f"{controls}.rs", "-o", out/"rust.a")
     run(cc, *cflags, "-std=c11", "-c", CLOCK/"alloc_audit.c", "-o", out/"audit.o")
     for kind in kinds:
         source = here/f"{kind}.vive"
