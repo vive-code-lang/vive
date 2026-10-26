@@ -1,0 +1,19 @@
+{
+  "input_bytes": 2360106,
+  "withheld_bytes": 147504,
+  "withheld_frames": 8,
+  "stock": {
+    "bytes_before_input_eof": 32768,
+    "first_payload_bytes": 18012,
+    "first_pts": 0,
+    "completed_packets": 128,
+    "output_bytes": 3064615
+  },
+  "vive": {
+    "bytes_before_input_eof": 32768,
+    "first_payload_bytes": 18012,
+    "first_pts": 0,
+    "completed_packets": 128,
+    "output_bytes": 3064615
+  }
+}

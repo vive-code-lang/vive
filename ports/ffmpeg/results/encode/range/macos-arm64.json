@@ -1,0 +1,616 @@
+{
+  "ffmpeg_release": "8.1.1",
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "core_release": "4f0088599786dac617866c53603416c915ac46da",
+  "conversion": "YUV420P 8-bit progressive JPEG to MPEG, same geometry, default bicubic, unspecified chroma location",
+  "platform": "macOS-26.7.1-arm64-arm-64bit",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "runs": {
+    "native": {
+      "cpu_flags": 62304,
+      "profiles": [
+        {
+          "width": 1,
+          "height": 1,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 768,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 2,
+          "height": 2,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 1536,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 2,
+          "height": 3,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 2560,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 3,
+          "height": 2,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 2560,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 7,
+          "height": 9,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 26368,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 15,
+          "height": 17,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 102144,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 16,
+          "height": 16,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 98304,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 17,
+          "height": 19,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 128768,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 31,
+          "height": 23,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 280832,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 32,
+          "height": 32,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 393216,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 33,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 401152,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 47,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 569600,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 48,
+          "height": 32,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 589824,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 63,
+          "height": 7,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 178432,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 64,
+          "height": 8,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 196608,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 65,
+          "height": 17,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 434944,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 129,
+          "height": 33,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 1655552,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 257,
+          "height": 33,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 3293952,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 47,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "flat",
+          "frames": 256,
+          "bytes": 569600,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 33,
+          "height": 31,
+          "align": 32,
+          "source_offset": 1,
+          "metadata": "bt709",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 401152,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 65,
+          "height": 17,
+          "align": 64,
+          "source_offset": 3,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 434944,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 320,
+          "height": 181,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 435200,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 352,
+          "height": 288,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 760320,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 641,
+          "height": 359,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 1728395,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 15552000,
+          "all_codes_at_each_plane_coordinate": false
+        }
+      ],
+      "frames": 5396,
+      "bytes": 28238731,
+      "code_tables": {
+        "luma_hex": "1011121313141516171819191a1b1c1d1e1f1f20212223242525262728292a2b2b2c2d2e2f3031313233343536373838393a3b3c3d3e3e3f40414243444445464748494a4a4b4c4d4e4f5050515253545556565758595a5b5c5c5d5e5f6061626263646566676868696a6b6c6d6e6e6f70717273747475767778797a7a7b7c7d7e7f8081818283848586878788898a8b8c8d8d8e8f9091929393949596979899999a9b9c9d9e9f9fa0a1a2a3a4a5a5a6a7a8a9aaababacadaeafb0b1b1b2b3b4b5b6b7b7b8b9babbbcbdbdbebfc0c1c2c3c3c4c5c6c7c8c9cacacbcccdcecfd0d0d1d2d3d4d5d6d6d7d8d9dadbdcdcdddedfe0e1e2e2e3e4e5e6e7e8e8e9eaeb",
+        "chroma_hex": "10111213141415161718191a1b1b1c1d1e1f2021222223242526272829292a2b2c2d2e2f3030313233343536373838393a3b3c3d3e3f3f40414243444546464748494a4b4c4d4d4e4f50515253545555565758595a5b5c5c5d5e5f60616263636465666768696a6a6b6c6d6e6f7071727273747576777879797a7b7c7d7e7f8080818283848586878788898a8b8c8d8e8e8f90919293949596969798999a9b9c9d9d9e9fa0a1a2a3a4a4a5a6a7a8a9aaababacadaeafb0b1b2b3b3b4b5b6b7b8b9bababbbcbdbebfc0c1c1c2c3c4c5c6c7c8c8c9cacbcccdcecfd0d0d1d2d3d4d5d6d7d7d8d9dadbdcdddededfe0e1e2e3e4e5e5e6e7e8e9eaebececedeeeff0",
+        "compared_to_nominal_rational": {
+          "luma": [],
+          "chroma": [
+            [
+              37,
+              49,
+              48
+            ],
+            [
+              218,
+              207,
+              208
+            ]
+          ]
+        }
+      }
+    },
+    "scalar": {
+      "cpu_flags": 0,
+      "profiles": [
+        {
+          "width": 1,
+          "height": 1,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 768,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 2,
+          "height": 2,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 1536,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 2,
+          "height": 3,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 2560,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 3,
+          "height": 2,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 2560,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 7,
+          "height": 9,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 26368,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 15,
+          "height": 17,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 102144,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 16,
+          "height": 16,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 98304,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 17,
+          "height": 19,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 128768,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 31,
+          "height": 23,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 280832,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 32,
+          "height": 32,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 393216,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 33,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 401152,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 47,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 569600,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 48,
+          "height": 32,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 589824,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 63,
+          "height": 7,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 178432,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 64,
+          "height": 8,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 196608,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 65,
+          "height": 17,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 434944,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 129,
+          "height": 33,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 1655552,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 257,
+          "height": 33,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 3293952,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 47,
+          "height": 31,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "flat",
+          "frames": 256,
+          "bytes": 569600,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 33,
+          "height": 31,
+          "align": 32,
+          "source_offset": 1,
+          "metadata": "bt709",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 401152,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 65,
+          "height": 17,
+          "align": 64,
+          "source_offset": 3,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 256,
+          "bytes": 434944,
+          "all_codes_at_each_plane_coordinate": true
+        },
+        {
+          "width": 320,
+          "height": 181,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 435200,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 352,
+          "height": 288,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 760320,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 641,
+          "height": 359,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 1728395,
+          "all_codes_at_each_plane_coordinate": false
+        },
+        {
+          "width": 1920,
+          "height": 1080,
+          "align": 1,
+          "source_offset": 0,
+          "metadata": "unspecified",
+          "texture": "mixed-neighbor",
+          "frames": 5,
+          "bytes": 15552000,
+          "all_codes_at_each_plane_coordinate": false
+        }
+      ],
+      "frames": 5396,
+      "bytes": 28238731,
+      "code_tables": {
+        "luma_hex": "1011121313141516171819191a1b1c1d1e1f1f20212223242525262728292a2b2b2c2d2e2f3031313233343536373838393a3b3c3d3e3e3f40414243444445464748494a4a4b4c4d4e4f5050515253545556565758595a5b5c5c5d5e5f6061626263646566676868696a6b6c6d6e6e6f70717273747475767778797a7a7b7c7d7e7f8081818283848586878788898a8b8c8d8d8e8f9091929393949596979899999a9b9c9d9e9f9fa0a1a2a3a4a5a5a6a7a8a9aaababacadaeafb0b1b1b2b3b4b5b6b7b7b8b9babbbcbdbdbebfc0c1c2c3c3c4c5c6c7c8c9cacacbcccdcecfd0d0d1d2d3d4d5d6d6d7d8d9dadbdcdcdddedfe0e1e2e2e3e4e5e6e7e8e8e9eaeb",
+        "chroma_hex": "10111213141415161718191a1b1b1c1d1e1f2021222223242526272829292a2b2c2d2e2f3030313233343536373838393a3b3c3d3e3f3f40414243444546464748494a4b4c4d4d4e4f50515253545555565758595a5b5c5c5d5e5f60616263636465666768696a6a6b6c6d6e6f7071727273747576777879797a7b7c7d7e7f8080818283848586878788898a8b8c8d8e8e8f90919293949596969798999a9b9c9d9d9e9fa0a1a2a3a4a4a5a6a7a8a9aaababacadaeafb0b1b2b3b3b4b5b6b7b8b9bababbbcbdbebfc0c1c1c2c3c4c5c6c7c8c8c9cacbcccdcecfd0d0d1d2d3d4d5d6d7d7d8d9dadbdcdddededfe0e1e2e3e4e5e5e6e7e8e9eaebececedeeeff0",
+        "compared_to_nominal_rational": {
+          "luma": [],
+          "chroma": [
+            [
+              37,
+              49,
+              48
+            ],
+            [
+              218,
+              207,
+              208
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "direct_boundary": {
+    "accepted": 26,
+    "refusals_with_unchanged_output": 6
+  }
+}
