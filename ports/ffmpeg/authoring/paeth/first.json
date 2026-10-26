@@ -1,0 +1,39 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "stock_ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "core_revision": "c44f8481aac509931a69aab98df56ec1dc0af9bd",
+  "protocol_revision": "bb40cecf45146be8fce49f81947220f8eb60d489",
+  "tiktoken_version": "0.13.0",
+  "cc": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+  "unique_stock_png_files": 18,
+  "candidates": [
+    {
+      "source": "first.c",
+      "build": "passed",
+      "source_tokens": {
+        "o200k_base": 275,
+        "cl100k_base": 272
+      },
+      "passed": {
+        "stock_png": 54,
+        "modeled": 207,
+        "refusal": 72
+      },
+      "exhaustive_left_up_corner_triples": 16777216
+    },
+    {
+      "source": "first.vive",
+      "build": "passed",
+      "source_tokens": {
+        "o200k_base": 358,
+        "cl100k_base": 352
+      },
+      "passed": {
+        "stock_png": 54,
+        "modeled": 207,
+        "refusal": 72
+      },
+      "exhaustive_left_up_corner_triples": 16777216
+    }
+  ]
+}

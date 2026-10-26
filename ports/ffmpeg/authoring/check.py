@@ -45,10 +45,10 @@ def corpus(reference, cli):
                 yield entry, data, expected
 
 
-def compile_candidate(source, compiler, cc, tmp):
+def compile_candidate(source, compiler, cc, tmp, *, entries=ENTRIES):
     cc_sources = []
     if source.suffix == ".vive":
-        for name, *_ in ENTRIES:
+        for name, *_ in entries:
             p = subprocess.run([compiler, "export", source, name, "vive_" + name], capture_output=True)
             if p.returncode:
                 return None, p.stderr.decode().replace(str(source), source.name).strip()
