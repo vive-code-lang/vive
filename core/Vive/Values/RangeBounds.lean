@@ -3,7 +3,8 @@ import Vive.Values.RangeFacts
 namespace Vive.Values.Range
 
 private def access : Instr → Option (Nat × Nat)
-  | .step (.load _ owner (.reg i)) .. | .step (.store owner (.reg i) _) .. => some (owner,i)
+  | .step (.load _ owner (.reg i)) .. | .step (.store owner (.reg i) _) ..
+  | .step (.byteLoad _ owner (.reg i) .u8) .. | .step (.byteStore owner (.reg i) _ .u8) .. => some (owner,i)
   | _ => none
 
 private def test : Instr → Option (Nat × Nat)
@@ -51,7 +52,7 @@ def Plan.admits (p : Plan proc) (hot : Bool) (pc owner : Nat) (idx : Arg) :=
   p.known.any (·.admits pc owner idx) || (hot && p.guarded.any (·.admits pc owner idx))
 
 private def usableGate (d : Proc) (r : Rule) :=
-  (d.args[r.storage]?).any (fun s => s.live && (s.ty == .owner || s.ty == .span)) &&
+  (d.args[r.storage]?).any (fun s => s.live && (s.ty == .owner || s.ty == .span || s.ty.isByteView)) &&
   (d.args[r.limit]?).any (fun s => s.live && s.ty == .word)
 
 private def onBackedge (code : List Instr) (pc : Nat) :=
@@ -73,14 +74,15 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
     tests.filterMap fun (j,n) => if i == j && s != i && s != n then some (Rule.mk s i n) else none).take 8
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups
   let multi := gates.length > 1
+  let byteView := fun i => (proc.decl.args[i]?).any (·.ty.isByteView)
   let mut p : Plan proc := {}
   for r in rules do
     if let some known := certify proc r false then p := { p with known := known :: p.known }
-    if multi && usableGate proc.decl r then
+    if (multi || byteView r.storage) && usableGate proc.decl r then
       if let some gated := certify proc r true then
         let extra := code.zipIdx.any fun (ins,pc) => (access ins).any fun (s,i) =>
           gated.admits pc s (.reg i) && !p.admits false pc s (.reg i) && onBackedge code pc
         if extra then p := { p with guarded := gated :: p.guarded }
-  return if p.guards.length > 1 then p else { p with guarded := [] }
+  return if p.guards.length > 1 || p.guards.any (fun g => byteView g.1) then p else { p with guarded := [] }
 
 end Vive.Values.Range

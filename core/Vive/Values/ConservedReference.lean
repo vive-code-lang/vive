@@ -185,7 +185,7 @@ theorem Plan.reference_store {plan : Plan proc} {ownerId : Nat} (gate : plan.con
   obtain ⟨rfl,rfl⟩ := And.intro (beq_iff_eq.mp tags.1) (as_reg tags.2)
   have out : s.out = v := rep.words (.cursor .out) v index
   rw [out,rep.length] at bound
-  simp [Range.extent,readWords,view,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size] at bound
+  simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,view,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size] at bound
   simp [runOp,view,index,value,bound,bind,Except.bind,pure,Except.pure]
 
 end Vive.Values.Conserved
