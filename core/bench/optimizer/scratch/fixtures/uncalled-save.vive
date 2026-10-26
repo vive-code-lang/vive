@@ -1,0 +1,21 @@
+# The restore must fail without changing the word. The unused library
+# procedure has a save, but cannot give main a saved word.
+proc main in buf answer ok answer:word err -
+  set answer 42
+  restore answer buf -> failed probe
+probe:
+  eq answer 42 -> allocate failed
+allocate:
+  alloc buf 1 else failed
+  cleanup
+  set answer 42
+  return ok
+failed:
+  cleanup
+  return err
+end
+
+proc unused in row ok = err =
+  save row 33
+  return ok
+end

@@ -1,0 +1,87 @@
+--- a/crates/crdt/src/lww.rs
++++ b/crates/crdt/src/lww.rs
+@@ -13,6 +13,9 @@
+ use std::any::Any;
+ use storage::{corekv::Key, keys::CRDTValueKey, Reader, ReaderWriter};
+ use tracing::instrument;
++
++#[path = "vive_lww_binding.rs"]
++mod decision;
+ 
+ /// LWW Delta - represents a change to an LWW register
+ #[derive(Debug, Clone, Serialize, Deserialize)]
+@@ -193,50 +196,36 @@
+         incoming_priority: u64,
+         is_create: bool,
+     ) -> Result<MergeResult> {
+-        if !is_create {
+-            // Get current priority
+-            let current_priority = self.get_priority_internal(rw).await?;
+-
+-            // Compare priorities
+-            match incoming_priority.cmp(&current_priority) {
+-                std::cmp::Ordering::Less => {
+-                    // LWW semantics: Reject updates with lower priority
+-                    return Ok(MergeResult::RejectedLowerPriority {
+-                        current: current_priority,
+-                        incoming: incoming_priority,
+-                    });
++        use decision::{Action, Stage};
++
++        let mut stage = if is_create { Stage::Create } else { Stage::Update };
++        let mut priority = 0;
++        let mut current = Bytes::new();
++        loop {
++            match decision::decide(stage, priority, incoming_priority, &current, data) {
++                Action::ReadPriority => {
++                    priority = self.get_priority_internal(rw).await?;
++                    stage = Stage::Priority;
+                 }
+-                std::cmp::Ordering::Equal => {
+-                    // Same priority - use lexicographic tie-breaking for deterministic convergence
+-                    // Current value wins if incoming data <= current (lexicographically)
+-                    // This means: incoming data must be strictly greater to win
+-                    // Note: Store errors propagate via ?, None (uninitialized) treated as empty
+-                    let current_value: Bytes = rw
+-                        .get(&self.value_key)
+-                        .await
++                Action::ReadValue => {
++                    current = rw.get(&self.value_key).await
+                         .map_err(|e| Error::Storage(e.to_string()))?
+                         .unwrap_or_default();
+-                    if data <= &current_value[..] {
+-                        return Ok(MergeResult::RejectedTieBreak);
+-                    }
+-                    // Incoming data is lexicographically greater - fall through to update
++                    stage = Stage::TiedValue;
+                 }
+-                std::cmp::Ordering::Greater => {
+-                    // Incoming priority is higher - fall through to update
++                Action::RejectLower => return Ok(MergeResult::RejectedLowerPriority {
++                    current: priority, incoming: incoming_priority,
++                }),
++                Action::RejectTie => return Ok(MergeResult::RejectedTieBreak),
++                Action::Delete => {
++                    rw.delete(&self.value_key).await.map_err(|e| Error::Storage(e.to_string()))?;
++                    break;
++                }
++                Action::Write => {
++                    rw.set(&self.value_key, data).await.map_err(|e| Error::Storage(e.to_string()))?;
++                    break;
+                 }
+             }
+-        }
+-
+-        // Update value and priority
+-        if data.is_empty() {
+-            // Empty data = deletion/tombstone
+-            rw.delete(&self.value_key)
+-                .await
+-                .map_err(|e| Error::Storage(e.to_string()))?;
+-        } else {
+-            rw.set(&self.value_key, data)
+-                .await
+-                .map_err(|e| Error::Storage(e.to_string()))?;
+         }
+ 
+         let priority_bytes = encode_priority(incoming_priority);

@@ -1,0 +1,32 @@
+import channel
+
+# At the export boundary the constant selects the plain load or its real
+# bounds error, while the runtime branch can actually reach the FIFO adapter.
+proc constant in data:owner result ok data:owner result:word err data:owner result:word
+  set result 7
+  eq result 7 -> read peer
+read:
+  load result data 0 else empty
+  return ok
+empty:
+  return err
+peer:
+  tail poll
+end
+
+proc runtime in data:owner result ok data:owner result:word err data:owner result:word
+  set result 7
+  branch done peer
+done:
+  return ok
+peer:
+  tail poll
+end
+
+proc poll in data:owner result:word ok = err =
+  channel.peer-closed -> closed open
+closed:
+  return ok
+open:
+  return err
+end

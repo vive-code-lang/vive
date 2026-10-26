@@ -1,0 +1,30 @@
+# The first input word is the number of following words to fold.
+proc saved_digest in data:owner result count index item ok data:owner result:word err data:owner result:word
+  set result 0
+  set count 0
+  set index 1
+  set item 0
+  load count data 0 else failed
+  eq count 0 -> done loop
+loop:
+  load item data index else failed
+  save data item
+  restore item data -> fold failed
+fold:
+  mul result result 33
+  xor result result item
+  eq index count -> done next
+next:
+  add index index 1
+  jump loop
+done:
+  clear count
+  clear index
+  clear item
+  return ok
+failed:
+  clear count
+  clear index
+  clear item
+  return err
+end

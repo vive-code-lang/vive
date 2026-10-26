@@ -1,0 +1,63 @@
+# The right grandchild saves in a recursive callee. A row move carries both
+# saved words back to the parent. On the error path the child drops the last.
+proc main in a b src dst result ok a:word b:word dst:word result:word err a:word b:word dst:word result:word
+  set a 2
+  set b 3
+  set src 5
+  set result 2
+  fork plus10 middle with a -> probe failed
+probe:
+  restore result a -> failed done
+done:
+  return ok
+failed:
+  return err
+end
+
+proc plus10 in x:word ok = err =
+  add x x 10
+  return ok
+end
+
+proc middle in b:word src:word dst result:word ok b:word dst:word result:word err b:word dst:word result:word
+  fork plus10 leaf with b -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc leaf in src:word dst result:word ok dst:word result:word err dst:word result:word
+  call stash with src dst result -> moved moved
+moved:
+  move src dst
+  call pop with src dst result -> choose abort
+choose:
+  branch done abort
+done:
+  return ok
+abort:
+  cleanup
+  set dst 0
+  set result 255
+  return err
+end
+
+proc pop in empty dst:word result:word ok = err =
+  restore result dst -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+proc stash in src:word dst depth:word ok = err =
+  eq depth 0 -> push descend
+descend:
+  sub depth depth 1
+  tail stash
+push:
+  save src 91
+  save src 73
+  return ok
+end

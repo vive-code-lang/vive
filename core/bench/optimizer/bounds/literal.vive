@@ -1,0 +1,21 @@
+# Successful allocation covers both endpoint cells, and excludes its exact length.
+proc main in buf result first ok result:word err -
+  alloc buf 2 else failed
+  set result 0
+  set first 0
+  store buf 0 41 else bad
+  store buf 1 7 else bad
+  load first buf 0 else bad
+  load result buf 1 else bad
+  add result first result
+  load first buf 2 else done
+  jump bad
+done:
+  release buf
+  clear first
+  return ok
+bad:
+  cleanup
+failed:
+  return err
+end

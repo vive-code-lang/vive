@@ -1,11 +1,12 @@
 import Vive.LowLevel
+import Vive.Optimize.CallEffects
 import Vive.Optimize.Flow
 
 namespace Vive.Optimize.Bounds
 
 open System
 
-deriving instance DecidableEq for Arg
+deriving instance DecidableEq, Hashable for Arg
 
 def InBounds (x : State) (slot : Nat) (idx : Arg) : Prop :=
   ∃ row epoch cells v, x[slot]? = some row ∧ row.val = .owner epoch cells ∧
@@ -80,7 +81,8 @@ private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after 
     (hit : x[dst]? = some old) (oldOwner : old.val = .owner e before)
     (newOwner : out.val = .owner e after) (len : after.size = before.size) :
     (∀ {s i}, InBounds x s i → InBounds (x.set dst out) s i) ∧
-    (∀ {s n}, LengthIs x s n → LengthIs (x.set dst out) s n) := by
+    (∀ {s n}, LengthIs x s n → LengthIs (x.set dst out) s n) ∧
+    (∀ a : Arg, a.eval (x.set dst out) = a.eval x) := by
   have atDst := List.getElem?_eq_some_iff.mp hit
   have eval : ∀ a : Arg, a.eval (x.set dst out) = a.eval x := by
     intro a
@@ -99,7 +101,7 @@ private theorem set_owner_keeps_facts {dst : Nat} {old out : Row} {before after 
       cases oldOwner.symm.trans owner
       exact ⟨out, e, after, List.getElem?_set_self atDst.choose, newOwner, len.trans size⟩
     · exact ⟨row, epoch, cells, (List.getElem?_set_ne same).trans found, owner, size⟩
-  refine ⟨?_, extent⟩
+  refine ⟨?_, extent, eval⟩
   rintro s i ⟨row, epoch, cells, v, found, owner, value, bound⟩
   obtain ⟨row', epoch', cells', found', owner', same⟩ :=
     extent (s := s) (n := cells.size) ⟨row, epoch, cells, found, owner, rfl⟩
@@ -110,7 +112,8 @@ and bounds survive on either return edge. -/
 theorem store_keeps_facts {s : Nat} {idx value : Arg}
     (step : exec (.store s idx value) x env = some (b, y)) :
     (∀ {slot i}, InBounds x slot i → InBounds y slot i) ∧
-    (∀ {slot n}, LengthIs x slot n → LengthIs y slot n) := by
+    (∀ {slot n}, LengthIs x slot n → LengthIs y slot n) ∧
+    (∀ arg : Arg, arg.eval y = arg.eval x) := by
   cases v : idx.eval x with
   | none => simp [exec, v] at step
   | some index =>
@@ -129,109 +132,10 @@ theorem store_keeps_facts {s : Nat} {idx value : Arg}
             exact set_owner_keeps_facts row val rfl Array.size_setIfInBounds
           · simp [exec, v, w, row, val, Val.kind, Row.write?, bound] at step
             obtain ⟨rfl,rfl⟩ := step
-            exact ⟨fun h => h, fun h => h⟩
+            exact ⟨fun h => h, fun h => h, fun _ => rfl⟩
 
 theorem store_success_next_bound (step : exec (.store s idx value) x env = some (true, y)) :
     InBounds y s idx := (store_keeps_facts step).1 (store_success_bound step)
-
-inductive Fact where
-  | access (owner : Nat) (index : Arg)
-  | length (owner size : Nat)
-  deriving DecidableEq, Repr
-
-abbrev Facts := List Fact
-
-def Fact.holds (x : State) : Fact → Prop
-  | .access s i => InBounds x s i
-  | .length s n => LengthIs x s n
-
-def Holds (facts : Facts) (x : State) : Prop := ∀ f ∈ facts, f.holds x
-
-/-- Only identical facts on every incoming edge survive a CFG join. -/
-def join (a b : Facts) : Facts := a.filter (b.contains ·)
-
-theorem join_left (valid : Holds a x) : Holds (join a b) x :=
-  fun f member => valid f (List.mem_filter.mp member).1
-
-theorem join_right (valid : Holds b x) : Holds (join a b) x :=
-  fun f member => valid f (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
-
-private def implies (slot : Nat) (index : Arg) : Fact → Bool
-  | .access s i => decide (s = slot ∧ i = index)
-  | .length s n => match index with
-    | .lit i => decide (s = slot ∧ i.toNat < n)
-    | .reg _ => false
-
-def proves (facts : Facts) (slot : Nat) (index : Arg) := facts.any (implies slot index)
-
-theorem proves_inBounds (admitted : proves facts s i = true) (valid : Holds facts x) : InBounds x s i := by
-  obtain ⟨f, hf, hit⟩ := List.any_eq_true.mp admitted
-  have holds := valid f hf
-  cases f with
-  | access slot idx =>
-    obtain ⟨rfl,rfl⟩ := of_decide_eq_true hit
-    exact holds
-  | length slot len =>
-    cases i with
-    | reg => contradiction
-    | lit w =>
-      obtain ⟨rfl,bound⟩ := of_decide_eq_true hit
-      exact length_inBounds_lit holds bound
-
-private def depends (f : Fact) (dst : Nat) : Bool :=
-  match f with
-  | .access s (.reg i) => s == dst || i == dst
-  | .access s _ | .length s _ => s == dst
-
-private def forget (dst : Nat) (facts : Facts) := facts.filter (!depends · dst)
-
-private theorem forget_sound (valid : Holds facts x)
-    (unchanged : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
-  intro f member
-  obtain ⟨mem, keep⟩ := List.mem_filter.mp member
-  have holds := valid f mem
-  cases f with
-  | length s n =>
-    have other : s ≠ dst := by simpa [depends] using keep
-    obtain ⟨row,e,cells,hit,owner,size⟩ := holds
-    exact ⟨row,e,cells,(unchanged _ other).trans hit,owner,size⟩
-  | access s idx =>
-    obtain ⟨row,e,cells,v,hit,owner,value,bound⟩ := holds
-    have other : s ≠ dst := by
-      intro same; subst s; cases idx <;> simp [depends] at keep
-    refine ⟨row,e,cells,v,(unchanged _ other).trans hit,owner,?_,bound⟩
-    cases idx with
-    | lit => exact value
-    | reg i =>
-      have separate : i ≠ dst := by simpa [depends, other] using keep
-      simpa [Arg.eval, getWord?, unchanged _ separate] using value
-
-private theorem insert_sound (valid : Holds facts x) (new : f.holds x) : Holds (facts.insert f) x :=
-  fun g hg => (List.mem_insert_iff.mp hg).elim (fun eq => eq ▸ new) (valid g)
-
-/-- A load supplies a fact about the input registers. Forget the destination
-after adding it, including when the load replaces its own index. -/
-private def afterRead (op : Op) (facts : Facts) : Facts :=
-  match op with
-  | .load _ s i => facts.insert (.access s i)
-  | _ => facts
-
-private theorem afterRead_sound (valid : Holds facts x) (step : exec op x env = some (true, y)) :
-    Holds (afterRead op facts) x := by
-  cases op <;> first | exact valid | exact insert_sound valid (load_success_bound step)
-
-/-- Only the success edge of allocation establishes extent. The failed
-allocation keeps the previous state. -/
-private def afterAlloc (op : Op) (facts : Facts) : Facts :=
-  match op with
-  | .allocate s (.lit n) => facts.insert (.length s n.toNat)
-  | _ => facts
-
-private theorem afterAlloc_sound (valid : Holds facts y) (step : exec op x env = some (true, y)) :
-    Holds (afterAlloc op facts) y := by
-  cases op <;> try exact valid
-  case allocate _ length =>
-    cases length <;> first | exact valid | exact insert_sound valid (allocate_success_length step)
 
 def writeSlot? : Op → Option Nat
   | .set d _ | .ctz d _ | .bin _ d _ _ | .load d _ _ | .allocate d _
@@ -283,20 +187,323 @@ theorem write_slot_effect (classified : writeSlot? op = some dst)
       · exact writes_word ..
       · exact writes_none ..
 
+
+def AtLeast (x : State) (slot : Nat) (a : Arg) : Prop :=
+  ∃ v n, a.eval x = some v ∧ LengthIs x slot n ∧ v.toNat ≤ n
+
+private theorem eval_other {a : Arg} {dst : Nat} {x y : State} (other : a ≠ .reg dst) (rows : ∀ j, j ≠ dst → y[j]? = x[j]?) :
+    a.eval y = a.eval x := by
+  cases a with
+  | lit => rfl
+  | reg j =>
+    have h : j ≠ dst := fun same => other (same ▸ rfl)
+    simp [Arg.eval, getWord?, rows j h]
+
+/-- The request operand must survive allocation to be named on its successor. -/
+theorem alloc_lower (other : a ≠ .reg s)
+    (step : exec (.allocate s a) x env = some (true, y)) : AtLeast y s a := by
+  have same := eval_other other (write_slot_effect (by rfl : writeSlot? (.allocate s a) = some s) step).1
+  cases amount : a.eval x with
+  | none => simp [exec, amount] at step
+  | some v =>
+    cases hit : x[s]? with
+    | none => simp [exec, amount, hit] at step
+    | some r =>
+      cases env <;> simp [exec, amount, hit, Row.alloc?] at step
+      cases step
+      let out : Row := {r with next := r.next + 1, val := .owner r.next (Array.replicate v.toNat 0)}
+      refine ⟨v, v.toNat, same.trans amount, ⟨out, r.next, _, ?_, rfl, Array.size_replicate ..⟩, Nat.le_refl _⟩
+      exact List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose
+
+private theorem grow_success (step : exec (.grow s a) x env = some (true, y)) :
+    ∃ v r e cells, a.eval x = some v ∧ x[s]? = some r ∧ r.val = .owner e cells ∧
+      y = x.set s {r with val := .owner e (cells ++ Array.replicate (v.toNat - cells.size) 0)} := by
+  cases ev : a.eval x with
+  | none => simp [exec, ev] at step
+  | some v =>
+    cases hit : x[s]? with
+    | none => simp [exec, ev, hit] at step
+    | some r =>
+      cases owner : r.val with
+      | vacant | word _ => simp [exec, ev, hit, owner, Val.kind] at step
+      | owner e cells =>
+        cases env <;> simp [exec, ev, hit, owner, Val.kind, Row.grow?] at step
+        exact ⟨v, r, e, cells, rfl, rfl, owner, step.symm⟩
+
+private theorem grow_effect (step : exec (.grow s a) x env = some (true, y)) :
+    AtLeast y s a ∧ (∀ q : Arg, q.eval y = q.eval x) ∧
+      ∀ {slot n}, LengthIs x slot n → ∃ m, LengthIs y slot m ∧ n ≤ m := by
+  obtain ⟨v, r, e, cells, request, hit, owner, rfl⟩ := grow_success step
+  let grown := cells ++ Array.replicate (v.toNat - cells.size) 0
+  let out := {r with val := .owner e grown}
+  have present : (x.set s out)[s]? = some out :=
+    List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose
+  have size : grown.size = cells.size + (v.toNat - cells.size) := by simp [grown]
+  have extent : LengthIs (x.set s out) s grown.size := ⟨out, e, grown, present, rfl, rfl⟩
+  have eval : ∀ q : Arg, q.eval (x.set s out) = q.eval x := by
+    intro q
+    cases q with
+    | lit => rfl
+    | reg j =>
+      by_cases same : s = j
+      · subst j; simp [Arg.eval, getWord?, present, hit, owner, out]
+      · simp [Arg.eval, getWord?, List.getElem?_set_ne same]
+  refine ⟨⟨v, grown.size, (eval a).trans request, extent, by omega⟩, eval, ?_⟩
+  rintro slot n ⟨row, epoch, before, found, tag, length⟩
+  by_cases same : s = slot
+  · subst slot
+    cases Option.some.inj (hit.symm.trans found)
+    cases owner.symm.trans tag
+    exact ⟨grown.size, extent, by omega⟩
+  · exact ⟨n, ⟨row, epoch, before, (List.getElem?_set_ne same).trans found, tag, length⟩, Nat.le_refl _⟩
+
+theorem grow_lower (step : exec (.grow s a) x env = some (true, y)) : AtLeast y s a :=
+  (grow_effect step).1
+
+/-- The previous length can exceed the request. No witness assumes the result
+has exactly the requested size. -/
+theorem grow_keeps_bounds (step : exec (.grow s a) x env = some (true, y)) :
+    (∀ {slot i}, InBounds x slot i → InBounds y slot i) ∧
+    (∀ {slot q}, AtLeast x slot q → AtLeast y slot q) := by
+  obtain ⟨_, eval, extent⟩ := grow_effect step
+  constructor
+  · rintro slot i ⟨r, e, cells, v, found, owner, value, lt⟩
+    obtain ⟨_, ⟨r', e', cells', found', owner', size⟩, more⟩ :=
+      extent (slot := slot) (n := cells.size) ⟨r, e, cells, found, owner, rfl⟩
+    exact ⟨r', e', cells', v, found', owner', (eval i).trans value, by omega⟩
+  · rintro slot q ⟨v, n, value, before, le⟩
+    obtain ⟨m, after, more⟩ := extent before
+    exact ⟨v, m, (eval q).trans value, after, Nat.le_trans le more⟩
+
+
+/-- A comparison against the capacity, or against a smaller literal, is sufficient. -/
+def coversLimit (capacity limit : Arg) : Bool :=
+  match capacity, limit with
+  | .lit c, .lit l => decide (l.toNat ≤ c.toNat)
+  | _, _ => decide (capacity = limit)
+
+theorem coversLimit_values {capacity limit : Arg} (covers : coversLimit capacity limit = true)
+    (capValue : capacity.eval x = some c) (limValue : limit.eval x = some l) :
+    l.toNat ≤ c.toNat := by
+  cases capacity <;> cases limit <;> simp [coversLimit] at covers
+  case lit.lit =>
+    cases Option.some.inj capValue
+    cases Option.some.inj limValue
+    exact covers
+  case reg.reg =>
+    subst_vars
+    cases Option.some.inj (capValue.symm.trans limValue)
+    exact Nat.le_refl _
+
+theorem true_lt (step : exec (.test .lt i limit) x env = some (true, y)) :
+    y = x ∧ ∃ vi vl, i.eval x = some vi ∧ limit.eval x = some vl ∧ vi.toNat < vl.toNat := by
+  simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
+    Option.some.injEq, Prod.mk.injEq, Cmp.eval, decide_eq_true_eq] at step
+  obtain ⟨vi, index, vl, bound, lt, rfl⟩ := step
+  exact ⟨rfl, vi, vl, index, bound, UInt64.lt_iff_toNat_lt.mp lt⟩
+
+theorem set_literal (step : exec (.set dst (.lit v)) x env = some (true, y)) :
+    (Arg.reg dst).eval y = some v := by
+  cases hit : x[dst]? with
+  | none => simp [exec, hit] at step
+  | some row =>
+    simp [exec, Arg.eval, hit] at step
+    cases step
+    simp [Arg.eval, getWord?, putWord, List.getElem?_modify, hit]
+
+theorem inBounds_lt (lower : AtLeast x s capacity)
+    (index : i.eval x = some vi) (limitValue : limit.eval x = some vl)
+    (lt : vi.toNat < vl.toNat) (covers : coversLimit capacity limit = true) : InBounds x s i := by
+  obtain ⟨c, n, capValue, extent, enough⟩ := lower
+  have fits := coversLimit_values covers capValue limitValue
+  obtain ⟨row, e, cells, hit, owner, size⟩ := extent
+  exact ⟨row, e, cells, vi, hit, owner, index, by omega⟩
+
+theorem inBounds_value (lower : AtLeast x s (.lit cap)) (index : i.eval x = some v)
+    (lt : v.toNat < cap.toNat) : InBounds x s i :=
+  inBounds_lt lower index (limit := .lit cap) rfl lt (by simp [coversLimit])
+
+inductive Fact where
+  | access (owner : Nat) (index : Arg)
+  | length (owner : Nat) (size : Word)
+  | floor (owner : Nat) (bound : Arg)
+  deriving DecidableEq, Repr
+
+abbrev Facts := List Fact
+
+def Fact.holds (x : State) : Fact → Prop
+  | .access s i => InBounds x s i
+  | .length s n => LengthIs x s n.toNat
+  | .floor s a => AtLeast x s a
+
+def Holds (facts : Facts) (x : State) : Prop := ∀ f ∈ facts, f.holds x
+
+/-- Only identical facts on every incoming edge survive a CFG join. -/
+def join (a b : Facts) : Facts := a.filter (b.contains ·)
+
+theorem join_left (valid : Holds a x) : Holds (join a b) x :=
+  fun f member => valid f (List.mem_filter.mp member).1
+
+theorem join_right (valid : Holds b x) : Holds (join a b) x :=
+  fun f member => valid f (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+
+private def Fact.extent : Fact → Option (Nat × Arg)
+  | .length s n => some (s,.lit n)
+  | .floor s a => some (s,a)
+  | .access .. => none
+
+private theorem extent_sound {f : Fact} (h : f.holds x) (extent : f.extent = some (s,a)) : AtLeast x s a := by
+  cases f <;> cases extent
+  · exact ⟨_,_,rfl,h,Nat.le_refl _⟩
+  · exact h
+
+private def exceeds (v : Word) : Arg → Bool
+  | .lit cap => decide (v.toNat < cap.toNat)
+  | .reg _ => false
+
+private def implies (slot : Nat) (index : Arg) : Fact → Bool
+  | .access s i => decide (s = slot ∧ i = index)
+  | .length s n => match index with
+    | .lit i => decide (s = slot ∧ i.toNat < n.toNat)
+    | .reg _ => false
+  | .floor s a => match index with
+    | .lit v => s == slot && exceeds v a
+    | .reg _ => false
+
+def proves (facts : Facts) (slot : Nat) (index : Arg) := facts.any (implies slot index)
+
+theorem proves_inBounds (admitted : proves facts s i = true) (valid : Holds facts x) : InBounds x s i := by
+  obtain ⟨f, hf, hit⟩ := List.any_eq_true.mp admitted
+  have holds := valid f hf
+  cases f with
+  | access slot idx =>
+    obtain ⟨rfl,rfl⟩ := of_decide_eq_true hit
+    exact holds
+  | length slot len =>
+    cases i with
+    | reg => contradiction
+    | lit w =>
+      obtain ⟨rfl,bound⟩ := of_decide_eq_true hit
+      exact length_inBounds_lit holds bound
+  | floor slot cap =>
+    cases i <;> cases cap <;> simp [implies, exceeds] at hit
+    obtain ⟨rfl,bound⟩ := hit
+    exact inBounds_value holds rfl bound
+
+private def depends (f : Fact) (dst : Nat) : Bool :=
+  match f with
+  | .access s (.reg i) | .floor s (.reg i) => s == dst || i == dst
+  | .access s _ | .length s _ | .floor s _ => s == dst
+
+private def forget (dst : Nat) (facts : Facts) := facts.filter (!depends · dst)
+
+private def Fact.retained (width : Nat) : Fact → Bool
+  | .length s _ => width ≤ s
+  | .access s i | .floor s i => decide (width ≤ s) && CallEffects.retainsArg width i
+
+private theorem retained_sound (valid : Holds facts x) (frame : CallEffects.PreservesSuffix width x y) :
+    Holds (facts.filter (Fact.retained width)) y := by
+  intro f member
+  obtain ⟨found,retained⟩ := List.mem_filter.mp member
+  have holds := valid f found
+  cases f with
+  | length s n =>
+    simpa only [Fact.holds, LengthIs, frame.row s (of_decide_eq_true retained)] using holds
+  | access s i =>
+    obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
+    simpa only [Fact.holds, InBounds, frame.row s (of_decide_eq_true owner), frame.arg index] using holds
+  | floor s i =>
+    obtain ⟨owner,index⟩ := Bool.and_eq_true_iff.mp retained
+    simpa only [Fact.holds, AtLeast, LengthIs, frame.row s (of_decide_eq_true owner), frame.arg index] using holds
+
+private theorem forget_sound (valid : Holds facts x)
+    (unchanged : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
+  intro f member
+  obtain ⟨mem, keep⟩ := List.mem_filter.mp member
+  have holds := valid f mem
+  cases f with
+  | length s n =>
+    have other : s ≠ dst := by simpa [depends] using keep
+    obtain ⟨row,e,cells,hit,owner,size⟩ := holds
+    exact ⟨row,e,cells,(unchanged _ other).trans hit,owner,size⟩
+  | access s idx =>
+    obtain ⟨row,e,cells,v,hit,owner,value,bound⟩ := holds
+    have other : s ≠ dst := by
+      intro same; subst s; cases idx <;> simp [depends] at keep
+    refine ⟨row,e,cells,v,(unchanged _ other).trans hit,owner,?_,bound⟩
+    cases idx with
+    | lit => exact value
+    | reg i =>
+      have separate : i ≠ dst := by simpa [depends, other] using keep
+      simpa [Arg.eval, getWord?, unchanged _ separate] using value
+
+  | floor s a =>
+    have other : s ≠ dst := by intro same; subst s; cases a <;> simp [depends] at keep
+    have argOther : a ≠ .reg dst := by intro same; rw [same] at keep; simp [depends] at keep
+    obtain ⟨v,n,value,⟨r,e,c,hit,owner,size⟩,le⟩ := holds
+    exact ⟨v,n,(eval_other argOther unchanged).trans value,
+      ⟨r,e,c,(unchanged _ other).trans hit,owner,size⟩,le⟩
+
+private theorem insert_sound (valid : Holds facts x) (new : f.holds x) : Holds (facts.insert f) x :=
+  fun g hg => (List.mem_insert_iff.mp hg).elim (fun eq => eq ▸ new) (valid g)
+
+/-- Spending a fact on every literal within a known extent would push the
+extent itself out of the bounded fact set. -/
+private def recordAccess (facts : Facts) (s : Nat) (i : Arg) : Facts :=
+  if proves facts s i then facts else .access s i :: facts
+
+private theorem record_sound (valid : Holds facts x) (safe : InBounds x s i) :
+    Holds (recordAccess facts s i) x := by
+  unfold recordAccess
+  split
+  · exact valid
+  · intro f hf; cases List.mem_cons.mp hf with
+    | inl same => exact same ▸ safe
+    | inr old => exact valid f old
+
+/-- A load supplies a fact about the input registers. Forget the destination
+after adding it, including when the load replaces its own index. -/
+private def afterRead (op : Op) (facts : Facts) : Facts :=
+  match op with
+  | .load _ s i => recordAccess facts s i
+  | _ => facts
+
+private theorem afterRead_sound (valid : Holds facts x) (step : exec op x env = some (true, y)) :
+    Holds (afterRead op facts) x := by
+  cases op <;> first | exact valid | exact record_sound valid (load_success_bound step)
+
+/-- Only the success edge of allocation establishes extent. The failed
+allocation keeps the previous state. -/
+private def afterAlloc (op : Op) (facts : Facts) : Facts :=
+  match op with
+  | .allocate s (.lit n) => facts.insert (.length s n)
+  | .allocate s (.reg i) => if i == s then facts else facts.insert (.floor s (.reg i))
+  | _ => facts
+
+private theorem afterAlloc_sound (valid : Holds facts y) (step : exec op x env = some (true, y)) :
+    Holds (afterAlloc op facts) y := by
+  cases op <;> try exact valid
+  case allocate _ length =>
+    cases length with
+    | lit => exact insert_sound valid (allocate_success_length step)
+    | reg i => simp only [afterAlloc]; split
+               · exact valid
+               · exact insert_sound valid (alloc_lower (by simp_all) step)
+
 /-- Read and write effects apply to individual outgoing edges. Any other
 operation is a barrier until its effect on slots has been established. -/
-def transferOp (op : Op) (facts : Facts) (ok : Bool) : Facts :=
+private def basicTransfer (op : Op) (facts : Facts) (ok : Bool) : Facts :=
   match writeSlot? op with
   | some dst =>
     if ok then afterAlloc op (forget dst (afterRead op facts)) else facts
   | none => match op with
     | .test .. => facts
-    | .store s i _ => if ok then facts.insert (.access s i) else facts
+    | .store s i _ => if ok then recordAccess facts s i else facts
     | _ => []
 
-theorem transferOp_sound (valid : Holds facts x) (step : exec op x env = some (b,y)) :
-    Holds (transferOp op facts b) y := by
-  unfold transferOp
+private theorem basicTransfer_sound (valid : Holds facts x) (step : exec op x env = some (b,y)) :
+    Holds (basicTransfer op facts b) y := by
+  unfold basicTransfer
   cases written : writeSlot? op with
   | some dst =>
     have effect := write_slot_effect written step
@@ -316,11 +523,104 @@ theorem transferOp_sound (valid : Holds facts x) (step : exec op x env = some (b
       have old : Holds facts y := by
         intro f member
         cases f with
-        | length slot n => exact kept.2 (valid (.length slot n) member)
+        | length slot n => exact kept.2.1 (valid (.length slot n) member)
+        | floor slot a =>
+          obtain ⟨v,n,value,extent,le⟩ := valid (.floor slot a) member
+          exact ⟨v,n,(kept.2.2 a).trans value,kept.2.1 extent,le⟩
         | access slot j => exact kept.1 (valid (.access slot j) member)
       cases b with
-      | true => exact insert_sound old (store_success_next_bound step)
+      | true => exact record_sound old (store_success_next_bound step)
       | false => exact old
+
+/-- Generate the same access fact from either a literal index assignment or
+a strict comparison against a known allocation extent. Intersection then
+retains that fact when both the loop entry and backedge establish it. -/
+private def promote (used : Nat → Arg → Bool) (facts : Facts) (i : Arg) (accepts : Arg → Bool) : Facts :=
+  facts.foldl (fun out f => match f.extent with
+    | some (s,a) => if used s i && accepts a then recordAccess out s i else out
+    | none => out) facts
+
+private theorem promote_sound (valid : Holds facts x)
+    (admit : ∀ {s a}, AtLeast x s a → accepts a = true → InBounds x s i) :
+    Holds (promote used facts i accepts) x := by
+  let step (out : Facts) (f : Fact) := match f.extent with
+    | some (s,a) => if used s i && accepts a then recordAccess out s i else out
+    | none => out
+  have one : ∀ f, f.holds x → ∀ out, Holds out x → Holds (step out f) x := by
+    intro f h out ok
+    unfold step
+    cases bound : f.extent with
+    | none => exact ok
+    | some pair =>
+      obtain ⟨s,a⟩ := pair
+      change Holds (if used s i && accepts a then recordAccess out s i else out) x
+      split
+      · exact record_sound ok (admit (extent_sound h bound) (Bool.and_eq_true_iff.mp (by assumption)).2)
+      · exact ok
+  have all : ∀ fs out, Holds fs x → Holds out x → Holds (fs.foldl step out) x := by
+    intro fs
+    induction fs with
+    | nil => exact fun _ _ h => h
+    | cons f fs ih =>
+      intro out good keep
+      exact ih _ (fun g hg => good _ (List.mem_cons_of_mem _ hg))
+        (one f (good f (by simp)) out keep)
+  exact all facts facts valid valid
+
+private def weakenLength (slot : Nat) : Fact → Fact
+  | .length s n => if s == slot then .floor s (.lit n) else .length s n
+  | f => f
+
+private theorem grow_sound (valid : Holds facts x)
+    (step : exec (.grow dst a) x env = some (true,y)) :
+    Holds ((facts.map (weakenLength dst)).insert (.floor dst a)) y := by
+  apply insert_sound (f := .floor dst a) _ (grow_lower step)
+  intro f member
+  obtain ⟨old,mem,rfl⟩ := List.mem_map.mp member
+  have h := valid old mem
+  have kept := grow_keeps_bounds step
+  cases old with
+  | access s i => exact kept.1 h
+  | floor s bound => exact kept.2 h
+  | length s n =>
+    by_cases same : s = dst
+    · subst s; simp [weakenLength]
+      exact kept.2 ⟨n,n.toNat,rfl,h,Nat.le_refl _⟩
+    · simp [weakenLength, same]
+      obtain ⟨r,e,c,hit,owner,size⟩ := h
+      have effects := write_slot_effect (by rfl : writeSlot? (.grow dst a) = some dst) step
+      exact ⟨r,e,c,(effects.1 s same).trans hit,owner,size⟩
+
+def transferOp (op : Op) (facts : Facts) (ok : Bool) (used : Nat → Arg → Bool) : Facts :=
+  let base := basicTransfer op facts ok
+  if ok then match op with
+    | .test .lt i limit => promote used base i (coversLimit · limit)
+    | .set dst (.lit v) => promote used base (.reg dst) (exceeds v)
+    | .grow s a => (facts.map (weakenLength s)).insert (.floor s a)
+    | _ => base
+  else base
+
+theorem transferOp_sound (valid : Holds facts x) (step : exec op x env = some (b,y)) :
+    Holds (transferOp op facts b used) y := by
+  have base := basicTransfer_sound valid step
+  cases b with
+  | false => exact base
+  | true =>
+    cases op <;> try exact base
+    case set dst value =>
+      cases value with
+      | reg => exact base
+      | lit v =>
+        apply promote_sound base
+        intro s cap lower fits
+        cases cap with
+        | reg => contradiction
+        | lit bound => exact inBounds_value lower (set_literal step) (of_decide_eq_true fits)
+    case test c i limit =>
+      cases c <;> try exact base
+      obtain ⟨rfl,vi,vl,hv,hl,lt⟩ := true_lt step
+      exact promote_sound base fun lower covers => inBounds_lt lower hv hl lt covers
+    case grow => exact grow_sound valid step
 
 open Language
 private abbrev Block := Standard.Ctx × Instr Standard.Op Standard.Cut
@@ -328,25 +628,29 @@ private abbrev Block := Standard.Ctx × Instr Standard.Op Standard.Cut
 inductive Effect where
   | unchanged
   | system (op : Op) (ok : Bool)
+  | call (width : Nat)
   | unknown
 
-private def Effect.transfer : Effect → Facts → Facts
+private def Effect.transfer (used : Nat → Arg → Bool) : Effect → Facts → Facts
   | .unchanged, f => f
-  | .system op b, f => transferOp op f b
+  | .system op b, f => transferOp op f b used
+  | .call width, f => f.filter (Fact.retained width)
   | .unknown, _ => []
 
-/-- Calls, forks and linked primitives may arbitrarily change the local state.
-The checked primitive rules identify feasible outcomes of each System block. -/
+/-- Both call exits restore the caller's suffix. Forks and linked primitives
+may change any tracked row. -/
 def Effect.permits : Effect → State → State → Prop
   | .unchanged, x, y => y = x
   | .system op b, x, y => ∃ env, exec op x env = some (b, y)
+  | .call width, x, y => CallEffects.PreservesSuffix width x y
   | .unknown, _, _ => True
 
 private theorem Effect.sound (effect : Effect) (valid : Holds facts x) (taken : effect.permits x y) :
-    Holds (effect.transfer facts) y := by
+    Holds (effect.transfer used facts) y := by
   cases effect with
   | unchanged => exact taken ▸ valid
   | system op b => obtain ⟨env,step⟩ := taken; exact transferOp_sound valid step
+  | call width => exact retained_sound valid taken
   | unknown => exact fun _ member => by cases member
 
 private def outgoing (block : Block) : List (Nat × Effect) :=
@@ -359,7 +663,8 @@ private def outgoing (block : Block) : List (Nat × Effect) :=
       ((arms.1.map fun _ => (yes, .system op true)).toList ++
        (arms.2.map fun _ => (no, .system op false)).toList)
     | none => []
-  | .prim _ yes no | .call _ _ yes no | .fork _ _ _ yes no => [(yes, .unknown), (no, .unknown)]
+  | .call cut _ yes no => [(yes, .call cut.1.1), (no, .call cut.1.1)]
+  | .prim _ yes no | .fork _ _ _ yes no => [(yes, .unknown), (no, .unknown)]
   | .tail _ | .ret _ => []
 
 abbrev Graph := Array (List (Nat × Effect))
@@ -373,8 +678,8 @@ private theorem system_outcome (ctx : Standard.Ctx) (checked : checkOp op ctx.1.
   cases Option.some.inj (ran.symm.trans raw)
   cases b <;> simp [pick] at arm <;> simp [outgoing, checked, arm, pick]
 
-private def transfer (graph : Graph) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
-  (graph[pc]?.getD []).map fun (dst, effect) => (dst, effect.transfer facts)
+private def transfer (used : Nat → Arg → Bool) (graph : Graph) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
+  (graph[pc]?.getD []).map fun (dst, effect) => (dst, (effect.transfer used facts).take factLimit)
 
 def Step (graph : Graph) (pc : Nat) (x : State) (dst : Nat) (y : State) : Prop :=
   ∃ effect, (dst, effect) ∈ graph[pc]?.getD [] ∧ effect.permits x y
@@ -388,7 +693,32 @@ theorem system_step {f : Proc Standard.Ctx Standard.Op Standard.Cut}
   refine ⟨.system op b, ?_, env, ran⟩
   simpa [graph, Array.getElem?_map, atPC] using system_outcome ctx checked rep ran (yes := yes) (no := no)
 
-def solve (graph : Graph) := forward graph.size ([] : Facts) join (transfer graph)
+/-- The callee can return arbitrary words and owners in its assigned prefix.
+Its exit representation preserves the number of rows, so each caller row is
+restored at its original index on either return arm. -/
+theorem call_step {f : Proc Standard.Ctx Standard.Op Standard.Cut} {tk : Publish.Ticket bits}
+    (atPC : f.blocks[pc]? = some (ctx, .call cut callee yes no))
+    (split : (Standard.runtime cap tk).split cut x = some (args,frame))
+    (joined : (Standard.runtime cap tk).join cut returned frame = some y)
+    (enter : Rep d t args.1.1) (leave : Rep d u returned.1.1) :
+    Step (graph f) pc x.1.1 (pick (yes,no) b) y.1.1 := by
+  refine ⟨.call cut.1.1, ?_, CallEffects.fromCall
+    (Constants.checkedCall (callee := callee) (yes := yes) (no := no) (b := b) split joined enter leave)⟩
+  cases b <;> simp [graph, Array.getElem?_map, atPC, outgoing, pick]
+
+/-- Only promote facts for accesses that can consume them in this procedure. -/
+private def accesses (graph : Graph) : _root_.Std.HashSet (Nat × Arg) := Id.run do
+  let mut seen : _root_.Std.HashSet (Nat × Arg) := {}
+  for edges in graph do
+    for (_, effect) in edges do
+      match effect with
+      | .system (.load _ s i) true | .system (.store s i _) true => seen := seen.insert (s,i)
+      | _ => pure ()
+  return seen
+
+def solve (graph : Graph) :=
+  let seen := accesses graph
+  forward graph.size ([] : Facts) join (transfer (fun s i => seen.contains (s,i)) graph)
 
 /-- Every reachable guard admitted by the fixed point is in bounds, including
 on every trip around a loop and after every possible call result. -/
@@ -399,7 +729,8 @@ theorem inBounds_on_visit {graph : Graph} (solved : solve graph = some a) (trace
   obtain ⟨found, atPC, valid⟩ := facts_on_visit solved initialOK
     (fun equal valid => beq_iff_eq.mp equal ▸ join_right valid)
     (fun {pc old x dst y} valid ⟨effect, mem, taken⟩ =>
-      ⟨effect.transfer old, List.mem_map.mpr ⟨(dst,effect), mem, rfl⟩, effect.sound valid taken⟩)
+      ⟨(effect.transfer _ old).take factLimit, List.mem_map.mpr ⟨(dst,effect), mem, rfl⟩,
+       fun f h => effect.sound valid taken f (List.mem_of_mem_take h)⟩)
     trace
   obtain rfl := Option.some.inj (atPC.symm.trans atBlock)
   exact proves_inBounds admitted valid

@@ -1,0 +1,49 @@
+# A proven branch precedes a diamond with two distinct shift counts. The
+# loop's index changes on its backedge, and both call exits change x.
+proc main in x shift i total ok x:word total:word err -
+  set x 18446744073709551615
+  add x x 1
+  ctz shift x
+  shl x 1 shift
+  eq x 1 -> choose impossible
+choose:
+  branch low high
+low:
+  set shift 64
+  jump join
+high:
+  set shift 65
+join:
+  shl x x shift
+  set i 0
+  set total 0
+loop:
+  add total total x
+  add i i 1
+  lt i 3 -> loop done
+done:
+  set x 9
+  call adjust with x -> finish finish
+finish:
+  add total total x
+  clear i
+  clear shift
+  return ok
+impossible:
+  cleanup
+  return err
+end
+
+proc adjust in x:word ok x:word err x:word
+  eq x 9 -> valid other
+valid:
+  branch inc dec
+inc:
+  add x x 1
+  return ok
+dec:
+  sub x x 1
+  return err
+other:
+  return err
+end

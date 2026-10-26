@@ -1,0 +1,53 @@
+# A call replaces its first owner with a zero-length allocation. The caller's
+# second owner stays private, and may itself be empty on the alternate input.
+proc main in first kept result ok result:word err -
+  alloc first 1 else failed
+  branch full empty
+full:
+  set result 1
+  jump create
+empty:
+  set result 0
+create:
+  alloc kept result else drop
+  clear result
+  call exercise -> done lost
+done:
+  release first
+  release kept
+  return ok
+lost:
+  cleanup
+  return err
+drop:
+  cleanup
+failed:
+  return err
+end
+
+proc exercise in first:owner kept:owner result ok first:owner kept:owner result:word err kept:owner result:word
+  set result 0
+  store first 0 99 else returned
+  store kept 0 41 else returned
+  call replace with first -> inspect refused
+inspect:
+  load result first 0 -> wrong absent
+absent:
+  load result kept 0 else returned
+  add result result 1
+  return ok
+wrong:
+  set result 255
+returned:
+  return ok
+refused:
+  return err
+end
+
+proc replace in first:owner ok first:owner err -
+  release first
+  alloc first 0 else failed
+  return ok
+failed:
+  return err
+end

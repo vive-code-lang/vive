@@ -1,0 +1,35 @@
+import channel
+
+# The condition excludes a transitive dependency on channel TLS. Both live
+# siblings compute independently and can finish if the host refuses a thread.
+proc main in a b ok a:word b:word err a:word b:word
+  set a 7
+  set b 11
+  eq a 7 -> workers skipped
+skipped:
+  call unused else workers
+workers:
+  fork left right with a -> joined joined
+joined:
+  return ok
+end
+
+proc unused in a:word ok = err =
+  tail unusedPeer
+end
+
+proc unusedPeer in a:word ok = err =
+  channel.peer-closed -> observed observed
+observed:
+  return ok
+end
+
+proc left in a:word ok = err =
+  add a a 3
+  return ok
+end
+
+proc right in b:word ok = err =
+  mul b b 2
+  return ok
+end

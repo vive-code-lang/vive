@@ -1,0 +1,253 @@
+{
+  "cpu": 68,
+  "model": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.2.0-1019-azure-x86_64-with-glibc2.39",
+  "cflags": [
+    "-O3",
+    "-march=x86-64-v3",
+    "-ffunction-sections"
+  ],
+  "rustflags": [
+    "--edition=2021",
+    "--crate-type=staticlib",
+    "-Copt-level=3",
+    "-Cpanic=abort",
+    "-Ctarget-cpu=x86-64-v3",
+    "-Ccodegen-units=1"
+  ],
+  "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "clangxx": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "observed": false,
+  "linked_text_bytes": {
+    "baseline": {
+      "vector": 2852,
+      "deque": 3220,
+      "map": 4852,
+      "vector_reserved": 2884,
+      "map_reserved": 4884
+    },
+    "candidate": {
+      "vector": 2500,
+      "deque": 2852,
+      "map": 4116,
+      "vector_reserved": 2516,
+      "map_reserved": 4148
+    },
+    "cpp": {
+      "vector": 1649,
+      "deque": 3041,
+      "map": 3857,
+      "vector_reserved": 1649,
+      "map_reserved": 3857
+    },
+    "rust": {
+      "vector": 231729,
+      "deque": 232065,
+      "map": 234033,
+      "vector_reserved": 231729,
+      "map_reserved": 234033
+    }
+  },
+  "vive_application_text_bytes": {
+    "baseline": {
+      "vector": 944,
+      "deque": 1314,
+      "map": 3085,
+      "vector_reserved": 975,
+      "map_reserved": 3117
+    },
+    "candidate": {
+      "vector": 648,
+      "deque": 1000,
+      "map": 2392,
+      "vector_reserved": 663,
+      "map_reserved": 2424
+    }
+  },
+  "size_scope": "Vive application instructions include the adapter, excluding driver/runtime. ELF .text excludes shared libraries and includes linked-in standard library code.",
+  "c_standard": "c11",
+  "cpp_flags": [
+    "-std=c++20"
+  ],
+  "link_flags": [
+    "-Wl,--gc-sections",
+    "-pthread",
+    "-ldl",
+    "-lm"
+  ],
+  "scope": "Time whole checked collection lifetimes against the existing std-library controls.\n\nThe timer calls the unchanged generated Core procedure with observations off and\nconsumes its returned digest. It excludes CLI output, process start and oracles.\nVive checks allocation refusal separately. Comparisons to standard collections\ncover successful calls (including normal allocation, growth and destruction).\n",
+  "n": 65536,
+  "cycles": 6,
+  "controls": "bench/collections/containers.{cpp,rs}",
+  "baseline_revision": "7eaff4039244eaad4af2e3fb33541e0ab83dee79",
+  "candidate_revision": "03cc107458f0f85b3c3a0e96da68150cb73b2bef",
+  "summary": {
+    "vector": {
+      "median_ns": {
+        "baseline": 345668.625,
+        "candidate": 346254.75,
+        "cpp": 514046.75,
+        "rust": 301004.875
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.0024257341359621,
+        "candidate": 1.0,
+        "cpp": 0.6739069187433351,
+        "rust": 1.1531227818530265
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.987996933272856,
+          1.0109951582322134
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "cpp": [
+          0.6678856679486229,
+          0.6846159259480868
+        ],
+        "rust": [
+          1.1419636472920287,
+          1.1643079643346943
+        ]
+      }
+    },
+    "deque": {
+      "median_ns": {
+        "baseline": 623963.875,
+        "candidate": 630214.625,
+        "cpp": 490094.875,
+        "rust": 428675.25
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.0130227257146691,
+        "candidate": 1.0,
+        "cpp": 1.2875257239233382,
+        "rust": 1.4725084597157756
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9760199936387941,
+          1.0445416679952844
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "cpp": [
+          1.2198011411992344,
+          1.305082643712954
+        ],
+        "rust": [
+          1.4162944383967342,
+          1.4936458227260943
+        ]
+      }
+    },
+    "map": {
+      "median_ns": {
+        "baseline": 5160966.375,
+        "candidate": 5110648.375,
+        "cpp": 9190098.25,
+        "rust": 3890774.75
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 0.996497311364487,
+        "candidate": 1.0,
+        "cpp": 0.5576570845331286,
+        "rust": 1.3328054752980982
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9791874674216925,
+          1.0205769994514058
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "cpp": [
+          0.5520301115413069,
+          0.5721072816183274
+        ],
+        "rust": [
+          1.2909349031222055,
+          1.3514131727181034
+        ]
+      }
+    },
+    "vector_reserved": {
+      "median_ns": {
+        "baseline": 311366.5,
+        "candidate": 314159.875,
+        "cpp": 290234.875,
+        "rust": 293349.625
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.0097381835470793,
+        "candidate": 1.0,
+        "cpp": 1.0762962769378142,
+        "rust": 1.069420078525462
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9965072427220085,
+          1.0225969710387186
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "cpp": [
+          1.071073010774736,
+          1.0956194962050954
+        ],
+        "rust": [
+          1.0646036324496813,
+          1.092716121634206
+        ]
+      }
+    },
+    "map_reserved": {
+      "median_ns": {
+        "baseline": 3212501.125,
+        "candidate": 3218212.75,
+        "cpp": 7494521.375,
+        "rust": 1853413.25
+      },
+      "ratio_numerator": "candidate",
+      "paired_time_ratio": {
+        "baseline": 1.007316651003204,
+        "candidate": 1.0,
+        "cpp": 0.4301930809737088,
+        "rust": 1.7328266940603205
+      },
+      "paired_ratio_iqr": {
+        "baseline": [
+          0.9820191204474966,
+          1.0303955492533103
+        ],
+        "candidate": [
+          1.0,
+          1.0
+        ],
+        "cpp": [
+          0.4236306260592857,
+          0.43643386573905174
+        ],
+        "rust": [
+          1.7144524867378588,
+          1.7602578907646953
+        ]
+      }
+    }
+  },
+  "raw_samples": "collections-linux.tsv"
+}

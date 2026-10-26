@@ -1,0 +1,39 @@
+# data[0] is the number of payload words. Compute their wrapping prefix sums
+# in place and return a reverse polynomial digest of the transformed prefix.
+proc prefix_digest in data:owner result count i x prefix ok data:owner result:word err data:owner result:word
+  set result 0
+  set count 0
+  set i 0
+  set x 0
+  set prefix 0
+  load count data 0 else invalid
+  eq count 0 -> finish begin
+begin:
+  set i 1
+forward:
+  load x data i else invalid
+  add prefix prefix x
+  store data i prefix else invalid
+  eq i count -> reverse next
+next:
+  add i i 1
+  jump forward
+reverse:
+  load x data i else invalid
+  mul result result 33
+  xor result result x
+  sub i i 1
+  eq i 0 -> finish reverse
+finish:
+  clear count
+  clear i
+  clear x
+  clear prefix
+  return ok
+invalid:
+  clear count
+  clear i
+  clear x
+  clear prefix
+  return err
+end

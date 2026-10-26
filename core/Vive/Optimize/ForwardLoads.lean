@@ -38,10 +38,12 @@ private def transferOp (op : Op) (facts : Facts) (ok : Bool) : Facts :=
 private def effect : Bounds.Effect → Facts → Facts
   | .unchanged, facts => facts
   | .system op ok, facts => transferOp op facts ok
+  | .call width, facts => facts.filter fun c =>
+    width ≤ c.owner && CallEffects.retainsArg width c.index && CallEffects.retainsArg width c.value
   | .unknown, _ => []
 
 private def transfer (g : Bounds.Graph) (pc : Nat) (facts : Facts) :=
-  (g[pc]?.getD []).map fun (dst, e) => (dst, effect e facts)
+  (g[pc]?.getD []).map fun (dst, e) => (dst, (effect e facts).take factLimit)
 
 private def solve (g : Bounds.Graph) := forward g.size ([] : Facts) join (transfer g)
 
@@ -54,7 +56,8 @@ private def replacement (facts : Facts) (block : Standard.Ctx × Instr Standard.
   | _ => none
 
 /-- At most one word per original load PC. An absent or incomplete solution
-leaves all loads checked. Calls, forks and library effects erase all values. -/
+leaves all loads checked. A call retains cells whose owner, index and value
+survive in its caller's frame. Forks and library effects erase all values. -/
 def analyze (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Array (Option Arg) :=
   match solve (Bounds.graph f) with
   | none => Array.replicate f.blocks.length none
@@ -170,6 +173,15 @@ private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken 
   cases e with
   | unchanged => exact taken ▸ valid
   | unknown => exact empty
+  | call width =>
+    intro c member index v hi hv
+    obtain ⟨mem, keep⟩ := List.mem_filter.mp member
+    have ⟨owner, idx, val⟩ : width ≤ c.owner ∧ CallEffects.retainsArg width c.index ∧
+        CallEffects.retainsArg width c.value := by simpa [and_assoc] using keep
+    have frame : CallEffects.PreservesSuffix width x y := taken
+    obtain ⟨row, atSlot, live, read⟩ := valid c mem index v
+      ((frame.arg idx).symm.trans hi) ((frame.arg val).symm.trans hv)
+    exact ⟨row, (frame.row _ owner).trans atSlot, live, read⟩
   | system op b =>
     obtain ⟨env,step⟩ := taken
     cases op <;> try first
@@ -206,7 +218,8 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
       (fun eq old => beq_iff_eq.mp eq ▸ (fun f hf => old f
         (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)))
       (fun {pc fs x dst y} valid ⟨e, mem, taken⟩ =>
-        ⟨effect e fs, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩, effect_sound e valid taken⟩) trace
+        ⟨(effect e fs).take factLimit, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩,
+          fun f hf => effect_sound e valid taken f (List.mem_of_mem_take hf)⟩) trace
     change (table[pc]?).join = some facts at atBlock
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected
     have picked : select facts ctx.1.1 s i = some a := Option.some.inj selected

@@ -34,7 +34,7 @@ private def offer [DecidableEq T] (pid pc target : Nat) (incoming : T) (w : Work
     if previous = incoming then .ok w
     else .error ⟨pid, some pc, s!"paths to label {target} disagree on its input type", false⟩
 
-private def solve [DecidableEq T] (pid : Nat) (body : List (Instr Op Cut))
+private def solve [DecidableEq T] (pid : Nat) (body : Array (Instr Op Cut))
     (successors : Nat → T → Instr Op Cut → Except Error (List (Nat × T))) :
     Nat → Work T → Except Error (Array (Option T))
   | 0, w => if w.pending.isEmpty then .ok w.types else .error ⟨pid, none, "unfinished worklist", false⟩
@@ -97,9 +97,11 @@ private def edges (r : Rules T Op Cut) (source : Source T Op Cut) (pid : Nat)
 
 private def table [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut) (pid : Nat)
     (f : SourceProc T Op Cut) : Except Error (Array (Option T)) := do
-  let first ← offer pid 0 0 f.entry ⟨Array.replicate f.blocks.length none, []⟩
-  let ts ← solve pid f.blocks (edges r s pid f) f.blocks.length first
-  if let some pc := (List.range f.blocks.length).find? (fun j => ts[j]?.join.isNone) then
+  let body := f.blocks.toArray
+  let size := body.size
+  let first ← offer pid 0 0 f.entry ⟨Array.replicate size none, []⟩
+  let ts ← solve pid body (edges r s pid f) size first
+  if let some pc := (List.range size).find? (fun j => ts[j]?.join.isNone) then
     throw ⟨pid, some pc, "no input type reaches this label", false⟩
   return ts
 

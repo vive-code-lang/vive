@@ -1,0 +1,28 @@
+import channel
+
+# The parent's old receiver value and the child's old local value must both
+# give way to the received payload. A channel error preserves the child value.
+proc main in tx rx @tx @rx ok tx:word rx:word err tx:word rx:word
+  set tx 7
+  set rx 1
+  fork send receive with tx @tx -> combine combine
+combine:
+  add rx tx rx
+  return ok
+end
+
+proc send in tx:word @tx ok tx:word err tx:word
+  channel.send tx -> close close
+close:
+  channel.close-tx
+  return ok
+end
+
+proc receive in rx:word @rx ok rx:word err rx:word
+  set rx 80
+  channel.recv rx -> finish finish
+finish:
+  add rx rx 1
+  channel.close-rx
+  return ok
+end

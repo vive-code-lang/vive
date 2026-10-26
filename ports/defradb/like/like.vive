@@ -1,0 +1,50 @@
+host Byte value:word
+
+# A percent first consumes zero bytes. On mismatch, extend the most recent
+# percent by one byte and retry the pattern that follows it.
+proc like_pattern in text:slice.Byte pattern:slice.Byte matched text_len i j after_percent retry_at byte literal actual ok matched:bool err matched:bool
+  bool-set matched false
+  len text_len text
+  set i 0
+  set j 0
+  set after_percent 0
+  set retry_at 0
+  set literal 0
+  set actual 0
+scan:
+  get byte pattern j else pattern_end
+  field literal byte Byte.value
+  clear byte
+  # ASCII 37 is percent. Every other byte, including underscore, is literal.
+  eq literal 37 -> percent compare
+percent:
+  add j j 1
+  set after_percent j
+  set retry_at i
+  jump scan
+compare:
+  get byte text i else retry
+  field actual byte Byte.value
+  clear byte
+  eq actual literal -> advance retry
+advance:
+  add i i 1
+  add j j 1
+  jump scan
+pattern_end:
+  eq i text_len -> accept retry
+retry:
+  eq after_percent 0 -> reject remaining
+remaining:
+  eq retry_at text_len -> reject extend
+extend:
+  add retry_at retry_at 1
+  set i retry_at
+  set j after_percent
+  jump scan
+accept:
+  bool-set matched true
+  return ok
+reject:
+  return ok
+end

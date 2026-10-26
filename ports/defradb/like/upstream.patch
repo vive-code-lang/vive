@@ -1,0 +1,22 @@
+--- a/crates/query/src/mapper/filter/eval/operators.rs
++++ b/crates/query/src/mapper/filter/eval/operators.rs
+@@ -329,9 +329,18 @@
+     Ok(if negate { !matches } else { matches })
+ }
+ 
++#[path = "vive_like_binding.rs"]
++mod vive_like;
++pub use vive_like::like_pattern_match;
++
++#[cfg(test)]
++#[path = "vive_like_differential.rs"]
++mod vive_like_differential;
++
+ /// SQL LIKE pattern matching with `%` as wildcard for zero or more characters.
+ /// `_` is treated as a literal character (matches Go DefraDB behavior).
+-pub fn like_pattern_match(text: &str, pattern: &str) -> bool {
++#[cfg(test)]
++fn pinned_like_pattern_match(text: &str, pattern: &str) -> bool {
+     let text_bytes = text.as_bytes();
+     let pattern_bytes = pattern.as_bytes();
+     let p_len = pattern_bytes.len();

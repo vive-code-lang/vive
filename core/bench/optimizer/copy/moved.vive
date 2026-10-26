@@ -1,0 +1,48 @@
+# The source bank moves to a different slot. Its overlapping dynamic copy
+# must snapshot the original words; the other copies are disjoint.
+proc main in source dest moved count result ok result:word err -
+  set count 0
+  set result 0
+  alloc source 0 else none
+  alloc dest 0 else one
+  copy source 0 dest 0 0 else two
+  copy source 0 source 0 0 else two
+  copy source 1 dest 0 0 -> two empty_refused
+empty_refused:
+  grow source 8 else two
+  grow dest 8 else two
+  store source 0 1 else two
+  store source 1 2 else two
+  store source 2 3 else two
+  store source 3 4 else two
+  move source moved
+  branch short long
+short:
+  set count 3
+  jump transfer
+long:
+  set count 4
+transfer:
+  copy moved 1 moved 0 count else bad
+  copy dest 0 moved 0 count else bad
+  copy dest 4 dest 0 4 else bad
+  copy dest 18446744073709551615 dest 0 2 -> bad out_of_bounds
+out_of_bounds:
+  load result dest 7 else bad
+  release moved
+  release dest
+  clear count
+  return ok
+bad:
+  cleanup
+  return err
+two:
+  cleanup
+  return err
+one:
+  cleanup
+  return err
+none:
+  cleanup
+  return err
+end

@@ -1,0 +1,40 @@
+# data[0] bounds the prefix. Update each word and record its old value in
+# scratch. Both reads across writes to scratch use the same data cell.
+proc mirror in data:owner result scratch limit i prev x ok data:owner result:word err data:owner result:word
+  set result 0
+  set limit 0
+  set i 1
+  set prev 0
+  set x 0
+  load limit data 0 else done_err
+  alloc scratch limit else done_err
+  lt i limit -> loop done
+loop:
+  load prev data i else drop
+  store scratch i result else drop
+  load x data i else drop
+  add x x prev
+  add x x result
+  store data i x else drop
+  store scratch i prev else drop
+  load x data i else drop
+  mul result result 33
+  xor result result x
+  add i i 1
+  lt i limit -> loop done
+done:
+  release scratch
+  clear limit
+  clear i
+  clear prev
+  clear x
+  return ok
+drop:
+  release scratch
+done_err:
+  clear limit
+  clear i
+  clear prev
+  clear x
+  return err
+end

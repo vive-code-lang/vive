@@ -1,0 +1,20 @@
+--- batch2/map_reserved.c
++++ inline/map_reserved.c
+@@ -4,7 +4,7 @@
+ static bool procedure_2(struct vive_row *r, uint64_t *restrict w);
+ static bool procedure_3(struct vive_row *r, uint64_t *restrict w);
+ static bool procedure_4(struct vive_row *r, uint64_t *restrict w);
+-static bool procedure_5(struct vive_row *r, uint64_t *restrict w);
++static inline __attribute__((always_inline)) bool procedure_5(struct vive_row *r, uint64_t *restrict w);
+ static bool procedure_6(struct vive_row *r, uint64_t *restrict w);
+ static __attribute__((cold, noinline)) bool procedure_7(struct vive_row *r, uint64_t *restrict w);
+ static bool procedure_8(struct vive_row *r, uint64_t *restrict w);
+@@ -285,7 +285,7 @@
+     return true;
+ }
+ 
+-static bool procedure_5(struct vive_row *r, uint64_t *restrict w) {
++static inline __attribute__((always_inline)) bool procedure_5(struct vive_row *r, uint64_t *restrict w) {
+ b0:;
+     if (procedure_3(r, w)) goto b1;
+     goto b33;

@@ -1,0 +1,14 @@
+--- batch2/map_reserved.c
++++ reuse/map_reserved.c
+@@ -91,8 +91,9 @@
+     w[2] = w[2] ^ UINT64_C(255);
+     goto b26;
+ b26:;
+-    if (procedure_8(r, w)) goto b27;
+-    goto b44;
++    if (w[6] >= r[0].v.owner.length) goto b44;
++    r[0].v.owner.cells[w[6]] = w[2];
++    goto b27;
+ b27:;
+     w[19] = w[19] + UINT64_C(1);
+     goto b28;

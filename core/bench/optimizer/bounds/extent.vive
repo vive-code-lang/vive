@@ -1,0 +1,62 @@
+# Each tested success edge permits the first access through this (owner, index).
+proc main in buf n i value scratch ok value:word err -
+  branch small large
+small:
+  set n 2
+  set i 1
+  jump init
+large:
+  set n 5
+  set i 5
+init:
+  alloc buf n else no_buf
+  set value 0
+  set scratch 0
+  lt i n -> inside outside
+inside:
+  store buf i 41 else bad
+  load value buf i else bad
+  jump expand
+outside:
+  load value buf i else end_index
+  jump bad
+end_index:
+  set value 11
+expand:
+  set i n
+  add n n 1
+  grow buf n else refused
+  lt i n -> appended bad
+appended:
+  add value value 1
+  store buf i value else bad
+  load value buf i else bad
+  set i 0
+loop:
+  lt i n -> fill done
+fill:
+  store buf i i else bad
+  load scratch buf i else bad
+  add value value scratch
+  add i i 1
+  jump loop
+refused:
+  lt i n -> old_tail bad
+old_tail:
+  load value buf i else still_short
+  jump bad
+still_short:
+  set value 19
+done:
+  release buf
+  clear i
+  clear n
+  clear scratch
+  return ok
+bad:
+  cleanup
+  return err
+no_buf:
+  cleanup
+  return err
+end

@@ -1,0 +1,11 @@
+# Both exits return with saved words on the owner and the vacant scratch row.
+proc bump_saved in data:owner result scratch ok data:owner result:word err data:owner result:word
+  save data 31
+  save scratch 47
+  set result 0
+  load result data 0 else failed
+  add result result 1
+  return ok
+failed:
+  return err
+end

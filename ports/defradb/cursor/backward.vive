@@ -1,0 +1,79 @@
+# Decide what a backward next() needs from the host. Fill an indexed page
+# in a temporary buffer (0) or scan into the persistent window (1). After
+# filling, emit the front document (2) or mark the node drained (3).
+proc backward_next in populated:word state:word indexed:word count:word action ok action:word err action:word
+  eq populated 0 -> fill filled
+fill:
+  eq indexed 0 -> scan reverse_scan
+reverse_scan:
+  set action 0
+  return ok
+scan:
+  set action 1
+  return ok
+filled:
+  eq state 1 -> done collecting
+collecting:
+  eq state 0 -> check_buffer invalid
+check_buffer:
+  eq count 0 -> done emit
+emit:
+  set action 2
+  return ok
+done:
+  set action 3
+  return ok
+invalid:
+  set action 4
+  return err
+end
+
+# One successful child poll. Append (0), append the last indexed row (1),
+# append and evict the oldest scanned row (2), or exclude the boundary (3).
+# window is the host usize limit + 1, evaluated under the Rust build profile.
+proc backward_row in indexed:word bounded:word window:word count:word has_before:word before:str has_id:word id:str action size ok action:word err action:word
+  add size count 1
+  eq indexed 0 -> scan indexed_row
+indexed_row:
+  eq bounded 0 -> append indexed_window
+indexed_window:
+  lt size window -> append last_row
+scan:
+  eq has_before 0 -> scan_window check_id
+check_id:
+  eq has_id 0 -> scan_window check_boundary
+check_boundary:
+  str-eq before id -> exclude scan_window
+scan_window:
+  eq bounded 0 -> append check_window
+check_window:
+  lt window size -> evict append
+append:
+  set action 0
+  return ok
+last_row:
+  set action 1
+  return ok
+evict:
+  set action 2
+  return ok
+exclude:
+  set action 3
+  return ok
+end
+
+# The extra row detects hasPrev and is removed from the front of the page
+# in logical order. A before token implies a subsequent page.
+proc backward_finish in bounded:word limit:word count:word before:word previous:word trim has_prev has_next ok trim:word has_prev:word has_next:word err trim:word has_prev:word has_next:word
+  set trim 0
+  set has_prev previous
+  set has_next before
+  eq bounded 0 -> done check_limit
+check_limit:
+  lt limit count -> extra done
+extra:
+  set trim 1
+  set has_prev 1
+done:
+  return ok
+end

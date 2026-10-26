@@ -1,0 +1,261 @@
+--- a/crates/query/src/plan/cursor.rs
++++ b/crates/query/src/plan/cursor.rs
+@@ -22,13 +22,16 @@
+ }
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
++#[repr(u8)]
+ enum CursorState {
+     /// Actively collecting rows for the page.
+-    Collecting,
++    Collecting = 0,
+     /// Scanning rows until we pass the `after` boundary (no index seek).
+-    SkippingUntilAfter,
++    SkippingUntilAfter = 1,
+     /// All rows have been emitted; subsequent calls return false.
+-    Drained,
++    Drained = 2,
++    /// The first pull selects the indexed or scanning path.
++    Initial = 3,
+ }
+ 
+ /// Cursor keys extracted from a document at emit time (doc_id + order field values).
+@@ -83,20 +86,6 @@
+         order_fields: Vec<OrderCondition>,
+         index_seek_active: bool,
+     ) -> Self {
+-        // Forward: if the index already positions us past `after`, or there is
+-        // no `after` token, start collecting immediately.
+-        // Backward: always start in Collecting; `buffer_populated` tracks whether
+-        // the first-call buffer fill has happened.
+-        let initial_state = match direction {
+-            CursorDirection::Forward => {
+-                if index_seek_active || after.is_none() {
+-                    CursorState::Collecting
+-                } else {
+-                    CursorState::SkippingUntilAfter
+-                }
+-            }
+-            CursorDirection::Backward => CursorState::Collecting,
+-        };
+         Self {
+             inner,
+             direction,
+@@ -105,7 +94,7 @@
+             before,
+             page_info_fields,
+             order_fields,
+-            state: initial_state,
++            state: CursorState::Initial,
+             buffer_populated: false,
+             buffer: VecDeque::new(),
+             current_doc: Doc::default(),
+@@ -179,187 +168,11 @@
+         }
+     }
+ 
+-    async fn next_forward(&mut self) -> Result<bool> {
+-        loop {
+-            match self.state {
+-                CursorState::Collecting => {
+-                    if self.limit.is_some_and(|lim| self.emitted >= lim) {
+-                        // Probe one extra row to determine hasNextPage.
+-                        self.has_next = self.inner.next().await?;
+-                        self.has_prev = self.after.is_some();
+-                        self.state = CursorState::Drained;
+-                        self.finalize_page_info();
+-                        return Ok(false);
+-                    }
+-                    if self.inner.next().await? {
+-                        let doc = self.inner.value().deep_clone(); // ONE clone per row
+-                        let map = self.inner.document_map();
+-                        if self.first_snapshot.is_none() {
+-                            self.first_snapshot =
+-                                Some(Self::snapshot_from_doc(&doc, map, &self.order_fields));
+-                        }
+-                        self.last_snapshot =
+-                            Some(Self::snapshot_from_doc(&doc, map, &self.order_fields));
+-                        self.current_doc = doc;
+-                        self.emitted += 1;
+-                        return Ok(true);
+-                    } else {
+-                        self.has_next = false;
+-                        self.has_prev = self.after.is_some();
+-                        self.state = CursorState::Drained;
+-                        self.finalize_page_info();
+-                        return Ok(false);
+-                    }
+-                }
+-                CursorState::SkippingUntilAfter => {
+-                    // Slow path (no index seek). Mirrors Go's cursorNode skip
+-                    // phase: locate the cursor boundary purely by exact docID
+-                    // equality and rely on the child plan's ordering — no
+-                    // field-value comparison. Skip rows until the row whose
+-                    // docID equals the `after` cursor's docID, skip that row
+-                    // too, then collect everything after it. If the docID is
+-                    // never found (e.g. the cursor doc was deleted), the page
+-                    // ends up empty — matching Go. This works for any ORDER BY
+-                    // because the orderby/scan node below already emits rows in
+-                    // order; the cursor only needs to find the boundary doc.
+-                    let after_doc_id = self.after.as_ref().map(|c| c.doc_id.as_str());
+-                    if self.inner.next().await? {
+-                        let row_id = self.inner.value().doc_id();
+-                        if after_doc_id.is_some() && row_id == after_doc_id {
+-                            // Found the cursor doc — skip it, collect from the next row.
+-                            self.state = CursorState::Collecting;
+-                        }
+-                        // Otherwise keep skipping (stay in SkippingUntilAfter).
+-                        continue;
+-                    } else {
+-                        // Exhausted before finding the boundary.
+-                        self.state = CursorState::Drained;
+-                        self.finalize_page_info();
+-                        return Ok(false);
+-                    }
+-                }
+-                CursorState::Drained => return Ok(false),
+-            }
+-        }
+-    }
+-
+-    async fn next_backward(&mut self) -> Result<bool> {
+-        // On the very first call, drain the inner plan into self.buffer.
+-        if !self.buffer_populated {
+-            self.populate_backward_buffer().await?;
+-            self.buffer_populated = true;
+-        }
+-
+-        match self.state {
+-            CursorState::Collecting => match self.buffer.pop_front() {
+-                Some(doc) => {
+-                    self.current_doc = doc;
+-                    Ok(true)
+-                }
+-                None => {
+-                    self.state = CursorState::Drained;
+-                    Ok(false)
+-                }
+-            },
+-            CursorState::Drained => Ok(false),
+-            CursorState::SkippingUntilAfter => unreachable!("SkippingUntilAfter is forward-only"),
+-        }
+-    }
+-
+-    /// Drain the inner plan into `self.buffer` according to backward semantics,
+-    /// then compute snapshots and page-info flags.
+-    async fn populate_backward_buffer(&mut self) -> Result<()> {
+-        if self.index_seek_active {
+-            self.populate_backward_buffer_fast().await?;
+-        } else {
+-            self.populate_backward_buffer_slow().await?;
+-        }
+-        self.populate_snapshots_after_buffer();
+-        Ok(())
+-    }
+-
+-    /// Fast path: the inner plan already iterates in reverse from the `before`
+-    /// boundary. Collect up to `limit + 1` docs (or all docs when no limit) and
+-    /// reverse them so callers receive docs in logical (ascending) order.
+-    async fn populate_backward_buffer_fast(&mut self) -> Result<()> {
+-        // +1 to detect has_prev; `None` means unbounded (return all rows).
+-        let window_size = self.limit.map(|lim| lim as usize + 1);
+-        let mut collected: Vec<Doc> = Vec::new();
+-        while self.inner.next().await? {
+-            let doc = self.inner.value().deep_clone();
+-            collected.push(doc);
+-            if window_size.is_some_and(|w| collected.len() >= w) {
+-                break;
+-            }
+-        }
+-        // Reverse so the buffer holds docs in ascending (logical) order.
+-        collected.reverse();
+-        if let Some(lim) = self.limit {
+-            if collected.len() > lim as usize {
+-                self.has_prev = true;
+-                collected.remove(0); // drop the extra doc at the front
+-            }
+-        }
+-        for doc in collected {
+-            self.buffer.push_back(doc);
+-        }
+-        Ok(())
+-    }
+-
+-    /// Slow path (no index seek). Mirrors Go's `drainBackwardPage`: scan forward
+-    /// (the child plan emits rows in order), collecting until the `before`
+-    /// boundary doc — matched by exact docID equality and excluded from output —
+-    /// while keeping a sliding window of the last `limit + 1` rows (or all rows
+-    /// when no limit) to bound memory and still detect has_prev.
+-    ///
+-    /// No field-value comparison is performed: the child's ordering is
+-    /// authoritative, so the cursor only needs to find the boundary doc by its
+-    /// unique docID. This is correct for any ORDER BY (including legacy
+-    /// docID-only cursors against a field-ordered query).
+-    async fn populate_backward_buffer_slow(&mut self) -> Result<()> {
+-        let before_doc_id = self.before.as_ref().map(|c| c.doc_id.clone());
+-        // +1 to detect has_prev; `None` means unbounded (return all rows).
+-        let window_size = self.limit.map(|lim| lim as usize + 1);
+-        while self.inner.next().await? {
+-            let value = self.inner.value();
+-            if let Some(boundary) = before_doc_id.as_deref() {
+-                // The `before` doc itself is excluded; stop on exact match.
+-                if value.doc_id() == Some(boundary) {
+-                    break;
+-                }
+-            }
+-            let doc = value.deep_clone();
+-            self.buffer.push_back(doc);
+-            if window_size.is_some_and(|w| self.buffer.len() > w) {
+-                self.buffer.pop_front();
+-            }
+-        }
+-        if let Some(lim) = self.limit {
+-            if self.buffer.len() > lim as usize {
+-                self.has_prev = true;
+-                self.buffer.pop_front();
+-            }
+-        }
+-        Ok(())
+-    }
+-
+-    /// Capture first/last snapshots from the buffer and set `has_next`.
+-    /// Called after either fast or slow population.
+-    fn populate_snapshots_after_buffer(&mut self) {
+-        let map = self.inner.document_map();
+-        if let Some(first) = self.buffer.front() {
+-            self.first_snapshot = Some(Self::snapshot_from_doc(first, map, &self.order_fields));
+-        }
+-        if let Some(last) = self.buffer.back() {
+-            self.last_snapshot = Some(Self::snapshot_from_doc(last, map, &self.order_fields));
+-        }
+-        // has_next is always true when a `before` token was provided, because the
+-        // caller of this page knows there are rows on the next (forward) page.
+-        self.has_next = self.before.is_some();
+-        self.finalize_page_info();
+-    }
+ }
+ 
++include!("vive_cursor_forward_binding.rs");
++include!("vive_cursor_backward_binding.rs");
++
+ /// Page-info emitted once the node is drained.
+ pub struct CursorPageInfo {
+     pub has_next: bool,
+@@ -382,16 +195,7 @@
+         self.end_cursor = None;
+         self.buffer.clear();
+         self.buffer_populated = false;
+-        self.state = match self.direction {
+-            CursorDirection::Forward => {
+-                if self.index_seek_active || self.after.is_none() {
+-                    CursorState::Collecting
+-                } else {
+-                    CursorState::SkippingUntilAfter
+-                }
+-            }
+-            CursorDirection::Backward => CursorState::Collecting,
+-        };
++        self.state = CursorState::Initial;
+         self.exec_info = ExecInfo::default();
+         self.inner.init().await
+     }
