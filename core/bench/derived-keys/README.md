@@ -18,6 +18,8 @@ Lake tracks the embedded library as an explicit text input. An isolated [increme
 
 ## Measured compiler change
 
+**Historical experiment, not an accepted performance gain.** Subsequent uninstrumented Clang testing found that allocation elimination can also erase an observable refusal: an `owner.from`/drop client returned its success value without calling a deliberately failing allocator. Instrumented tests below do not establish that release behavior. The allocation boundary must preserve the failure outcome, and the comparison must be repeated with that same boundary on both compiler versions before claiming a safety-preserving speedup. The original data is retained to explain the finding.
+
 Baseline: `08d3c7ada0edcb57104d01f9827a6debe6a2cf9c`. Candidate: `ba754bdd8f8a1c416304dfbd0ef7c8b24838e867`. Both compile the unchanged baseline collection workload: construction, duplicate/replacement operations, hit/miss queries, extraction and destruction. Inputs are created inside the timed call. This is a comparison between two Vive compiler implementations, not a Rust comparison or an actual DefraDB query benchmark.
 
 On one Linux x86-64 host, pinned to CPU 95, Clang 18.1.3 compiled each generated file with `-std=c11 -O3 -march=x86-64-v3 -DVIVE_OBSERVE=0` and its matching runtime. The existing [driver](../owned-vector/driver.c) uses `CLOCK_MONOTONIC`. Twelve paired blocks alternate execution order, eight complete calls per sample. The final source-library refactor produced the same optimized map/set instruction bytes as the measured candidate. All five workload variants matched the independent [Python oracle](../owned-collections/oracle.py) at nine sizes, including 65,536.
