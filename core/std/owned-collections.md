@@ -5,8 +5,8 @@ Import a collection relative to your source file. Its representation is private,
 | Library | Public operations | Ownership on success |
 | --- | --- | --- |
 | [Deque<T>](owned_deque.vive) | `deque_init`, `deque_push_front/back`, `deque_pop_front/back`, `deque_len`, `deque_open/close`, `deque_drop` | Push moves the item in; pop moves the resident item out. Indexed open/close permits reading or editing a resident item. |
-| [HashMap<K,V>](owned_hash_map.vive) | `map_init`, `map_put`, `map_insert`, `map_contains`, `map_open/close`, `map_take_entry`, `map_remove`, `map_len`, `map_drop` | Put replaces the value of an equal key and keeps the original key. Insert keeps the original pair on a duplicate, drops the incoming pair, and returns an inserted flag. |
-| [HashSet<K>](owned_hash_set.vive) | `set_init`, `set_insert`, `set_contains`, `set_take`, `set_erase`, `set_len`, `set_drop` | Duplicate insert drops the incoming key and returns zero. Take returns the original stored key; erase drops it. |
+| [HashMap<K,V>](owned_hash_map.vive) | `map_init`, `map_put`, `map_insert`, `map_contains`, `map_get`, `map_get_key_value`, `map_open/close`, `map_take_entry`, `map_remove`, `map_len`, `map_drop` | Put replaces the value of an equal key and keeps the original key. Insert keeps the original pair on a duplicate, drops the incoming pair, and returns an inserted flag. |
+| [HashSet<K>](owned_hash_set.vive) | `set_init`, `set_insert`, `set_contains`, `set_get`, `set_take`, `set_erase`, `set_len`, `set_drop` | Duplicate insert drops the incoming key and returns zero. Take returns the original stored key; erase drops it. |
 
 Failed allocation during insertion leaves both the collection and the incoming values with the caller. A membership query, successful or not, keeps its query key. On a hit, `map_take_entry` returns the original stored key **and** its value; `map_remove` drops the stored key and transfers the value. A miss leaves the outputs vacant. Dropping a collection drops everything still in it. The [example](../examples/owned-collections.vive) passes a record containing an owned payload through a deque and a map:
 
@@ -14,6 +14,8 @@ Failed allocation during insertion leaves both the collection and the incoming v
 lake exe vive run examples/owned-collections.vive
 # {"status":"ok","result":42}
 ```
+
+**Borrowed lookup.** `map_get_key_value` returns references to the stored key and value. `map_get` returns the value alone, and `set_get` returns the stored key. All three take a shared reference to the collection and another to a query of the same key type. The result borrows the collection, so the caller can free an independent equal query before using the resident data. The checker keeps the collection immutable while the result is live. [Borrowed lookup examples](../bench/borrowed-hash/collections.vive)
 
 **Reading a move-only element.** On a hit, `map_open map query ticket value` returns the actual resident value. The private ticket owns the map, the original stored key, its hash and the index of the temporarily vacant bucket. The checker rejects another use of the map until `map_close ticket value map` puts the value back in that bucket. Close neither hashes the key nor allocates. `deque_open` uses a logical index and has the same ownership rule. On a miss the collection stays live. Dropping a ticket instead destroys the remaining collection and, for a map, the stored key; the caller still owns the extracted item and must move it or drop it.
 
