@@ -1,0 +1,21 @@
+{
+  "profile": "experimental IEEE scalar region",
+  "source_revision": "3d11f3dd56f2dbb067c9964335805956fe6232d8",
+  "defradb_revision": "76e33a06a85d4e5108a59f2aac92070df70e51de",
+  "oracle": "serde_json 1.0.149 Number::as_f64, float_roundtrip/raw_value/std, arbitrary_precision disabled",
+  "target": "Apple M5 Max, arm64, Apple Clang 21.0.0 (clang-2100.3.34.2)",
+  "lean": "4.19.0",
+  "cases": 3376,
+  "variants": {"PosInt": 1710, "NegInt": 626, "Float": 1040},
+  "mismatches": {"typed_reference": 0, "emitted_native_called_from_rust": 0},
+  "rounding_controls": {"mode": "upward", "refusals_with_unchanged_output": 3},
+  "witness_bits": {
+    "u64 9007199254740993": "4340000000000000",
+    "u64 9007199254740995": "4340000000000002",
+    "u64 18446744073709551615": "43f0000000000000",
+    "i64 -9223372036854775808": "c3e0000000000000",
+    "f64 negative zero": "8000000000000000",
+    "f64 least positive subnormal": "0000000000000001"
+  },
+  "stored_query_integration": "unrun for this replacement"
+}

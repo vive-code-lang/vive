@@ -1,0 +1,13 @@
+[package]
+name = "vive-number-oracle"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = { version = "=1.0.149", features = ["float_roundtrip", "raw_value"] }
+serde_core = "=1.0.228"
+
+[[bin]]
+name = "number-oracle"
+path = "oracle.rs"
