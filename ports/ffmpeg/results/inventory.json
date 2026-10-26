@@ -1,0 +1,96 @@
+{
+  "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "rows": [
+    {
+      "family": "decoders",
+      "upstream_registered": 607,
+      "vive_profiles": [
+        "pcm_alaw",
+        "pcm_mulaw",
+        "qoi",
+        "adpcm_ima_wav",
+        "flac"
+      ],
+      "inside_upstream_ffmpeg": [
+        "pcm_alaw",
+        "pcm_mulaw",
+        "qoi",
+        "adpcm_ima_wav"
+      ]
+    },
+    {
+      "family": "encoders",
+      "upstream_registered": 275,
+      "vive_profiles": [
+        "pcm_alaw",
+        "pcm_mulaw",
+        "qoi"
+      ],
+      "inside_upstream_ffmpeg": [
+        "pcm_alaw",
+        "pcm_mulaw",
+        "qoi"
+      ]
+    },
+    {
+      "family": "demuxers",
+      "upstream_registered": 366,
+      "vive_profiles": [
+        "wav",
+        "yuv4mpegpipe",
+        "flac"
+      ],
+      "inside_upstream_ffmpeg": [
+        "yuv4mpegpipe"
+      ]
+    },
+    {
+      "family": "muxers",
+      "upstream_registered": 184,
+      "vive_profiles": [
+        "wav",
+        "yuv4mpegpipe"
+      ],
+      "inside_upstream_ffmpeg": [
+        "yuv4mpegpipe"
+      ]
+    },
+    {
+      "family": "filters",
+      "upstream_registered": 593,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    },
+    {
+      "family": "parsers",
+      "upstream_registered": 68,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    },
+    {
+      "family": "bsfs",
+      "upstream_registered": 50,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    },
+    {
+      "family": "protocols",
+      "upstream_registered": 54,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    },
+    {
+      "family": "indevs",
+      "upstream_registered": 20,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    },
+    {
+      "family": "outdevs",
+      "upstream_registered": 10,
+      "vive_profiles": [],
+      "inside_upstream_ffmpeg": []
+    }
+  ],
+  "scope": "Names in the upstream source registry, including optional and platform-specific components. A listed Vive profile covers only the cases in the acceptance suite. Counts do not measure implementation effort or feature parity."
+}

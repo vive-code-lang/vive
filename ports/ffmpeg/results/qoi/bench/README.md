@@ -1,6 +1,6 @@
 # QOI callback timing
 
-On this Apple M5 Max, checked Vive encoded the repeating RGBA frame in about half the time of stock FFmpeg. The 512×384 photograph was close to parity. The first run measured 3.5% less time to encode and 1.7% more to decode. Repeating the same schedule measured 1.5% less and 0.9% more, respectively. Both codecs produced identical QOI packets and decoded every source pixel for all four inputs. [Repeat samples](replay/timings.tsv) · [Repeat summary](replay/summary.tsv)
+On this Apple M5 Max, checked Vive encoded the repeating RGBA frame in about half the time of stock FFmpeg. For the 512×384 photograph, the first run’s median paired Vive/stock ratios were 0.966 for encoding and 1.017 for decoding. Repeating the schedule gave 0.985 and 1.009, respectively. Both codecs produced identical QOI packets and decoded every source pixel for all four inputs. [Repeat samples](replay/timings.tsv) · [Repeat summary](replay/summary.tsv)
 
 | RGBA input | Size | Encode, stock / Vive (ms) | Vive / stock | Decode, stock / Vive (ms) | Vive / stock |
 | --- | --- | ---: | ---: | ---: | ---: |

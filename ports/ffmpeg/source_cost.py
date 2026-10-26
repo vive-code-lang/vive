@@ -68,7 +68,7 @@ def main():
         paths = [str(p.relative_to(root)) for p in PORT.iterdir()] + ["core/std/byte_io.vive"]
         read = lambda path: (root / path).read_text()
     applications = sorted(p for p in paths if p.startswith("ports/ffmpeg/") and p.endswith(".vive") and p.count("/") == 2)
-    host = [p for p in ("core/std/byte_io.vive", "ports/ffmpeg/main.c", "ports/ffmpeg/image.c",
+    host = [p for p in ("core/std/byte_io.vive", "core/std/bit_reader.vive", "ports/ffmpeg/main.c", "ports/ffmpeg/image.c",
                         "ports/ffmpeg/video_stream.c", "ports/ffmpeg/media.h") if p in paths]
     for path in applications + host:
         rows.append(counter(encodings, path, [read(path)]))
