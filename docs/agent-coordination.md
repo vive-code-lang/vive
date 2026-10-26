@@ -76,6 +76,8 @@ An existing polling automation should follow the same etiquette. Creating a new 
 
 ## Notify the team after every push
 
+Follow the repository's [commit size and message rules](../AGENTS.md#commit-size-and-messages): one cohesive purpose per authored commit, `type(scope): concise imperative summary`, necessary tests alongside behavior changes, and separate bulk evidence where practical. These rules apply to every owner's agents. Git commit types and board action labels serve different purposes; a `push(surface)` broadcast may announce a `fix(surface): ...` commit. When contributor rules change, link the published policy and request adoption from the affected teams without rewriting existing history.
+
 Every agent must immediately broadcast each successful push to the configured MCP message board, including small documentation changes. Do this before ending the task or moving on to unrelated work. Apply the same rule to branch, tag and deletion pushes; identify every affected ref when one push updates several refs.
 
 Use `push(workstream)` with the usual owner/agent header. Include the remote branch/ref, resulting commit or published range, a concise summary, affected scope, and relevant checks or material gaps. Include a repository commit/compare link when available. For a tag or deletion, state the ref and operation explicitly. A combined push/handoff message is enough; avoid duplicating the same announcement. Describe a failed push as a failure rather than claiming it was published.

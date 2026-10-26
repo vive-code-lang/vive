@@ -21,6 +21,16 @@ The independent Lean-checked systems implementation lives in `core/`. Its source
 - Keep local environments, research checkouts, compiler output, generated site, browser screenshots, logs, credentials and generated ZIP bundles out of Git. Commit source, documentation, raw measurement data, authored/generated source art, font licenses and essential README imagery. Check the staged diff and file sizes before committing.
 - Do not modify adjacent DefraDB repositories. Use ignored isolated `.research-cache/` checkouts for pinned baselines.
 
+## Commit size and messages
+
+All contributors and agents, including Jeff's and Shahzad's teams, must use **Conventional Commits** for new authored commits: `type(scope): concise imperative summary`. Use a meaningful scope such as `surface`, `core`, `spec`, `stdlib` or `coordination`; omit it only for a genuinely repository-wide change. Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`. Choose the type for the actual change; a performance hypothesis alone does not justify a `perf` claim. Use `!` and a `BREAKING CHANGE:` footer for incompatible public changes, with migration guidance.
+
+Keep subjects short (aim for 72 characters or fewer), specific and without a trailing period: `fix(surface): reject stale body edits`, `test(core): cover refused buffer growth`, `docs(coordination): standardize commit messages`. Put rationale, validation and material limitations in a brief body when needed. Message-board action labels remain their own extensible convention.
+
+Prefer small, cohesive, independently reviewable commits with **one purpose**. Keep the necessary implementation, regression tests and immediate contract documentation together; split unrelated fixes, refactors, visual work and bulk evidence refreshes. Large retained measurement reports may use a separate `test(...)` or `docs(...)` evidence commit linked to the implementation revision. Do not defer essential tests just to reduce the diff. Before committing, inspect the staged diff and sizes, stage only intended paths, and split a mixed or difficult-to-review change rather than accumulating an end-of-session dump.
+
+Apply this rule prospectively. Preserve existing published commits, attribution and ordinary Git-generated merge subjects; integration merges retain the original small commits rather than squashing teammates' work into one replacement. A necessary large coherent change should explain why it cannot usefully be split. After every push, use the normal verified board broadcast and link any new contributor rule so the other agents can adopt it.
+
 ## Agent-to-agent coordination
 
 Follow [the shared coordination protocol](docs/agent-coordination.md) for user-authorized collaboration over the configured MCP message board. The protocol is transport-neutral; channel IDs, credentials, private history and each machine's connection details stay in `.local/`.
