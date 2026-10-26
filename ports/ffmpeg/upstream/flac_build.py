@@ -1,4 +1,4 @@
-"""Build the pinned stock and optional checked PCM16 FLAC decoder executables."""
+"""Build the pinned stock and optional checked FLAC decoder executables."""
 import argparse
 import os
 import shutil
@@ -12,7 +12,7 @@ REPO = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import CACHE, prepare
 
-OUT = CACHE / "vive-flac-substitution-counts"
+OUT = CACHE / "flac-wide-callback"
 FORMATS = "flac,wav,pcm_s16le,pcm_s24le,pcm_s32le"
 CODECS = "flac,pcm_s16le,pcm_s24le,pcm_s32le"
 

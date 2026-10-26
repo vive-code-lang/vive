@@ -10,8 +10,8 @@ bool vive_flac_frame(const uint8_t *src, size_t size, uint8_t *pcm, size_t capac
                      uint64_t *pcm_bytes, uint64_t *consumed_bytes)
 {
     const char *mode = getenv("VIVE_FLAC_PROBE");
-    fprintf(stderr, "Vive FLAC %s ch=%llu max=%llu\n", mode,
-            (unsigned long long)channels, (unsigned long long)max_block);
+    fprintf(stderr, "Vive FLAC %s ch=%llu max=%llu bps=%llu\n", mode,
+            (unsigned long long)channels, (unsigned long long)max_block, (unsigned long long)bps);
     if (!strcmp(mode, "refuse"))
         return false;
     *pcm_bytes = capacity - !strcmp(mode, "short");
