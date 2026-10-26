@@ -9,3 +9,14 @@ The resource test holds an explicitly settled value in the table. It constructs 
 ```sh
 CC=gcc python3 bench/map-entry/check.py --sanitize
 ```
+
+## Native lifecycles
+
+The four arms insert `n` two-word owned keys and two-word values, probe `n` independently allocated queries, replace each hit with a new owned value, cancel misses and drain in ascending key order. Removal allocates one independent query per key. The cases cross 25% or 75% probe hits, sequential or permuted key order, and growth from empty or upfront reservation.
+
+The composed Vive control uses `map_open` and, on a vacancy, `map_insert` on the same compiler and table implementation as the entry API. Rust uses its standard occupied/vacant entry API with the same structural word hash. C++ uses `try_emplace`, `find` and `extract` on its hash map. All four arms must match the independently computed digest and the expected number of two-word payloads.
+
+```sh
+CC=clang CXX=clang++ RUSTC=rustc python3 bench/map-entry/measure.py \
+  --out /tmp/vive-map-entry --source-revision "$(git rev-parse HEAD)" --cpu 30
+```

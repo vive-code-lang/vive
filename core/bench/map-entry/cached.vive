@@ -1,0 +1,18 @@
+import ../../std/owned_hash_map.vive
+
+type Vacant = MapVacant<owner,owner>
+
+proc open_entry in map:HashMap<owner,owner> key:owner occ?:MapEntry<owner,owner> value?:owner vac?:Vacant ok occ value err vac
+  call map_entry<owner,owner> map key occ value vac ?
+  return ok
+end
+
+proc cancel_entry in vac:Vacant map?:HashMap<owner,owner> key?:owner ok map key err vac
+  call map_vacant_close<owner,owner> vac map key ?
+  return ok
+end
+
+proc insert_entry in vac:Vacant value:owner map?:HashMap<owner,owner> ok map err vac value
+  call map_vacant_insert<owner,owner> vac value map ?
+  return ok
+end
