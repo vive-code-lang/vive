@@ -1,0 +1,89 @@
+--- a/crates/query/src/query_parse/parser.rs
++++ b/crates/query/src/query_parse/parser.rs
+@@ -459,6 +459,7 @@
+         .iter()
+         .filter(|d| matches!(d, Definition::Operation(_)))
+         .count();
++    let operation_name = operation_name.filter(|name| !name.is_empty());
+     if operation_count > 1 && operation_name.is_none() {
+         return Err(QueryError::parse(
+             "Must provide operation name if query contains multiple operations.",
+@@ -617,6 +618,9 @@
+         .iter()
+         .filter(|&&x| x)
+         .count();
++    if let Some(name) = operation_name.filter(|_| op_count == 0) {
++        return Err(QueryError::parse(format!("Unknown operation named \"{name}\".")));
++    }
+     if op_count > 1 {
+         return Err(QueryError::parse(
+             "Cannot mix queries, mutations, and subscriptions in same request",
+--- a/crates/query/src/runner/turn.rs
++++ b/crates/query/src/runner/turn.rs
+@@ -246,7 +246,7 @@
+                             .await
+                     }
+                 }
+-                ParsedOperation::Mutation { explain, .. } => {
++                ParsedOperation::Mutation { mutations, explain } => {
+                     if let Some(explain_type) = explain {
+                         self.with_collection_provider(txn_provider)
+                             .explain_mutation_with_identity(&request.query, identity, explain_type)
+@@ -266,15 +266,16 @@
+                         let attempt = mutator
+                             .with_prepared_inputs(inputs.clone())
+                             .unwrap_or_else(|| mutator.clone());
+-                        scoped_runner
+-                            .execute_mutation_internal_with_vars(
+-                                &request.query,
+-                                attempt,
+-                                identity,
+-                                variables.as_ref(),
+-                                Some(txn_ctx.doc_fetcher()),
+-                            )
+-                            .await
++                        let runner = scoped_runner.for_caller(identity.as_ref());
++                        // Keep the large mutation state machine off the Tokio worker stack.
++                        Box::pin(runner.execute_parsed_mutations(
++                            mutations,
++                            attempt,
++                            identity,
++                            Some(txn_ctx.doc_fetcher()),
++                            None,
++                        ))
++                        .await
+                     }
+                 }
+                 ParsedOperation::Subscription { .. } => Err(QueryError::parse(
+--- a/crates/query/src/runner/mutation.rs
++++ b/crates/query/src/runner/mutation.rs
+@@ -160,29 +160,6 @@
+             }
+         });
+         execution.await
+-    }
+-
+-    /// Execute a GraphQL mutation with a specific mutator, caller_identity, and variables.
+-    pub(crate) async fn execute_mutation_internal_with_vars(
+-        &self,
+-        mutation_str: &str,
+-        mutator: Arc<dyn DocMutator>,
+-        caller_identity: Option<Did>,
+-        variables: Option<&RapidHashMap<String, JsonValue>>,
+-        fetcher_override: Option<Arc<dyn crate::fetcher::DocFetcher>>,
+-    ) -> Result<JsonValue> {
+-        let mutations = parse_mutations_with_limits(mutation_str, variables, self.query_limits)?;
+-        // What this request writes is created by its caller.
+-        let runner = self.for_caller(caller_identity.as_ref());
+-        // Keep the large mutation state machine off the Tokio worker stack.
+-        Box::pin(runner.execute_parsed_mutations(
+-            mutations,
+-            mutator,
+-            caller_identity,
+-            fetcher_override,
+-            None,
+-        ))
+-        .await
+     }
+ 
+     /// Execute pre-parsed mutations, skipping redundant GraphQL parsing.
