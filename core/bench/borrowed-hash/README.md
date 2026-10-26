@@ -1,6 +1,6 @@
 # Borrowed hash-table lookups
 
-[Release timings and allocation counts](RESULTS.md)
+[Release timings and allocation counts](RESULTS.md) · [Read and write probe comparison](PROBE_RESULTS.md)
 
 `check.py` compares immutable structural hashes with an independent word-stream oracle while a nested span and a resource awaiting settlement are live. `check_collections.py` exercises both public getters with separate, equal query owners and a pair of unequal keys with the same full hash. The caller frees the query, reads the original resident, and queries again using the resident key. Both native checks support `--sanitize`.
 
