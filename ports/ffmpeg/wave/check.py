@@ -232,7 +232,12 @@ def check_cli(lib, cli, ffmpeg, tmp):
         assert select.select([p.stdout],[],[],5)[0] and p.stdout.read(len(frame)) == frame
         p.stdin.write(frame+b"\x12")
         p.stdin.close()
-        assert p.stdout.read() == frame and p.wait(timeout=5) != 0
+        p.stdin = None
+        tail, partial_stderr = p.communicate(timeout=5)
+        partial_status = p.returncode
+        assert tail == frame
+        expected_error = b"invalid or unsupported input, or media I/O failed\n"
+        assert partial_status == 1 and partial_stderr == expected_error, (partial_status, partial_stderr)
 
     # A raw-to-WAVE pipe emits its open header before any input samples,
     # then withholds a split interleaved frame until its last byte arrives.
@@ -254,7 +259,8 @@ def check_cli(lib, cli, ffmpeg, tmp):
     oracle = tmp / "custom-stock.wav"
     run([ffmpeg,"-y","-v","error","-f","wav","-i","-","-c:a","pcm_s24le","-bitexact","-f","wav",oracle],custom)
     assert target.read_bytes() == oracle.read_bytes() and demux(lib,target.read_bytes())[-1] == 7
-    return {"source_matrix":cases,"six_channel_partial_eof":{"published_bytes":2*len(frame),"refused_tail":1},
+    return {"source_matrix":cases,"six_channel_partial_eof":{"published_bytes":2*len(frame),"refused_tail":1,
+                                                               "exit_status":partial_status,"stderr":partial_stderr.decode()},
             "raw_to_open_wave":{"header_before_input":len(header),"frame_before_eof":len(frame)},
             "repacked_pipe_mask":7}
 
