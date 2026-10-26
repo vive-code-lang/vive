@@ -1,5 +1,5 @@
 import Vive.Values.WindowBounds
-import Vive.Values.Run
+import Vive.Values.ReferenceFacts
 
 namespace Vive.Values.Window
 open Reference
@@ -16,14 +16,8 @@ private theorem seen (h : readArg s a = .ok w) : (project i s m).arg a = w := by
 
 private theorem extent (h : readWords s i = .ok xs) : (project i s m).length = xs.size := by
   change (readLength s m i).toOption.getD 0 = xs.size
-  cases found : liveAt s i with
-  | error => simp [readWords, found, bind, Except.bind] at h
-  | ok v =>
-    cases v <;> simp [readWords, readLength, found, bind, Except.bind, pure, Except.pure] at h ⊢
-    all_goals try (subst xs; simp [Except.toOption, Array.toSubarray, Subarray.size])
-    case reference v =>
-      cases v <;> simp [readWords, readLength, found, bind, Except.bind, pure, Except.pure] at h ⊢
-      subst xs; simp [Except.toOption, Array.toSubarray, Subarray.size]
+  rw [readLength_of_readWords h]
+  rfl
 
 private theorem write_permits (p : Config) (shape : p.slots = s.size) (d : Nat)
     (meaning : e.means (project p.span s m) w) :

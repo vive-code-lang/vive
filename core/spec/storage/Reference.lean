@@ -24,6 +24,20 @@ def main (args : List String) : IO Unit := do
   convert p [0] [9,9] [9,9] none
   convert p [0,1,0,4] [9] [9] none
   convert p [] [] [] (some 0)
+  let inplace := fun before after result fault => verify p "captured_inplace"
+    [.mutbytes (bytes before), .word 2] result [after] fault
+  inplace [0,0,1,0,0,4] [0,0,3,0,0,6] (some 6) false
+  inplace [0,0,1,0,0,13] [0,0,3,0,0,13] none false
+  inplace [0,0,1,0,0,14] [0,0,3,0,0,14] none true
+  inplace [255,255,255] [255,255,255] none false
+  inplace [0,0,1,9] [0,0,1,9] none false
+  inplace [] [] (some 0) false
+  verify p "captured_separate"
+    [.bytes (bytes [1,0,0,4,0,0]), .mutbytes (bytes [9,9,9,9,9,9,9]), .word 2]
+    (some 6) [[1,0,0,4,0,0], [0,0,3,0,0,6,9]]
+  verify p "captured_separate"
+    [.bytes (bytes [1,0,0,4,0,0]), .mutbytes (bytes [9,9,9]), .word 2]
+    none [[1,0,0,4,0,0], [9,9,9]]
   verify p "share" [.mutbytes (bytes [3,4])] (some 7) [[7,4]]
   verify p "share" [.mutbytes (bytes [250,7])] none [[250,7]]
-  IO.println "reference: 7 map cases and 2 read-only reborrow cases passed"
+  IO.println "reference: 15 map cases and 2 read-only reborrow cases passed"

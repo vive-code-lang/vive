@@ -299,6 +299,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .equal .. | .compareKeys .. | .compareRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
+/-- A call moves its arguments out of the caller, then restores exactly those
+    slots on either ordinary return. The callee can change every passed slot. -/
+def moveArgs (slots : Slots) (args : List Nat) : Slots :=
+  args.foldl (fun s i => s.set! i none) slots
+
+def restoreArgs (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
+  args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i returned[j]!) saved
+
 end Reference
 
 open Reference
@@ -345,13 +353,13 @@ private def exec (p : Checked) (policy : RunPolicy) :
       match stack with
       | [] => return (.returned ok f.slots, mem)
       | k :: rest =>
-        let slots := k.args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i f.slots[j]!) k.caller.slots
+        let slots := restoreArgs k.caller.slots k.args f.slots
         exec p policy fuel { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
     | .jump pc => exec p policy fuel { f with pc } stack mem
     | .step (.call name _ args) yes no =>
       let callee ← findProc p name
       let values := args.map (fun i => f.slots[i]!)
-      let saved := args.foldl (fun s i => s.set! i none) f.slots
+      let saved := moveArgs f.slots args
       let k := Continuation.mk { f with slots := saved } args yes no
       exec p policy fuel (frame callee values.toArray) (k :: stack) mem
     | .step op yes no =>

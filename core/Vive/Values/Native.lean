@@ -2,6 +2,8 @@ import Vive.Values.CLayout
 import Vive.Values.CByteMap
 import Vive.Values.ByteRanges
 import Vive.Values.WindowReference
+import Vive.Values.RangeBounds
+import Vive.Values.RangeReference
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -107,7 +109,7 @@ private def tableDeclaration (words : Array UInt64) (width : WordWidth) : String
     String.intercalate ",\n" rows.toList ++ "\n  };"
 
 private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (window : Option (Window.Plan e.proc)) : Result String := do
+    (window : Option (Window.Plan e.proc)) (ranges : Range.Plan e.proc) (hot : Bool) : Result String := do
   let r := e.place
   let a := e.arg
   let success := fun stmt => stmt ++ " " ++ go yes
@@ -139,13 +141,13 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map a) ++ "}"
     return cond ("vv_owner_from(&" ++ r i ++ ", " ++ initial ++ ", " ++ toString words.length ++ ")") yes no
   | .store i idx val =>
-    return guarded (a idx ++ " < " ++ r i ++ ".len")
-      (r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";")
+    let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
+    return if ranges.admits hot pc i idx then success write else guarded (a idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx | .byteLoad dst i idx .u8 =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
     let bounded : Bool := match op with
-      | .load .. => window.any (·.admits pc i idx)
+      | .load .. => window.any (·.admits pc i idx) || ranges.admits hot pc i idx
       | _ => false
     return if bounded then success read else guarded (a idx ++ " < " ++ src ++ ".len") read
   | .byteLoad dst i idx layout =>
@@ -231,11 +233,12 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
     return "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
       " " ++ cond "status" yes no ++ " }"
 
-private def Emitter.prototype (e : Emitter) : String :=
+private def Emitter.prototype (e : Emitter) (suffix : String := "") (outlined : Bool := false) : String :=
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     (if s.ty.isBorrowed then "const " else "") ++ e.layout.ctype s.ty ++
       (if s.ty.isByteView then " *a" else " *restrict a") ++ toString i
-  "static inline " ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ "(" ++
+  let qualifier := if outlined then "static __attribute__((noinline)) " else "static inline "
+  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ procName e.names e.proc.decl.name ++ suffix ++ "(" ++
     (if params.isEmpty then "void" else String.intercalate ", " params) ++ ")"
 
 private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String) := do
@@ -244,27 +247,42 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
   return ["  " ++ tableDeclaration words spec.width,
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
 
-private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
-  if let some spec := e.proc.decl.byteMap then
-    let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
-    return e.prototype ++ " {\n" ++ body ++ "\n}"
+private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × Nat))
+    (plans : List (List Nat)) (window : Option (Window.Plan e.proc))
+    (ranges : Range.Plan e.proc) (hot : Bool) (declaration : String) : Result String := do
   let locals := e.proc.decl.locals.zipIdx.map fun (s,j) =>
     "  " ++ e.layout.ctype s.ty ++ " " ++ e.place (e.proc.decl.args.length + j) ++ ";"
-  let code ← e.proc.reachable
-  let plans ← e.cleanups code
-  let window := Window.select e.proc
   let body ← code.mapM fun (ins,i) => do
     let stmt ← match ins with
       | .ret ok => pure (if ok then "return true;" else "return false;")
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
-      | .step op yes no => emitOp p e plans i op yes no window
+      | .step op yes no => emitOp p e plans i op yes no window ranges hot
     pure (label i ++ ": " ++ stmt)
   let exits ← plans.zipIdx.mapM fun (plan,i) => do
     let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
     return "F" ++ toString i ++ ": " ++ String.intercalate " " (drops ++ ["return -1;"])
-  return e.prototype ++ " {\n" ++ String.intercalate "\n"
+  return declaration ++ " {\n" ++ String.intercalate "\n"
     ((← e.tabulation p) ++ locals ++ ["  goto L0;"] ++ body ++ exits) ++ "\n}"
+
+private def Emitter.emit (e : Emitter) (p : Checked) : Result String := do
+  if let some spec := e.proc.decl.byteMap then
+    let body := byteMapBody spec (procName e.names spec.mapper) (e.faulty.contains spec.mapper)
+    return e.prototype ++ " {\n" ++ body ++ "\n}"
+  let code ← e.proc.reachable
+  let plans ← e.cleanups code
+  let window := Window.select e.proc
+  let plan := Range.select e.proc
+  if plan.guarded.isEmpty then return ← e.emitBody p code plans window plan false e.prototype
+  let fast ← e.emitBody p code plans window plan true (e.prototype "_range")
+  let checked ← e.emitBody p code plans window plan false (e.prototype "_checked" true)
+  let gate := String.intercalate " && " <| plan.guards.map fun (owner,n) =>
+    e.place n ++ " <= " ++ e.place owner ++ ".len"
+  let args := String.intercalate ", " <| (List.range e.proc.decl.args.length).map fun i => "a" ++ toString i
+  let call := fun suffix => procName e.names e.proc.decl.name ++ suffix ++ "(" ++ args ++ ")"
+  let wrapper := e.prototype ++ " {\n  if (" ++ gate ++ ") return " ++ call "_range" ++
+    ";\n  return " ++ call "_checked" ++ ";\n}"
+  return String.intercalate "\n\n" [fast,checked,wrapper]
 
 private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>

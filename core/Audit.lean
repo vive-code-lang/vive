@@ -3,6 +3,7 @@ import Vive
 import Vive.Values.IndexedBuffer
 import Vive.Values.Loans
 import Vive.Values.WindowReference
+import Vive.Values.RangeReference
 
 /- Audit the transitive assumptions of the public Vive theorems in the built
    environment. This includes private helper proofs used by those theorems. -/

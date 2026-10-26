@@ -1,0 +1,69 @@
+import storage
+
+# Split a word stream into independent tag and payload output columns.
+private proc split in src:owner tags:owner values:owner stop:word ok = err =
+  locals i:word x:word tag:word low:word
+  set i 0
+head:
+  lt i stop -> step done
+step:
+  owner.load x src i else failed
+  shr tag x 8
+  and low x 255
+  owner.store tags i tag else failed
+  owner.store values i low else failed
+  add i i 1
+  jump head
+done:
+  return ok
+failed:
+  return err
+end
+
+proc run in n:word stop:word result?:word ok n stop result err n stop
+  locals src:owner tags:owner values:owner i:word x:word
+  owner.new src n else refused
+  owner.new tags n else first
+  owner.new values n else second
+  set i 0
+fill:
+  lt i n -> put ready
+put:
+  mul x i 1315423911
+  owner.store src i x else broken
+  add i i 1
+  jump fill
+ready:
+  call split src tags values stop -> ok_short failed_short
+ok_short:
+  set result 1
+  jump examine
+failed_short:
+  set result 0
+examine:
+  set i 0
+fold:
+  lt i n -> observe release
+observe:
+  owner.load x tags i else broken
+  mul result result 33
+  add result result x
+  owner.load x values i else broken
+  mul result result 33
+  add result result x
+  add i i 1
+  jump fold
+release:
+  drop values
+  drop tags
+  drop src
+  return ok
+second:
+  drop tags
+first:
+  drop src
+refused:
+  return err
+broken:
+  fault
+end

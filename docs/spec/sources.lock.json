@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "be7b505fd931064fb41bbf931c401ee5309db69f",
+  "reviewed_commit": "4026d0cb3227ce8b2f9342dbdb1a0f324e0b8fb7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -173,7 +173,19 @@
     },
     {
       "path": "core/std/rearrange.vive"
+    },
+    {
+      "path": "core/Vive/Values/ReferenceFacts.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeFacts.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeBounds.lean"
+    },
+    {
+      "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reviewed the 423cbc8 conditional byte-call loan theorem, positional resolver connection and unchanged admission behavior. Added ByteCalls to the source inventory. Type substitution, execution restoration, host provenance and native refinement retain separate evidence; Surface lowering and the paired contract revision remain unchanged."
+  "review_reason": "Reviewed 4026d0c bounded word-range selection, ordered call restoration, conditional reference load/store theorems and outlined checked fallback. Added four proof/analysis source paths. No source syntax, host ABI or Surface semantic change; native rendering and pointer validity remain separate."
 }
