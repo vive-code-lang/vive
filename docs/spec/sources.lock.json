@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "22ab1d4e7fcbca6657689faf010846a3a2f2398c",
+  "reviewed_commit": "1aba5507d04a2a4c6fb9ecc942bb5b6199386a90",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -190,5 +190,5 @@
       "path": "core/Vive/Values/RangeReference.lean"
     }
   ],
-  "review_reason": "Reconciled scalar-0 with Core 22ab1d4: retained packed reads/writes, signed words and host-authorized foreign boundaries; reviewed the additive pending-read library without changing the host ABI."
+  "review_reason": "Reviewed f9e378b ordinary refusal expansion and ownership/source-location checks; System grammar, runtime IR, native ABI and candidate Surface Result cleanup remain unchanged."
 }

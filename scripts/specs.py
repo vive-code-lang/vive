@@ -322,6 +322,7 @@ def conformance(lake=None):
         run([sys.executable, core / 'bench/byte-views/packed.py'])
         run([sys.executable, core / 'bench/byte-views/packed-write.py'])
         run([sys.executable, core / 'bench/signed-words/check.py'])
+        run([sys.executable, core / 'bench/value-syntax/propagate.py'])
         foreign_client = core / 'examples/resource/read-cursors.vive'
         foreign_provider = core / 'examples/resource/cursor.vive'
         foreign_export = [binaries['nativeC'], 'export', foreign_client, 'walk_pair', 'vive_walk_pair']
@@ -345,6 +346,7 @@ def conformance(lake=None):
               'packed_byte_reads': '162 inputs through reference, native and forced portable byte order',
               'packed_byte_writes': '328 inputs through reference, native and forced portable byte order; read-only writer rejected',
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
+              'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and foreign provider runtime behavior are not exercised by this harness.']}
     output = SHARED / 'results/conformance.json'
