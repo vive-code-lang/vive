@@ -1,0 +1,122 @@
+{
+  "runtime": "fc09155c15ee972453a04eae1f4735a66183d631",
+  "oracle_revision": "bf2113a06df163da4a2c9dc5204a48cc91888dea",
+  "campaign": "sanitized",
+  "case": "bad-marker-xerror",
+  "process": "stock ffmpeg",
+  "timeout_seconds": 30,
+  "completed": false,
+  "output_bytes": 0,
+  "stock_probe_exit": 1,
+  "stock_probe_packets": [],
+  "isolated_stock_replays": [
+    {
+      "exit": 183,
+      "probe_exit": 0,
+      "packets": [
+        {
+          "pts": 0,
+          "dts": -41,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 125,
+          "dts": 0,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 42,
+          "dts": 42,
+          "duration": 41,
+          "size": "75"
+        },
+        {
+          "pts": 83,
+          "dts": 83,
+          "duration": 41,
+          "size": "57"
+        },
+        {
+          "pts": 167,
+          "dts": 125,
+          "duration": 41,
+          "size": "43"
+        }
+      ]
+    },
+    {
+      "exit": 183,
+      "probe_exit": 0,
+      "packets": [
+        {
+          "pts": 0,
+          "dts": -41,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 125,
+          "dts": 0,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 42,
+          "dts": 42,
+          "duration": 41,
+          "size": "75"
+        },
+        {
+          "pts": 83,
+          "dts": 83,
+          "duration": 41,
+          "size": "57"
+        },
+        {
+          "pts": 167,
+          "dts": 125,
+          "duration": 41,
+          "size": "43"
+        }
+      ]
+    },
+    {
+      "exit": 183,
+      "probe_exit": 0,
+      "packets": [
+        {
+          "pts": 0,
+          "dts": -41,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 125,
+          "dts": 0,
+          "duration": 41,
+          "size": "43"
+        },
+        {
+          "pts": 42,
+          "dts": 42,
+          "duration": 41,
+          "size": "75"
+        },
+        {
+          "pts": 83,
+          "dts": 83,
+          "duration": 41,
+          "size": "57"
+        },
+        {
+          "pts": 167,
+          "dts": 125,
+          "duration": 41,
+          "size": "43"
+        }
+      ]
+    }
+  ]
+}

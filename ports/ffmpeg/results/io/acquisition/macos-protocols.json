@@ -1,0 +1,255 @@
+{
+  "implementation_commit": "fc09155c15ee972453a04eae1f4735a66183d631",
+  "baseline_commit": "0b7c70311617878a987bd61dd192677b0ff06bc1",
+  "checked_compiler": "4f0088599786dac617866c53603416c915ac46da",
+  "registered_codec_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "architecture": "macOS arm64",
+  "binary": "Complete linked selected binaries with client ASan/UBSan; codec/format static libraries are uninstrumented. The repeated-FD executable links those same three real commands and calls them directly.",
+  "file_descriptors": [
+    {
+      "route": "encode",
+      "condition": "none",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "encode",
+      "condition": "bad-input",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "encode",
+      "condition": "alias",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "encode",
+      "condition": "injected",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "remux",
+      "condition": "none",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "remux",
+      "condition": "bad-input",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "remux",
+      "condition": "alias",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "remux",
+      "condition": "injected",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "transcode",
+      "condition": "none",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "transcode",
+      "condition": "bad-input",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "transcode",
+      "condition": "alias",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "transcode",
+      "condition": "injected",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "image",
+      "condition": "none",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "image",
+      "condition": "bad-input",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "image",
+      "condition": "alias",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    },
+    {
+      "route": "image",
+      "condition": "injected",
+      "runs": 12,
+      "before": 3,
+      "after": 3
+    }
+  ],
+  "protocols_and_later_member": {
+    "seek": [
+      {
+        "route": "regular",
+        "seek": 1,
+        "size": 85517,
+        "pts": 0,
+        "packet_bytes": 2304
+      },
+      {
+        "route": "file-url",
+        "seek": 1,
+        "size": 85517,
+        "pts": 0,
+        "packet_bytes": 2304
+      },
+      {
+        "route": "pipe-number-regular",
+        "seek": 0,
+        "size": -78,
+        "pts": 0,
+        "packet_bytes": 2304
+      },
+      {
+        "route": "devfd-regular",
+        "seek": 1,
+        "size": 85517,
+        "pts": 0,
+        "packet_bytes": 2304
+      },
+      {
+        "route": "named-fifo",
+        "seek": 0,
+        "size": 0,
+        "pts": 0,
+        "packet_bytes": 2304
+      },
+      {
+        "route": "pipe-url",
+        "seek": 0,
+        "size": -78,
+        "pts": 0,
+        "packet_bytes": 2304
+      }
+    ],
+    "registered_image2": {
+      "previously_read_member_errno": 22,
+      "later_same_output_open": -22,
+      "later_expected": -22
+    }
+  },
+  "prospective_names_on_observed_volume": [
+    {
+      "case": "replacement staged before rollback unlink",
+      "status": 1,
+      "replacement_interposed": false,
+      "replacement_remains_at_its_original_name": true,
+      "replacement_link_count": 1,
+      "hole_absent": true,
+      "replacement_held_bytes_unchanged": true
+    },
+    {
+      "case": "1 dangling relative links through directory symlink",
+      "status": 1,
+      "target_absent": true,
+      "source_link_intact": true
+    },
+    {
+      "case": "2 dangling relative links through directory symlink",
+      "status": 1,
+      "target_absent": true,
+      "source_link_intact": true
+    },
+    {
+      "case": "same potential directory via symlink",
+      "status": 1,
+      "hole_absent": true
+    },
+    {
+      "case": "260th distinct inode at frame cap one",
+      "status": 1,
+      "late_member_preserved": true
+    },
+    {
+      "case": "unicode/case entry",
+      "name": "CAFÉ-FRAME-3.PNG",
+      "existed_before": false,
+      "status": 1,
+      "source_hole_absent": true,
+      "valid_frames": 0
+    },
+    {
+      "case": "unicode/case entry",
+      "name": "Cafè-frame-3.png",
+      "existed_before": true,
+      "status": 0,
+      "source_hole_absent": true,
+      "valid_frames": 1
+    },
+    {
+      "case": "unicode/case entry",
+      "name": "Cafè-frame-3.png",
+      "existed_before": false,
+      "status": 1,
+      "source_hole_absent": true,
+      "valid_frames": 0
+    },
+    {
+      "case": "unicode/case entry",
+      "name": "Cafè-frame-6.png",
+      "existed_before": false,
+      "status": 0,
+      "source_hole_absent": true,
+      "valid_frames": 1
+    },
+    {
+      "case": "unicode/case entry",
+      "name": "clean.qoi",
+      "existed_before": false,
+      "status": 0,
+      "source_hole_absent": true,
+      "valid_frames": 1
+    }
+  ],
+  "negative_control": {
+    "case": "replacement staged before rollback unlink",
+    "status": 1,
+    "replacement_interposed": true,
+    "replacement_remains_at_its_original_name": false,
+    "replacement_link_count": 0,
+    "hole_absent": true,
+    "replacement_held_bytes_unchanged": true
+  }
+}
