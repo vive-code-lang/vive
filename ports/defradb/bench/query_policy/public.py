@@ -27,6 +27,7 @@ START_OPTIONS = [
     "--document-acp-type", "none", "--no-telemetry", "--log-level", "error",
     "--no-signing", "--no-encryption", "--no-searchable-encryption",
 ]
+SERVER_ENV = {"RUST_LOG": "error"}
 
 
 def save(path, value):
@@ -79,9 +80,11 @@ def server(binary, store, evidence, timeout, server_cpus=None):
     if server_cpus is not None:
         command = ["taskset", "--cpu-list", ",".join(map(str, server_cpus)), *command]
     receipt = {"command": command, "cwd": str(evidence), "readiness": "TCP connect only",
+               "environment_overrides": SERVER_ENV,
                "requested_cpu_mask": server_cpus}
     with (evidence / "server.log").open("wb") as log:
-        process = subprocess.Popen(command, cwd=evidence, stdout=log, stderr=subprocess.STDOUT)
+        process = subprocess.Popen(command, cwd=evidence, stdout=log, stderr=subprocess.STDOUT,
+                                   env={**os.environ, **SERVER_ENV})
         receipt["pid"] = process.pid
         save(evidence / "server.json", receipt)
         try:
@@ -364,6 +367,7 @@ def measure(args, binaries):
     save(measured / "protocol.json", {
         "blocks": 24, "seed": args.seed, "plan": str(measured / "plan.json"),
         "warmups": 3, "repeated_requests": 64, "start_options": START_OPTIONS,
+        "server_environment_overrides": SERVER_ENV,
         "binaries": {k: str(v) for k, v in binaries.items()},
         "cpu_ticks_per_second": os.sysconf("SC_CLK_TCK"),
         "connection_policy": "One reusable HTTPConnection per fresh server; first request includes connect",
