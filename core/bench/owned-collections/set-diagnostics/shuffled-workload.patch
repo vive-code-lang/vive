@@ -1,0 +1,77 @@
+--- a/core/bench/owned-collections/collections.rs
++++ b/core/bench/owned-collections/collections.rs
+@@ -129,11 +129,15 @@
+         set.insert(Key::new(i));
+     }
+     let mut d = 0;
+-    for i in 0..=n {
+-        d = fold(d, u64::from(set.contains(&Key::new(i))));
++    let mask = n - 1;
++    for i in 0..n {
++        let visit = (i.wrapping_mul(2654435761).wrapping_add(109)) & mask;
++        d = fold(d, u64::from(set.contains(&Key::new(visit))));
+     }
++    d = fold(d, u64::from(set.contains(&Key::new(n))));
+     for i in (0..n).step_by(2) {
+-        let key = set.take(&Key::new(i)).unwrap();
++        let visit = (i.wrapping_mul(2246822509).wrapping_add(24690)) & mask;
++        let key = set.take(&Key::new(visit)).unwrap();
+         d = fold_record(d, key.group, &key.payload);
+     }
+     *out = d;
+--- a/core/bench/owned-collections/set.vive
++++ b/core/bench/owned-collections/set.vive
+@@ -48,7 +48,7 @@
+ end
+ 
+ proc set_run in n:word reserved:word result?:word ok n reserved result err n reserved
+-  locals set:HashSet<Key> i:word cap:word
++  locals set:HashSet<Key> i:word cap:word mask:word visit:word
+   set result 0
+   set cap 0
+   eq reserved 0 -> init reserve_n
+@@ -75,11 +75,15 @@
+   add i i 2
+   jump duplicate_loop
+ probes:
++  sub mask n 1
+   set i 0
+ probe_loop:
+   lt i n -> probe miss
+ probe:
+-  call probe_key set i result -> next_probe failed
++  mul visit i 2654435761
++  add visit visit 109
++  and visit visit mask
++  call probe_key set visit result -> next_probe failed
+ next_probe:
+   add i i 1
+   jump probe_loop
+@@ -90,7 +94,10 @@
+ remove_loop:
+   lt i n -> take finish
+ take:
+-  call take_key set i result -> next_remove failed
++  mul visit i 2246822509
++  add visit visit 24690
++  and visit visit mask
++  call take_key set visit result -> next_remove failed
+ next_remove:
+   add i i 2
+   jump remove_loop
+--- a/core/bench/owned-collections/collections.cpp
++++ b/core/bench/owned-collections/collections.cpp
+@@ -109,9 +109,11 @@
+     for (Word i = 0; i < n; ++i) items.insert(key(i));
+     for (Word i = 0; i < n; i += 2) items.insert(key(i));
+     Word digest = 0;
+-    fold_membership(digest, items, n);
++    const Word mask = n - 1;
++    for (Word i = 0; i < n; ++i) digest = 33 * digest + items.contains(key((i * 2654435761ull + 109) & mask));
++    digest = 33 * digest + items.contains(key(n));
+     for (Word i = 0; i < n; i += 2) {
+-        auto removed = items.extract(key(i));
++        auto removed = items.extract(key((i * 2246822509ull + 24690) & mask));
+         if (removed.empty()) return false;
+         fold(digest, removed.value().group, removed.value().payload);
+     }

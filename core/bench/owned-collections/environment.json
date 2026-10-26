@@ -26,8 +26,16 @@
   "histories": false,
   "clock": "CLOCK_MONOTONIC",
   "seed": 20261026,
-  "source_commit": "e998b767c431889cec33480f92a94cfbbdbe18d1",
-  "logical_cpu": 30,
-  "paired_blocks": 24,
-  "invocations_per_sample": 8
+  "measured_revision": "8d1aa9de2b8eec96ae1b92e5ccc8ba2e0656610a",
+  "runtime_headers": [
+    "core/runtime/allocation.h",
+    "core/runtime/values.h"
+  ],
+  "host": "codex-f89-cpu-0",
+  "cpu_affinity": 30,
+  "smt_sibling": 31,
+  "blocks": 24,
+  "repeats": 8,
+  "run_start_utc": "2026-10-26T04:16:44Z",
+  "run_end_utc": "2026-10-26T04:17:27Z"
 }
