@@ -193,6 +193,8 @@ def main() -> None:
                         help="Surface directory with vive; use its array and read-stream policies (requires --native-core)")
     parser.add_argument("--go-view-truncate", action="store_true",
                         help="clear the target collection's materialized view cache on whole-collection truncate")
+    parser.add_argument("--go-create-status", action="store_true",
+                        help="return HTTP 400 when a REST create matches a deleted document")
     parser.add_argument("--check", nargs="+", choices=["query", "crdt", "storage", "docid", "db"],
                         help="run these suites on the original and the integrated port")
     parser.add_argument("--guard-ffi-delete", action="store_true",
@@ -226,6 +228,8 @@ def main() -> None:
     if args.go_view_truncate:
         subprocess.run(["git", "apply", HERE / "view_truncate/upstream.patch"], cwd=checkout, check=True)
         shutil.copyfile(HERE / "tests/view_truncate.rs", checkout / "crates/db/tests/vive_view_truncate.rs")
+    if args.go_create_status:
+        subprocess.run(["git", "apply", HERE / "create_admission/rest_status.patch"], cwd=checkout, check=True)
     if args.guard_ffi_delete:
         subprocess.run(["git", "apply", HERE / "ffi_delete/upstream.patch"], cwd=checkout, check=True)
     if args.check:
