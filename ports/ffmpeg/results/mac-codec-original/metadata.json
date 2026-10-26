@@ -28,7 +28,6 @@
     "Memory: 128 GB"
   ],
   "vive_implementation": "arithmetic",
-  "source_snapshot": "ports/ffmpeg/g711.vive in the commit adding this measurement directory",
   "verification": {
     "cases": 8,
     "samples_per_case": 327680,
@@ -38,5 +37,7 @@
     "pair_order": "case order shuffled with Random(711); each case starts stock and Vive in eight blocks apiece",
     "clock": "CLOCK_MONOTONIC around AVCodec send/receive passes; preparation, warmup, flush and file I/O excluded",
     "cpu_pinning": false
-  }
+  },
+  "source_revision": "67e0ba03fa703877df1279014c52ed4e4a89811f",
+  "source_file": "ports/ffmpeg/g711.vive"
 }

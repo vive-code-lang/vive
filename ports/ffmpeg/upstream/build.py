@@ -39,7 +39,9 @@ def prepare(source, archive):
 def build(out, archive, library, jobs):
     out.mkdir(parents=True, exist_ok=True)
     mode = "vive" if library else "stock"
-    source = out / ("src-" + mode)
+    source, target = out / ("src-" + mode), out / mode
+    if source.is_symlink() or target.is_symlink():
+        raise ValueError(f"Choose a separate --out to build {mode}; this one links a shared reference")
     prepare(source, archive)
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
     if library:
@@ -54,7 +56,6 @@ def build(out, archive, library, jobs):
         if library.resolve() != staged:
             shutil.copyfile(library, staged)
         (source / "libavcodec/pcm.c").touch()
-    target = out / mode
     target.mkdir(exist_ok=True)
     flags = [*CONFIG]
     if library:

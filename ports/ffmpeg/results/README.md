@@ -1,0 +1,18 @@
+# Codec measurements
+
+The G.711 comparison links the same C driver to stock FFmpeg 8.1.1 and a build that calls the checked Vive codec. Each row reports the median paired **Vive time divided by stock time** on an Apple M5 Max. Lower is faster. Each implementation processes the same non-silent samples with one codec thread; packet creation and frame handling follow the same `AVCodec` API. The table-backed executable was 33,264 bytes larger than the stock FFmpeg executable. [Driver](../codec_bench.c) · [Protocol](../codec_bench.py)
+
+| Samples per packet | Operation | Arithmetic Vive | Vive with checked tables |
+|---:|---|---:|---:|
+| 160 | μ-law encode | 2.38× | 1.33× |
+| 160 | A-law encode | 2.48× | 1.33× |
+| 160 | μ-law decode | 1.27× | 1.12× |
+| 160 | A-law decode | 1.37× | 1.11× |
+| 4,096 | μ-law encode | 7.39× | 2.32× |
+| 4,096 | A-law encode | 7.46× | 2.30× |
+| 4,096 | μ-law decode | 2.73× | 1.26× |
+| 4,096 | A-law decode | 3.15× | 1.27× |
+
+The two cohorts each used 16 balanced stock/Vive blocks per case. Each candidate matched the stock output before timing. The arithmetic and table cohorts used the same stock harness binary. Their sample quartiles, throughput, code size, corpus and timing definitions are in the raw directories. [Arithmetic](mac-codec-original/) · [Checked tables](mac-codec-tabulated/)
+
+The process tests start a fresh program and include file I/O, startup, parsing, codec work, muxing and teardown. They compare both the narrower standalone command and the substituted upstream executable to their respective stock builds. A full-command ratio measures a different boundary from the table above. [Arithmetic standalone](mac-process-standalone/) · [Arithmetic upstream](mac-process-substituted/) · [Tabulated standalone](mac-process-table-standalone/) · [Tabulated upstream](mac-process-table-substituted/)

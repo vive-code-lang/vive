@@ -107,6 +107,49 @@ finish:
   return ok
 end
 
+# Each byte or 14-bit PCM bucket has one checked scalar result.
+private proc expand_mulaw in sample:word ok = err =
+  tabulate u16 256
+  locals alaw:word
+  set alaw 0
+  call g711_expand sample alaw else refused
+  return ok
+refused:
+  return err
+end
+
+private proc expand_alaw in sample:word ok = err =
+  tabulate u16 256
+  locals alaw:word
+  set alaw 1
+  call g711_expand sample alaw else refused
+  return ok
+refused:
+  return err
+end
+
+private proc compand_mulaw in sample:word ok = err =
+  tabulate u8 16384
+  locals alaw:word
+  set alaw 0
+  shl sample sample 2
+  call g711_compand sample alaw else refused
+  return ok
+refused:
+  return err
+end
+
+private proc compand_alaw in sample:word ok = err =
+  tabulate u8 16384
+  locals alaw:word
+  set alaw 1
+  shl sample sample 2
+  call g711_compand sample alaw else refused
+  return ok
+refused:
+  return err
+end
+
 private proc g711_decode in src:bytes dst:mutbytes alaw:word out?:word ok src dst alaw out err src dst alaw
   locals count:word space:word i:word at:word sample:word
   bytes.len count src
@@ -119,7 +162,13 @@ loop:
   lt i count -> one done
 one:
   bytes.load sample src i else refused
-  call g711_expand sample alaw else refused
+  eq alaw 0 -> mu a
+mu:
+  call expand_mulaw sample else refused
+  jump write
+a:
+  call expand_alaw sample else refused
+write:
   call write_le16 dst at sample else refused
   add i i 1
   add at at 2
@@ -145,7 +194,14 @@ loop:
   lt i count -> one done
 one:
   call read_le16 src at sample else refused
-  call g711_compand sample alaw else refused
+  shr sample sample 2
+  eq alaw 0 -> mu a
+mu:
+  call compand_mulaw sample else refused
+  jump write
+a:
+  call compand_alaw sample else refused
+write:
   bytes.store dst i sample else refused
   drop sample
   add at at 2

@@ -18,9 +18,11 @@ python3 ports/ffmpeg/upstream/build.py --vive-lib .research-cache/ffmpeg/vive/li
 python3 ports/ffmpeg/upstream/check.py --fate
 ```
 
+For a second archive, use a fresh `--out`. You can link its `stock` directory to the previously checked reference. The checker reads its six passing FATE receipts and compares the new output to its files.
+
 The resulting executables are `.research-cache/ffmpeg/vive-substitution/stock/ffmpeg` and `.research-cache/ffmpeg/vive-substitution/vive/ffmpeg`. The patched configure checks every entry point and links the supplied static archive through libavcodec’s ordinary native link dependencies.
 
-The checker exercises all 65,536 signed 16-bit values and all 256 G.711 codewords in mono and stereo across packet boundaries. It relinks the same FFmpeg objects with four test substitutes and verifies that each callback reaches its substitute and that both refusal and a short reported write fail the command. `--fate` runs FFmpeg’s A-law and μ-law codec, raw-muxer and WAV-seek regression cases and directly compares the four encoded files. These tests use generated upstream fixtures and need no FATE sample download.
+The checker exercises all 65,536 signed 16-bit values and all 256 G.711 codewords in mono and stereo across packet boundaries. It exercises the byte-swapping branch with synthetic big-endian samples spanning five chunks, including on little-endian hosts. It relinks the same FFmpeg objects with four test substitutes and verifies that each callback reaches its substitute and that both refusal and a short reported write fail the command. `--fate` runs FFmpeg’s A-law and μ-law codec, raw-muxer and WAV-seek regression cases and directly compares the four encoded files. These tests use generated upstream fixtures and need no FATE sample download.
 
 ## Upstream notices
 
