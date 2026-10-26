@@ -87,6 +87,8 @@ structure Record where
   origin : String := ""
   isPrivate : Bool := false
   isResource : Bool := false
+  /-- Fields clients may project through a shared reference to a private record. -/
+  readableFields : List String := []
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=

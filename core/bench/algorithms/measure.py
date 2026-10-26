@@ -111,10 +111,9 @@ def verify(out, bins):
                     w.writerow((kind, n, mode, app, m + c + i, frees, size16, digest(kind, n, mode)))
 
 
-def measure(out, cpu, modes=CASES, oracle=digest, repeats=8):
+def measure(out, cpu, modes=CASES, oracle=digest, repeats=8, apps=("vive", "rust", "cpp")):
     os.sched_setaffinity(0, {cpu})
     rng = random.Random(SEED)
-    apps = ("vive", "rust", "cpp")
     cases = [(kind, n, mode) for kind, mode in modes for n in SIZES]
     orders, samples = {}, {}
     for case in cases:
@@ -122,8 +121,8 @@ def measure(out, cpu, modes=CASES, oracle=digest, repeats=8):
             invoke(out, *case, app, repeats, oracle=oracle)
         orders[case] = []
         samples[case] = {app: [] for app in apps}
-        for _ in range(4):
-            cycle = list(itertools.permutations(apps))
+        cycle = list(itertools.permutations(apps))
+        for _ in range(24 // len(cycle)):
             rng.shuffle(cycle)
             orders[case].extend(cycle)
     with (out/"timings.tsv").open("w", buffering=1) as f:
@@ -137,7 +136,9 @@ def measure(out, cpu, modes=CASES, oracle=digest, repeats=8):
                     samples[case][app].append(ns)
                     w.writerow((b, *case, pos, app, cpu, repeats, ns, oracle(*case)))
     for case, sample in sorted(samples.items()):
-        for app in ("rust", "cpp"):
+        for app in apps:
+            if app == "vive":
+                continue
             ratios = [v / c for v, c in zip(sample["vive"], sample[app])]
             lo, med, hi = statistics.quantiles(ratios, method="inclusive")
             print(*case, "vive/" + app, f"{med:.3f} [{lo:.3f}, {hi:.3f}]")

@@ -1,0 +1,82 @@
+import storage
+import ../../std/btree.vive
+
+record PathKey group:word words:owner
+
+private proc path_key in id:word key?:PathKey ok id key err id
+  locals group:word tag:word words:owner
+  shr group id 2
+  xor tag id 3
+  owner.from words tag id else refused
+  pack key group words
+  return ok
+refused:
+  return err
+end
+
+proc resident_keys in n:word start:word exclusive:word result?:word ok n start exclusive result err n start exclusive
+  locals tree:BTreeMap<PathKey,word> cur:BTreeCursor<PathKey,word> visit:BTreeVisit<PathKey,word> key:PathKey view:ref<BTreeVisit<PathKey,word>> resident:ref<PathKey> group:ref<word> words:ref<owner> span:span cap:word i:word v:word x:word len:word h:word
+  set cap 0
+  call btree_init<PathKey,word> tree cap else refused
+  set i 0
+fill:
+  lt i n else seek
+  call path_key i key else bad
+  add v i 37
+  call btree_try_insert<PathKey,word> tree key v else bad_key
+  add i i 1
+  jump fill
+seek:
+  call path_key start key else bad
+  call btree_cursor_seek<PathKey,word> tree key exclusive cur else bad_key
+  drop key
+  set h 1
+next:
+  call btree_cursor_next<PathKey,word> cur visit v else close
+  ref.local view visit
+  ref.field resident view key
+  ref.field group resident group
+  ref.word x group
+  drop group
+  mul h h 33
+  add h h x
+  ref.field words resident words
+  ref.len len words
+  span.open span words 0 len else invalid_open
+  set i 0
+observe:
+  lt i len else resume
+  span.load x span i else invalid_load
+  mul h h 33
+  add h h x
+  add i i 1
+  jump observe
+resume:
+  drop span
+  drop words
+  drop resident
+  drop view
+  mul h h 33
+  add h h v
+  call btree_visit_close<PathKey,word> visit v cur else invalid_visit
+  jump next
+close:
+  call btree_cursor_close<PathKey,word> cur tree else invalid_cursor
+  drop tree
+  set result h
+  return ok
+invalid_open:
+  fault
+invalid_load:
+  fault
+invalid_visit:
+  fault
+invalid_cursor:
+  fault
+bad_key:
+  drop key
+bad:
+  drop tree
+refused:
+  return err
+end
