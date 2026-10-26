@@ -3,7 +3,7 @@
   "edition": "0.1-draft.2",
   "contract_revision": 2,
   "passed": true,
-  "git_base": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
+  "git_base": "cd34468598ee0c953684241be5726f829c53b1cf",
   "reviewed_core_revision": "b4877e0aa9ad4ccb40dd8fea65523ec38ac84eb2",
   "fixture_paths": [
     "core/spec/examples/sum.vive",
@@ -24,7 +24,10 @@
     "core/spec/examples/byte-reborrow-mixed.vive",
     "core/spec/examples/literal-divmod.vive",
     "core/spec/examples/literal-refusal.vive",
-    "core/spec/examples/map-invalid-mapper.vive"
+    "core/spec/examples/map-invalid-mapper.vive",
+    "core/spec/examples/storage-table-arithmetic.vive",
+    "core/spec/examples/storage-byte-map.vive",
+    "core/spec/examples/storage-borrowed-division.vive"
   ],
   "fixtures": [
     {
@@ -140,6 +143,24 @@
       "profile": "storage",
       "outcome": "passed",
       "expected": "negative"
+    },
+    {
+      "id": "storage-table-arithmetic",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-byte-map",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "positive"
+    },
+    {
+      "id": "storage-borrowed-division",
+      "profile": "storage",
+      "outcome": "passed",
+      "expected": "negative"
     }
   ],
   "bounded_sum_oracle_inputs": [
@@ -184,6 +205,12 @@
     "lean": "Lean (version 4.19.0, x86_64-unknown-linux-gnu, commit 6caaee842e94, Release)",
     "c": "Ubuntu clang version 18.1.3 (1ubuntu1)",
     "rust": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "storage_boundary_cases": {
+    "scalar": 1,
+    "maps": 7,
+    "reborrows": 2,
+    "native_host_admission": 4
   },
   "limitations": [
     "Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.",

@@ -1,0 +1,36 @@
+import storage
+
+private proc increment in x:word ok = err =
+  eq x 13 -> refuse check_fault
+check_fault:
+  eq x 14 -> abort next
+abort:
+  fault
+next:
+  add x x 1
+  return ok
+refuse:
+  return err
+end
+
+map convert u16be u8 increment
+
+proc read_pair in a:bytes b:bytes out?:word ok = out err =
+  locals x:word y:word
+  bytes.load x a 0 else failed
+  bytes.load y b 1 else failed
+  add out x y
+  return ok
+failed:
+  return err
+end
+
+proc share in dst:mutbytes out?:word ok = out err =
+  locals sum:word
+  call read_pair dst dst sum else failed
+  bytes.store dst 0 sum else failed
+  set out sum
+  return ok
+failed:
+  return err
+end

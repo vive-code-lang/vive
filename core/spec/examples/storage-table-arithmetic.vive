@@ -1,0 +1,37 @@
+import storage
+
+private table denominators u8
+  0x02 0 5
+end
+
+private proc coefficient in x:word ok = err =
+  tabulate u8 2
+  add x x 3
+  return ok
+end
+
+proc main in out?:word ok out err -
+  locals d:word q:word r:word x:word
+  set d 0
+  call denominators d else failed
+  divmod q r 17 d else failed
+  set x 1
+  call coefficient x else failed
+  sub x x 2
+  call coefficient x else failed
+  set d 1
+  call denominators d else failed
+  divmod q r 99 d -> unexpected preserved
+preserved:
+  set d 3
+  call denominators d -> unexpected outside
+outside:
+  mul out q x
+  add out out r
+  add out out d
+  return ok
+unexpected:
+  fault
+failed:
+  return err
+end

@@ -300,6 +300,8 @@ def conformance(lake=None):
         exe = temporary / 'host'
         run([rustc, '--edition=2021', '-O', rust, '-o', exe])
         run([exe])
+        env['CC'] = compiler
+        run([sys.executable, core / 'spec/storage/replay.py', ROOT])
         versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
     report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
               'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
@@ -308,6 +310,7 @@ def conformance(lake=None):
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases, 'native_storage_examples': ['owned-records', 'owned-collections'],
               'known_gaps_observed': [r['id'] for r in results if r['expected'] == 'known-gap'],
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
+              'storage_boundary_cases': {'scalar': 1, 'maps': 7, 'reborrows': 2, 'native_host_admission': 4},
               'limitations': ['Hand-authored Core counterpart; no automatic Surface compiler or semantic conformance.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Traversal Plan API and all resource adapters are not exercised by this harness.']}
     output = SHARED / 'results/conformance.json'
     output.parent.mkdir(exist_ok=True)
