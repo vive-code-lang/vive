@@ -1,0 +1,17 @@
+case	arm	c_bytes	solves	compiler_exit	debugger_exit
+byte_compare	parent	1412	4	0	0
+byte_compare	candidate	1412	2	0	0
+fill_range	parent	1788	2	0	0
+fill_range	candidate	1788	1	0	0
+md5_init	parent	5589	2	0	0
+md5_init	candidate	5589	1	0	0
+md5_final	parent	14843	2	0	0
+md5_final	candidate	14843	1	0	0
+png_header	parent	13390	2	0	0
+png_header	candidate	13390	1	0	0
+scan_1	parent	1263	2	0	0
+scan_1	candidate	1263	1	0	0
+scan_8	parent	5040	16	0	0
+scan_8	candidate	5040	8	0	0
+scan_32	parent	18093	64	0	0
+scan_32	candidate	18093	32	0	0
