@@ -1,0 +1,144 @@
+import ../../std/binary_heap.vive
+
+private proc rank in n:word mode:word i:word key:word ok = err =
+  locals mask:word
+  eq mode 0 -> mixed other
+mixed:
+  sub mask n 1
+  mul key i 2654435761
+  add key key 109
+  and key key mask
+  return ok
+other:
+  eq mode 1 -> ascending next
+ascending:
+  set key i
+  return ok
+next:
+  eq mode 2 -> descending repeated
+descending:
+  sub key n i
+  sub key key 1
+  return ok
+repeated:
+  mul key i 2654435761
+  shr key key 8
+  and key key 31
+  return ok
+end
+
+private proc observe_word in item:word h:word ok h err h
+  mul h h 33
+  add h h item
+  drop item
+  return ok
+end
+
+private proc observe_owner in item:owner h:word ok h err h
+  locals first:word second:word
+  owner.load first item 0 else bad
+  owner.load second item 1 else bad
+  mul h h 33
+  add h h first
+  mul h h 33
+  add h h second
+  drop item
+  return ok
+bad:
+  fault
+end
+
+proc bulk_words in n:word mode:word sorted:word result?:word ok n mode sorted result err n mode sorted
+  locals vec:Vector<word> heap:BinaryHeap<word> i:word key:word other:word item:word
+  buffer.init vec n else refused
+  set result 0
+  set i 0
+  set key 0
+fill:
+  lt i n else build
+  call rank n mode i key else bad_vec
+  set item key
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+build:
+  call heap_from_vector<word> vec heap else bad_vec
+  eq sorted 0 -> peek_max sorted_vector
+peek_max:
+  set i 0
+pop:
+  lt i 16 else done_heap
+  call heap_pop<word> heap item else done_heap
+  call observe_word item result else bad_heap
+  add i i 1
+  jump pop
+done_heap:
+  drop heap
+  return ok
+sorted_vector:
+  call heap_into_sorted_vector<word> heap vec else bad_heap
+drain:
+  buffer.take vec item else empty
+  call observe_word item result else bad_vec
+  jump drain
+empty:
+  drop vec
+  return ok
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+  drop result
+refused:
+  return err
+bad_heap:
+  fault
+end
+
+proc bulk_owners in n:word mode:word sorted:word result?:word ok n mode sorted result err n mode sorted
+  locals vec:Vector<owner> heap:BinaryHeap<owner> i:word key:word other:word item:owner
+  buffer.init vec n else refused
+  set result 0
+  set i 0
+  set key 0
+fill:
+  lt i n else build
+  call rank n mode i key else bad_vec
+  xor other key 90
+  owner.from item key other else bad_vec
+  buffer.put vec item else bad_item
+  add i i 1
+  jump fill
+build:
+  call heap_from_vector<owner> vec heap else bad_vec
+  eq sorted 0 -> peek_max sorted_vector
+peek_max:
+  set i 0
+pop:
+  lt i 16 else done_heap
+  call heap_pop<owner> heap item else done_heap
+  call observe_owner item result else bad_heap
+  add i i 1
+  jump pop
+done_heap:
+  drop heap
+  return ok
+sorted_vector:
+  call heap_into_sorted_vector<owner> heap vec else bad_heap
+drain:
+  buffer.take vec item else empty
+  call observe_owner item result else bad_vec
+  jump drain
+empty:
+  drop vec
+  return ok
+bad_item:
+  drop item
+bad_vec:
+  drop vec
+  drop result
+refused:
+  return err
+bad_heap:
+  fault
+end

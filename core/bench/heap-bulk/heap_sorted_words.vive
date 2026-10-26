@@ -1,0 +1,10 @@
+import workload.vive
+
+proc heap_sorted_words_run in n:word mode:word result?:word ok n mode result err n mode
+  locals sorted:word
+  set sorted 1
+  call bulk_words n mode sorted result else refused
+  return ok
+refused:
+  return err
+end
