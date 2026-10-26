@@ -5,6 +5,7 @@ The standalone rawvideo command accepts concatenated P1–P6 images from an `ima
 ```sh
 vive-ffmpeg -f image2pipe -c:v pgm -i images.pgm -pix_fmt gray -f rawvideo pixels.gray
 vive-ffmpeg -f image2pipe -i pipe:0 -frames:v 1 -pix_fmt rgba -f rawvideo pipe:1
+vive-ffmpeg -f image2pipe -c:v ppm -i pipe:0 -s 320x180 -sws_flags bilinear -pix_fmt rgb24 -f rawvideo pipe:1
 ```
 
 `pnm_packet` takes a byte view and an EOF flag. A ready result returns status 1, kind, width, height, MAXVAL, raster offset, pixel byte count and packet byte count. A valid incomplete prefix returns status 0 and zeroes the remaining results. An impossible prefix, or a truncated packet at EOF, refuses without changing the caller's result words. `pnm_packet_decode` returns the pixel count and exact consumed count separately. Its input may include the next image. [Native ABI](codec.h)
@@ -15,7 +16,9 @@ With `-xerror` a rejected packet ends decoding. Without it, the stream can skip 
 
 The command opens its destination only after it decodes and converts the first image. Earlier complete images stay visible if a later image fails. The host retains the current packet and reuses its storage. When skipping a rejected plain packet, it releases the scanned bytes and carries the comment state across reads. On this arm64 run, 1, 8,192 and 131,072 two-pixel images each used a peak of 32,770 bytes of explicit stream storage. A valid 1.1 MB plain packet grew that storage to 2,097,154 bytes. A 2.1 MB comment inside a rejected packet between two good frames used 32,772 bytes. These counts cover the stream adapter's allocations for native PGM output. The positive plain parser may rescan retained input after a short read. [Allocator probe](packet_workspace.c) · [Measured results](packet_results.json)
 
-The native CLI supports one output geometry. In the measured 3×2 followed by 1×1 gray stream, stock's default graph resized the second frame and wrote twelve bytes. Vive wrote the first six bytes and refused the size change. Packet callers can decode both native-size frames. Same-size pixel conversion has the pairs documented by the shared converter. The CLI retains explicit first-decoder family checking. Valid P7 uses the separate PAM implementation. Integer overflow in the platform's `atoi`, byte-for-byte recovery from arbitrary corrupt headers and image2 filename-pattern expansion are outside this packet profile. The numeric multi-million-duplicate threshold was checked directly, without running a multi-million-frame FFmpeg command. [Pixel conversion scope](../swscale/README.md) · [PAM](../pam/README.md)
+The CLI fixes raw output dimensions at the first complete frame, or the requested output `-s WxH`. Later size changes use checked bicubic resizing; `-sws_flags neighbor|bilinear|bicubic` also selects the checked filter. A 3×2 PGM followed by a 1×1 PGM now produces two complete 3×2 images, including when the writer keeps stdin open. Changing dimensions and pixel layout together is qualified for RGB24↔RGBA. Other mixed operations refuse with any earlier complete frames retained. Named `image2` inputs provide one image, while `image2pipe` accepts concatenated frames. [Resize profile and bounds](../swscale/geometry.md) · [Whole-file and pipe tests](geometry_cli_check.py) · [Results](geometry_results.json)
+
+The first PNM packet checkpoint retained the earlier size-change refusal in its historical receipt. The CLI retains explicit first-decoder family checking. Valid P7 uses the separate PAM implementation. The pinned PAM image2pipe parser can reject 1-bit PAM even when stock's named-image demux accepts it. Integer overflow in the platform's `atoi`, byte-for-byte recovery from arbitrary corrupt headers and image2 filename-pattern expansion are outside this packet profile. The numeric multi-million-duplicate threshold was checked directly, without running a multi-million-frame FFmpeg command. [Original packet results](packet_results.json) · [PAM](../pam/README.md)
 
 ## Replay
 
@@ -36,3 +39,6 @@ python3 ports/ffmpeg/pnm/packet_check.py --reference "$STOCK" \
 ```
 
 The replay checks the actual registered PBM, PGM and PPM parsers at pipe read sizes of 1, 7 and 4096 bytes. It compares both packet bytes and decoded samples, probes every proper live prefix of six first packets, and reads the first image with the writer still open. It also compares the complete normal and instrumented commands against stock for errors, output caps and presentation gaps. [Replay driver](packet_check.py) · [Exact-bound sanitizer probe](packet_sanitize.c)
+
+Run the geometry integration on both public executables with
+`python3 ports/ffmpeg/pnm/geometry_cli_check.py --stock "$STOCK" --cli "$work/release/vive-ffmpeg" --sanitized-cli "$work/asan/vive-ffmpeg" --report "$work/geometry-results.json"`.

@@ -40,7 +40,8 @@ void pnm_measured_free(void *p) {
 }
 
 int main(void) {
-    int status = pnm_stream_decode(stdin, "-", false, "pgm", "gray", UINT64_MAX, false);
+    int status = pnm_stream_decode(stdin, "-", false, "pgm", "gray", UINT64_MAX, false,
+                                   (struct ViveImageTarget){ .filter=VIVE_SWS_BICUBIC });
     assert(!live);
     fprintf(stderr,"workspace %zu %zu %zu %zu\n",peak,largest,events,live);
     return status;

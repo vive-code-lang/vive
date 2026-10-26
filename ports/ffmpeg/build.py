@@ -92,6 +92,7 @@ def main():
         _, jpeg_decoder = jpeg_decoder_for_cc(args.cc)
         formats += export("mjpeg", ["mjpeg_info", "mjpeg_decode"], PORT / "mjpeg", procedures={"mjpeg_decode": jpeg_decoder})
         formats += export("image", ["sws_image", "sws_row_bytes"], PORT / "swscale")
+        formats += export("resize", ["sws_resize"], PORT / "swscale")
         host.append(PORT / "swscale/image_buffer.c")
         formats += export("qoi", ["qoi_header", "qoi_decode", "qoi_encode"])
         formats += export("png_file", ["png_file_header", "png_file_plan", "png_file_collect", "png_file_render"])
