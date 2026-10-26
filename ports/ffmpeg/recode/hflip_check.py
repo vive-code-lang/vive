@@ -30,6 +30,18 @@ def filtered_command(app, src, dst, cap):
     return args[:i] + ["-vf", "hflip"] + args[i:]
 
 
+def check_write_refusal(log):
+    t = inspect(log, successful=False, hflip=True)
+    same("worker cancellation on failed write", t["cancel"], 1)
+    rows = [line.split() for line in log.splitlines() if line.startswith("VIVE_ENCODE ")]
+    writes = [r for r in rows if r[1] == "write" or r[1:3] == ["reject", "write"]]
+    same("failed third write", [r[1:3] for r in writes],
+         [["write", "ok"], ["write", "ok"], ["reject", "write"], ["write", "error"]])
+    same("injected write ordinal", writes[2][-1], "3")
+    assert not any(r[1] == "flush" for r in rows)
+    assert t["flipped"]
+
+
 def run(stock, corpus, libraries, apps, work, cc):
     ffmpeg, ffprobe = stock / "ffmpeg", stock / "ffprobe"
     work.mkdir(parents=True, exist_ok=True)
@@ -80,9 +92,7 @@ def run(stock, corpus, libraries, apps, work, cc):
             result = subprocess.run(filtered_command(app, sources[29][0], refusal, None), capture_output=True,
                                     env=environment({**TRACE, "VIVE_ENCODE_FAIL": "write:3"}), timeout=20)
             log = save_log(work, f"{label}-refused", result.stderr, result.returncode, 1)
-            t = inspect(log, successful=False, hflip=True)
-            same("worker cancellation on failed write", t["cancel"], 1)
-            assert t["flipped"]
+            check_write_refusal(log)
             exe = work / f"{label}-frames"
             build_native_probe(libraries, PORT, app, "sanitized" in label, PORT / "recode/hflip_frame_check.c", exe, cc)
             result = subprocess.run([exe, sources[29][0], work / "original-29.yuv"], capture_output=True, check=True)
