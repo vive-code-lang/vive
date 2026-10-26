@@ -39,7 +39,7 @@ Times are median milliseconds per complete invocation. Each ratio is the median 
 | Set | 4,096 | Reserve | 0.392 | 0.652 | 0.283 | 0.637 [0.593–0.653] | 1.448 [1.377–1.473] |
 | Set | 65,536 | Reserve | 8.435 | 15.870 | 6.681 | 0.530 [0.524–0.543] | 1.259 [1.241–1.284] |
 
-At 65,536 records, Vive's map was within 1% of Rust under both capacity policies and took 42–45% less time than C++. The deque was within 1% of C++ and took about 10% longer than Rust. The set took 26–29% longer than Rust and 44–47% less time than C++. At 4,096 records, Rust led all five cases: Vive took about 20% longer for the map and 45–55% longer for the set. These comparisons apply to the stated traces and host.
+At 65,536 records, the map's median paired Vive/Rust ratios were within 1% of 1.0 under both capacity policies. Its paired Vive/C++ ratios corresponded to 42–45% less time. The deque was within 1% of C++ and took about 10% longer than Rust. The set took 26–29% longer than Rust and 44–47% less time than C++. At 4,096 records, Rust led all five cases: Vive took about 20% longer for the map and 45–55% longer for the set. These comparisons apply to the stated traces and host.
 
 All 30 allocation audits balanced allocations and frees. For the large case each implementation created 131,072 deque payloads, 294,913 map key/value payloads, or 196,609 set key payloads. For either map or set, Vive allocated 15 tables with growth and one with reserve, in addition to the payloads. Rust allocated 16 tables with growth and one with reserve.
 
