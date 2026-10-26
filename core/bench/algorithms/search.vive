@@ -1,0 +1,95 @@
+import storage
+import ../../std/search.vive
+
+# Encode the lower bound and whether the key matched.
+private proc probe in view:span key:word digest:word ok = err =
+  locals pos:word hit:word
+  call binary_search view key pos -> found miss
+found:
+  set hit 1
+  jump fold
+miss:
+  set hit 0
+fold:
+  mul digest digest 33
+  add digest digest pos
+  mul digest digest 33
+  add digest digest hit
+  return ok
+end
+
+proc search_run in n:word shuffled:word result?:word ok n shuffled result err n shuffled
+  locals data:owner view:span i:word value:word mask:word
+  owner.new data n else refused
+  set i 0
+fill:
+  lt i n -> store ready
+store:
+  and value i 18446744073709551614
+  owner.store data i value else broken
+  add i i 1
+  jump fill
+ready:
+  span.open view data 0 n else broken
+  sub mask n 1
+  set result 0
+  set i 0
+queries:
+  lt i n -> query done
+query:
+  eq shuffled 0 -> ordered mix
+ordered:
+  set value i
+  jump lookup
+mix:
+  mul value i 2654435761
+  add value value 109
+  and value value mask
+lookup:
+  call probe view value result else borrowed
+  add i i 1
+  jump queries
+done:
+  drop view
+  drop data
+  return ok
+borrowed:
+  fault
+broken:
+  fault
+refused:
+  return err
+end
+
+proc search_slice in start:word count:word key:word operation:word result?:word ok start count key operation result err start count key operation
+  locals data:owner view:span
+  owner.from data 0 3 3 3 8 18446744073709551615 else refused
+  span.open view data start count else invalid
+  eq operation 0 -> lower choose
+choose:
+  eq operation 1 -> upper binary
+lower:
+  call lower_bound view key result else broken
+  jump done
+upper:
+  call upper_bound view key result else broken
+  jump done
+binary:
+  call binary_search view key result -> found miss
+found:
+  add result result result
+  add result result 1
+  jump done
+miss:
+  add result result result
+done:
+  drop view
+  drop data
+  return ok
+invalid:
+  drop data
+refused:
+  return err
+broken:
+  fault
+end

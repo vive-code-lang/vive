@@ -9,3 +9,22 @@ The compiler considers a single owner and one copy of at most 16 blocks in a pro
 The regression runner compares native calls with an unsigned scalar fold, covering wraparound, short buffers, zero iterations and a start beyond the stop. It also runs variants against the raw Core machine that change the stop or cursor, or bypass the header. The independent compaction workload uses distinct read and write indices, stores into the owner during the scan, and hashes the result in reverse. [Regression runner](../cursor-bounds/check.py) · [Original compaction source](../holdout/compact.vive)
 
 From `core/`, run `python3 bench/optimizer/cursor-bounds/check.py`. For the four-way native comparison use [the holdout runner](../holdout/run.py) with an exact parent and candidate build, and their matching runtimes. [Compiler timing runner](../cursor-bounds/compile.py)
+
+## Compaction holdout
+
+Clean builds of parent `cefed2b` and compiler `d7f5e1a` compiled the original compaction source. The timed call allocates a private buffer, copies the input, compacts adjacent repeats, computes a reverse digest and releases the buffer. The Rust and C++ controls perform the same complete operation. All four implementations passed 64 untimed ABI checks. Clang 18.1.3 and Rust 1.95.0 targeted x86-64-v3 on a Xeon Platinum 8573C. Each ratio below is the median of 24 paired trials on CPU 68. Smaller is faster. [Source, controls and input generation](../holdout/README.md) · [576 native timings](results/compact-linux.tsv) · [Flags and quartiles](results/compact-linux.json)
+
+| Payload words | Runs | Vive µs | Vive / parent | Vive / Rust | Vive / C++ |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 4,096 | Unique | 6.38 | 0.803 | 0.977 | 0.828 |
+| 4,096 | Mixed | 3.86 | 0.884 | 0.982 | 0.500 |
+| 4,096 | Long | 2.22 | 0.643 | 1.004 | 0.659 |
+| 131,072 | Unique | 304.26 | 0.872 | 0.993 | 0.879 |
+| 131,072 | Mixed | 431.01 | 0.927 | 0.917 | 0.960 |
+| 131,072 | Long | 181.48 | 0.847 | 1.002 | 0.894 |
+
+At 131,072 mixed words Vive finished ahead of Rust in all 24 pairs. Its time ratio had an interquartile range of 0.899–0.942. On long repeats at either size, Vive finished ahead of Rust in 11 of 24 pairs. The compiled entry grew from 290 to 713 bytes. The Rust and C++ entries were 747 and 323 bytes. These symbol sizes exclude separately compiled helpers. [Native build and per-case distributions](results/compact-linux.json)
+
+The compaction export was the sole change across 362 existing compile/export requests from 111 example and benchmark sources. The other 141 successful outputs and 220 refusals were byte-identical. Both DefraDB limit and backward cursor adapters passed their native tests and emitted identical C on both builds. An exact release audit checked 4,191 public theorem declarations. [DefraDB native limit](../../../../ports/defradb/limit/native.vive) · [DefraDB native backward cursor](../../../../ports/defradb/cursor/native.vive)
+
+Across 16 paired compiler trials on CPU 88, the median new/parent wall-time ratio for compaction was 1.011 (interquartile range 0.966–1.049), with separate medians of 5.20 and 5.21 ms for parent and candidate. The interval-fold fixture took 4.62 and 4.70 ms, with paired ratio 1.026 (1.019–1.041). The 1,024-site scatter case took 176.20 and 170.90 ms, with paired ratio 0.974 (0.954–1.000). [512 compiler samples](results/compile.tsv)

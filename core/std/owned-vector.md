@@ -14,6 +14,8 @@ proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
 
 | Operation | Success | Failure |
 | --- | --- | --- |
+| `vector_exchange<T> vec i item` | Exchanges the caller's item with the resident at `i`. | Both remain in their original positions. |
+| `vector_swap<T> vec i j` | Exchanges two initialized elements. Equal indices leave the element in place. | An index outside the initialized prefix leaves the vector unchanged. |
 | `vector_init<T> vec cap` | Creates an empty vector with the requested capacity. | `vec` stays vacant. |
 | `vector_push<T> vec item` | `vec` owns the item; the input slot is vacant. | The caller still owns the original item and the vector keeps its previous contents. |
 | `vector_pop<T> vec item` | Moves the last item into the vacant output slot. | The vector was empty; the output stays vacant. |
@@ -27,5 +29,7 @@ A procedure declares live and vacant inputs (`item:T` and `item?:T`), and which 
 **Current scope.** The Core CLI selects the typed value checker for a module importing `storage`, directly or through the library. Records and procedures can have multiple parameters; nested applications are checked and specialize to concrete native layouts. Statically expanding recursive instantiations and cyclic record declarations are rejected. [Generic deques, maps and sets](owned-collections.md) provide indexed and keyed access through owned tickets. Raw borrowed references, custom destructors and mixing these procedures with Core's concurrent resource programs remain outside this subset.
 
 The [Lean model](../Vive/OwnedStorage.lean) proves that push and pop conserve every owned field and that disposal accounts for the initialized prefix. It does not prove that the checker or generated C refines that model. [Public CLI and native tests](../bench/owned-vector/check.py) separately exercise invalid source, failed growth, payload address stability and exactly-once destruction.
+
+`buffer.exchange vec index item` requires a live item of the buffer's element type. `buffer.swap vec left right` needs two initialized indices. Both instructions have an explicit failure edge, leave length and capacity intact, and perform no allocation or disposal. [Permutation proofs for indexed moves](../Vive/Values/IndexedBuffer.lean) · [Move-only resource traces](../bench/algorithms/indexed.vive)
 
 For `vive run`, the reference interpreter defaults to 100,000 instructions across all calls and 1,048,576 live owner words plus buffer slots. `--fuel N` changes the instruction limit; exhausting it reports an interpreter error. `--max-elements N` changes the memory budget; exceeding it takes the program’s ordinary allocation-failure edge. `--deny-allocation N` forces that edge at a particular nonempty allocation or growth, counted from zero. For example, `lake exe vive run examples/owned-records.vive --deny-allocation 0` returns `{"status":"err","result":null}`. Native executables use the real allocator and have neither reference limit.

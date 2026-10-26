@@ -22,15 +22,29 @@ def Guard.passes (g : Guard) (i n : Word) (length : Nat → Nat) :=
 
 def Guard.facts (g : Guard) : Bounds.Facts := g.owners.map fun s => .access s (.reg g.index)
 
-theorem Guard.enter {g : Guard} (index : (Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
+/-- When the cursor is strictly below the stop, the comparison outcome
+    depends only on its operation and operand order. -/
+def prefixArm (cmp : Cmp) (reversed : Bool) : Bool :=
+  match cmp with | .eq => false | .lt | .le => !reversed
+
+def ordered (reversed : Bool) (a b : α) := if reversed then (b,a) else (a,b)
+
+theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
     (passed : g.passes i n (Cursor.extent x) = true) :
-    exec (.test .lt (.reg g.index) g.limit) x env = some (true,x) ∧ Bounds.Holds g.facts x := by
+    let args := ordered reversed (.reg g.index) g.limit
+    exec (.test cmp args.1 args.2) x env = some (prefixArm cmp reversed,x) ∧ Bounds.Holds g.facts x := by
   obtain ⟨lt,all⟩ := Bool.and_eq_true_iff.mp passed
-  refine ⟨by simp [exec, index, limit, Cmp.eval, lt], ?_⟩
-  intro f member
-  obtain ⟨s,selected,rfl⟩ := List.mem_map.mp member
-  apply Cursor.bound_of_value _ index
-  simpa [Cursor.Term.val, Cursor.value, index] using of_decide_eq_true (List.all_eq_true.mp all s selected)
+  have order := UInt64.lt_iff_toNat_lt.mp (of_decide_eq_true lt)
+  have ne : i ≠ n := fun h => (Nat.ne_of_lt order) (congrArg UInt64.toNat h)
+  have weak := UInt64.le_iff_toNat_le.mpr (Nat.le_of_lt order)
+  have nlt : ¬ n < i := fun h => Nat.lt_asymm order (UInt64.lt_iff_toNat_lt.mp h)
+  have nle : ¬ n ≤ i := fun h => Nat.not_le_of_lt order (UInt64.le_iff_toNat_le.mp h)
+  refine ⟨?_, ?_⟩
+  · cases reversed <;> cases cmp <;> simp [ordered, exec, index, limit, prefixArm, Cmp.eval, lt, weak, ne, Ne.symm ne, nlt, nle]
+  · intro f member
+    obtain ⟨s,selected,rfl⟩ := List.mem_map.mp member
+    apply Cursor.bound_of_value _ index
+    simpa [Cursor.Term.val, Cursor.value, index] using of_decide_eq_true (List.all_eq_true.mp all s selected)
 
 /-- The hot test can read these operands even when it hands the current state
     back to the original header without executing a hot instruction. -/
@@ -65,13 +79,28 @@ structure Plan (p : Reach.Procedure) where
   body : Region
   precedes : header < body.first
   guard : Guard
-  miss : Nat
+  cmp : Cmp
+  reversed : Bool
+  yes : Nat
+  no : Nat
+  taken : (if prefixArm cmp reversed then yes else no) = body.first
   ctx : Standard.Ctx
-  located : p.source.blocks[header]? = some (ctx, .prim (.inl (.system (.test .lt (.reg guard.index) guard.limit))) body.first miss)
-  emitted : (p.code[header]?).join = some (.prim (.inl (.system (.test .lt (.reg guard.index) guard.limit))) body.first miss)
+  located : let args := ordered reversed (.reg guard.index) guard.limit
+            p.source.blocks[header]? = some (ctx, .prim (.inl (.system (.test cmp args.1 args.2))) yes no)
+  emitted : let args := ordered reversed (.reg guard.index) guard.limit
+            (p.code[header]?).join = some (.prim (.inl (.system (.test cmp args.1 args.2))) yes no)
   typed : guard.typed ctx.1.1 = true
   table : Array (Option Bounds.Facts)
   closed : Bounds.solve (body.graph (Bounds.graph p.source)) guard.facts = some table
+
+theorem Plan.enter {plan : Plan p} (index : (Arg.reg plan.guard.index).eval x = some i)
+    (limit : plan.guard.limit.eval x = some n) (passed : plan.guard.passes i n (Cursor.extent x) = true) :
+    let args := ordered plan.reversed (.reg plan.guard.index) plan.guard.limit
+    let arm := prefixArm plan.cmp plan.reversed
+    exec (.test plan.cmp args.1 args.2) x env = some (arm,x) ∧
+      (if arm then plan.yes else plan.no) = plan.body.first ∧ Bounds.Holds plan.guard.facts x := by
+  have raw := plan.guard.enter plan.cmp plan.reversed (env := env) index limit passed
+  exact ⟨raw.1,plan.taken,raw.2⟩
 
 def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
   plan.body.contains pc && ((plan.table[pc-plan.body.first]?).join).any fun facts =>
@@ -90,7 +119,7 @@ theorem Plan.elides_sound {plan : Plan p} (index : (Arg.reg plan.guard.index).ev
   | some facts =>
     rw [hit] at allowed
     have proof : Bounds.proves facts s idx = true := by simpa [access] using allowed
-    exact Bounds.inBounds_on_visit plan.closed (plan.guard.enter (env := true) index limit passed).2 trace.localVisit.2 hit proof
+    exact Bounds.inBounds_on_visit plan.closed (plan.enter (env := true) index limit passed).2.2 trace.localVisit.2 hit proof
 
 private def Plan.stableBody (plan : Plan p) (s : Nat) :=
   (List.range plan.body.size).all fun j =>
@@ -132,44 +161,63 @@ def direct : Constants.Statement → Bool
   | .jump .. | .ret .. => true
   | _ => false
 
+private def atHeader (p : Reach.Procedure) (header : Nat) (ctx : Standard.Ctx) (cmp : Cmp) (reversed : Bool)
+    (i : Nat) (limit : Arg) (yes no : Nat)
+    (raw : let a := ordered reversed (.reg i) limit
+           p.source.blocks[header]? = some (ctx, .prim (.inl (.system (.test cmp a.1 a.2))) yes no))
+    (kept : let a := ordered reversed (.reg i) limit
+            (p.code[header]?).join = some (.prim (.inl (.system (.test cmp a.1 a.2))) yes no)) :
+    Option (Plan p) := do
+  let first := if prefixArm cmp reversed then yes else no
+  let pcs := (List.range (min 16 (p.code.size - first))).map (first + ·)
+  let back ← pcs.reverse.find? fun pc => (Reach.successors p.code pc).contains header
+  let body : Region := ⟨first, back + 1 - first⟩
+  let inside := pcs.take body.size
+  guard (inside.all fun pc => (p.code[pc]?).join.all direct)
+  let accesses := inside.filterMap fun pc => do
+    guard (!p.bounded[pc]?.getD false)
+    let stmt ← (p.code[pc]?).join
+    let (slot,idx) ← Bounds.access stmt
+    guard (idx == .reg i && ctx.1.1[slot]? == some .owner)
+    return (pc, slot, stmt)
+  guard (accesses.length ≥ 2)
+  let gate : Guard := ⟨i,limit,((accesses.map fun (_,s,_) => s).eraseDups).take 2⟩
+  if good : header < first ∧ gate.typed ctx.1.1 = true then
+    match solved : Bounds.solve (body.graph (Bounds.graph p.source)) gate.facts with
+    | some table =>
+      let plan : Plan p := ⟨header,body,good.1,gate,cmp,reversed,yes,no,rfl,ctx,raw,kept,good.2,table,solved⟩
+      guard (accesses.countP (fun (pc,_,stmt) => plan.elides pc stmt) ≥ 2)
+      return plan
+    | none => none
+  else none
+
+private def orientations (p : Reach.Procedure) (pc : Nat) (ctx : Standard.Ctx) (cmp : Cmp) (a b : Arg) (yes no : Nat)
+    (raw : p.source.blocks[pc]? = some (ctx, .prim (.inl (.system (.test cmp a b))) yes no))
+    (kept : (p.code[pc]?).join = some (.prim (.inl (.system (.test cmp a b))) yes no)) : Option (Plan p) :=
+  (match ha : a with
+   | .reg i => atHeader p pc ctx cmp false i b yes no (by simpa [ordered, ha] using raw) (by simpa [ordered, ha] using kept)
+   | .lit _ => none) <|>
+  (match hb : b with
+   | .reg i => atHeader p pc ctx cmp true i a yes no (by simpa [ordered, hb] using raw) (by simpa [ordered, hb] using kept)
+   | .lit _ => none)
+
 private def candidate (p : Reach.Procedure) (header : Nat) : Option (Plan p) := do
-  match raw : p.source.blocks[header]? with
-  | some (ctx, .prim (.inl (.system (.test .lt (.reg i) limit))) first miss) =>
-    match kept : (p.code[header]?).join with
-    | some (.prim (.inl (.system (.test .lt (.reg j) bound))) yes no) =>
-      if same : j = i ∧ bound = limit ∧ yes = first ∧ no = miss then
-        let pcs := (List.range (min 16 (p.code.size - first))).map (first + ·)
-        let back ← pcs.reverse.find? fun pc => (Reach.successors p.code pc).contains header
-        let body : Region := ⟨first, back + 1 - first⟩
-        let inside := pcs.take body.size
-        guard (inside.all fun pc => (p.code[pc]?).join.all direct)
-        let accesses := inside.filterMap fun pc => do
-          guard (!p.bounded[pc]?.getD false)
-          let stmt ← (p.code[pc]?).join
-          let (slot,idx) ← Bounds.access stmt
-          guard (idx == .reg i && ctx.1.1[slot]? == some .owner)
-          return (pc, slot, stmt)
-        guard (accesses.length ≥ 2)
-        let gate : Guard := ⟨i,limit,((accesses.map fun (_,s,_) => s).eraseDups).take 2⟩
-        if good : header < first ∧ gate.typed ctx.1.1 = true then
-          match solved : Bounds.solve (body.graph (Bounds.graph p.source)) gate.facts with
-          | some table =>
-            let plan : Plan p := ⟨header,body,good.1,gate,miss,ctx,raw,by simpa [same.1,same.2.1,same.2.2.1,same.2.2.2] using kept,
-              good.2,table,solved⟩
-            guard (accesses.countP (fun (pc,_,stmt) => plan.elides pc stmt) ≥ 2)
-            return plan
-          | none => none
-        else none
-      else none
-    | _ => none
-  | _ => none
+  match raw : p.source.blocks[header]?, kept : (p.code[header]?).join with
+  | some (ctx, .prim (.inl (.system (.test cmp a b))) yes no),
+    some (.prim (.inl (.system (.test c l r))) y n) =>
+    if same : c = cmp ∧ l = a ∧ r = b ∧ y = yes ∧ n = no then
+      orientations p header ctx cmp a b yes no raw (by
+        obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := same
+        exact kept)
+    else none
+  | _, _ => none
 
 /-- Scan at most one short copy per procedure. The lexical window bounds code
     growth. Only the closed per-iteration solution licenses a removed check. -/
 def select (p : Reach.Procedure) : Option (Plan p) := do
   guard (p.code.size ≤ 96)
   p.code.toList.zipIdx.findSome? fun (stmt, pc) => do
-    let some (.prim (.inl (.system (.test .lt (.reg _) _))) ..) := stmt | none
+    let some (.prim (.inl (.system (.test _ _ _))) ..) := stmt | none
     candidate p pc
 
 end Vive.Optimize.LoopVersion

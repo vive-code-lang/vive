@@ -1,5 +1,6 @@
 import Vive.Values.KeyLower
 import Vive.Values.Span
+import Vive.Values.IndexedBuffer
 
 /-! Reference execution for checked value procedures. Unlike native code, the
     model keeps a vacant slot explicit and never stores an uninitialized element. -/
@@ -121,6 +122,9 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let v := runBin fn (← readArg slots a) (← readArg slots b)
     return ⟨true, slots.set! dst (.some (.word v)), mem⟩
   | .cmp fn a b => do return ⟨runCmp fn (← readArg slots a) (← readArg slots b), slots, mem⟩
+  | .select fn dst a b yes no => do
+    let arg := if runCmp fn (← readArg slots a) (← readArg slots b) then yes else no
+    return ⟨true, slots.set! dst (.some (.word (← readArg slots arg))), mem⟩
   | .move src dst => do
     let v ← liveAt slots src
     return ⟨true, (slots.set! src none).set! dst v, mem⟩
@@ -201,6 +205,16 @@ private def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → R
     let (cap, live) ← readBuffer slots buf
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
+  | .exchange buf index elem => do
+    let (cap, live) ← readBuffer slots buf
+    let i := (← readArg slots index).toNat
+    let some (updated, old) := IndexedBuffer.exchange live i (← liveAt slots elem) | return ⟨false, slots, mem⟩
+    return ⟨true, (slots.set! buf (.some (.buffer cap updated))).set! elem old, mem⟩
+  | .swap buf left right => do
+    let (cap, live) ← readBuffer slots buf
+    let i := (← readArg slots left).toNat; let j := (← readArg slots right).toNat
+    let some updated := IndexedBuffer.swap live i j | return ⟨false, slots, mem⟩
+    return ⟨true, slots.set! buf (.some (.buffer cap updated)), mem⟩
   | .releaseEmpty src => do
     let (count, capacity) ← match ← liveAt slots src with
       | .buffer cap live => pure (live.size, cap)

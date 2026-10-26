@@ -1,5 +1,6 @@
 import Lean
 import Vive
+import Vive.Values.IndexedBuffer
 
 /- Audit the transitive assumptions of the public Vive theorems in the built
    environment. This includes private helper proofs used by those theorems. -/

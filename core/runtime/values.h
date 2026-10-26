@@ -8,6 +8,14 @@
 #include <string.h>
 #include "allocation.h"
 
+static inline uint64_t vv_select(bool test, uint64_t yes, uint64_t no) {
+#ifdef __clang__
+    return __builtin_unpredictable(test) ? yes : no;
+#else
+    return test ? yes : no;
+#endif
+}
+
 /* Untimed tests can supply allocators with the same signatures as libc. */
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc

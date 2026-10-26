@@ -233,6 +233,10 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
   | ["buffer.capacity", a, b] => return .capacity (← dst a) (← buffer b)
   | ["buffer.put", a, b] => let j ← i a; return .put j (← typedSlot d b (← bufferElem d j))
   | ["buffer.take", a, b] => let j ← i a; return .take j (← typedSlot d b (← bufferElem d j))
+  | ["buffer.exchange", a, index, value] =>
+    let j ← buffer a
+    return .exchange j (← w index) (← typedSlot d value (← bufferElem d j))
+  | ["buffer.swap", a, left, right] => return .swap (← buffer a) (← w left) (← w right)
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← indexed b)
@@ -256,6 +260,10 @@ private def resolveOp (p : Program) (d : Proc) (words : List String) (callTypes 
     let k ← typedSlot d b t
     if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
     return .compareKeys (← dst out) j k
+  | [fn, x, a, b, yes, no] =>
+    let ["select", cmp] := fn.splitOn "." | malformed
+    let some op := wordCmp cmp | malformed
+    return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
   | [fn, x, a, b] =>
     let some op := wordBin fn | malformed
     return .bin op (← dst x) (← w a) (← w b)
@@ -326,6 +334,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .set dst a => unchanged do word a; pure (mark s dst true)
   | .bin _ dst a b => unchanged do word a; word b; pure (mark s dst true)
   | .cmp _ a b => unchanged do word a; word b; pure s
+  | .select _ dst a b yes no => unchanged do
+    [a, b, yes, no].forM word; pure (mark s dst true)
   | .move src dst => unchanged do need src; fresh dst; pure (mark (mark s src false) dst true)
   | .drop i => unchanged do need i; pure (mark s i false)
   | .pack dst fields => unchanged do
@@ -347,6 +357,8 @@ private def effect (p : Program) (d : Proc) (s : Live) (op : Op) : Result (Live 
   | .len dst buf | .capacity dst buf | .slen dst buf | .scap dst buf => unchanged do read buf; pure (mark s dst true)
   | .put buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
+  | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .releaseEmpty src => unchanged do need src; pure (mark s src false)
   | .shas cells idx => unchanged do need cells; word idx; pure s
   | .sput cells idx elem => unchanged do need cells; word idx; need elem; pure (mark s elem false)

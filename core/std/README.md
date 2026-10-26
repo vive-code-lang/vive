@@ -2,11 +2,19 @@
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 
+[Collection and algorithm coverage](COVERAGE.md) tracks implemented operations, missing Rust capabilities and measurements.
+
 ## Generic collections
 
 [owned_vector.vive](owned_vector.vive) implements a contiguous `Vector<T>` for words, owners, and client-defined records. Successful push moves the item into the vector. Failed push leaves both the vector and item with the caller. Pop moves the last item out, and dropping a vector destroys every item still inside it. [Calling convention, example and current limits](owned-vector.md) · [C++ and Rust comparison](../bench/owned-vector/README.md).
 
 [Deque<T>, HashMap<K,V>, and HashSet<K>](owned-collections.md) use checked moves for owned elements, keys, and values. Deques support both ends and indexed edits; maps and sets compare keys by content. Failed growth preserves the inputs, and removal transfers the original resident value. [Example](../examples/owned-collections.vive) · [C++ and Rust comparison](../bench/owned-collections/README.md).
+
+[BinaryHeap<T>](binary_heap.vive) uses a contiguous array of indexed slots. `heap_push` moves in a structural key and preserves it on allocation refusal. `heap_pop` returns the largest original item and fails on an empty heap. Push and pop take O(log n) comparisons. Growing the backing array moves its initialized entries.
+
+[Sorted word search](search.vive) supplies `lower_bound`, `upper_bound` and `binary_search` on a read-only span. Indices are relative to the span, including a nonzero-offset subspan. Binary search returns the first equal index on success and the insertion index on a miss. All three use O(log n) comparisons.
+
+[Vector range algorithms](rearrange.vive) reverse `[first,end)` or rotate it around `middle` without allocation. They accept move-only elements, including resources that require explicit settlement. Invalid bounds leave the original order intact. Both operations take O(n) time and constant auxiliary space.
 
 ## Word collections
 
