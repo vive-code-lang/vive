@@ -305,3 +305,49 @@ restore:
   pack entry map pos tag resident
   return err
 end
+
+# Shared probes leave the bucket in place. Both results borrow the map, so the
+# caller can drop an independent equal query immediately after a successful read.
+proc map_get_key_value<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> key?:ref<K>@map value?:ref<V>@map ok map query key value err map query
+  locals cells:ref<slots<HmBucket<K,V>>> mask_view:ref<word> bucket:ref<HmBucket<K,V>> tag:ref<word> mask:word hash:word pos:word cached:word equal:word
+  ref.field cells map cells
+  ref.field mask_view map mask
+  ref.word mask mask_view
+  drop mask_view
+  ref.hash hash query
+  and pos hash mask
+probe:
+  slots.borrow bucket cells pos else missing
+  ref.field tag bucket hash
+  ref.word cached tag
+  drop tag
+  eq cached hash -> compare next
+compare:
+  ref.field key bucket key
+  ref.eq equal key query
+  eq equal 1 -> found different
+different:
+  drop key
+next:
+  drop bucket
+  add pos pos 1
+  and pos pos mask
+  jump probe
+found:
+  ref.field value bucket value
+  drop bucket
+  drop cells
+  return ok
+missing:
+  drop cells
+  return err
+end
+
+proc map_get<K:key,V> in map:ref<HashMap<K,V>> query:ref<K> value?:ref<V>@map ok map query value err map query
+  locals key:ref<K>
+  call map_get_key_value<K,V> map query key value else missing
+  drop key
+  return ok
+missing:
+  return err
+end

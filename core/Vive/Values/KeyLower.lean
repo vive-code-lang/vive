@@ -39,6 +39,7 @@ private def freshPrefix (entry : String) : String := Id.run do
 
 private def kindName : Keys.Kind → String
   | .seed => "seed" | .finish => "finish"
+  | .foldRef => "fold_ref" | .hashRef => "hash_ref"
   | .fold => "fold" | .hash => "hash" | .equal => "equal" | .compare => "compare" | .compareRef => "compare_ref" | .equalRef => "equal_ref"
 
 private def blockName (pc : Nat) := "block_" ++ toString pc
@@ -75,6 +76,9 @@ private def clone (p : Checked) (all : List Instance) (at_ : Instance)
             | some w => s!"{slot i}[{bound w.start},{bound w.count}]"
             | none => slot i
           pure ([(["call", instanceName target] ++ actuals) ++ targets], none)
+        | .hashRef dst key =>
+          let .ref t := (d.slots[key]!.ty).subst bindings | throw "expected a borrowed key"
+          pure ([["set", slot dst, "0"], ["call", keyName .hashRef t, slot key, slot dst] ++ targets], none)
         | .hash dst key =>
           let t := (d.slots[key]!.ty).subst bindings
           if dst == key then
@@ -128,12 +132,16 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
   let mut keys := []
   let mut ordered := []
   let mut borrowed := []
+  let mut readHashes := []
   for at_ in all do
     let proc ← procedure p at_.name
     let bindings := proc.decl.params.zip at_.types
     for (ins, _) in ← proc.reachable do
       if let .step op _ _ := ins then
         match op with
+        | .hashRef _ key =>
+          let .ref t := proc.decl.slots[key]!.ty.subst bindings | throw "expected a borrowed key"
+          readHashes ← keyTypes p readHashes t
         | .hash _ key | .equal key _ =>
           keys ← keyTypes p keys (proc.decl.slots[key]!.ty.subst bindings)
         | .compareKeys _ key _ =>
@@ -143,17 +151,18 @@ def lowerKeys (p : Checked) (entry : String) : Result Checked := do
           let closure ← keyTypes p [] t
           borrowed := (borrowed ++ closure.map (relation, ·)).eraseDups
         | _ => pure ()
-  let types := (keys ++ ordered ++ borrowed.map Prod.snd).eraseDups
+  let types := (keys ++ ordered ++ borrowed.map Prod.snd ++ readHashes).eraseDups
   let keyName := fun kind t => stem ++ kindName kind ++ "_" ++ toString (types.idxOf t)
   let procs ← all.mapM (clone p all · instanceName keyName)
-  let derived ← Keys.generate p.records keys ordered borrowed keyName
+  let derived ← Keys.generate p.records keys ordered borrowed readHashes keyName
   let checked ← check { records := p.records, procs := procs ++ derived }
-  -- Borrowed key relations can run while an unrelated resource is unsettled.
+  -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
-  if !borrowed.isEmpty then
+  let readOps := borrowed.map (fun (r, t) => keyName (.ofRef r) t) ++ readHashes.map (keyName .hashRef)
+  if !readOps.isEmpty then
     let faulty ← checked.faultingProcs
-    for (relation, t) in borrowed do
-      if faulty.contains (keyName (.ofRef relation) t) then throw "borrowed key relation can fault"
+    for op in readOps do
+      if faulty.contains op then throw "borrowed key operation can fault"
   let used ← instances checked ⟨entry, []⟩ []
   return { checked with procs := ← used.mapM (procedure checked ·.name) }
 

@@ -1,0 +1,22 @@
+# Wire images are keep (0), absent (1), ahead (2) and live at the add priority (3).
+proc head_set_operand in kind:word absent ahead live ok absent:word ahead:word live:word err absent:word ahead:word live:word
+  set absent 0
+  set ahead 0
+  set live 1
+  eq kind 0 -> add check_supersede
+add:
+  set absent 3
+  set ahead 1
+  set live 0
+  return ok
+check_supersede:
+  eq kind 1 -> done check_ahead
+check_ahead:
+  eq kind 2 -> supersede_ahead invalid
+supersede_ahead:
+  set absent 2
+done:
+  return ok
+invalid:
+  return err
+end

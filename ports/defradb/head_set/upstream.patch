@@ -1,0 +1,61 @@
+--- a/crates/storage/src/backends/regolith/merge/head_set.rs
++++ b/crates/storage/src/backends/regolith/merge/head_set.rs
+@@ -33,6 +33,10 @@
+ 
+ use super::{decode, encode, HEAD_SET, HEAD_SET_STATE};
+ 
++#[path = "vive_head_set_operand.rs"]
++mod operand;
++use operand::Operand;
++
+ /// What one name is in a set.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ enum State {
+@@ -72,25 +76,6 @@
+         ahead: Image::Keep,
+         live: Image::Keep,
+     };
+-    const SUPERSEDE: Self = Self {
+-        absent: Image::Keep,
+-        ahead: Image::Keep,
+-        live: Image::To(State::Absent),
+-    };
+-    const SUPERSEDE_AHEAD: Self = Self {
+-        absent: Image::To(State::Ahead),
+-        ahead: Image::Keep,
+-        live: Image::To(State::Absent),
+-    };
+-
+-    fn add(priority: u64) -> Self {
+-        Self {
+-            absent: Image::To(State::Live(priority)),
+-            ahead: Image::To(State::Absent),
+-            live: Image::Keep,
+-        }
+-    }
+-
+     fn apply(self, state: State) -> State {
+         match state {
+             State::Absent => self.absent.resolve(state),
+@@ -353,18 +338,18 @@
+ 
+     /// `name` becomes a head at `priority`; an ahead `name` is consumed.
+     pub fn add(&mut self, name: &[u8], priority: u64) {
+-        self.then(name, Func::add(priority));
++        self.then(name, Operand::Add(priority).function());
+     }
+ 
+     /// `name` stops being a head, and its own head has already arrived.
+     pub fn supersede(&mut self, name: &[u8]) {
+-        self.then(name, Func::SUPERSEDE);
++        self.then(name, Operand::Supersede.function());
+     }
+ 
+     /// `name` stops being a head and its own head has not arrived: it is held
+     /// ahead until its `add`. Only for a name whose head is truly unpublished.
+     pub fn supersede_ahead(&mut self, name: &[u8]) {
+-        self.then(name, Func::SUPERSEDE_AHEAD);
++        self.then(name, Operand::SupersedeAhead.function());
+     }
+ 
+     /// True when the write changes nothing, so there is no operand to merge.

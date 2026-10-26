@@ -28,6 +28,32 @@ broken:
   fault
 end
 
+# Borrowed folds emit the same word stream as owning folds. Owner length
+# precedes its elements, including for an empty owner.
+proc fold_ref_word in key:ref<word> state:word ok = err =
+  locals value:word
+  ref.word value key
+  xor state state value
+  mul state state 1099511628211
+  return ok
+end
+
+proc fold_ref_owner in key:ref<owner> state:word ok = err =
+  locals count:word index:word item:word
+  ref.len count key
+  xor state state count
+  mul state state 1099511628211
+  set index 0
+next:
+  ref.load item key index else done
+  xor state state item
+  mul state state 1099511628211
+  add index index 1
+  jump next
+done:
+  return ok
+end
+
 proc equal_word in left:word right:word ok left right err left right
   eq left right -> same different
 same:

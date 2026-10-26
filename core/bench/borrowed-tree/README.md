@@ -1,5 +1,7 @@
 # Borrowed ordered lookups
 
+[Release timings and allocation counts](RESULTS.md)
+
 Each run builds a map or set from empty, performs one lookup per inserted key, reads the resident data on every hit, and destroys the collection. Each resident key, map value, and transient query owns two words. The query is freed before a hit is read. Map probes alternate between reading the whole binding and reading just its value. The Rust controls use `BTreeMap::get_key_value`, `BTreeMap::get` and `BTreeSet::get`. C++ uses `std::map::find` and `std::set::find`.
 
 Modes 0 and 2 insert and query in ascending order. Modes 1 and 3 follow the same permutation during insertion and lookup. The first two modes hit three quarters of the keys, the last two one quarter. Python computes the expected digest independently. The runner checks small sizes in the Vive interpreter and all three native implementations. At 4,096 and 65,536 entries, untimed allocation runs require balanced frees and exactly `3n` two-word payload allocations for maps or `2n` for sets.

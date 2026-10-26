@@ -462,3 +462,36 @@ second:
 refused:
   return err
 end
+
+# Follow the bucket chain through shared storage and return its original key.
+proc set_get<K:key> in set:ref<HashSet<K>> query:ref<K> key?:ref<K>@set ok set query key err set query
+  locals cells:ref<slots<K>> meta:ref<owner> mask_view:ref<word> hash:word mask:word dirs:word at:word link:word idx:word equal:word
+  ref.field cells set cells
+  ref.field meta set meta
+  ref.field mask_view set mask
+  ref.word mask mask_view
+  drop mask_view
+  ref.hash hash query
+  add dirs mask 1
+  and at hash mask
+probe:
+  ref.load link meta at else missing
+  eq link 0 -> missing compare
+compare:
+  sub idx link 1
+  slots.borrow key cells idx else missing
+  ref.eq equal key query
+  eq equal 1 -> found next
+next:
+  drop key
+  add at dirs idx
+  jump probe
+found:
+  drop meta
+  drop cells
+  return ok
+missing:
+  drop meta
+  drop cells
+  return err
+end

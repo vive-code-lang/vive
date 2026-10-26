@@ -211,6 +211,23 @@ failed:
   return err
 end
 
+# Read through an immutable set after unlinks, free-slot reuse and refused growth.
+private proc has_shared_ticket in set:HashSet<Ticket> query:Ticket present?:word ok set query present err set query
+  locals view:ref<HashSet<Ticket>> needle:ref<Ticket> resident:ref<Ticket>
+  ref.local view set
+  ref.local needle query
+  call set_get<Ticket> view needle resident else miss
+  drop resident
+  set present 1
+  jump done
+miss:
+  set present 0
+done:
+  drop needle
+  drop view
+  return ok
+end
+
 proc cluster in result?:word ok result err -
   locals set:HashSet<Ticket> item:Ticket resident:Ticket n:word pos:word first:word second:word
   locals added:word count:word actual:word
@@ -249,6 +266,9 @@ grown:
   eq n 7 else discard
   call ticket item first else discard
   call set_erase<Ticket> set item else with_item
+  call has_shared_ticket set item added else with_item
+  eq added 0 else with_item
+  drop added
   call set_insert<Ticket> set item added else with_item
   eq added 1 else discard
   call ticket item second else discard
@@ -272,7 +292,7 @@ verify_old:
   lt count 6 -> check_old all_present
 check_old:
   call collide pos item else discard
-  call set_contains<Ticket> set item added else with_item
+  call has_shared_ticket set item added else with_item
   eq added 1 else with_item
   drop item
   drop added
@@ -296,6 +316,26 @@ end
 
 # The seventh insert grows a map holding six owned key/value pairs. If growth
 # is refused, read both incoming owners, then drain and verify all six old pairs.
+private proc read_map_payload in map:HashMap<Ticket,Parcel> query:Ticket first?:word ok map query first err map query
+  locals view:ref<HashMap<Ticket,Parcel>> needle:ref<Ticket> parcel:ref<Parcel> data:ref<owner>
+  ref.local view map
+  ref.local needle query
+  call map_get<Ticket,Parcel> view needle parcel else miss
+  drop needle
+  ref.field data parcel payload
+  ref.load first data 0 else invalid
+  drop data
+  drop parcel
+  drop view
+  return ok
+invalid:
+  fault
+miss:
+  drop needle
+  drop view
+  return err
+end
+
 proc map_growth in result?:word ok result err -
   locals map:HashMap<Ticket,Parcel> key:Ticket value:Parcel resident:Ticket cap:word i:word
   locals expected:word count:word added:word a:word b:word digest:word size:word
@@ -336,6 +376,10 @@ drain:
   le i count -> take last
 take:
   call ticket key i else discard
+  call read_map_payload map key b else with_key
+  add expected 1000 i
+  eq b expected else with_key
+  drop b
   call map_take_entry<Ticket,Parcel> map key resident value else with_key
   call read_ticket resident a else with_pair
   call read_parcel value b else with_key

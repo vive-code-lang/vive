@@ -1,0 +1,144 @@
+import ../../std/owned_hash_map.vive
+import ../../std/owned_hash_set.vive
+
+record ReadKey rank:word adjust:word words:owner
+
+# Ranks 0 and 1 fold to the same FNV state after adjust. The remaining
+# identical owner field preserves the collision through the final mixer.
+private proc make_read_key in rank:word key?:ReadKey ok rank key err rank
+  locals adjust:word k:word data:owner
+  select.eq adjust rank 1 1099511628275 0
+  owner.from data 17 else refused
+  set k rank
+  pack key k adjust data
+  return ok
+refused:
+  return err
+end
+
+private proc read_key in key:ref<ReadKey> h:word ok = err =
+  locals rank:ref<word> data:ref<owner> x:word
+  ref.field rank key rank
+  ref.word x rank
+  drop rank
+  mul h h 33
+  add h h x
+  ref.field data key words
+  ref.load x data 0 else empty
+  mul h h 33
+  add h h x
+  drop data
+  return ok
+empty:
+  drop data
+  return err
+end
+
+private proc read_value in data:ref<owner> h:word ok = err =
+  locals x:word
+  ref.load x data 0 else empty
+  mul h h 33
+  add h h x
+  ref.load x data 1 else empty
+  mul h h 33
+  add h h x
+  return ok
+empty:
+  return err
+end
+
+proc read_map in n:word target:word result?:word ok n target result err n target
+  locals table:HashMap<ReadKey,owner> k:ReadKey v:owner query:ReadKey view:ref<HashMap<ReadKey,owner>> needle:ref<ReadKey> stored:ref<ReadKey> value:ref<owner> again:ref<owner> i:word x:word inserted:word
+  call map_init<ReadKey,owner> table n else refused
+  set i 0
+fill:
+  lt i n else lookup
+  call make_read_key i k else bad
+  xor x i 90
+  owner.from v i x else bad_key
+  call map_insert<ReadKey,owner> table k v inserted else bad_pair
+  drop inserted
+  add i i 1
+  jump fill
+lookup:
+  call make_read_key target query else bad
+  ref.local view table
+  ref.local needle query
+  set result 7
+  call map_get_key_value<ReadKey,owner> view needle stored value else miss
+  drop needle
+  drop query
+  call read_key stored result else invalid
+  call read_value value result else invalid
+  call map_get<ReadKey,owner> view stored again else invalid
+  call read_value again result else invalid_again
+  drop again
+  drop value
+  drop stored
+  jump done
+miss:
+  drop needle
+  drop query
+  set result 31
+done:
+  drop view
+  drop table
+  return ok
+invalid_again:
+  fault
+invalid:
+  fault
+bad_pair:
+  drop v
+bad_key:
+  drop k
+bad:
+  drop table
+refused:
+  return err
+end
+
+proc read_set in n:word target:word result?:word ok n target result err n target
+  locals table:HashSet<ReadKey> k:ReadKey query:ReadKey view:ref<HashSet<ReadKey>> needle:ref<ReadKey> stored:ref<ReadKey> again:ref<ReadKey> i:word inserted:word
+  call set_init<ReadKey> table n else refused
+  set i 0
+fill:
+  lt i n else lookup
+  call make_read_key i k else bad
+  call set_insert<ReadKey> table k inserted else bad_key
+  drop inserted
+  add i i 1
+  jump fill
+lookup:
+  call make_read_key target query else bad
+  ref.local view table
+  ref.local needle query
+  set result 7
+  call set_get<ReadKey> view needle stored else miss
+  drop needle
+  drop query
+  call read_key stored result else invalid
+  call set_get<ReadKey> view stored again else invalid
+  call read_key again result else invalid_again
+  drop again
+  drop stored
+  jump done
+miss:
+  drop needle
+  drop query
+  set result 31
+done:
+  drop view
+  drop table
+  return ok
+invalid_again:
+  fault
+invalid:
+  fault
+bad_key:
+  drop k
+bad:
+  drop table
+refused:
+  return err
+end
