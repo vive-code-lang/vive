@@ -15,6 +15,7 @@ proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
 | Operation | Success | Failure |
 | --- | --- | --- |
 | `vector_insert<T> vec i item` | Moves the item into position `i`, shifting the live suffix right. Inserting at the length appends. | An invalid boundary or refused growth preserves the vector and incoming item. |
+| `vector_insert_reserved<T> vec i item` | The same ordered insertion using existing spare capacity; never allocates. | An invalid boundary or full buffer preserves the vector and incoming item. |
 | `vector_remove<T> vec i item` | Moves the original resident into the vacant output and shifts the following elements left. | An invalid index leaves the vector unchanged and the output vacant. |
 | `vector_swap_remove<T> vec i item` | Moves the original resident out and fills its position with the last element. | An invalid index leaves the vector unchanged and the output vacant. |
 | `vector_exchange<T> vec i item` | Exchanges the caller's item with the resident at `i`. | Both remain in their original positions. |
@@ -35,7 +36,9 @@ The [Lean model](../Vive/OwnedStorage.lean) proves that push and pop conserve ev
 
 `buffer.exchange vec index item` requires a live item of the buffer's element type. `buffer.swap vec left right` needs two initialized indices. Both instructions have an explicit failure edge, leave length and capacity intact, and perform no allocation or disposal. [Permutation proofs for indexed moves](../Vive/Values/IndexedBuffer.lean) · [Move-only resource traces](../bench/algorithms/indexed.vive)
 
-The raw `buffer.insert` requires existing room and an index through the end of the live prefix. The library validates the index before requesting growth. `buffer.remove` transfers a resident into a vacant slot. The checker forbids both while a reference into the buffer remains live. Lean proves element conservation for each successful edit. The native implementation shifts complete typed values with an overlapping memory move. [Permutation proofs](../Vive/Values/IndexedBuffer.lean) · [Original-pointer and refusal traces](../bench/vector-shifts/README.md)
+Ordered insertion and removal are ordinary Vive procedures. Insertion exchanges an incoming item through the suffix, then appends the final resident. Removal swaps the selected item to the end, then takes it. These loops use checked typed transfers; the compiler and C runtime have no dedicated insertion/removal operation. The library validates the index before requesting growth. The checker forbids these calls while a reference into the buffer remains live, and removal requires a vacant output. The separate Lean array model proves conservation for the specified edits; the [original-pointer and refusal traces](../bench/vector-shifts/README.md) check the actual library implementation.
+
+Native lowering recognizes exact adjacent exchange/swap loops and uses a bulk move when the entire range is live. A short range takes the ordinary loop, preserving completed exchanges and the original refusal edge. This optimization has no dependency on the library's procedure names.
 
 For `vive run`, the reference interpreter defaults to 100,000 instructions across all calls and 1,048,576 live owner words plus buffer slots. `--fuel N` changes the instruction limit; exhausting it reports an interpreter error. `--max-elements N` changes the memory budget; exceeding it takes the program’s ordinary allocation-failure edge. `--deny-allocation N` forces that edge at a particular nonempty allocation or growth, counted from zero. For example, `lake exe vive run examples/owned-records.vive --deny-allocation 0` returns `{"status":"err","result":null}`. Native executables use the real allocator and have neither reference limit.
 

@@ -233,6 +233,12 @@
     },
     {
       "path": "core/design/protocol-obligations/fork/JoinPlan.lean"
+    },
+    {
+      "path": "core/Vive/Values/ElementLoop.lean"
+    },
+    {
+      "path": "core/std/owned_vector.vive"
     }
   ],
   "review_reason": "Reviewed merge 1185614: reverse packed-byte maps from 31769c3 retain whole-range preflight, element-local byte order, ordered mapper effects and disjoint views. The separate 08ad40e JoinPlan study retains its ordinary-return/common-world premises and open fault, progress and C-refinement boundaries. All prior read-grant and call-bounds interfaces remain unchanged."

@@ -1,5 +1,11 @@
 # Specification changes
 
+## 0.1-draft.4 - contract revision 4
+
+Core removes the `buffer.insert` and `buffer.remove` primitives and their C runtime helpers. Ordered insertion and removal now compose the ordinary checked transfers in `std/owned_vector.vive`. Import that module and replace `buffer.insert vec i item` with `call vector_insert_reserved<T> vec i item`, or use `vector_insert<T>` when growth is desired. Replace `buffer.remove vec i item` with `call vector_remove<T> vec i item`. Call actuals must be distinct slots; copy an index word when it also supplies the inserted value. The public vector procedures preserve order, resource custody and refusal behavior.
+
+This narrows accepted Core source and therefore advances the paired edition and contract revision. Surface syntax, scalar lowering and shared outcome/loan obligations are unchanged: the scalar connector emits none of the removed operations. The independent array model remains a specification, separate from execution of the Vive library. Native checks exercise the library's original-pointer, refused-growth and active-loan behavior.
+
 ## 0.1-draft.3 - contract revision 3
 
 Core source admission now rejects two explicit states of one frame that select the same live fields, including reordered fields and unused declarations. This narrows previously accepted source, so the paired edition and contract revision advance. Migration requires removing a redundant structural alias or using an admitted nominal resource family for distinct protocol phases. One explicit full/empty alias, implicit layouts and raw cleanup remain legal; the rule does not enforce terminal actions or dynamic instance identity. Surface grammar and implemented connectors are unchanged, and all VC/SF/RP identifiers remain.

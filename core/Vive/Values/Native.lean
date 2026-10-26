@@ -7,6 +7,7 @@ import Vive.Values.RangeBounds
 import Vive.Values.WordInputs
 import Vive.Values.LoadRuns
 import Vive.Values.CallBounds
+import Vive.Values.ElementLoop
 
 /-! Emit a reachable specialization of checked Core values. There is no
 container policy here: buffers provide checked storage, while calls, growth
@@ -230,10 +231,6 @@ private def emitOp (p : Checked) (e : Emitter) (plans : List (List Nat)) (pc : N
   | .take i elem =>
     let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
     return guarded (r i ++ ".len != 0") (r elem ++ " = " ++ place ++ ";")
-  | .insert i idx elem | .remove i idx elem =>
-    let f := match op with | .insert .. => "vv_buffer_insert" | _ => "vv_buffer_remove"
-    return cond (f ++ "(&" ++ r i ++ ", " ++ a idx ++ ", &" ++ r elem ++
-      ", sizeof(" ++ e.layout.ctype (← elemType e i) ++ "))") yes no
   | .exchange i idx elem =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
@@ -399,6 +396,32 @@ private def Emitter.emitBody (e : Emitter) (p : Checked) (code : List (Instr × 
       | .fault => e.faultJump plans i []
       | .jump pc => pure (go pc)
       | .step op yes no => emitOp p e plans i op yes no window ranges hot
+    let stmt ← match ElementLoop.select e.proc i with
+      | none => pure stmt
+      | some loop => do
+        let t ← elemType e loop.storage
+        let cell := e.layout.typedCell t (e.place loop.storage)
+        let cursor := e.place loop.cursor
+        let limit := e.place loop.limit
+        let len := e.place loop.storage ++ ".len"
+        let ctype := e.layout.ctype t
+        let (bound, statements) := match loop.kind with
+          | .exchange item =>
+            (limit ++ " <= " ++ len, [
+              ctype ++ " saved = " ++ cell (limit ++ " - 1") ++ ";",
+              "memmove(&" ++ cell (cursor ++ " + 1") ++ ", &" ++ cell cursor ++
+                ", (" ++ limit ++ " - " ++ cursor ++ " - 1) * sizeof(" ++ ctype ++ "));",
+              cell cursor ++ " = " ++ e.place item ++ ";",
+              e.place item ++ " = saved;", cursor ++ " = " ++ limit ++ ";"])
+          | .swap next =>
+            (limit ++ " < " ++ len, [
+              ctype ++ " saved = " ++ cell cursor ++ ";",
+              "memmove(&" ++ cell cursor ++ ", &" ++ cell (cursor ++ " + 1") ++
+                ", (" ++ limit ++ " - " ++ cursor ++ ") * sizeof(" ++ ctype ++ "));",
+              cell limit ++ " = saved;", cursor ++ " = " ++ limit ++ ";",
+              e.place next ++ " = " ++ limit ++ ";"])
+        pure ("if (" ++ cursor ++ " < " ++ limit ++ " && " ++ bound ++ ") { " ++
+          String.intercalate " " (statements ++ [go loop.finish]) ++ " } " ++ stmt)
     let (text, after) ← match ins with
       | .step (.load _ source (.lit _)) _ failure =>
         match if i < next then none else LoadRuns.atPC? e.proc source i failure with
