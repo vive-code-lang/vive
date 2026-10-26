@@ -1,0 +1,164 @@
+{
+  "ffmpeg_revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "host": "macOS-26.7.1-arm64-arm-64bit",
+  "baseline_public": {
+    "dvd": {
+      "decode_scenarios": 154,
+      "encode_scenarios": 31,
+      "decode_records": 209,
+      "encode_records": 26,
+      "bitrate_rejections": 3,
+      "format_rejections": 2
+    },
+    "bluray": {
+      "decode_scenarios": 70,
+      "encode_scenarios": 61,
+      "decode_records": 71,
+      "encode_records": 60,
+      "bitrate_rejections": 0,
+      "format_rejections": 1
+    }
+  },
+  "baseline_spans": {
+    "transfers": 160,
+    "short_source_refusals": 160,
+    "short_target_refusals": 160
+  },
+  "zero_block_dvd_frame": {
+    "vive_packet_hex": "0c8080",
+    "packet_duration": 1,
+    "stock_packet_hex": "0c8080",
+    "matched_public_metadata": true
+  },
+  "registered_framing_imports": {
+    "pcm-dvd": [
+      "vive_dvd_header",
+      "vive_dvd_receive",
+      "vive_dvd_preserve"
+    ],
+    "pcm-dvdenc": [
+      "vive_dvd_config",
+      "vive_dvd_send"
+    ],
+    "pcm-bluray": [
+      "vive_bd_header"
+    ],
+    "pcm-blurayenc": [
+      "vive_bd_config",
+      "vive_bd_send"
+    ]
+  },
+  "dvd_headers": {
+    "packets": 256,
+    "valid": 192,
+    "invalid_depth": 64
+  },
+  "bluray_headers": {
+    "packets": 1024,
+    "valid": 60,
+    "invalid_header": 964
+  },
+  "recovery_streams": {
+    "dvd_packets": 8,
+    "bluray_packets": 6,
+    "debug_replayed_packets": 14,
+    "allocation_failure_packets": 6,
+    "blu_ray_error_context": {
+      "0": [
+        0,
+        2,
+        192000,
+        24,
+        24,
+        8,
+        1599,
+        36864000,
+        0,
+        0
+      ],
+      "1": [
+        -1094995529,
+        2,
+        192000,
+        24,
+        24,
+        8,
+        1599,
+        36864000,
+        0,
+        0
+      ],
+      "2": [
+        -1094995529,
+        2,
+        192000,
+        20,
+        24,
+        8,
+        1599,
+        36864000,
+        0,
+        0
+      ],
+      "3": [
+        -1094995529,
+        1,
+        0,
+        16,
+        24,
+        8,
+        1599,
+        36864000,
+        0,
+        0
+      ],
+      "4": [
+        -1094995529,
+        1,
+        48000,
+        16,
+        24,
+        0,
+        0,
+        36864000,
+        0,
+        0
+      ],
+      "5": [
+        0,
+        1,
+        48000,
+        16,
+        24,
+        1,
+        4,
+        1536000,
+        0,
+        0
+      ]
+    },
+    "context_fields": [
+      "send",
+      "sample_fmt",
+      "rate",
+      "coded_bits",
+      "raw_bits",
+      "channels",
+      "native_mask",
+      "bitrate",
+      "frame_size",
+      "block_align"
+    ]
+  },
+  "encoder_contexts": {
+    "stock_matched_opens": 152
+  },
+  "exports": {
+    "dvd_carry_plans": 3791,
+    "short_header_refusals": 7,
+    "wire_length_cases": 6,
+    "big_endian_plans": 20,
+    "pending_copies": 18,
+    "short_pending_refusals": 18
+  }
+}
