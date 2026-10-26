@@ -1,4 +1,5 @@
 import Vive.LowLevel
+import Vive.BufferExport
 import Vive.NativeViews
 import Vive.Std.Native
 
@@ -140,38 +141,73 @@ private def reachable (p : Language.Program Standard.Ctx Standard.Op Standard.Cu
             pending := callee :: pending
     return p.zipIdx.filter fun (_, id) => seen.contains id
 
-/-- Both the executable boundary and the instructions below come from the
-    admitted core program. C source printing and the C toolchain remain trusted. -/
-def emit (p : StandardFrontend.Checked) (entry : LowLevel.Executable p) : Frontend.Result String := do
-  let procedures := reachable p.core entry.mainId
+private def translationUnit (p : LowLevel.Checked) (id : Nat) (grants : LowLevel.Grants)
+    (host : Std.Native.Libraries → Frontend.Result Code) : Frontend.Result String := do
+  let procedures := reachable p.core id
   let ops := procedures.flatMap fun (proc, _) => proc.blocks.filterMap fun (_, ins) =>
     match ins with
     | .prim op .. => some op
     | _ => none
-  let libs := Std.Native.link entry.grants ops
+  let libs := Std.Native.link grants ops
+  let wrapper ← host libs
   let includes := (["#include \"runtime.h\""] ++ libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"")) ++ [""]
   let declarations := procedures.map fun (_, i) =>
     let attr := if p.cold[i]?.getD false then "__attribute__((cold, noinline)) " else ""
     s!"static {attr}bool procedure_{i}(struct vive_row *r, uint64_t *restrict w);"
   let definitions ← procedures.mapM fun (proc, i) => procedure libs i proc
-  let count := entry.grants.slots
-  let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
-    [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
-    libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
-  let main := ["int main(int argc, char **argv) {",
-    "    if (!vive_config(argc, argv)) return 2;",
-    s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",
-    s!"    uint64_t words[{max 1 count}];",
-    s!"    vive_init(rows, {count});"] ++ (libs.init entry.grants).map ("    " ++ ·) ++
-    [s!"    bool ok = procedure_{entry.mainId}(rows, words);",
-     "#if VIVE_OBSERVE",
-     "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
-     "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
-     "    const unsigned char *mask = ok ? yes : no;",
-     s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++
-    report ++ ["    return 0;", "#else", s!"    vive_dispose(rows, {count});", "    return ok ? 0 : 1;",
-      "#endif", "}", ""]
-  return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ main)
+  return String.intercalate "\n" (includes ++ declarations ++ [""] ++ definitions.flatten ++ wrapper)
+
+/-- Both the executable boundary and the instructions below come from the
+    admitted core program. C source printing and the C toolchain remain trusted. -/
+def emit (p : LowLevel.Checked) (entry : LowLevel.Executable p) : Frontend.Result String :=
+  translationUnit p entry.mainId entry.grants fun libs => do
+    let count := entry.grants.slots
+    let report := if libs.reported.isEmpty then [s!"    vive_report(ok, rows, {count}, mask);"] else
+      [s!"    vive_report_rows(ok, rows, {count}, mask);"] ++
+      libs.reported.map (fun lib => s!"    vive_{lib.name}_report();") ++ ["    puts(\"}\");"]
+    return ["int main(int argc, char **argv) {",
+      "    if (!vive_config(argc, argv)) return 2;",
+      s!"    struct vive_row rows[{max 1 count}]" ++ " = {0};",
+      s!"    uint64_t words[{max 1 count}];",
+      s!"    vive_init(rows, {count});"] ++ (libs.init entry.grants).map ("    " ++ ·) ++
+      [s!"    bool ok = procedure_{entry.mainId}(rows, words);",
+       "#if VIVE_OBSERVE",
+       "    static const unsigned char yes[] = {" ++ wordMask entry.decl.exits.1.1.1 ++ "};",
+       "    static const unsigned char no[] = {" ++ wordMask entry.decl.exits.2.1.1 ++ "};",
+       "    const unsigned char *mask = ok ? yes : no;",
+       s!"    for (size_t i = 0; i < {count}; ++i) if (mask[i]) rows[i].v.word = words[i];"] ++
+      report ++ ["    return 0;", "#else", s!"    vive_dispose(rows, {count});", "    return ok ? 0 : 1;",
+        "#endif", "}", ""]
+
+private def checkExportSymbol (symbol : String) : Frontend.Result Unit := do
+  let suffix := symbol.drop 5
+  unless symbol.startsWith "vive_" && !suffix.isEmpty && suffix.toList.all (fun c => c.isAlphanum || c == '_') do
+    throw "export symbol must be an ASCII C identifier beginning with 'vive_'"
+  let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release", "forget_saved",
+    "save", "restore", "fork", "blocking_fork", "parallel", "branch", "cancel", "ack", "delivered",
+    "channel_io_ok", "config", "report_rows", "report"]
+  if runtime.contains suffix then throw s!"export symbol '{symbol}' is reserved by the native runtime"
+
+/-- Export an owned copy of a host word slice to a checked procedure. On both
+    exits the admitted signature returns the owner, so the wrapper can release
+    it even if the procedure replaced or resized the original allocation. -/
+def emitExport (p : LowLevel.Checked) (entry : BufferExport.Entry p) (symbol : String) : Frontend.Result String := do
+  checkExportSymbol symbol
+  translationUnit p entry.procId (.ofEntry entry.decl.entry) fun libs => do
+    unless libs.linked.isEmpty do
+      throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
+    return [s!"bool {symbol}(const uint64_t *words, size_t word_count, uint64_t *result)" ++ " {",
+      "    if (!result || (word_count && !words)) return false;",
+      s!"    struct vive_row rows[{entry.slots}];",
+      s!"    uint64_t frame[{entry.slots}];",
+      s!"    vive_init(rows, {entry.slots});",
+      "    if (!vive_allocate(&rows[0], word_count)) return false;",
+      "    if (word_count) memcpy(rows[0].v.owner.cells, words, word_count * sizeof *words);",
+      s!"    bool ok = procedure_{entry.procId}(rows, frame);",
+      "    vive_release(&rows[0]);",
+      s!"    vive_dispose(rows, {entry.slots});",
+      "    if (ok) *result = frame[1];",
+      "    return ok;", "}", ""]
 
 def compile (source : String) : Except String String := do
   let p ← LowLevel.compile source

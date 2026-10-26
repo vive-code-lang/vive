@@ -1,0 +1,47 @@
+import channel
+
+# The ABI passes a private copy, so the checked procedure can write and grow it.
+proc bump_first in data:owner result ok data:owner result:word err data:owner result:word
+  set result 0
+  load result data 0 else failed
+  add result result 1
+  store data 0 result else failed
+  grow data 4 else failed
+  load result data 0 else failed
+  store data 3 result else failed
+  load result data 3 else failed
+  return ok
+failed:
+  return err
+end
+
+# Valid Vive libraries can have richer exits than this foreign caller accepts.
+proc extra_owner in data:owner result extra ok data:owner result:word extra:owner err data:owner result:word
+  set result 0
+  alloc extra 1 else failed
+  return ok
+failed:
+  return err
+end
+
+proc missing_error_word in data:owner result ok data:owner result:word err data:owner
+  load result data 0 else empty
+  return ok
+empty:
+  return err
+end
+
+# Even through a tail call, reading a channel would require a host adapter.
+proc calls_peer in data:owner result ok data:owner result:word err data:owner result:word
+  tail peer
+end
+
+proc peer in data:owner result ok data:owner result:word err data:owner result:word
+  channel.peer-closed -> closed open
+closed:
+  set result 1
+  return ok
+open:
+  set result 0
+  return err
+end
