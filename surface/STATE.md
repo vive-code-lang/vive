@@ -22,25 +22,36 @@ recovery point, not an instruction to stop autonomous development.
 
 ## Current continuation
 
-Read-only private function context is implemented at `4e0e69b`; reachable helper
-retrieval at `3340b8d`. The body editor refuses bodyless declarations at `4ab540e`.
-Read [EDITING.md](EDITING.md) for commands and source-only revision limits. Resource
-queries include declared trap finalizers but no flow-sensitive obligation map;
-these changes neither alter language semantics nor run native programs.
+Private copyable-outcome input inference is qualified at `48d14d7`, optimized at
+`252d370`, with frozen sources/cases at `c4eb1e2` and exact evidence at `db14ae6`.
+Both initial and optimized Clang/GCC cohorts pass 384 reference/1,152 native
+observations each, sixteen refusals, two admitted wrong-code controls and ten
+explicit/inferred Core comparisons. 143 unit groups and fifty earlier emission/map
+comparisons pass. Actual Core tools were built at `6b6ee9f`; do not relabel those
+runs after merging later Core changes. Read [the inference guide](tests/inference/outcomes/README.md).
 
-The twelve-task retrieval diagnostic retains the original 1.59 median cost ratio
-and the later 1.24 ratio with one-request helper bodies. Tiny sources remain
-cheaper to read directly; selected policy bodies can be cheaper to retrieve. Both
-are Surface tool-format observations, not whole-agent or Surface/Core acceptance.
-See [the complete count breakdown](authoring/context-cost.md).
+Complete source saves about 4% (488→469 / 490→470 tokens); warm checking CPU costs
+more than the explicit control. Both are recorded as development costs, not a
+2x Surface/Core or whole-agent win. The new read-only context tool also retains
+its negative twelve-task results: one-request helpers improve the median from
+1.59 to 1.24, while tiny files remain cheaper to read directly. See
+[EDITING.md](EDITING.md) and [the context costs](authoring/context-cost.md).
 
-Next prepare bounded private copyable-outcome inference using existing syntax.
-Resolve only exact nominal contracts forced by calls/annotations/returns, reject
-conflicting or unconstrained parameters, and preserve explicit public/owner
-boundaries. Freeze order-independence, alias, constructor-context, nominal mismatch
-and no-owner-inference cases before implementation. Coordinate the paired status
-update after Jeff's active Core iterator review; independent Surface tests can
-proceed. Keep all existing resource/custody oracles unchanged.
+Paired checks, sixteen Chromium reader cases and 205 atlas pages /35,295 local
+links pass. Publish and explicitly release shared files to
+Jeff for the queued D25/C24 record-footprint companion. Current paired edits keep
+D24/C23 and 228 reviewed sources/65 fixtures; never replace those incoming facts
+with an old checkpoint. Latest published Surface checkpoint is `872ea0c`.
+
+Next freeze independent scalar writeback success/refusal and aliasing holdouts,
+following the Core team's actual codec bug. Surface already snapshots scalar
+arguments; broader borrowed view/edit admission remains unimplemented. Preserve
+Core writeback semantics. Then continue independent resource-obligation
+composition. Preserve all operation
+and finalization causes before relaxing owner-count limits; retain original
+single-owner oracles and no inferred retry/rollback/cancellation policy. Measure
+complete declarations and helpers, not just shortened snippets. No next syntax
+or resource guarantee is frozen by this direction.
 
 The following sections retain historical checkpoints; their former next actions
 are superseded by this continuation and `PROGRESS.json`.
@@ -55,7 +66,7 @@ Implemented pieces include bounded scalar domains/Bool, local and monomorphic
 private scalar inference, checked control flow, direct word exports, optional
 shared helpers, selected API retrieval and revision-checked body edits. Scalar
 Results and named outcomes support independent locals, matching, forwarding,
-exact-error `?`, and now explicit private copyable outcome parameters.
+exact-error `?`, and exact private copyable outcome parameter inference.
 
 The checked Core library bridge supports scalar words and explicit singleton
 reconstruction. The experimental opaque-owner bridge supports one unanchored

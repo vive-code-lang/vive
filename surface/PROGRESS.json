@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "private-outcome-inference-planning",
+  "phase": "private-outcome-inference-qualified",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -28,7 +28,8 @@
     "private immediately matched owning outcomes with one consumed input and the same returned owner slot on both ordinary exits",
     "private owner transitions may bind the retained input on refusal, with the old Surface name ended on both exits",
     "private explicit edit owner helpers retain one input across ordinary return and modeled traps; owning caller selects finalization",
-    "loops with one retained owner, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup"
+    "loops with one retained owner, custody-preserving condition/back/break/continue edges and independent zero-iteration trap cleanup",
+    "exact monomorphic private copyable-outcome input inference from calls, typed locals and explicit returns; public/Core/owner contracts stay explicit"
   ],
   "entry_document": "surface/README.md",
   "plan": "surface/PLAN.md",
@@ -287,28 +288,29 @@
     "owner": "Shahzad/Codex",
     "scope": [
       "surface/compiler/",
-      "surface/tests/",
-      "Surface authoring docs and checkpoint"
+      "surface/tests/inference/outcomes/",
+      "Paired specs and Surface checkpoint"
     ],
-    "step": "Publish read-only context tooling and measured negative/positive retrieval cases; prepare bounded private outcome inference",
-    "published_checkpoint": "6152331",
-    "core_tools_built_from": "f84bb6c",
+    "step": "Qualification and reader checks complete; publish and release shared files, then exercise scalar writeback isolation",
+    "published_checkpoint": "872ea0c",
+    "core_tools_built_from": "6b6ee9f",
     "verified_this_checkpoint": [
-      "Bodyless editor selection fix and 10 context tests pass",
-      "136 unit groups and paired static checks pass",
-      "Actual Core-library metadata queries for reader, ticket and helper sources pass",
-      "12-task retrieval diagnostic: median 1.59; one-request helper closure reduces it to 1.24, still above plain source",
-      "No new compiler behavior/native execution or paired language rule is claimed by read-only tooling"
+      "143 unit groups and 50 earlier emissions/maps unchanged",
+      "Both initial and optimized Clang/GCC cohorts: 384 Reference /1152 native each, 16 refusals, 2 admitted mutation controls",
+      "10 explicit/inferred Core text comparisons per cohort; historical unresolved-private-outcome source preserved and promoted",
+      "Complete source: 488 to 469 cl100k, 490 to 470 o200k; about 4% fewer, not a Surface/Core or agent ratio",
+      "Warm in-process checking CPU is recorded separately and includes inference overhead; full compile cost remains unmeasured",
+      "D24/C23 paired checks pass: 228 reviewed sources /65 fixtures; 16 Chromium reader cases and 205 atlas pages /35295 local links"
     ],
     "remaining": [
-      "Publish focused context checkpoints and notify team",
-      "Freeze private outcome inference acceptance/refusal cases before implementation",
-      "Coordinate paired status update after Jeff releases his active Core iterator review"
+      "Publish focused commits, notify team and release shared files",
+      "Freeze independent scalar writeback success/refusal and aliasing holdouts; preserve Core writeback semantics",
+      "Continue independent resource-obligation composition; retain all causes before expanding owner support"
     ],
-    "paired_files": "Jeff holds paired files for consuming iterator review; no edits needed for current read-only tooling",
+    "paired_files": "Claim held by Shahzad for S-INFER-002; preserve D24/C23, 228 sources and 65 fixtures; release after push for Jeff D25/C24",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "bc8d751",
-    "implementation_commit": "6b974bb"
+    "source_freeze_commit": "c4eb1e2",
+    "implementation_commit": "48d14d7"
   },
   "surface_conformance_report": "docs/spec/results/surface-scalar.json",
   "next_work": [
@@ -744,5 +746,15 @@
     "dependency_evidence": "docs/spec/results/surface-context-dependencies.json",
     "scope": "Selected private body, resolved contracts, direct callers and explicit reachable-body retrieval; no effect summary or flow-sensitive custody map",
     "minimum_2x_gate": "open"
+  },
+  "outcome_inference": {
+    "status": "experimental-implemented",
+    "freeze": "c4eb1e2",
+    "implementation": "48d14d7",
+    "optimization": "252d370",
+    "evidence": "docs/spec/results/surface-outcome-inference.json",
+    "cost": "docs/spec/results/surface-outcome-inference-cost.json",
+    "core_tools_built_from": "6b6ee9f",
+    "scope": "Exact private copyable contracts only; no constructor guessing, owner/mode/public/Core-signature inference or polymorphism"
   }
 }
