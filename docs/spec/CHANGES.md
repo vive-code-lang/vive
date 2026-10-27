@@ -10,7 +10,9 @@ cleanup covers modeled Surface traps only. The clause is additive to candidate
 S0 and reuses the existing reserved word. Existing admitted programs and Core
 contracts/ABI are unchanged, so this bounded status update retains draft19,
 contract18 and the reviewed `0f3a1722`/139-path inventory and 54 Core fixture rows.
-VC-004 now records only the single-owner synchronous connector. Anchored values
+VC-004 now records only the single-owner synchronous connector. A follow-up
+selects its unique owner formal by exact nominal/mode while preserving scalar
+names and argument order; no forwarding adapter or new syntax is required. Anchored values
 and broader resource/loan/concurrency profiles remain pending. The independent
 thirteen-case oracle, later holdouts and replay source bases remain distinct.
 

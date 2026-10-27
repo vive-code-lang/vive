@@ -179,3 +179,9 @@ must remain unchanged. Freeze direct-provider cases and mixed scalar/owner
 rejection controls before implementing this relaxation; retain the old adapter
 client as a control. This candidate does not remove repeated policy matching or
 establish the minimum2x target by itself.
+
+The direct-owner candidate is implemented at `66c1c58`, with the source frozen
+at `40c83ca`. Both compilers replay the original oracle directly. Later mixed
+argument-order cases and an admitted swap mutation verify the mapping. The
+client uses329 tokens rather than460 including its prior adapter, still short
+of the minimum2x target. Reusable policy composition remains the next concern.

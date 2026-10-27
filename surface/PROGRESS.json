@@ -278,21 +278,22 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/resources/owned/"
+      "surface/compiler/core_calls.py",
+      "surface/tests/resources/owned/",
+      "resource source-cost evidence"
     ],
-    "step": "Opaque-owner implementation qualified; final merged-Core replay and reader checks before publication",
+    "step": "Direct unique-owner mapping passes both compilers; finalize mutation evidence and paired clarification",
     "source_freeze_commit": "e8a06d8",
     "core_tools_built_from": "5210dd2",
     "verified_this_checkpoint": [
-      "Both compilers:26 reference/78 native outcomes against unchanged13-case oracle",
-      "16 later reference/96 native observations;3 admitted semantic mutations and2 Core custody rejections",
-      "98 unit groups;48 previous Core emissions unchanged"
+      "Direct provider:26 reference/78 native outcomes per Clang/GCC",
+      "101 unit groups",
+      "Direct client329 tokens; original460 including adapter; minimum2x gate still unmet"
     ],
     "remaining": [
-      "Finish current Core replay and implementation review",
-      "Publish paired resource status and qualification",
-      "Measure explicit resource source against hand-written Core; reduce repeated contracts/finalization next"
+      "Finish mixed argument-order mutation control and retain evidence",
+      "Process outstanding read-only implementation review",
+      "Publish direct binding and continue compositional policy work"
     ],
     "continue_after_checkpoint": true
   },

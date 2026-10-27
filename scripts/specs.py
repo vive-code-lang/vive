@@ -245,13 +245,17 @@ def check():
         for observations in run['native'].values():
             assert [r['observed'] for r in observations] == [c['expected'] for c in owner_cases]
     assert owners['later_holdouts']['status'] == 'passed'
+    direct = read_json(ROOT / manifest['surface_development_profile']['owner_direct_evidence'])
+    assert direct['status'] == 'passed' and direct['generated_from_surface']
+    assert all(run['status'] == 'passed' for run in direct['runs'].values())
+    assert len(direct['runs']['mapping-final']['controls']) == 6
     assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
     features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus'):
+    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):

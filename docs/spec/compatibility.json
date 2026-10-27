@@ -1211,6 +1211,8 @@
     "core_library_singleton_evidence": "docs/spec/results/surface-singletons.json",
     "owner_corpus": "surface/tests/resources/owned/program.vive",
     "owner_evidence": "docs/spec/results/surface-owners.json",
-    "owner_scope": "One opaque unanchored ordinary owner; explicit ordinary finalization, modeled Surface-trap cleanup only; no Core/native faults or cancellation"
+    "owner_scope": "One opaque unanchored ordinary owner; explicit ordinary finalization, modeled Surface-trap cleanup only; no Core/native faults or cancellation",
+    "owner_direct_corpus": "surface/tests/resources/owned/direct.vive",
+    "owner_direct_evidence": "docs/spec/results/surface-owner-direct.json"
   }
 }
