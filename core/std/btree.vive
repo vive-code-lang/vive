@@ -1051,6 +1051,20 @@ missing:
   return err
 end
 
+# Replace only a key that compares equal. The occupied entry owns the precise
+# vacant slot left by its take; restoring this slot needs no allocation.
+proc btree_replace_or_vacant<K:ord,V> in tree:BTreeMap<K,V> candidate:K displaced?:K vacant?:BTreeVacant<K,V> ok tree displaced err vacant
+  locals occupied:BTreeOccupied<K,V> value:V slot:word
+  call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
+  unpack occupied tree slot displaced
+restore:
+  call tree_restore<K,V> tree slot candidate value -> done restore
+done:
+  return ok
+missing:
+  return err
+end
+
 proc btree_entry<K:ord,V> in tree:BTreeMap<K,V> candidate:K occupied?:BTreeOccupied<K,V> value?:V vacant?:BTreeVacant<K,V> ok occupied value err vacant
   call btree_entry_recover_key<K,V> tree candidate occupied value vacant else missing
   drop candidate

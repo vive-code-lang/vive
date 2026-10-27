@@ -10,12 +10,9 @@ private def same (got expected : Array ByteArray) := got.map ByteArray.data == e
 private def verify (name : String) (test : Bool) : IO Unit :=
   unless test do throw <| IO.userError s!"failed byte-view check: {name}"
 
-def main : IO Unit := do
-  let p ← IO.ofExcept <| check (← readProgram "bench/byte-views/reference.vive")
+private def checkCopies (p : Checked) (src dst : ByteArray) : IO Unit := do
   let copy := fun (src dst : ByteArray) (i : UInt64) =>
     IO.ofExcept <| runHostObserved p "copy_pair" [.bytes src, .mutbytes dst, .word i]
-  let src := bytes [120, 128, 0]
-  let dst := bytes [7, 8, 9]
   let (r, buffers) ← copy src dst 0
   verify "shared reborrow, exclusive write, fixed lengths" <|
     r.ok && r.word == some 246 && same buffers #[src, bytes [240, 8, 9]] && r.allocationsAttempted == 0
@@ -30,6 +27,8 @@ def main : IO Unit := do
   verify "OOB write preserves a zero-length destination" (!r.ok && same buffers #[src, bytes []])
   let (r, buffers) ← copy (bytes []) dst 0
   verify "zero-length source refuses" (!r.ok && same buffers #[bytes [], dst])
+
+private def checkFailures (p : Checked) (dst : ByteArray) : IO Unit := do
   let (r, buffers) ← IO.ofExcept <| runHostObserved p "rejected" [.mutbytes dst]
   verify "refusal leaves the preceding successful store in host memory" <|
     !r.ok && r.fault.isNone && same buffers #[bytes [255, 8, 9]]
@@ -38,6 +37,13 @@ def main : IO Unit := do
     !r.ok && r.fault.isSome && same buffers #[bytes [42, 8, 9]] && r.ownersReleased.isEmpty
   verify "read-only host value is not writable" <|
     match runHostObserved p "rejected" [.bytes dst] with | .error _ => true | .ok _ => false
+
+def main : IO Unit := do
+  let p ← IO.ofExcept <| check (← readProgram "bench/byte-views/reference.vive")
+  let src := bytes [120, 128, 0]
+  let dst := bytes [7, 8, 9]
+  checkCopies p src dst
+  checkFailures p dst
   let loans ← IO.ofExcept <| check (← readProgram "bench/byte-views/native.vive")
   let (r, buffers) ← IO.ofExcept <| runHostObserved loans "reborrow" [.mutbytes src, .word 1]
   verify "two readers of one writable argument followed by a write" <|

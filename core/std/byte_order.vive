@@ -48,3 +48,18 @@ greater:
   set order 2
   return ok
 end
+
+# Unequal lengths cannot compare equal, even if their shared prefix matches.
+proc byte_equal in left:bytes right:bytes equal?:word ok = equal err =
+  locals n:word m:word order?:word
+  bytes.len n left
+  bytes.len m right
+  eq n m -> compare different
+compare:
+  call byte_compare left right order ?
+  select.eq equal order 1 1 0
+  return ok
+different:
+  set equal 0
+  return ok
+end
