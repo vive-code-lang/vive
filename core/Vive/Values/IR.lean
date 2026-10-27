@@ -268,6 +268,8 @@ structure Proc where
   orderParams : List String := []
   tabulate : Option TableSpec := none
   byteMap : Option MapSpec := none
+  /-- Live words whose source bindings hold private copies. -/
+  valueInputs : List String := []
   /-- A private, word-only C leaf. Its ABI, ordinary exit occupancy and lack
       of foreign unwinding are trusted assumptions, not a checked body. -/
   foreignSymbol : Option String := none

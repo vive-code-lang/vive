@@ -35,6 +35,7 @@ structure Formal where
   loanFrom : Option String
   loanFromAny? : Option (List String) := none
   pairedFrom? : Option (String × String) := none
+  valueInput? : Option Bool := none
   deriving Repr, ToJson
 
 structure Procedure where
@@ -77,7 +78,8 @@ private def procedure (name : String) (d : Proc) : Procedure :=
       let choices := if a.otherOrigins.isEmpty then none else some (a.loanFrom.toList ++ a.otherOrigins)
       let pair := do return (← a.loanFrom, ← a.secondView)
       ⟨a.name, a.ty, a.live, d.liveOnExit true a, d.liveOnExit false a,
-       if choices.isSome || pair.isSome then none else a.loanFrom, choices, pair⟩ }
+       if choices.isSome || pair.isSome then none else a.loanFrom, choices, pair,
+       if d.valueInputs.contains a.name then some true else none⟩ }
 
 private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
   let fields := r.fields.filterMap fun f =>

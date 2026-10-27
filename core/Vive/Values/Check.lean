@@ -309,9 +309,10 @@ private partial def checkFlow (p : Program) (d : Proc) (code : Array Instr) : Re
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α := do
   -- A map's definition is its canonical loop, even for programmatic clients.
-  let p : Program := { p with procs := p.procs.map fun d => match d.byteMap with
-    | some spec => spec.elaborate d.name d.origin d.location d.isPrivate
-    | none => d }
+  let sources ← p.procs.mapM fun d => match d.byteMap with
+    | some spec => pure (spec.elaborate d.name d.origin d.location d.isPrivate)
+    | none => atSource d.location (ValueInputs.expand d)
+  let p : Program := { p with procs := sources }
   let scope ← ProcedureScope.bind p.procs
   let procs : List Proc ← scope.procs.mapM fun d => do
     let some spec := d.byteMap | return d
@@ -325,10 +326,11 @@ def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Res
     let d ← ScalarInputs.expandLiterals d
     let sourceSize := d.body.size -- success cannot fall through into an appended refusal
     let d := expandRefusals d
+    let body := ValueInputs.bodyScope d
     let mut code := #[]
     for (line, pc) in d.body.toList.zipIdx do
-      code := code.push (← atSource line.location (resolveLine p scope d sourceSize pc line))
-    let unwind ← checkFlow p d code
+      code := code.push (← atSource line.location (resolveLine p scope body sourceSize pc line))
+    let unwind ← checkFlow p body code
     pure { decl := d, code := code, unwind : CheckedProc }
   let checked : Checked := { records, procs }
   for (caller, source) in procs.zip p.procs do
