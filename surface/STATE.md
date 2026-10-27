@@ -56,6 +56,15 @@ extending language admission. The optional Opus review exceeded its output limit
 without findings and is not a pending dependency. This follow-up passes 163 unit
 groups, unchanged paired checks and 212 atlas pages /36,498 local links.
 
+A later reviewed Core control at source/tools `511f8eab` also passes the complete
+42-case reference/native/grant/mutation replay. Its 740/745-token denominator
+makes the current inferred Surface ratios **0.684/0.667**, or **0.779/0.766** with
+provider setup. Preserve the earlier baseline and its ratios as historical
+comparisons. The next module corpus is frozen at `b5cb22cf`: 36 literal behavior
+cases and eleven source refusals. Imports are still unimplemented; start the
+loader/resolver against those cases and add filesystem/edit witnesses before
+claiming an admitted module profile.
+
 Continue checked contract reuse and factored copyable-outcome studies. Count
 cold setup and declared reuse independently. Preserve the existing public report
 or count its adapter; a product representation is not the same API by default.

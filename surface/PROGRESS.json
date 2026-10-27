@@ -2,7 +2,7 @@
   "schema_version": 1,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "nested-inference-qualified-module-cases-next",
+  "phase": "module-corpus-frozen",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -287,27 +287,27 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/authoring/resources/nested/",
-      "surface/authoring/modules/",
+      "surface/compiler/",
+      "surface/tests/modules/",
+      "surface/tools/",
       "Surface recovery checkpoint"
     ],
-    "step": "Publish inferred authoring follow-up; freeze independent bounded module cases",
-    "published_checkpoint": "010295b8f5588198fa04d388cbb836fead22e539",
-    "core_tools_built_from": "cd6136a1edb4cfc7ec5396dd2d34945a11c6181a",
+    "step": "Implement bounded pure modules against frozen independent cases",
+    "published_checkpoint": "265c35f80271a254032b919c6938fc6677d4a5f7",
+    "core_tools_built_from": "511f8eab4e4b58b0429716375f4b8ccdecdf3e84",
     "verified_this_checkpoint": [
-      "Per compiler: inferred Surface 84 Reference /252 native, both strategies, O0/O2/sanitizers, all twelve source refusals, four trust refusals and admitted wrong-owner control",
-      "Existing private inference removes 18 tokens: source506/497, provider-inclusive ratios0.758/0.744; no compiler semantics changed",
-      "Flat-match notation screen saves six tokens; unimplemented/unexecuted and not prioritized",
-      "163 unit groups, unchanged D29/C28 checks and atlas 212 pages /36498 links pass; initial .txt atlas link failure corrected"
+      "Reviewed Core control:42Reference/126native per compiler, O0/O2/sanitizers, two trust refusals and admitted wrong-owner control",
+      "Stronger Core740/745tokens; inferredSurface506/497 gives0.684/0.667, provider-inclusive0.779/0.766; prior controls preserved",
+      "164 unit groups and paired checks pass; fresh counts pin committed tools and all clean tracked inputs at b7c35322"
     ],
     "remaining": [
-      "Publish focused follow-up with verified board receipt",
-      "Freeze bounded domain/pure-helper module behavior, visibility, nominal identity and source-freshness tests before implementation",
-      "Preserve exact public contracts and count complete setup; broader resource modules and product reports remain separate"
+      "Publish revised baseline checkpoint with verified board receipt",
+      "Implement module loading/resolution; add independent filesystem, source-map and stale-dependency edit cases",
+      "Run full Surface/Core/Reference/native module flow and update paired specs/manifest before claiming the profile"
     ],
     "paired_files": "D29/C28 files released; this checkpoint supplements existing semantics without changing either spec or manifest.",
     "continue_after_checkpoint": true,
-    "source_freeze_commit": "4618864b",
+    "source_freeze_commit": "b5cb22cf (module corpus); 9f602031 (compact Core control)",
     "implementation_commits": [
       "f03bcca",
       "c21cbb8"
@@ -814,9 +814,34 @@
     "whole_agent_cost": "unmeasured"
   },
   "module_experiment": {
-    "status": "planned-not-implemented",
+    "status": "corpus-frozen-implementation-pending",
     "plan": "surface/authoring/modules/README.md",
     "first_scope": "domains and pure scalar/Result helpers",
-    "resource_exports": "deferred pending nominal and authority mapping"
+    "resource_exports": "deferred pending nominal and authority mapping",
+    "freeze_commit": "b5cb22cf",
+    "corpus": "surface/tests/modules/",
+    "literal_cases": 36,
+    "source_refusals": 11
+  },
+  "nested_compact_core": {
+    "status": "qualified-finite-development-task",
+    "source": "511f8eab4e4b58b0429716375f4b8ccdecdf3e84",
+    "core_tools_built_from": "511f8eab4e4b58b0429716375f4b8ccdecdf3e84",
+    "evidence": "docs/spec/results/surface-nested-compact-core.json",
+    "counts": "docs/spec/results/surface-nested-reviewed-source.json",
+    "core_tokens": [
+      740,
+      745
+    ],
+    "inferred_client_ratios": [
+      0.6837837837837838,
+      0.6671140939597315
+    ],
+    "provider_inclusive_ratios": [
+      0.7790368271954674,
+      0.7660377358490567
+    ],
+    "minimum_gate_established": false,
+    "reproducible_counts": "docs/spec/results/surface-nested-reproducible-counts.json"
   }
 }

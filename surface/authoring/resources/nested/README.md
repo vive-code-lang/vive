@@ -109,3 +109,35 @@ is reproducible with `screen.py --output /tmp/vive-match-screen.json`. Keep the
 existing syntax while [reusable module contracts](../../modules/README.md) receive
 independent acceptance cases. This single screen does not rule out a larger
 benefit from multi-scrutinee matching on other workloads.
+
+
+## Stronger reviewed Core control
+
+Jeff's source review suggested sharing the read-result guard and replacing the
+outer-cause branches with Core's existing conditional selects. The separately
+frozen `core-compact.vive` retains the original checks and cause positions. At
+source/tools `511f8eab`, both compilers pass 42 reference /126 native observations,
+two trust refusals and the admitted wrong-owner control. The original control
+remains unchanged.
+
+The revised Core client costs **740/745** tokens. Against this stronger control,
+inferred Surface's 506/497 tokens give ratios **0.684/0.667**, or **0.779/0.766**
+including the provider. These are the current qualified comparison, not the
+more favorable ratios against the earlier denominator. The minimum 2x target
+and whole-agent gate remain unmet. Further Core improvements must be qualified
+and retained separately rather than excluded to protect a Surface result.
+
+[Behavior record](../../../../docs/spec/results/surface-nested-compact-core.json),
+[reviewed counts](../../../../docs/spec/results/surface-nested-reviewed-source.json).
+Use `qualify.py --compact` for this client and `count.py --inferred --compact-core`
+to reproduce both sets of ratios after validation.
+
+
+The first counting records store their Git base but did not capture a separate
+clean counting-tool receipt. In particular, the inferred client/replay was at
+`5486dd65`, while its counting support was committed later at `00108706`. Do not
+read that base field as certification of the helper working tree.
+[The fresh reproducible count](../../../../docs/spec/results/surface-nested-reproducible-counts.json)
+records committed counting code, all clean tracked inputs and the selected
+comparison arms. It reproduces the figures without relabeling any execution or
+claiming a missing historical receipt was recovered.
