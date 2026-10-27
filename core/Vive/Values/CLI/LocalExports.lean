@@ -35,6 +35,7 @@ private def joinLocal (units : List RenderedExport) : Result String := do
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.fpEnvironment)
   let mut providers : Std.HashMap String (List Bool) := {}
+  let mut declarations := #[]
   for unit in units do
     for (name, byValue) in unit.providers do
       if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
@@ -45,7 +46,8 @@ private def joinLocal (units : List RenderedExport) : Result String := do
         unless prior == byValue do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
       else
         providers := providers.insert name byValue
-  return String.intercalate "\n" (units.map (·.code))
+        declarations := declarations.push (Native.foreignPrototype name byValue)
+  return String.intercalate "\n" ([Native.exportHeader ieee] ++ declarations.toList ++ units.map (·.code))
 
 def exportLocal (args : List String) : IO UInt32 := do
   try

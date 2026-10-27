@@ -59,7 +59,7 @@ int main(void) {
 }
 """)
         exe = work / 'check'
-        subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-I', CORE / 'runtime', host, '-o', exe], check=True)
+        subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-Werror=redundant-decls', '-I', CORE / 'runtime', host, '-o', exe], check=True)
         subprocess.run([exe], check=True)
         refused(generate(*first, '--from', *second[:3], '--trust-foreign-module', left), 'requires host trust')
 

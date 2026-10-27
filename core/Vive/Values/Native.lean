@@ -383,7 +383,10 @@ private def Emitter.tabulation (e : Emitter) (p : Checked) : Result (List String
   return ["  " ++ tableDeclaration words spec.width,
     "  if (*a0 < UINT64_C(" ++ toString spec.count ++ ")) { *a0 = table[*a0]; return true; }"]
 
-private def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
+def exportHeader (ieee : Bool) : String :=
+  "#include \"values.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
+
+def foreignPrototype (symbol : String) (byValue : List Bool) : String :=
   let args := byValue.map fun input => if input then "uint64_t" else "uint64_t *"
   "extern bool " ++ symbol ++ "(" ++
     (if args.isEmpty then "void" else String.intercalate ", " args) ++ ");"
@@ -715,10 +718,11 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
   let declarations := emitters.flatMap fun e =>
     [e.prototype ++ ";"] ++ (if e.stores.isSome then [e.prototype "_full" ++ ";"] else [])
   let definitions ← emitters.mapM (·.emit p)
-  let foreigns := providers.map fun (name, byValue) => Native.foreignPrototype name byValue
+  let header := if embedded then [] else [Native.exportHeader fpEnvironment]
+  let foreigns := if embedded then [] else providers.map fun (name, byValue) => Native.foreignPrototype name byValue
   let wrapper := (if embedded then "static inline " else "") ++ wrapper
   let code := String.intercalate "\n\n"
-    (["#include \"values.h\"\n#include <string.h>" ++ (if fpEnvironment then "\n#include \"ieee.h\"" else ""), types] ++ widths.map (Native.signedHelper namePrefix) ++
+    (header ++ [types] ++ widths.map (Native.signedHelper namePrefix) ++
      (if foreigns.isEmpty then [] else [String.intercalate "\n" foreigns]) ++
      [String.intercalate "\n" declarations] ++ definitions ++ [wrapper]) ++ "\n"
   return { symbol, code, providers, fpEnvironment }
