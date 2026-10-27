@@ -45,9 +45,10 @@ bad = out/"lost.vive"
 code = source.read_text().splitlines()
 library = (here/code[0].split()[1]).resolve()
 code[0] = "import " + os.path.relpath(library, out)
-code.insert(code.index("missed:") + 1, "  drop wait")
+miss = code.index("missed:") + 1
+code[miss:miss + 1] = ["  drop wait", "  return err"]
 bad.write_text("\n".join(code) + "\n")
-run("discard-pending", [tools/"vive","check",bad], "dispos")
+run("discard-pending", [tools/"vive","check",bad], "'Pending' has no implicit disposer")
 export = [tools/"nativeC","export",source,"drive","vive_route"]
 run("no-foreign-grant", export, "requires host trust")
 generated = out/"drive.c"
