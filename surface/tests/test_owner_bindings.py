@@ -30,14 +30,19 @@ class OwnerBindings(unittest.TestCase):
             with self.subTest(exit=exit),self.assertRaises(ValueError):bind(data)
 
     def test_wrong_nominal_or_loan_cannot_bind(self):
-        for field,value in [('ty',{'kind':'nominal','name':'Other','arguments':[]}),('loanFrom','error')]:
+        for field,value in [('ty',{'kind':'nominal','name':'Other','arguments':[]}),('loanFrom','error'),('loanFromAny',['a','b']),('pairedFrom',['a','b'])]:
             data=interface();data['procedures'][0]['formals'][0][field]=value
             with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
 
     def test_representation_host_and_generic_contracts_refuse(self):
         for field,value in [('constructible',True),('hostOwned',True),('params',['T']),
-                            ('anchor',{'kind':'word'})]:
+                            ('anchor',{'kind':'word'}),('pairedRoots',[{'kind':'word'},{'kind':'word'}])]:
             data=interface();data['nominals'][0][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
+
+    def test_scalar_formal_cannot_hide_dependency_metadata(self):
+        for field in ('loanFromAny','pairedFrom'):
+            data=interface(); data['procedures'][0]['formals'][1][field]=['a','b']
             with self.subTest(field=field),self.assertRaises(ValueError):bind(data)
 
     def test_unmatched_input_and_extra_owner_refuse(self):

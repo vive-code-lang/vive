@@ -4,6 +4,16 @@ import os
 from pathlib import Path
 
 
+def borrowed(formal):
+    return any(formal.get(field) is not None
+               for field in ('loanFrom', 'loanFromAny', 'pairedFrom'))
+
+
+def scoped(nominal):
+    return any(nominal.get(field) is not None
+               for field in ('anchor', 'pairedRoots'))
+
+
 @dataclass(frozen=True)
 class WordCall:
     procedure: str
@@ -50,7 +60,7 @@ class CoreLibrary:
         if any(proc[k] for k in ('params', 'keyParams', 'orderParams')):
             raise ValueError(f'{name}: generic Core calls require a separate profile')
         formals = proc['formals']
-        if any(f['ty'] != {'kind': 'word'} or f['loanFrom'] is not None for f in formals):
+        if any(f['ty'] != {'kind': 'word'} or borrowed(f) for f in formals):
             raise ValueError(f'{name}: only ordinary word formals are admitted')
         live = [f for f in formals if f['entry']]
         if set(parameters) != {f['name'] for f in live} or len(parameters) != len(live):
@@ -73,14 +83,14 @@ class CoreLibrary:
         """One explicit opaque owner; ordinary exit masks are not effect facts."""
         declaration = next((n for n in self.interface['nominals'] if n['name'] == nominal), None)
         if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
-                declaration['params'] or declaration.get('anchor') is not None):
+                declaration['params'] or scoped(declaration)):
             raise ValueError(f'{nominal}: requires an opaque nongeneric ordinary Core nominal')
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
             raise ValueError(f'{name}: no public Core procedure with this name')
         owners = [f for f in proc['formals'] if f['ty'] != {'kind': 'word'}]
         ty = {'kind': 'nominal', 'name': nominal, 'arguments': []}
-        if len(owners) != 1 or owners[0]['ty'] != ty or owners[0]['loanFrom'] is not None:
+        if len(owners) != 1 or owners[0]['ty'] != ty or borrowed(owners[0]):
             raise ValueError(f'{name}: requires exactly one unborrowed {nominal} formal')
         owner = owners[0]
         expected = {'acquire': (False, True, False), 'edit': (True, True, True), 'take': (True, False, False)}[mode]
@@ -109,7 +119,7 @@ class CoreLibrary:
         for kind in (nominal, output_nominal):
             declaration = next((n for n in self.interface['nominals'] if n['name'] == kind), None)
             if (declaration is None or declaration['hostOwned'] or declaration['constructible'] or
-                    declaration['params'] or declaration.get('anchor') is not None):
+                    declaration['params'] or scoped(declaration)):
                 raise ValueError(f'{kind}: requires an opaque nongeneric ordinary Core nominal')
         proc = next((p for p in self.interface['procedures'] if p['name'] == name), None)
         if proc is None:
@@ -119,7 +129,7 @@ class CoreLibrary:
         vacant = [f for f in owners if not f['entry']]
         ty = lambda kind: {'kind': 'nominal', 'name': kind, 'arguments': []}
         if (len(live) != 1 or len(vacant) != 1 or live[0]['ty'] != ty(nominal) or
-                vacant[0]['ty'] != ty(output_nominal) or any(f['loanFrom'] is not None for f in owners)):
+                vacant[0]['ty'] != ty(output_nominal) or any(borrowed(f) for f in owners)):
             raise ValueError(f'{name}: requires one input owner and one exact returned owner slot')
         owner, returned = live[0], vacant[0]
         retained_error = owner['err'] and not returned['err']

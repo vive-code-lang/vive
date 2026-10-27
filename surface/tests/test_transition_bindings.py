@@ -37,13 +37,13 @@ class TransitionBindings(unittest.TestCase):
 
     def test_each_nominal_must_stay_opaque_ordinary_and_unanchored(self):
         for index in (0,1):
-            for field,value in (('hostOwned',True),('constructible',True),('params',['T']),('anchor',{'kind':'word'})):
+            for field,value in (('hostOwned',True),('constructible',True),('params',['T']),('anchor',{'kind':'word'}),('pairedRoots',[{'kind':'word'},{'kind':'word'}])):
                 data=interface();data['nominals'][index][field]=value
                 with self.subTest(index=index,field=field),self.assertRaises(ValueError):bind(data)
 
     def test_loans_and_additional_or_wrong_owner_slots_reject(self):
         for index in (0,2):
-            for field,value in (('loanFrom','mode'),('ty',{'kind':'nominal','name':'Other','arguments':[]})):
+            for field,value in (('loanFrom','mode'),('loanFromAny',['a','b']),('pairedFrom',['a','b']),('ty',{'kind':'nominal','name':'Other','arguments':[]})):
                 data=interface();data['procedures'][0]['formals'][index][field]=value
                 with self.subTest(index=index,field=field),self.assertRaises(ValueError):bind(data)
         data=interface();extra=deepcopy(data['procedures'][0]['formals'][2]);extra['name']='second'

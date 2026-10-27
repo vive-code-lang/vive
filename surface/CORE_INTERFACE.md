@@ -184,7 +184,9 @@ only where the caller may pack or unpack the nominal. These are dependency
 facts, not construction or export grants. A null `anchor` alone does not rule
 out a scoped dependency. This first binding excludes anchored, paired and
 borrowed owner shapes; query inspection preserves their fields even when
-Surface cannot lower them. The nominal resource flag is not an implicit-disposal
+Surface cannot lower them. Binding explicitly rejects non-null `loanFromAny`,
+`pairedFrom` and `pairedRoots`, as well as the original single-anchor/origin
+facts; null `loanFrom` is not a claim of independence. The nominal resource flag is not an implicit-disposal
 oracle. Generic,
 host-owned and representation-exposing types remain outside this profile.
 Query metadata supplies no fault-freedom proof: Core Fault, native failures,
