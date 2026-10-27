@@ -1,15 +1,14 @@
 import ticket.vive
 
 private foreign trusted nounwind proc wait_for_poll c vc_wait_for_poll in key:word ok key err key
-private foreign trusted nounwind proc wait_for_release c vc_wait_for_release in key:word ok key err key
 
 proc drive in key:word result?:word ok key result err key
-  locals live:LiveClose pending:PendingClose held:AnsweredClose
+  locals live:LiveClose pending:PendingClose held:AnsweredClose ready:ReleaseReady
   call acquire key live ?
 submit_again: call submit live pending else submit_again
 poll: call wait_for_poll key -> observe_now observe_now
 observe_now: call observe pending held else poll
-  call wait_for_release key -> finish finish
-finish: call release held result ?
+permit: call authorize held ready else permit
+  call release ready result ?
   return ok
 end

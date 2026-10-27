@@ -1,7 +1,7 @@
 import ticket.vive
 
-# Admitted application-policy mutation. Both ordinary exits account for their
-# owners, but the peer sees the release before cleanup gives permission.
+# This call consumed the right number of owners but released before permission
+# in the earlier interface. The current library requires a ReleaseReady here.
 private foreign trusted nounwind proc wait_for_poll c vc_wait_for_poll in key:word ok key err key
 private foreign trusted nounwind proc wait_for_release c vc_wait_for_release in key:word ok key err key
 

@@ -8,6 +8,8 @@ unsafe extern "C" {
 
 enum Command { Poll(Waker), Release }
 enum Turn { Pending, Answered }
+#[derive(Debug, PartialEq)]
+enum Effect { Submit, Answer(u8), RefusedPermission, Permit, Release }
 
 struct Host {
     endpoint: Arc<Endpoint>,
@@ -16,6 +18,7 @@ struct Host {
     turns: SyncSender<Turn>,
     waker: Option<Waker>,
     waiting: bool,
+    effects: Vec<Effect>,
 }
 
 thread_local! {
@@ -40,6 +43,7 @@ extern "C" fn vc_submit(id: u64) -> bool {
     with_host(|host| {
         assert_eq!(id, u64::from(host.id));
         assert_eq!(host.endpoint.socket.send(&[host.id]).unwrap(), 1);
+        host.effects.push(Effect::Submit);
         true
     })
 }
@@ -67,6 +71,7 @@ unsafe extern "C" fn vc_observe(id: u64, answer: *mut u64) -> bool {
             Ok(1) => {
                 waiter.take();
                 unsafe { answer.write(u64::from(byte[0])) };
+                host.effects.push(Effect::Answer(byte[0]));
                 true
             }
             Err(e) if e.kind() == WouldBlock => {
@@ -80,11 +85,17 @@ unsafe extern "C" fn vc_observe(id: u64, answer: *mut u64) -> bool {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn vc_wait_for_release(_: u64) -> bool {
+extern "C" fn vc_wait_for_release(id: u64) -> bool {
     with_host(|host| {
-        // drive still owns AnsweredClose during this call.
+        assert_eq!(id, u64::from(host.id));
+        // authorize still owns the exact AnsweredClose during this call.
+        if !host.effects.contains(&Effect::RefusedPermission) {
+            host.effects.push(Effect::RefusedPermission);
+            return false;
+        }
         host.turns.send(Turn::Answered).unwrap();
         assert!(matches!(host.commands.recv().unwrap(), Command::Release));
+        host.effects.push(Effect::Permit);
         true
     })
 }
@@ -94,6 +105,7 @@ extern "C" fn vc_release(id: u64) -> bool {
     with_host(|host| {
         assert_eq!(id, u64::from(host.id));
         assert_eq!(host.endpoint.socket.send(&[host.id | RELEASE_MARK]).unwrap(), 1);
+        host.effects.push(Effect::Release);
         true
     })
 }
@@ -110,10 +122,14 @@ impl Worker {
         let (send, turns) = sync_channel(1);
         let join = std::thread::spawn(move || {
             HOST.set(Some(Host { endpoint, id, commands: receive, turns: send,
-                                 waker: None, waiting: false }));
+                                 waker: None, waiting: false, effects: Vec::new() }));
             let mut result = u64::MAX;
             assert!(unsafe { vive_drive(u64::from(id), &mut result) });
-            u8::try_from(result).unwrap()
+            let answer = u8::try_from(result).unwrap();
+            assert_eq!(HOST.take().unwrap().effects,
+                       [Effect::Submit, Effect::Answer(answer), Effect::RefusedPermission,
+                        Effect::Permit, Effect::Release]);
+            answer
         });
         Self { commands, turns, join }
     }
@@ -151,18 +167,4 @@ impl Future for Close {
             Turn::Answered => Poll::Ready(Held(this.worker.take().unwrap())),
         }
     }
-}
-
-fn early_release_control() {
-    let (endpoint, peer) = pair();
-    let wakes = Arc::new(Wakes::default());
-    let mut job = Box::pin(Close::new(endpoint.clone(), TICKET));
-    assert!(poll(&mut job, &wakes).is_pending());
-    assert_eq!(take(&peer), Some(TICKET));
-    reply(&endpoint, &peer, 0);
-    let held = answered(&mut job, &wakes);
-    assert_eq!(take(&peer), Some(TICKET | RELEASE_MARK));
-    assert_eq!(held.release(), 0);
-    assert_eq!(take(&peer), None);
-    println!("admitted mutation: peer saw terminal release before cleanup permission");
 }

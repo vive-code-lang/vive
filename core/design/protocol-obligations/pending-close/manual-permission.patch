@@ -1,0 +1,49 @@
+--- a/ticket.vive
++++ b/ticket.vive
+@@ -3,7 +3,6 @@
+ resource LiveClose id:word
+ resource PendingClose id:word
+ resource AnsweredClose id:word answer:word
+-resource ReleaseReady held:AnsweredClose
+ 
+ private foreign trusted nounwind proc raw_acquire c vc_acquire in key:word id?:word ok key id err key
+ private foreign trusted nounwind proc raw_submit c vc_submit in id:word ok id err id
+@@ -39,7 +38,7 @@
+   return err
+ end
+ 
+-proc authorize in held:AnsweredClose ready?:ReleaseReady ok ready err held
++proc authorize in held:AnsweredClose ready?:AnsweredClose ok ready err held
+   locals view:ref<AnsweredClose> field:ref<word> id:word
+   ref.local view held
+   ref.field field view id
+@@ -47,14 +46,13 @@
+   drop field
+   drop view
+   call raw_permission id ?
+-  pack ready held
++  move held ready
+   return ok
+ end
+ 
+-proc release in ready:ReleaseReady result?:word ok result err -
+-  locals held:AnsweredClose id:word value:word
+-  unpack ready held
+-  unpack held id value
++proc release in ready:AnsweredClose result?:word ok result err -
++  locals id:word value:word
++  unpack ready id value
+   call raw_release id ?
+   set result value
+   return ok
+--- a/drive.vive
++++ b/drive.vive
+@@ -3,7 +3,7 @@
+ private foreign trusted nounwind proc wait_for_poll c vc_wait_for_poll in key:word ok key err key
+ 
+ proc drive in key:word result?:word ok key result err key
+-  locals live:LiveClose pending:PendingClose held:AnsweredClose ready:ReleaseReady
++  locals live:LiveClose pending:PendingClose held:AnsweredClose ready:AnsweredClose
+   call acquire key live ?
+ submit_again: call submit live pending else submit_again
+ poll: call wait_for_poll key -> observe_now observe_now

@@ -3,10 +3,12 @@ import storage
 resource LiveClose id:word
 resource PendingClose id:word
 resource AnsweredClose id:word answer:word
+resource ReleaseReady held:AnsweredClose
 
 private foreign trusted nounwind proc raw_acquire c vc_acquire in key:word id?:word ok key id err key
 private foreign trusted nounwind proc raw_submit c vc_submit in id:word ok id err id
 private foreign trusted nounwind proc raw_observe c vc_observe in id:word answer?:word ok id answer err id
+private foreign trusted nounwind proc raw_permission c vc_wait_for_release in id:word ok id err id
 private foreign trusted nounwind proc raw_release c vc_release in id:word ok - err -
 
 proc acquire in key:word live?:LiveClose ok key live err key
@@ -37,8 +39,21 @@ waiting: pack pending id
   return err
 end
 
-proc release in held:AnsweredClose result?:word ok result err -
-  locals id:word value:word
+proc authorize in held:AnsweredClose ready?:ReleaseReady ok ready err held
+  locals view:ref<AnsweredClose> field:ref<word> id:word
+  ref.local view held
+  ref.field field view id
+  ref.word id field
+  drop field
+  drop view
+  call raw_permission id ?
+  pack ready held
+  return ok
+end
+
+proc release in ready:ReleaseReady result?:word ok result err -
+  locals held:AnsweredClose id:word value:word
+  unpack ready held
   unpack held id value
   call raw_release id ?
   set result value

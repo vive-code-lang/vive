@@ -210,11 +210,6 @@ fn independent() {
 }
 
 fn main() {
-    #[cfg(vive_native)]
-    if std::env::args().nth(1).as_deref() == Some("--observe-early-release") {
-        early_release_control();
-        return;
-    }
     for stage in [Handoff::BeforeFirstPoll, Handoff::AfterPending,
                   Handoff::ReplyBeforeTransfer, Handoff::AnswerBeforeTransfer] {
         for answer in [0, 1] { retain(stage, answer); }

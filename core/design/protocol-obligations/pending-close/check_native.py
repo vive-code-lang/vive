@@ -12,10 +12,12 @@ MISUSES = {
     "resubmit": ("p:PendingClose q?:PendingClose ok q err p",
                  "call submit p q ?", "expected LiveClose, found PendingClose"),
     "release_before_answer": ("p:PendingClose result?:word ok result err p",
-                               "call release p result ?", "expected AnsweredClose, found PendingClose"),
+                               "call release p result ?", "expected ReleaseReady, found PendingClose"),
     "forget": ("p:PendingClose ok - err p", "drop p", "no implicit disposer"),
-    "release_twice": ("h:AnsweredClose first?:word second?:word ok first second err -",
+    "release_twice": ("h:ReleaseReady first?:word second?:word ok first second err -",
                       "call release h first ?\n  call release h second ?", "'h' is not definitely live"),
+    "forge_permission": ("h:AnsweredClose ready?:ReleaseReady ok ready err h",
+                        "pack ready h", "private to its module"),
 }
 
 
@@ -101,16 +103,9 @@ def main():
             raise RuntimeError(f"{profile} disagrees with the Rust control\n{observed}")
         print(f"{profile}: eight handoffs and the two-endpoint control matched")
 
-    mutation = HERE / "early-release.vive"
-    source, _ = run("export-early", [bin_dir / "nativeC", "export", mutation, "drive", "vive_drive",
-                                    "--trust-foreign-module", mutation, "--trust-foreign-module", HERE / "ticket.vive"])
-    early_c, early_obj, early_exe = out / "early.c", out / "early.o", out / "early"
-    early_c.write_text(source)
-    run("early-compile", ["clang-18", "-std=c11", "-O3", "-fPIC", "-I", core / "runtime",
-                          "-c", early_c, "-o", early_obj])
-    run("early-link", [*rust, "--cfg", "vive_native", "-C", f"link-arg={early_obj}", "-o", early_exe])
-    early, _ = run("early-observation", [early_exe, "--observe-early-release"])
-    print(early, end="")
+    _, err = run("early-release", [bin_dir / "vive", "check", HERE / "early-release.vive"], expected=1)
+    if "expected ReleaseReady, found AnsweredClose" not in err:
+        raise RuntimeError(f"premature release failed at a different site\n{err}")
 
 
 if __name__ == "__main__":
