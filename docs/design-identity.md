@@ -40,13 +40,13 @@ The owner selected **Butter & Carbon light** and **Citrus Ink dark**, together c
 | Links | Ochre `#806000` | Gold `#F8CE46` |
 | Actions | Gold `#F6C84A` | Gold `#F8CE46` |
 
-[theme.json](../assets/brand/theme.json) supplies every UI and export color; `scripts/build_theme.py` generates the shared CSS. Natural leaves remain green in the approved mascot illustrations. Forest-colored UI panels and old cream backgrounds are retired. Gold decorates butter surfaces; ochre carries readable light-mode links. Self-hosted Bricolage Grotesque, Source Sans 3 and Source Code Pro retain their OFL licenses.
+[theme.json](../assets/brand/theme.json) supplies every UI and export color; `scripts/build_theme.py` generates the shared CSS. Natural leaves remain green in the approved mascot illustrations. Forest-colored UI panels and old cream backgrounds are retired. The README uses deeper ink `#101114` in dark mode, recorded as `readme_canvas`; the selected page background remains `#171719`. Gold decorates butter surfaces; ochre carries readable light-mode links. Self-hosted Bricolage Grotesque, Source Sans 3 and Source Code Pro retain their OFL licenses.
 
 ## Motion
 
 The documentation adds a quiet authored citrus trail at the page margins and a gentle step for the small spec mascot. Use **Pause background** in the footer to stop it; the setting persists. Reduced-motion and forced-colors preferences disable the decoration. Navigation, focus indicators and scrollbars share the canonical palette.
 
-The README uses eight generated Golden Swing dance poses across three copy beats: vision, credit and dance. Each beat stays fully readable for five seconds while the pair dances briefly and rests; 240ms text crossfades connect the beats. The loop lasts about 15.7 seconds. Reduced motion selects a static poster with the owner's chosen headline and supporting line. Downloaded GIFs play independently.
+The README uses eight generated Golden Swing dance poses across three copy beats: vision, credit and dance. Captions stay fully readable for 4.75 seconds, followed by a 250ms text crossfade. The Yuzus keep dancing at a steady 8fps pose cadence (120/130ms GIF frames) throughout all three beats and the loop seam. The 1280 x 480 loop lasts about 15 seconds, with no long resting frames. Reduced motion selects a static poster with the owner's chosen headline and supporting line. Downloaded GIFs play independently.
 
 A native vector [warning placard](../assets/brand/readme/humans-sign.svg) adds a small joke between the introduction and quick start: "Humans: step away from the code. Big ideas welcome. No semicolon experience required." Its lettering is outlined, and the citrus-gold design works in both themes.
 
@@ -69,3 +69,5 @@ The owner requested white mobility canes for the linked, dark-glasses-wearing Yu
 Production assets live only under `assets/brand/`. Unused root-level image aliases and the retired blue/red geometric animation have been removed. Current assets replace their previous versions in place; Git retains history. Fonts and licenses remain intact.
 
 Validate regenerated art with `python3 scripts/check_theme_assets.py` (brand dependencies installed). `scripts/theme_browser_check.cjs` checks complete page styles, scrollbars and motion controls in Chromium or Firefox. These checks do not claim full WCAG coverage.
+
+Optional build-time GIF compression: install [Gifsicle 1.98](https://www.lcdf.org/gifsicle/) and set `GIFSICLE` to its executable when running `make brand`. Published README loops use `-O3 --lossy=30`; the exporter records whether that compression was applied. No viewer-side dependency is added.

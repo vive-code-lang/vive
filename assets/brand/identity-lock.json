@@ -14,9 +14,10 @@
     "soft-shuffle": "4190e98fa43e064ca2ff69466cbf5a1d76f3c1084735f5bb9b67672e25140078"
   },
   "scope": "Golden Swing leads logos, README and official GitHub assets; all three styles are retained for supporting art",
-  "theme_sha256": "28e54817b89df5660dcec9b5d3e454e675d9050604661e3358ab302685fbc40a",
+  "theme_sha256": "c3042c51ad45a2851cb3d66f7d650698dc5283d8a97491bce1594409cd0005d8",
   "updated_on": "2026-10-27",
   "update_authority": "Owner selected butter light and neutral ink dark; preserve all three approved Yuzu styles and natural leaf colors. Warning copy is welcoming.",
   "voice_choice": "Owner selected Keep the vision. Skip the syntax. with the exact supporting line in voice.json; requested alternating GIF copy and a playful human-warning placard.",
-  "theme_selection": "Butter & Carbon light + Citrus Ink dark"
+  "theme_selection": "Butter & Carbon light + Citrus Ink dark",
+  "readme_refinement": "Owner requested a deeper dark README backdrop and continuous dance without end pauses on 2026-10-27."
 }

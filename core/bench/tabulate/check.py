@@ -69,6 +69,11 @@ def main():
         mixed = with_owner.replace("  call identity<owner> x else refused",
                                    "  call identity<owner> x else refused\n  call identity<word> x else refused")
         check(path, mixed, "non-word slot 'spare': owner")
+        # The later source call has priority even when control flow visits it first.
+        diamond = PROGRAM.replace("  call identity<word> x else refused",
+                                  "  eq x 0 -> later earlier\nearlier:\n  call identity<buffer<word>> x else refused\n"
+                                  "  return ok\nlater:\n  call identity<owner> x else refused")
+        check(path, diamond, "non-word slot 'spare': owner")
         # The same helper is permitted in a separate region that table execution cannot reach.
         unreachable = with_owner.replace("  call identity<owner>", "  return ok\n  call identity<owner>")
         check(path, unreachable)
