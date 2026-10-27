@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "status": "frozen-before-binding-validator",
+  "source": "library.vive",
+  "description": "Independent eligibility expectations for the first synchronous cleanup profile; these roles are test inputs, not a finalized library-manifest syntax. Core admits every procedure. Rejection means unsupported by this bounded binding policy, not invalid Core.",
+  "default": {
+    "nominal": "Handle",
+    "acquire": {"procedure":"acquire","owner":"handle","error":"error","inputs":["value"]},
+    "read": {"procedure":"read","owner":"handle","value":"data","error":"error"},
+    "finish": {"procedure":"finish","owner":"handle","error":"error"}
+  },
+  "cases": [
+    {"id":"opaque-owner","overrides":{},"expected":"eligible"},
+    {"id":"different-formal-order","overrides":{"acquire.procedure":"acquire_reordered"},"expected":"eligible"},
+    {"id":"record-contains-owner","overrides":{"nominal":"Wrapped","acquire.procedure":"wrapped_acquire","read.procedure":"wrapped_read","finish.procedure":"wrapped_finish"},"expected":"eligible"},
+    {"id":"shared-read-payload","overrides":{"read.procedure":"read_shared","read.error":"data"},"expected":"eligible"},
+    {"id":"acquisition-status-on-success","overrides":{"acquire.procedure":"acquire_status"},"expected":"eligible"},
+    {"id":"close-status-on-success","overrides":{"finish.procedure":"finish_status"},"expected":"eligible"},
+    {"id":"private-finish","overrides":{"finish.procedure":"hidden_finish"},"expected":"B_NAME"},
+    {"id":"misspelled-slot","overrides":{"read.value":"missing"},"expected":"B_SLOT"},
+    {"id":"unmapped-input","overrides":{"acquire.inputs":[]},"expected":"B_SHAPE"},
+    {"id":"partial-acquisition-owner","overrides":{"acquire.procedure":"acquire_partial"},"expected":"B_CUSTODY"},
+    {"id":"different-nominal-read","overrides":{"read.procedure":"read_other"},"expected":"B_TYPE"},
+    {"id":"borrow-is-not-owner","overrides":{"read.procedure":"read_loan"},"expected":"B_TYPE"},
+    {"id":"retained-close-refusal","overrides":{"finish.procedure":"finish_retained"},"expected":"B_CUSTODY"},
+    {"id":"replacement-owner-on-close","overrides":{"finish.procedure":"finish_other_owner"},"expected":"B_SHAPE"},
+    {"id":"generic-close","overrides":{"finish.procedure":"finish_generic"},"expected":"B_GENERIC"},
+    {"id":"missing-close-error-contract","overrides":{"finish.procedure":"finish_no_error"},"expected":"B_SLOT"},
+    {"id":"erased-owner-word","overrides":{"finish.procedure":"finish_word"},"expected":"B_TYPE"}
+  ],
+  "requirements": [
+    "Select the finalizer explicitly and use the public Core projection; do not infer it from names or resource flags",
+    "Resolve explicit roles by formal name, then preserve actual formal order for lowering",
+    "Acquisition starts with no owner and returns it only on success",
+    "The read retains the same nominal owner on both ordinary exits; a borrowed view is not an owned handle",
+    "The selected finalizer consumes the owner on both ordinary exits and leaves no unhandled output obligation",
+    "A scalar word may serve success and error roles on different exits, and an error-role word may also be initialized on success; required exit presence still matters",
+    "Scalar success/error payloads have explicit domain contracts at the later Surface boundary; word transport alone is not their semantic domain",
+    "Complete generated clients still require Core admission; matching these declaration shapes is not a custody proof or foreign execution grant"
+  ],
+  "limits": [
+    "No binding validator or generated Surface cleanup is implemented by this freeze",
+    "One monomorphic synchronous owner and consuming finalizer only; generics, returned owners/loans, nested lifetimes and cancellation are not admitted here",
+    "Error-combination source form and provider binding syntax remain under review; these JSON test roles are not a user-facing language commitment"
+  ]
+}

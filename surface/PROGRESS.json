@@ -278,12 +278,11 @@
     "base_commit": "434fe24",
     "owner": "Shahzad/Codex",
     "scope": [
-      "surface/compiler/",
-      "surface/tests/interfaces/",
-      "Surface resource binding corpus and checkpoint",
-      "Narrow approved paired VC-012 tooling update"
+      "surface/compiler/bindings.py",
+      "surface/tests/bindings/",
+      "Surface source cleanup design and checkpoint"
     ],
-    "step": "Checked query adapter verified; prepare the first library binding and cleanup lowering",
+    "step": "Freeze explicit cleanup binding roles before validation/lowering",
     "verified_this_checkpoint": [
       "74 Surface unit groups pass",
       "Four independent query views preserve ordered declarations, visibility, typed formals, exit occupancy and loan source",
@@ -293,11 +292,13 @@
       "Paired draft.17/contract16 Core handoff preserved; query-only editorial update keeps feaf33a6 source pin",
       "Query replay repeated after rebuilding linked-source loader45c9e1d at434fe24",
       "Existing Linux import-replacement, thread-create-failure and allocator-refusal controls pass",
-      "Paired query-only editorial update passes16Chromium cases and189-page/32507-link checks"
+      "Paired query-only editorial update passes16Chromium cases and189-page/32507-link checks",
+      "17 binding eligibility cases frozen; all19Core procedures admit and18public declarations query successfully"
     ],
     "remaining": [
-      "Freeze first library-binding contracts and source-to-Core cleanup expectations",
-      "Implement the admitted Surface resource connector with independent full-flow tests"
+      "Implement and replay the bounded role validator against the frozen public Core query",
+      "Finish read-only Opus design review and freeze source/error-policy forms",
+      "Implement generated synchronous cleanup and replay independent full-flow cases"
     ],
     "resume_commands": [
       "git status --short",
@@ -609,5 +610,17 @@
     "postimplementation_holdouts": 2,
     "mutations_detected": 4,
     "post_loader_replay_base": "434fe24"
+  },
+  "cleanup_binding": {
+    "status": "frozen-before-validator",
+    "cases": "surface/tests/bindings/cases.json",
+    "library": "surface/tests/bindings/library.vive",
+    "case_count": 17,
+    "eligible_cases": 6,
+    "rejected_profiles": 11,
+    "core_procedures_admitted": 19,
+    "public_declarations": 18,
+    "library_binding_syntax_final": false,
+    "generated_cleanup": false
   }
 }

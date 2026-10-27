@@ -1,0 +1,174 @@
+import storage
+
+resource Handle value:word
+resource Other value:word
+
+private proc hidden_finish in handle:Handle error?:word ok - err error
+  locals value:word
+  unpack handle value
+  return ok
+end
+
+proc acquire in value:word handle?:Handle error?:word ok value handle err value error
+  locals copy:word
+  eq value 0 -> refused opened
+opened:
+  set copy value
+  pack handle copy
+  return ok
+refused:
+  set error 0
+  return err
+end
+
+proc acquire_reordered in error?:word value:word handle?:Handle ok value handle err value error
+  call acquire value handle error -> done refused
+done:
+  return ok
+refused:
+  return err
+end
+
+proc acquire_partial in value:word handle?:Handle error?:word ok value handle err value handle error
+  locals copy:word
+  set copy value
+  pack handle copy
+  eq value 0 -> refused done
+done:
+  return ok
+refused:
+  set error 0
+  return err
+end
+
+proc read in handle:Handle data?:word error?:word ok handle data err handle error
+  locals value:word
+  unpack handle value
+  set data value
+  pack handle value
+  return ok
+end
+
+proc read_other in handle:Other data?:word error?:word ok handle data err handle error
+  locals value:word
+  unpack handle value
+  set data value
+  pack handle value
+  return ok
+end
+
+proc read_loan in handle:ref<Handle> data?:ref<word>@handle error?:word ok handle data err handle error
+  ref.field data handle value
+  return ok
+end
+
+proc finish in handle:Handle error?:word ok - err error
+  locals value:word
+  unpack handle value
+  eq value 1 -> failed done
+done:
+  return ok
+failed:
+  set error 0
+  return err
+end
+
+proc finish_retained in handle:Handle error?:word ok - err handle error
+  locals value:word
+  unpack handle value
+  eq value 1 -> retained done
+done:
+  return ok
+retained:
+  pack handle value
+  set error 0
+  return err
+end
+
+proc finish_other_owner in handle:Handle other?:Other error?:word ok other err other error
+  locals value:word
+  unpack handle value
+  pack other value
+  return ok
+end
+
+proc finish_generic<T> in handle:T error?:word ok - err error
+  drop handle
+  return ok
+end
+
+proc finish_no_error in handle:Handle ok - err -
+  locals value:word
+  unpack handle value
+  return ok
+end
+
+proc finish_word in handle:word error?:word ok - err error
+  drop handle
+  return ok
+end
+
+# Declared as a record, but it contains the full Handle obligation.
+private record Wrapped handle:Handle
+
+proc wrapped_acquire in value:word handle?:Wrapped error?:word ok value handle err value error
+  locals inner:Handle
+  call acquire value inner error else refused
+  pack handle inner
+  return ok
+refused:
+  return err
+end
+
+proc wrapped_read in handle:Wrapped data?:word error?:word ok handle data err handle error
+  locals inner:Handle
+  unpack handle inner
+  call read inner data error -> done failed
+done:
+  pack handle inner
+  return ok
+failed:
+  pack handle inner
+  return err
+end
+
+proc wrapped_finish in handle:Wrapped error?:word ok - err error
+  locals inner:Handle
+  unpack handle inner
+  call finish inner error -> done failed
+done:
+  return ok
+failed:
+  return err
+end
+
+# Scalar output slots may be shared between mutually exclusive normal exits.
+proc read_shared in handle:Handle data?:word ok handle data err handle data
+  locals value:word
+  unpack handle value
+  set data value
+  pack handle value
+  eq data 1 -> failed done
+done:
+  return ok
+failed:
+  return err
+end
+
+proc acquire_status in value:word handle?:Handle error?:word ok value handle error err value error
+  call acquire value handle error -> done failed
+done:
+  set error 0
+  return ok
+failed:
+  return err
+end
+
+proc finish_status in handle:Handle error?:word ok error err error
+  call finish handle error -> done failed
+done:
+  set error 0
+  return ok
+failed:
+  return err
+end
