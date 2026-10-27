@@ -1,0 +1,66 @@
+import storage
+
+resource Transaction id:word
+resource LiveCursor txn:Transaction handle:word
+resource HeldCursor txn:Transaction handle:word
+
+private foreign trusted nounwind proc raw_begin c rg_begin in key:word t?:word ok key t err key
+private foreign trusted nounwind proc raw_open c rg_open in t:word h?:word ok t h err t
+private foreign trusted nounwind proc raw_close c rg_close in h:word outcome:word why?:word ok h outcome err h outcome why
+private foreign trusted nounwind proc raw_release c rg_release in h:word ok - err -
+private foreign trusted nounwind proc raw_commit c rg_commit in t:word receipt?:word ok receipt err t
+private foreign trusted nounwind proc raw_abort c rg_abort in t:word ok - err -
+
+proc begin_txn in key:word txn?:Transaction ok key txn err key
+  locals t:word
+  call raw_begin key t ?
+  pack txn t
+  return ok
+end
+
+proc open_cursor in txn:Transaction live?:LiveCursor ok live err txn
+  locals t:word h:word
+  unpack txn t
+  call raw_open t h else refused
+  pack txn t
+  pack live txn h
+  return ok
+refused: pack txn t
+  return err
+end
+
+# Either close result retains the cursor object. No client can read rows from
+# HeldCursor, retry close, or extract its transaction.
+proc close_cursor in live:LiveCursor outcome:word held?:HeldCursor why?:word ok outcome held err outcome held why
+  locals txn:Transaction h:word
+  unpack live txn h
+  call raw_close h outcome why else failed
+  pack held txn h
+  return ok
+failed: pack held txn h
+  return err
+end
+
+# The Rust Drop adapter consumes the handle on every ordinary return.
+proc release_cursor in held:HeldCursor txn?:Transaction ok txn err txn
+  locals h:word
+  unpack held txn h
+  call raw_release h ?
+  return ok
+end
+
+proc commit_txn in txn:Transaction receipt?:word ok receipt err txn
+  locals t:word
+  unpack txn t
+  call raw_commit t receipt else refused
+  return ok
+refused: pack txn t
+  return err
+end
+
+proc abort_txn in txn:Transaction ok - err -
+  locals t:word
+  unpack txn t
+  call raw_abort t ?
+  return ok
+end
