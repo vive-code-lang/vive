@@ -30,10 +30,30 @@ invalid:
   fault
 end
 
-proc collection_insert in registry:Registry selector:word handle:word input:owner ok = err =
-  locals tables:slots<Table> table:Table inserted:word
+private proc take_collection in registry:Registry selector:word tables?:slots<Table> table?:Table ok selector tables table err registry selector
   unpack registry tables
   slots.take tables selector table else missing
+  return ok
+missing:
+  pack registry tables
+  return err
+end
+
+private proc finish_change in tables:slots<Table> selector:word table:Table changed:word registry?:Registry ok selector changed registry err selector changed registry
+  # The slot came from take_collection. Restore it even if the row operation refused.
+  slots.put tables selector table else invalid
+  pack registry tables
+  eq changed 1 else failed
+  return ok
+failed:
+  return err
+invalid:
+  fault
+end
+
+proc collection_insert in registry:Registry selector:word handle:word input:owner ok = err =
+  locals tables:slots<Table> table:Table inserted:word
+  call take_collection registry selector tables table else failed
   call table_insert table handle input -> accepted refused
 accepted:
   set inserted 1
@@ -41,17 +61,42 @@ accepted:
 refused:
   set inserted 0
 restore:
-  # Only the selected table left this slot, on both insert outcomes.
-  slots.put tables selector table else invalid
-  pack registry tables
-  eq inserted 1 else failed
+  call finish_change tables selector table inserted registry else failed
   return ok
-missing:
-  pack registry tables
 failed:
   return err
-invalid:
-  fault
+end
+
+proc collection_update in registry:Registry selector:word handle:word input:owner ok = err =
+  locals tables:slots<Table> table:Table changed:word
+  call take_collection registry selector tables table else failed
+  call table_update table handle input -> accepted refused
+accepted:
+  set changed 1
+  jump restore
+refused:
+  set changed 0
+restore:
+  call finish_change tables selector table changed registry else failed
+  return ok
+failed:
+  return err
+end
+
+proc collection_delete in registry:Registry selector:word handle:word ok = err =
+  locals tables:slots<Table> table:Table changed:word
+  call take_collection registry selector tables table else failed
+  call table_delete table handle -> accepted refused
+accepted:
+  set changed 1
+  jump restore
+refused:
+  set changed 0
+restore:
+  call finish_change tables selector table changed registry else failed
+  return ok
+failed:
+  return err
 end
 
 proc collection_get in registry:ref<Registry> selector:word handle:word field:word value?:word ok = value err =

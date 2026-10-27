@@ -18,3 +18,7 @@ test "$("$out/collections")" = 127
 ```
 
 These bounded word selectors carry no Defra collection identity. The witness uses the existing unsigned-word document format.
+
+The collection API also supports point update and delete. Both operations return the selected table to its registry even when the row operation refuses. A vacant row can be inserted again under the same local handle. In `crud.vive`, two collections start with different values at handle zero. Updating the left row preserves the right row, then deleting and reusing the right handle preserves the updated left row. The five field reads are 11, 41, 29, 41 and 83. A read, an update and a repeated delete of the vacant right row all refuse before reuse. [CRUD history](crud.vive)
+
+Use the compile and link commands above with `crud.vive` as the source. Its standalone result is 31. To inspect one actual observation, run `nativeC reference /path/to/crud.vive history 11 29 41 83 2`. Observation 2 returns the sibling's field, 29.
