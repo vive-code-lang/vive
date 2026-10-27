@@ -1,26 +1,15 @@
 host Byte value:word
 
-# A nil-bearing index key includes the document ID. Other keys share one slot.
-# After reading a shared slot, only its exact owner (or an empty slot) may release it.
-proc unique_delete in observed:bool has_nil:bool stored:slice.Byte owner:slice.Byte action flag size width i byte left right ok action:word err action:word
+# Compare opaque encoded owner bytes in the RustHost profile.
+proc owner_equal in stored:slice.Byte owner:slice.Byte equal size width i byte left right ok equal:word err equal:word
   set i 0
   set left 0
   set right 0
-  set size 0
-  set width 0
-  bool-word flag observed
-  eq flag 0 -> key slot
-key:
-  bool-word flag has_nil
-  eq flag 0 -> read remove
-slot:
   len size stored
-  eq size 0 -> remove length
-length:
   len width owner
-  eq size width -> next keep
+  eq size width -> next different
 next:
-  eq i size -> remove compare
+  eq i size -> same compare
 compare:
   get byte stored i else failed
   field left byte Byte.value
@@ -28,20 +17,17 @@ compare:
   get byte owner i else failed
   field right byte Byte.value
   clear byte
-  eq left right -> advance keep
+  eq left right -> advance different
 advance:
   add i i 1
   jump next
-read:
-  set action 0
+same:
+  set equal 1
   return ok
-remove:
-  set action 1
-  return ok
-keep:
-  set action 2
+different:
+  set equal 0
   return ok
 failed:
-  set action 0
+  set equal 0
   return err
 end
