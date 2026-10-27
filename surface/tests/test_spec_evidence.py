@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'scripts'))
 from spec_evidence import (check_parameter_evidence, check_transition_evidence,
                            check_retained_evidence, check_owner_helper_evidence,
-                           check_ticket_evidence)
+                           check_ticket_evidence, check_owner_loop_evidence)
 
 
 class ParameterEvidence(unittest.TestCase):
@@ -189,6 +189,30 @@ class TicketEvidence(unittest.TestCase):
                 else: run['reference'][0]['observed']['inputs'][0] = 1
                 with self.assertRaises(AssertionError):
                     check_ticket_evidence(changed, cases, refusals)
+
+
+class OwnerLoopEvidence(unittest.TestCase):
+    def test_loop_exits_entries_and_custody_remain_independent_observations(self):
+        evidence = json.loads((ROOT/'docs/spec/results/surface-owner-loops.json').read_text())
+        base = ROOT/'surface/tests/resources/loops'
+        cases = json.loads((base/'cases.json').read_text())['cases']
+        refusals = json.loads((base/'rejections.json').read_text())['cases']
+        owners = json.loads((base.parent/'exit-policy.json').read_text())['cases']
+        check_owner_loop_evidence(evidence, cases, refusals, owners)
+        for mode in ('wrong-entry', 'wrong-break', 'lost-zero-cleanup', 'published-trap', 'lost-promotion'):
+            with self.subTest(mode=mode):
+                changed = copy.deepcopy(evidence); run = changed['runs']['clang']
+                zero = next(r for r in run['native']['shared-early-O2']
+                            if r['id'] == 'zero-exit-retains-trap-cleanup')
+                if mode == 'wrong-entry': run['reference'][0]['entry'] = 'early'
+                elif mode == 'wrong-break':
+                    row = next(r for r in run['native']['inline-run-O0'] if r['id'] == 'break-preserves-reader')
+                    row['observed']['value'] = 5
+                elif mode == 'lost-zero-cleanup': zero['observed']['finalizations'] = 0
+                elif mode == 'published-trap': zero['observed']['output_unchanged'] = False
+                else: changed['older_helper_replay']['gcc']['promoted_sources'] = []
+                with self.assertRaises(AssertionError):
+                    check_owner_loop_evidence(changed, cases, refusals, owners)
 
 
 if __name__ == '__main__': unittest.main()

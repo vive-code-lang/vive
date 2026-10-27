@@ -246,3 +246,51 @@ def check_ticket_evidence(evidence, cases, refusals):
         runs = evidence['post_merge_replay']['runs']
         assert set(runs) == {'clang', 'gcc'}
         for run in runs.values(): check_run(run)
+
+
+def check_owner_loop_evidence(evidence, cases, refusals, owner_cases):
+    assert evidence['status'] == 'passed' and evidence['generated_from_surface']
+    assert evidence['case_count'] == len(cases)
+    tags = {'Ok': 0, 'Read': 1, 'Cleanup': 2, 'Both': 3, 'Open': 4}
+    entries = {c['entry'] for c in cases}
+    expected = {}
+    for case in cases:
+        result = case['expected']; words = []
+        if result['status'] == 'returned':
+            tag = tags[result['variant']]
+            words = [tag, result['primary'] if tag == 3 else
+                     result['error'] if tag else result['value'],
+                     result['secondary'] if tag == 3 else 0]
+        expected[case['id']] = dict(inputs=case['inputs'],
+            ok=result['status'] == 'returned', words=words, fault=None)
+    assert set(evidence['runs']) == set(evidence['older_helper_replay']) == {'clang','gcc'}
+    for cc, run in evidence['runs'].items():
+        assert run['status'] == 'passed' and run['passed']
+        assert run['case_count'] == len(cases)
+        rows = indexed(run['reference'], lambda r: (r['strategy'],r['id']),
+                       {(s,c['id']) for s in STRATEGIES for c in cases})
+        for s in STRATEGIES:
+            for case in cases:
+                row = rows[s,case['id']]
+                assert row['entry'] == case['entry'] and row['observed'] == expected[case['id']]
+        assert set(run['native']) == {s+'-'+e+'-'+p for s in STRATEGIES for e in entries for p in PROFILES}
+        for s in STRATEGIES:
+            for entry in entries:
+                selected = [c for c in cases if c['entry'] == entry]
+                for profile in PROFILES:
+                    rows = indexed(run['native'][s+'-'+entry+'-'+profile], lambda r:r['id'], [c['id'] for c in selected])
+                    for case in selected: assert rows[case['id']]['observed'] == case['expected']
+        grant_ids = {s+'-'+e+'-'+g for s in STRATEGIES for e in entries for g in ('ungranted','wrong-grant')}
+        denied = indexed(run['rejections'],lambda r:r['id'],grant_ids | {c['id'] for c in refusals})
+        for case in refusals: assert denied[case['id']]['diagnostic']['code'] == case['diagnostic']
+        for name in grant_ids: assert denied[name]['stdout_empty']
+        controls = indexed(run['controls'],lambda r:r['id'],{'include-value-after-break'})
+        control = controls['include-value-after-break']; observed = control['observed']
+        original = next(c['expected'] for c in cases if c['id']=='break-preserves-reader')
+        assert control['admitted'] and control['detected'] and observed != original
+        assert observed['value'] == 5 and observed['events'] == original['events']
+        assert observed['finalizations'] == 1 and observed['live'] == 0
+        prior = evidence['older_helper_replay'][cc]
+        check_owned_run(prior,owner_cases)
+        assert prior['promoted_sources'] == [dict(id='owner-loop',previous='S_RESOURCE',
+            current='Core-admitted',strategies=['inline','shared'],behavior_corpus='surface/tests/resources/loops/')]
