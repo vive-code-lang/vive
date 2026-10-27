@@ -1,0 +1,103 @@
+{
+  "status": "exploratory-selection-retained-after-private-pilot",
+  "source": "e7eda420c4c68db2bda1164750994a4169f318b5",
+  "selection": "24 existing development fixtures spanning distinct supported capabilities; not random, held out, or representative of application frequency. Dependencies/provider source not included in per-file structural counts; no efficiency ratio follows. The selection and pilot counts existed privately before this public counter; this is a reproducibility record, not a prospective or independent holdout sample.",
+  "sites": [
+    {
+      "capability": "scalar operations",
+      "path": "surface/tests/programs/scalars.vive"
+    },
+    {
+      "capability": "empty export",
+      "path": "surface/tests/programs/export_zero.vive"
+    },
+    {
+      "capability": "returned Result",
+      "path": "surface/tests/results/returned.vive"
+    },
+    {
+      "capability": "copied Result locals",
+      "path": "surface/tests/results/locals.vive"
+    },
+    {
+      "capability": "Result matching",
+      "path": "surface/tests/results/matched.vive"
+    },
+    {
+      "capability": "exact error propagation",
+      "path": "surface/tests/propagation/program.vive"
+    },
+    {
+      "capability": "named outcomes",
+      "path": "surface/tests/structured/outcomes.vive"
+    },
+    {
+      "capability": "three independent causes",
+      "path": "surface/tests/structured/three-causes/program.vive"
+    },
+    {
+      "capability": "private outcome parameters",
+      "path": "surface/tests/parameters/program.vive"
+    },
+    {
+      "capability": "checked scalar library",
+      "path": "surface/tests/libraries/program.vive"
+    },
+    {
+      "capability": "library writeback control",
+      "path": "surface/tests/libraries/writeback/program.vive"
+    },
+    {
+      "capability": "singleton output",
+      "path": "surface/tests/libraries/singletons/program.vive"
+    },
+    {
+      "capability": "opaque owner",
+      "path": "surface/tests/resources/owned/program.vive"
+    },
+    {
+      "capability": "retained owner helper",
+      "path": "surface/tests/resources/helpers/program.vive"
+    },
+    {
+      "capability": "owner loops",
+      "path": "surface/tests/resources/loops/program.vive"
+    },
+    {
+      "capability": "commit ticket",
+      "path": "surface/tests/resources/commit-ticket/program.vive"
+    },
+    {
+      "capability": "two owners",
+      "path": "surface/tests/resources/nested/program.vive"
+    },
+    {
+      "capability": "nested owner transition",
+      "path": "surface/tests/resources/nested/transitions/program.vive"
+    },
+    {
+      "capability": "retained refusal",
+      "path": "surface/tests/transitions/retained/program.vive"
+    },
+    {
+      "capability": "owner outcome",
+      "path": "surface/tests/transitions/outcomes/program.vive"
+    },
+    {
+      "capability": "scalar module client",
+      "path": "surface/tests/modules/fixtures/entry.vive"
+    },
+    {
+      "capability": "outcome module client",
+      "path": "surface/tests/modules/outcomes/entry.vive"
+    },
+    {
+      "capability": "encapsulated resource module",
+      "path": "surface/tests/modules/resources/worker.vive"
+    },
+    {
+      "capability": "assignment inference",
+      "path": "surface/tests/inference/contexts/isolated/assign.vive"
+    }
+  ]
+}
