@@ -1,0 +1,55 @@
+import owned_vector.vive
+
+# The half-open interval belongs to this particular shared vector view.
+private record VectorIter<T> anchored Vector<T> front:word back:word
+
+proc vector_iter<T> in vec:ref<Vector<T>> iter?:VectorIter<T>@vec ok = iter err =
+  locals first:word end:word
+  set first 0
+  buffer.len end vec
+  pack iter first end
+  return ok
+end
+
+proc vector_iter_len<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec n?:word ok = n err =
+  locals first:word end:word
+  unpack iter first end
+  sub n end first
+  pack iter first end
+  return ok
+end
+
+private proc vector_iter_step<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec reverse:word item?:ref<T>@vec ok = item err =
+  locals first:word end:word index:word
+  unpack iter first end
+  lt first end else empty
+  sub index end 1
+  select.eq index reverse 0 first index
+  buffer.borrow item vec index else empty
+  eq reverse 0 -> front back
+front:
+  add first first 1
+  jump done
+back:
+  set end index
+done:
+  pack iter first end
+  return ok
+empty:
+  pack iter first end
+  return err
+end
+
+proc vector_iter_next<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec item?:ref<T>@vec ok = item err =
+  locals reverse:word
+  set reverse 0
+  call vector_iter_step<T> vec iter reverse item ?
+  return ok
+end
+
+proc vector_iter_next_back<T> in vec:ref<Vector<T>> iter:VectorIter<T>@vec item?:ref<T>@vec ok = item err =
+  locals reverse:word
+  set reverse 1
+  call vector_iter_step<T> vec iter reverse item ?
+  return ok
+end
