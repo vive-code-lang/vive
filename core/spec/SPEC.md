@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.26 / contract 25.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a8907ce722e111e021beb52926bf29f26b9111e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.27 / contract 26.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `6a8907ce722e111e021beb52926bf29f26b9111e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 This reference describes the implemented Core language and the separately identified API/model profiles at the recorded source revision. It is paired with the [Surface specification](../../surface/spec/SPEC.md). Surface's broader grammar remains a candidate; its scalar-0 development compiler now emits ordinary Core source for a bounded scalar subset. The two documents share contracts, not a claim that all Core profiles already form one source language.
@@ -134,7 +134,17 @@ Surface scalar postfix `?` now branches on a checked Result tag: success yields 
 
 A primitive rule returns the possible success/failure contexts for its input context, or rejects the instruction. Execution can succeed, fail or wait according to that library/runtime. A dynamic refusal follows a checked edge and preserves the context promised there. A raw fault is not an ordinary error edge.
 
-Surface's bounded named outcomes use the same named-word boundary with a declaration-order tag and zero to two scalar payload words, sized to the largest alternative. Constructors clear inactive payload words; a wholly nullary sum has only its tag. All alternatives return through Core's ordinary success exit, while a Surface trap publishes none of the outputs. Exact nominal contracts govern forwarding, independent local copies and exhaustive matching with arm-local snapshots. A late payload trap leaves every caller output unchanged. This adds no Core instruction, host resource or cleanup behavior and requires no new Core source-review pin. See [S-OUTCOME-001 through S-OUTCOME-004](../../surface/spec/SPEC.md#s-outcome-001) and the [separately based replay evidence](../../docs/spec/results/surface-structured.json). Public and Core-library outcome parameters and resource payloads remain unsupported.
+Surface's bounded named outcomes use the same named-word boundary with a declaration-order tag and zero to three scalar payload words, sized to the largest alternative. Constructors clear inactive payload words; a wholly nullary sum has only its tag. All alternatives return through Core's ordinary success exit, while a Surface trap publishes none of the outputs. Exact nominal contracts govern forwarding, independent local copies and exhaustive matching with arm-local snapshots. A late payload trap leaves every caller output unchanged. This adds no Core instruction, host resource or cleanup behavior and requires no new Core source-review pin. See [S-OUTCOME-001 through S-OUTCOME-004](../../surface/spec/SPEC.md#s-outcome-001) and the [separately based replay evidence](../../docs/spec/results/surface-structured.json). Public and Core-library outcome parameters and resource payloads remain unsupported.
+
+The copyable three-field Surface extension instantiates that same existing
+multiword boundary with up to four outputs (tag followed by three payloads).
+Inactive words remain zero; every output remains untouched on a Surface trap.
+It uses existing Core word slots/calls and changes no Core instruction, loan,
+custody or native export rule. Previously admitted Surface shapes retain their
+layout. Owner-bearing alternatives retain their separate one-owner/one-scalar
+restriction; broader resource and borrowed connectors are not implied. The
+[three-cause replay](../../surface/tests/structured/three-causes/README.md)
+records its actual Core tool base separately from this edition's source review.
 
 Surface's private copyable outcome parameters use independent
 word snapshots. Shared helpers receive the complete tag/payload inputs in source

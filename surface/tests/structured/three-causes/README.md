@@ -15,8 +15,23 @@ outcome inputs. Four copy fields remain outside this bounded development slice.
 Both call strategies need actual Core admission/reference/native replay. The
 original two-field corpus stays unchanged; its previous three-field declaration
 refusal will be recorded as a specific promotion. An admitted swap of fields two
-and three must fail the literal behavior oracle. The checker/emitter extension and unit checks pass; Core/native qualification
-is in progress.
+and three must fail the literal behavior oracle. Clang and GCC each pass 68 reference /204 native observations, ten refusals,
+two admitted mutations (swapped causes and removed third-field guards), and two
+standalone System observations. The extra four reference cases replay private
+copying with reversed function order. [Full records](../../../../docs/spec/results/surface-three-causes.json)
+keep the actual tool/source bases; the record checker rejects changed values,
+missing coverage and fake mutation/refusal claims. 94 earlier emissions and maps
+are identical to the preceding implementation; that is source comparison, not a
+new native replay of the older programs.
+
+```sh
+python3 surface/tests/structured/three-causes/replay.py \
+  --lake /path/to/pinned/lake --cc clang --core-tools-built-from BUILD_COMMIT \
+  --artifacts /tmp/vive-three-causes --report /tmp/vive-three-causes.json
+```
+
+The minimum 2x agent-efficiency gate remains open. This fixture qualifies value
+expressiveness, not an owner-count, compile-speed or binary-size improvement.
 
 Read [the obligation plan](../../../authoring/resources/obligations.md) for why
 value representation and cleanup liveness are separate work.

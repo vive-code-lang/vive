@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.26",
+  "edition": "0.1-draft.27",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 25,
+  "contract_revision": 26,
   "core_reviewed_commit": "6a8907ce722e111e021beb52926bf29f26b9111e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -1332,7 +1332,7 @@
     "entry": "surface/vive",
     "implementation": "surface/compiler/frontend.py",
     "evidence": "docs/spec/results/surface-scalar.json",
-    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to two scalar payloads per alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations",
+    "scope": "Bounded nonnegative domains, Bool, local and monomorphic private-parameter inference, branches/loops and acyclic calls (inline default, optional shared callable procedures); standalone System scalar clients and callable typed word entries; scalar-payload Result and closed nominal named outcomes with zero to three scalar payloads per copyable alternative, contextual constructors, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive arm-local matching and private copyable outcome parameters with exact monomorphic inference from calls, typed locals and explicit returns; exact-error scalar Result postfix propagation and experimental explicit checked Core word-library calls with named input mapping and per-exit guards; experimental opaque synchronous owners with explicit ordinary finalization and generated modeled Surface-trap cleanup; immediate private owner-transition matching with one consumed input and the same returned owner slot on both ordinary exits; a retained owner input on refusal may bind a fresh arm name while success produces the new owner; private Surface helpers may retain one explicit edit owner across ordinary return and private trap exits; loops may retain one owner on condition, back, break and continue edges, with function-specific return obligations",
     "excluded": "General resources, concurrency, general generics, signed/wide domains, division/remainder, host views, traversal and Wasm; public/Core-library outcome-valued parameters, unconstrained/ambiguous outcome inputs, nested/general resource payloads, general pattern matching and outcome-valued standalone entries",
     "export_evidence": "docs/spec/results/surface-exports.json",
     "shared_export_evidence": "docs/spec/results/surface-shared-exports.json",
@@ -1373,6 +1373,8 @@
     "owner_loop_evidence": "docs/spec/results/surface-owner-loops.json",
     "owner_loop_scope": "Entry owner bindings preserved on continuing edges; private edit return retains, owning caller return consumes; no acquisition/transition in loop bodies, replacement, loans or cancellation",
     "outcome_inference_corpus": "surface/tests/inference/outcomes/program.vive",
-    "outcome_inference_evidence": "docs/spec/results/surface-outcome-inference.json"
+    "outcome_inference_evidence": "docs/spec/results/surface-outcome-inference.json",
+    "three_cause_corpus": "surface/tests/structured/three-causes/program.vive",
+    "three_cause_evidence": "docs/spec/results/surface-three-causes.json"
   }
 }

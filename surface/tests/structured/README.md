@@ -32,3 +32,7 @@ The development callable ABI uses a tag followed by the maximum number of scalar
 `api --entry` includes the named return type and an ordered `sums` definition with its payload domain contracts; unused local sums are excluded from that selected response. Reordering alternatives changes the fingerprint, since the development ABI tag assignment changes. Body-only edits preserve the public fingerprint. Existing scalar/Result metadata remains unchanged when no named sum is included. Public outcome-valued parameters remain unsupported, so tag validity is currently an internal construction invariant, not an untrusted foreign-input check.
 
 These are focused source/ABI facts for the next combined paired edition; they do not update the Core source-review pin or relabel earlier native evidence. `docs/spec/results/surface-structured.json` identifies the frozen oracle, tested base and later implementation commit. Pure `combine` does not establish resource finalization, which remains under its separate policy and tests.
+
+The [three-cause extension](three-causes/README.md) separately qualifies a third
+copyable field while retaining this original two-field corpus unchanged. Owned
+outcome limits and the resource/trap contracts remain separate.

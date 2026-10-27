@@ -1,5 +1,28 @@
 # Specification changes
 
+## 0.1-draft.27 - contract revision 26
+
+Surface S-OUTCOME-001 now admits up to three scalar fields in a copyable named
+alternative. This preserves an operation failure and two ordinary finalization
+causes as independent nominal values, including zero. Existing tags, inactive-word
+zeroing, local/parameter value copies, inference and trap behavior are unchanged.
+Previously admitted programs keep their transport and require no migration.
+
+The third field is an additive bounded Surface profile change; the existing Core
+multiword export/call boundary supplies the resolved shape without a new operation
+or ABI rule. Owned alternatives still allow only one owner and one scalar; wider
+owner payloads reject. The one-owner limit, ordinary cleanup policy and distinct
+Core/native Fault boundary are unchanged. General records/arity remain open.
+
+The 32-case corpus and source were frozen at `1cb2deb`, implementation at `8e15f99`,
+and replay at `28b812a`. Each Clang/GCC run passes 68 reference /204 native
+observations, ten refusals, two admitted mutation controls and two standalone
+System cases. Actual tools were built at `1cb2deb`; D26's source integration is
+not relabeled as their execution base. Earlier two-field sources and observations
+remain intact, with the exact old three-field declaration refusal explicitly
+promoted. 94 previous emissions/maps are unchanged. The shared review retains
+D26's 247 source rows and all 65 fixtures without refreshing the Core source pin.
+
 ## 0.1-draft.26 - contract revision 25
 
 Core shared-reference and typed-slice results can declare several possible

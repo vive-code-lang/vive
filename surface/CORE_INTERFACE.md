@@ -242,3 +242,9 @@ zero-iteration exit keeps the entry cleanup handler. No Core instruction or ABI
 changes. The historical empty-loop refusal is explicitly promoted to admission;
 all other original source refusals remain. No termination, cancellation or general
 native proof follows from the [finite replay](tests/resources/loops/README.md).
+
+The bounded copyable three-field extension uses the same ordered word transport:
+up to four distinct result slots (tag plus payloads), with inactive words zero and
+all outputs untouched on a trap. The [three-cause corpus](tests/structured/three-causes/README.md)
+keeps its actual tool provenance. No borrowed/resource interface or Core-library
+multi-payload output is added; owned outcomes retain one owner plus one scalar.
