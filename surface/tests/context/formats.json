@@ -1,0 +1,125 @@
+{
+  "status": "frozen-before-format-implementation",
+  "tasks": [
+    {
+      "id": "triangle",
+      "path": "surface/authoring/surface/triangle.vive",
+      "entry": "solve"
+    },
+    {
+      "id": "difference",
+      "path": "surface/authoring/surface/difference.vive",
+      "entry": "solve"
+    },
+    {
+      "id": "clamp",
+      "path": "surface/authoring/surface/clamp.vive",
+      "entry": "solve"
+    },
+    {
+      "id": "implication",
+      "path": "surface/authoring/surface/implication.vive",
+      "entry": "solve"
+    },
+    {
+      "id": "tariff",
+      "path": "surface/authoring/surface/tariff.vive",
+      "entry": "solve"
+    },
+    {
+      "id": "compose",
+      "path": "surface/authoring/surface/compose.vive",
+      "entry": "inc"
+    },
+    {
+      "id": "policy-join",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "join"
+    },
+    {
+      "id": "event-project",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "project_event"
+    },
+    {
+      "id": "combine-and-policy",
+      "path": "surface/tests/parameters/program.vive",
+      "entry": "combine"
+    },
+    {
+      "id": "retained-reader",
+      "path": "surface/tests/resources/loops/program.vive",
+      "entry": "scan",
+      "library": "surface/tests/resources/loops/provider.vive"
+    },
+    {
+      "id": "uncertain-observation",
+      "path": "surface/tests/resources/commit-ticket/program.vive",
+      "entry": "observe",
+      "library": "surface/tests/resources/commit-ticket/provider.vive"
+    },
+    {
+      "id": "nested-owner-helper",
+      "path": "surface/tests/resources/helpers/program.vive",
+      "entry": "inspect",
+      "library": "surface/tests/resources/owned/library.vive",
+      "library_dependencies": [
+        "surface/tests/resources/exit-policy-foreign.vive"
+      ]
+    },
+    {
+      "id": "module-1",
+      "path": "surface/authoring/modules/reuse/surface-modular/client1.vive",
+      "entry": "run"
+    },
+    {
+      "id": "module-2",
+      "path": "surface/authoring/modules/reuse/surface-modular/client2.vive",
+      "entry": "run"
+    },
+    {
+      "id": "module-8",
+      "path": "surface/authoring/modules/reuse/surface-modular/client8.vive",
+      "entry": "run"
+    },
+    {
+      "id": "lexical-entry",
+      "path": "surface/tests/modules/lexical/entry.vive",
+      "entry": "wrapped"
+    },
+    {
+      "id": "lexical-clean",
+      "path": "surface/tests/modules/lexical/clean.vive",
+      "entry": "wrapped"
+    }
+  ],
+  "refusals": [
+    {
+      "id": "missing-entry",
+      "entry": "absent",
+      "code": "E_ENTRY"
+    },
+    {
+      "id": "missing-expansion",
+      "entry": "run",
+      "expand": [
+        "absent"
+      ],
+      "code": "E_ENTRY"
+    },
+    {
+      "id": "invalid-unselected-body",
+      "expected": "original Surface diagnostic; no successful partial output"
+    }
+  ],
+  "required_properties": [
+    "Structured remains the default and preserves its exact schema.",
+    "Source replies contain exact complete loaded source, including unused imports/private bodies.",
+    "All formats validate the entire graph and requested selections before output.",
+    "All formats preserve exact source revisions and validation/trust-boundary status.",
+    "Explicit source is not generated or minified source; callers can reconstruct the original graph.",
+    "Auto picks the shorter serialized UTF-8 reply; ties retain structured. It is not a token bound.",
+    "Resource provider/foreign implementation and compiler bytes remain outside the revision.",
+    "The output format is read-only and changes no executable semantics or Core ABI."
+  ]
+}
