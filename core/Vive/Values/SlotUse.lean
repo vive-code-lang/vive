@@ -53,6 +53,7 @@ def disjoint (slot : Nat) : Op → Bool
 private def permitsDiscard (slot : Nat) : Instr → Bool
   | .step (.divmod _ _ a b) .. => !(argUses slot a || argUses slot b)
   | .step (.set _ a) .. => !argUses slot a
+  | .step (.drop _) .. => true  -- Dropping a division result does not read the word.
   | .step op .. => disjoint slot op
   | _ => true
 
