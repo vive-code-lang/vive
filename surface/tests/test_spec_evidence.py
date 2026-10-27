@@ -199,7 +199,9 @@ class OwnerLoopEvidence(unittest.TestCase):
         refusals = json.loads((base/'rejections.json').read_text())['cases']
         owners = json.loads((base.parent/'exit-policy.json').read_text())['cases']
         check_owner_loop_evidence(evidence, cases, refusals, owners)
-        for mode in ('wrong-entry', 'wrong-break', 'lost-zero-cleanup', 'published-trap', 'lost-promotion'):
+        for mode in ('wrong-entry', 'wrong-break', 'lost-zero-cleanup', 'published-trap', 'lost-promotion',
+                     'changed-replay-tree', 'dirty-replay', 'wrong-replay-commit', 'wrong-replay-result',
+                     'executed-dirty-source'):
             with self.subTest(mode=mode):
                 changed = copy.deepcopy(evidence); run = changed['runs']['clang']
                 zero = next(r for r in run['native']['shared-early-O2']
@@ -210,7 +212,14 @@ class OwnerLoopEvidence(unittest.TestCase):
                     row['observed']['value'] = 5
                 elif mode == 'lost-zero-cleanup': zero['observed']['finalizations'] = 0
                 elif mode == 'published-trap': zero['observed']['output_unchanged'] = False
-                else: changed['older_helper_replay']['gcc']['promoted_sources'] = []
+                elif mode == 'lost-promotion': changed['older_helper_replay']['gcc']['promoted_sources'] = []
+                else:
+                    replay = changed['committed_source_replay']; run = replay['runs']['gcc']
+                    if mode == 'changed-replay-tree': run['source_state_end']['tree'] = '0' * 40
+                    elif mode == 'dirty-replay': run['source_state_start']['tracked_clean'] = False
+                    elif mode == 'wrong-replay-commit': run['git_base'] = '0' * 40
+                    elif mode == 'wrong-replay-result': run['reference'][0]['observed']['words'][1] = 99
+                    else: replay['dirty_source_control']['reference'] = [run['reference'][0]]
                 with self.assertRaises(AssertionError):
                     check_owner_loop_evidence(changed, cases, refusals, owners)
 
