@@ -262,3 +262,19 @@ shows that both close outcomes can retain a resource and its original
 transaction. Do not map that close to S-OWNER-001's consuming trap finalizer.
 Freeze acceptance/refusal, identity, retained-obligation and trap-exit behavior
 before choosing a broader Surface contract.
+
+### Owner-transition checkpoint
+
+The independent twenty-case corpus now lowers private immediately matched
+owning outcomes through existing checked Core calls. Closing can return a held
+resource on success or error; its new binding and terminal handler precede
+returned-word guards. This realizes a bounded part of the retained-obligation
+plan without conflating close and release. See [S-OWNER-002](spec/SPEC.md#s-owner-002)
+and the [full-flow corpus](tests/transitions/outcomes/README.md).
+
+Next evaluate complete source, including ordinary wrapper and terminal-policy
+bodies, before claiming compression. Keep the explicit form as the control for
+any scoped shorthand. Extend to retained-input refusal or different returned
+owners only after freezing independent identity, refusal, trap and cleanup cases
+and reviewing Core occupancy. Async pending-close evidence remains a separate
+research input, not permission to infer retries or cancellation cleanup.

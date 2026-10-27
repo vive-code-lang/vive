@@ -239,3 +239,21 @@ one release before one abort, including Err(holder,0), with untouched caller
 outputs. Differing returned slots and retained-input transitions require later
 cases before admission. Source, 20 literal observations and eight refusals are
 frozen in `tests/transitions/outcomes/` before implementation.
+
+## Immediately matched owning outcomes
+
+Implementation `82158d6` follows freeze `72789ec`. Reuse a private named sum with
+exactly `Ok` and `Err`, each carrying the same single opaque owner type and at
+most one scalar. The whole outcome is ephemeral: only an immediate exhaustive
+match may consume it. Source order never substitutes for Core's ordinary exit;
+error zero remains an error. One consumed input and one previously vacant output
+live on both exits is the only newly admitted occupancy shape.
+
+This avoids inventing a copyable resource container or a universal cleanup-error
+wrapper. Each arm gets a new owner binding and its explicit terminal handler
+before scalar guards; the old binding is dead. Ordinary cleanup/error policy
+remains source. Core metadata, complete generated admission, reference behavior
+and native identity/event observations remain distinct evidence. The terminal
+wrapper releases a held cursor and then aborts its returned transaction on both
+release outcomes. This establishes neither cancellation handling nor general
+remote protocol completion. See S-OWNER-002 and the transition evidence.

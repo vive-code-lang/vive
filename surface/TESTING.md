@@ -105,3 +105,24 @@ unchanged thirteen-case oracle. The helper can trap while the caller owns the
 resource, and a finalization error can accompany the operation error. Neither
 case may disappear behind a pure value test. Public input ABI, API fingerprints
 and old emissions remain separate regression controls.
+
+## Immediately matched owner transitions
+
+The [twenty-case transition corpus](tests/transitions/outcomes/README.md) was
+frozen before implementation. Run `tests/transitions/outcomes/replay.py` with
+Core's pinned `--lake`, `--cc clang` or `--cc gcc`, and fresh `--artifacts` and
+`--report` paths. Both inline/shared emitters must pass 40 reference and 120
+native observations per compiler at O0/O2 and with sanitizers. Eight source
+refusals and four missing/wrong foreign-grant refusals preserve the boundary.
+The later cause-discard edit must admit but fail the unchanged behavior oracle.
+
+Native traces independently observe exact handle identity, close/release/abort
+order, error zero and untouched public outputs on traps. The checked reference
+provider models ordinary outcomes separately from the C observer. Later
+`--variant reversed` and `--variant scalar-first` checks reuse seven literal
+cases each; label their source changes as postimplementation holdouts.
+`specs.py --check` joins retained records to exact case IDs, strategies, profiles,
+outputs, traces and refusals, with corruption controls in the unit suite.
+Rebuild Core tools after relevant merges and retain the new replay separately;
+do not relabel historical tool bases. This gate covers synchronous modeled
+Surface traps, not OS faults, cancellation or all resource families.
