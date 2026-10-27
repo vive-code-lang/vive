@@ -1,0 +1,165 @@
+import ../../std/btree_set.vive
+
+resource Scheduled order priority:word payload:owner
+
+private proc task in priority:word tag:word key?:Scheduled ok = key err =
+  locals rank:word box:owner
+  owner.from box tag ?
+  set rank priority
+  pack key rank box
+  return ok
+end
+
+private proc finish in key:Scheduled h:word ok h err h
+  locals rank:word box:owner tag:word
+  unpack key rank box
+  owner.load tag box 0 else bad
+  mul h h 33
+  add h h rank
+  mul h h 33
+  add h h tag
+  drop box
+  return ok
+bad:
+  drop box
+  return err
+end
+
+private proc observe in resident:ref<Scheduled> h:word ok = err =
+  locals box:ref<owner> tag:word
+  ref.field box resident payload
+  ref.load tag box 0 else bad
+  drop box
+  mul h h 33
+  add h h tag
+  return ok
+bad:
+  drop box
+  return err
+end
+
+# The duplicate and the lookup query carry distinct duties. Only priority
+# determines membership; every returned duty is settled by its new owner.
+proc scheduled_set in n:word query:word result?:word ok = result err =
+  locals set:BTreeSet<Scheduled> iter:BTreeSetIntoIter<Scheduled> key:Scheduled i:word tag:word h:word cap:word view:ref<BTreeSet<Scheduled>> q:ref<Scheduled> hit:ref<Scheduled> ok_flag:word
+  set h 7
+  set cap 0
+  set ok_flag 0
+  call btree_set_init<Scheduled> set cap ?
+  set i n
+fill:
+  eq i 0 -> extra insert
+insert:
+  sub i i 1
+  add tag i 100
+  call task i tag key else cleanup
+  call btree_set_try_insert<Scheduled> set key else bad_key
+  jump fill
+extra:
+  add tag query 1000
+  call task query tag key else cleanup
+  call btree_set_try_insert<Scheduled> set key -> lookup duplicate
+duplicate:
+  call finish key h else cleanup
+lookup:
+  add tag query 9000
+  call task query tag key else cleanup
+  ref.local q key
+  ref.local view set
+  call btree_set_get<Scheduled> view q hit else no_hit
+  call observe hit h else bad_hit
+  drop hit
+  drop q
+  drop view
+  call finish key h else cleanup
+  set ok_flag 1
+  jump cleanup
+bad_hit:
+  drop hit
+no_hit:
+  drop q
+  drop view
+bad_key:
+  call finish key h -> cleanup cleanup
+cleanup:
+  call btree_set_into_iter<Scheduled> set iter else cleanup
+next:
+  call btree_set_into_next<Scheduled> iter key else close
+  call finish key h -> next next
+close:
+  call btree_set_into_release_empty<Scheduled> iter else next
+  eq ok_flag 0 -> fail ok
+ok:
+  set result h
+  return ok
+fail:
+  return err
+end
+
+private proc finish_pair in pair:KeyValue<Scheduled,word> h:word ok h err h
+  locals key:Scheduled value:word
+  unpack pair key value
+  call finish key h ?
+  mul h h 33
+  add h h value
+  return ok
+end
+
+proc scheduled_map in n:word query:word result?:word ok = result err =
+  locals map:BTreeMap<Scheduled,word> key:Scheduled pair:KeyValue<Scheduled,word> i:word cap:word tag:word val:word h:word view:ref<BTreeMap<Scheduled,word>> q:ref<Scheduled> item:ref<KeyValue<Scheduled,word>> resident:ref<Scheduled> ok_flag:word
+  set h 7
+  set cap 0
+  set ok_flag 0
+  call btree_init<Scheduled,word> map cap ?
+  set i n
+fill:
+  eq i 0 -> lookup insert
+insert:
+  sub i i 1
+  add tag i 100
+  add val i 10000
+  call task i tag key else cleanup
+  call btree_try_insert<Scheduled,word> map key val else bad_key
+  jump fill
+lookup:
+  add tag query 9000
+  call task query tag key else cleanup
+  ref.local view map
+  ref.local q key
+  call btree_get_key_value<Scheduled,word> view q item else missing
+  ref.field resident item key
+  call observe resident h else bad_hit
+  drop resident
+  drop item
+  drop q
+  drop view
+  call btree_take<Scheduled,word> map key pair else bad_key
+  call finish_pair pair h else bad_key
+  jump found
+missing:
+  drop q
+  drop view
+found:
+  call finish key h else cleanup
+  set ok_flag 1
+  jump cleanup
+bad_hit:
+  drop resident
+  drop item
+  drop q
+  drop view
+bad_key:
+  call finish key h -> cleanup cleanup
+cleanup:
+  call btree_release_empty<Scheduled,word> map -> done drain
+drain:
+  call btree_pop_first<Scheduled,word> map pair else cleanup
+  call finish_pair pair h -> cleanup cleanup
+done:
+  eq ok_flag 0 -> fail ok
+ok:
+  set result h
+  return ok
+fail:
+  return err
+end
