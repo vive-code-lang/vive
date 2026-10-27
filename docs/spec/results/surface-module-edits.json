@@ -1,0 +1,1428 @@
+{
+  "status": "passed",
+  "execution_source": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+  "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+  "freeze_commit": "b9557713",
+  "runs": {
+    "clang": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "b9557713",
+      "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "run-0",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-1",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              1
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-6",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              6
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-7",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-8",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              8
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-18446744073709551615",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-0",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-1",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              1
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-6",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              6
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-7",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-8",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              8
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-18446744073709551615",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-run-O0": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "inline-run-O2": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "inline-run-sanitized": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-O0": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-O2": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-sanitized": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ]
+      },
+      "rejections": [
+        {
+          "id": "missing-module",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "cannot read module absent.vive: No such file or directory",
+            "line": 1,
+            "column": 22,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "duplicate-qualifier",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "duplicate import qualifier",
+            "line": 1,
+            "column": 45,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "private-function",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "imported member is private or unavailable",
+            "line": 1,
+            "column": 61,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "private-domain",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "imported member is private or unavailable",
+            "line": 1,
+            "column": 38,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "equal-range-is-not-identity",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts other.N and units.N; use an explicit conversion",
+            "line": 1,
+            "column": 98,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "declared-module-mismatch",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "import path and declared module name disagree",
+            "line": 1,
+            "column": 22,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "closed-public-signature",
+          "diagnostic": {
+            "code": "S_SIGNATURE",
+            "message": "public parameters require explicit contracts",
+            "line": 1,
+            "column": 42,
+            "source": "units.vive"
+          }
+        },
+        {
+          "id": "private-type-in-export",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "public module signatures require public domain contracts",
+            "line": 1,
+            "column": 44,
+            "source": "units.vive"
+          }
+        },
+        {
+          "id": "cycle",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "cyclic module imports are not supported",
+            "line": 1,
+            "column": 18,
+            "source": "b.vive"
+          }
+        },
+        {
+          "id": "late-import",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "imports must precede declarations",
+            "line": 1,
+            "column": 34,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "unused-invalid-helper",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts units.N and units.E; use an explicit conversion",
+            "line": 1,
+            "column": 64,
+            "source": "units.vive"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "private-dependency-body",
+          "admitted": true,
+          "detected": true,
+          "public_contract_unchanged": true,
+          "reference": {
+            "words": [
+              0,
+              2
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              2
+            ]
+          }
+        }
+      ],
+      "source_state_start": {
+        "commit": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+        "tree": "13a1bd5496ce0f0c3fa3c37800fa5788c067ad34",
+        "tracked_clean": true
+      },
+      "git_base": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "compiler": "clang version 18.1.8",
+      "edit": {
+        "before": {
+          "profile": "scalar-0",
+          "entry": "run",
+          "revision": "6b00adbc65d3a79f41c11ff39e9a6196edc299a5",
+          "body": "{ return u.bump(n); }",
+          "core_admission": "not-run",
+          "revision_scope": "complete-module-source-graph",
+          "validation": "surface-check-passed"
+        },
+        "applied": {
+          "status": "applied",
+          "revision": "bd664f5c207763b18934d637004f43cadd835908",
+          "validation": "surface-check-passed",
+          "core_admission": "not-run",
+          "durability": "fsync-completed",
+          "revision_scope": "complete-module-source-graph"
+        },
+        "after": {
+          "profile": "scalar-0",
+          "entry": "run",
+          "revision": "bd664f5c207763b18934d637004f43cadd835908",
+          "body": "{ return u.bump(u.N(0)); }",
+          "core_admission": "not-run",
+          "revision_scope": "complete-module-source-graph",
+          "validation": "surface-check-passed"
+        },
+        "dependencies_unchanged": true
+      },
+      "stale_edit": {
+        "rejected": {
+          "status": "rejected",
+          "code": "E_STALE",
+          "message": "source changed; inspect it again before editing"
+        },
+        "root_unchanged": true
+      },
+      "source_state_end": {
+        "commit": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+        "tree": "13a1bd5496ce0f0c3fa3c37800fa5788c067ad34",
+        "tracked_clean": true
+      },
+      "case_count": 6,
+      "limitations": [
+        "Finite pure module profile; resources, Core bindings, named sums and generic imports excluded.",
+        "Independent literal oracle; admitted private-body mutation detects changed execution with unchanged API.",
+        "Filesystem, source-map and edit-freshness checks are separate from these execution observations.",
+        "No whole-agent token, compile-time, runtime-performance or native-refinement claim."
+      ]
+    },
+    "gcc": {
+      "status": "passed",
+      "passed": true,
+      "freeze_commit": "b9557713",
+      "core_tools_built_from": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "reference": [
+        {
+          "strategy": "inline",
+          "id": "run-0",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-1",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              1
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-6",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              6
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-7",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-8",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              8
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "inline",
+          "id": "run-18446744073709551615",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-0",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-1",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              1
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-6",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              6
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-7",
+          "observed": {
+            "words": [
+              0,
+              1
+            ],
+            "ok": true,
+            "inputs": [
+              7
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-8",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              8
+            ],
+            "fault": null
+          }
+        },
+        {
+          "strategy": "shared",
+          "id": "run-18446744073709551615",
+          "observed": {
+            "words": [],
+            "ok": false,
+            "inputs": [
+              18446744073709551615
+            ],
+            "fault": null
+          }
+        }
+      ],
+      "native": {
+        "inline-run-O0": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "inline-run-O2": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "inline-run-sanitized": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-O0": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-O2": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ],
+        "shared-run-sanitized": [
+          {
+            "id": "run-0",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-1",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-6",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-7",
+            "observed": {
+              "status": "returned",
+              "words": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "id": "run-8",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          },
+          {
+            "id": "run-18446744073709551615",
+            "observed": {
+              "status": "trap",
+              "words": []
+            }
+          }
+        ]
+      },
+      "rejections": [
+        {
+          "id": "missing-module",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "cannot read module absent.vive: No such file or directory",
+            "line": 1,
+            "column": 22,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "duplicate-qualifier",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "duplicate import qualifier",
+            "line": 1,
+            "column": 45,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "private-function",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "imported member is private or unavailable",
+            "line": 1,
+            "column": 61,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "private-domain",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "imported member is private or unavailable",
+            "line": 1,
+            "column": 38,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "equal-range-is-not-identity",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts other.N and units.N; use an explicit conversion",
+            "line": 1,
+            "column": 98,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "declared-module-mismatch",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "import path and declared module name disagree",
+            "line": 1,
+            "column": 22,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "closed-public-signature",
+          "diagnostic": {
+            "code": "S_SIGNATURE",
+            "message": "public parameters require explicit contracts",
+            "line": 1,
+            "column": 42,
+            "source": "units.vive"
+          }
+        },
+        {
+          "id": "private-type-in-export",
+          "diagnostic": {
+            "code": "S_VISIBILITY",
+            "message": "public module signatures require public domain contracts",
+            "line": 1,
+            "column": 44,
+            "source": "units.vive"
+          }
+        },
+        {
+          "id": "cycle",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "cyclic module imports are not supported",
+            "line": 1,
+            "column": 18,
+            "source": "b.vive"
+          }
+        },
+        {
+          "id": "late-import",
+          "diagnostic": {
+            "code": "S_IMPORT",
+            "message": "imports must precede declarations",
+            "line": 1,
+            "column": 34,
+            "source": "entry.vive"
+          }
+        },
+        {
+          "id": "unused-invalid-helper",
+          "diagnostic": {
+            "code": "S_TYPE",
+            "message": "incompatible contracts units.N and units.E; use an explicit conversion",
+            "line": 1,
+            "column": 64,
+            "source": "units.vive"
+          }
+        }
+      ],
+      "controls": [
+        {
+          "id": "private-dependency-body",
+          "admitted": true,
+          "detected": true,
+          "public_contract_unchanged": true,
+          "reference": {
+            "words": [
+              0,
+              2
+            ],
+            "ok": true,
+            "inputs": [
+              0
+            ],
+            "fault": null
+          },
+          "native": {
+            "status": "returned",
+            "words": [
+              0,
+              2
+            ]
+          }
+        }
+      ],
+      "source_state_start": {
+        "commit": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+        "tree": "13a1bd5496ce0f0c3fa3c37800fa5788c067ad34",
+        "tracked_clean": true
+      },
+      "git_base": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+      "compiler": "gcc (GCC) 14.2.1 20240910",
+      "edit": {
+        "before": {
+          "profile": "scalar-0",
+          "entry": "run",
+          "revision": "6b00adbc65d3a79f41c11ff39e9a6196edc299a5",
+          "body": "{ return u.bump(n); }",
+          "core_admission": "not-run",
+          "revision_scope": "complete-module-source-graph",
+          "validation": "surface-check-passed"
+        },
+        "applied": {
+          "status": "applied",
+          "revision": "bd664f5c207763b18934d637004f43cadd835908",
+          "validation": "surface-check-passed",
+          "core_admission": "not-run",
+          "durability": "fsync-completed",
+          "revision_scope": "complete-module-source-graph"
+        },
+        "after": {
+          "profile": "scalar-0",
+          "entry": "run",
+          "revision": "bd664f5c207763b18934d637004f43cadd835908",
+          "body": "{ return u.bump(u.N(0)); }",
+          "core_admission": "not-run",
+          "revision_scope": "complete-module-source-graph",
+          "validation": "surface-check-passed"
+        },
+        "dependencies_unchanged": true
+      },
+      "stale_edit": {
+        "rejected": {
+          "status": "rejected",
+          "code": "E_STALE",
+          "message": "source changed; inspect it again before editing"
+        },
+        "root_unchanged": true
+      },
+      "source_state_end": {
+        "commit": "9a2dd5ea9126516c9e3cfa58449158b69c5f5b2a",
+        "tree": "13a1bd5496ce0f0c3fa3c37800fa5788c067ad34",
+        "tracked_clean": true
+      },
+      "case_count": 6,
+      "limitations": [
+        "Finite pure module profile; resources, Core bindings, named sums and generic imports excluded.",
+        "Independent literal oracle; admitted private-body mutation detects changed execution with unchanged API.",
+        "Filesystem, source-map and edit-freshness checks are separate from these execution observations.",
+        "No whole-agent token, compile-time, runtime-performance or native-refinement claim."
+      ]
+    }
+  },
+  "limitations": [
+    "Finite pure module qualification; not a native correctness proof or token/performance measurement.",
+    "Source/API identity, editor freshness and language visibility retain separate contracts."
+  ]
+}

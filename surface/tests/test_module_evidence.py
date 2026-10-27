@@ -10,6 +10,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ModuleEvidence(unittest.TestCase):
+    def test_current_graph_and_edited_execution_keep_their_own_provenance(self):
+        current = json.loads((ROOT/'docs/spec/results/surface-modules-current.json').read_text())
+        validate(current)
+        edited = json.loads((ROOT/'docs/spec/results/surface-module-edits.json').read_text())
+        validate(edited, edited=True)
+        for change in ('revision', 'stale', 'source', 'result', 'dependency'):
+            with self.subTest(change=change):
+                broken = copy.deepcopy(edited);run = broken['runs']['gcc']
+                if change == 'revision':run['edit']['after']['revision'] = run['edit']['before']['revision']
+                elif change == 'stale':run['stale_edit']['root_unchanged'] = False
+                elif change == 'source':run['source_state_end']['tracked_clean'] = False
+                elif change == 'result':run['native']['shared-run-O2'][1]['observed']['words'] = [0,2]
+                else:run['edit']['dependencies_unchanged'] = False
+                with self.assertRaises(AssertionError):validate(broken, edited=True)
+
     def test_exact_corpus_observations_and_admitted_mutation(self):
         evidence = json.loads((ROOT/'docs/spec/results/surface-modules.json').read_text())
         validate(evidence)

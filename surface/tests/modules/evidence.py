@@ -5,11 +5,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
-def validate(evidence):
-    cases = json.loads((HERE/'cases.json').read_text())['cases']
+def validate(evidence, *, edited=False):
+    corpus = json.loads((HERE/('edited-cases.json' if edited else 'cases.json')).read_text())
+    cases = corpus['cases']
     refusals = json.loads((HERE/'rejections.json').read_text())['cases']
     assert evidence['status'] == 'passed'
-    assert evidence['freeze_commit'] == 'b5cb22cf'
+    assert evidence['freeze_commit'] == ('b9557713' if edited else 'b5cb22cf')
     assert set(evidence['runs']) == {'clang', 'gcc'}
     entries = list(dict.fromkeys(c['entry'] for c in cases))
     reference, native = [], {}
@@ -40,3 +41,15 @@ def validate(evidence):
         assert run['controls'] == [dict(id='private-dependency-body', admitted=True, detected=True,
             public_contract_unchanged=True, reference=dict(inputs=[0],ok=True,words=[0,2],fault=None),
             native=dict(status='returned',words=[0,2]))]
+        if edited:
+            edit = run['edit'];before, applied, after = edit['before'], edit['applied'], edit['after']
+            assert edit['dependencies_unchanged'] is True
+            assert before['body'] == '{ return u.bump(n); }' and after['body'] == corpus['replacement']
+            assert applied['status'] == 'applied' and applied['durability'] == 'fsync-completed'
+            assert before['revision'] != applied['revision'] == after['revision']
+            for response in (before, applied, after):
+                assert response['revision_scope'] == 'complete-module-source-graph'
+                assert response['validation'] == 'surface-check-passed' and response['core_admission'] == 'not-run'
+            assert run['stale_edit']['root_unchanged'] is True
+            assert run['stale_edit']['rejected']['code'] == corpus['dependency_edit']['stale_edit']
+            assert run['stale_edit']['rejected']['status'] == 'rejected'
